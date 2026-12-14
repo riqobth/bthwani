@@ -1,0 +1,99 @@
+import { ServiceError } from '../service-error';
+import type { WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder } from '../contracts';
+import { record,storeId,trimmedText } from './primitives';
+
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
+export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !storeId(value.entryId)||
+  typeof value.referenceType!=='string'||!ledgerReferenceTypes.has(value.referenceType)||
+  typeof value.referenceId!=='number'||!Number.isSafeInteger(value.referenceId)||value.referenceId<0||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.amountMinor))throw new ServiceError(503);
+ return {
+  entryId:value.entryId,
+  referenceType:value.referenceType as LedgerEntrySummary['referenceType'],
+  referenceId:value.referenceId,
+  currency:value.currency,
+  amountMinor:value.amountMinor
+ };
+}
+const ledgerOwnerTypes=new Set(['platform','customer','merchant','captain']);
+const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue']);
+function parseLedgerAccount(value:unknown):LedgerAccount{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+  !storeId(value.id)||
+  typeof value.ownerType!=='string'||!ledgerOwnerTypes.has(value.ownerType)||
+  typeof value.ownerId!=='number'||!Number.isSafeInteger(value.ownerId)||value.ownerId<0||
+  typeof value.accountKind!=='string'||!ledgerAccountKinds.has(value.accountKind)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.balanceMinor!=='number'||!Number.isSafeInteger(value.balanceMinor))throw new ServiceError(503);
+ return {
+  id:value.id,
+  ownerType:value.ownerType as LedgerAccount['ownerType'],
+  ownerId:value.ownerId,
+  accountKind:value.accountKind as LedgerAccount['accountKind'],
+  currency:value.currency,
+  balanceMinor:value.balanceMinor
+ };
+}
+export function parseLedgerAccounts(value:unknown):LedgerAccount[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseLedgerAccount);
+ if(new Set(rows.map(a=>a.id)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+export function parseLedgerEntrySummaries(value:unknown):LedgerEntrySummary[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseLedgerEntrySummary);
+ if(new Set(rows.map(e=>e.entryId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+export function isValidBps(v:unknown):v is number{
+ return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=5000;
+}
+export function parseStoreCommission(value:unknown):StoreCommission{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.storeId)||!isValidBps(value.commissionBps))throw new ServiceError(503);
+ return {
+  storeId:value.storeId,
+  storeName:trimmedText(value.storeName,100,503),
+  commissionBps:value.commissionBps
+ };
+}
+export function parseStoreCommissions(value:unknown):StoreCommission[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreCommission);
+ if(new Set(rows.map(c=>c.storeId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseUnsettledOrder(value:unknown):UnsettledOrder{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !storeId(value.orderId)||!storeId(value.storeId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.totalMinor)||!isValidBps(value.commissionBps))throw new ServiceError(503);
+ return {
+  orderId:value.orderId,
+  storeId:value.storeId,
+  currency:value.currency,
+  totalMinor:value.totalMinor,
+  commissionBps:value.commissionBps
+ };
+}
+export function parseUnsettledOrders(value:unknown):UnsettledOrder[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseUnsettledOrder);
+ if(new Set(rows.map(o=>o.orderId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseWalletBalance(value:unknown):WalletBalance{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.accountId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.balanceMinor!=='number'||!Number.isSafeInteger(value.balanceMinor)||value.balanceMinor<0)throw new ServiceError(503);
+ return {accountId:value.accountId,currency:value.currency,balanceMinor:value.balanceMinor};
+}
+export function parseWallets(value:unknown):WalletBalance[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ return value.map(parseWalletBalance);
+}
