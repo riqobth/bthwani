@@ -6,22 +6,201 @@ Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one 
 
 ## Target structure
 
-Create only paths with real content; this is illustrative, not an install checklist.
+This is the owner-approved target layout direction, not an implemented tree, fixed inventory of modules, dependency admission or instruction to scaffold every path. Create only paths with real content needed by accepted slices. Names below guide placement; refine candidate boundaries at their owners when evidence warrants. Follow [PRODUCT](PRODUCT.md) for scope and terminology and [DEVELOPMENT](DEVELOPMENT.md) for executable qualification.
 
-    apps/customer/       Expo Web, Android, iOS
-    apps/merchant/       Expo Web, Android, iOS
-    apps/captain/        Expo Web, Android, iOS
-    apps/operator/       React DOM + Vite Web
-    backend/cmd/        executable entrypoints
-    backend/internal/   domain modules and justified platform primitives
-    backend/contracts/  canonical HTTP/event sources
-    backend/database/   ordered SQL migrations and reproducible fixtures
-    packages/           shared client/design/localization when used
-    tests/journeys/     cross-owner journeys
-    infra/              necessary runtime configuration
-    tools/              justified custom tooling only
-    docs/
-    .github/
+~~~text
+bthwani/
+  apps/
+    customer/              # Expo: Web, Android, iOS
+    merchant/              # Expo: Web, Android, iOS
+    captain/               # Expo: Web, Android, iOS
+    operator/              # React DOM + Vite: Web
+  backend/
+    cmd/
+      api/
+      worker/              # only when justified
+    internal/
+      bootstrap/
+      modules/
+      platform/
+    contracts/
+    database/
+    go.mod
+    go.sum                 # when external Go dependencies require it
+  packages/
+    api-client/
+    design-tokens/
+    ui-expo/
+    i18n/
+    brand/
+  tests/
+    journeys/
+  infra/
+    dev/
+  tools/
+    check-docs.py
+    test_check_docs.py
+  docs/
+    PRODUCT.md
+    ARCHITECTURE.md
+    DEVELOPMENT.md
+    decisions/             # material decisions when needed
+  .github/
+    workflows/
+      docs.yml
+      ci.yml               # when product checks exist
+    ISSUE_TEMPLATE/        # when useful
+    CODEOWNERS             # real review owners only
+    dependabot.yml         # when applicable
+  AGENTS.md
+  README.md
+  SECURITY.md
+  package.json
+  pnpm-workspace.yaml
+  pnpm-lock.yaml
+  tsconfig.base.json       # when shared configuration is useful
+  eslint.config.mjs        # when qualified
+  compose.yaml
+  .env.example
+  .gitignore
+  .gitattributes          # when justified
+  .editorconfig           # when justified
+~~~
+
+The four application targets are the only active targets. FieldMarketer may later use apps/field-marketer/ when stability and owner activation permit; no app, referral or reward scaffolding before then. LICENSE requires the owner license decision; THIRD_PARTY_NOTICES.md or other required notices follow the rights and distribution obligations of admitted assets. Never publish assets while required rights remain unresolved.
+
+| Path | Exclusive organizing responsibility |
+| --- | --- |
+| apps/ | Role-specific experience, routes, interaction, presentation and device integration; not authoritative business rules |
+| backend/ | Domain behavior, access enforcement, transactional authority, data and canonical service contracts |
+| packages/ | Proven reusable software, generated clients and shared design/language assets; not a second business engine |
+| tests/journeys/ | Cross-owner and cross-application acceptance, not a replacement for colocated tests |
+| infra/ | Required runtime/infrastructure configuration, not application code |
+| tools/ | Necessary custom tooling only when native mechanisms are insufficient |
+| docs/ | Durable product/architecture/development knowledge and material decisions, not a parallel tracker |
+| .github/ | Native work coordination, CI and review configuration; not local preview orchestration |
+
+### Backend layout
+
+~~~text
+backend/
+  cmd/
+    api/main.go
+    worker/main.go         # optional process
+  internal/
+    bootstrap/             # composition and lifecycle
+    modules/
+      identity/
+      merchants/
+      catalog/
+      inventory/
+      commerce/
+      fulfillment/
+      mobility/
+      fleet/
+      finance/
+      content/
+      promotions/
+      communications/
+      notifications/
+      support/
+      analytics/
+    platform/              # technical primitives only
+      config/
+      database/
+      httpserver/
+      observability/
+      storage/
+    transport/httpapi/      # only if shared transport composition warrants
+  contracts/
+    http/
+      openapi.yaml
+      domains/             # split only when useful
+  database/
+    migrations/
+    seeds/development/     # synthetic reproducible data only
+  go.mod
+  go.sum
+  sqlc.yaml                 # candidate tooling, if adopted
+  .air.toml                 # candidate tooling, if adopted
+~~~
+
+Use a single Go module initially, with one API executable and optional justified worker; no module per domain or forced service split. Domain-specific HTTP adapters, SQL queries, generated query bindings and tests belong to their domain; shared transport composes routes and protocol concerns, not business behavior. Keep generated HTTP server bindings at their backend transport consumer or domain owner, not as a competing contract. Domain roots expose narrow public Go operations and composition entrypoints. A nested domain internal/ package can hold private storage/adapters; bootstrap outside that domain cannot import its nested internal/ directly. Let the domain compose private adapters through its public entrypoint or qualified dependency injection. Do not weaken Go visibility to simplify wiring.
+
+Example simple domain and complex domain (illustrative contents, not file quotas):
+
+~~~text
+backend/internal/modules/
+  merchants/
+    merchant.go
+    store.go
+    membership.go
+    service.go
+    service_test.go
+    internal/
+      http/
+      postgres/
+  finance/
+    finance.go
+    module.go
+    internal/
+      ledger/              # only if implemented here, not a shadow ledger
+      wallets/
+      payments/
+      agreements/
+      commissions/
+      collections/
+      settlements/
+      reconciliation/
+      http/
+      postgres/
+~~~
+
+Refine domains according to actual semantics, not application names. Independent logistics may need logistics/ rather than forcing service requests into commerce; workforce/ may be justified for employment; geographic reference data, Captain role admission/affiliation/availability, location tracking and privacy must be allocated by actual authority. Optional intelligence and future classifieds/referrals are not initial scaffolds. Ordinary promotions remain independent of the deferred FieldMarketer role. If an admitted external component owns a capability, integrate it through the owning boundary rather than implement a duplicate. Keep adopted artifact/source and required configuration reproducible from controlled qualified inputs.
+
+### Applications and shared packages
+
+Expo Router is a candidate for the three Expo apps. If qualified, use src/app/ for routes/layouts and src/features/ for cohesive role-specific features; keep app composition/providers, assets, app.config.ts, package.json and tsconfig.json at the application. Operator uses src/main.tsx, src/app/, src/features/, index.html and vite.config.ts with its own manifest/config. Keep Metro on all Expo targets and Vite only on Operator.
+
+| App feature root | Illustrative feature groups (grow by admitted needs) |
+| --- | --- |
+| apps/customer/src/features/ | auth, discovery, stores, catalog, cart, checkout, orders, delivery, rides, tracking, addresses, wallet, communications, notifications, support, profile |
+| apps/merchant/src/features/ | auth, onboarding, dashboard, stores, catalog, offers, inventory, orders, fulfillment, employees, captains, content, appearance, promotions, agreements, finance, reports, support, settings |
+| apps/captain/src/features/ | auth, onboarding, eligibility, availability, opportunities, delivery, rides, navigation, tracking, proof, collections, earnings, wallet, vehicles, communications, notifications, support, profile |
+| apps/operator/src/features/ | auth, dashboard, identity, merchants, stores, captains, catalog, inventory, orders, dispatch, mobility, fleet, employees, finance, content, promotions, appearance, support, policies, security, audit, reports, settings |
+
+A feature may start with a few cohesive files (screen, local hook, test); split only for real responsibilities. Do not force components/hooks/services/types subdirectories or duplicate navigation and rules per platform. Direct Store links and marketplace discovery share one Customer Store route and feature. Legacy Customer Portal, Customer Web and Rider supply qualified capabilities, never additional target apps or domain names. App-specific financial views consume Finance, not separate financial authorities. Resource owners enforce permissions even for Operator.
+
+~~~text
+packages/
+  api-client/
+    src/
+      generated/            # derived from canonical contracts
+      transport.ts
+      transport.test.ts
+      index.ts
+    package.json
+  design-tokens/            # semantic design source
+  ui-expo/                  # shared Expo Web/Android/iOS primitives
+  i18n/                     # shared vocabulary and translations where reused
+  brand/                    # shared approved brand assets
+~~~
+
+Keep Operator-only UI in apps/operator/src/ui/ or its owning feature until real additional consumers justify extraction. Share design tokens and platform-neutral primitives with Operator; do not force a universal renderer or duplicate token authority. Store-specific appearance/content configuration is authorized backend data, not a second source of code-level design tokens. Use native workspace resolution (for example workspace:* for internal TS dependencies) and test actual local resolution and compatible peer versions. No package merely to fill this layout.
+
+### Contracts, data, tests and runtime placement
+
+Canonical HTTP sources live under backend/contracts/http/; start with one openapi.yaml and split with references into domains/ only when useful. Event/realtime sources stay explicitly owned under backend/contracts/ when needed. Generate Go transport bindings at their consumers and TypeScript API types/client under packages/api-client/src/generated/ when qualified; do not manually duplicate wire types or mistake internal domain types for transport types.
+
+One database migration stream lives in backend/database/migrations/ with versioned, domain-attributed SQL changes. Use schemas only when useful, not as presumed security isolation. Place SQL queries, repository adapters, their generated bindings and integration tests at the domain owner (for example inventory/internal/postgres/). Do not create a manually maintained second schema. Keep synthetic development seeds separate from persistent state and protected data. The database engine, query and migration tooling remain candidates until qualified.
+
+Place unit, domain, storage, feature and package tests beside their owners. Use tests/journeys/ for genuine cross-owner acceptance (for example merchant onboarding, checkout-to-delivery and finance reconciliation), including affected denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
+
+Keep the development entrypoint and workspace manifest at the root, unit-specific manifests/build configuration beside their units, compose.yaml as the local infrastructure composition and infra/dev/ for necessary specialized settings. Dockerfiles belong beside their building units when needed. .env.example documents safe required inputs without secrets; runtime values, state, backups and private material remain outside public Git. Do not add a separate dev-engine, production stack or duplicate configuration authority without proven need. The live loop, command qualification and failure recovery are defined in [DEVELOPMENT](DEVELOPMENT.md#continuous-live-development).
+
+### First executable slice and growth
+
+The initial tree is the existing governance files plus only the files required to prove a small real journey. For example, if scoped Merchant Store access is selected, grow apps/merchant/, backend/cmd/api/, backend/internal/bootstrap/, the necessary identity and merchants modules, HTTP contract, migration stream, client package if useful, actual manifests, local runtime configuration and tests. Do not create all four apps, all domains, a worker or all shared packages up front. Other ready slices can proceed independently; this example does not choose the first delivery or authorize sensitive integration without review. Verify local edit-to-visible, generation, migration, real consumers, failure/recovery and clean independent build along with the slice.
 
 One pnpm workspace/lock for compatible TS units; Go Modules for backend. Separate build/lock units only when actual lifecycle warrants. Internal dependencies resolve to their current local owners through native workspace/module resolution; prefer direct source consumption or automatically refreshed build outputs when compilation/generation is required. No internal publish/reinstall loop, copied source, manual symlink authority or competing local version. Ensure compatible package/peer resolution and explicit build inputs, and verify actual resolved paths and runtime provenance at consumers. Retain valid native caches without letting stale artifacts mask source changes. Keep ordinary development runnable independently of production deployment systems; do not make the old workspace or research clones build/runtime dependencies. See [local development](DEVELOPMENT.md#continuous-live-development). Go cmd/internal and nested internal as appropriate: outer internal alone does not prevent sibling import. Prefer simple feature organization; routes connect features and navigation, not business authority. Use Expo Router if qualified, share useful UI across all three Expo targets including Web; share design tokens and platform-neutral primitives with Operator. No forced universal renderer or duplicated UI system. Customer public Store links use the same Store route as market discovery; no separate product/host requirement. Prove browser route/reload, SEO, safe API access, native links and responsive behavior. Browser hardware/background limits must be explicit.
 
