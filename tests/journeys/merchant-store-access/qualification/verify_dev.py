@@ -604,6 +604,13 @@ try:
   st,susp_m=call(url,'/operator/merchants/20','PUT',{'state':'suspended'},token(op[1]))
   check('operator suspends merchant and hides stores',st==200 and susp_m['state']=='suspended' and get('/stores',cand[1])==(200,[]))
   check('operator activates and deactivates captain',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}) and get('/captain/availability',cand[1])[0]==200 and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}) and get('/captain/availability',cand[1])[0]==404)
+  stage='store captain memberships'
+  check('runtime cannot write store memberships directly',sql("SELECT NOT has_table_privilege('scope_runtime','fulfillment.memberships','INSERT,UPDATE,DELETE')")=='t')
+  check('non-owner denied store captains',get(f'/stores/{pub_id}/captains',a[1])[0]==404 and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(a[1]))[0]==404)
+  check('store owner cannot link self, unknown person, or suspended captain',call(url,f'/stores/{pub_id}/captains/6','PUT',{'active':True},token(d[1]))[0]==409 and call(url,f'/stores/{pub_id}/captains/999999','PUT',{'active':True},token(d[1]))[0]==404 and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))[0]==409)
+  check('operator reactivates captain 20 for store membership',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
+  check('store owner links, lists, deactivates, and reactivates captain',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}) and any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}))
+  check('store owner membership restored clean',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]

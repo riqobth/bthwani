@@ -221,6 +221,14 @@ type FulfillmentMembership struct {
 	Active   bool
 }
 
+type FulfillmentStoreCaptain struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+	PersonID        int64
+	Active          bool
+	CaptainActive   bool
+}
+
 type MerchantsMerchant struct {
 	ID       int64
 	PersonID int64

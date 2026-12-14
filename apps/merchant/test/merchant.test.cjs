@@ -456,3 +456,32 @@ test('operator merchant and captain admission endpoints enforce contracts',async
   await assert.rejects(client('browser').setCaptainState(browser,6,{active:true}),rejected(403));
  }finally{global.fetch=originalFetch}
 });
+
+test('store captain memberships validate contracts, inputs, and status propagation',async()=>{
+ const captain={personId:8,active:true,captainActive:true};
+ try{
+  fixture([captain]);
+  assert.deepEqual(await client('browser').storeCaptains(browser,7),[captain]);
+  for(const bad of [[captain,captain],[{...captain,captainActive:'yes'}],[{...captain,personId:0}],[{...captain,extra:1}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').storeCaptains(browser,7),rejected(503));
+  }
+
+  const badReqs=fixture([]);
+  await assert.rejects(client('browser').storeCaptains(browser,0),rejected(400));
+  await assert.rejects(client('browser').setStoreCaptain(browser,0,8,{active:true}),rejected(400));
+  await assert.rejects(client('browser').setStoreCaptain(browser,7,0,{active:true}),rejected(400));
+  await assert.rejects(client('browser').setStoreCaptain(browser,7,8,{active:'yes'}),rejected(400));
+  assert.equal(badReqs.length,0);
+
+  const reqs=fixture(captain);
+  assert.deepEqual(await client('browser').setStoreCaptain(browser,7,8,{active:true}),captain);
+  assert.equal(reqs[0].method,'PUT');
+  fixture({...captain,personId:9});
+  await assert.rejects(client('browser').setStoreCaptain(browser,7,8,{active:true}),rejected(503));
+  fixture({...captain,active:false});
+  await assert.rejects(client('browser').setStoreCaptain(browser,7,8,{active:true}),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('browser').setStoreCaptain(browser,7,8,{active:true}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

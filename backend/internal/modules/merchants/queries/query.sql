@@ -182,3 +182,18 @@ SELECT person_id, active FROM operators.captain_accounts WHERE person_id = $1;
 -- name: SetCaptainState :one
 SELECT operators.set_captain_state(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
  sqlc.arg(is_active)::boolean)::bigint AS person_id;
+
+-- name: ListStoreCaptains :many
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2
+ORDER BY person_id;
+
+-- name: GetStoreCaptain :one
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2 AND person_id = $3;
+
+-- name: SetStoreCaptain :one
+SELECT fulfillment.set_store_captain(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_captain)::bigint, sqlc.arg(is_active)::boolean)::bigint AS person_id;
