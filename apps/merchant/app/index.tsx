@@ -8,8 +8,10 @@ const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 export default function Merchant(){
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
-  if(isWeb)return typeof window==='undefined'?null:merchantClient(window.location.origin,window.location.origin,'browser');
-  return nativeApi&&nativeIdentity?merchantClient(nativeApi,nativeIdentity,'native'):null;
+  try{
+   if(isWeb)return typeof window==='undefined'?null:merchantClient(window.location.origin,window.location.origin,'browser');
+   return nativeApi&&nativeIdentity?merchantClient(nativeApi,nativeIdentity,'native'):null;
+  }catch(e){if(e instanceof ServiceError&&e.status===400)return null;throw e;}
  },[isWeb]);
  const [identifier,setIdentifier]=useState('');
  const [password,setPassword]=useState('');
@@ -67,7 +69,7 @@ export default function Merchant(){
  <YStack flex={1} p="4" gap="4" w="100%" maxW={560} self="center" bg="background">
   <H2 text="right">بثواني للأعمال</H2>
   <Paragraph text="right">إدارة المتاجر المصرح بها</Paragraph>
-  {!client?<Paragraph text="right">لم تُضبط عناوين بيئة التطوير.</Paragraph>:
+  {!client?<Paragraph text="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Paragraph>:
    !session?<YStack gap="3">
     <Paragraph text="right">تسجيل الدخول</Paragraph>
     <Input accessibilityLabel="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>

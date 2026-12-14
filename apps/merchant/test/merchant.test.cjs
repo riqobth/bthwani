@@ -107,3 +107,54 @@ test('login refuses invalid provider token and does not follow flow redirects',a
   assert.equal(calls[1].init.redirect,'manual');
  }finally{global.fetch=originalFetch}
 });
+test('service configuration refuses insecure or ambiguous remote origins before fetch',()=>{
+ const requests=fixture([]);
+ try{
+  const local='http://127.0.0.1:12345';
+  for(const value of [
+   'http://example.invalid:12345','http://192.0.2.1:12345','http://localhost:12345',
+   'http://127.0.0.1','http://127.0.0.2:12345','http://127.1:12345','http://127.0.0.1:0',
+   'ftp://127.0.0.1:12345','https://user:pass@example.invalid','https://example.invalid/path',
+   'https://example.invalid?','https://example.invalid#','https://example.invalid?x=1',
+   ' https://example.invalid','not a URL'
+  ]){
+   assert.throws(()=>merchantClient(value,local,'native'),rejected(400),value);
+   assert.throws(()=>merchantClient(local,value,'native'),rejected(400),value);
+  }
+  assert.throws(()=>merchantClient(local,'http://127.0.0.1:12346','browser'),rejected(400));
+  assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
+test('canonical local and HTTPS service origins are supported',async()=>{
+ try{
+  for(const [api,identity,mode] of [
+   ['http://127.0.0.1:12345/','http://127.0.0.1:12346','native'],
+   ['https://api.example.invalid','https://identity.example.invalid/','native'],
+   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser']
+  ]){
+   const requests=fixture([valid]);
+   const session=mode==='native'?native:browser;
+   assert.deepEqual(await merchantClient(api,identity,mode).list(session),[valid]);
+   assert.equal(requests[0].url,new URL('/stores',api).href);
+  }
+ }finally{global.fetch=originalFetch}
+});
+test('real loopback HTTP request never follows a redirect with native credentials',async()=>{
+ const http=require('node:http');
+ const {once}=require('node:events');
+ const seen=[];
+ const server=http.createServer((req,res)=>{
+  seen.push({path:req.url,token:req.headers['x-session-token']});
+  if(req.url==='/stores'){res.writeHead(302,{Location:'/unexpected'});res.end();}
+  else{res.writeHead(200,{'Content-Type':'application/json'});res.end('[]');}
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  await assert.rejects(merchantClient(origin,origin,'native').list(native));
+  assert.deepEqual(seen,[{path:'/stores',token:native.token}]);
+ }finally{
+  await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
+ }
+});

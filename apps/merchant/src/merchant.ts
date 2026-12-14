@@ -19,7 +19,17 @@ function parseStores(v:unknown):Store[]{
 function validToken(v:unknown):v is string{
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
 }
+// Credentials may travel over HTTP only to a canonical same-device loopback origin.
+function serviceOrigin(value:string):string{
+ let u:URL;
+ try{u=new URL(value)}catch{throw new ServiceError(400)}
+ if((value!==u.origin&&value!==u.origin+'/')||!u.hostname||u.username||u.password||u.search||u.hash||
+  (u.protocol!=='https:'&&(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port||u.port==='0')))throw new ServiceError(400);
+ return u.origin;
+}
 export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
+ apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
+ if(mode==='browser'&&(apiUrl!==identityUrl||(typeof window!=='undefined'&&window.location.origin!==apiUrl)))throw new ServiceError(400);
  const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
  const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error'});
  function requireSession(s:Session){
