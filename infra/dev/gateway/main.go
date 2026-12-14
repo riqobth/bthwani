@@ -42,6 +42,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/stores", ap)
 	mux.Handle("/stores/", ap)
+	mux.Handle("/operator/", ap)
+	mux.Handle("/public/", ap)
 	mux.Handle("GET /self-service/login/browser", ap)
 	mux.Handle("POST /self-service/login", ap)
 	mux.Handle("GET /self-service/logout/browser", ap)

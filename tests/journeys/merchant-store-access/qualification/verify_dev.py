@@ -127,7 +127,8 @@ try:
  check('no implicit ownership',sql("SELECT count(*) FROM merchants.store_owners")=='0')
  check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate('4').stdout)
  check('draft migration applies',migrate('5').returncode==0 and version()=='5')
- check('owner profiles migration applies',migrate().returncode==0 and version()=='6')
+ check('owner profiles migration applies',migrate('6').returncode==0 and version()=='6')
+ check('store publication migration applies',migrate().returncode==0 and version()=='7')
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
@@ -319,6 +320,48 @@ try:
   check('owner submits complete profile',save(dict(current,stage='submitted'))==(200,submitted))
   check('submitted profile locked',save(dict(submitted,name='تغيير'))[0]==409 and save(dict(submitted,stage='draft',city='صنعاء'))[0]==409)
   check('withdraw preserves profile',save(dict(submitted,stage='draft'))==(200,dict(current,revision='4')))
+  stage='operator review and public discovery'
+  op=register(5); d=register(6)
+  sql(f"INSERT INTO scope_probe.people VALUES(5),(6); INSERT INTO scope_probe.identity_links VALUES ('{op[0]}',5),('{d[0]}',6); INSERT INTO operators.operators VALUES(201,5,'active'); INSERT INTO merchants.merchants VALUES(106,6,'active')")
+  check('runtime cannot assign operators directly',sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=='t')
+  pub_req=dict(name='متجر للنشر',requestId='8a21f44b-1122-4a9b-8e23-92f1e1a0d111')
+  st,pub_store=create(d[1],pub_req)
+  check('merchant D creates draft for publication',st==200 and pub_store['name']==pub_req['name'])
+  pub_id=pub_store['id']
+  pub_profile_path=f'/stores/{pub_id}/draft'
+  pub_draft=dict(name=pub_req['name'],city='صنعاء',address='شارع الزبيري',activity='بقالة',revision='1',stage='submitted')
+  st,pub_submitted=call(url,pub_profile_path,'PUT',pub_draft,token(d[1]))
+  check('merchant D submits complete store',st==200 and pub_submitted['stage']=='submitted' and pub_submitted['revision']=='2')
+  check('non-operators denied submission queue',get('/operator/store-submissions',a[1])[0]==403 and get('/operator/store-submissions',c[1])[0]==403)
+  check('non-operators denied review decision',call(url,f'/operator/store-submissions/{pub_id}/decision','POST',{'decision':'publish','revision':'2','note':''},token(a[1]))[0]==403 and call(url,f'/operator/store-submissions/{pub_id}/decision','POST',{'decision':'publish','revision':'2','note':''},token(c[1]))[0]==403)
+  check('submitted store absent from public discovery',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404)
+  st,subs=get('/operator/store-submissions',op[1])
+  check('operator sees submitted store in queue',st==200 and any(s['id']==pub_id and s['stage']=='submitted' and s['revision']=='2' for s in subs))
+  def decide(decision,revision,note='',t=op[1]):
+   return call(url,f'/operator/store-submissions/{pub_id}/decision','POST',{'decision':decision,'revision':revision,'note':note},token(t))
+  check('return_to_draft requires non-empty note',decide('return_to_draft','2','')[0]==400 and decide('return_to_draft','2','   ')[0]==400)
+  st,returned=decide('return_to_draft','2','يرجى توضيح رقم المبنى')
+  check('operator returns submission to draft with note',st==200 and returned['stage']=='draft' and returned['revision']=='3' and returned['reviewNote']=='يرجى توضيح رقم المبنى')
+  check('returned store absent from submission queue and public discovery',get('/operator/store-submissions',op[1])==(200,[]) and get('/public/stores')==(200,[]))
+  st,resub=call(url,pub_profile_path,'PUT',dict(pub_draft,address='شارع الزبيري مبنى 5',revision='3',stage='submitted'),token(d[1]))
+  check('merchant D edits and resubmits returned draft',st==200 and resub['stage']=='submitted' and resub['revision']=='4')
+  sql("UPDATE operators.operators SET state='suspended' WHERE id=201")
+  check('suspended operator denied queue and decision',get('/operator/store-submissions',op[1])[0]==403 and decide('publish','4','')[0]==403)
+  sql("UPDATE operators.operators SET state='active' WHERE id=201")
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   pub_results=list(pool.map(lambda note:decide('publish','4',note),['اعتماد أول','اعتماد ثان']))
+  check('only one concurrent publish wins',sorted(r[0] for r in pub_results)==[200,409])
+  pub_win=next(r[1] for r in pub_results if r[0]==200)
+  check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
+  check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة'}
+  check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,d_profile=get(pub_profile_path,d[1])
+  check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
+  sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
+  check('suspended merchant hides published store immediately',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404)
+  sql("UPDATE merchants.merchants SET state='active' WHERE id=106")
+  check('reactivated merchant restores published store',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)

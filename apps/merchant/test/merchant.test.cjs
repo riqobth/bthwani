@@ -197,13 +197,16 @@ test('draft retry preserves intent and rejects an unrelated response',async()=>{
 test('profile validation and revision conflicts protect drafts',async()=>{
  const profile={name:'متجر',city:'عدن',activity:'مخبز',address:'شارع',revision:'1',stage:'draft'};
  try{
-  for(const invalid of [{revision:'01'},{stage:'published'},{stage:'submitted',address:''},{name:'�'},{owner:3}]){
+  for(const invalid of [{revision:'01'},{stage:'unknown'},{stage:'submitted',address:''},{stage:'published',address:''},{name:'�'},{owner:3}]){
    fixture({...profile,...invalid});
    await assert.rejects(client('native').profile(native,7),rejected(503));
   }
   const legacy={...profile,name:'\uFEFFStore'};
   fixture(legacy);
   assert.deepEqual(await client('native').profile(native,7),legacy);
+  const published={...profile,stage:'published'};
+  fixture(published);
+  assert.deepEqual(await client('native').profile(native,7),published);
   fixture(profile);
   await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(503));
   fixture({},409);

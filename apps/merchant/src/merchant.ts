@@ -24,13 +24,13 @@ export function validDraftText(value:string){
 function parseProfile(value:unknown):DraftProfile{
  if(!record(value)||Object.keys(value).length!==6||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
-  (value.stage!=='draft'&&value.stage!=='submitted'))throw new ServiceError(503);
+  (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
  // Match Go TrimSpace. ECMAScript trim also strips U+FEFF from saved names.
  function field(v:unknown,max:number,required:boolean){
   if(typeof v!=='string'||(required&&!v)||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(503);
   return v;
  }
- const complete=value.stage==='submitted';
+ const complete=value.stage==='submitted'||value.stage==='published';
  return {name:field(value.name,100,true),city:field(value.city,80,complete),
   address:field(value.address,240,complete),activity:field(value.activity,80,complete),
   stage:value.stage,revision:value.revision};
