@@ -41,12 +41,12 @@ def wait(fn):
  raise RuntimeError(stage+': readiness timeout')
 def port(name,p):
  return int(docker('port',name,str(p)+'/tcp').removeprefix('127.0.0.1:'))
-def call(base,path,method='GET',body=None,headers=None):
+def call(base,path,method='GET',body=None,headers=None,*,timeout=5):
  h={'Accept':'application/json',**(headers or {})}
  if body is not None: h['Content-Type']='application/json'
  req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
  try:
-  with urllib.request.urlopen(req,timeout=5) as r: return r.status,json.loads(r.read() or b'null')
+  with urllib.request.urlopen(req,timeout=timeout) as r: return r.status,json.loads(r.read() or b'null')
  except urllib.error.HTTPError as e:
   return e.code,None
 def check(name,condition):
@@ -58,7 +58,8 @@ def register(i):
  e=f'probe-{i}-{secrets.token_hex(5)}@example.invalid'; password=secrets.token_urlsafe(30)
  s,f=call(kurl,'/self-service/registration/api')
  assert s==200
- s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}})
+ # Allow slow fixture provisioning without replaying a timed-out registration.
+ s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}},timeout=20)
  assert s in (200,201) and v['session_token'], f'synthetic registration returned HTTP {s}'
  return v['identity']['id'],v['session_token'],e,password
 def verify_remaining():
@@ -491,7 +492,7 @@ try:
   cap1,cap2=register(7),register(8)
   sql(f"""INSERT INTO scope_probe.people VALUES (7),(8);
     INSERT INTO scope_probe.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
-    INSERT INTO fulfillment.captains VALUES (7,true,now()+interval '1 hour'),(8,true,now()-interval '1 minute');
+    INSERT INTO fulfillment.captains (person_id,active,available_until) VALUES (7,true,NULL),(8,true,now()-interval '1 minute');
     INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
   st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('delivery order created',st==200 and shipment['totalMinor']==450)
@@ -507,12 +508,30 @@ try:
   check('delivery preparation',merchant_step('accept',1)[0]==200 and merchant_step('mark_ready',2)[0]==200)
   check('no unpaid dispatch',delivery(a,'request',3)[0]==409)
   check('delivery payment held',call(url,f'/orders/{delivery_id}/pay','POST',{'requestId':'d9999999-9999-4999-8999-999999999999'},token(a[1]))[0]==200)
+  availability='/captain/availability'
+  def set_window(who,revision,minutes):
+   return call(url,availability,'PUT',{'revision':str(revision),'minutes':minutes},token(who[1]))
+  check('no dispatch without an available Captain',delivery(a,'request',3)[0]==409)
+  check('availability is scoped to an active Captain',get(availability,a[1])[0]==404 and set_window(a,1,15)[0]==404 and get(availability,cap1[1])==(200,{'revision':'1','remainingSeconds':0}))
+  sql('UPDATE fulfillment.captains SET active=false WHERE person_id=7')
+  check('inactive Captain cannot receive new offers',set_window(cap1,1,15)[0]==404 and get(availability,cap1[1])[0]==404)
+  sql('UPDATE fulfillment.captains SET active=true WHERE person_id=7')
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   windows=list(pool.map(lambda m:set_window(cap1,1,m),[15,60]))
+  check('competing availability commands have one winner',sorted(r[0] for r in windows)==[200,409])
+  duration=[15,60][windows.index((200,{'revision':'2'}))]
+  def expiry():
+   return sql('SELECT available_until FROM fulfillment.captains WHERE person_id=7')
+  original=expiry()
+  check('retry does not extend availability',set_window(cap1,1,duration)==(200,{'revision':'2'}) and expiry()==original and 0<get(availability,cap1[1])[1]['remainingSeconds']<=60*duration)
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
   check('minimal Captain offer',get('/orders/deliveries',cap1[1])==(200,[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6'}]))
-  sql("UPDATE fulfillment.captains SET available_until=now()+interval '1 hour' WHERE person_id=8")
+  check('stop hides offers and blocks claim',set_window(cap1,2,0)==(200,{'revision':'3'}) and get('/orders/deliveries',cap1[1])==(200,[]) and delivery(cap1,'claim',6)[0]==404)
+  check('late retry cannot undo stop',set_window(cap1,1,duration)[0]==409 and get(availability,cap1[1])==(200,{'revision':'3','remainingSeconds':0}))
+  check('both Captains opt in',set_window(cap1,3,60)[0]==200 and set_window(cap2,1,60)[0]==200)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    claims=list(pool.map(lambda who:delivery(who,'claim',6),[cap1,cap2]))
   check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
@@ -522,6 +541,7 @@ try:
   sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
   check('revocation blocks handoff',merchant_step('authorize',7)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
   check('reoffer before custody',merchant_step('reoffer',7)[1]['deliveryStatus']=='offered' and delivery(other,'claim',8)==(200,{'revision':'9'}))
+  check('stop retains accepted assignment',set_window(other,2 if winner==0 else 4,0)[0]==200 and get('/orders/deliveries',other[1])[1][0]['stage']=='assigned')
   check('merchant authorizes pickup',merchant_step('authorize',9)[1]['deliveryStatus']=='authorized')
   check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',10)[0]==409 and delivery(a,'receive',10,'00000000')[0]==409 and merchant_step('reoffer',10)[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',10)[0]==404 and delivery(other,'pickup',10)==(200,{'revision':'11'}))

@@ -31,6 +31,9 @@ async function verify() {
   }
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
+  await courier.getByText('استقبال العروض لمدة 15 دقيقة',{exact:true}).click();
+  await courier.getByText('إيقاف العروض',{exact:true}).click();
+  await courier.getByText('استقبال العروض متوقف',{exact:true}).waitFor();
   const show=courier.getByText('عرض رمز التسليم',{exact:true});
   await show.waitFor();
   const code=courier.getByText(/^[0-9a-f]{8}$/);

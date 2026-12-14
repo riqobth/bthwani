@@ -29,6 +29,23 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 	return revision, err
 }
 
+const captainAvailability = `-- name: CaptainAvailability :one
+SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+WHERE provider_subject = $1
+`
+
+type CaptainAvailabilityRow struct {
+	AvailabilityRevision int64
+	RemainingSeconds     int64
+}
+
+func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtype.UUID) (CaptainAvailabilityRow, error) {
+	row := q.db.QueryRow(ctx, captainAvailability, providerSubject)
+	var i CaptainAvailabilityRow
+	err := row.Scan(&i.AvailabilityRevision, &i.RemainingSeconds)
+	return i, err
+}
+
 const captainTasks = `-- name: CaptainTasks :many
 SELECT order_id, store_id, stage, revision, handoff_code FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
@@ -983,6 +1000,24 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.Activity,
 		arg.Stage,
 	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setCaptainAvailability = `-- name: SetCaptainAvailability :one
+SELECT fulfillment.set_availability($1::uuid, $2::bigint,
+ $3::integer)::bigint AS revision
+`
+
+type SetCaptainAvailabilityParams struct {
+	Subject         pgtype.UUID
+	Expected        int64
+	DurationMinutes int32
+}
+
+func (q *Queries) SetCaptainAvailability(ctx context.Context, arg SetCaptainAvailabilityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setCaptainAvailability, arg.Subject, arg.Expected, arg.DurationMinutes)
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err

@@ -45,6 +45,7 @@ func main() {
 	mux.Handle("/orders", ap)
 	mux.Handle("/orders/", ap)
 	mux.Handle("/wallet", ap)
+	mux.Handle("/captain/availability", ap)
 	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
 	mux.Handle("/public/", ap)

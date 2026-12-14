@@ -120,14 +120,15 @@ custody recovery and tracking remain outside this synthetic journey.
 
 ### Local delivery preview
 
-Use `./dev live up customer --delivery-demo` on the prepared synthetic workstation.
+Use `./dev live up captain --delivery-demo` on the prepared synthetic workstation.
 This opt-in fixture creates separate synthetic logins, a published bakery, and
 one wallet-funded ready order. Repeating the flag preserves the current order.
 Credentials stay in the private state directory printed by the launcher.
 Open the loopback address in a separate browser profile for each role or log
 out before switching. Metro serves one role at a time.
 
-1. Request delivery in Customer. Switch with `./dev live stop customer` and
+1. In Captain, start receiving offers for 15 minutes or one hour. Switch with
+   `./dev live stop captain` and `./dev live up customer`. Request delivery in Customer. Switch with `./dev live stop customer` and
    `./dev live up captain`. Accept the offer.
 2. Switch with `./dev live stop captain` and `./dev live up merchant`.
    Select مخبز التجربة and authorize pickup.
@@ -135,6 +136,10 @@ out before switching. Metro serves one role at a time.
    pickup and show the code. Switch back to Customer and confirm receipt.
    Stop the preview with `./dev live stop`.
 
+Captain availability uses a server deadline. A stop or expiry prevents new
+claims and preserves accepted missions. Refreshing the app or retrying a
+command does not extend availability. The duration choices are local preview
+controls. Store membership and Captain admission are still separately managed.
 The apps refresh status every 12 seconds while active. There is no GPS capture.
 Customer also supports guest discovery and a single-Store cart. Open a Store
 from the marketplace or use the same URL with `?shop=<published Store id>`.

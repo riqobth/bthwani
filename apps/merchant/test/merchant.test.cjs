@@ -328,3 +328,30 @@ test('reviewed checkout binds the actor and checks the reservation and hold rece
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('Captain availability checks window bounds and revision acknowledgement',async()=>{
+ const window={remainingSeconds:0,revision:'8'};
+ try{
+  fixture(window);
+  assert.deepEqual(await client('native').availability(native),window);
+  for(const bad of [{...window,remainingSeconds:-1},{...window,remainingSeconds:1.5},{...window,revision:'08'},{...window,personId:7}]){
+   fixture(bad);
+   await assert.rejects(client('native').availability(native),rejected(503));
+  }
+  const scope='b'.repeat(64);
+  let revision='9';
+  global.fetch=async request=>{
+   if(request.method==='GET')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(request.method,'PUT');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   assert.deepEqual(await request.json(),{minutes:0,revision:'8'});
+   return Response.json({revision});
+  };
+  const api=client('native');
+  await api.list(native);
+  await api.setAvailability(native,{minutes:0,revision:'8'});
+  revision='10';
+  await assert.rejects(api.setAvailability(native,{minutes:0,revision:'8'}),rejected(503));
+  await assert.rejects(api.setAvailability(native,{minutes:1441,revision:'8'}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

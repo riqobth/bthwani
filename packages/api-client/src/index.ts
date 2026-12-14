@@ -6,6 +6,7 @@ export type DraftProfile=components['schemas']['DraftProfile'];
 export type CatalogItem=components['schemas']['CatalogItem'];
 export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput'];
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
+export type Availability=components['schemas']['CaptainAvailability'];
 export type CaptainTask=components['schemas']['CaptainTask'];
 export type DeliveryInput=components['schemas']['DeliveryInput'];
 export type PublishedStore=components['schemas']['PublishedStore'];
@@ -399,6 +400,21 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/orders',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
+  }),
+  availability:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/captain/availability',{signal,headers:writeHeaders(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const value=r.data;
+   if(!value||Object.keys(value).length!==2||typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+      !Number.isSafeInteger(value.remainingSeconds)||value.remainingSeconds<0)throw new ServiceError(503);
+   return value;
+  }),
+  setAvailability:(s:Session,body:components['schemas']['AvailabilityInput'])=>bounded(async signal=>{
+   if(!contexts.has(s)||!Number.isInteger(body.minutes)||body.minutes<0||body.minutes>1440||
+      !/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   const r=await api.PUT('/captain/availability',{signal,headers:writeHeaders(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(r.data?.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
   }),
   captainTasks:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/orders/deliveries',{signal,headers:writeHeaders(s)});
