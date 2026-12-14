@@ -6,7 +6,8 @@ import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
-import { searchStores } from '../stores/store-search';
+import { StoreList } from '../stores/StoreList';
+import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { restoreBrowserSession } from '../auth/browser-session';
 import { EnrollmentPanel } from '../../../../../packages/ui-expo/src/EnrollmentPanel';
 import { readAccount,performEnrollment,type AccountState,type EnrollmentAction } from '../../../../../packages/ui-expo/src/account-enrollment';
@@ -117,7 +118,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setDraftName(unresolved.draft.name);
  }
  const [query,setQuery]=useState('');
- const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
  const [busy,setBusy]=useState(isWeb);
  const [error,setError]=useState('');
  const [logoutPending,setLocalLogout]=useState(retryLogout);
@@ -339,15 +339,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     <Paragraph text="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Paragraph>
     <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
    </YStack>:
-   !session?<YStack gap="3">
-    <H3 text="right">تسجيل الدخول</H3>
-    <Paragraph text="right">البريد الإلكتروني</Paragraph>
-    <Input text="right" direction="ltr" autoComplete="email" aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
-    <Paragraph text="right">كلمة المرور</Paragraph>
-    <Input text="right" direction="ltr" autoComplete="current-password" aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
-    <Button theme="accent" disabled={busy||!identifier.trim()||!password} onPress={()=>signIn()}>دخول</Button>
-    <Button disabled={busy||!identifier.trim()||!password} onPress={()=>signIn(true)}>إنشاء حساب جديد</Button>
-   </YStack>:<YStack gap="4">
+   !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
+    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<YStack gap="4">
     <YStack flexDirection="row" gap="2">
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
@@ -377,17 +370,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     </YStack>:account.merchantState==='active'?<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>:null}
     </>}
     </YStack>
-    <YStack gap="3" {...(wide?{flex:1}:{})}>
-    <H3 text="right">متاجري</H3>
-    {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
-    {stores.length>0?<YStack gap="2">
-     <Input text="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);clearSelection()}} disabled={busy}/>
-     {query?<Button disabled={busy} onPress={()=>{setQuery('');setSelected(null)}}>مسح البحث</Button>:null}
-     <Paragraph text="right">عرض {visibleStores.length} من {stores.length} متجر</Paragraph>
-     {visibleStores.length===0?<Paragraph text="right">لا توجد نتائج مطابقة للبحث.</Paragraph>:null}
-    </YStack>:null}
-    {visibleStores.map(store=><Button key={store.id} disabled={busy} onPress={()=>detail(store.id)}>{store.name}</Button>)}
-    </YStack>
+    <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
+     onQueryChange={value=>{setQuery(value);clearSelection()}}
+     onClearQuery={()=>{setQuery('');setSelected(null)}} onSelect={detail}/>
     </YStack>:null}
    </YStack>}
    {busy?<Spinner aria-label="جارٍ التحميل"/>:null}
