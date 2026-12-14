@@ -8,6 +8,7 @@ import {
 } from '../../../../packages/api-client/src';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { CaptainAdmissionPanel } from '../features/captains/CaptainAdmissionPanel';
+import { LedgerOverviewPanel } from '../features/finance/LedgerOverviewPanel';
 import { WalletCreditPanel } from '../features/finance/WalletCreditPanel';
 import { MerchantAdmissionPanel } from '../features/merchants/MerchantAdmissionPanel';
 import { StoreReviewQueue } from '../features/stores/StoreReviewQueue';
@@ -218,6 +219,24 @@ export function App() {
                   label: 'إدارة الكباتن',
                   children: (
                     <CaptainAdmissionPanel
+                      client={client}
+                      session={BROWSER_SESSION}
+                      onUnauthorized={() => {
+                        setSubmissions([]);
+                        setAuthState('unauthenticated');
+                      }}
+                      onForbidden={() => {
+                        setSubmissions([]);
+                        setAuthState('forbidden');
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: 'ledger',
+                  label: 'دفتر الأستاذ',
+                  children: (
+                    <LedgerOverviewPanel
                       client={client}
                       session={BROWSER_SESSION}
                       onUnauthorized={() => {

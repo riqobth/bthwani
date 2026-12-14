@@ -723,6 +723,72 @@ func (q *Queries) ListOperatorCaptains(ctx context.Context) ([]OperatorsCaptainA
 	return items, nil
 }
 
+const listOperatorLedgerAccounts = `-- name: ListOperatorLedgerAccounts :many
+SELECT id, owner_type, owner_id, account_kind, currency, balance_minor
+FROM finance.operator_accounts
+ORDER BY id
+`
+
+func (q *Queries) ListOperatorLedgerAccounts(ctx context.Context) ([]FinanceOperatorAccount, error) {
+	rows, err := q.db.Query(ctx, listOperatorLedgerAccounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceOperatorAccount
+	for rows.Next() {
+		var i FinanceOperatorAccount
+		if err := rows.Scan(
+			&i.ID,
+			&i.OwnerType,
+			&i.OwnerID,
+			&i.AccountKind,
+			&i.Currency,
+			&i.BalanceMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOperatorLedgerEntries = `-- name: ListOperatorLedgerEntries :many
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries
+ORDER BY entry_id DESC
+LIMIT 100
+`
+
+func (q *Queries) ListOperatorLedgerEntries(ctx context.Context) ([]FinanceEntrySummary, error) {
+	rows, err := q.db.Query(ctx, listOperatorLedgerEntries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceEntrySummary
+	for rows.Next() {
+		var i FinanceEntrySummary
+		if err := rows.Scan(
+			&i.EntryID,
+			&i.ReferenceType,
+			&i.ReferenceID,
+			&i.Currency,
+			&i.AmountMinor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOperatorMerchants = `-- name: ListOperatorMerchants :many
 SELECT id, person_id, state FROM operators.merchant_accounts ORDER BY id
 `

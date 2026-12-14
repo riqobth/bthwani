@@ -154,6 +154,15 @@ type FinanceMerchantWallet struct {
 	BalanceMinor    int64
 }
 
+type FinanceOperatorAccount struct {
+	ID           int64
+	OwnerType    string
+	OwnerID      int64
+	AccountKind  string
+	Currency     string
+	BalanceMinor int64
+}
+
 type FinancePosting struct {
 	ID          int64
 	EntryID     int64

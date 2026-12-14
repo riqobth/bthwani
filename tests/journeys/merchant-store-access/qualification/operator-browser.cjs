@@ -95,6 +95,10 @@ async function verify() {
   await captainRow.getByRole('button', { name: 'تفعيل' }).click();
   await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
+  await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
+  await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
+  await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
+
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await page.getByRole('button', { name: 'دخول' }).waitFor();

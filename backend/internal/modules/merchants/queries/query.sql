@@ -197,3 +197,14 @@ WHERE provider_subject = $1 AND store_id = $2 AND person_id = $3;
 -- name: SetStoreCaptain :one
 SELECT fulfillment.set_store_captain(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_captain)::bigint, sqlc.arg(is_active)::boolean)::bigint AS person_id;
+
+-- name: ListOperatorLedgerAccounts :many
+SELECT id, owner_type, owner_id, account_kind, currency, balance_minor
+FROM finance.operator_accounts
+ORDER BY id;
+
+-- name: ListOperatorLedgerEntries :many
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries
+ORDER BY entry_id DESC
+LIMIT 100;
