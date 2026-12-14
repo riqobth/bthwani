@@ -15,7 +15,9 @@ for key, executable in {
  "TS_OPENAPI":"ts-openapi-modules/.bin/openapi-typescript",
 }.items():
  os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
-os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or "")
+# Non-interactive agent/service shells need not inherit the login PATH.
+os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or
+                      shutil.which("node",path=str(pathlib.Path.home()/".local/bin")) or "")
 os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
 for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN"):
  name="BTHWANI_"+key

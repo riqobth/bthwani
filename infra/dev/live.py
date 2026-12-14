@@ -184,6 +184,18 @@ def delivery_demo():
 
 
 def up(role):
+    # Check the interpreter used by the contract generator and UI shims before
+    # changing services, dependencies or the persistent database.
+    node = Path(env.get("BTHWANI_NODE", ""))
+    if (not node.is_absolute() or node.name != "node" or
+            not node.is_file() or not os.access(node, os.X_OK)):
+        raise SystemExit("Qualified Node v24.24.0 not found. Set BTHWANI_NODE to its absolute executable path.")
+    try:
+        version = sp.check_output([node, "--version"], text=True).strip()
+    except (OSError, sp.CalledProcessError):
+        raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
+    if version != "v24.24.0":
+        raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
     running = next((r for r in roles if active(r)), None)
     role = role or running or "merchant"
     if running and role != running:
