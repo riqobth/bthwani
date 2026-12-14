@@ -129,7 +129,8 @@ try:
  check('draft migration applies',migrate('5').returncode==0 and version()=='5')
  check('owner profiles migration applies',migrate('6').returncode==0 and version()=='6')
  check('store publication migration applies',migrate('7').returncode==0 and version()=='7')
- check('store catalog migration applies',migrate().returncode==0 and version()=='8')
+ check('store catalog migration applies',migrate('8').returncode==0 and version()=='8')
+ check('orders and reservations migration applies',migrate().returncode==0 and version()=='9')
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
@@ -396,6 +397,44 @@ try:
   check('suspended merchant hides published store and catalog immediately',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404 and get(f'/public/stores/{pub_id}/items')[0]==404)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=106")
   check('reactivated merchant restores published store and catalog',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub) and get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
+  stage='orders and atomic stock reservation'
+  check('runtime cannot write orders directly',sql("SELECT NOT has_table_privilege('scope_runtime','commerce.orders','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','commerce.order_items','INSERT,UPDATE,DELETE')")=='t')
+  ord_req={'requestId':'c1111111-1111-4111-8111-111111111111','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
+  check('unmapped cannot create order',call(url,'/orders','POST',ord_req,token(c[1]))[0]==403)
+  check('unpublished store order rejected',call(url,'/orders','POST',{**ord_req,'storeId':created['id']},token(a[1]))[0]==404)
+  check('unavailable item order rejected',call(url,'/orders','POST',{'requestId':'c2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item2['id'],'quantity':1}]},token(a[1]))[0]==409)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+   ord_results=list(pool.map(lambda t:call(url,'/orders','POST',ord_req,token(t)),[a[1]]*4))
+  check('concurrent order creation returns one order',all(r==ord_results[0] and r[0]==200 for r in ord_results))
+  o1=ord_results[0][1]
+  check('order reserves stock and computes total',o1['status']=='pending' and o1['totalMinor']==600 and o1['revision']=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
+  check('changed order requestId conflicts',call(url,'/orders','POST',{**ord_req,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==409)
+  check('other customer cannot access or cancel order',get('/orders',b[1])==(200,[]) and get(f"/orders/{o1['id']}",b[1])[0]==404 and call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(b[1]))[0]==404)
+  race_a={'requestId':'c3333333-3333-4333-8333-333333333333','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
+  race_b={'requestId':'c4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   race_results=list(pool.map(lambda p:call(url,'/orders','POST',p[1],token(p[0])),[(a[1],race_a),(b[1],race_b)]))
+  check('competing checkouts allow exact single winner without oversell',sorted(r[0] for r in race_results)==[200,409] and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==1)
+  race_win_idx=next(i for i,r in enumerate(race_results) if r[0]==200)
+  o_win=race_results[race_win_idx][1]
+  win_tok=[a[1],b[1]][race_win_idx]
+  st,o1_cancelled=call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
+  check('customer cancel restores stock',st==200 and o1_cancelled['status']=='cancelled' and o1_cancelled['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
+  check('double cancel is idempotent without double restore',call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(a[1]))==(200,o1_cancelled) and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
+  st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر محسن','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'3'},token(d[1]))
+  check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='4' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
+  check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
+  st,o_rejected=call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
+  check('merchant reject restores reserved stock',st==200 and o_rejected['status']=='rejected' and o_rejected['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==5)
+  st,o3=call(url,'/orders','POST',{'requestId':'c5555555-5555-4555-8555-555555555555','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('customer creates order for full fulfillment transition',st==200 and o3['totalMinor']==450 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==4)
+  st,o3_acc=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))
+  check('merchant accepts order and customer cannot cancel accepted order',st==200 and o3_acc['status']=='accepted' and o3_acc['revision']=='2' and call(url,f"/orders/{o3['id']}/cancel",'POST',{'revision':'2'},token(a[1]))[0]==409)
+  check('invalid order transition rejected',call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'complete','revision':'2'},token(d[1]))[0]==409)
+  st,o3_ready=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
+  check('merchant marks order ready',st==200 and o3_ready['status']=='ready' and o3_ready['revision']=='3')
+  st,o3_done=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
+  check('merchant completes order',st==200 and o3_done['status']=='completed' and o3_done['revision']=='4')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)

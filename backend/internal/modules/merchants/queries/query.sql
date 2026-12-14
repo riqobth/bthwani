@@ -83,3 +83,39 @@ SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigi
 -- name: ListPublicStoreItems :many
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty
 FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
+
+-- name: CreateOrder :one
+SELECT commerce.create_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[])::bigint AS order_id;
+
+-- name: ListCustomerOrders :many
+SELECT id, store_id, status, currency, total_minor, revision
+FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id;
+
+-- name: GetCustomerOrder :one
+SELECT id, store_id, status, currency, total_minor, revision
+FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2;
+
+-- name: ListCustomerOrderItems :many
+SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
+FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id;
+
+-- name: CancelCustomerOrder :one
+SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(expected)::bigint)::bigint AS revision;
+
+-- name: ListStoreOrders :many
+SELECT id, store_id, status, currency, total_minor, revision
+FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
+
+-- name: GetStoreOrder :one
+SELECT id, store_id, status, currency, total_minor, revision
+FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
+
+-- name: ListStoreOrderItems :many
+SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
+FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AND order_id = $3 ORDER BY item_id;
+
+-- name: TransitionStoreOrder :one
+SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint, sqlc.arg(action)::text)::bigint AS revision;

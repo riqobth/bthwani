@@ -1,0 +1,392 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
+	var out httpapi.CreateOrderInput
+	fields, ok := decodeObjectFields(body, 16384, "requestId", "storeId", "items")
+	if !ok {
+		return out, nil, nil, false
+	}
+	reqStr, okR := fields["requestId"].(string)
+	reqID, err := uuid.Parse(reqStr)
+	storeID, okS := parseStrictInt64(fields["storeId"], 1, 9007199254740991)
+	rawItems, okI := fields["items"].([]any)
+	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
+		return out, nil, nil, false
+	}
+
+	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
+	itemIDs := make([]int64, 0, len(rawItems))
+	quantities := make([]int32, 0, len(rawItems))
+	seen := make(map[int64]struct{}, len(rawItems))
+
+	for _, entry := range rawItems {
+		rawBytes, err := json.Marshal(entry)
+		if err != nil {
+			return out, nil, nil, false
+		}
+		dec := json.NewDecoder(bytes.NewReader(rawBytes))
+		dec.UseNumber()
+		var obj map[string]any
+		if dec.Decode(&obj) != nil || obj == nil || len(obj) != 2 {
+			return out, nil, nil, false
+		}
+		itemID, okID := parseStrictInt64(obj["itemId"], 1, 9007199254740991)
+		qty, okQ := parseStrictInt32(obj["quantity"], 1, 10000)
+		if !okID || !okQ {
+			return out, nil, nil, false
+		}
+		if _, dup := seen[itemID]; dup {
+			return out, nil, nil, false
+		}
+		seen[itemID] = struct{}{}
+		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty})
+		itemIDs = append(itemIDs, itemID)
+		quantities = append(quantities, qty)
+	}
+
+	return httpapi.CreateOrderInput{
+		RequestId: reqID,
+		StoreId:   storeID,
+		Items:     items,
+	}, itemIDs, quantities, true
+}
+
+func decodeOrderCancel(body io.Reader) (int64, bool) {
+	raw, err := io.ReadAll(io.LimitReader(body, 4097))
+	if err != nil || len(raw) > 4096 || !utf8.Valid(raw) {
+		return 0, false
+	}
+	f, ok := stringFields(bytes.NewReader(raw), 4096, "revision")
+	if !ok {
+		return 0, false
+	}
+	rev, err := strconv.ParseInt(f["revision"], 10, 64)
+	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] {
+		return 0, false
+	}
+	return rev, true
+}
+
+func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, int64, bool) {
+	f, ok := stringFields(body, 4096, "action", "revision")
+	if !ok {
+		return "", 0, false
+	}
+	action := httpapi.OrderTransitionInputAction(f["action"])
+	rev, err := strconv.ParseInt(f["revision"], 10, 64)
+	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] || !action.Valid() {
+		return "", 0, false
+	}
+	return action, rev, true
+}
+
+func buildOrder(id, storeID int64, status, currency string, totalMinor, revision int64, lines []httpapi.OrderLineItem) httpapi.Order {
+	if lines == nil {
+		lines = []httpapi.OrderLineItem{}
+	}
+	return httpapi.Order{
+		Id:         id,
+		StoreId:    storeID,
+		Status:     httpapi.OrderStatus(status),
+		Currency:   currency,
+		TotalMinor: totalMinor,
+		Revision:   strconv.FormatInt(revision, 10),
+		Items:      lines,
+	}
+}
+
+func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
+	o, err := a.q.GetCustomerOrder(ctx, queries.GetCustomerOrderParams{ProviderSubject: subj, ID: id})
+	if err != nil {
+		return httpapi.Order{}, err
+	}
+	rows, err := a.q.ListCustomerOrderItems(ctx, queries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: id})
+	if err != nil {
+		return httpapi.Order{}, err
+	}
+	lines := make([]httpapi.OrderLineItem, 0, len(rows))
+	for _, v := range rows {
+		lines = append(lines, httpapi.OrderLineItem{
+			ItemId:         v.ItemID,
+			Title:          v.Title,
+			Unit:           v.Unit,
+			UnitPriceMinor: v.UnitPriceMinor,
+			Quantity:       v.Quantity,
+			LineTotalMinor: v.LineTotalMinor,
+		})
+	}
+	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.TotalMinor, o.Revision, lines), nil
+}
+
+func (a api) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
+	o, err := a.q.GetStoreOrder(ctx, queries.GetStoreOrderParams{ProviderSubject: subj, StoreID: storeID, ID: orderID})
+	if err != nil {
+		return httpapi.Order{}, err
+	}
+	rows, err := a.q.ListStoreOrderItems(ctx, queries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: storeID, OrderID: orderID})
+	if err != nil {
+		return httpapi.Order{}, err
+	}
+	lines := make([]httpapi.OrderLineItem, 0, len(rows))
+	for _, v := range rows {
+		lines = append(lines, httpapi.OrderLineItem{
+			ItemId:         v.ItemID,
+			Title:          v.Title,
+			Unit:           v.Unit,
+			UnitPriceMinor: v.UnitPriceMinor,
+			Quantity:       v.Quantity,
+			LineTotalMinor: v.LineTotalMinor,
+		})
+	}
+	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.TotalMinor, o.Revision, lines), nil
+}
+
+func (a api) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	rows, err := a.q.ListCustomerOrders(r.Context(), subj)
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.Order, 0, len(rows))
+	for _, v := range rows {
+		itemRows, err := a.q.ListCustomerOrderItems(r.Context(), queries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: v.ID})
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		lines := make([]httpapi.OrderLineItem, 0, len(itemRows))
+		for _, li := range itemRows {
+			lines = append(lines, httpapi.OrderLineItem{
+				ItemId:         li.ItemID,
+				Title:          li.Title,
+				Unit:           li.Unit,
+				UnitPriceMinor: li.UnitPriceMinor,
+				Quantity:       li.Quantity,
+				LineTotalMinor: li.LineTotalMinor,
+			})
+		}
+		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.TotalMinor, v.Revision, lines))
+	}
+	respond(w, 200, out)
+}
+
+func (a api) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	if !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	orderID, err := a.q.CreateOrder(r.Context(), queries.CreateOrderParams{
+		Subject:     subj,
+		TargetStore: input.StoreId,
+		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
+		ItemIds:     itemIDs,
+		Quantities:  quantities,
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case orderID == -4:
+		reject(w, 403)
+	case orderID == -2:
+		reject(w, 400)
+	case orderID == 0:
+		reject(w, 404)
+	case orderID < 0:
+		reject(w, 409)
+	default:
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, order)
+	}
+}
+
+func (a api) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) {
+		reject(w, 400)
+		return
+	}
+	order, err := a.loadCustomerOrder(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		reject(w, 404)
+		return
+	}
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	respond(w, 200, order)
+}
+
+func (a api) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) || !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	rev, ok := decodeOrderCancel(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	next, err := a.q.CancelCustomerOrder(r.Context(), queries.CancelCustomerOrderParams{
+		Subject:     subj,
+		TargetOrder: id,
+		Expected:    rev,
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case next == 0:
+		reject(w, 404)
+	case next < 0:
+		reject(w, 409)
+	default:
+		order, err := a.loadCustomerOrder(r.Context(), subj, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, order)
+	}
+}
+
+func (a api) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) {
+		reject(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	owned, err := a.q.IsStoreOwner(r.Context(), queries.IsStoreOwnerParams{ProviderSubject: subj, StoreID: id})
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	if !owned {
+		reject(w, 404)
+		return
+	}
+	rows, err := a.q.ListStoreOrders(r.Context(), queries.ListStoreOrdersParams{ProviderSubject: subj, StoreID: id})
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.Order, 0, len(rows))
+	for _, v := range rows {
+		itemRows, err := a.q.ListStoreOrderItems(r.Context(), queries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: id, OrderID: v.ID})
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		lines := make([]httpapi.OrderLineItem, 0, len(itemRows))
+		for _, li := range itemRows {
+			lines = append(lines, httpapi.OrderLineItem{
+				ItemId:         li.ItemID,
+				Title:          li.Title,
+				Unit:           li.Unit,
+				UnitPriceMinor: li.UnitPriceMinor,
+				Quantity:       li.Quantity,
+				LineTotalMinor: li.LineTotalMinor,
+			})
+		}
+		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.TotalMinor, v.Revision, lines))
+	}
+	respond(w, 200, out)
+}
+
+func (a api) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, id int64, orderId int64) {
+	subject, ok := a.requireStoreOwner(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) || !validID(orderId) || !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	action, rev, ok := decodeOrderTransition(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	next, err := a.q.TransitionStoreOrder(r.Context(), queries.TransitionStoreOrderParams{
+		Subject:     subj,
+		TargetStore: id,
+		TargetOrder: orderId,
+		Expected:    rev,
+		Action:      string(action),
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case next == 0:
+		reject(w, 404)
+	case next < 0:
+		reject(w, 409)
+	default:
+		order, err := a.loadStoreOrder(r.Context(), subj, id, orderId)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, order)
+	}
+}
