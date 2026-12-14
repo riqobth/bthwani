@@ -1,4 +1,8 @@
-"""Check the initial governance documents, not product correctness."""
+"""Bounded checks for the required Markdown authorities, not semantic acceptance.
+
+Recognizes plain ATX headings, fenced blocks and simple inline local links.
+It is not a general Markdown parser or external link checker.
+"""
 from pathlib import Path
 import re
 import sys
@@ -9,50 +13,111 @@ REQUIRED = (
     "docs/PRODUCT.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
 )
 LINK = re.compile(r"\]\(([^)]+)\)")
+INLINE_CODE = re.compile(r"(\x60+).*?\1")
+FENCE = re.compile(r"^ {0,3}(\x60{3,}|~{3,})(.*)$")
+HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$")
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def inside(root, path):
+    return path == root or root in path.parents
+
+
+def scan(text):
+    """Collect plain heading anchors, inline links and basic body/fence facts."""
+    anchors = set()
+    links = []
+    fence = None
+    fence_start = None
+    has_body = False
+    for lineno, line in enumerate(text.splitlines(), 1):
+        marker = FENCE.match(line)
+        if fence is not None:
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+                fence_start = None
+            continue
+        if marker:
+            fence = marker[1]
+            fence_start = lineno
+            continue
+        if line.startswith(("    ", "\t")):
+            continue
+        heading = HEADING.match(line)
+        if heading:
+            label = heading[2].strip().lower()
+            stem = re.sub(r"[^\w -]", "", label).replace(" ", "-")
+            if stem:
+                anchor = stem
+                suffix = 1
+                while anchor in anchors:
+                    anchor = f"{stem}-{suffix}"
+                    suffix += 1
+                anchors.add(anchor)
+        elif line.strip() and not re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
+            has_body = True
+        for match in LINK.finditer(INLINE_CODE.sub("", line)):
+            links.append((lineno, match[1].strip()))
+    return anchors, links, has_body, fence_start
+
 
 def check(root):
     root = root.resolve()
     errors = []
+    documents = {}
     for name in REQUIRED:
         path = root / name
-        if not path.is_file() or path.is_symlink():
-            errors.append(f"{name}: missing or non-regular authority")
+        if path.is_symlink() or not path.is_file() or not inside(root, path.resolve()):
+            errors.append(f"{name}: missing, non-regular or outside authority")
             continue
         try:
             text = path.read_bytes().decode("utf-8")
         except UnicodeError:
             errors.append(f"{name}: invalid UTF-8")
             continue
+        except OSError:
+            errors.append(f"{name}: unreadable authority")
+            continue
         if not text.strip() or not text.endswith("\n"):
             errors.append(f"{name}: empty or missing final newline")
-        fence = None
         for lineno, line in enumerate(text.splitlines(), 1):
             if line.rstrip() != line:
                 errors.append(f"{name}:{lineno}: trailing whitespace")
-            marker = re.match(r"^\s*(`{3,}|~{3,})", line)
-            if marker:
-                token = marker.group(1)
-                if fence is None:
-                    fence = token
-                elif token[0] == fence[0] and len(token) >= len(fence):
-                    fence = None
+        anchors, links, has_body, fence_start = scan(text)
+        if not has_body:
+            errors.append(f"{name}: missing document body")
+        if fence_start is not None:
+            errors.append(f"{name}:{fence_start}: unclosed fenced block")
+        documents[path.resolve()] = (anchors, links)
+
+    for path, (anchors, links) in documents.items():
+        name = path.relative_to(root)
+        for lineno, target in links:
+            if not target or SCHEME.match(target) or target.startswith("//"):
                 continue
-            if fence or line.startswith(("    ", "\t")):
-                continue
-            for match in LINK.finditer(line):
-                target = match.group(1).strip()
-                if not target or target.startswith("#") or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", target):
-                    continue
-                dest = (path.parent / unquote(target.split("#", 1)[0])).resolve()
-                if root not in dest.parents and dest != root:
-                    errors.append(f"{name}:{lineno}: local link escapes repository")
-                elif not dest.exists():
-                    errors.append(f"{name}:{lineno}: broken local link {target}")
+            relative, sep, fragment = target.partition("#")
+            dest = (path.parent / unquote(relative)).resolve() if relative else path
+            if not inside(root, dest):
+                errors.append(f"{name}:{lineno}: local link escapes repository")
+            elif not dest.exists():
+                errors.append(f"{name}:{lineno}: broken local link {target}")
+            elif sep and fragment and dest.suffix.lower() == ".md" and dest.is_file():
+                if dest in documents:
+                    target_anchors = documents[dest][0]
+                else:
+                    try:
+                        target_anchors = scan(dest.read_text(encoding="utf-8"))[0]
+                    except (OSError, UnicodeError):
+                        errors.append(f"{name}:{lineno}: unreadable anchor target {relative}")
+                        continue
+                if unquote(fragment) not in target_anchors:
+                    errors.append(f"{name}:{lineno}: broken local heading anchor {target}")
     return errors
+
 
 if __name__ == "__main__":
     failures = check(Path(__file__).resolve().parents[1])
     if failures:
         print("\n".join(failures), file=sys.stderr)
         sys.exit(1)
-    print("PASS: governance documents and local links (documentation scope only)")
+    print("PASS: required governance documents, body, fences and simple local links (documentation scope only)")
