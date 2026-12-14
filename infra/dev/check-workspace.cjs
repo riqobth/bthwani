@@ -82,6 +82,20 @@ function cycles(units) {
  for(const name of units.keys())visit(name,[]);
  return errors;
 }
+// Follow the declared internal graph, not only the immediate dependencies.
+function dependencyPath(units, start, target) {
+ const seen = new Set();
+ function visit(name, chain) {
+  if (name === target) return [...chain, name];
+  if (seen.has(name) || !units.has(name)) return;
+  seen.add(name);
+  for (const dep of Object.keys(dependencyNames(units.get(name)))) {
+   const result = visit(dep, [...chain, name]);
+   if (result) return result;
+  }
+ }
+ return visit(start, []);
+}
 function check() {
  const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
  const fail=(where,msg)=>errors.push(where+': '+msg);
@@ -124,6 +138,13 @@ function check() {
   }
  }
  for(const c of cycles(units))fail('dependency cycle',c);
+ // Platform-neutral contracts and design tokens, and the DOM-only Operator,
+ // must remain independent of Expo even through an intermediate package.
+ for (const name of ['@bthwani/operator','@bthwani/api-client','@bthwani/design-tokens']) {
+  const chain = dependencyPath(units, name, '@bthwani/ui-expo');
+  if (chain) fail(name, 'Expo UI dependency crosses platform boundary: '+chain.join(' -> '));
+ }
+
  const shared=units.get('@bthwani/ui-expo');
  if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','tamagui']){
   const app=units.get('@bthwani/'+role);if(!app)continue;
@@ -135,5 +156,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={imports,importViolation,cycles,rawColors};
+module.exports={imports,importViolation,cycles,rawColors,dependencyPath};
 if(require.main===module)check();
