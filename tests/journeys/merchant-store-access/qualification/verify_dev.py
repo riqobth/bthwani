@@ -180,7 +180,7 @@ try:
   stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
-  stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  stage='backend'; proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
   # The API writes its loopback URL in one short line. Never wait for a newline.
   if not select.select([proc.stdout],[],[],15)[0]:raise RuntimeError('API startup timeout')
   if os.read(proc.stdout.fileno(),256) != (browser_origin+'\n').encode():
@@ -777,7 +777,7 @@ clean_on_exit = true
 [proxy]
 enabled = false
 """)
-   benv={**env,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
+   benv={**env,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{ap}','BTHWANI_API_BROWSER_ORIGIN':url}
    genv={**env,'DEV_QUALIFICATION':'1','DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
    stop_api(proc);proc=None
    children=[]
@@ -909,7 +909,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
      return probe.connect_ex(('127.0.0.1',ap))!=0
    wait(api_stopped)
    check('integrated processes stopped',all(c.poll() is not None for _,c in children) and api_stopped())
-   proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+   proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
    wait(lambda:get('/stores')[0]==401)
    check('original backend resumed with same data',get('/stores',b[1])==(200,expected))
   verify_remaining()

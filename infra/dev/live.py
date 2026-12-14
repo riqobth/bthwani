@@ -258,8 +258,8 @@ def up(role):
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
-           "PROBE_SYNTHETIC_LOCAL": "1", "PROBE_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
-           "PROBE_IDENTITY_URL": identity, "PROBE_LISTEN": "127.0.0.1:60282", "PROBE_BROWSER_ORIGIN": origin})
+           "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
+           "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282", "BTHWANI_API_BROWSER_ORIGIN": origin})
     app = root / "apps" / role
     if role == "operator":
         start(role, app, [ui_bin, "--host", "127.0.0.1", "--port", "60283", "--strictPort"],

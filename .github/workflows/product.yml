@@ -41,7 +41,7 @@ jobs:
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
           go vet -mod=readonly ./...
           go test -mod=readonly -race ./...
-          go build -mod=readonly -o probe-api ./cmd/api
+          go build -mod=readonly -o bthwani-api ./cmd/api
           sha256sum --check ../infra/dev/migrations.sha256
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate

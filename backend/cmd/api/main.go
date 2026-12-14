@@ -84,7 +84,7 @@ func main() {
 	mux.HandleFunc("POST /self-service/registration", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
-	if webRoot := os.Getenv("PROBE_WEB_ROOT"); webRoot != "" {
+	if webRoot := os.Getenv("BTHWANI_API_WEB_ROOT"); webRoot != "" {
 		root, err := os.OpenRoot(webRoot)
 		if err != nil {
 			panic("invalid web export root")

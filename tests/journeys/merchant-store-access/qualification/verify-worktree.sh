@@ -33,7 +33,7 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  "$BTHWANI_SQLC" generate
  "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
- "$BTHWANI_GO" build -mod=readonly -o probe-api ./cmd/api
+ "$BTHWANI_GO" build -mod=readonly -o bthwani-api ./cmd/api
 )
 "$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
 (cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
