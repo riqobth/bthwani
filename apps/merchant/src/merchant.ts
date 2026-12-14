@@ -4,14 +4,26 @@ export type Store=components['schemas']['Store'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
+// Generated types describe the wire contract, but cannot validate untrusted JSON.
+function storeId(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=1}
+function parseStore(v:unknown):Store{
+ if(!record(v)||Array.isArray(v)||!storeId(v.id)||typeof v.name!=='string'||v.name.length===0||Object.keys(v).some(k=>k!=='id'&&k!=='name'))throw new ServiceError(503);
+ return {id:v.id,name:v.name};
+}
+function parseStores(v:unknown):Store[]{
+ if(!Array.isArray(v))throw new ServiceError(503);
+ const stores=v.map(parseStore);
+ if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
+ return stores;
+}
 export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
  const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
  const api=createClient<paths>({baseUrl:apiUrl,credentials});
  const headers=(s:Session)=>s.mode==='native'?{'X-Session-Token':s.token}:{};
  async function list(s:Session):Promise<Store[]>{
   const r=await api.GET('/stores',{headers:headers(s)});
-  if(!r.response.ok||!r.data)throw new ServiceError(r.response.status);
-  return r.data;
+  if(!r.response.ok)throw new ServiceError(r.response.status);
+  return parseStores(r.data);
  }
  return {
   async login(identifier:string,password:string):Promise<Session>{
@@ -38,9 +50,12 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
   },
   list,
   async detail(s:Session,id:number):Promise<Store>{
+   if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}',{headers:headers(s),params:{path:{id}}});
-   if(!r.response.ok||!r.data)throw new ServiceError(r.response.status);
-   return r.data;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const store=parseStore(r.data);
+   if(store.id!==id)throw new ServiceError(503);
+   return store;
   },
   async logout(s:Session):Promise<void>{
    if(s.mode==='native'){

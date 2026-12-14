@@ -1,0 +1,8 @@
+#!/bin/sh
+# Compile and test the actual Merchant client using existing pinned dependencies.
+set -eu
+cd "$(dirname "$0")/.."
+out="$(mktemp -d "$PWD/.client-test-XXXXXX")"
+trap 'rm -r "$out"' EXIT HUP INT TERM
+node_modules/.bin/tsc --ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --outDir "$out" src/merchant.ts
+BTHWANI_CLIENT_TEST_OUTPUT="$out" "${BTHWANI_NODE:-node}" --test test/merchant.test.cjs
