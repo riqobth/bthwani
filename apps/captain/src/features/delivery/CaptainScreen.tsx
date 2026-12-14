@@ -1,3 +1,4 @@
+import { colors } from '@bthwani/design-tokens';
 import { useEffect, useState } from 'react';
 import { Button, H4, Paragraph, YStack } from 'tamagui';
 import { type CaptainTask } from '@bthwani/api-client';
@@ -26,11 +27,11 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
   },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
  }
  return <YStack gap="3">
-  <YStack p="4" rounded={18} bg="#D8EEE5" gap="2">
+  <YStack p="4" rounded={18} bg={colors.surfaceTint} gap="2">
    <H4 text="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</H4>
    <Paragraph text="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Paragraph>
    {minutes?<Button disabled={busy} onPress={()=>update(0)}>إيقاف العروض</Button>:<>
-    <Button disabled={busy} bg="#12634F" color="white" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
+    <Button disabled={busy} bg={colors.actionPrimary} color={colors.textOnAction} onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
     <Button disabled={busy} onPress={()=>update(60)}>استقبال العروض لمدة ساعة</Button>
    </>}
   </YStack>

@@ -32,6 +32,21 @@ function imports(file, text) {
  visit(tree);
  return found;
 }
+// Catch literal colors in actual visual properties, not arbitrary strings or IDs.
+const visualColor = /^(?:bg|background|backgroundColor|color|colorPrimary|border(?:Color|Top|Bottom|Left|Right)|fill|stroke|shadowColor)$/;
+function rawColors(file,text) {
+ const tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true),found=[];
+ function visit(node){
+  if(ts.isJsxAttribute(node)||ts.isPropertyAssignment(node)){
+   const name=node.name.getText(tree).replace(/^['"]|['"]$/g,'');
+   let val=node.initializer;
+   if(val&&ts.isJsxExpression(val))val=val.expression;
+   if(visualColor.test(name)&&val&&ts.isStringLiteralLike(val)&&(/#[a-f0-9]{3,8}\b/i.test(val.text)||/^(white|black)$/i.test(val.text)))found.push(name+'='+val.text);
+  }
+  ts.forEachChild(node,visit);
+ }
+ visit(tree);return found;
+}
 function dependencyNames(unit) {
  return {...unit.manifest.dependencies,...unit.manifest.devDependencies,...unit.manifest.peerDependencies,...unit.manifest.optionalDependencies};
 }
@@ -46,7 +61,7 @@ function importViolation(unit, file, spec, units) {
  const target = units.get(name);
  if (!target) {
   if (spec.startsWith('@bthwani/')) return 'unknown BTHWANI workspace package';
-  if (name !== 'node:fs' && !spec.startsWith('node:') && !Object.hasOwn(dependencyNames(unit),name)) return 'undeclared package dependency';
+  if (!spec.startsWith('node:') && !Object.hasOwn(dependencyNames(unit),name)) return 'undeclared package dependency';
   return;
  }
  if (target.kind === 'apps') return 'application internals are not reusable packages';
@@ -95,7 +110,9 @@ function check() {
    if(typeof target!=='string' || !target.startsWith('./src/') || !inside(path.resolve(u.dir,target),path.join(u.dir,'src')) || !fs.existsSync(path.resolve(u.dir,target)))fail(label,'invalid source export '+key);
   }
   for(const f of sources(u.dir)){
-   for(const spec of imports(f,fs.readFileSync(f,'utf8'))){
+   const text=fs.readFileSync(f,'utf8');
+   if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
+   for(const spec of imports(f,text)){
     const why=importViolation(u,f,spec,units);
     if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
     if(!spec.startsWith('@bthwani/'))continue;
@@ -116,7 +133,7 @@ function check() {
   }catch(e){fail(role,'missing shared runtime '+lib);}
  }
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
- else console.log('PASS workspace names, imports, exports, dependency direction, cycles and resolved runtime owners');
+ else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={imports,importViolation,cycles};
+module.exports={imports,importViolation,cycles,rawColors};
 if(require.main===module)check();

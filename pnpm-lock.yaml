@@ -190,6 +190,9 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@bthwani/ui-expo':
         specifier: workspace:*
         version: link:../../packages/ui-expo
@@ -269,6 +272,9 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@bthwani/ui-expo':
         specifier: workspace:*
         version: link:../../packages/ui-expo
@@ -427,6 +433,9 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       antd:
         specifier: 6.7.4
         version: 6.7.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -459,11 +468,16 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
 
+  packages/design-tokens: {}
+
   packages/ui-expo:
     dependencies:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
       '@tamagui/config':
         specifier: 3.3.3
         version: 3.3.3(da022223d3e672a8110dc6d726d505a5)

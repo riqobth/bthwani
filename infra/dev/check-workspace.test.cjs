@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {imports,importViolation,cycles}=require('./check-workspace.cjs');
+const {imports,importViolation,cycles,rawColors}=require('./check-workspace.cjs');
 const app={name:'@bthwani/customer',kind:'apps',dir:'/repo/apps/customer',manifest:{dependencies:{'@bthwani/api-client':'workspace:*'}}};
 const api={name:'@bthwani/api-client',kind:'packages',dir:'/repo/packages/api-client',manifest:{exports:{'.':'./src/index.ts'}}};
 const merchant={name:'@bthwani/merchant',kind:'apps',dir:'/repo/apps/merchant',manifest:{}};
@@ -21,4 +21,8 @@ test('reject cycles across workspace packages',()=>{
  const a={...api,manifest:{dependencies:{'@bthwani/ui':'workspace:*'}}};
  const b={name:'@bthwani/ui',manifest:{dependencies:{[a.name]:'workspace:*'}}};
  assert.equal(cycles(new Map([[a.name,a],[b.name,b]])).length,1);
+});
+
+test('detect literal UI colors without treating IDs, anchors or semantic tokens as colors',()=>{
+ assert.deepEqual(rawColors('a.tsx', '<Box bg="#12634F" color={colors.actionPrimary} style={{borderBottom:"1px solid #e5ece8",backgroundColor:"white"}} id="#123456" />'),['bg=#12634F','borderBottom=1px solid #e5ece8','backgroundColor=white']);
 });

@@ -1,3 +1,4 @@
+import { colors } from '@bthwani/design-tokens';
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Button, H4, Input, Paragraph, YStack } from 'tamagui';
@@ -12,9 +13,9 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- return <YStack rounded={18} p="4" gap="3" bg="white">
+ return <YStack rounded={18} p="4" gap="3" bg={colors.surfaceRaised}>
   <H4 text="right">طلب رقم {id}</H4>
-  <Paragraph text="right" color="#12634F" fontWeight="700">{stage?progress[stage]:status[order.status]}</Paragraph>
+  <Paragraph text="right" color={colors.textAccent} fontWeight="700">{stage?progress[stage]:status[order.status]}</Paragraph>
   {order.items.map(item=><Paragraph text="right" key={item.itemId}>{item.title} × {item.quantity}</Paragraph>)}
   <Paragraph text="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Paragraph>
   {order.paymentStatus?<Paragraph text="right">{payment[order.paymentStatus]}</Paragraph>:null}
@@ -22,7 +23,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {order.status==='pending'?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
   {confirm?<YStack gap="2">
-   <Button disabled={busy} bg="#12634F" color="white" onPress={()=>{
+   <Button disabled={busy} bg={colors.actionPrimary} color={colors.textOnAction} onPress={()=>{
     setConfirm(undefined);
     if(confirm==='pay')commit(async(api,s)=>{
      await api.pay(s,order,uuid.v4());
@@ -36,13 +37,13 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </YStack>:null}
   {order.status==='ready'&&!stage&&order.paymentStatus==='held'?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:null}
-  {stage==='expired'?<Button disabled={busy} bg="#12634F" color="white" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:null}
+  {stage==='expired'?<Button disabled={busy} bg={colors.actionPrimary} color={colors.textOnAction} onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>العودة للاستلام من المتجر</Button>:null}
   {stage==='picked_up'?<>
    <Paragraph text="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Paragraph>
    <Input aria-label="رمز التسليم" placeholder="رمز التسليم" text="center" direction="ltr" autoCapitalize="none"
     autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={v=>setCode(v.toLowerCase())}/>
-   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} bg="#12634F" color="white"
+   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} bg={colors.actionPrimary} color={colors.textOnAction}
     onPress={()=>{send(id,{action:'receive',revision,handoffCode:code});setCode('')}}>تأكيد استلام الطلب</Button>
   </>:null}
  </YStack>;
