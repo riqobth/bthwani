@@ -1,0 +1,108 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"testing"
+)
+
+func TestGatewayRoutingAndGuards(t *testing.T) {
+	var seen []struct {
+		path   string
+		cookie string
+		origin string
+	}
+	ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, struct {
+			path   string
+			cookie string
+			origin string
+		}{r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("Origin")})
+		w.Header().Set("Set-Cookie", "evil=1")
+		w.WriteHeader(200)
+	}))
+	defer ui.Close()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(204)
+	}))
+	defer api.Close()
+
+	publicURL, _ := url.Parse("http://127.0.0.1:60279")
+	apiURL, _ := url.Parse(api.URL)
+	uiURL, _ := url.Parse(ui.URL)
+
+	req := func(h http.Handler, method, target, origin, cookie string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, target, nil)
+		r.Host = publicURL.Host
+		if origin != "" {
+			r.Header.Set("Origin", origin)
+		}
+		if cookie != "" {
+			r.Header.Set("Cookie", cookie)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+
+	metro := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
+	if w := req(metro, "GET", "/", "", ""); w.Code != 200 {
+		t.Fatalf("metro / got %d", w.Code)
+	}
+	if w := req(metro, "GET", "/src/main.tsx", "", ""); w.Code != 404 {
+		t.Fatalf("metro /src/main.tsx expected 404 got %d", w.Code)
+	}
+	if w := req(metro, "GET", "/@fs/repo/packages/api-client/src/index.ts", "", ""); w.Code != 404 {
+		t.Fatalf("metro /@fs expected 404 got %d", w.Code)
+	}
+	if w := req(metro, "GET", "/", "http://example.invalid", ""); w.Code != 403 {
+		t.Fatalf("metro cross-origin expected 403 got %d", w.Code)
+	}
+
+	seen = nil
+	vite := buildHandler(publicURL, apiURL, uiURL, "vite", "/workspace/bthwani", false)
+	for _, allowed := range []string{
+		"/",
+		"/@vite/client",
+		"/@react-refresh",
+		"/src/main.tsx",
+		"/node_modules/.pnpm/react/index.js",
+		"/@fs/workspace/bthwani/packages/api-client/src/index.ts",
+		"/@fs/workspace/bthwani/node_modules/.pnpm/vite/client.js",
+	} {
+		w := req(vite, "GET", allowed, publicURL.String(), "ory_kratos_session=secret")
+		if w.Code != 200 {
+			t.Fatalf("vite allowed path %s expected 200 got %d", allowed, w.Code)
+		}
+		if w.Header().Get("Set-Cookie") != "" {
+			t.Fatalf("Set-Cookie leaked on %s", allowed)
+		}
+	}
+	for _, rec := range seen {
+		if rec.cookie != "" {
+			t.Fatalf("Cookie forwarded to Vite on %s", rec.path)
+		}
+		if rec.origin != uiURL.String() {
+			t.Fatalf("Origin not rewritten to UI origin on %s: %q", rec.path, rec.origin)
+		}
+	}
+
+	for _, denied := range []string{
+		"/@fs/etc/passwd",
+		"/@fs/workspace/bthwani/backend/cmd/api/main.go",
+		"/@fs/workspace/bthwani/packages/../../etc/passwd",
+		"/@fs/workspace/bthwani/packages/../backend/cmd/api/main.go",
+	} {
+		w := req(vite, "GET", denied, "", "")
+		if w.Code == http.StatusTemporaryRedirect {
+			w = req(vite, "GET", w.Header().Get("Location"), "", "")
+		}
+		if w.Code != 404 {
+			t.Fatalf("vite denied path %s expected 404 got %d", denied, w.Code)
+		}
+	}
+	if w := req(vite, "GET", "/src/main.tsx", "http://example.invalid", ""); w.Code != 403 {
+		t.Fatalf("vite cross-origin expected 403 got %d", w.Code)
+	}
+}

@@ -37,6 +37,9 @@ Override paths with the listed environment variables. No lab path is required.
 
 - `./dev live up` starts or reuses the stack. Open http://127.0.0.1:60279 and
   use the private synthetic login file named by the command. Keep it local.
+  Pass `operator` (`./dev live up operator`) to run the Vite HMR Operator
+  console at http://127.0.0.1:60279 with a synthetic active Operator login in
+  `operator.txt`.
 - `./dev live status` lists listeners and Compose state. Inspect host logs
   with `./dev live logs api`, `./dev live logs merchant` or `./dev live logs gateway`.
 - `./dev live stop api` stops Air and the API only. The same command accepts
