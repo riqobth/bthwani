@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId] = JSON.parse(readFileSync(0, 'utf8'));
+ const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId, pubStoreId] = JSON.parse(readFileSync(0, 'utf8'));
  assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
  const browser = await chromium.launch({ headless: true });
@@ -98,6 +98,12 @@ async function verify() {
   await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
   await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
+  await page.getByText('اتفاقيات العمولة للمتاجر', { exact: true }).waitFor();
+  await page.getByText('طلبات مكتملة بانتظار التسوية', { exact: true }).waitFor();
+  await page.locator('#commission-store-id').fill(String(pubStoreId));
+  await page.locator('#commission-bps').fill('500');
+  await page.getByRole('button', { name: 'حفظ العمولة' }).click();
+  await page.getByText(`تم حفظ عمولة المتجر رقم ${pubStoreId} (500 نقطة أساس).`, { exact: true }).waitFor();
 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
