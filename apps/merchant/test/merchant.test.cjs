@@ -508,3 +508,44 @@ test('operator ledger accounts and entries validate contracts and balances',asyn
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('operator commission agreements and settlement enforce contracts',async()=>{
+ const commission={storeId:7,storeName:'مخبز الأمل',commissionBps:500};
+ const unsettled={orderId:19,storeId:7,currency:'YER',totalMinor:900,commissionBps:500};
+ const settled={entryId:55,referenceType:'order_settle',referenceId:19,currency:'YER',amountMinor:900};
+ try{
+  fixture([commission]);
+  assert.deepEqual(await client('browser').operatorStoreCommissions(browser),[commission]);
+  for(const bad of [[commission,commission],[{...commission,commissionBps:5001}],[{...commission,storeName:''}],[{...commission,extra:1}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorStoreCommissions(browser),rejected(503));
+  }
+
+  fixture([unsettled]);
+  assert.deepEqual(await client('browser').operatorUnsettledOrders(browser),[unsettled]);
+  for(const bad of [[unsettled,unsettled],[{...unsettled,commissionBps:-1}],[{...unsettled,totalMinor:0}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorUnsettledOrders(browser),rejected(503));
+  }
+
+  const badReqs=fixture([]);
+  await assert.rejects(client('browser').setStoreCommission(browser,0,{commissionBps:500}),rejected(400));
+  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:5001}),rejected(400));
+  await assert.rejects(client('browser').settleOperatorOrder(browser,0),rejected(400));
+  assert.equal(badReqs.length,0);
+
+  const cReqs=fixture(commission);
+  assert.deepEqual(await client('browser').setStoreCommission(browser,7,{commissionBps:500}),commission);
+  assert.equal(cReqs[0].method,'PUT');
+  fixture({...commission,commissionBps:400});
+  await assert.rejects(client('browser').setStoreCommission(browser,7,{commissionBps:500}),rejected(503));
+
+  const sReqs=fixture(settled);
+  assert.deepEqual(await client('browser').settleOperatorOrder(browser,19),settled);
+  assert.equal(sReqs[0].method,'POST');
+  fixture({...settled,referenceType:'order_hold'});
+  await assert.rejects(client('browser').settleOperatorOrder(browser,19),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('browser').settleOperatorOrder(browser,19),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

@@ -27,6 +27,9 @@ export type SetCaptainStateInput=components['schemas']['SetCaptainStateInput'];
 export type StoreCaptain=components['schemas']['StoreCaptain'];
 export type SetStoreCaptainInput=components['schemas']['SetStoreCaptainInput'];
 export type LedgerAccount=components['schemas']['LedgerAccount'];
+export type StoreCommission=components['schemas']['StoreCommission'];
+export type SetStoreCommissionInput=components['schemas']['SetStoreCommissionInput'];
+export type UnsettledOrder=components['schemas']['UnsettledOrder'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -173,6 +176,43 @@ function parseLedgerEntrySummaries(value:unknown):LedgerEntrySummary[]{
  if(!Array.isArray(value))throw new ServiceError(503);
  const rows=value.map(parseLedgerEntrySummary);
  if(new Set(rows.map(e=>e.entryId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function isValidBps(v:unknown):v is number{
+ return typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=5000;
+}
+function parseStoreCommission(value:unknown):StoreCommission{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.storeId)||!isValidBps(value.commissionBps))throw new ServiceError(503);
+ return {
+  storeId:value.storeId,
+  storeName:trimmedText(value.storeName,100,503),
+  commissionBps:value.commissionBps
+ };
+}
+function parseStoreCommissions(value:unknown):StoreCommission[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreCommission);
+ if(new Set(rows.map(c=>c.storeId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseUnsettledOrder(value:unknown):UnsettledOrder{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !storeId(value.orderId)||!storeId(value.storeId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.totalMinor)||!isValidBps(value.commissionBps))throw new ServiceError(503);
+ return {
+  orderId:value.orderId,
+  storeId:value.storeId,
+  currency:value.currency,
+  totalMinor:value.totalMinor,
+  commissionBps:value.commissionBps
+ };
+}
+function parseUnsettledOrders(value:unknown):UnsettledOrder[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseUnsettledOrder);
+ if(new Set(rows.map(o=>o.orderId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
 function parseOffer(value:unknown):Offer{
@@ -639,6 +679,32 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/operator/ledger/entries',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseLedgerEntrySummaries(r.data);
+  }),
+  operatorStoreCommissions:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/commissions',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreCommissions(r.data);
+  }),
+  setStoreCommission:(s:Session,id:number,body:SetStoreCommissionInput)=>bounded(async signal=>{
+   if(!storeId(id)||!isValidBps(body.commissionBps))throw new ServiceError(400);
+   const r=await api.PUT('/operator/stores/{id}/commission',{signal,headers:headers(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreCommission(r.data);
+   if(saved.storeId!==id||saved.commissionBps!==body.commissionBps)throw new ServiceError(503);
+   return saved;
+  }),
+  operatorUnsettledOrders:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/orders/unsettled',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseUnsettledOrders(r.data);
+  }),
+  settleOperatorOrder:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.POST('/operator/orders/{id}/settle',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseLedgerEntrySummary(r.data);
+   if(saved.referenceType!=='order_settle'||saved.referenceId!==id)throw new ServiceError(503);
+   return saved;
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

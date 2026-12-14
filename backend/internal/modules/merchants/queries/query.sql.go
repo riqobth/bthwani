@@ -315,6 +315,19 @@ func (q *Queries) GetOperatorMerchant(ctx context.Context, personID int64) (Oper
 	return i, err
 }
 
+const getOperatorStoreCommission = `-- name: GetOperatorStoreCommission :one
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+WHERE store_id = $1
+`
+
+func (q *Queries) GetOperatorStoreCommission(ctx context.Context, storeID int64) (FinanceOperatorStoreCommission, error) {
+	row := q.db.QueryRow(ctx, getOperatorStoreCommission, storeID)
+	var i FinanceOperatorStoreCommission
+	err := row.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps)
+	return i, err
+}
+
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
@@ -813,6 +826,32 @@ func (q *Queries) ListOperatorMerchants(ctx context.Context) ([]OperatorsMerchan
 	return items, nil
 }
 
+const listOperatorStoreCommissions = `-- name: ListOperatorStoreCommissions :many
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+ORDER BY store_id
+`
+
+func (q *Queries) ListOperatorStoreCommissions(ctx context.Context) ([]FinanceOperatorStoreCommission, error) {
+	rows, err := q.db.Query(ctx, listOperatorStoreCommissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceOperatorStoreCommission
+	for rows.Next() {
+		var i FinanceOperatorStoreCommission
+		if err := rows.Scan(&i.StoreID, &i.StoreName, &i.CommissionBps); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
@@ -1098,6 +1137,38 @@ func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]OperatorsSubmitte
 	return items, nil
 }
 
+const listUnsettledOrders = `-- name: ListUnsettledOrders :many
+SELECT order_id, store_id, currency, total_minor, commission_bps
+FROM finance.operator_unsettled_orders
+ORDER BY order_id
+`
+
+func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUnsettledOrder, error) {
+	rows, err := q.db.Query(ctx, listUnsettledOrders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []FinanceOperatorUnsettledOrder
+	for rows.Next() {
+		var i FinanceOperatorUnsettledOrder
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.StoreID,
+			&i.Currency,
+			&i.TotalMinor,
+			&i.CommissionBps,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ownerDraft = `-- name: OwnerDraft :one
 SELECT name, city, address, activity, stage, revision
 FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2
@@ -1284,6 +1355,24 @@ func (q *Queries) SetStoreCaptain(ctx context.Context, arg SetStoreCaptainParams
 	return person_id, err
 }
 
+const setStoreCommission = `-- name: SetStoreCommission :one
+SELECT finance.set_store_commission($1::uuid, $2::bigint,
+ $3::integer)::bigint AS store_id
+`
+
+type SetStoreCommissionParams struct {
+	OperatorSubject pgtype.UUID
+	TargetStore     int64
+	Bps             int32
+}
+
+func (q *Queries) SetStoreCommission(ctx context.Context, arg SetStoreCommissionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreCommission, arg.OperatorSubject, arg.TargetStore, arg.Bps)
+	var store_id int64
+	err := row.Scan(&store_id)
+	return store_id, err
+}
+
 const settleCompletedOrder = `-- name: SettleCompletedOrder :one
 SELECT finance.settle_completed_order($1::uuid, $2::bigint,
  $3::bigint, $4::integer)::bigint AS entry_id
@@ -1303,6 +1392,22 @@ func (q *Queries) SettleCompletedOrder(ctx context.Context, arg SettleCompletedO
 		arg.TargetOrder,
 		arg.CommissionBps,
 	)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
+const settleOrderByPolicy = `-- name: SettleOrderByPolicy :one
+SELECT finance.settle_order_by_policy($1::uuid, $2::bigint)::bigint AS entry_id
+`
+
+type SettleOrderByPolicyParams struct {
+	OperatorSubject pgtype.UUID
+	TargetOrder     int64
+}
+
+func (q *Queries) SettleOrderByPolicy(ctx context.Context, arg SettleOrderByPolicyParams) (int64, error) {
+	row := q.db.QueryRow(ctx, settleOrderByPolicy, arg.OperatorSubject, arg.TargetOrder)
 	var entry_id int64
 	err := row.Scan(&entry_id)
 	return entry_id, err

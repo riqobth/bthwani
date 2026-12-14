@@ -117,6 +117,123 @@ func (a api) ListOperatorLedgerEntries(w http.ResponseWriter, r *http.Request) {
 	respond(w, 200, out)
 }
 
+func storeCommissionFromRow(v queries.FinanceOperatorStoreCommission) httpapi.StoreCommission {
+	return httpapi.StoreCommission{
+		StoreId:       v.StoreID,
+		StoreName:     v.StoreName,
+		CommissionBps: v.CommissionBps,
+	}
+}
+
+func (a api) ListOperatorStoreCommissions(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListOperatorStoreCommissions(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.StoreCommission, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, storeCommissionFromRow(v))
+	}
+	respond(w, 200, out)
+}
+
+func (a api) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) || !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	bps, ok := decodeOrderSettle(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	res, err := a.q.SetStoreCommission(r.Context(), queries.SetStoreCommissionParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
+		TargetStore:     id,
+		Bps:             bps,
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case res == -2:
+		reject(w, 403)
+	case res == -3:
+		reject(w, 400)
+	case res == 0:
+		reject(w, 404)
+	default:
+		row, err := a.q.GetOperatorStoreCommission(r.Context(), id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, storeCommissionFromRow(row))
+	}
+}
+
+func (a api) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListUnsettledOrders(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.UnsettledOrder, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, httpapi.UnsettledOrder{
+			OrderId:       v.OrderID,
+			StoreId:       v.StoreID,
+			Currency:      v.Currency,
+			TotalMinor:    v.TotalMinor,
+			CommissionBps: v.CommissionBps,
+		})
+	}
+	respond(w, 200, out)
+}
+
+func (a api) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !validID(id) {
+		reject(w, 400)
+		return
+	}
+	entryID, err := a.q.SettleOrderByPolicy(r.Context(), queries.SettleOrderByPolicyParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
+		TargetOrder:     id,
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case entryID == -2:
+		reject(w, 403)
+	case entryID == -3:
+		reject(w, 400)
+	case entryID == 0:
+		reject(w, 404)
+	case entryID < 0:
+		reject(w, 409)
+	default:
+		a.respondLedgerEntry(w, r, entryID)
+	}
+}
+
 func (a api) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {

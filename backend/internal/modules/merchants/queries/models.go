@@ -163,11 +163,31 @@ type FinanceOperatorAccount struct {
 	BalanceMinor int64
 }
 
+type FinanceOperatorStoreCommission struct {
+	StoreID       int64
+	StoreName     string
+	CommissionBps int32
+}
+
+type FinanceOperatorUnsettledOrder struct {
+	OrderID       int64
+	StoreID       int64
+	Currency      string
+	TotalMinor    int64
+	CommissionBps int32
+}
+
 type FinancePosting struct {
 	ID          int64
 	EntryID     int64
 	AccountID   int64
 	AmountMinor int64
+}
+
+type FinanceStoreCommission struct {
+	StoreID       int64
+	CommissionBps int32
+	UpdatedAt     pgtype.Timestamptz
 }
 
 type FulfillmentCaptain struct {

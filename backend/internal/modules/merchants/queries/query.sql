@@ -208,3 +208,25 @@ SELECT entry_id, reference_type, reference_id, currency, amount_minor
 FROM finance.entry_summaries
 ORDER BY entry_id DESC
 LIMIT 100;
+
+-- name: ListOperatorStoreCommissions :many
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+ORDER BY store_id;
+
+-- name: GetOperatorStoreCommission :one
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+WHERE store_id = $1;
+
+-- name: SetStoreCommission :one
+SELECT finance.set_store_commission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(bps)::integer)::bigint AS store_id;
+
+-- name: ListUnsettledOrders :many
+SELECT order_id, store_id, currency, total_minor, commission_bps
+FROM finance.operator_unsettled_orders
+ORDER BY order_id;
+
+-- name: SettleOrderByPolicy :one
+SELECT finance.settle_order_by_policy(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;

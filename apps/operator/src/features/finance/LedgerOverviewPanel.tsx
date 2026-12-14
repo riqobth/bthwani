@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, InputNumber, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
   ServiceError,
   type Session,
+  type StoreCommission,
+  type UnsettledOrder,
   type productClient,
 } from '../../../../../packages/api-client/src';
 
@@ -47,20 +49,16 @@ export function LedgerOverviewPanel({
 }: LedgerOverviewPanelProps) {
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [entries, setEntries] = useState<LedgerEntrySummary[]>([]);
+  const [commissions, setCommissions] = useState<StoreCommission[]>([]);
+  const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [storeIdInput, setStoreIdInput] = useState<number | null>(null);
+  const [bpsInput, setBpsInput] = useState<number | null>(500);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const loadLedger = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [accRows, entryRows] = await Promise.all([
-        client.operatorLedgerAccounts(session),
-        client.operatorLedgerEntries(session),
-      ]);
-      setAccounts(accRows);
-      setEntries(entryRows);
-    } catch (err) {
+  const handleServiceError = useCallback(
+    (err: unknown, fallback: string) => {
       if (err instanceof ServiceError) {
         if (err.status === 401) {
           onUnauthorized();
@@ -70,16 +68,95 @@ export function LedgerOverviewPanel({
           onForbidden();
           return;
         }
+        if (err.status === 404) {
+          setNotice({ type: 'error', text: 'العنصر المطلوب غير موجود.' });
+          return;
+        }
+        if (err.status === 409) {
+          setNotice({ type: 'error', text: 'تعارض في الحالة الحالية للطلب.' });
+          return;
+        }
+        if (err.status === 400) {
+          setNotice({ type: 'error', text: 'المدخلات غير صالحة.' });
+          return;
+        }
       }
-      setError('تعذر تحميل بيانات دفتر الأستاذ.');
+      setNotice({ type: 'error', text: fallback });
+    },
+    [onForbidden, onUnauthorized],
+  );
+
+  const loadLedger = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [accRows, entryRows, commRows, unsettledRows] = await Promise.all([
+        client.operatorLedgerAccounts(session),
+        client.operatorLedgerEntries(session),
+        client.operatorStoreCommissions(session),
+        client.operatorUnsettledOrders(session),
+      ]);
+      setAccounts(accRows);
+      setEntries(entryRows);
+      setCommissions(commRows);
+      setUnsettled(unsettledRows);
+    } catch (err) {
+      handleServiceError(err, 'تعذر تحميل بيانات دفتر الأستاذ.');
     } finally {
       setLoading(false);
     }
-  }, [client, onForbidden, onUnauthorized, session]);
+  }, [client, handleServiceError, session]);
 
   useEffect(() => {
     void loadLedger();
   }, [loadLedger]);
+
+  async function handleSaveCommission() {
+    if (busyKey !== null) return;
+    if (
+      storeIdInput === null ||
+      !Number.isSafeInteger(storeIdInput) ||
+      storeIdInput < 1 ||
+      bpsInput === null ||
+      !Number.isInteger(bpsInput) ||
+      bpsInput < 0 ||
+      bpsInput > 5000
+    ) {
+      setNotice({ type: 'error', text: 'أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.' });
+      return;
+    }
+    setBusyKey('commission');
+    setNotice(null);
+    try {
+      const saved = await client.setStoreCommission(session, storeIdInput, { commissionBps: bpsInput });
+      await loadLedger();
+      setNotice({
+        type: 'success',
+        text: `تم حفظ عمولة المتجر رقم ${saved.storeId} (${saved.commissionBps} نقطة أساس).`,
+      });
+    } catch (err) {
+      handleServiceError(err, 'تعذر حفظ نسبة العمولة.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleSettleOrder(orderId: number) {
+    if (busyKey !== null) return;
+    setBusyKey(`settle-${orderId}`);
+    setNotice(null);
+    try {
+      const entry = await client.settleOperatorOrder(session, orderId);
+      await loadLedger();
+      setNotice({
+        type: 'success',
+        text: `تمت تسوية الطلب رقم ${orderId} (قيد رقم ${entry.entryId}).`,
+      });
+    } catch (err) {
+      handleServiceError(err, 'تعذر تسوية الطلب.');
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   const accountColumns: ColumnsType<LedgerAccount> = [
     { title: 'رقم الحساب', dataIndex: 'id', key: 'id', width: 110 },
@@ -124,14 +201,105 @@ export function LedgerOverviewPanel({
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
   ];
 
+  const commissionColumns: ColumnsType<StoreCommission> = [
+    { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
+    { title: 'اسم المتجر', dataIndex: 'storeName', key: 'storeName' },
+    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
+  ];
+
+  const unsettledColumns: ColumnsType<UnsettledOrder> = [
+    { title: 'رقم الطلب', dataIndex: 'orderId', key: 'orderId', width: 110 },
+    { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
+    { title: 'المبلغ', dataIndex: 'totalMinor', key: 'totalMinor' },
+    { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
+    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
+    {
+      title: 'الإجراء',
+      key: 'actions',
+      render: (_, record) => (
+        <Button
+          type="primary"
+          size="small"
+          loading={busyKey === `settle-${record.orderId}`}
+          disabled={busyKey !== null}
+          onClick={() => void handleSettleOrder(record.orderId)}
+        >
+          تسوية الطلب
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {error ? <Alert type="error" showIcon title={error} /> : null}
+      {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       <div>
-        <Button onClick={() => void loadLedger()} loading={loading}>
+        <Button onClick={() => void loadLedger()} loading={loading} disabled={busyKey !== null}>
           تحديث الدفتر
         </Button>
       </div>
+      <Card size="small" title="طلبات مكتملة بانتظار التسوية">
+        <Table<UnsettledOrder>
+          rowKey="orderId"
+          columns={unsettledColumns}
+          dataSource={unsettled}
+          loading={loading}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: <Typography.Text type="secondary">لا توجد طلبات بانتظار التسوية حاليًا.</Typography.Text>,
+          }}
+        />
+      </Card>
+      <Card size="small" title="اتفاقيات العمولة للمتاجر">
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Form layout="inline" onFinish={() => void handleSaveCommission()} style={{ rowGap: 12 }}>
+            <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
+              <InputNumber
+                id="commission-store-id"
+                min={1}
+                max={9007199254740991}
+                precision={0}
+                value={storeIdInput}
+                onChange={(val) => setStoreIdInput(typeof val === 'number' ? val : null)}
+                disabled={busyKey !== null}
+              />
+            </Form.Item>
+            <Form.Item label="نسبة العمولة (bps)" htmlFor="commission-bps" required>
+              <InputNumber
+                id="commission-bps"
+                min={0}
+                max={5000}
+                precision={0}
+                value={bpsInput}
+                onChange={(val) => setBpsInput(typeof val === 'number' ? val : null)}
+                disabled={busyKey !== null}
+              />
+            </Form.Item>
+            <Form.Item>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={busyKey === 'commission'}
+                disabled={busyKey !== null && busyKey !== 'commission'}
+              >
+                حفظ العمولة
+              </Button>
+            </Form.Item>
+          </Form>
+          <Table<StoreCommission>
+            rowKey="storeId"
+            columns={commissionColumns}
+            dataSource={commissions}
+            loading={loading}
+            pagination={false}
+            scroll={{ x: 'max-content' }}
+            locale={{
+              emptyText: <Typography.Text type="secondary">لا توجد متاجر مسجلة حاليًا.</Typography.Text>,
+            }}
+          />
+        </Space>
+      </Card>
       <Card size="small" title="حسابات دفتر الأستاذ">
         <Table<LedgerAccount>
           rowKey="id"
