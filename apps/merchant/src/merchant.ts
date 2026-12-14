@@ -36,14 +36,21 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
   if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
  }
  const headers=(s:Session)=>{requireSession(s);return s.mode==='native'?{'X-Session-Token':s.token}:{}};
- async function list(s:Session):Promise<Store[]>{
-  const r=await api.GET('/stores',{headers:headers(s)});
+ // One deadline includes all flow steps and response body consumption.
+ async function bounded<T>(run:(signal:AbortSignal)=>Promise<T>):Promise<T>{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{return await run(controller.signal)}
+  catch(error){if(controller.signal.aborted)throw new ServiceError(503);throw error}
+  finally{clearTimeout(timer)}
+ }
+ async function list(s:Session,signal:AbortSignal):Promise<Store[]>{
+  const r=await api.GET('/stores',{signal,headers:headers(s)});
   if(!r.response.ok)throw new ServiceError(r.response.status);
   return parseStores(r.data);
  }
- return {
-  async login(identifier:string,password:string):Promise<Session>{
-   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{credentials,redirect:'error',headers:{Accept:'application/json'}});
+ async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
+   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
    if(!flow.ok)throw new ServiceError(flow.status);
    const data:unknown=await flow.json();
    if(!record(data)||typeof data.id!=='string')throw new ServiceError(503);
@@ -54,7 +61,7 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
     if(!record(node)||!record(node.attributes)||typeof node.attributes.value!=='string')throw new ServiceError(503);
     body.csrf_token=node.attributes.value;
    }
-   const r=await fetch(identityUrl+'/self-service/login?flow='+encodeURIComponent(data.id),{method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
+   const r=await fetch(identityUrl+'/self-service/login?flow='+encodeURIComponent(data.id),{signal,method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
    if(mode==='browser'){
     if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
     return {mode:'browser'};
@@ -63,35 +70,39 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    const v:unknown=await r.json();
    if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
    return {mode:'native',token:v.session_token};
-  },
-  list,
-  async detail(s:Session,id:number):Promise<Store>{
+  }
+  async function detail(s:Session,id:number,signal:AbortSignal):Promise<Store>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}',{headers:headers(s),params:{path:{id}}});
+   const r=await api.GET('/stores/{id}',{signal,headers:headers(s),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parseStore(r.data);
    if(store.id!==id)throw new ServiceError(503);
    return store;
-  },
-  async logout(s:Session):Promise<void>{
+  }
+  async function logout(s:Session,signal:AbortSignal):Promise<void>{
    requireSession(s);
    if(s.mode==='native'){
-    const r=await fetch(identityUrl+'/self-service/logout/api',{method:'DELETE',credentials,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
+    const r=await fetch(identityUrl+'/self-service/logout/api',{signal,method:'DELETE',credentials,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
     if(r.status!==204&&r.status!==401)throw new ServiceError(r.status);
     return;
    }
-   const flow=await fetch(identityUrl+'/self-service/logout/browser',{credentials,redirect:'error',headers:{Accept:'application/json'}});
+   const flow=await fetch(identityUrl+'/self-service/logout/browser',{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
    if(flow.status!==401){
     if(!flow.ok)throw new ServiceError(flow.status);
     const v:unknown=await flow.json();
     if(!record(v)||typeof v.logout_url!=='string')throw new ServiceError(503);
     const target=new URL(v.logout_url,identityUrl);
     if(target.origin!==new URL(identityUrl).origin||target.pathname!=='/self-service/logout')throw new ServiceError(503);
-    const r=await fetch(target.toString(),{credentials,redirect:'manual'});
+    const r=await fetch(target.toString(),{signal,credentials,redirect:'manual'});
     if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
    }
-   try{await list(s)}catch(e){if(e instanceof ServiceError&&e.status===401)return;throw e;}
+   try{await list(s,signal)}catch(e){if(e instanceof ServiceError&&e.status===401)return;throw e;}
    throw new ServiceError(503);
   }
+ return {
+  login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
+  list:(s:Session)=>bounded(signal=>list(s,signal)),
+  detail:(s:Session,id:number)=>bounded(signal=>detail(s,id,signal)),
+  logout:(s:Session)=>bounded(signal=>logout(s,signal))
  };
 }

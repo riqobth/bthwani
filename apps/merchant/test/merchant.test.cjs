@@ -158,3 +158,21 @@ test('real loopback HTTP request never follows a redirect with native credential
   await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
  }
 });
+test('stalled identity and Store requests abort at the operation deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{
+  for(const run of [c=>c.login('a','b'),c=>c.list(native),c=>c.detail(native,7),c=>c.logout(native)]){
+   let signal;
+   global.fetch=(request,init)=>new Promise((_,reject)=>{
+    signal=init?.signal??request.signal;
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+   });
+   const pending=assert.rejects(run(client('native')),rejected(503));
+   await Promise.resolve();
+   assert.equal(signal.aborted,false);
+   t.mock.timers.tick(10000);
+   assert.equal(signal.aborted,true);
+   await pending;
+  }
+ }finally{global.fetch=originalFetch;t.mock.timers.reset()}
+});

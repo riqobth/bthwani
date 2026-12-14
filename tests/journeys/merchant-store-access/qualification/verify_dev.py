@@ -71,9 +71,9 @@ try:
  check('migration rejects incompatible existing data',result.returncode!=0 and 'store_name_nonempty' in result.stderr)
  check('migration failure atomic and row retained',version()=='2' and constraints()=='0' and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name=''")=='1')
  sql("UPDATE scope_probe.stores SET name='Synthetic ungranted store' WHERE id=30")
- result=migrate()
+ result=migrate('3')
  check('native locked executor applies v3',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
- result=migrate()
+ result=migrate('3')
  check('native locked executor repeat is no-op',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 0' in result.stdout)
  check('migration applies once with corrected data',version()=='3' and constraints()=='2' and sql("SELECT count(*) FROM public.goose_db_version WHERE version_id=3 AND is_applied")=='1')
  for query,constraint in [
@@ -85,6 +85,10 @@ try:
  check('corrected row retained',sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name='Synthetic ungranted store'")=='1')
  sql("INSERT INTO scope_probe.stores VALUES (9007199254740991,'Max safe ID')")
  check('maximum safe ID accepted',sql("SELECT count(*) FROM scope_probe.stores WHERE id=9007199254740991")=='1')
+ result=migrate()
+ check('admission migration applies once',result.returncode==0 and version()=='4' and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
+ check('no implicit ownership',sql("SELECT count(*) FROM merchants.store_owners")=='0')
+ check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
   t=pathlib.Path(td);t.chmod(0o755)
@@ -106,6 +110,8 @@ try:
   stage='register'; a=register(1);b=register(2);c=register(3)
   check('three distinct real identities',len({a[0],b[0],c[0]})==3)
   stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
+  sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
+  check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
   url=proc.stdout.readline().strip()
   assert url.startswith('http://127.0.0.1:')
@@ -227,6 +233,13 @@ try:
   check('browser B login accepted',status in (200,204,302,303))
   check('browser B scoped list',browser_call(b2,'/stores')==(200,[{'id':20,'name':'Store B'}]))
   check('gateway does not expose provider admin',browser_call(outsider,'/admin/identities')[0]==404)
+  for state in ('pending','suspended'):
+   sql(f"UPDATE merchants.merchants SET state='{state}' WHERE id=101")
+   check(state+' owner excludes Store from list',get('/stores',a[1])==(200,[]))
+   check(state+' owner blocks browser detail',browser_call(b1,'/stores/10')[0]==404)
+   check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
+  sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
+  check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
   stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
   check('revocation immediate list',get('/stores',a[1])==(200,[]))
   check('revocation immediate detail',get('/stores/10',a[1])[0]==404)
@@ -234,7 +247,6 @@ try:
   check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
   check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
   stage='integrated local development'
-  lab=pathlib.Path(os.environ['BTHWANI_CACHE']).parent;home=pathlib.Path.home()
   go=pathlib.Path(os.environ['BTHWANI_GO'])
   pnpm=pathlib.Path(os.environ['BTHWANI_PNPM'])
   env={**os.environ,'PATH':str(pathlib.Path(os.environ['BTHWANI_NODE']).parent)+':'+str(go.parent)+':'+os.environ['PATH'],'GOTOOLCHAIN':'local','GOPROXY':'off','GOMODCACHE':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'gomod'),'GOCACHE':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'gobuild'),'XDG_CACHE_HOME':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'npm-cache'),'XDG_DATA_HOME':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'npm-data'),'EXPO_NO_TELEMETRY':'1','EXPO_OFFLINE':'1'}
@@ -265,42 +277,7 @@ try:
     with socket.socket() as sock:sock.bind(('127.0.0.1',0));return sock.getsockname()[1]
    mp,ap=free_port(),free_port()
    assert len({mp,ap,bp,kp,dp})==5
-   (gw/'main.go').write_text(r"""package main
-import("net/http";"net/http/httputil";"net/url";"net";"os";"strings";"time")
-func endpoint(s string)*url.URL{
- u,e:=url.Parse(s);if e!=nil||u.Scheme!="http"||u.Hostname()!="127.0.0.1"||u.Port()==""||u.Path!=""||u.RawQuery!=""||u.User!=nil||u.Fragment!=""{panic("loopback required")};return u
-}
-func main(){
- public:=endpoint(os.Getenv("DEV_ORIGIN"));api:=endpoint(os.Getenv("DEV_API"));metro:=endpoint(os.Getenv("DEV_METRO"))
- unavailable:=func(w http.ResponseWriter,r *http.Request,e error){w.Header().Set("Cache-Control","no-store");http.Error(w,"development service unavailable",503)}
- ap:=&httputil.ReverseProxy{Rewrite:func(r *httputil.ProxyRequest){r.SetURL(api)},ErrorHandler:unavailable}
- mp:=&httputil.ReverseProxy{Rewrite:func(r *httputil.ProxyRequest){
- r.SetURL(metro)
- for _,h:=range []string{"Cookie","Authorization","Proxy-Authorization","X-Session-Token","X-Actor-ID","Referer"}{r.Out.Header.Del(h)}
- if r.In.Header.Get("Origin")==public.String(){r.Out.Header.Set("Origin",metro.String())}
- },ModifyResponse:func(r *http.Response)error{r.Header.Del("Set-Cookie");r.Header.Set("Cache-Control","no-store");return nil},ErrorHandler:unavailable}
- mux:=http.NewServeMux()
- mux.Handle("/stores",ap);mux.Handle("/stores/",ap)
- mux.Handle("GET /self-service/login/browser",ap);mux.Handle("POST /self-service/login",ap)
- mux.Handle("GET /self-service/logout/browser",ap);mux.Handle("GET /self-service/logout",ap)
- render:=func(w http.ResponseWriter,r *http.Request){
- if o:=r.Header.Get("Origin");o!=""&&o!=public.String(){http.Error(w,"origin forbidden",403);return};mp.ServeHTTP(w,r)}
- mux.HandleFunc("GET /{$}",render);mux.HandleFunc("GET /hot",render)
- mux.HandleFunc("GET /node_modules/expo-router/entry.bundle",render)
- mux.HandleFunc("GET /apps/merchant/node_modules/expo-router/entry.bundle",render)
- mux.HandleFunc("GET /qualification-detail",render)
- mux.HandleFunc("GET /src/lazy-probe.bundle",render)
- mux.HandleFunc("GET /apps/merchant/src/lazy-probe.bundle",render)
- mux.HandleFunc("GET /assets/{$}",func(w http.ResponseWriter,r *http.Request){
- q,err:=url.ParseQuery(r.URL.RawQuery)
- if err!=nil||len(q)!=1||len(q["unstable_path"])!=1||(q.Get("unstable_path")!="./assets/qualification.png"&&q.Get("unstable_path")!="./apps/merchant/assets/qualification.png"){http.NotFound(w,r);return}
- render(w,r)
- })
-
- srv:=http.Server{Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if !strings.EqualFold(r.Host,public.Host){http.Error(w,"host forbidden",403);return};mux.ServeHTTP(w,r)}),ReadHeaderTimeout:3*time.Second}
- l,e:=net.Listen("tcp4",public.Host);if e!=nil{panic("listen")};if srv.Serve(l)!=nil{panic("serve")}
-}
-""")
+   shutil.copy2(ROOT/'infra/dev/gateway/main.go',gw/'main.go')
    res=sp.run([str(go),'build','-o',str(gw/'gateway'),'main.go'],cwd=gw,env=env,capture_output=True,text=True,timeout=90)
    check('stdlib development gateway builds',res.returncode==0)
    src=be/'cmd/api/main.go';original=src.read_text()
@@ -327,7 +304,7 @@ clean_on_exit = true
 enabled = false
 """)
    benv={**env,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
-   genv={**env,'DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
+   genv={**env,'DEV_QUALIFICATION':'1','DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
    proc.terminate();proc.wait(timeout=5);proc=None
    children=[]
    def spawn(args,cwd,child_env,name):

@@ -1,0 +1,211 @@
+"""Persistent, loopback-only synthetic Merchant development on Linux."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess as sp
+import time
+import urllib.error
+import urllib.request
+from uuid import UUID
+
+from build import check_schema
+
+root = Path.cwd()
+state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
+project = "bthwani-live-" + state.name
+origin = "http://127.0.0.1:60279"
+identity = "http://127.0.0.1:60281"
+api = "http://127.0.0.1:60282"
+metro = "http://127.0.0.1:60283"
+services = {"api": (60282, "/stores", 401), "merchant": (60283, "/status", 200),
+            "gateway": (60279, "/stores", 401)}
+env = os.environ
+compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
+http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def run(*args, **kwargs):
+    return sp.run(args, check=True, **kwargs)
+
+
+def config():
+    path = state / "local.json"
+    if not path.exists():
+        with path.open("x") as f:
+            json.dump({k: secrets.token_hex(16) for k in
+                       ["admin", "runtime", "kratos", "cookie", "cipher", "password"]}, f)
+    keys = json.loads(path.read_text())
+    (state / "password").write_text(keys["admin"])
+    (state / "init.sql").write_text(
+        f"CREATE ROLE scope_runtime LOGIN PASSWORD '{keys['runtime']}';\n"
+        f"CREATE ROLE identity_runtime LOGIN PASSWORD '{keys['kratos']}';\n"
+        "CREATE DATABASE kratos OWNER identity_runtime;\n"
+        "REVOKE CONNECT ON DATABASE stores FROM PUBLIC;\n"
+        "GRANT CONNECT ON DATABASE stores TO scope_runtime;\n"
+        "REVOKE CONNECT ON DATABASE kratos FROM PUBLIC;\n"
+        "GRANT CONNECT ON DATABASE kratos TO identity_runtime;\n")
+    cfg = json.loads(Path("infra/dev/identity/kratos.json").read_text())
+    if cfg["serve"]["public"]["base_url"] != origin + "/":
+        raise SystemExit("Unexpected public identity origin")
+    cfg["dsn"] = f"postgres://identity_runtime:{keys['kratos']}@db:5432/kratos?sslmode=disable"
+    cfg["secrets"] = {k: [keys[k]] for k in ["cookie", "cipher"]}
+    folder = state / "identity"
+    folder.mkdir(exist_ok=True)
+    folder.chmod(0o755)
+    (folder / "kratos.json").write_text(json.dumps(cfg))
+    shutil.copyfile("infra/dev/identity/identity.schema.json", folder / "identity.schema.json")
+    # Container users need read access inside their individual mounts.
+    # The enclosing state directory stays private to the host user.
+    for file in [state / "password", state / "init.sql", *folder.iterdir()]:
+        file.chmod(0o644)
+    return keys
+
+
+def ready(port, path, expected):
+    try:
+        with http.open(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
+            return response.status == expected
+    except urllib.error.HTTPError as e:
+        return e.code == expected
+    except OSError:
+        return False
+
+
+def wait(port, path, expected):
+    for _ in range(90):
+        if ready(port, path, expected):
+            return
+        time.sleep(.5)
+    raise SystemExit(f"Port {port} failed readiness. Inspect ./dev live status and logs.")
+
+
+def unit(name):
+    return project + "-" + name + ".service"
+
+
+def active(name):
+    return sp.run(["systemctl", "--user", "is-active", "--quiet", unit(name)]).returncode == 0
+
+
+def start(name, cwd, command, extra):
+    if not active(name):
+        with socket.socket() as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", services[name][0]))
+        settings = state / (name + ".env")
+        settings.write_text("".join(f"{k}={v}\n" for k, v in extra.items()))
+        run("systemd-run", "--user", "--collect", "--unit", unit(name),
+            "--working-directory", cwd, "-p", "EnvironmentFile=" + str(settings),
+            "-p", "TimeoutStopSec=10", *command)
+    wait(*services[name])
+
+
+def seed(keys):
+    if (state / "seeded").exists():
+        return
+    email = "merchant-" + state.name + "@example.invalid"
+    def flow(kind):
+        url = identity + "/self-service/" + kind
+        with http.open(url + "/api", timeout=5) as response:
+            flow_id = json.load(response)["id"]
+        body = {"method": "password", "password": keys["password"]}
+        if kind == "registration":
+            body["traits"] = {"email": email}
+        else:
+            body["identifier"] = email
+        request = urllib.request.Request(url + "?flow=" + flow_id, json.dumps(body).encode(),
+                                         {"Content-Type": "application/json", "Accept": "application/json"})
+        with http.open(request, timeout=10) as response:
+            data = json.load(response)
+        return UUID(data["session"]["identity"]["id"])
+    try:
+        subject = flow("registration")
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        subject = flow("login")
+    sql = f"""BEGIN;
+    INSERT INTO scope_probe.people VALUES (1) ON CONFLICT DO NOTHING;
+    INSERT INTO scope_probe.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
+    INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
+    INSERT INTO scope_probe.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
+    INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
+    INSERT INTO scope_probe.grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
+    COMMIT;"""
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    (state / "merchant.txt").write_text(email + "\n" + keys["password"] + "\n")
+    (state / "seeded").touch()
+
+
+def up():
+    cache = Path(env["BTHWANI_CACHE"])
+    common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
+                  str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
+                  GOMODCACHE=str(cache / "gomod"), GOCACHE=str(cache / "gobuild"),
+                  GOPROXY="off", GOTOOLCHAIN="local", LIVE_STATE=str(state))
+    env.update(common)
+    os.chdir("backend")
+    schema = check_schema()
+    os.chdir(root)
+    keys = config()
+    run("go", "build", "-mod=readonly", "-o", state / "migrate", ".", cwd="tools/locked-migrate")
+    run("go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go")
+    run(*compose, "up", "-d", "--wait", "--pull", "never", "db")
+    dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
+    run(state / "migrate", "backend/database/migrations", "up",
+        env={**env, "BTHWANI_MIGRATION_DSN": dsn.format("postgres", keys["admin"])})
+    (state / "applied").write_bytes(schema)
+    if not ready(60281, "/health/ready", 200):
+        run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
+            "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
+    run(*compose, "up", "-d", "--pull", "never", "identity")
+    wait(60281, "/health/ready", 200)
+    seed(keys)
+    tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
+    start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
+          {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
+           "PROBE_SYNTHETIC_LOCAL": "1", "PROBE_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
+           "PROBE_IDENTITY_URL": identity, "PROBE_LISTEN": "127.0.0.1:60282", "PROBE_BROWSER_ORIGIN": origin})
+    app = root / "apps/merchant"
+    start("merchant", app, [app / "node_modules/.bin/expo", "start", "--localhost",
+          "--port", "60283", "--max-workers", "4"],
+          {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
+    start("gateway", root, [state / "gateway"], {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro})
+    wait(60279, "/", 200)
+    print("Merchant", origin, "Synthetic login stored in", state / "merchant.txt")
+
+
+parser = argparse.ArgumentParser()
+parser.add_argument("action", choices=["up", "stop", "status", "logs"])
+parser.add_argument("service", nargs="?", choices=list(services))
+args = parser.parse_args()
+if args.action == "up" and args.service:
+    parser.error("up starts missing services and reuses the running stack")
+os.umask(0o077)
+state.mkdir(parents=True, exist_ok=True)
+env["LIVE_STATE"] = str(state)
+with (state / "lifecycle.lock").open("w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    names = [args.service] if args.service else list(reversed(services))
+    if args.action == "up":
+        up()
+    elif args.action == "stop":
+        for name in names:
+            if active(name):
+                run("systemctl", "--user", "stop", unit(name))
+        if not args.service:
+            run(*compose, "stop")
+    elif args.action == "status":
+        for name in names:
+            print(name, "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable")
+        run(*compose, "ps")
+    else:
+        for name in names:
+            run("journalctl", "--user", "-u", unit(name), "--no-pager", "-n", "25")

@@ -15,7 +15,9 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -229,9 +231,24 @@ func main() {
 			reject(w, 403)
 			return
 		}
-		mux.ServeHTTP(w, r)
-	}), ReadHeaderTimeout: 3 * time.Second, WriteTimeout: 8 * time.Second}
-	if srv.Serve(l) != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
+		defer cancel()
+		mux.ServeHTTP(w, r.WithContext(ctx))
+	}), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
+	stop, release := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer release()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		<-stop.Done()
+		drain, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		if srv.Shutdown(drain) != nil {
+			_ = srv.Close()
+		}
+	}()
+	if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
 		panic("serve")
 	}
+	<-done
 }

@@ -1,5 +1,5 @@
 import { useEffect,useMemo,useState } from 'react';
-import { Platform,ScrollView } from 'react-native';
+import { AppState,Platform,ScrollView } from 'react-native';
 import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
 import { merchantClient,ServiceError,type Session,type Store } from '../src/merchant';
 import { searchStores } from '../src/store-search';
@@ -7,6 +7,28 @@ import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 export default function Merchant(){
+ const [visible,setVisible]=useState(true);
+ const [revision,setRevision]=useState(0);
+ const [nativeSession,setNativeSession]=useState<Session|null>(null);
+ useEffect(()=>{
+  const hide=()=>setVisible(false);
+  const resume=()=>{setRevision(n=>n+1);setVisible(true)};
+  if(Platform.OS==='web'){
+   const changed=()=>document.hidden?hide():resume();
+   document.addEventListener('visibilitychange',changed);
+   window.addEventListener('focus',resume);
+   return ()=>{
+    document.removeEventListener('visibilitychange',changed);
+    window.removeEventListener('focus',resume);
+   };
+  }
+  const sub=AppState.addEventListener('change',state=>state==='active'?resume():hide());
+  return ()=>sub.remove();
+ },[]);
+ // Remount on return so pending reads cannot repopulate a different account.
+ return visible?<MerchantScreen key={revision} initial={nativeSession} remember={setNativeSession}/>:null;
+}
+function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Session|null)=>void}){
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
   try{
@@ -16,7 +38,7 @@ export default function Merchant(){
  },[isWeb]);
  const [identifier,setIdentifier]=useState('');
  const [password,setPassword]=useState('');
- const [session,setSession]=useState<Session|null>(null);
+ const [session,setSession]=useState<Session|null>(initial);
  const [stores,setStores]=useState<Store[]>([]);
  const [selected,setSelected]=useState<Store|null>(null);
  const [query,setQuery]=useState('');
@@ -27,7 +49,11 @@ export default function Merchant(){
  const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
  const [restoreAttempt,setRestoreAttempt]=useState(0);
  useEffect(()=>{
-  if(!isWeb||!client){setBusy(false);return;}
+  if(!client){setBusy(false);return;}
+  if(!isWeb){
+   if(initial)void refresh();
+   return;
+  }
   let active=true;
   setRestoreState('checking');setBusy(true);setError('');
   setSession(null);setStores([]);setSelected(null);setQuery('');
@@ -43,7 +69,7 @@ export default function Merchant(){
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
  function clearData(){setStores([]);setSelected(null)}
- function clearSession(){setSession(null);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -55,7 +81,7 @@ export default function Merchant(){
  }
  async function signIn(){
   if(!client||busy)return;setBusy(true);setError('');clearData();setQuery('');
-  try{const s=await client.login(identifier.trim(),password);setSession(s);setStores(await client.list(s))}
+  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setSession(s);setStores(await client.list(s))}
   catch(e){setError(explain(e))}
   finally{setPassword('');setBusy(false)}
  }
@@ -68,7 +94,7 @@ export default function Merchant(){
   try{setSelected(await client.detail(session,id))}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);remember(null);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}

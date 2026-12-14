@@ -6,9 +6,23 @@ import pathlib
 import shutil
 import subprocess
 import tempfile
+import sys
 root=pathlib.Path(__file__).resolve().parent
+tools=pathlib.Path.home()/".local/share/bthwani/toolchain"
+for key, executable in {
+ "GO":"go1.27.5/bin/go", "PNPM":"pnpm-native-12.27.0/pnpm",
+ "SQLC":"sqlc-1.31.1/sqlc", "OAPI":"oapi-codegen", "AIR":"air",
+ "TS_OPENAPI":"ts-openapi-modules/.bin/openapi-typescript",
+}.items():
+ os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
+os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or "")
+os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
+if sys.argv[1:]:
+ if sys.argv[1]!="live":raise SystemExit("usage: ./dev [live ...]")
+ os.chdir(root)
+ os.execv(sys.executable,[sys.executable,"-B","infra/dev/live.py",*sys.argv[2:]])
 files=[pathlib.Path(n) for n in ("package.json","pnpm-workspace.yaml","pnpm-lock.yaml","dev")]
-for folder in ("apps/merchant","backend","infra/dev/identity","tests/journeys/merchant-store-access","tools/locked-migrate"):
+for folder in ("apps/merchant","backend","infra/dev/identity","infra/dev/gateway","tests/journeys/merchant-store-access","tools/locked-migrate"):
  for path in sorted((root/folder).rglob("*")):
   relative=path.relative_to(root)
   if any(n in ("node_modules",".expo","dist-web","dist","__pycache__","tmp") for n in relative.parts):continue

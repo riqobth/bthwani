@@ -8,6 +8,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type MerchantsMerchant struct {
+	ID       int64
+	PersonID int64
+	State    string
+}
+
+type MerchantsStoreOwner struct {
+	StoreID    int64
+	MerchantID int64
+}
+
 type ScopeProbeGrant struct {
 	PersonID  int64
 	StoreID   int64
