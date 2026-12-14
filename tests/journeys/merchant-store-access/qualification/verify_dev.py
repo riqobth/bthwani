@@ -131,7 +131,10 @@ try:
  check('store publication migration applies',migrate('7').returncode==0 and version()=='7')
  check('store catalog migration applies',migrate('8').returncode==0 and version()=='8')
  check('orders and reservations migration applies',migrate('9').returncode==0 and version()=='9')
- check('finance ledger migration applies',migrate().returncode==0 and version()=='10')
+ check('finance ledger migration applies',migrate('10').returncode==0 and version()=='10')
+ check('atomic order release migration applies',migrate('11').returncode==0 and version()=='11')
+ latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
+ check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
