@@ -13,14 +13,32 @@ REQUIRED = (
     "docs/PRODUCT.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
 )
 LINK = re.compile(r"\]\(([^)]+)\)")
-INLINE_CODE = re.compile(r"(\x60+).*?\1")
-FENCE = re.compile(r"^ {0,3}(\x60{3,}|~{3,})(.*)$")
-HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$")
+TICKS = re.compile(r"`+")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
 
 def inside(root, path):
     return path == root or root in path.parents
+
+
+def outside_code(line):
+    """Pair runs of equal length, leaving unmatched delimiters visible."""
+    runs = list(TICKS.finditer(line))
+    next_run = {}
+    spans = {}
+    for run in reversed(runs):
+        width = run.end() - run.start()
+        if width in next_run:
+            spans[run.start()] = next_run[width]
+        next_run[width] = run.end()
+    start = 0
+    for left in reversed(spans):
+        if left >= start:
+            yield line[start:left]
+            start = spans[left]
+    yield line[start:]
 
 
 def scan(text):
@@ -33,7 +51,7 @@ def scan(text):
     for lineno, line in enumerate(text.splitlines(), 1):
         marker = FENCE.match(line)
         if fence is not None:
-            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not line[marker.end():].strip():
                 fence = None
                 fence_start = None
             continue
@@ -45,7 +63,7 @@ def scan(text):
             continue
         heading = HEADING.match(line)
         if heading:
-            label = heading[2].strip().lower()
+            label = line[heading.end():].rstrip().rstrip("#").strip().lower()
             stem = re.sub(r"[^\w -]", "", label).replace(" ", "-")
             if stem:
                 anchor = stem
@@ -56,8 +74,9 @@ def scan(text):
                 anchors.add(anchor)
         elif line.strip() and not re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
             has_body = True
-        for match in LINK.finditer(INLINE_CODE.sub("", line)):
-            links.append((lineno, match[1].strip()))
+        for segment in outside_code(line):
+            for match in LINK.finditer(segment):
+                links.append((lineno, match[1].strip()))
     return anchors, links, has_body, fence_start
 
 
