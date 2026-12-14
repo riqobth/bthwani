@@ -6,6 +6,10 @@ export type DraftProfile=components['schemas']['DraftProfile'];
 export type CatalogItem=components['schemas']['CatalogItem'];
 export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput'];
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
+export type Order=components['schemas']['Order'];
+export type OrderLineItem=components['schemas']['OrderLineItem'];
+export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];
+export type WalletBalance=components['schemas']['WalletBalance'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -73,6 +77,54 @@ function validateCatalogInput(body:CreateCatalogItemInput|UpdateCatalogItemInput
  if(!/^[A-Z]{3}$/.test(body.currency)||!storeId(body.priceMinor)||
   !Number.isInteger(body.stockQty)||body.stockQty<0||body.stockQty>2147483647||
   typeof body.available!=='boolean')throw new ServiceError(400);
+}
+const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
+function parseOrderLineItem(value:unknown):OrderLineItem{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+  !storeId(value.itemId)||!storeId(value.unitPriceMinor)||!storeId(value.lineTotalMinor)||
+  typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
+ return {
+  itemId:value.itemId,
+  title:trimmedText(value.title,120,503),
+  unit:trimmedText(value.unit,40,503),
+  unitPriceMinor:value.unitPriceMinor,
+  quantity:value.quantity,
+  lineTotalMinor:value.lineTotalMinor
+ };
+}
+function parseOrder(value:unknown):Order{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
+  !storeId(value.id)||!storeId(value.storeId)||!storeId(value.totalMinor)||
+  typeof value.status!=='string'||!orderStatuses.has(value.status)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+  !Array.isArray(value.items))throw new ServiceError(503);
+ return {
+  id:value.id,
+  storeId:value.storeId,
+  status:value.status as Order['status'],
+  currency:value.currency,
+  totalMinor:value.totalMinor,
+  revision:value.revision,
+  items:value.items.map(parseOrderLineItem)
+ };
+}
+function parseOrders(value:unknown):Order[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseOrder);
+ if(new Set(rows.map(o=>o.id)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseWalletBalance(value:unknown):WalletBalance{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.accountId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.balanceMinor!=='number'||!Number.isSafeInteger(value.balanceMinor)||value.balanceMinor<0)throw new ServiceError(503);
+ return {accountId:value.accountId,currency:value.currency,balanceMinor:value.balanceMinor};
+}
+function parseWallets(value:unknown):WalletBalance[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ return value.map(parseWalletBalance);
 }
 function validToken(v:unknown):v is string{
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
@@ -222,6 +274,28 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
     saved.priceMinor!==body.priceMinor||saved.currency!==body.currency||
     saved.stockQty!==body.stockQty||saved.available!==body.available)throw new ServiceError(503);
    return saved;
+  }),
+  storeOrders:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/orders',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const rows=parseOrders(r.data);
+   if(rows.some(order=>order.storeId!==id))throw new ServiceError(503);
+   return rows;
+  }),
+  transitionStoreOrder:(s:Session,id:number,orderId:number,body:OrderTransitionInput)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(orderId)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
+    !['accept','reject','mark_ready','complete'].includes(body.action))throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/orders/{orderId}/transition',{signal,headers:writeHeaders(s),params:{path:{id,orderId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseOrder(r.data);
+   if(saved.id!==orderId||saved.storeId!==id)throw new ServiceError(503);
+   return saved;
+  }),
+  merchantWallets:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseWallets(r.data);
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

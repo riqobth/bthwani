@@ -109,6 +109,55 @@ type CommerceStoreOrderItem struct {
 	LineTotalMinor  int64
 }
 
+type FinanceAccount struct {
+	ID           int64
+	OwnerType    string
+	OwnerID      int64
+	AccountKind  string
+	Currency     string
+	BalanceMinor int64
+}
+
+type FinanceCustomerWallet struct {
+	ProviderSubject pgtype.UUID
+	AccountID       int64
+	Currency        string
+	BalanceMinor    int64
+}
+
+type FinanceEntrySummary struct {
+	EntryID       int64
+	ReferenceType string
+	ReferenceID   int64
+	Currency      string
+	AmountMinor   int64
+}
+
+type FinanceJournalEntry struct {
+	ID             int64
+	IdempotencyKey string
+	ReferenceType  string
+	ReferenceID    int64
+	Currency       string
+	AmountMinor    int64
+	CreatedAt      pgtype.Timestamptz
+}
+
+type FinanceMerchantWallet struct {
+	ProviderSubject pgtype.UUID
+	MerchantID      int64
+	AccountID       int64
+	Currency        string
+	BalanceMinor    int64
+}
+
+type FinancePosting struct {
+	ID          int64
+	EntryID     int64
+	AccountID   int64
+	AmountMinor int64
+}
+
 type MerchantsMerchant struct {
 	ID       int64
 	PersonID int64

@@ -1,9 +1,10 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Session,type Store,type StoreDraft,type UpdateCatalogItemInput } from '../src/merchant';
+import { merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance } from '../src/merchant';
 import { CatalogPanel } from '../src/CatalogPanel';
 import { DraftEditor } from '../src/DraftEditor';
+import { OrdersPanel } from '../src/OrdersPanel';
 import { searchStores } from '../src/store-search';
 import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
@@ -77,6 +78,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
+ const [orders,setOrders]=useState<Order[]|null>(null);
+ const [wallets,setWallets]=useState<WalletBalance[]>([]);
  const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
  const [pending,setLocalPending]=useState<StoreDraft|null>(null);
@@ -132,6 +135,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    if(!active)return;
    if(result.state==='authenticated'){
     setIdentifier('');setSession(result.session);setStores(result.stores);
+    try{setWallets(await client.merchantWallets(result.session))}catch{}
     try{await restoreWork(result.session,result.stores)}catch(e){setError(explain(e))}
     if(result.denied)setError('الحساب غير مخوّل لإدارة المتاجر.');
    }
@@ -141,9 +145,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -155,13 +159,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function signIn(){
   if(!client||busy)return;setBusy(true);setError('');clearData();setQuery('');
-  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setIdentifier('');setSession(s);setStores(await client.list(s))}
+  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setIdentifier('');setSession(s);setStores(await client.list(s));try{setWallets(await client.merchantWallets(s))}catch{}}
   catch(e){setError(explain(e))}
   finally{setPassword('');setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setNotice('');
-  try{const rows=await client.list(session);setStores(rows);await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setNotice('');
+  try{const rows=await client.list(session);setStores(rows);try{setWallets(await client.merchantWallets(session))}catch{};await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
@@ -170,10 +174,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    try{
     setProfile(await client.profile(session,id));
     setItems(await client.items(session,id));
+    setOrders(await client.storeOrders(session,id));
    }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.transitionStoreOrder(session,selected.id,orderId,input);
+   setOrders(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
+   if(input.action==='reject')setItems(await client.items(session,selected.id));
+   setNotice('تم تحديث حالة الطلب.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409)setError('تغيّرت حالة الطلب. حدّث المتجر.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
  }
  async function createCatalogItem(input:CreateCatalogItemInput){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -232,7 +250,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -274,6 +292,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
     </YStack>
+    {wallets.length>0?<Paragraph text="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Paragraph>:null}
     {!logoutPending?<YStack gap="5" flexDirection={wide?'row':'column'}>
     <YStack gap="3" {...(wide?{flex:1}:{})}>
     {selected?<YStack gap="2">
@@ -286,6 +305,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
      {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {orders?<OrdersPanel orders={orders} busy={busy} onTransition={transitionStoreOrder}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">

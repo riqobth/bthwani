@@ -130,7 +130,8 @@ try:
  check('owner profiles migration applies',migrate('6').returncode==0 and version()=='6')
  check('store publication migration applies',migrate('7').returncode==0 and version()=='7')
  check('store catalog migration applies',migrate('8').returncode==0 and version()=='8')
- check('orders and reservations migration applies',migrate().returncode==0 and version()=='9')
+ check('orders and reservations migration applies',migrate('9').returncode==0 and version()=='9')
+ check('finance ledger migration applies',migrate().returncode==0 and version()=='10')
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
@@ -435,6 +436,46 @@ try:
   check('merchant marks order ready',st==200 and o3_ready['status']=='ready' and o3_ready['revision']=='3')
   st,o3_done=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('merchant completes order',st==200 and o3_done['status']=='completed' and o3_done['revision']=='4')
+  stage='finance double-entry ledger'
+  check('runtime cannot write finance tables directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.accounts','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.postings','INSERT,UPDATE,DELETE')")=='t')
+  credit_req={'requestId':'d1111111-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'}
+  check('non-operator denied wallet credit',call(url,'/operator/wallets/credit','POST',credit_req,token(a[1]))[0]==403)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+   cred_results=list(pool.map(lambda _:call(url,'/operator/wallets/credit','POST',credit_req,token(op[1])),range(3)))
+  check('concurrent wallet credit idempotent',all(r==cred_results[0] and r[0]==200 for r in cred_results))
+  check('customer wallet reflects credit',get('/wallet',a[1])[1][0]['balanceMinor']==1000 and get('/wallet',a[1])[1][0]['currency']=='YER')
+  check('changed wallet credit requestId conflicts',call(url,'/operator/wallets/credit','POST',{**credit_req,'amountMinor':500},token(op[1]))[0]==409)
+  st,o4=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('customer creates order o4 for payment and settlement',st==200 and o4['totalMinor']==450)
+  check('settle without escrow hold rejected',call(url,f"/stores/{pub_id}/orders/{o3['id']}/settle",'POST',{'commissionBps':500},token(d[1]))[0]==409)
+  pay_req={'requestId':'d3333333-3333-4333-8333-333333333333'}
+  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+   pay_results=list(pool.map(lambda _:call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(a[1])),range(3)))
+  check('concurrent order pay holds escrow once',all(r==pay_results[0] and r[0]==200 for r in pay_results))
+  check('customer wallet debited once on hold',get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
+  st,o4_acc=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))
+  st,o4_ready=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
+  st,o4_done=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
+  check('o4 completes for settlement',st==200 and o4_done['status']=='completed')
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   settle_results=list(pool.map(lambda _:call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':500},token(d[1])),range(2)))
+  check('concurrent settlement settles once with commission',all(r==settle_results[0] and r[0]==200 for r in settle_results) and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
+  check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
+  st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
+  st,o5_pay=call(url,f"/orders/{o5['id']}/pay",'POST',{'requestId':'d5555555-5555-4555-8555-555555555555'},token(a[1]))
+  check('o5 payment held',st==200 and get('/wallet',a[1])[1][0]['balanceMinor']==100)
+  st,o6_big=call(url,'/orders','POST',{'requestId':'d6666666-6666-4666-8666-666666666666','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('insufficient balance payment rejected',st==200 and call(url,f"/orders/{o6_big['id']}/pay",'POST',{'requestId':'d7777777-7777-4777-8777-777777777777'},token(a[1]))[0]==409)
+  call(url,f"/orders/{o6_big['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
+  st,o5_can=call(url,f"/orders/{o5['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
+  check('o5 cancelled before refund',st==200 and o5_can['status']=='cancelled')
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   ref_results=list(pool.map(lambda _:call(url,f"/orders/{o5['id']}/refund",'POST',{},token(a[1])),range(2)))
+  check('concurrent refund releases escrow once',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
+  check('all account balances equal sum of postings',sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)
