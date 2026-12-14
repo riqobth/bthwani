@@ -1,0 +1,89 @@
+const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const assert = require('node:assert/strict');
+
+async function verify() {
+  // The disposable fixture supplies credentials over stdin, never in arguments.
+  const [url,email,password] = JSON.parse(readFileSync(0,'utf8'));
+  assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(url);
+    await page.getByLabel('البريد الإلكتروني').fill(email);
+    await page.getByLabel('كلمة المرور').fill(password);
+    await page.getByText('دخول', { exact: true }).click();
+    const name = 'مسودة اختبار ' + Date.now();
+    const requests = [];
+    let committed;
+    await page.route(url + '/stores', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      requests.push(route.request().postDataJSON());
+
+      const response = await route.fetch({ maxRedirects: 0 });
+      assert.equal(response.status(), 200);
+      const saved = await response.json();
+      if (requests.length !== 1) {
+        assert.deepEqual(saved, committed);
+        return route.fulfill({response});
+      }
+      const read = await context.request.get(url+'/stores/'+saved.id);
+      assert.equal(read.status(),200);
+      committed = await read.json();
+      assert.deepEqual(committed, saved);
+      assert.equal(committed.name, name);
+      await route.abort();
+    });
+    await page.getByLabel('اسم المتجر الجديد').fill(name);
+    await page.getByText('إنشاء مسودة', { exact: true }).click();
+    await page.getByText('تعذر تأكيد النتيجة.', {exact:false}).waitFor();
+    const restored = page.waitForResponse(r=>r.url()===url+'/stores'&&r.request().method()==='GET');
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await restored;
+    await page.getByText('إعادة تأكيد الطلب نفسه', { exact: true }).click();
+    await page.getByText(name, { exact: true }).first().waitFor();
+    assert.equal(requests.length, 2);
+    assert.deepEqual(requests[0], requests[1]);
+    await page.reload();
+    const draft = page.getByText(name, { exact: true });
+    await draft.first().waitFor();
+    assert.equal(await draft.count(), 1);
+    await draft.click();
+    const renamed = name + ' جديد';
+    await page.getByLabel('اسم المتجر',{exact:true}).fill(renamed);
+    await page.getByLabel('النشاط التجاري').fill('مخبز');
+    await page.getByLabel('المدينة').fill('عدن');
+    await page.getByLabel('العنوان').fill('عنوان تجريبي');
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await page.getByText('استعدنا تعديلاتك غير المحفوظة.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('العنوان').inputValue(),'عنوان تجريبي');
+    assert.equal(await page.getByLabel('اسم المتجر',{exact:true}).inputValue(),renamed);
+    await page.getByText('حفظ التعديلات',{exact:true}).click();
+    await page.getByText('تم حفظ المسودة.',{exact:true}).waitFor();
+    await page.getByText('إرسال للمراجعة',{exact:true}).click();
+    await page.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+    await page.reload();
+    await page.getByText(renamed,{exact:true}).click();
+    await page.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('المدينة').inputValue(),'عدن');
+    assert.ok(await page.getByLabel('المدينة').isDisabled());
+    await page.getByText('سحب طلب المراجعة',{exact:true}).click();
+    await page.getByText('تعديل المسودة',{exact:true}).waitFor();
+    const other = await page.context().newPage();
+    await other.goto(url);
+    await other.getByText('تسجيل الخروج', { exact: true }).click();
+    await other.getByLabel('البريد الإلكتروني').waitFor();
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.getByLabel('البريد الإلكتروني').waitFor();
+    assert.equal(await page.getByText(renamed,{exact:true}).count(), 0);
+    console.log('PASS browser draft retry, edit, submit, withdraw, durable read and cross-tab logout on focus');
+  } finally {
+    await browser.close();
+  }
+}
+verify().catch(error => {
+  console.error(error.name, error.message.split('\n')[0]);
+  process.exitCode = 1;
+});

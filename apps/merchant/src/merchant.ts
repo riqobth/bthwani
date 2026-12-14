@@ -1,0 +1,161 @@
+import createClient from 'openapi-fetch';
+import type { paths, components } from './api.generated';
+export type Store=components['schemas']['Store'];
+export type StoreDraft=components['schemas']['StoreDraftInput'];
+export type DraftProfile=components['schemas']['DraftProfile'];
+export type Session={mode:'native';token:string}|{mode:'browser'};
+export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
+function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
+// Generated types describe the wire contract, but cannot validate untrusted JSON.
+function storeId(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=1}
+function parseStore(v:unknown):Store{
+ if(!record(v)||Array.isArray(v)||!storeId(v.id)||typeof v.name!=='string'||v.name.length===0||Object.keys(v).some(k=>k!=='id'&&k!=='name'))throw new ServiceError(503);
+ return {id:v.id,name:v.name};
+}
+function parseStores(v:unknown):Store[]{
+ if(!Array.isArray(v))throw new ServiceError(503);
+ const stores=v.map(parseStore);
+ if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
+ return stores;
+}
+export function validDraftText(value:string){
+ return !/[\x00-\x1f\x7f-\x9f\uFFFD]/.test(value);
+}
+function parseProfile(value:unknown):DraftProfile{
+ if(!record(value)||Object.keys(value).length!==6||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+  (value.stage!=='draft'&&value.stage!=='submitted'))throw new ServiceError(503);
+ // Match Go TrimSpace. ECMAScript trim also strips U+FEFF from saved names.
+ function field(v:unknown,max:number,required:boolean){
+  if(typeof v!=='string'||(required&&!v)||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(503);
+  return v;
+ }
+ const complete=value.stage==='submitted';
+ return {name:field(value.name,100,true),city:field(value.city,80,complete),
+  address:field(value.address,240,complete),activity:field(value.activity,80,complete),
+  stage:value.stage,revision:value.revision};
+}
+function validToken(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
+}
+// Credentials may travel over HTTP only to a canonical same-device loopback origin.
+function serviceOrigin(value:string):string{
+ let u:URL;
+ try{u=new URL(value)}catch{throw new ServiceError(400)}
+ if((value!==u.origin&&value!==u.origin+'/')||!u.hostname||u.username||u.password||u.search||u.hash||
+  (u.protocol!=='https:'&&(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port||u.port==='0')))throw new ServiceError(400);
+ return u.origin;
+}
+export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
+ apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
+ if(mode==='browser'&&(apiUrl!==identityUrl||(typeof window!=='undefined'&&window.location.origin!==apiUrl)))throw new ServiceError(400);
+ const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
+ const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error'});
+ function requireSession(s:Session){
+  if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
+ }
+ const headers=(s:Session)=>{requireSession(s);return s.mode==='native'?{'X-Session-Token':s.token}:{}};
+ const contexts=new WeakMap<Session,string>();
+ function writeHeaders(s:Session){
+  const scope=contexts.get(s);
+  return {...headers(s),...(scope?{'X-Merchant-Context':scope}:{})};
+ }
+ // One deadline includes all flow steps and response body consumption.
+ async function bounded<T>(run:(signal:AbortSignal)=>Promise<T>):Promise<T>{
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),10000);
+  try{return await run(controller.signal)}
+  catch(error){if(controller.signal.aborted)throw new ServiceError(503);throw error}
+  finally{clearTimeout(timer)}
+ }
+ async function list(s:Session,signal:AbortSignal):Promise<Store[]>{
+  const r=await api.GET('/stores',{signal,headers:headers(s)});
+  if(!r.response.ok)throw new ServiceError(r.response.status);
+  const rows=parseStores(r.data);
+  const scope=r.response.headers.get('X-Merchant-Context');
+  if(contexts.has(s)&&contexts.get(s)!==scope)throw new ServiceError(401);
+  if(scope&&/^[a-f0-9]{64}$/.test(scope))contexts.set(s,scope);
+  return rows;
+ }
+ async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
+   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
+   if(!flow.ok)throw new ServiceError(flow.status);
+   const data:unknown=await flow.json();
+   if(!record(data)||typeof data.id!=='string')throw new ServiceError(503);
+   const body:Record<string,string>={method:'password',identifier,password};
+   if(mode==='browser'){
+    if(!record(data.ui)||!Array.isArray(data.ui.nodes))throw new ServiceError(503);
+    const node=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
+    if(!record(node)||!record(node.attributes)||typeof node.attributes.value!=='string')throw new ServiceError(503);
+    body.csrf_token=node.attributes.value;
+   }
+   const r=await fetch(identityUrl+'/self-service/login?flow='+encodeURIComponent(data.id),{signal,method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
+   if(mode==='browser'){
+    if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
+    return {mode:'browser'};
+   }
+   if(!r.ok)throw new ServiceError(r.status);
+   const v:unknown=await r.json();
+   if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
+   return {mode:'native',token:v.session_token};
+  }
+  async function detail(s:Session,id:number,signal:AbortSignal):Promise<Store>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const store=parseStore(r.data);
+   if(store.id!==id)throw new ServiceError(503);
+   return store;
+  }
+  async function logout(s:Session,signal:AbortSignal):Promise<void>{
+   requireSession(s);
+   if(s.mode==='native'){
+    const r=await fetch(identityUrl+'/self-service/logout/api',{signal,method:'DELETE',credentials,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
+    if(r.status!==204&&r.status!==401)throw new ServiceError(r.status);
+    return;
+   }
+   const flow=await fetch(identityUrl+'/self-service/logout/browser',{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
+   if(flow.status!==401){
+    if(!flow.ok)throw new ServiceError(flow.status);
+    const v:unknown=await flow.json();
+    if(!record(v)||typeof v.logout_url!=='string')throw new ServiceError(503);
+    const target=new URL(v.logout_url,identityUrl);
+    if(target.origin!==new URL(identityUrl).origin||target.pathname!=='/self-service/logout')throw new ServiceError(503);
+    const r=await fetch(target.toString(),{signal,credentials,redirect:'manual'});
+    if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
+   }
+   try{await list(s,signal)}catch(e){if(e instanceof ServiceError&&e.status===401)return;throw e;}
+   throw new ServiceError(503);
+  }
+ return {
+  context:(s:Session)=>contexts.get(s),
+  profile:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/draft',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseProfile(r.data);
+  }),
+  saveProfile:(s:Session,id:number,body:DraftProfile)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   if(![body.name,body.city,body.address,body.activity].every(validDraftText))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/draft',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseProfile(r.data);
+   if(saved.revision===body.revision||saved.stage!==body.stage||saved.name!==body.name||
+    saved.city!==body.city||saved.address!==body.address||saved.activity!==body.activity)throw new ServiceError(503);
+   return saved;
+  }),
+  createDraft:(s:Session,body:StoreDraft)=>bounded(async signal=>{
+   if(!validDraftText(body.name))throw new ServiceError(400);
+   const r=await api.POST('/stores',{signal,headers:writeHeaders(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const store=parseStore(r.data);
+   if(store.name!==body.name)throw new ServiceError(503);
+   return store;
+  }),
+  login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
+  list:(s:Session)=>bounded(signal=>list(s,signal)),
+  detail:(s:Session,id:number)=>bounded(signal=>detail(s,id,signal)),
+  logout:(s:Session)=>bounded(signal=>logout(s,signal))
+ };
+}

@@ -14,3 +14,6 @@ __pycache__/
 *.jks
 *.keystore
 .DS_Store
+
+/backend/tmp/
+/tools/locked-migrate/locked-migrate

@@ -1,0 +1,74 @@
+package main
+
+import (
+	"errors"
+	"net"
+	"net/url"
+	"strconv"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// This candidate is an explicitly synthetic, same-machine development server.
+// It does not implement a deployable HTTPS or production database boundary.
+type localConfig struct {
+	db            *pgxpool.Config
+	identity      *url.URL
+	listen        string
+	browserOrigin string
+}
+
+func localAddress(value string, allowZero bool) bool {
+	host, port, err := net.SplitHostPort(value)
+	if err != nil || host != "127.0.0.1" {
+		return false
+	}
+	number, err := strconv.ParseUint(port, 10, 16)
+	return err == nil && strconv.FormatUint(number, 10) == port && (allowZero || number != 0)
+}
+
+func localOrigin(value string) (*url.URL, error) {
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "http" || !localAddress(u.Host, false) || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != value {
+		return nil, errors.New("explicit loopback HTTP origin required")
+	}
+	return u, nil
+}
+
+func loadLocalConfig(get func(string) string) (localConfig, error) {
+	var c localConfig
+	if get("PROBE_SYNTHETIC_LOCAL") != "1" {
+		return c, errors.New("explicit synthetic local mode required")
+	}
+	var err error
+	c.identity, err = localOrigin(get("PROBE_IDENTITY_URL"))
+	if err != nil {
+		return c, err
+	}
+	c.listen = get("PROBE_LISTEN")
+	if c.listen == "" {
+		c.listen = "127.0.0.1:0"
+	}
+	if !localAddress(c.listen, true) {
+		return c, errors.New("loopback listener required")
+	}
+	if value := get("PROBE_BROWSER_ORIGIN"); value != "" {
+		if _, err = localOrigin(value); err != nil {
+			return c, err
+		}
+		c.browserOrigin = value
+	}
+	dsn := get("PROBE_RUNTIME_DSN")
+	if dsn == "" {
+		return c, errors.New("explicit synthetic database configuration required")
+	}
+	c.db, err = pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return c, errors.New("invalid synthetic database configuration")
+	}
+	db := c.db.ConnConfig
+	if db.Host != "127.0.0.1" || db.Port == 0 || db.Port == 5432 || db.Database != "stores" || db.User != "scope_runtime" || len(db.Fallbacks) != 0 {
+		return c, errors.New("isolated loopback Store fixture required")
+	}
+	return c, nil
+}

@@ -1,0 +1,72 @@
+name: Product
+on:
+  pull_request:
+    paths: &inputs
+      - 'backend/**'
+      - 'apps/merchant/**'
+      - 'tools/locked-migrate/**'
+      - 'tests/journeys/merchant-store-access/**'
+      - 'infra/dev/**'
+      - dev
+      - package.json
+      - pnpm-*.yaml
+      - .github/workflows/product.yml
+  push:
+    branches: [main]
+    paths: *inputs
+permissions:
+  contents: read
+jobs:
+  product:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GOTOOLCHAIN: go1.27.5
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate contract and test API
+        working-directory: backend
+        run: |
+          go mod download
+          go mod verify
+          go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
+          go vet -mod=readonly ./...
+          go test -mod=readonly -race ./...
+          go build -mod=readonly -o probe-api ./cmd/api
+          sha256sum --check ../infra/dev/migrations.sha256
+      - name: Exercise PostgreSQL upgrades, locking and recovery
+        working-directory: tools/locked-migrate
+        run: |
+          go mod download
+          go mod verify
+          go build -mod=readonly -o locked-migrate .
+          python3 -B verify.py
+      - name: Verify native Node and pnpm binaries
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir -p bin
+          curl -fsSL https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz -o node.tar.xz
+          tar -xJf node.tar.xz --strip-components=1 node-v24.24.0-linux-x64/bin/node
+          curl -fsSL https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz -o pnpm.tgz
+          tar -xzf pnpm.tgz -C bin --strip-components=1 package/pnpm
+          echo '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f  bin/node' | sha256sum -c -
+          echo '133ed4b21ceff582cc5286c0254d2af2c892fbd9244f0a092d8d0834d8798268  bin/pnpm' | sha256sum -c -
+          chmod +x bin/pnpm
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+      - name: Check Merchant types, client behavior and Web export
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
+          sh apps/merchant/test/verify-client.sh
+          git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
+          cd apps/merchant
+          node_modules/.bin/tsc --noEmit -p tsconfig.json
+          node_modules/.bin/expo export --platform web --output-dir dist-web
+      - name: Exercise Merchant against real PostgreSQL and Kratos
+        run: |
+          export BTHWANI_WORKTREE="$PWD"
+          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only

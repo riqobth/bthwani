@@ -1,0 +1,54 @@
+"""Air pre-build. Validate the active schema and stage generated bindings first."""
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+
+def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
+    import hashlib
+    source = manifest.read_bytes()
+    entries = [line.split() for line in source.decode().splitlines()]
+    expected = [name for _, name in entries]
+    if sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql")) != expected:
+        raise SystemExit("Migration set changed. Review and qualify it before live activation.")
+    for digest, name in entries:
+        if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Unqualified migration change in {name}")
+    return source
+
+
+def generate():
+    state = Path(os.environ["LIVE_STATE"])
+    with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if check_schema() != (state / "applied").read_bytes():
+            raise SystemExit("Schema changed. Run ./dev live up before activation.")
+        stage = Path(tmp)
+        queries = Path("internal/modules/merchants/queries")
+        spec = Path("contracts/http/openapi.json")
+        server = Path("internal/transport/httpapi/api.gen.go")
+        client = Path("../apps/merchant/src/api.generated.ts")
+        shutil.copytree("database", stage / "database")
+        (stage / queries).mkdir(parents=True)
+        shutil.copy(queries / "query.sql", stage / queries)
+        shutil.copy("sqlc.yaml", stage)
+        subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
+        subprocess.run([os.environ["BTHWANI_SQLC"], "generate"], cwd=stage, check=True)
+        subprocess.run([os.environ["BTHWANI_OAPI"], "-generate", "types,std-http-server,spec",
+                        "-package", "httpapi", "-o", stage / server.name, spec], check=True)
+        subprocess.run([os.environ["BTHWANI_TS_OPENAPI"], spec, "-o", stage / client.name], check=True)
+        outputs = {stage / server.name: server, stage / client.name: client}
+        outputs.update({p: queries / p.name for p in (stage / queries).glob("*.go")})
+        for src, dst in outputs.items():
+            if not dst.exists() or dst.read_bytes() != src.read_bytes():
+                with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:
+                    f.write(src.read_bytes())
+                os.chmod(f.name, 0o644)
+                os.replace(f.name, dst)
+
+
+if __name__ == "__main__":
+    generate()

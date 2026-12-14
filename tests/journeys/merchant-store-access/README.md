@@ -1,0 +1,93 @@
+# Merchant scoped Store access — product source candidate
+
+Issue [#2](https://github.com/riqobth/bthwani/issues/2) owns acceptance.
+The candidate implements scoped Store reads and draft creation, real synthetic
+Kratos sessions and PostgreSQL data, a Merchant UI, authoritative OpenAPI,
+typed SQL, ordered migrations and an independent native Goose lock executor.
+A linked person needs active Merchant admission to create a draft. Ownership
+and explicit read grants are separate. A suspended owner disables access.
+POST /stores accepts a name and requestId. Repeating the same UUID and name
+returns the original Store while access remains valid. A conflicting intent
+returns 409. Creation confers no publication or ordering eligibility.
+The app keeps an unresolved creation in memory across focus changes, scoped
+to the verified identity. Resume requires a successful Store refresh before
+retrying with the same request ID. Reloading the page or restarting the app
+loses the in-memory ID. A list read can miss an in-flight creation. Do not
+start a replacement request until the original outcome has been confirmed.
+Unsaved profile edits survive focus changes only while the same identity,
+Store access and draft revision remain valid.
+
+Only the admitted owner with a current grant can read and update a private
+draft via /stores/{id}/draft. PUT requires the last observed revision.
+A complete profile can be submitted for review. Withdraw it before editing.
+Submission records a pending state only. No approval or publication occurs.
+
+The Store models at samriqobth/storefront@574e06c and fleetbase/storefront@1b6c0b0
+(server/src/Models/Store.php) distinguish creation, company and network
+membership. Those PHP models do not establish the admission and grant rules
+required here. This slice implements those rules independently in Go and SQL.
+Enrollment, delegation management, Operator review and publication remain separate.
+
+## Persistent development
+
+Use a Linux user systemd session, Docker Compose, locally available images
+pinned in infra/dev/compose.yaml and the prepared tools below. The launcher
+defaults to ~/.local/share/bthwani/toolchain, node on PATH and ~/.cache/bthwani.
+Override paths with the listed environment variables. No lab path is required.
+
+- `./dev live up` starts or reuses the stack. Open http://127.0.0.1:60279 and
+  use the private synthetic login file named by the command. Keep it local.
+- `./dev live status` lists listeners and Compose state. Inspect host logs
+  with `./dev live logs api`, `./dev live logs merchant` or `./dev live logs gateway`.
+- `./dev live stop api` stops Air and the API only. The same command accepts
+  merchant or gateway. Run up to restore missing units.
+- `./dev live stop` stops the stack while preserving the named database
+  volume and private credentials under ~/.local/state/bthwani.
+
+Metro watches the actual app. Air checks schema fingerprints, stages sqlc
+and OpenAPI output and rebuilds Go. After a qualified forward migration,
+append its digest to infra/dev/migrations.sha256 and run up. Changed history
+is rejected. Run up after lock or manifest changes. Stop and restart after
+changing gateway, identity or launcher configuration. The preview reserves
+loopback ports 60279 through 60283 and uses synthetic data exclusively.
+
+Set `BTHWANI_BROWSER=1` for `./dev` with a qualified external Playwright 1.66.0
+module on NODE_PATH and its Chromium headless shell available. This opt-in
+check uses a separate synthetic Merchant in the disposable database. It
+verifies readback before simulating response loss, retry across focus changes,
+profile editing, submission, withdrawal and cross-tab logout.
+
+## Isolated qualification
+
+Run from the repository root with explicit qualified inputs:
+- BTHWANI_GO: Go 1.27.5 executable
+- BTHWANI_NODE: Node 24.24.0 executable
+- BTHWANI_PNPM: pnpm 12.27.0 native executable
+- BTHWANI_SQLC: sqlc 1.31.1 executable
+- BTHWANI_OAPI: qualified oapi-codegen 2.9.0 executable (digest checked)
+- BTHWANI_TS_OPENAPI: openapi-typescript 7.13.0 executable
+- BTHWANI_AIR: qualified Air executable (digest checked)
+- BTHWANI_CACHE: prepared gomod, gobuild, pnpm-store, npm-cache, npm-data
+- BTHWANI_POSTMAN: optional qualified CLI 1.83.0 executable (otherwise explicitly NOT RUN)
+
+Execute ./dev. The runner uses an isolated source snapshot, readonly
+offline builds, synthetic data, loopback addresses and pinned local
+PostgreSQL and Kratos images. It checks regeneration, actual runtime,
+session and Store boundaries, Web export, Metro and Go changes, and cleans
+owned resources. It never deploys. Tool acquisition and a cold independent
+bootstrap are not yet qualified.
+The existing lab is not an authoritative source or a required code input.
+
+First relocated product candidate: 110 runtime checks, 40 Postman assertions,
+exit 0, 87.69s. The root workspace relocation retained the external resolved
+lock section byte-for-byte. Go build, vet, SQL generation and strict TS passed.
+See issue #2 for exact prior and current evidence.
+
+## Acceptance scope
+
+Verify this development increment against the current governance, including
+the isolated runtime, migration lock and recovery, generated contract parity,
+Merchant Web behavior and the affected native client logic. Track physical
+device and simulator journeys, distribution rights, cold bootstrap and
+production activation separately. Synthetic fixtures grant no production
+authority. Keep issue #2 open until its integrated criteria are verified.

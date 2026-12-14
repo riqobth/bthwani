@@ -1,0 +1,129 @@
+"""Native Goose session lock and interruption test; disposable database only."""
+import hashlib
+import os
+import pathlib
+import re
+import secrets
+import shutil
+import subprocess as sp
+import tempfile
+import time
+
+P=pathlib.Path(__file__).resolve().parent
+SOURCE=P.parent.parent/"backend/database/migrations"
+TOOL=P/"locked-migrate"
+IMAGE="postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"
+name="bthwani-locked-migration-"+secrets.token_hex(5)
+password=secrets.token_hex(24)
+owned=False
+volumes=[]
+children=[]
+checks=0
+def check(label,condition):
+    global checks
+    if not condition:raise AssertionError(label)
+    checks+=1
+    print("PASS",label,flush=True)
+def cmd(*args,timeout=30):
+    r=sp.run(args,capture_output=True,text=True,timeout=timeout)
+    if r.returncode:raise RuntimeError(f"{args[0]} failed: {r.returncode}")
+    return r.stdout.strip()
+def sql(query):
+    return cmd("docker","exec",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-At","-c",query)
+def wait(fn,seconds=25):
+    deadline=time.monotonic()+seconds
+    while time.monotonic()<deadline:
+        try:
+            if fn():return
+        except (RuntimeError,sp.TimeoutExpired):pass
+        time.sleep(.15)
+    raise RuntimeError("readback timeout")
+def start(migrations,target=None):
+    args=[str(TOOL),str(migrations),"up"]
+    if target is not None:args.append(str(target))
+    proc=sp.Popen(args,env=env,stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+    children.append(proc)
+    return proc
+def finish(proc):
+    out,err=proc.communicate(timeout=100)
+    return proc.returncode,out,err
+def version():
+    return sql("SELECT max(version_id) FROM public.goose_db_version WHERE is_applied")
+def locked():
+    return sql("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND granted AND database=(SELECT oid FROM pg_database WHERE datname='stores') AND classid=0 AND objid=4097083626 AND objsubid=1")
+def sleeping():
+    return sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND state='active' AND wait_event='PgSleep' AND query LIKE '%pg_sleep%'")
+try:
+    cmd("docker","run","-d","--name",name,"-p","127.0.0.1::5432","-e","POSTGRES_PASSWORD="+password,"-e","POSTGRES_DB=stores",IMAGE)
+    owned=True
+    import json
+    inspected=json.loads(cmd("docker","inspect",name))[0]
+    volumes=[m["Name"] for m in inspected["Mounts"] if m["Type"]=="volume"]
+    wait(lambda:cmd("docker","exec",name,"pg_isready","-h","127.0.0.1","-U","postgres","-d","stores"))
+    port=int(cmd("docker","port",name,"5432/tcp").removeprefix("127.0.0.1:"))
+    # The same synthetic prerequisite as verify_dev.py; this is not a new role-separation experiment.
+    sql("CREATE ROLE scope_runtime LOGIN PASSWORD '"+secrets.token_hex(24)+"'")
+
+    env={**os.environ,"BTHWANI_MIGRATION_DSN":f"postgres://postgres:{password}@127.0.0.1:{port}/stores?sslmode=disable"}
+    baseline={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in SOURCE.glob("*.sql")}
+    with tempfile.TemporaryDirectory(prefix="locked-migration-") as td:
+        migrations=pathlib.Path(td)
+        for p in SOURCE.glob("*.sql"):shutil.copy2(p,migrations/p.name)
+        result=finish(start(migrations,2))
+        if result[0]:
+            print("Migration diagnostic",re.sub(r"[0-9a-f]{24,}","[redacted]",result[2])[-1200:],flush=True)
+        else:
+            print("Migration output",result[1].strip(),"version",version(),flush=True)
+        check("native locked Goose applies original migrations through v2",result[0]==0 and version()=="2")
+        sql("INSERT INTO scope_probe.stores VALUES (30,'')")
+        result=finish(start(migrations,3))
+        check("native locked Goose rejects invalid existing row",result[0]!=0 and "store_name_nonempty" in result[2])
+        check("failed v3 rolled back and lock released",version()=="2" and locked()=="0" and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name=''")=="1")
+        sql("UPDATE scope_probe.stores SET name='Synthetic corrected store' WHERE id=30")
+        result=finish(start(migrations,3))
+        check("corrected data reaches v3",result[0]==0 and version()=="3" and "MIGRATION_APPLIED_COUNT 1" in result[1])
+        result=finish(start(migrations,4))
+        check("upgrade to v4 preserves unowned Stores",result[0]==0 and version()=="4" and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30")=="1" and sql("SELECT count(*) FROM merchants.store_owners")=="0")
+        result=finish(start(migrations,5))
+        check("upgrade to v5 does not grant direct Store writes",result[0]==0 and version()=="5" and sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.stores','INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations))
+        check("v6 preserves runtime privilege separation",result[0]==0 and version()=="6" and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','INSERT,UPDATE,DELETE')")=="t")
+        # A slow transactional migration makes the contention window observable.
+        (migrations/"00007_lock_probe.sql").write_text("-- +goose Up\nCREATE TABLE scope_probe.lock_probe (id integer PRIMARY KEY);\nINSERT INTO scope_probe.lock_probe VALUES (1);\nSELECT pg_sleep(5);\n-- +goose Down\nDROP TABLE scope_probe.lock_probe;\n")
+        start_time=time.monotonic()
+        first=start(migrations)
+        wait(lambda:locked()=="1" and sleeping()=="1")
+        check("real PostgreSQL advisory lock held during first migration",version()=="6")
+        second=start(migrations)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND query LIKE '%pg_try_advisory_lock%'")=="1")
+        check("second executor waits; uncommitted migration not visible",first.poll() is None and second.poll() is None and locked()=="1" and version()=="6" and sql("SELECT to_regclass('scope_probe.lock_probe') IS NULL")=="t")
+        r1,r2=finish(first),finish(second)
+        check("concurrent invocations both succeed; exactly one applies v7",r1[0]==r2[0]==0 and sorted([r1[1].strip(),r2[1].strip()])==["MIGRATION_APPLIED_COUNT 0","MIGRATION_APPLIED_COUNT 1"])
+        check("single v7 history row and data effect",version()=="7" and sql("SELECT count(*) FROM public.goose_db_version WHERE version_id=7 AND is_applied")=="1" and sql("SELECT count(*) FROM scope_probe.lock_probe")=="1" and locked()=="0")
+        print("Concurrent migration seconds",round(time.monotonic()-start_time,3),flush=True)
+        # Kill only the child process owned by this test, while its transaction is active.
+        (migrations/"00008_interrupt_probe.sql").write_text("-- +goose Up\nCREATE TABLE scope_probe.interrupt_probe (id integer PRIMARY KEY);\nINSERT INTO scope_probe.interrupt_probe VALUES (1);\nSELECT pg_sleep(6);\n-- +goose Down\nDROP TABLE scope_probe.interrupt_probe;\n")
+        interrupted=start(migrations)
+        wait(lambda:locked()=="1" and sleeping()=="1")
+        check("interrupted executor is inside v8 transaction",version()=="7" and sql("SELECT to_regclass('scope_probe.interrupt_probe') IS NULL")=="t")
+        t=time.monotonic()
+        interrupted.kill()
+        interrupted.communicate(timeout=15)
+        wait(lambda:locked()=="0")
+        check("client interruption releases native session lock and rolls back v8",interrupted.returncode!=0 and version()=="7" and sql("SELECT to_regclass('scope_probe.interrupt_probe') IS NULL")=="t")
+        print("Interrupted lock release seconds",round(time.monotonic()-t,3),flush=True)
+        retry=finish(start(migrations))
+        check("retry applies same v8 source exactly once",retry[0]==0 and "MIGRATION_APPLIED_COUNT 1" in retry[1] and version()=="8" and sql("SELECT count(*) FROM public.goose_db_version WHERE version_id=8 AND is_applied")=="1" and sql("SELECT count(*) FROM scope_probe.interrupt_probe")=="1")
+        again=finish(start(migrations))
+        check("repeat is no-op and earlier data preserved",again[0]==0 and "MIGRATION_APPLIED_COUNT 0" in again[1] and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name='Synthetic corrected store'")=="1" and locked()=="0")
+        check("original migration files unchanged",baseline=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in SOURCE.glob("*.sql")})
+finally:
+    for proc in children:
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate(timeout=15)
+    if owned:
+        cmd("docker","rm","-f","-v",name)
+        check("owned test container removed",not cmd("docker","ps","-a","--filter","name=^/"+name+"$","--format","{{.Names}}"))
+        check("owned anonymous volumes removed",all(not cmd("docker","volume","ls","--filter","name=^"+v+"$","--format","{{.Name}}") for v in volumes))
+print("RESULT",checks,"checks passed",flush=True)

@@ -1,0 +1,217 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {merchantClient,ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'merchant.js'));
+const native={mode:'native',token:'synthetic-session'};
+const browser={mode:'browser'};
+const valid={id:7,name:'Synthetic Store'};
+const originalFetch=global.fetch;
+function fixture(body,status=200){
+ let requests=[];
+ global.fetch=async request=>{
+  requests.push(request);
+  return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ return requests;
+}
+function client(mode){return merchantClient('http://127.0.0.1:1','http://127.0.0.1:1',mode)}
+function rejected(status){return e=>e instanceof ServiceError&&e.status===status}
+test('list enforces runtime contract in both session modes',async t=>{
+ try{
+  for(const s of [native,browser]){
+   await t.test(s.mode+' accepts valid response and isolates credentials',async()=>{
+    let requests=fixture([valid,{id:Number.MAX_SAFE_INTEGER,name:'Maximum'}]);
+    assert.deepEqual(await client(s.mode).list(s),[valid,{id:Number.MAX_SAFE_INTEGER,name:'Maximum'}]);
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].headers.get('X-Session-Token'),s.mode==='native'?native.token:null);
+    assert.equal(requests[0].credentials,s.mode==='native'?'omit':'same-origin');
+   });
+   await t.test(s.mode+' accepts empty list',async()=>{
+    fixture([]);assert.deepEqual(await client(s.mode).list(s),[]);
+   });
+   for(const [label,value] of [
+    ['not array',valid],['null',null],['missing name',[{id:7}]],['zero id',[{id:0,name:'S'}]],
+    ['fractional id',[{id:7.5,name:'S'}]],['unsafe id',[{id:Number.MAX_SAFE_INTEGER+1,name:'S'}]],
+    ['string id',[{id:'7',name:'S'}]],['empty name',[{id:7,name:''}]],['numeric name',[{id:7,name:4}]],
+    ['additional field',[{...valid,private:'not in contract'}]],['duplicate ID',[valid,valid]],
+    ['mixed valid and invalid',[valid,null]]
+   ]){
+    await t.test(s.mode+' rejects '+label,async()=>{
+     fixture(value);
+     await assert.rejects(client(s.mode).list(s),rejected(503));
+    });
+   }
+   await t.test(s.mode+' preserves API denial status',async()=>{
+    fixture({code:'forbidden'},403);await assert.rejects(client(s.mode).list(s),rejected(403));
+   });
+  }
+ }finally{global.fetch=originalFetch}
+});
+test('detail validates identifier and response association',async t=>{
+ try{
+  await t.test('matching valid Store',async()=>{fixture(valid);assert.deepEqual(await client('native').detail(native,7),valid)});
+  await t.test('wrong Store must not be displayed',async()=>{fixture({...valid,id:8});await assert.rejects(client('native').detail(native,7),rejected(503))});
+  await t.test('malformed Store rejected',async()=>{fixture({id:7});await assert.rejects(client('browser').detail(browser,7),rejected(503))});
+  await t.test('invalid identifier never contacts API',async()=>{
+   let requests=fixture(valid);
+   for(const id of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])await assert.rejects(client('native').detail(native,id),rejected(400));
+   assert.equal(requests.length,0);
+  });
+ }finally{global.fetch=originalFetch}
+});
+test('session transport rejects wrong mode and invalid credentials before network',async()=>{
+ try{
+  const requests=fixture([]);
+  for(const [mode,s] of [
+   ['native',browser],['browser',native],
+   ...['','x y','a,b','x\nz','x'.repeat(4097)].map(token=>['native',{mode:'native',token}])
+  ]){
+   const c=client(mode);
+   await assert.rejects(c.list(s),rejected(401));
+   await assert.rejects(c.detail(s,7),rejected(401));
+   await assert.rejects(c.logout(s),rejected(401));
+  }
+  assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
+test('authorized API requests disallow automatic redirects',async()=>{
+ try{
+  for(const s of [native,browser]){
+   let requests=fixture([valid]);await client(s.mode).list(s);
+   assert.equal(requests[0].redirect,'error');
+   requests=fixture(valid);await client(s.mode).detail(s,7);
+   assert.equal(requests[0].redirect,'error');
+  }
+ }finally{global.fetch=originalFetch}
+});
+test('native logout never follows an automatic redirect with a session token',async()=>{
+ try{
+  let requests=[];
+  global.fetch=async(url,init)=>{requests.push({url,init});return new Response(null,{status:204})};
+  await client('native').logout(native);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].init.redirect,'error');
+  assert.equal(requests[0].init.credentials,'omit');
+  assert.equal(requests[0].init.method,'DELETE');
+ }finally{global.fetch=originalFetch}
+});
+test('login refuses invalid provider token and does not follow flow redirects',async()=>{
+ try{
+  const calls=[];
+  global.fetch=async(url,init)=>{
+   calls.push({url,init});
+   return new Response(JSON.stringify(calls.length===1?{id:'fixture-flow'}:{session_token:'invalid token'}),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  await assert.rejects(client('native').login('synthetic@example.invalid','fixture'),rejected(503));
+  assert.equal(calls[0].init.redirect,'error');
+  assert.equal(calls[1].init.redirect,'manual');
+ }finally{global.fetch=originalFetch}
+});
+test('service configuration refuses insecure or ambiguous remote origins before fetch',()=>{
+ const requests=fixture([]);
+ try{
+  const local='http://127.0.0.1:12345';
+  for(const value of [
+   'http://example.invalid:12345','http://192.0.2.1:12345','http://localhost:12345',
+   'http://127.0.0.1','http://127.0.0.2:12345','http://127.1:12345','http://127.0.0.1:0',
+   'ftp://127.0.0.1:12345','https://user:pass@example.invalid','https://example.invalid/path',
+   'https://example.invalid?','https://example.invalid#','https://example.invalid?x=1',
+   ' https://example.invalid','not a URL'
+  ]){
+   assert.throws(()=>merchantClient(value,local,'native'),rejected(400),value);
+   assert.throws(()=>merchantClient(local,value,'native'),rejected(400),value);
+  }
+  assert.throws(()=>merchantClient(local,'http://127.0.0.1:12346','browser'),rejected(400));
+  assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
+test('canonical local and HTTPS service origins are supported',async()=>{
+ try{
+  for(const [api,identity,mode] of [
+   ['http://127.0.0.1:12345/','http://127.0.0.1:12346','native'],
+   ['https://api.example.invalid','https://identity.example.invalid/','native'],
+   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser']
+  ]){
+   const requests=fixture([valid]);
+   const session=mode==='native'?native:browser;
+   assert.deepEqual(await merchantClient(api,identity,mode).list(session),[valid]);
+   assert.equal(requests[0].url,new URL('/stores',api).href);
+  }
+ }finally{global.fetch=originalFetch}
+});
+test('real loopback HTTP request never follows a redirect with native credentials',async()=>{
+ const http=require('node:http');
+ const {once}=require('node:events');
+ const seen=[];
+ const server=http.createServer((req,res)=>{
+  seen.push({path:req.url,token:req.headers['x-session-token']});
+  if(req.url==='/stores'){res.writeHead(302,{Location:'/unexpected'});res.end();}
+  else{res.writeHead(200,{'Content-Type':'application/json'});res.end('[]');}
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ try{
+  const origin='http://127.0.0.1:'+server.address().port;
+  await assert.rejects(merchantClient(origin,origin,'native').list(native));
+  assert.deepEqual(seen,[{path:'/stores',token:native.token}]);
+ }finally{
+  await new Promise((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
+ }
+});
+test('stalled identity and Store requests abort at the operation deadline',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ try{
+  for(const run of [c=>c.login('a','b'),c=>c.list(native),c=>c.detail(native,7),c=>c.logout(native)]){
+   let signal;
+   global.fetch=(request,init)=>new Promise((_,reject)=>{
+    signal=init?.signal??request.signal;
+    signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+   });
+   const pending=assert.rejects(run(client('native')),rejected(503));
+   await Promise.resolve();
+   assert.equal(signal.aborted,false);
+   t.mock.timers.tick(10000);
+   assert.equal(signal.aborted,true);
+   await pending;
+  }
+ }finally{global.fetch=originalFetch;t.mock.timers.reset()}
+});
+test('draft retry preserves intent and rejects an unrelated response',async()=>{
+ const body={requestId:'f77e052c-af64-4a96-a09a-2263e0e2fff1',name:valid.name};
+ try{
+  const requests=fixture(valid);
+  const c=client('browser');
+  for(let i=0;i<2;i++)assert.deepEqual(await c.createDraft(browser,body),valid);
+  for(const request of requests){
+   assert.equal(request.method,'POST');
+   assert.equal(request.credentials,'same-origin');
+   assert.equal(request.redirect,'error');
+   assert.deepEqual(await request.json(),body);
+  }
+  fixture({...valid,name:'other'});
+  await assert.rejects(client('native').createDraft(native,body),rejected(503));
+  fixture({},409);
+  await assert.rejects(client('native').createDraft(native,body),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+test('profile validation and revision conflicts protect drafts',async()=>{
+ const profile={name:'متجر',city:'عدن',activity:'مخبز',address:'شارع',revision:'1',stage:'draft'};
+ try{
+  for(const invalid of [{revision:'01'},{stage:'published'},{stage:'submitted',address:''},{name:'�'},{owner:3}]){
+   fixture({...profile,...invalid});
+   await assert.rejects(client('native').profile(native,7),rejected(503));
+  }
+  const legacy={...profile,name:'\uFEFFStore'};
+  fixture(legacy);
+  assert.deepEqual(await client('native').profile(native,7),legacy);
+  fixture(profile);
+  await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(503));
+  fixture({},409);
+  await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(409));
+  const requests=fixture({...profile,revision:'2'});
+  assert.equal((await client('browser').saveProfile(browser,7,profile)).revision,'2');
+  assert.equal(requests[0].method,'PUT');
+  await assert.rejects(client('browser').createDraft(browser,{name:'�',requestId:'bad'}),rejected(400));
+  assert.equal(requests.length,1);
+ }finally{global.fetch=originalFetch}
+});

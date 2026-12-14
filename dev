@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Clean-source Merchant vertical-slice qualification from the product worktree."""
+import hashlib
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import sys
+root=pathlib.Path(__file__).resolve().parent
+tools=pathlib.Path.home()/".local/share/bthwani/toolchain"
+for key, executable in {
+ "GO":"go1.27.5/bin/go", "PNPM":"pnpm-native-12.27.0/pnpm",
+ "SQLC":"sqlc-1.31.1/sqlc", "OAPI":"oapi-codegen", "AIR":"air",
+ "TS_OPENAPI":"ts-openapi-modules/.bin/openapi-typescript",
+}.items():
+ os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
+os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or "")
+os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
+for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN"):
+ name="BTHWANI_"+key
+ if os.environ.get(name):
+  os.environ[name]=os.path.abspath(os.path.expanduser(os.environ[name]))
+if sys.argv[1:]:
+ if sys.argv[1]!="live":raise SystemExit("usage: ./dev [live ...]")
+ os.chdir(root)
+ os.execv(sys.executable,[sys.executable,"-B","infra/dev/live.py",*sys.argv[2:]])
+files=[pathlib.Path(n) for n in ("package.json","pnpm-workspace.yaml","pnpm-lock.yaml","dev")]
+for folder in ("apps/merchant","backend","infra/dev/identity","infra/dev/gateway","tests/journeys/merchant-store-access","tools/locked-migrate"):
+ for path in sorted((root/folder).rglob("*")):
+  relative=path.relative_to(root)
+  if any(n in ("node_modules",".expo","dist-web","dist","__pycache__","tmp") for n in relative.parts):continue
+  if path.is_file() and path.name not in ("locked-migrate","probe-api") and path.suffix!=".pyc":files.append(relative)
+def hashes():
+ return {str(p):hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}
+before=hashes()
+with tempfile.TemporaryDirectory(prefix="bthwani-product-check-") as td:
+ work=pathlib.Path(td)
+ for p in files:
+  dest=work/p
+  dest.parent.mkdir(parents=True,exist_ok=True)
+  shutil.copy2(root/p,dest)
+ print("PASS clean product source snapshot",len(files),"files",flush=True)
+ env={**os.environ,"BTHWANI_WORKTREE":str(work)}
+ env.pop("BTHWANI_LIVE_WORKSPACE",None)
+ r=subprocess.run(["/bin/sh",str(work/"tests/journeys/merchant-store-access/qualification/verify-worktree.sh")],cwd=work,env=env)
+ if r.returncode:raise SystemExit(r.returncode)
+ for name in ("pnpm-lock.yaml","apps/merchant/src/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","backend/internal/modules/merchants/queries/db.go","backend/internal/modules/merchants/queries/models.go","backend/internal/modules/merchants/queries/query.sql.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum"):
+  assert hashlib.sha256((work/name).read_bytes()).hexdigest()==before[name],name
+ print("PASS regenerated files and locks identical to product snapshot",flush=True)
+assert before==hashes()
+print("PASS original product sources unchanged and disposable worktree removed",flush=True)

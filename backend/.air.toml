@@ -1,0 +1,19 @@
+root = "."
+tmp_dir = "tmp"
+env_files = []
+[build]
+cmd = "python3 -B ../infra/dev/build.py && go build -mod=readonly -o ./tmp/backend ./cmd/api"
+entrypoint = ["./tmp/backend"]
+include_ext = ["go", "sql", "json", "yaml", "mod", "sum"]
+exclude_dir = ["tmp"]
+exclude_regex = ["_test.go$", "api.gen.go$", "queries/.*.go$"]
+exclude_unchanged = true
+delay = 250
+stop_on_error = true
+send_interrupt = true
+kill_delay = 500
+rerun = false
+[misc]
+clean_on_exit = true
+[proxy]
+enabled = false
