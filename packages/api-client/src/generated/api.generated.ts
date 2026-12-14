@@ -491,6 +491,7 @@ export interface components {
             itemId: number;
             /** Format: int32 */
             quantity: number;
+            expected?: components["schemas"]["ExpectedOffer"];
         };
         CreateOrderInput: {
             /** Format: uuid */
@@ -524,6 +525,11 @@ export interface components {
             revision: string;
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
+            /**
+             * @description Customer responses only. Derived from posted journal entries.
+             * @enum {string}
+             */
+            paymentStatus?: "unpaid" | "held" | "released" | "settled";
         };
         OrderCancelInput: {
             revision: string;
@@ -589,6 +595,14 @@ export interface components {
             revision: string;
             /** @description Only while this Captain has custody. Show at handover. */
             handoffCode?: string;
+        };
+        /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
+        ExpectedOffer: {
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
         };
     };
     responses: never;

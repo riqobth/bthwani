@@ -136,8 +136,19 @@ out before switching. Metro serves one role at a time.
    Stop the preview with `./dev live stop`.
 
 The apps refresh status every 12 seconds while active. There is no GPS capture.
-This preview starts at existing orders. It does not provide a checkout screen,
-new Captain enrollment or payout. For the optional two-browser test, provide
+Customer also supports guest discovery and a single-Store cart. Open a Store
+from the marketplace or use the same URL with `?shop=<published Store id>`.
+Sign in to reserve stock. The app submits the reviewed title, unit, currency
+and unit price on each line. Any mismatch rolls back the reservation. Legacy
+requests without any expected offers retain server pricing. Confirm wallet
+payment separately. The delivery demo funds only the original order.
+Cancellation while pending releases an existing hold and restores stock.
+A lost checkout reply can be retried with the same request ID in memory.
+After restarting the app, check order history before creating another order.
+Captain enrollment and payout are outside this preview.
+
+For the optional two-browser test, provide
 the Playwright environment described above and set `BTHWANI_DELIVERY_BROWSER=1`
 when running `./dev`. It uses separate browser contexts for the two real Web
-exports against disposable Kratos and PostgreSQL services.
+exports against disposable Kratos and PostgreSQL services. It drops a committed
+checkout reply, retries, pays, cancels and verifies stock and wallet recovery.

@@ -53,6 +53,7 @@ type CommerceCustomerOrder struct {
 	TotalMinor      int64
 	Revision        int64
 	DeliveryStatus  string
+	PaymentStatus   string
 }
 
 type CommerceCustomerOrderItem struct {

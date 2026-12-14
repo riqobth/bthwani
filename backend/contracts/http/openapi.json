@@ -4214,6 +4214,9 @@
             "format": "int32",
             "minimum": 1,
             "maximum": 10000
+          },
+          "expected": {
+            "$ref": "#/components/schemas/ExpectedOffer"
           }
         }
       },
@@ -4352,6 +4355,16 @@
           },
           "deliveryStatus": {
             "$ref": "#/components/schemas/DeliveryStatus"
+          },
+          "paymentStatus": {
+            "type": "string",
+            "enum": [
+              "unpaid",
+              "held",
+              "released",
+              "settled"
+            ],
+            "description": "Customer responses only. Derived from posted journal entries."
           }
         }
       },
@@ -4609,6 +4622,39 @@
             "type": "string",
             "pattern": "^[0-9a-f]{8}$",
             "description": "Only while this Captain has custody. Show at handover."
+          }
+        }
+      },
+      "ExpectedOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Supply on every line for reviewed checkout. A changed offer rejects the entire reservation.",
+        "required": [
+          "title",
+          "unit",
+          "priceMinor",
+          "currency"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "priceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
           }
         }
       }

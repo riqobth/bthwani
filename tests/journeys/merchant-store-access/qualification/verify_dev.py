@@ -59,7 +59,7 @@ def register(i):
  s,f=call(kurl,'/self-service/registration/api')
  assert s==200
  s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}})
- assert s in (200,201) and v['session_token']
+ assert s in (200,201) and v['session_token'], f'synthetic registration returned HTTP {s}'
  return v['identity']['id'],v['session_token'],e,password
 def verify_remaining():
   global stage
@@ -404,11 +404,16 @@ try:
   stage='orders and atomic stock reservation'
   check('runtime cannot write orders directly',sql("SELECT NOT has_table_privilege('scope_runtime','commerce.orders','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','commerce.order_items','INSERT,UPDATE,DELETE')")=='t')
   ord_req={'requestId':'c1111111-1111-4111-8111-111111111111','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
+  quote={k:expected_public_updated[k] for k in ('title','unit','priceMinor','currency')}
+  def reviewed(expected):
+   return {**ord_req,'items':[{**ord_req['items'][0],'expected':expected}]}
+  for field,value in [('priceMinor',299),('currency','USD'),('title','مختلف'),('unit','عبوة')]:
+   check('stale offer rolls back '+field,call(url,'/orders','POST',reviewed({**quote,field:value}),token(a[1]))[0]==409 and get('/orders',a[1])==(200,[]) and get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   check('unmapped cannot create order',call(url,'/orders','POST',ord_req,token(c[1]))[0]==403)
   check('unpublished store order rejected',call(url,'/orders','POST',{**ord_req,'storeId':created['id']},token(a[1]))[0]==404)
   check('unavailable item order rejected',call(url,'/orders','POST',{'requestId':'c2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item2['id'],'quantity':1}]},token(a[1]))[0]==409)
   with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-   ord_results=list(pool.map(lambda t:call(url,'/orders','POST',ord_req,token(t)),[a[1]]*4))
+   ord_results=list(pool.map(lambda t:call(url,'/orders','POST',reviewed(quote),token(t)),[a[1]]*4))
   check('concurrent order creation returns one order',all(r==ord_results[0] and r[0]==200 for r in ord_results))
   o1=ord_results[0][1]
   check('order reserves stock and computes total',o1['status']=='pending' and o1['totalMinor']==600 and o1['revision']=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
@@ -429,6 +434,7 @@ try:
   # Two reservations and one cancellation have advanced revision 3 to 6.
   st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر محسن','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'6'},token(d[1]))
   check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='7' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
+  check('replay checks original snapshot after repricing',call(url,'/orders','POST',reviewed(quote),token(a[1]))==(200,o1_cancelled) and call(url,'/orders','POST',reviewed({**quote,'priceMinor':450}),token(a[1]))[0]==409)
   check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
   st,o_rejected=call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
   check('merchant reject restores reserved stock',st==200 and o_rejected['status']=='rejected' and o_rejected['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==5)
@@ -458,6 +464,7 @@ try:
    pay_results=list(pool.map(lambda _:call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(a[1])),range(3)))
   check('concurrent order pay holds escrow once',all(r==pay_results[0] and r[0]==200 for r in pay_results))
   check('customer wallet debited once on hold',get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
   st,o4_acc=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))
   st,o4_ready=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
@@ -466,6 +473,7 @@ try:
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    settle_results=list(pool.map(lambda _:call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':500},token(d[1])),range(2)))
   check('concurrent settlement settles once with commission',all(r==settle_results[0] and r[0]==200 for r in settle_results) and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
+  check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
@@ -475,7 +483,7 @@ try:
   check('insufficient balance payment rejected',st==200 and call(url,f"/orders/{o6_big['id']}/pay",'POST',{'requestId':'d7777777-7777-4777-8777-777777777777'},token(a[1]))[0]==409)
   call(url,f"/orders/{o6_big['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   st,o5_can=call(url,f"/orders/{o5['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
-  check('o5 cancellation immediately restores wallet',st==200 and o5_can['status']=='cancelled' and get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  check('o5 cancellation immediately restores wallet',st==200 and o5_can['status']=='cancelled' and o5_can['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==550)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    ref_results=list(pool.map(lambda _:call(url,f"/orders/{o5['id']}/refund",'POST',{},token(a[1])),range(2)))
   check('concurrent refund retries return the same release',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
@@ -524,7 +532,11 @@ try:
   check('missing or invalid handoff cannot release custody',delivery(a,'receive',11)[0]==400 and delivery(a,'receive',11,wrong)[0]==409 and delivery(a,'receive',11,proof)[0]==409 and settle_delivery()[0]==409)
   time.sleep(3.1)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
+   stock_before=get(f'/public/stores/{pub_id}/items')[1]
+   orders_before=len(get('/orders',a[1])[1])
    sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
+   check('one browser order after lost reply and full release',len(get('/orders',a[1])[1])==orders_before+1 and get('/orders',a[1])[1][-1]['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==450 and get(f'/public/stores/{pub_id}/items')[1]==stock_before)
    check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   check('customer confirmation idempotent',delivery(a,'receive',11,proof)==delivery(a,'receive',11,proof)==(200,{'revision':'12'}))
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
