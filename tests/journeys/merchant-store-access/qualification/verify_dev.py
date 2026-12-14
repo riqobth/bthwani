@@ -425,8 +425,10 @@ try:
   st,o1_cancelled=call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   check('customer cancel restores stock',st==200 and o1_cancelled['status']=='cancelled' and o1_cancelled['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
   check('double cancel is idempotent without double restore',call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(a[1]))==(200,o1_cancelled) and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
-  st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر محسن','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'3'},token(d[1]))
-  check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='4' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
+  check('pre-reservation edit cannot overwrite current stock',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**restored_item,'revision':'3'},token(d[1]))[0]==409)
+  # Two reservations and one cancellation have advanced revision 3 to 6.
+  st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر محسن','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'6'},token(d[1]))
+  check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='7' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
   check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
   st,o_rejected=call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
   check('merchant reject restores reserved stock',st==200 and o_rejected['status']=='rejected' and o_rejected['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==5)
@@ -473,10 +475,10 @@ try:
   check('insufficient balance payment rejected',st==200 and call(url,f"/orders/{o6_big['id']}/pay",'POST',{'requestId':'d7777777-7777-4777-8777-777777777777'},token(a[1]))[0]==409)
   call(url,f"/orders/{o6_big['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   st,o5_can=call(url,f"/orders/{o5['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
-  check('o5 cancelled before refund',st==200 and o5_can['status']=='cancelled')
+  check('o5 cancellation immediately restores wallet',st==200 and o5_can['status']=='cancelled' and get('/wallet',a[1])[1][0]['balanceMinor']==550)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    ref_results=list(pool.map(lambda _:call(url,f"/orders/{o5['id']}/refund",'POST',{},token(a[1])),range(2)))
-  check('concurrent refund releases escrow once',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  check('concurrent refund retries return the same release',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
   check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
   check('all account balances equal sum of postings',sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   if os.environ.get('BTHWANI_BROWSER')=='1':
