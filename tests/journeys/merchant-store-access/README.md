@@ -82,6 +82,14 @@ PostgreSQL and Kratos images. It checks regeneration, actual runtime,
 session and Store boundaries, Web export, Metro and Go changes, and cleans
 owned resources. It never deploys. Tool acquisition and a cold independent
 bootstrap are not yet qualified.
+Set `BTHWANI_NATIVE_BUNDLES=1 ./dev` when native target compatibility is
+affected. This uses the same clean source snapshot and installed Expo/Metro
+to export Android and iOS for Customer, Merchant and Captain offline, with
+synthetic loopback endpoints, no dotenv loading, and temporary artifacts.
+It validates each target's metadata and native Hermes bundle, reporting size
+and SHA256. This is not a signed APK/IPA build, device journey, signing or
+distribution acceptance. Without the flag the exports are explicitly NOT RUN.
+
 The existing lab is not an authoritative source or a required code input.
 
 First relocated product candidate: 110 runtime checks, 40 Postman assertions,

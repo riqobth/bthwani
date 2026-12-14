@@ -47,6 +47,13 @@ done
  CI=1 node_modules/.bin/vite build)
 printf '%s\n' '=== actual Web export ==='
 (cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
+printf '%s\n' '=== native bundle verification checks ==='
+python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
+case "${BTHWANI_NATIVE_BUNDLES:-0}" in
+ 1) python3 -B tests/journeys/merchant-store-access/qualification/verify_native_bundles.py ;;
+ 0) printf '%s\n' 'NOT RUN optional native target exports (BTHWANI_NATIVE_BUNDLES unset or 0)' ;;
+ *) printf '%s\n' 'BTHWANI_NATIVE_BUNDLES must be 0 or 1' >&2; exit 2 ;;
+esac
 printf '%s\n' '=== native locked migration executor ==='
 (
  cd tools/locked-migrate
