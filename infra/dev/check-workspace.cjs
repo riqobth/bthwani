@@ -1,0 +1,122 @@
+// Enforce actual workspace ownership, using the installed TypeScript parser.
+// This is a structural check, not proof of semantic domain or data ownership.
+const fs = require('node:fs');
+const path = require('node:path');
+const { createRequire } = require('node:module');
+const root = path.resolve(__dirname, '../..');
+const ts = createRequire(path.join(root, 'apps/merchant/package.json'))('typescript');
+const read = p => JSON.parse(fs.readFileSync(p, 'utf8'));
+const inside = (p, dir) => {
+ const rel = path.relative(dir, p);
+ return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
+};
+function sources(dir) {
+ return fs.readdirSync(dir, {withFileTypes:true}).flatMap(entry => {
+  const p = path.join(dir, entry.name);
+  if (entry.isDirectory()) return ['node_modules','generated'].includes(entry.name) || entry.name.startsWith('.') || entry.name.startsWith('dist') ? [] : sources(p);
+  return /\.(ts|tsx|mts|cts)$/.test(entry.name) ? [p] : [];
+ });
+}
+function imports(file, text) {
+ const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+ const found = [];
+ const add = node => { if (node && ts.isStringLiteralLike(node)) found.push(node.text); };
+ function visit(node) {
+  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) add(node.moduleSpecifier);
+  if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) add(node.moduleReference.expression);
+  if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) add(node.argument.literal);
+  if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) add(node.arguments[0]);
+  ts.forEachChild(node, visit);
+ }
+ visit(tree);
+ return found;
+}
+function dependencyNames(unit) {
+ return {...unit.manifest.dependencies,...unit.manifest.devDependencies,...unit.manifest.peerDependencies,...unit.manifest.optionalDependencies};
+}
+function importViolation(unit, file, spec, units) {
+ if (spec.startsWith('.')) {
+  if (!inside(path.resolve(path.dirname(file),spec),unit.dir)) return 'relative import crosses its unit boundary';
+  return;
+ }
+ if (path.isAbsolute(spec)) return 'absolute source import';
+ const parts = spec.split('/');
+ const name = parts[0].startsWith('@') ? parts.slice(0,2).join('/') : parts[0];
+ const target = units.get(name);
+ if (!target) {
+  if (spec.startsWith('@bthwani/')) return 'unknown BTHWANI workspace package';
+  if (name !== 'node:fs' && !spec.startsWith('node:') && !Object.hasOwn(dependencyNames(unit),name)) return 'undeclared package dependency';
+  return;
+ }
+ if (target.kind === 'apps') return 'application internals are not reusable packages';
+ if (dependencyNames(unit)[name] !== 'workspace:*') return 'internal dependency must be workspace:*';
+ const key = spec === name ? '.' : '.' + spec.slice(name.length);
+ if (!Object.hasOwn(target.manifest.exports || {},key)) return 'private or missing package export';
+ if (unit.name === '@bthwani/operator' && name === '@bthwani/ui-expo') return 'Operator must not depend on Expo UI';
+}
+function cycles(units) {
+ const active=new Set(),done=new Set(),errors=[];
+ function visit(name,stack) {
+  if(active.has(name)){errors.push([...stack,name].join(' -> '));return;}
+  if(done.has(name))return;
+  active.add(name);
+  for(const dep of Object.keys(dependencyNames(units.get(name)))) if(units.has(dep))visit(dep,[...stack,name]);
+  active.delete(name);done.add(name);
+ }
+ for(const name of units.keys())visit(name,[]);
+ return errors;
+}
+function check() {
+ const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
+ const fail=(where,msg)=>errors.push(where+': '+msg);
+ for(const kind of ['apps','packages']) for(const ent of fs.readdirSync(path.join(root,kind),{withFileTypes:true})) {
+  if(!ent.isDirectory() || ent.name.startsWith('.'))continue;
+  const dir=path.join(root,kind,ent.name), manifestPath=path.join(dir,'package.json');
+  if(!fs.existsSync(manifestPath)){fail(dir,'missing package manifest');continue;}
+  const manifest=read(manifestPath),name=manifest.name;
+  if(name!=='@bthwani/'+ent.name || units.has(name))fail(dir,'noncanonical or duplicate package name');
+  if(kind==='apps' && !roles.includes(ent.name))fail(dir,'unadmitted application target');
+  units.set(name,{name,kind,dir,manifest});
+ }
+ for(const role of roles)if(!units.has('@bthwani/'+role))fail(role,'missing admitted application');
+ for(const u of units.values()) {
+  const label=path.relative(root,u.dir), req=createRequire(path.join(u.dir,'package.json'));
+  for(const [name,version] of Object.entries(dependencyNames(u))) {
+   if(!name.startsWith('@bthwani/'))continue;
+   const v=units.get(name);
+   if(!v || v.kind!=='packages' || version!=='workspace:*')fail(label,'invalid workspace dependency '+name);
+   else if(u.name==='@bthwani/operator' && name==='@bthwani/ui-expo')fail(label,'Operator must not depend on Expo UI');
+  }
+  if(u.kind==='apps' && u.name!=='@bthwani/operator'){
+   if(fs.existsSync(path.join(u.dir,'app')) || !fs.existsSync(path.join(u.dir,'src/app/_layout.tsx')))fail(label,'Expo requires one src/app route root');
+  }
+  for(const [key,target] of Object.entries(u.manifest.exports || {})) {
+   if(typeof target!=='string' || !target.startsWith('./src/') || !inside(path.resolve(u.dir,target),path.join(u.dir,'src')) || !fs.existsSync(path.resolve(u.dir,target)))fail(label,'invalid source export '+key);
+  }
+  for(const f of sources(u.dir)){
+   for(const spec of imports(f,fs.readFileSync(f,'utf8'))){
+    const why=importViolation(u,f,spec,units);
+    if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
+    if(!spec.startsWith('@bthwani/'))continue;
+    const name=spec.split('/').slice(0,2).join('/'),target=units.get(name),key=spec===name?'.':'.'+spec.slice(name.length);
+    try{
+     if(fs.realpathSync(req.resolve(spec))!==fs.realpathSync(path.resolve(target.dir,target.manifest.exports[key])))fail(path.relative(root,f),'stale or incorrect source resolution '+spec);
+    }catch(e){fail(path.relative(root,f),'unresolved workspace export '+spec);}
+   }
+  }
+ }
+ for(const c of cycles(units))fail('dependency cycle',c);
+ const shared=units.get('@bthwani/ui-expo');
+ if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','tamagui']){
+  const app=units.get('@bthwani/'+role);if(!app)continue;
+  try{
+   const resolve=u=>fs.realpathSync(createRequire(path.join(u.dir,'package.json')).resolve(lib));
+   if(resolve(app)!==resolve(shared))fail(role,'multiple resolved instances of '+lib);
+  }catch(e){fail(role,'missing shared runtime '+lib);}
+ }
+ if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
+ else console.log('PASS workspace names, imports, exports, dependency direction, cycles and resolved runtime owners');
+}
+module.exports={imports,importViolation,cycles};
+if(require.main===module)check();

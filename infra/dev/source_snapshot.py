@@ -6,6 +6,7 @@ import subprocess
 INPUTS = (
     "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "dev",
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
+    "infra/dev/check-workspace.cjs", "infra/dev/check-workspace.test.cjs",
     "tests/journeys/merchant-store-access", "tools/locked-migrate",
 )
 

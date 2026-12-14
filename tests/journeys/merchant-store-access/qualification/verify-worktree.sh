@@ -22,6 +22,8 @@ printf '%s\n' '=== locked dependency install ==='
 lock="$(sha256sum pnpm-lock.yaml)"
 CI=1 "$BTHWANI_PNPM" install --offline --frozen-lockfile --ignore-scripts --strict-peer-dependencies --store-dir "$BTHWANI_CACHE/pnpm-store"
 test "$lock" = "$(sha256sum pnpm-lock.yaml)"
+"$BTHWANI_NODE" infra/dev/check-workspace.cjs
+"$BTHWANI_NODE" --test infra/dev/check-workspace.test.cjs
 printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 (
  cd backend
