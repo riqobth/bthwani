@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName] = JSON.parse(readFileSync(0, 'utf8'));
+ const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId] = JSON.parse(readFileSync(0, 'utf8'));
  assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
  const browser = await chromium.launch({ headless: true });
@@ -74,6 +74,26 @@ async function verify() {
   await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+
+  await page.getByRole('tab', { name: 'إدارة التجار' }).click();
+  await page.locator('#merchant-person-id').fill(String(candidatePersonId));
+  await page.getByRole('button', { name: 'حفظ حالة التاجر' }).click();
+  await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
+  const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
+  await merchantRow.getByRole('button', { name: 'إيقاف' }).click();
+  await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى موقوف.`, { exact: true }).waitFor();
+  await merchantRow.getByRole('button', { name: 'تفعيل' }).click();
+  await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
+
+  await page.getByRole('tab', { name: 'إدارة الكباتن' }).click();
+  await page.locator('#captain-person-id').fill(String(candidatePersonId));
+  await page.getByRole('button', { name: 'حفظ حالة الكابتن' }).click();
+  await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
+  const captainRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
+  await captainRow.getByRole('button', { name: 'إيقاف' }).click();
+  await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى موقوف.`, { exact: true }).waitFor();
+  await captainRow.getByRole('button', { name: 'تفعيل' }).click();
+  await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();

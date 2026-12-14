@@ -411,3 +411,48 @@ test('operator store submission queue, review decisions, and wallet credits enfo
   await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('operator merchant and captain admission endpoints enforce contracts',async()=>{
+ const merchant={id:1001,personId:5,state:'active'};
+ const captain={personId:6,active:true};
+ try{
+  fixture([merchant]);
+  assert.deepEqual(await client('browser').operatorMerchants(browser),[merchant]);
+  for(const bad of [[merchant,merchant],[{...merchant,state:'bad'}],[{...merchant,personId:0}],[{...merchant,extra:1}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorMerchants(browser),rejected(503));
+  }
+
+  fixture([captain]);
+  assert.deepEqual(await client('browser').operatorCaptains(browser),[captain]);
+  for(const bad of [[captain,captain],[{...captain,active:'yes'}],[{...captain,personId:0}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorCaptains(browser),rejected(503));
+  }
+
+  const badReqs=fixture([]);
+  await assert.rejects(client('browser').setMerchantState(browser,0,{state:'active'}),rejected(400));
+  await assert.rejects(client('browser').setMerchantState(browser,5,{state:'deleted'}),rejected(400));
+  await assert.rejects(client('browser').setCaptainState(browser,0,{active:true}),rejected(400));
+  await assert.rejects(client('browser').setCaptainState(browser,6,{active:'yes'}),rejected(400));
+  assert.equal(badReqs.length,0);
+
+  const mReqs=fixture(merchant);
+  assert.deepEqual(await client('browser').setMerchantState(browser,5,{state:'active'}),merchant);
+  assert.equal(mReqs[0].method,'PUT');
+  fixture({...merchant,personId:9});
+  await assert.rejects(client('browser').setMerchantState(browser,5,{state:'active'}),rejected(503));
+  fixture({...merchant,state:'suspended'});
+  await assert.rejects(client('browser').setMerchantState(browser,5,{state:'active'}),rejected(503));
+  fixture({code:'not_found'},404);
+  await assert.rejects(client('browser').setMerchantState(browser,5,{state:'active'}),rejected(404));
+
+  const cReqs=fixture(captain);
+  assert.deepEqual(await client('browser').setCaptainState(browser,6,{active:true}),captain);
+  assert.equal(cReqs[0].method,'PUT');
+  fixture({...captain,active:false});
+  await assert.rejects(client('browser').setCaptainState(browser,6,{active:true}),rejected(503));
+  fixture({code:'forbidden'},403);
+  await assert.rejects(client('browser').setCaptainState(browser,6,{active:true}),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
