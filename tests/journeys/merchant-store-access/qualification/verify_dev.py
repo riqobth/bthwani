@@ -855,7 +855,7 @@ enabled = false
     helper=root/'hmr-client.mjs'
     helper.write_text("""const url=new URL(process.argv[2]);const hot=new URL(url);hot.protocol='ws:';hot.pathname='/hot';
 const ws=new WebSocket(hot);ws.onopen=()=>{console.log('OPEN');ws.send(JSON.stringify({type:'register-entrypoints',entryPoints:[url.href]}))};
-ws.onmessage=e=>{const s=String(e.data);const m=JSON.parse(s);console.log(m.type+' '+(s.includes('BTHWANI_LIVE_UI_ONE')?'ONE':'')+' '+(s.includes('BTHWANI_LIVE_UI_TWO')?'TWO':''))};
+ws.onmessage=e=>{const s=String(e.data);const m=JSON.parse(s);console.log(m.type+' '+(s.includes('BTHWANI_LIVE_UI_ONE')?'ONE':'')+' '+(s.includes('BTHWANI_LIVE_UI_TWO')?'TWO':'')+' '+(s.includes('BTHWANI_SHARED_UI_EDIT_1701')?'SHARED':''))};
 ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.log('ERROR');process.exit(1)};setTimeout(()=>ws.close(),90000);
 """)
     hmr=spawn([pathlib.Path(os.environ['BTHWANI_NODE']),helper,bundle],root,env,'hmr')
@@ -867,6 +867,21 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     wait(lambda:'update ONE' in hlog.read_text())
     check('actual UI edit delivered via HMR and HTTP',b'BTHWANI_LIVE_UI_ONE' in raw(bundle)[1])
     print('UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    # Edit the real shared component owner, rather than a copied app-local module.
+    sharedsrc=edit/'packages/ui-expo/src/features/enrollment/EnrollmentPanel.tsx'
+    sharedsource=sharedsrc.read_text()
+    sharedneedle='طلب الانضمام قيد المراجعة.'
+    assert sharedsource.count(sharedneedle)==1
+    assert b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1]
+    t0=time.monotonic()
+    sharedsrc.write_text(sharedsource.replace(sharedneedle,sharedneedle+' BTHWANI_SHARED_UI_EDIT_1701'))
+    wait(lambda:any(line.startswith('update ') and 'SHARED' in line.split() for line in hlog.read_text().splitlines()))
+    check('shared workspace source edit reaches Merchant through the existing HMR connection',
+          b'BTHWANI_SHARED_UI_EDIT_1701' in raw(bundle)[1] and metro.poll() is None and hmr.poll() is None and hlog.read_text().count('OPEN')==1)
+    print('Shared UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    sharedsrc.write_text(sharedsource)
+    wait(lambda:b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
+    check('shared workspace source restoration keeps API and preview ready',observed()==(200,'initial',expected) and metro.poll() is None)
     t0=time.monotonic();src.write_text(revision('edited'))
     wait(lambda:observed()==(200,'edited',expected))
     check('Go reload without gateway/Metro restart',all(p.poll() is None for p in (hmr,metro,gateway)))
@@ -891,7 +906,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     uisrc.write_text(uisource);wait(lambda:raw(bundle)[0]==200 and b'BTHWANI_LIVE_UI_TWO' not in raw(bundle)[1])
     check('UI correction keeps API and identity working',observed()==(200,'corrected',expected) and browser_call(b2,'/stores')==(200,expected))
     print('UI failure and correction seconds',round(time.monotonic()-t0,3),flush=True)
-    check('original backend UI and lock unchanged',original==(P/'internal/transport/httpapi/response.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
+    check('original backend UI and lock unchanged',original==(P/'internal/transport/httpapi/response.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and sharedsource==(ROOT/'packages/ui-expo/src/features/enrollment/EnrollmentPanel.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
    except Exception:
     for n in ('metro','air','gateway','hmr'):
      p=root/(n+'.log')

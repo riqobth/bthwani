@@ -55,8 +55,11 @@ changing gateway, identity or launcher configuration. The preview reserves
 loopback ports 60279 through 60283 and uses synthetic data exclusively.
 
 Set `BTHWANI_BROWSER=1` for `./dev` with a qualified external Playwright 1.66.0
-module on NODE_PATH and its Chromium headless shell available. This opt-in
-check uses a separate synthetic Merchant in the disposable database. It
+module on NODE_PATH and a qualified sandboxed browser available. The default
+uses the matching Chromium headless shell; on a host with a qualified official
+Google Chrome installation, set `BTHWANI_BROWSER_CHANNEL=chrome`. Every Web
+journey requires the Chromium sandbox and must fail rather than use an unsafe
+fallback. This opt-in check uses a separate synthetic Merchant in the disposable database. It
 verifies readback before simulating response loss, retry across focus changes,
 profile editing, submission, withdrawal and cross-tab logout.
 

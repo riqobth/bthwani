@@ -1,7 +1,8 @@
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform } from 'react-native';
 import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
-import { readAccount,performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
+import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
+import { startBoardPolling } from './board-polling';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -52,32 +53,19 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  useEffect(()=>{
   if(!client||!session||!visible||busy||logoutPending)return;
   const current=++generation.current;
-  let timer:ReturnType<typeof setTimeout>;
-  async function read(api:Client,s:Session){
-   try{
-    const profile=await readAccount(api,s);
-    if(current!==generation.current)return;
-    setAccount(profile);
-    if(!profile||(role==='captain'&&profile.captainState!=='active')){
-     setRows(null);
-    }else{
-     const items=await load(api,s);
-     if(current!==generation.current)return;
-     setRows(items);
-    }
-   }catch(e){
-    if(current!==generation.current)return;
+  const stop=startBoardPolling(client,session,role,load,{
+   isCurrent:()=>current===generation.current,
+   account:setAccount,
+   rows:setRows,
+   failure:e=>{
     setRows(null);setAccount(undefined);
     if(e instanceof ServiceError&&e.status===401){
      setSession(null);setMessage('');return;
     }
     setMessage('تعذّر تحديث البيانات. أعد المحاولة.');
-    return;
-   }
-   timer=setTimeout(()=>read(api,s),12000);
-  }
-  void read(client,session);
-  return ()=>{clearTimeout(timer);generation.current++};
+   },
+  });
+  return ()=>{stop();generation.current++};
  },[client,session,visible,refresh,busy,logoutPending,load,role]);
 
  async function act(kind:'login'|'register'|'logout'|'delivery'|'order'|'enroll',write?:()=>Promise<string>,receipt=false,conflict=''){

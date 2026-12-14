@@ -1,4 +1,4 @@
-const { chromium } = require('playwright');
+const { launchBrowser } = require('./browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 async function verify() {
  const [url, customer, captain] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
- const browser = await chromium.launch({headless:true});
+ const browser = await launchBrowser();
  try {
   async function open(role,[email,password]){
    const page=await browser.newPage({viewport:{width:390,height:844}});
