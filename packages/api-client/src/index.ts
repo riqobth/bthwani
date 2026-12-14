@@ -30,6 +30,7 @@ export type LedgerAccount=components['schemas']['LedgerAccount'];
 export type StoreCommission=components['schemas']['StoreCommission'];
 export type SetStoreCommissionInput=components['schemas']['SetStoreCommissionInput'];
 export type UnsettledOrder=components['schemas']['UnsettledOrder'];
+export type AccountProfile=components['schemas']['AccountProfile'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -215,6 +216,21 @@ function parseUnsettledOrders(value:unknown):UnsettledOrder[]{
  if(new Set(rows.map(o=>o.orderId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
+const accountMerchantStates=new Set(['none','pending','active','suspended']);
+const accountCaptainStates=new Set(['none','pending','active','inactive']);
+function parseAccountProfile(value:unknown):AccountProfile{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==4||
+  !storeId(value.personId)||
+  typeof value.merchantState!=='string'||!accountMerchantStates.has(value.merchantState)||
+  typeof value.captainState!=='string'||!accountCaptainStates.has(value.captainState)||
+  typeof value.isOperator!=='boolean')throw new ServiceError(503);
+ return {
+  personId:value.personId,
+  merchantState:value.merchantState as AccountProfile['merchantState'],
+  captainState:value.captainState as AccountProfile['captainState'],
+  isOperator:value.isOperator
+ };
+}
 function parseOffer(value:unknown):Offer{
  if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
   !storeId(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -388,19 +404,19 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   if(scope&&/^[a-f0-9]{64}$/.test(scope))contexts.set(s,scope);
   return rows;
  }
- async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
-   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
+ async function submitAuthFlow(kind:'login'|'registration',payload:Record<string,unknown>,signal:AbortSignal):Promise<Session>{
+   const flow=await fetch(identityUrl+'/self-service/'+kind+'/'+(mode==='browser'?'browser':'api'),{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
    if(!flow.ok)throw new ServiceError(flow.status);
    const data:unknown=await flow.json();
    if(!record(data)||typeof data.id!=='string')throw new ServiceError(503);
-   const body:Record<string,string>={method:'password',identifier,password};
+   const body:Record<string,unknown>={...payload};
    if(mode==='browser'){
     if(!record(data.ui)||!Array.isArray(data.ui.nodes))throw new ServiceError(503);
     const node=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
     if(!record(node)||!record(node.attributes)||typeof node.attributes.value!=='string')throw new ServiceError(503);
     body.csrf_token=node.attributes.value;
    }
-   const r=await fetch(identityUrl+'/self-service/login?flow='+encodeURIComponent(data.id),{signal,method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
+   const r=await fetch(identityUrl+'/self-service/'+kind+'?flow='+encodeURIComponent(data.id),{signal,method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
    if(mode==='browser'){
     if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
     return {mode:'browser'};
@@ -409,6 +425,12 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const v:unknown=await r.json();
    if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
    return {mode:'native',token:v.session_token};
+  }
+  async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
+   return submitAuthFlow('login',{method:'password',identifier,password},signal);
+  }
+  async function register(email:string,password:string,signal:AbortSignal):Promise<Session>{
+   return submitAuthFlow('registration',{method:'password',password,traits:{email}},signal);
   }
   async function detail(s:Session,id:number,signal:AbortSignal):Promise<Store>{
    if(!storeId(id))throw new ServiceError(400);
@@ -705,6 +727,32 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const saved=parseLedgerEntrySummary(r.data);
    if(saved.referenceType!=='order_settle'||saved.referenceId!==id)throw new ServiceError(503);
    return saved;
+  }),
+  register:(email:string,password:string)=>bounded(signal=>register(email,password,signal)),
+  me:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/me',{signal,headers:writeHeaders(s)});
+   if(r.response.ok||r.response.status===404){
+    const scope=r.response.headers.get('X-Merchant-Context');
+    if(contexts.has(s)&&contexts.get(s)!==scope)throw new ServiceError(401);
+    if(scope&&/^[a-f0-9]{64}$/.test(scope))contexts.set(s,scope);
+   }
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseAccountProfile(r.data);
+  }),
+  registerPerson:(s:Session)=>bounded(async signal=>{
+   const r=await api.POST('/me/register',{signal,headers:writeHeaders(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseAccountProfile(r.data);
+  }),
+  applyMerchant:(s:Session)=>bounded(async signal=>{
+   const r=await api.POST('/me/merchant-application',{signal,headers:writeHeaders(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseAccountProfile(r.data);
+  }),
+  applyCaptain:(s:Session)=>bounded(async signal=>{
+   const r=await api.POST('/me/captain-application',{signal,headers:writeHeaders(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseAccountProfile(r.data);
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

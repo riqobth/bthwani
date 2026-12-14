@@ -11,6 +11,28 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const applyCaptain = `-- name: ApplyCaptain :one
+SELECT identity.apply_captain($1::uuid)::bigint AS person_id
+`
+
+func (q *Queries) ApplyCaptain(ctx context.Context, subject pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, applyCaptain, subject)
+	var person_id int64
+	err := row.Scan(&person_id)
+	return person_id, err
+}
+
+const applyMerchant = `-- name: ApplyMerchant :one
+SELECT identity.apply_merchant($1::uuid)::bigint AS merchant_id
+`
+
+func (q *Queries) ApplyMerchant(ctx context.Context, subject pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, applyMerchant, subject)
+	var merchant_id int64
+	err := row.Scan(&merchant_id)
+	return merchant_id, err
+}
+
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -235,6 +257,31 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	row := q.db.QueryRow(ctx, getAccessibleStore, arg.PersonID, arg.ID)
 	var i ScopeProbeStore
 	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const getAccountProfile = `-- name: GetAccountProfile :one
+SELECT person_id, merchant_state, captain_state, is_operator
+FROM identity.account_profiles
+WHERE provider_subject = $1
+`
+
+type GetAccountProfileRow struct {
+	PersonID      int64
+	MerchantState string
+	CaptainState  string
+	IsOperator    bool
+}
+
+func (q *Queries) GetAccountProfile(ctx context.Context, providerSubject pgtype.UUID) (GetAccountProfileRow, error) {
+	row := q.db.QueryRow(ctx, getAccountProfile, providerSubject)
+	var i GetAccountProfileRow
+	err := row.Scan(
+		&i.PersonID,
+		&i.MerchantState,
+		&i.CaptainState,
+		&i.IsOperator,
+	)
 	return i, err
 }
 
@@ -1200,6 +1247,17 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 		&i.Revision,
 	)
 	return i, err
+}
+
+const registerPerson = `-- name: RegisterPerson :one
+SELECT identity.register_person($1::uuid)::bigint AS person_id
+`
+
+func (q *Queries) RegisterPerson(ctx context.Context, subject pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, registerPerson, subject)
+	var person_id int64
+	err := row.Scan(&person_id)
+	return person_id, err
 }
 
 const releaseOrderHold = `-- name: ReleaseOrderHold :one

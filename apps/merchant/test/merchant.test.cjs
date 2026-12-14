@@ -549,3 +549,40 @@ test('operator commission agreements and settlement enforce contracts',async()=>
   await assert.rejects(client('browser').settleOperatorOrder(browser,19),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('self-service registration and account profile endpoints enforce contracts',async()=>{
+ const profile={personId:10001,merchantState:'none',captainState:'none',isOperator:false};
+ try{
+  fixture(profile);
+  assert.deepEqual(await client('browser').me(browser),profile);
+  for(const bad of [{...profile,extra:1},{...profile,merchantState:'invalid'},{...profile,captainState:'suspended'},{...profile,personId:0},{...profile,isOperator:'no'}]){
+   fixture(bad);
+   await assert.rejects(client('browser').me(browser),rejected(503));
+  }
+  fixture({...profile,captainState:'inactive'});
+  assert.deepEqual(await client('browser').me(browser),{...profile,captainState:'inactive'});
+  fixture({code:'not_found'},404);
+  await assert.rejects(client('browser').me(browser),rejected(404));
+  fixture({code:'forbidden'},403);
+  await assert.rejects(client('browser').applyMerchant(browser),rejected(403));
+
+  for(const [call,expectedState] of [
+   [c=>c.registerPerson(browser),profile],
+   [c=>c.applyMerchant(browser),{...profile,merchantState:'pending'}],
+   [c=>c.applyCaptain(browser),{...profile,captainState:'pending'}]
+  ]){
+   const reqs=fixture(expectedState);
+   assert.deepEqual(await call(client('browser')),expectedState);
+   assert.equal(reqs[0].method,'POST');
+  }
+
+  const regCalls=[];
+  global.fetch=async(url,init)=>{
+   regCalls.push({url,init});
+   return new Response(JSON.stringify(regCalls.length===1?{id:'reg-flow'}:{session_token:'invalid token'}),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  await assert.rejects(client('native').register('fresh@example.invalid','secret-pass'),rejected(503));
+  assert.equal(regCalls[0].init.redirect,'error');
+  assert.equal(regCalls[1].init.redirect,'manual');
+ }finally{global.fetch=originalFetch}
+});

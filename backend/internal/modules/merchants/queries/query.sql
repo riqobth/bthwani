@@ -230,3 +230,17 @@ ORDER BY order_id;
 
 -- name: SettleOrderByPolicy :one
 SELECT finance.settle_order_by_policy(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
+
+-- name: GetAccountProfile :one
+SELECT person_id, merchant_state, captain_state, is_operator
+FROM identity.account_profiles
+WHERE provider_subject = $1;
+
+-- name: RegisterPerson :one
+SELECT identity.register_person(sqlc.arg(subject)::uuid)::bigint AS person_id;
+
+-- name: ApplyMerchant :one
+SELECT identity.apply_merchant(sqlc.arg(subject)::uuid)::bigint AS merchant_id;
+
+-- name: ApplyCaptain :one
+SELECT identity.apply_captain(sqlc.arg(subject)::uuid)::bigint AS person_id;

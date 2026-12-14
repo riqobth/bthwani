@@ -1,0 +1,88 @@
+package main
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func (a api) respondAccountProfile(w http.ResponseWriter, r *http.Request, subject uuid.UUID) {
+	row, err := a.q.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if errors.Is(err, pgx.ErrNoRows) {
+		reject(w, 404)
+		return
+	}
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	respond(w, 200, httpapi.AccountProfile{
+		PersonId:      row.PersonID,
+		MerchantState: httpapi.AccountProfileMerchantState(row.MerchantState),
+		CaptainState:  httpapi.AccountProfileCaptainState(row.CaptainState),
+		IsOperator:    row.IsOperator,
+	})
+}
+
+func (a api) GetMe(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.subject(w, r)
+	if !ok {
+		return
+	}
+	a.respondAccountProfile(w, r, subject)
+}
+
+func (a api) RegisterPerson(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.subject(w, r)
+	if !ok {
+		return
+	}
+	personID, err := a.q.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	if personID <= 0 {
+		reject(w, 403)
+		return
+	}
+	a.respondAccountProfile(w, r, subject)
+}
+
+func (a api) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.subject(w, r)
+	if !ok {
+		return
+	}
+	res, err := a.q.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	if res <= 0 {
+		reject(w, 403)
+		return
+	}
+	a.respondAccountProfile(w, r, subject)
+}
+
+func (a api) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.subject(w, r)
+	if !ok {
+		return
+	}
+	res, err := a.q.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	if res <= 0 {
+		reject(w, 403)
+		return
+	}
+	a.respondAccountProfile(w, r, subject)
+}

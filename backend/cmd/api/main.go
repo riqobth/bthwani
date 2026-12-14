@@ -99,7 +99,7 @@ func (a api) subject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 		reject(w, 403)
 		return uuid.Nil, false
 	}
-	if r.Method == http.MethodGet && r.URL.Path == "/stores" {
+	if r.Method == http.MethodGet && (r.URL.Path == "/stores" || r.URL.Path == "/me") {
 		w.Header().Set("X-Merchant-Context", scope)
 	}
 	return id, true
@@ -207,13 +207,15 @@ func main() {
 	mux.Handle("/captain/availability", stores)
 	mux.Handle("/merchant/", stores)
 	mux.Handle("/operator/", stores)
+	mux.Handle("/me", stores)
+	mux.Handle("/me/", stores)
 	mux.Handle("/public/", stores)
 	browserProxy := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) != 0 {
 			reject(w, 401)
 			return
 		}
-		if r.Method == "POST" && r.Header.Get("Origin") != origin {
+		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin) {
 			reject(w, 403)
 			return
 		}
@@ -221,6 +223,8 @@ func main() {
 	}
 	mux.HandleFunc("GET /self-service/login/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/login", browserProxy)
+	mux.HandleFunc("GET /self-service/registration/browser", browserProxy)
+	mux.HandleFunc("POST /self-service/registration", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
 	if webRoot := os.Getenv("PROBE_WEB_ROOT"); webRoot != "" {
@@ -259,7 +263,7 @@ func main() {
 			reject(w, 403)
 			return
 		}
-		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && (r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
+		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && (r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
 			if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin {
 				reject(w, 403)
 				return

@@ -17,3 +17,7 @@ __pycache__/
 
 /backend/tmp/
 /tools/locked-migrate/locked-migrate
+
+/backend/probe-api
+
+/apps/merchant/dist-web/

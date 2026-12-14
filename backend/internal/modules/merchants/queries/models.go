@@ -196,6 +196,7 @@ type FulfillmentCaptain struct {
 	AvailableUntil       pgtype.Timestamptz
 	AvailabilityRevision int64
 	LastMinutes          pgtype.Int4
+	ApplicationPending   bool
 }
 
 type FulfillmentCaptainAvailability struct {
@@ -256,6 +257,19 @@ type FulfillmentStoreCaptain struct {
 	PersonID        int64
 	Active          bool
 	CaptainActive   bool
+}
+
+type IdentityAccountProfile struct {
+	ProviderSubject pgtype.UUID
+	PersonID        int64
+	MerchantState   string
+	CaptainState    string
+	IsOperator      bool
+}
+
+type IdentityRetiredSubject struct {
+	ProviderSubject pgtype.UUID
+	RetiredAt       pgtype.Timestamptz
 }
 
 type MerchantsMerchant struct {

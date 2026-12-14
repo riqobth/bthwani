@@ -611,6 +611,43 @@ try:
   check('operator reactivates captain 20 for store membership',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
   check('store owner links, lists, deactivates, and reactivates captain',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}) and any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}))
   check('store owner membership restored clean',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
+  stage='self-service onboarding'
+  check('runtime cannot write people or identity_links directly',sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.people','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','scope_probe.identity_links','INSERT,UPDATE,DELETE')")=='t')
+  fresh=register(30)
+  check('unregistered identity denied stores and missing me profile',get('/me',fresh[1])[0]==404 and get('/stores',fresh[1])[0]==403 and call(url,'/me/merchant-application','POST',None,token(fresh[1]))[0]==403)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+   registrations=list(pool.map(lambda _:call(url,'/me/register','POST',None,token(fresh[1])),range(4)))
+  (st1,p1),(st2,p2)=registrations[:2]
+  check('concurrent registration creates one stable person',all(r==registrations[0] and r[0]==200 for r in registrations) and sql(f"SELECT count(*) FROM scope_probe.identity_links WHERE provider_subject='{fresh[0]}'")=='1')
+  check('self-service person registration idempotent and scoped',st1==200 and st2==200 and p1==p2 and p1['personId']>=10000 and p1['merchantState']=='none' and p1['captainState']=='none' and p1['isOperator'] is False and get('/me',fresh[1])==(200,p1) and get('/stores',fresh[1])==(200,[]))
+  st_m,pm=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
+  st_m2,pm2=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
+  check('merchant application starts pending and blocks store creation',st_m==200 and st_m2==200 and pm==pm2 and pm['merchantState']=='pending' and create(fresh[1],{'name':'متجر جديد','requestId':'f3234567-1111-4111-8111-111111111111'})[0]==403)
+  st_c,pc=call(url,'/me/captain-application','POST',None,token(fresh[1]))
+  check('captain application starts pending without availability access',st_c==200 and pc['captainState']=='pending' and get('/captain/availability',fresh[1])[0]==404)
+  check('operator approval reflected in me profile',call(url,f"/operator/merchants/{p1['personId']}",'PUT',{'state':'active'},token(op[1]))[0]==200 and call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':True},token(op[1]))[0]==200 and get('/me',fresh[1])[1]=={'personId':p1['personId'],'merchantState':'active','captainState':'active','isOperator':False})
+  check('captain deactivation is not a new application',call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':False},token(op[1]))[0]==200 and call(url,'/me/captain-application','POST',None,token(fresh[1]))[1]['captainState']=='inactive' and get('/captain/availability',fresh[1])[0]==404)
+  check('runtime cannot edit retired subjects',sql("SELECT NOT has_table_privilege('scope_runtime','identity.retired_subjects','INSERT,UPDATE,DELETE')")=='t')
+  sql(f"DELETE FROM scope_probe.identity_links WHERE provider_subject='{fresh[0]}'")
+  check('removed identity cannot silently self-register again',call(url,'/me/register','POST',None,token(fresh[1]))[0]==403 and get('/stores',fresh[1])[0]==403)
+  # Real browser registration through the product's same-origin proxy.
+  reg_browser,_=browser()
+  st,flow=browser_call(reg_browser,'/self-service/registration/browser')
+  check('browser registration flow available',st==200 and isinstance(flow,dict))
+  csrf=next(n['attributes']['value'] for n in flow['ui']['nodes'] if n['attributes'].get('name')=='csrf_token')
+  reg_path='/self-service/registration?flow='+flow['id']
+  reg_body={'method':'password','traits':{'email':'onboard-'+secrets.token_hex(6)+'@example.invalid'},'password':secrets.token_urlsafe(30),'csrf_token':csrf}
+  check('foreign origin registration denied',browser_call(reg_browser,reg_path,'POST',reg_body,{'Origin':'http://example.invalid'})[0]==403)
+  check('browser registration validates csrf',browser_call(reg_browser,reg_path,'POST',{**reg_body,'csrf_token':'invalid'})[0] in (400,403))
+  st,flow=browser_call(reg_browser,'/self-service/registration/browser')
+  assert st==200
+  reg_body['csrf_token']=next(n['attributes']['value'] for n in flow['ui']['nodes'] if n['attributes'].get('name')=='csrf_token')
+  st,_=browser_call(reg_browser,'/self-service/registration?flow='+flow['id'],'POST',reg_body)
+  check('same-origin browser registration creates provider session',st in (200,201,302,303) and browser_call(reg_browser,'/me')[0]==404)
+  check('foreign origin cannot enroll browser person',browser_call(reg_browser,'/me/register','POST',headers={'Origin':'http://example.invalid'})[0]==403)
+  st,br_profile=browser_call(reg_browser,'/me/register','POST')
+  check('browser self-enrollment grants no role',st==200 and br_profile['merchantState']=='none' and br_profile['captainState']=='none' and br_profile['isOperator'] is False and browser_call(reg_browser,'/me')==(200,br_profile))
+
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
