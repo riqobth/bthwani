@@ -264,6 +264,17 @@ type MerchantsStoreOwner struct {
 	MerchantID int64
 }
 
+type OperatorsCaptainAccount struct {
+	PersonID int64
+	Active   bool
+}
+
+type OperatorsMerchantAccount struct {
+	ID       int64
+	PersonID int64
+	State    string
+}
+
 type OperatorsOperator struct {
 	ID       int64
 	PersonID int64

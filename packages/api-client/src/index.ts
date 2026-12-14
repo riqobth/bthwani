@@ -20,6 +20,10 @@ export type StoreSubmission=components['schemas']['StoreSubmission'];
 export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
 export type CreditWalletInput=components['schemas']['CreditWalletInput'];
 export type LedgerEntrySummary=components['schemas']['LedgerEntrySummary'];
+export type MerchantAccount=components['schemas']['MerchantAccount'];
+export type SetMerchantStateInput=components['schemas']['SetMerchantStateInput'];
+export type CaptainAccount=components['schemas']['CaptainAccount'];
+export type SetCaptainStateInput=components['schemas']['SetCaptainStateInput'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -101,6 +105,30 @@ function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
 const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isNonNilUuid(value:unknown):value is string{
  return typeof value==='string'&&uuidPattern.test(value)&&value!=='00000000-0000-0000-0000-000000000000';
+}
+const merchantStates=new Set(['pending','active','suspended']);
+function parseMerchantAccount(value:unknown):MerchantAccount{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.id)||!storeId(value.personId)||
+  typeof value.state!=='string'||!merchantStates.has(value.state))throw new ServiceError(503);
+ return {id:value.id,personId:value.personId,state:value.state as MerchantAccount['state']};
+}
+function parseMerchantAccounts(value:unknown):MerchantAccount[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseMerchantAccount);
+ if(new Set(rows.map(m=>m.id)).size!==rows.length||new Set(rows.map(m=>m.personId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseCaptainAccount(value:unknown):CaptainAccount{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
+  !storeId(value.personId)||typeof value.active!=='boolean')throw new ServiceError(503);
+ return {personId:value.personId,active:value.active};
+}
+function parseCaptainAccounts(value:unknown):CaptainAccount[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseCaptainAccount);
+ if(new Set(rows.map(c=>c.personId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
 }
 function parseOffer(value:unknown):Offer{
  if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
@@ -515,6 +543,32 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const saved=parseLedgerEntrySummary(r.data);
    if(saved.referenceType!=='topup'||saved.referenceId!==body.personId||
     saved.amountMinor!==body.amountMinor||saved.currency!==body.currency)throw new ServiceError(503);
+   return saved;
+  }),
+  operatorMerchants:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/merchants',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseMerchantAccounts(r.data);
+  }),
+  setMerchantState:(s:Session,personId:number,body:SetMerchantStateInput)=>bounded(async signal=>{
+   if(!storeId(personId)||!merchantStates.has(body.state))throw new ServiceError(400);
+   const r=await api.PUT('/operator/merchants/{personId}',{signal,headers:headers(s),params:{path:{personId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseMerchantAccount(r.data);
+   if(saved.personId!==personId||saved.state!==body.state)throw new ServiceError(503);
+   return saved;
+  }),
+  operatorCaptains:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/captains',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseCaptainAccounts(r.data);
+  }),
+  setCaptainState:(s:Session,personId:number,body:SetCaptainStateInput)=>bounded(async signal=>{
+   if(!storeId(personId)||typeof body.active!=='boolean')throw new ServiceError(400);
+   const r=await api.PUT('/operator/captains/{personId}',{signal,headers:headers(s),params:{path:{personId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseCaptainAccount(r.data);
+   if(saved.personId!==personId||saved.active!==body.active)throw new ServiceError(503);
    return saved;
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),

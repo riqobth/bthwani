@@ -293,6 +293,28 @@ func (q *Queries) GetLedgerEntrySummary(ctx context.Context, entryID int64) (Fin
 	return i, err
 }
 
+const getOperatorCaptain = `-- name: GetOperatorCaptain :one
+SELECT person_id, active FROM operators.captain_accounts WHERE person_id = $1
+`
+
+func (q *Queries) GetOperatorCaptain(ctx context.Context, personID int64) (OperatorsCaptainAccount, error) {
+	row := q.db.QueryRow(ctx, getOperatorCaptain, personID)
+	var i OperatorsCaptainAccount
+	err := row.Scan(&i.PersonID, &i.Active)
+	return i, err
+}
+
+const getOperatorMerchant = `-- name: GetOperatorMerchant :one
+SELECT id, person_id, state FROM operators.merchant_accounts WHERE person_id = $1
+`
+
+func (q *Queries) GetOperatorMerchant(ctx context.Context, personID int64) (OperatorsMerchantAccount, error) {
+	row := q.db.QueryRow(ctx, getOperatorMerchant, personID)
+	var i OperatorsMerchantAccount
+	err := row.Scan(&i.ID, &i.PersonID, &i.State)
+	return i, err
+}
+
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
@@ -642,6 +664,54 @@ func (q *Queries) ListMerchantWallets(ctx context.Context, providerSubject pgtyp
 			&i.Currency,
 			&i.BalanceMinor,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOperatorCaptains = `-- name: ListOperatorCaptains :many
+SELECT person_id, active FROM operators.captain_accounts ORDER BY person_id
+`
+
+func (q *Queries) ListOperatorCaptains(ctx context.Context) ([]OperatorsCaptainAccount, error) {
+	rows, err := q.db.Query(ctx, listOperatorCaptains)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OperatorsCaptainAccount
+	for rows.Next() {
+		var i OperatorsCaptainAccount
+		if err := rows.Scan(&i.PersonID, &i.Active); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOperatorMerchants = `-- name: ListOperatorMerchants :many
+SELECT id, person_id, state FROM operators.merchant_accounts ORDER BY id
+`
+
+func (q *Queries) ListOperatorMerchants(ctx context.Context) ([]OperatorsMerchantAccount, error) {
+	rows, err := q.db.Query(ctx, listOperatorMerchants)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OperatorsMerchantAccount
+	for rows.Next() {
+		var i OperatorsMerchantAccount
+		if err := rows.Scan(&i.ID, &i.PersonID, &i.State); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1023,6 +1093,42 @@ func (q *Queries) SetCaptainAvailability(ctx context.Context, arg SetCaptainAvai
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const setCaptainState = `-- name: SetCaptainState :one
+SELECT operators.set_captain_state($1::uuid, $2::bigint,
+ $3::boolean)::bigint AS person_id
+`
+
+type SetCaptainStateParams struct {
+	OperatorSubject pgtype.UUID
+	TargetPerson    int64
+	IsActive        bool
+}
+
+func (q *Queries) SetCaptainState(ctx context.Context, arg SetCaptainStateParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setCaptainState, arg.OperatorSubject, arg.TargetPerson, arg.IsActive)
+	var person_id int64
+	err := row.Scan(&person_id)
+	return person_id, err
+}
+
+const setMerchantState = `-- name: SetMerchantState :one
+SELECT operators.set_merchant_state($1::uuid, $2::bigint,
+ $3::text)::bigint AS merchant_id
+`
+
+type SetMerchantStateParams struct {
+	OperatorSubject pgtype.UUID
+	TargetPerson    int64
+	NewState        string
+}
+
+func (q *Queries) SetMerchantState(ctx context.Context, arg SetMerchantStateParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setMerchantState, arg.OperatorSubject, arg.TargetPerson, arg.NewState)
+	var merchant_id int64
+	err := row.Scan(&merchant_id)
+	return merchant_id, err
 }
 
 const settleCompletedOrder = `-- name: SettleCompletedOrder :one

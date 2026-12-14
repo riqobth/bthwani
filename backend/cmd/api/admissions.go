@@ -1,0 +1,170 @@
+package main
+
+import (
+	"errors"
+	"io"
+	"net/http"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func decodeSetMerchantState(body io.Reader) (httpapi.SetMerchantStateInput, bool) {
+	var out httpapi.SetMerchantStateInput
+	fields, ok := decodeObjectFields(body, 1024, "state")
+	if !ok {
+		return out, false
+	}
+	rawState, okS := fields["state"].(string)
+	state := httpapi.SetMerchantStateInputState(rawState)
+	if !okS || !state.Valid() {
+		return out, false
+	}
+	return httpapi.SetMerchantStateInput{State: state}, true
+}
+
+func decodeSetCaptainState(body io.Reader) (httpapi.SetCaptainStateInput, bool) {
+	var out httpapi.SetCaptainStateInput
+	fields, ok := decodeObjectFields(body, 1024, "active")
+	if !ok {
+		return out, false
+	}
+	active, okA := fields["active"].(bool)
+	if !okA {
+		return out, false
+	}
+	return httpapi.SetCaptainStateInput{Active: active}, true
+}
+
+func merchantAccountFromRow(v queries.OperatorsMerchantAccount) httpapi.MerchantAccount {
+	return httpapi.MerchantAccount{
+		Id:       v.ID,
+		PersonId: v.PersonID,
+		State:    httpapi.MerchantAccountState(v.State),
+	}
+}
+
+func captainAccountFromRow(v queries.OperatorsCaptainAccount) httpapi.CaptainAccount {
+	return httpapi.CaptainAccount{
+		PersonId: v.PersonID,
+		Active:   v.Active,
+	}
+}
+
+func (a api) ListOperatorMerchants(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListOperatorMerchants(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.MerchantAccount, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, merchantAccountFromRow(v))
+	}
+	respond(w, 200, out)
+}
+
+func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !validID(personId) || !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	input, ok := decodeSetMerchantState(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	res, err := a.q.SetMerchantState(r.Context(), queries.SetMerchantStateParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
+		TargetPerson:    personId,
+		NewState:        string(input.State),
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case res == -2:
+		reject(w, 403)
+	case res == -3:
+		reject(w, 400)
+	case res == 0:
+		reject(w, 404)
+	default:
+		row, err := a.q.GetOperatorMerchant(r.Context(), personId)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, merchantAccountFromRow(row))
+	}
+}
+
+func (a api) ListOperatorCaptains(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListOperatorCaptains(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.CaptainAccount, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, captainAccountFromRow(v))
+	}
+	respond(w, 200, out)
+}
+
+func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !validID(personId) || !validJSONContentType(r) {
+		reject(w, 400)
+		return
+	}
+	input, ok := decodeSetCaptainState(r.Body)
+	if !ok {
+		reject(w, 400)
+		return
+	}
+	res, err := a.q.SetCaptainState(r.Context(), queries.SetCaptainStateParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
+		TargetPerson:    personId,
+		IsActive:        input.Active,
+	})
+	switch {
+	case err != nil:
+		reject(w, 503)
+	case res == -2:
+		reject(w, 403)
+	case res == -3:
+		reject(w, 400)
+	case res == 0:
+		reject(w, 404)
+	default:
+		row, err := a.q.GetOperatorCaptain(r.Context(), personId)
+		if errors.Is(err, pgx.ErrNoRows) {
+			reject(w, 404)
+			return
+		}
+		if err != nil {
+			reject(w, 503)
+			return
+		}
+		respond(w, 200, captainAccountFromRow(row))
+	}
+}

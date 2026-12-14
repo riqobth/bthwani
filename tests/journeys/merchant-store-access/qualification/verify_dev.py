@@ -591,6 +591,19 @@ try:
   wrong='00000000' if proof!='00000000' else '11111111'
   check('missing or invalid handoff cannot release custody',delivery(a,'receive',12)[0]==400 and delivery(a,'receive',12,wrong)[0]==409 and delivery(a,'receive',12,proof)[0]==409 and settle_delivery()[0]==409)
   time.sleep(3.1)
+  stage='operator merchant and captain admission'
+  check('runtime cannot write admissions directly',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','fulfillment.captains','INSERT,UPDATE,DELETE')")=='t')
+  cand=register(20)
+  sql(f"INSERT INTO scope_probe.people VALUES(20),(21); INSERT INTO scope_probe.identity_links VALUES ('{cand[0]}',20)")
+  check('non-operator denied admission endpoints',get('/operator/merchants',a[1])[0]==403 and call(url,'/operator/merchants/20','PUT',{'state':'active'},token(a[1]))[0]==403 and get('/operator/captains',a[1])[0]==403 and call(url,'/operator/captains/20','PUT',{'active':True},token(a[1]))[0]==403)
+  check('admission rejects unknown person and invalid input',call(url,'/operator/merchants/999999','PUT',{'state':'active'},token(op[1]))[0]==404 and call(url,'/operator/captains/999999','PUT',{'active':True},token(op[1]))[0]==404 and call(url,'/operator/merchants/20','PUT',{'state':'unknown'},token(op[1]))[0]==400)
+  st,pending_m=call(url,'/operator/merchants/20','PUT',{'state':'pending'},token(op[1]))
+  check('operator admits merchant as pending and blocks creation',st==200 and pending_m['personId']==20 and pending_m['state']=='pending' and create(cand[1],{'name':'متجر معلق','requestId':'f1234567-1111-4111-8111-111111111111'})[0]==403)
+  st,active_m=call(url,'/operator/merchants/20','PUT',{'state':'active'},token(op[1]))
+  check('operator activates merchant and allows store creation',st==200 and active_m['id']==pending_m['id'] and active_m['state']=='active' and create(cand[1],{'name':'متجر مقبول','requestId':'f2234567-1111-4111-8111-111111111111'})[0]==200)
+  st,susp_m=call(url,'/operator/merchants/20','PUT',{'state':'suspended'},token(op[1]))
+  check('operator suspends merchant and hides stores',st==200 and susp_m['state']=='suspended' and get('/stores',cand[1])==(200,[]))
+  check('operator activates and deactivates captain',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}) and get('/captain/availability',cand[1])[0]==200 and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}) and get('/captain/availability',cand[1])[0]==404)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
@@ -608,10 +621,11 @@ try:
    check('merchant D creates draft for operator publish browser test',st==200)
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name']]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21]),text=True,timeout=125,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
+   check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')

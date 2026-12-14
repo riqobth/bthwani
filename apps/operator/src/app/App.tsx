@@ -7,7 +7,9 @@ import {
   productClient,
 } from '../../../../packages/api-client/src';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
+import { CaptainAdmissionPanel } from '../features/captains/CaptainAdmissionPanel';
 import { WalletCreditPanel } from '../features/finance/WalletCreditPanel';
+import { MerchantAdmissionPanel } from '../features/merchants/MerchantAdmissionPanel';
 import { StoreReviewQueue } from '../features/stores/StoreReviewQueue';
 
 type AuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'ready' | 'error';
@@ -180,6 +182,42 @@ export function App() {
                   label: 'شحن المحافظ',
                   children: (
                     <WalletCreditPanel
+                      client={client}
+                      session={BROWSER_SESSION}
+                      onUnauthorized={() => {
+                        setSubmissions([]);
+                        setAuthState('unauthenticated');
+                      }}
+                      onForbidden={() => {
+                        setSubmissions([]);
+                        setAuthState('forbidden');
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: 'merchants',
+                  label: 'إدارة التجار',
+                  children: (
+                    <MerchantAdmissionPanel
+                      client={client}
+                      session={BROWSER_SESSION}
+                      onUnauthorized={() => {
+                        setSubmissions([]);
+                        setAuthState('unauthenticated');
+                      }}
+                      onForbidden={() => {
+                        setSubmissions([]);
+                        setAuthState('forbidden');
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: 'captains',
+                  label: 'إدارة الكباتن',
+                  children: (
+                    <CaptainAdmissionPanel
                       client={client}
                       session={BROWSER_SESSION}
                       onUnauthorized={() => {
