@@ -1,15 +1,15 @@
-package main
+package merchants
 
 import (
 	"errors"
-	"github.com/jackc/pgx/v5"
 	"io"
 	"net/http"
 	"strconv"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -28,8 +28,8 @@ func decodeDraft(body io.Reader) (httpapi.StoreDraftInput, bool) {
 	return httpapi.StoreDraftInput{Name: name, RequestId: id}, true
 }
 
-func (a api) CreateStoreDraft(w http.ResponseWriter, r *http.Request, _ httpapi.CreateStoreDraftParams) {
-	subject, ok := a.subject(w, r)
+func (a Merchants) CreateStoreDraft(w http.ResponseWriter, r *http.Request, _ httpapi.CreateStoreDraftParams) {
+	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
 	}
@@ -42,7 +42,7 @@ func (a api) CreateStoreDraft(w http.ResponseWriter, r *http.Request, _ httpapi.
 		httpapi.WriteError(w, 400)
 		return
 	}
-	id, err := a.merchantsQueries.CreateStoreDraft(r.Context(), merchantsqueries.CreateStoreDraftParams{
+	id, err := a.queries.CreateStoreDraft(r.Context(), merchantsqueries.CreateStoreDraftParams{
 		Subject:     pgtype.UUID{Bytes: subject, Valid: true},
 		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
 		DisplayName: input.Name,
@@ -59,8 +59,8 @@ func (a api) CreateStoreDraft(w http.ResponseWriter, r *http.Request, _ httpapi.
 	}
 }
 
-func (a api) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
-	subject, ok := a.subject(w, r)
+func (a Merchants) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
 	}
@@ -68,10 +68,10 @@ func (a api) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	if _, linked := a.linkedPerson(w, r, subject); !linked {
+	if _, linked := a.requireLinkedPersonID(w, r, subject); !linked {
 		return
 	}
-	row, err := a.merchantsQueries.OwnerDraft(r.Context(), merchantsqueries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
+	row, err := a.queries.OwnerDraft(r.Context(), merchantsqueries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -83,8 +83,8 @@ func (a api) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
 	httpapi.WriteJSON(w, 200, httpapi.DraftProfile{Name: row.Name, City: row.City, Activity: row.Activity, Address: row.Address, Revision: strconv.FormatInt(row.Revision, 10), Stage: httpapi.DraftProfileStage(row.Stage)})
 }
 
-func (a api) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.SaveDraftProfileParams) {
-	subject, ok := a.subject(w, r)
+func (a Merchants) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.SaveDraftProfileParams) {
+	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
 	}
@@ -102,10 +102,10 @@ func (a api) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	if _, linked := a.linkedPerson(w, r, subject); !linked {
+	if _, linked := a.requireLinkedPersonID(w, r, subject); !linked {
 		return
 	}
-	next, err := a.merchantsQueries.SaveDraft(r.Context(), merchantsqueries.SaveDraftParams{
+	next, err := a.queries.SaveDraft(r.Context(), merchantsqueries.SaveDraftParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, DisplayName: f["name"],
 		City: f["city"], Activity: f["activity"], Address: f["address"], Stage: f["stage"],
 	})

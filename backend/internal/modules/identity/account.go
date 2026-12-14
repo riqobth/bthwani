@@ -1,4 +1,4 @@
-package main
+package identity
 
 import (
 	"errors"
@@ -10,8 +10,8 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a api) respondAccountProfile(w http.ResponseWriter, r *http.Request, subject uuid.UUID) {
-	row, err := a.identityQueries.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+func (a Identity) respondAccountProfile(w http.ResponseWriter, r *http.Request, subject uuid.UUID) {
+	row, err := a.queries.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -28,20 +28,20 @@ func (a api) respondAccountProfile(w http.ResponseWriter, r *http.Request, subje
 	})
 }
 
-func (a api) GetMe(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.subject(w, r)
+func (a Identity) GetMe(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.RequireSubject(w, r)
 	if !ok {
 		return
 	}
 	a.respondAccountProfile(w, r, subject)
 }
 
-func (a api) RegisterPerson(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.subject(w, r)
+func (a Identity) RegisterPerson(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.RequireSubject(w, r)
 	if !ok {
 		return
 	}
-	personID, err := a.identityQueries.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	personID, err := a.queries.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -53,12 +53,12 @@ func (a api) RegisterPerson(w http.ResponseWriter, r *http.Request) {
 	a.respondAccountProfile(w, r, subject)
 }
 
-func (a api) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.subject(w, r)
+func (a Identity) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.RequireSubject(w, r)
 	if !ok {
 		return
 	}
-	res, err := a.identityQueries.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	res, err := a.queries.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -70,12 +70,12 @@ func (a api) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
 	a.respondAccountProfile(w, r, subject)
 }
 
-func (a api) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.subject(w, r)
+func (a Identity) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.RequireSubject(w, r)
 	if !ok {
 		return
 	}
-	res, err := a.identityQueries.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	res, err := a.queries.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return

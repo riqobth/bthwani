@@ -1,0 +1,37 @@
+package main
+
+import (
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
+	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
+	"github.com/riqobth/bthwani/backend/internal/modules/finance"
+	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
+	"github.com/riqobth/bthwani/backend/internal/modules/identity"
+	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+// api composes admitted domain adapters; no storage bindings or business implementation.
+type api struct {
+	*identity.Identity
+	*merchants.Merchants
+	*catalog.Catalog
+	*commerce.Commerce
+	*finance.Finance
+	*fulfillment.Fulfillment
+}
+
+var _ httpapi.ServerInterface = api{}
+
+func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
+	i := identity.New(db, identityURL, client)
+	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
+	return api{Identity: i, Merchants: m,
+		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
+		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
+		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
+		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, m.OwnsStore),
+	}
+}

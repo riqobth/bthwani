@@ -1,0 +1,19 @@
+package finance
+
+import (
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
+)
+
+type Finance struct {
+	queries              *queries.Queries
+	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+}
+
+func New(db *pgxpool.Pool, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool), requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Finance {
+	return &Finance{queries: queries.New(db), requireLinkedSubject: requireLinkedSubject, requireOperator: requireOperator}
+}

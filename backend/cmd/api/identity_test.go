@@ -9,7 +9,7 @@ import (
 )
 
 func TestIdentityBoundaryGuards(t *testing.T) {
-	a := api{identityURL: "http://127.0.0.1:1", client: &http.Client{}}
+	a := newAPI(nil, "http://127.0.0.1:1", &http.Client{})
 
 	for _, tc := range []struct {
 		method string

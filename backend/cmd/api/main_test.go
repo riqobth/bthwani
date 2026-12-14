@@ -53,11 +53,11 @@ func TestActorRejectsAmbiguousCredentialsBeforeProvider(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			calls := 0
-			a := api{identityURL: "http://127.0.0.1:1", client: &http.Client{Transport: identityTransport(func(*http.Request) (*http.Response, error) {
+			a := newAPI(nil, "http://127.0.0.1:1", &http.Client{Transport: identityTransport(func(*http.Request) (*http.Response, error) {
 				calls++
 				t.Fatal("ambiguous or missing credential reached identity provider")
 				return nil, nil
-			})}}
+			})})
 			r := httptest.NewRequest(http.MethodGet, "/stores", nil)
 			for _, token := range c.tokens {
 				r.Header.Add("X-Session-Token", token)
@@ -67,7 +67,7 @@ func TestActorRejectsAmbiguousCredentialsBeforeProvider(t *testing.T) {
 			}
 			r.Header.Set("X-Actor-ID", "123")
 			w := httptest.NewRecorder()
-			if person, ok := a.actor(w, r); ok || person != 0 || calls != 0 {
+			if person, ok := a.RequirePersonID(w, r); ok || person != 0 || calls != 0 {
 				t.Fatal("rejected actor obtained access")
 			}
 			assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
@@ -115,7 +115,7 @@ func TestActorRejectsProviderFailureAndInvalidSession(t *testing.T) {
 				}
 				t.Run(name, func(t *testing.T) {
 					calls := 0
-					a := api{identityURL: "http://127.0.0.1:1", client: &http.Client{Transport: identityTransport(func(r *http.Request) (*http.Response, error) {
+					a := newAPI(nil, "http://127.0.0.1:1", &http.Client{Transport: identityTransport(func(r *http.Request) (*http.Response, error) {
 						calls++
 						if r.Method != http.MethodGet || r.URL.Path != "/sessions/whoami" || r.Header.Get("X-Actor-ID") != "" || r.Header.Get("Authorization") != "" {
 							t.Fatal("unexpected provider request")
@@ -128,7 +128,7 @@ func TestActorRejectsProviderFailureAndInvalidSession(t *testing.T) {
 							t.Fatal("native credential boundary violated")
 						}
 						return &http.Response{StatusCode: c.providerStatus, Body: io.NopCloser(strings.NewReader(c.body)), Header: make(http.Header)}, nil
-					})}}
+					})})
 					r := httptest.NewRequest(http.MethodGet, "/stores", nil)
 					r.Header.Set("X-Actor-ID", "123")
 					r.Header.Set("Authorization", "Bearer unrelated")
@@ -139,7 +139,7 @@ func TestActorRejectsProviderFailureAndInvalidSession(t *testing.T) {
 						r.Header.Set("X-Session-Token", "fixture")
 					}
 					w := httptest.NewRecorder()
-					if person, ok := a.actor(w, r); ok || person != 0 || calls != 1 {
+					if person, ok := a.RequirePersonID(w, r); ok || person != 0 || calls != 1 {
 						t.Fatal("invalid provider session obtained access")
 					}
 					assertRejection(t, w, c.want, c.code)

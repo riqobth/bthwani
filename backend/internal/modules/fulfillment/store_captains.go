@@ -10,7 +10,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Handler) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Fulfillment) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {
 		return
@@ -48,7 +48,7 @@ func (a Handler) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id in
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Handler) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, personId int64) {
+func (a Fulfillment) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, personId int64) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {
 		return

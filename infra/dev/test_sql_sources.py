@@ -17,7 +17,7 @@ class DomainSQLSourcesTests(unittest.TestCase):
         p.write_text(content)
         return p
 
-    def owner(self, name, private=False):
+    def owner(self, name, private=True):
         prefix = f"internal/modules/{name}/"+("internal/" if private else "")+"queries/"
         self.put(prefix + "query.sql", "-- name: Read :one\nSELECT 1;\n")
         for output in ("db.go", "models.go", "query.sql.go"):
@@ -32,14 +32,14 @@ class DomainSQLSourcesTests(unittest.TestCase):
 
     def test_missing_output_rejected(self):
         self.owner("finance")
-        (self.root / "internal/modules/finance/queries/models.go").unlink()
+        (self.root / "internal/modules/finance/internal/queries/models.go").unlink()
         with self.assertRaisesRegex(ValueError, "missing:.*models.go"):
             verify_outputs(self.root)
 
     def test_stale_generated_owner_rejected(self):
         self.owner("catalog")
         self.owner("merchants")
-        (self.root / "internal/modules/catalog/queries/query.sql").unlink()
+        (self.root / "internal/modules/catalog/internal/queries/query.sql").unlink()
         with self.assertRaisesRegex(ValueError, "unexpected:.*catalog"):
             verify_outputs(self.root)
 
@@ -48,8 +48,8 @@ class DomainSQLSourcesTests(unittest.TestCase):
             expected_outputs(self.root)
 
 
-    def test_duplicate_query_owner_rejected(self):
+    def test_public_query_owner_rejected(self):
         self.owner("fulfillment")
-        self.owner("fulfillment", private=True)
-        with self.assertRaisesRegex(ValueError, "Duplicate SQL query owners"):
+        self.owner("fulfillment", private=False)
+        with self.assertRaisesRegex(ValueError, "Domain SQL query sources must be private"):
             query_sources(self.root)

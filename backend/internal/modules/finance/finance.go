@@ -1,4 +1,4 @@
-package main
+package finance
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/queries"
+	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -65,8 +65,8 @@ func ledgerEntryFromRow(row financequeries.FinanceEntrySummary) httpapi.LedgerEn
 	}
 }
 
-func (a api) respondLedgerEntry(w http.ResponseWriter, r *http.Request, entryID int64) {
-	row, err := a.financeQueries.GetLedgerEntrySummary(r.Context(), entryID)
+func (a Finance) respondLedgerEntry(w http.ResponseWriter, r *http.Request, entryID int64) {
+	row, err := a.queries.GetLedgerEntrySummary(r.Context(), entryID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -78,11 +78,11 @@ func (a api) respondLedgerEntry(w http.ResponseWriter, r *http.Request, entryID 
 	httpapi.WriteJSON(w, 200, ledgerEntryFromRow(row))
 }
 
-func (a api) ListOperatorLedgerAccounts(w http.ResponseWriter, r *http.Request) {
+func (a Finance) ListOperatorLedgerAccounts(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListOperatorLedgerAccounts(r.Context())
+	rows, err := a.queries.ListOperatorLedgerAccounts(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -101,11 +101,11 @@ func (a api) ListOperatorLedgerAccounts(w http.ResponseWriter, r *http.Request) 
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a api) ListOperatorLedgerEntries(w http.ResponseWriter, r *http.Request) {
+func (a Finance) ListOperatorLedgerEntries(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListOperatorLedgerEntries(r.Context())
+	rows, err := a.queries.ListOperatorLedgerEntries(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -125,11 +125,11 @@ func storeCommissionFromRow(v financequeries.FinanceOperatorStoreCommission) htt
 	}
 }
 
-func (a api) ListOperatorStoreCommissions(w http.ResponseWriter, r *http.Request) {
+func (a Finance) ListOperatorStoreCommissions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListOperatorStoreCommissions(r.Context())
+	rows, err := a.queries.ListOperatorStoreCommissions(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -141,7 +141,7 @@ func (a api) ListOperatorStoreCommissions(w http.ResponseWriter, r *http.Request
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a api) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Finance) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {
 		return
@@ -155,7 +155,7 @@ func (a api) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64
 		httpapi.WriteError(w, 400)
 		return
 	}
-	res, err := a.financeQueries.SetStoreCommission(r.Context(), financequeries.SetStoreCommissionParams{
+	res, err := a.queries.SetStoreCommission(r.Context(), financequeries.SetStoreCommissionParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetStore:     id,
 		Bps:             bps,
@@ -170,7 +170,7 @@ func (a api) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64
 	case res == 0:
 		httpapi.WriteError(w, 404)
 	default:
-		row, err := a.financeQueries.GetOperatorStoreCommission(r.Context(), id)
+		row, err := a.queries.GetOperatorStoreCommission(r.Context(), id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -183,11 +183,11 @@ func (a api) SetStoreCommission(w http.ResponseWriter, r *http.Request, id int64
 	}
 }
 
-func (a api) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
+func (a Finance) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListUnsettledOrders(r.Context())
+	rows, err := a.queries.ListUnsettledOrders(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -205,7 +205,7 @@ func (a api) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a api) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Finance) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {
 		return
@@ -214,7 +214,7 @@ func (a api) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int6
 		httpapi.WriteError(w, 400)
 		return
 	}
-	entryID, err := a.financeQueries.SettleOrderByPolicy(r.Context(), financequeries.SettleOrderByPolicyParams{
+	entryID, err := a.queries.SettleOrderByPolicy(r.Context(), financequeries.SettleOrderByPolicyParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetOrder:     id,
 	})
@@ -234,7 +234,7 @@ func (a api) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int6
 	}
 }
 
-func (a api) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {
+func (a Finance) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireOperator(w, r)
 	if !ok {
 		return
@@ -248,7 +248,7 @@ func (a api) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	entryID, err := a.financeQueries.CreditCustomerWallet(r.Context(), financequeries.CreditCustomerWalletParams{
+	entryID, err := a.queries.CreditCustomerWallet(r.Context(), financequeries.CreditCustomerWalletParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetPerson:    input.PersonId,
 		RequestKey:      pgtype.UUID{Bytes: input.RequestId, Valid: true},
@@ -271,12 +271,12 @@ func (a api) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a api) GetCustomerWallets(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.requireStoreOwner(w, r)
+func (a Finance) GetCustomerWallets(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListCustomerWallets(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	rows, err := a.queries.ListCustomerWallets(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -292,12 +292,12 @@ func (a api) GetCustomerWallets(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a api) GetMerchantWallets(w http.ResponseWriter, r *http.Request) {
-	subject, ok := a.requireStoreOwner(w, r)
+func (a Finance) GetMerchantWallets(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
-	rows, err := a.financeQueries.ListMerchantWallets(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	rows, err := a.queries.ListMerchantWallets(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -313,8 +313,8 @@ func (a api) GetMerchantWallets(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a api) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
-	subject, ok := a.requireStoreOwner(w, r)
+func (a Finance) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
@@ -327,7 +327,7 @@ func (a api) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	entryID, err := a.financeQueries.HoldOrderPayment(r.Context(), financequeries.HoldOrderPaymentParams{
+	entryID, err := a.queries.HoldOrderPayment(r.Context(), financequeries.HoldOrderPaymentParams{
 		Subject:     pgtype.UUID{Bytes: subject, Valid: true},
 		TargetOrder: id,
 		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
@@ -344,8 +344,8 @@ func (a api) PayCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) 
 	}
 }
 
-func (a api) RefundOrderHold(w http.ResponseWriter, r *http.Request, id int64) {
-	subject, ok := a.requireStoreOwner(w, r)
+func (a Finance) RefundOrderHold(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
@@ -353,7 +353,7 @@ func (a api) RefundOrderHold(w http.ResponseWriter, r *http.Request, id int64) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	entryID, err := a.financeQueries.ReleaseOrderHold(r.Context(), financequeries.ReleaseOrderHoldParams{
+	entryID, err := a.queries.ReleaseOrderHold(r.Context(), financequeries.ReleaseOrderHoldParams{
 		Subject:     pgtype.UUID{Bytes: subject, Valid: true},
 		TargetOrder: id,
 	})
@@ -369,8 +369,8 @@ func (a api) RefundOrderHold(w http.ResponseWriter, r *http.Request, id int64) {
 	}
 }
 
-func (a api) SettleStoreOrder(w http.ResponseWriter, r *http.Request, id int64, orderId int64) {
-	subject, ok := a.requireStoreOwner(w, r)
+func (a Finance) SettleStoreOrder(w http.ResponseWriter, r *http.Request, id int64, orderId int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
@@ -383,7 +383,7 @@ func (a api) SettleStoreOrder(w http.ResponseWriter, r *http.Request, id int64, 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	entryID, err := a.financeQueries.SettleCompletedOrder(r.Context(), financequeries.SettleCompletedOrderParams{
+	entryID, err := a.queries.SettleCompletedOrder(r.Context(), financequeries.SettleCompletedOrderParams{
 		Subject:       pgtype.UUID{Bytes: subject, Valid: true},
 		TargetStore:   id,
 		TargetOrder:   orderId,

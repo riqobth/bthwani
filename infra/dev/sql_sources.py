@@ -4,11 +4,10 @@ from pathlib import Path
 
 def query_sources(backend):
     base = Path(backend)
-    paths = sorted([*base.glob("internal/modules/*/queries/query.sql"),
-                    *base.glob("internal/modules/*/internal/queries/query.sql")])
-    owners = [p.relative_to(base).parts[2] for p in paths]
-    if len(owners) != len(set(owners)):
-        raise ValueError("Duplicate SQL query owners")
+    public = list(base.glob("internal/modules/*/queries/query.sql"))
+    if public:
+        raise ValueError("Domain SQL query sources must be private")
+    paths = sorted(base.glob("internal/modules/*/internal/queries/query.sql"))
     if not paths:
         raise ValueError("No domain SQL query sources")
     return paths

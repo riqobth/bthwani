@@ -15,7 +15,7 @@ import (
 
 var handoffPattern = regexp.MustCompile("^[0-9a-f]{8}$")
 
-func (a Handler) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
+func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
@@ -39,7 +39,7 @@ func (a Handler) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, tasks)
 }
 
-func (a Handler) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
@@ -70,7 +70,7 @@ func (a Handler) TransitionDelivery(w http.ResponseWriter, r *http.Request, id i
 	}
 }
 
-func (a Handler) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
+func (a Fulfillment) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
@@ -94,7 +94,7 @@ func decodeAvailability(body io.Reader) (int64, int32, bool) {
 	return revision, minutes, valid && ok && err == nil && revision > 0 && strconv.FormatInt(revision, 10) == raw
 }
 
-func (a Handler) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
+func (a Fulfillment) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
