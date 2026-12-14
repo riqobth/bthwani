@@ -55,6 +55,16 @@ func decodeOrderSettle(body io.Reader) (int32, bool) {
 	return parseStrictInt32(fields["commissionBps"], 0, 5000)
 }
 
+func ledgerEntryFromRow(row queries.FinanceEntrySummary) httpapi.LedgerEntrySummary {
+	return httpapi.LedgerEntrySummary{
+		EntryId:       row.EntryID,
+		ReferenceType: httpapi.LedgerEntrySummaryReferenceType(row.ReferenceType),
+		ReferenceId:   row.ReferenceID,
+		Currency:      row.Currency,
+		AmountMinor:   row.AmountMinor,
+	}
+}
+
 func (a api) respondLedgerEntry(w http.ResponseWriter, r *http.Request, entryID int64) {
 	row, err := a.q.GetLedgerEntrySummary(r.Context(), entryID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -65,13 +75,46 @@ func (a api) respondLedgerEntry(w http.ResponseWriter, r *http.Request, entryID 
 		reject(w, 503)
 		return
 	}
-	respond(w, 200, httpapi.LedgerEntrySummary{
-		EntryId:       row.EntryID,
-		ReferenceType: httpapi.LedgerEntrySummaryReferenceType(row.ReferenceType),
-		ReferenceId:   row.ReferenceID,
-		Currency:      row.Currency,
-		AmountMinor:   row.AmountMinor,
-	})
+	respond(w, 200, ledgerEntryFromRow(row))
+}
+
+func (a api) ListOperatorLedgerAccounts(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListOperatorLedgerAccounts(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.LedgerAccount, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, httpapi.LedgerAccount{
+			Id:           v.ID,
+			OwnerType:    httpapi.LedgerAccountOwnerType(v.OwnerType),
+			OwnerId:      v.OwnerID,
+			AccountKind:  httpapi.LedgerAccountAccountKind(v.AccountKind),
+			Currency:     v.Currency,
+			BalanceMinor: v.BalanceMinor,
+		})
+	}
+	respond(w, 200, out)
+}
+
+func (a api) ListOperatorLedgerEntries(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	rows, err := a.q.ListOperatorLedgerEntries(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	out := make([]httpapi.LedgerEntrySummary, 0, len(rows))
+	for _, v := range rows {
+		out = append(out, ledgerEntryFromRow(v))
+	}
+	respond(w, 200, out)
 }
 
 func (a api) CreditCustomerWallet(w http.ResponseWriter, r *http.Request) {

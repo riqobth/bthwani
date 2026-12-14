@@ -26,6 +26,7 @@ export type CaptainAccount=components['schemas']['CaptainAccount'];
 export type SetCaptainStateInput=components['schemas']['SetCaptainStateInput'];
 export type StoreCaptain=components['schemas']['StoreCaptain'];
 export type SetStoreCaptainInput=components['schemas']['SetStoreCaptainInput'];
+export type LedgerAccount=components['schemas']['LedgerAccount'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -141,6 +142,37 @@ function parseStoreCaptains(value:unknown):StoreCaptain[]{
  if(!Array.isArray(value))throw new ServiceError(503);
  const rows=value.map(parseStoreCaptain);
  if(new Set(rows.map(c=>c.personId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+const ledgerOwnerTypes=new Set(['platform','customer','merchant','captain']);
+const ledgerAccountKinds=new Set(['available','escrow','clearing','revenue']);
+function parseLedgerAccount(value:unknown):LedgerAccount{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
+  !storeId(value.id)||
+  typeof value.ownerType!=='string'||!ledgerOwnerTypes.has(value.ownerType)||
+  typeof value.ownerId!=='number'||!Number.isSafeInteger(value.ownerId)||value.ownerId<0||
+  typeof value.accountKind!=='string'||!ledgerAccountKinds.has(value.accountKind)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.balanceMinor!=='number'||!Number.isSafeInteger(value.balanceMinor))throw new ServiceError(503);
+ return {
+  id:value.id,
+  ownerType:value.ownerType as LedgerAccount['ownerType'],
+  ownerId:value.ownerId,
+  accountKind:value.accountKind as LedgerAccount['accountKind'],
+  currency:value.currency,
+  balanceMinor:value.balanceMinor
+ };
+}
+function parseLedgerAccounts(value:unknown):LedgerAccount[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseLedgerAccount);
+ if(new Set(rows.map(a=>a.id)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseLedgerEntrySummaries(value:unknown):LedgerEntrySummary[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseLedgerEntrySummary);
+ if(new Set(rows.map(e=>e.entryId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
 function parseOffer(value:unknown):Offer{
@@ -597,6 +629,16 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const saved=parseStoreCaptain(r.data);
    if(saved.personId!==personId||saved.active!==body.active)throw new ServiceError(503);
    return saved;
+  }),
+  operatorLedgerAccounts:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/ledger/accounts',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseLedgerAccounts(r.data);
+  }),
+  operatorLedgerEntries:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/ledger/entries',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseLedgerEntrySummaries(r.data);
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

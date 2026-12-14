@@ -485,3 +485,26 @@ test('store captain memberships validate contracts, inputs, and status propagati
   await assert.rejects(client('browser').setStoreCaptain(browser,7,8,{active:true}),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('operator ledger accounts and entries validate contracts and balances',async()=>{
+ const clearing={id:1,ownerType:'platform',ownerId:0,accountKind:'clearing',currency:'YER',balanceMinor:-500};
+ const customer={id:2,ownerType:'customer',ownerId:5,accountKind:'available',currency:'YER',balanceMinor:500};
+ const entry={entryId:10,referenceType:'topup',referenceId:5,currency:'YER',amountMinor:500};
+ try{
+  fixture([clearing,customer]);
+  assert.deepEqual(await client('browser').operatorLedgerAccounts(browser),[clearing,customer]);
+  for(const bad of [[clearing,clearing],[{...clearing,ownerType:'other'}],[{...clearing,accountKind:'other'}],[{...clearing,id:0}],[{...clearing,extra:1}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorLedgerAccounts(browser),rejected(503));
+  }
+  fixture({code:'forbidden'},403);
+  await assert.rejects(client('browser').operatorLedgerAccounts(browser),rejected(403));
+
+  fixture([entry]);
+  assert.deepEqual(await client('browser').operatorLedgerEntries(browser),[entry]);
+  for(const bad of [[entry,entry],[{...entry,referenceType:'other'}],[{...entry,amountMinor:0}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').operatorLedgerEntries(browser),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});

@@ -56,6 +56,8 @@ func TestFinanceBoundaryGuards(t *testing.T) {
 		path string
 	}{
 		{"credit", a.CreditCustomerWallet, "/operator/wallets/credit"},
+		{"ledger accounts", a.ListOperatorLedgerAccounts, "/operator/ledger/accounts"},
+		{"ledger entries", a.ListOperatorLedgerEntries, "/operator/ledger/entries"},
 		{"customer wallets", a.GetCustomerWallets, "/wallet"},
 		{"merchant wallets", a.GetMerchantWallets, "/merchant/wallets"},
 	} {
