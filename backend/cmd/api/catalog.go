@@ -85,6 +85,22 @@ func parseStrictInt64(v any, minVal, maxVal int64) (int64, bool) {
 	return parsed, true
 }
 
+func parseStrictInt32(v any, minVal, maxVal int32) (int32, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	raw := n.String()
+	if !isCanonicalDigits(raw) {
+		return 0, false
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || parsed < int64(minVal) || parsed > int64(maxVal) {
+		return 0, false
+	}
+	return int32(parsed), true
+}
+
 func validCurrency(s string) bool {
 	if len(s) != 3 {
 		return false
@@ -103,14 +119,14 @@ func validCatalogFields(fields map[string]any) (title, unit, currency string, pr
 	c, okC := fields["currency"].(string)
 	avail, okA := fields["available"].(bool)
 	price, okP := parseStrictInt64(fields["priceMinor"], 1, 9007199254740991)
-	stock, okS := parseStrictInt64(fields["stockQty"], 0, math.MaxInt32)
+	stock, okS := parseStrictInt32(fields["stockQty"], 0, math.MaxInt32)
 	if !okT || !okU || !okC || !okA || !okP || !okS {
 		return "", "", "", 0, 0, false, false
 	}
 	if t == "" || !validField(t, 120) || u == "" || !validField(u, 40) || !validCurrency(c) {
 		return "", "", "", 0, 0, false, false
 	}
-	return t, u, c, price, int32(stock), avail, true
+	return t, u, c, price, stock, avail, true
 }
 
 func decodeCreateCatalogItem(body io.Reader) (httpapi.CreateCatalogItemInput, bool) {
