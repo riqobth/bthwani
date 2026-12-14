@@ -1673,7 +1673,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Order cancelled and stock released */
+            /** @description Order cancelled, stock restored and any wallet hold released atomically */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -1834,7 +1834,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Order transitioned */
+            /** @description Order transitioned. Rejection restores stock and releases any wallet hold atomically. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

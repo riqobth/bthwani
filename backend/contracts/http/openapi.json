@@ -2164,7 +2164,7 @@
         },
         "responses": {
           "200": {
-            "description": "Order cancelled and stock released",
+            "description": "Order cancelled, stock restored and any wallet hold released atomically",
             "content": {
               "application/json": {
                 "schema": {
@@ -2488,7 +2488,7 @@
         },
         "responses": {
           "200": {
-            "description": "Order transitioned",
+            "description": "Order transitioned. Rejection restores stock and releases any wallet hold atomically.",
             "content": {
               "application/json": {
                 "schema": {
