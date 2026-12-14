@@ -21,3 +21,5 @@ __pycache__/
 /backend/probe-api
 
 /apps/merchant/dist-web/
+
+/backend/idstore-config-*/

@@ -157,7 +157,7 @@ try:
  check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
- with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
+ with tempfile.TemporaryDirectory(prefix='bthwani-identity-fixture-') as td:
   t=pathlib.Path(td);t.chmod(0o755)
   with socket.socket() as s: s.bind(('127.0.0.1',0)); kp=s.getsockname()[1]
   kurl=f'http://127.0.0.1:{kp}'
