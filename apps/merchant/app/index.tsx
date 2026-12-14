@@ -1,18 +1,41 @@
-import { useEffect,useMemo,useState } from 'react';
-import { AppState,Platform,ScrollView } from 'react-native';
-import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
+import { useEffect,useMemo,useState,useRef } from 'react';
+import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
+import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
 import { merchantClient,ServiceError,type Session,type Store,type StoreDraft } from '../src/merchant';
+import { DraftEditor } from '../src/DraftEditor';
+import type { DraftProfile } from '../src/merchant';
 import { searchStores } from '../src/store-search';
 import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
+type Intent={scope:string;draft:StoreDraft};
+type ScreenProps={
+ identifier:string;
+ setIdentifier:(value:string)=>void;
+ initial:Session|null;
+ remember:(session:Session|null)=>void;
+ unresolved:Intent|null;
+ retain:(intent:Intent|null)=>void;
+ retryLogout:boolean;
+ markLogout:(pending:boolean)=>void;
+};
 export default function Merchant(){
+ const [identifier,setIdentifier]=useState('');
+ useEffect(()=>{
+  if(Platform.OS==='web'){
+   document.documentElement.lang='ar';
+   document.documentElement.dir='rtl';
+  }
+ },[]);
  const [visible,setVisible]=useState(true);
  const [revision,setRevision]=useState(0);
+ const generation=useRef(0);
+ const [intent,setIntent]=useState<Intent|null>(null);
+ const [retryLogout,setRetryLogout]=useState(false);
  const [nativeSession,setNativeSession]=useState<Session|null>(null);
  useEffect(()=>{
-  const hide=()=>setVisible(false);
-  const resume=()=>{setRevision(n=>n+1);setVisible(true)};
+  const hide=()=>{generation.current++;setVisible(false)};
+  const resume=()=>{setRevision(++generation.current);setVisible(true)};
   if(Platform.OS==='web'){
    const changed=()=>document.hidden?hide():resume();
    document.addEventListener('visibilitychange',changed);
@@ -26,9 +49,17 @@ export default function Merchant(){
   return ()=>sub.remove();
  },[]);
  // Remount on return so pending reads cannot repopulate a different account.
- return visible?<MerchantScreen key={revision} initial={nativeSession} remember={setNativeSession}/>:null;
+ function current<T>(update:(v:T)=>void){
+  return (value:T)=>{if(revision===generation.current)update(value)};
+ }
+ return visible?<MerchantScreen key={revision} identifier={identifier}
+  setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
+  remember={current<Session|null>(setNativeSession)} unresolved={intent}
+  retain={current<Intent|null>(setIntent)} retryLogout={retryLogout}
+  markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
-function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Session|null)=>void}){
+function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,retain,retryLogout,markLogout}:ScreenProps){
+ const wide=useWindowDimensions().width>=840;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
   try{
@@ -36,24 +67,40 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
    return nativeApi&&nativeIdentity?merchantClient(nativeApi,nativeIdentity,'native'):null;
   }catch(e){if(e instanceof ServiceError&&e.status===400)return null;throw e;}
  },[isWeb]);
- const [identifier,setIdentifier]=useState('');
  const [password,setPassword]=useState('');
  const [session,setSession]=useState<Session|null>(initial);
  const [stores,setStores]=useState<Store[]>([]);
  const [selected,setSelected]=useState<Store|null>(null);
+ const [profile,setProfile]=useState<DraftProfile|null>(null);
+ const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
- const [pending,setPending]=useState<StoreDraft|null>(null);
+ const [pending,setLocalPending]=useState<StoreDraft|null>(null);
+ function setPending(draft:StoreDraft|null){
+  const scope=session&&client?.context(session);
+  retain(scope&&draft?{scope,draft}:null);
+  setLocalPending(draft);
+ }
+ function restoreIntent(s:Session){
+  if(!unresolved)return;
+  if(client?.context(s)!==unresolved.scope){retain(null);return}
+  setLocalPending(unresolved.draft);
+  setDraftName(unresolved.draft.name);
+ }
  const [query,setQuery]=useState('');
  const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
  const [busy,setBusy]=useState(isWeb);
  const [error,setError]=useState('');
- const [logoutPending,setLogoutPending]=useState(false);
+ const [logoutPending,setLocalLogout]=useState(retryLogout);
+ function setLogoutPending(value:boolean){
+  if(!isWeb)markLogout(value);
+  setLocalLogout(value);
+ }
  const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
  const [restoreAttempt,setRestoreAttempt]=useState(0);
  useEffect(()=>{
   if(!client){setBusy(false);return;}
   if(!isWeb){
-   if(initial)void refresh();
+   if(initial&&!retryLogout)void refresh();
    return;
   }
   let active=true;
@@ -62,15 +109,17 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
   void restoreBrowserSession(client.list).then(result=>{
    if(!active)return;
    if(result.state==='authenticated'){
-    setSession(result.session);setStores(result.stores);
+    restoreIntent(result.session);setIdentifier('');setSession(result.session);setStores(result.stores);
     if(result.denied)setError('الحساب غير مخوّل لإدارة المتاجر.');
    }
+   if(result.state==='signed-out')retain(null);
    setRestoreState(result.state==='unavailable'?'unavailable':'done');
    setBusy(false);
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearData(){setStores([]);setSelected(null)}
+ function clearSelection(){setSelected(null);setProfile(null);setNotice('')}
+ function clearData(){setStores([]);clearSelection()}
  function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
@@ -83,17 +132,40 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
  }
  async function signIn(){
   if(!client||busy)return;setBusy(true);setError('');clearData();setQuery('');
-  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setSession(s);setStores(await client.list(s))}
+  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setIdentifier('');setSession(s);setStores(await client.list(s))}
   catch(e){setError(explain(e))}
   finally{setPassword('');setBusy(false)}
  }
  async function refresh(){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearData();
-  try{setStores(await client.list(session))}catch(e){setError(explain(e))}finally{setBusy(false)}
+  try{setStores(await client.list(session));restoreIntent(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setSelected(null);
-  try{setSelected(await client.detail(session,id))}catch(e){setError(explain(e))}finally{setBusy(false)}
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
+  try{
+   const store=await client.detail(session,id);
+   try{setProfile(await client.profile(session,id))}
+   catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
+   setSelected(store);
+  }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function saveProfile(input:DraftProfile){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.saveProfile(session,selected.id,{...input,name:input.name.trim(),
+    activity:input.activity.trim(),city:input.city.trim(),address:input.address.trim()});
+   setProfile(saved);
+   setSelected({...selected,name:saved.name});
+   setStores(rows=>rows.map(row=>row.id===selected.id?{...row,name:saved.name}:row));
+   setQuery('');
+   setNotice(saved.stage==='submitted'?'تم إرسال المسودة للمراجعة.':'تم حفظ المسودة.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409){
+    clearData();setError('تغيّرت المسودة. حدّث قائمة المتاجر وافتح النسخة الحالية.');
+   }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المسودة.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
  }
  async function createDraft(){
   if(!client||!session||busy||logoutPending)return;
@@ -104,7 +176,9 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
    const saved=await client.createDraft(session,draft);
    setPending(null);setDraftName('');
    const current=await client.list(session);
-   setStores(current);setSelected(current.find(store=>store.id===saved.id)??null);
+   setStores(current);
+   const store=current.find(row=>row.id===saved.id);
+   if(store){setProfile(await client.profile(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -113,15 +187,21 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
   }finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);remember(null);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
- return <ScrollView contentContainerStyle={{flexGrow:1}}>
- <YStack flex={1} p="4" gap="4" w="100%" maxW={560} self="center" bg="background">
+ return <YStack flex={1} bg="background" direction="rtl">
+ <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
+ <YStack w="100%" maxW={session?1000:920} self="center" p={wide?'6':'4'} gap="5"
+  flexDirection={wide&&!session?'row':'column'} items={wide&&!session?'center':'stretch'}>
+ <YStack gap="2" {...(wide&&!session?{flex:1}:{})}>
   <H2 text="right">بثواني للأعمال</H2>
-  <Paragraph text="right">إدارة المتاجر المصرح بها</Paragraph>
+  <Paragraph text="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Paragraph>
+ </YStack>
+ <YStack gap="4" p={wide?'5':'4'} borderWidth={1} borderColor="border-color" rounded="5"
+  {...(wide&&!session?{flex:1}:{})}>
   {!client?<Paragraph text="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Paragraph>:
    restoreState==='checking'?<Paragraph text="right">جارٍ التحقق من الجلسة.</Paragraph>:
    restoreState==='unavailable'?<YStack gap="3">
@@ -129,30 +209,50 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
     <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
    </YStack>:
    !session?<YStack gap="3">
-    <Paragraph text="right">تسجيل الدخول</Paragraph>
-    <Input aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
-    <Input aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
-    <Button disabled={busy||!identifier.trim()||!password} onPress={signIn}>دخول</Button>
-   </YStack>:<YStack gap="3">
-    {!logoutPending?<><Button disabled={busy} onPress={refresh}>تحديث المتاجر</Button>
+    <H3 text="right">تسجيل الدخول</H3>
+    <Paragraph text="right">البريد الإلكتروني</Paragraph>
+    <Input text="right" direction="ltr" autoComplete="email" aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
+    <Paragraph text="right">كلمة المرور</Paragraph>
+    <Input text="right" direction="ltr" autoComplete="current-password" aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
+    <Button theme="accent" disabled={busy||!identifier.trim()||!password} onPress={signIn}>دخول</Button>
+   </YStack>:<YStack gap="4">
+    <YStack flexDirection="row" gap="2">
+     {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
+     <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
+    </YStack>
+    {!logoutPending?<YStack gap="5" flexDirection={wide?'row':'column'}>
+    <YStack gap="3" {...(wide?{flex:1}:{})}>
+    {selected?<YStack gap="2">
+     <Paragraph text="right">معرف المتجر: {selected.id}</Paragraph>
+     {profile?<DraftEditor profile={profile} busy={busy} change={next=>{setProfile(next);setNotice('')}} save={saveProfile}/>:
+      <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
+     {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
+     <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
+    </YStack>:<>
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
      <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
-     <Input aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+     <Input text="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
      <Button disabled={busy||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
     </YStack>:<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>}
+    </>}
+    </YStack>
+    <YStack gap="3" {...(wide?{flex:1}:{})}>
+    <H3 text="right">متاجري</H3>
     {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
     {stores.length>0?<YStack gap="2">
-     <Input aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);setSelected(null)}} disabled={busy}/>
+     <Input text="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);clearSelection()}} disabled={busy}/>
      {query?<Button disabled={busy} onPress={()=>{setQuery('');setSelected(null)}}>مسح البحث</Button>:null}
      <Paragraph text="right">عرض {visibleStores.length} من {stores.length} متجر</Paragraph>
      {visibleStores.length===0?<Paragraph text="right">لا توجد نتائج مطابقة للبحث.</Paragraph>:null}
     </YStack>:null}
     {visibleStores.map(store=><Button key={store.id} disabled={busy} onPress={()=>detail(store.id)}>{store.name}</Button>)}
-    {selected?<YStack p="3" borderWidth={1} borderColor="border-color" gap="2"><H2 text="right">{selected.name}</H2><Paragraph text="right">معرف المتجر: {selected.id}</Paragraph></YStack>:null}</>:null}
-    <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
+    </YStack>
+    </YStack>:null}
    </YStack>}
    {busy?<Spinner aria-label="جارٍ التحميل"/>:null}
    {error?<Paragraph accessibilityRole="alert" text="right">{error}</Paragraph>:null}
  </YStack>
+ </YStack>
  </ScrollView>
+ </YStack>
 }

@@ -13,3 +13,12 @@ WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL;
 
 -- name: CreateStoreDraft :one
 SELECT merchants.create_draft(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(display_name)::text)::bigint AS store_id;
+
+-- name: OwnerDraft :one
+SELECT name, city, address, activity, stage, revision
+FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2;
+
+-- name: SaveDraft :one
+SELECT merchants.save_draft(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(display_name)::text, sqlc.arg(city)::text,
+ sqlc.arg(address)::text, sqlc.arg(activity)::text, sqlc.arg(stage)::text)::bigint AS revision;

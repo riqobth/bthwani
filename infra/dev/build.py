@@ -7,13 +7,17 @@ import subprocess
 import tempfile
 
 
-def check_schema():
-    manifest = Path("../infra/dev/migrations.sha256")
-    expected = [line.split()[1] for line in manifest.read_text().splitlines()]
-    if sorted(map(str, Path("database/migrations").glob("*.sql"))) != expected:
+def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
+    import hashlib
+    source = manifest.read_bytes()
+    entries = [line.split() for line in source.decode().splitlines()]
+    expected = [name for _, name in entries]
+    if sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql")) != expected:
         raise SystemExit("Migration set changed. Review and qualify it before live activation.")
-    subprocess.run(["sha256sum", "--check", "--quiet", manifest], check=True)
-    return manifest.read_bytes()
+    for digest, name in entries:
+        if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit(f"Unqualified migration change in {name}")
+    return source
 
 
 def generate():

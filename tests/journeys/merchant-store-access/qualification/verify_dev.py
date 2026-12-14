@@ -1,4 +1,4 @@
-import sys
+import sys, select
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
@@ -19,6 +19,18 @@ def run(*args, input=None, timeout=60):
   raise RuntimeError(f'{stage}: {args[0]} exit {r.returncode}')
  return r.stdout.strip()
 def docker(*args): return run('docker',*args)
+def launch(name,*args):
+ # Create first so a failed start still leaves an owned cleanup target.
+ container=docker('create','--name',name,*args)
+ owned.append(container)
+ docker('start',container)
+def stop_api(process):
+ if process.poll() is None:
+  process.terminate()
+  try:process.wait(timeout=7)
+  except sp.TimeoutExpired:
+   process.kill();process.wait(timeout=5)
+   raise RuntimeError('API failed to drain')
 def sql(q, database='stores'): return docker('exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-At','-c',q)
 def wait(fn):
  for i in range(180):
@@ -49,9 +61,33 @@ def register(i):
  s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}})
  assert s in (200,201) and v['session_token']
  return v['identity']['id'],v['session_token'],e,password
+def verify_remaining():
+  global stage
+  stage='browser logout'
+  st,flow=browser_call(b1,'/self-service/logout/browser')
+  check('browser logout flow available',st==200 and isinstance(flow,dict))
+  u=urllib.parse.urlparse(flow['logout_url'])
+  check('logout target same origin',u.scheme+'://'+u.netloc==url and u.path=='/self-service/logout')
+  st,_=browser_call(b1,u.path+'?'+u.query)
+  check('browser logout accepted',st in (200,204,302,303))
+  check('browser logged-out cookie denied',browser_call(b1,'/stores')[0]==401)
+  stage='logout'; s,_=call(kurl,'/self-service/logout/api','DELETE',{'session_token':a[1]})
+  check('logout accepted',s==204)
+  check('logged-out token denied by backend',get('/stores',a[1])[0]==401)
+  stage='relogin'; s,f=call(kurl,'/self-service/login/api');assert s==200
+  s,v=call(kurl,'/self-service/login?flow='+f['id'],'POST',{'method':'password','identifier':a[2],'password':a[3]});assert s==200
+  check('same provider identity on relogin',v['session']['identity']['id']==a[0])
+  check('relogin does not restore revoked grant',get('/stores',v['session_token'])==(200,[]))
+  stage='mapping removal';sql('DELETE FROM scope_probe.identity_links WHERE person_id=2')
+  check('removed mapping denied',get('/stores',b[1])[0]==403)
+  stage='provider outage'; docker('stop',kr)
+  check('browser provider outage fails closed',browser_call(b2,'/stores')[0]==503)
+  check('provider unavailable fails closed',get('/stores',v['session_token'])[0]==503)
+  print('RESULT',checks,'checks passed',flush=True)
+
 try:
  stage='network'; docker('network','create',net); network=True
- stage='postgres'; docker('run','-d','--name',db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg);owned.append(db)
+ stage='postgres'; launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg)
  wait(lambda: docker('exec',db,'pg_isready','-h','127.0.0.1','-U','postgres','-d','kratos'))
  dp=port(db,5432)
  sql('CREATE DATABASE stores','postgres')
@@ -90,7 +126,8 @@ try:
  check('admission migration applies once',result.returncode==0 and version()=='4' and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
  check('no implicit ownership',sql("SELECT count(*) FROM merchants.store_owners")=='0')
  check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate('4').stdout)
- check('draft migration applies',migrate().returncode==0 and version()=='5')
+ check('draft migration applies',migrate('5').returncode==0 and version()=='5')
+ check('owner profiles migration applies',migrate().returncode==0 and version()=='6')
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
@@ -107,7 +144,7 @@ try:
   (t/'kratos.json').write_text(json.dumps(cfg)); (t/'identity.schema.json').write_bytes((ROOT/'infra/dev/identity/identity.schema.json').read_bytes())
   (t/'kratos.json').chmod(0o644); (t/'identity.schema.json').chmod(0o644)
   stage='kratos migrate'; docker('run','--rm','--network',net,'-v',td+':/probe:ro',ki,'migrate','sql','-e','--yes','--config','/probe/kratos.json')
-  stage='kratos serve'; docker('run','-d','--name',kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev','--config','/probe/kratos.json');owned.append(kr)
+  stage='kratos serve'; launch(kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev','--config','/probe/kratos.json')
   wait(lambda: call(kurl,'/health/ready')[0]==200)
   check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
   stage='register'; a=register(1);b=register(2);c=register(3)
@@ -116,6 +153,7 @@ try:
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  if not select.select([proc.stdout],[],[],15)[0]:raise RuntimeError('API startup timeout')
   url=proc.stdout.readline().strip()
   assert url.startswith('http://127.0.0.1:')
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
@@ -239,6 +277,7 @@ try:
   import concurrent.futures
   draft={'name':'متجر تجريبي','requestId':'7e12f82c-ec9a-4b72-a013-02bdfeecb711'}
   def create(t,body=draft):return call(url,'/stores','POST',body,token(t))
+  check('wrong identity context cannot create',call(url,'/stores','POST',draft,{**token(a[1]),'X-Merchant-Context':'0'*64})[0]==403)
   check('unmapped cannot create',create(c[1])[0]==403)
   check('invalid draft rejected',create(a[1],{**draft,'owner':2})[0]==400)
   check('foreign browser origin cannot create',browser_call(b1,'/stores','POST',draft,{'Origin':'https://example.invalid'})[0]==403)
@@ -252,8 +291,38 @@ try:
   check('other Merchant cannot replay',create(b[1])[0]==409)
   check('new Store isolated',get('/stores/'+str(created['id']),b[1])[0]==404)
   check('new Store readable by owner',get('/stores/'+str(created['id']),a[1])==(200,created))
+  profile_path='/stores/'+str(created['id'])+'/draft'
+  def save(body,t=a[1]):return call(url,profile_path,'PUT',body,token(t))
+  status,profile=get(profile_path,a[1])
+  check('draft begins incomplete and unpublished',status==200 and profile==dict(name=draft['name'],city='',address='',activity='',revision='1',stage='draft'))
+  check('incomplete submission denied',save({**profile,'stage':'submitted'})[0]==400)
+  check('owner cannot self-publish',save({**profile,'stage':'published'})[0]==400)
+  check('private draft hidden across Merchants',get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
+  check('browser origin required on edits',browser_call(b1,profile_path,'PUT',profile)[0]==403)
+  sql(f"INSERT INTO scope_probe.grants(person_id,store_id) VALUES (2,{created['id']})")
+  check('read grant cannot edit or inspect profile',get('/stores/'+str(created['id']),b[1])[0]==200 and get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
+  sql(f"UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
+  profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='مخبز',name=n) for n in ['متجر أول','متجر ثان']]
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   saved=list(pool.map(save,profiles))
+  check('only one concurrent edit wins',sorted(r[0] for r in saved)==[200,409])
+  winner=next(i for i,v in enumerate(saved) if v[0]==200)
+  current=dict(profiles[winner],revision='2')
+  check('retry after lost edit response is idempotent',save(profiles[winner])==(200,current) and get(profile_path,a[1])==(200,current))
+  check('Store detail reflects edit',get('/stores/'+str(created['id']),a[1])[1]['name']==current['name'])
+  submitted=dict(current,stage='submitted',revision='3')
+  check('owner submits complete profile',save(dict(current,stage='submitted'))==(200,submitted))
+  check('submitted profile locked',save(dict(submitted,name='تغيير'))[0]==409 and save(dict(submitted,stage='draft',city='صنعاء'))[0]==409)
+  check('withdraw preserves profile',save(dict(submitted,stage='draft'))==(200,dict(current,revision='4')))
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   stage='disposable browser journey'
+   guest=register(4)
+   sql(f"INSERT INTO scope_probe.people VALUES(4); INSERT INTO scope_probe.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=120,check=True)
+   check('browser journey isolated from persistent preview',True)
   for state in ('pending','suspended'):
    sql(f"UPDATE merchants.merchants SET state='{state}' WHERE id=101")
+   check(state+' blocks draft changes',save(dict(current,revision='4'))[0]==404)
    check(state+' blocks creation',create(a[1],{**draft,'requestId':'b3c106f2-09ca-4892-8949-324304dad787'})[0]==403)
    check(state+' owner excludes Store from list',get('/stores',a[1])==(200,[]))
    check(state+' owner blocks browser detail',browser_call(b1,'/stores/10')[0]==404)
@@ -261,6 +330,7 @@ try:
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
   stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
+  check('revoked owner cannot edit draft',save(dict(current,revision='4'))[0]==404)
   check('replay cannot restore revoked access',create(a[1])[0]==409)
   check('revocation immediate list',get('/stores',a[1])==(200,[]))
   check('revocation immediate detail',get('/stores/10',a[1])[0]==404)
@@ -268,7 +338,7 @@ try:
   check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
   check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
   if sys.argv[1:]==['--runtime-only']:
-   print('RESULT',checks,'runtime checks passed before development reload tests',flush=True)
+   verify_remaining()
    raise SystemExit(0)
   stage='integrated local development'
   go=pathlib.Path(os.environ['BTHWANI_GO'])
@@ -329,7 +399,7 @@ enabled = false
 """)
    benv={**env,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
    genv={**env,'DEV_QUALIFICATION':'1','DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
-   proc.terminate();proc.wait(timeout=5);proc=None
+   stop_api(proc);proc=None
    children=[]
    def spawn(args,cwd,child_env,name):
     with (root/(name+'.log')).open('w') as log:child=sp.Popen([str(x) for x in args],cwd=cwd,env=child_env,stdout=log,stderr=sp.STDOUT)
@@ -453,44 +523,30 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
       c.send_signal(signal.SIGINT if n=='air' else signal.SIGTERM)
       try:c.wait(timeout=15)
       except sp.TimeoutExpired:c.kill();c.wait(timeout=5)
-   check('integrated processes stopped',all(c.poll() is not None for _,c in children))
+   def api_stopped():
+    with socket.socket() as probe:
+     probe.settimeout(1)
+     return probe.connect_ex(('127.0.0.1',ap))!=0
+   wait(api_stopped)
+   check('integrated processes stopped',all(c.poll() is not None for _,c in children) and api_stopped())
    proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
    wait(lambda:get('/stores')[0]==401)
    check('original backend resumed with same data',get('/stores',b[1])==(200,expected))
-  stage='browser logout'
-  st,flow=browser_call(b1,'/self-service/logout/browser')
-  check('browser logout flow available',st==200 and isinstance(flow,dict))
-  u=urllib.parse.urlparse(flow['logout_url'])
-  check('logout target same origin',u.scheme+'://'+u.netloc==url and u.path=='/self-service/logout')
-  st,_=browser_call(b1,u.path+'?'+u.query)
-  check('browser logout accepted',st in (200,204,302,303))
-  check('browser logged-out cookie denied',browser_call(b1,'/stores')[0]==401)
-  stage='logout'; s,_=call(kurl,'/self-service/logout/api','DELETE',{'session_token':a[1]})
-  check('logout accepted',s==204)
-  check('logged-out token denied by backend',get('/stores',a[1])[0]==401)
-  stage='relogin'; s,f=call(kurl,'/self-service/login/api');assert s==200
-  s,v=call(kurl,'/self-service/login?flow='+f['id'],'POST',{'method':'password','identifier':a[2],'password':a[3]});assert s==200
-  check('same provider identity on relogin',v['session']['identity']['id']==a[0])
-  check('relogin does not restore revoked grant',get('/stores',v['session_token'])==(200,[]))
-  stage='mapping removal';sql('DELETE FROM scope_probe.identity_links WHERE person_id=2')
-  check('removed mapping denied',get('/stores',b[1])[0]==403)
-  stage='provider outage'; docker('stop',kr)
-  check('browser provider outage fails closed',browser_call(b2,'/stores')[0]==503)
-  check('provider unavailable fails closed',get('/stores',v['session_token'])[0]==503)
-  print('RESULT',checks,'checks passed',flush=True)
+  verify_remaining()
 finally:
- if proc:
-  proc.terminate();proc.wait(timeout=5)
- volumes=set()
- for name in reversed(owned):
-  mounts=json.loads(docker('inspect','--format','{{json .Mounts}}',name))
-  volumes.update(m['Name'] for m in mounts if m['Type']=='volume')
-  docker('rm','-f','-v',name)
- for volume in volumes:
-  result=sp.run(['docker','volume','inspect',volume],capture_output=True,text=True,timeout=10)
-  assert result.returncode!=0 and 'no such volume' in result.stderr.lower()
- print('Owned anonymous volumes removed',len(volumes),flush=True)
- if network: docker('network','rm',net)
- assert not docker('ps','-a','--filter','name='+tag,'--format','{{.Names}}')
- assert not docker('network','ls','--filter','name='+tag,'--format','{{.Name}}')
- print('CLEANUP verified',flush=True)
+ try:
+  if proc:stop_api(proc)
+ finally:
+   volumes=set()
+   for name in reversed(owned):
+    mounts=json.loads(docker('inspect','--format','{{json .Mounts}}',name))
+    volumes.update(m['Name'] for m in mounts if m['Type']=='volume')
+    docker('rm','-f','-v',name)
+   for volume in volumes:
+    result=sp.run(['docker','volume','inspect',volume],capture_output=True,text=True,timeout=10)
+    assert result.returncode!=0 and 'no such volume' in result.stderr.lower()
+   print('Owned anonymous volumes removed',len(volumes),flush=True)
+   if network: docker('network','rm',net)
+   assert not docker('ps','-a','--filter','name='+tag,'--format','{{.Names}}')
+   assert not docker('network','ls','--filter','name='+tag,'--format','{{.Name}}')
+   print('CLEANUP verified',flush=True)

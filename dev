@@ -17,6 +17,10 @@ for key, executable in {
  os.environ.setdefault("BTHWANI_"+key,str(tools/executable))
 os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or "")
 os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
+for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN"):
+ name="BTHWANI_"+key
+ if os.environ.get(name):
+  os.environ[name]=os.path.abspath(os.path.expanduser(os.environ[name]))
 if sys.argv[1:]:
  if sys.argv[1]!="live":raise SystemExit("usage: ./dev [live ...]")
  os.chdir(root)

@@ -15,6 +15,14 @@ import (
 	"github.com/pressly/goose/v3/lock"
 )
 
+type boundedLocker struct{ lock.SessionLocker }
+
+func (l boundedLocker) SessionUnlock(ctx context.Context, conn *sql.Conn) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return l.SessionLocker.SessionUnlock(ctx, conn)
+}
+
 func run() error {
 	if len(os.Args) != 3 && len(os.Args) != 4 {
 		return fmt.Errorf("usage: locked-migrate <migration-directory> up [target]")
@@ -42,7 +50,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS(os.Args[1]), goose.WithSessionLocker(locker), goose.WithDisableGlobalRegistry(true))
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS(os.Args[1]), goose.WithSessionLocker(boundedLocker{locker}), goose.WithDisableGlobalRegistry(true))
 	if err != nil {
 		return fmt.Errorf("create migration provider failed: %w", err)
 	}

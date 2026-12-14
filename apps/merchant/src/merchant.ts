@@ -2,6 +2,7 @@ import createClient from 'openapi-fetch';
 import type { paths, components } from './api.generated';
 export type Store=components['schemas']['Store'];
 export type StoreDraft=components['schemas']['StoreDraftInput'];
+export type DraftProfile=components['schemas']['DraftProfile'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -16,6 +17,22 @@ function parseStores(v:unknown):Store[]{
  const stores=v.map(parseStore);
  if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
  return stores;
+}
+export function validDraftText(value:string){
+ return !/[\x00-\x1f\x7f-\x9f\uFFFD]/.test(value);
+}
+function parseProfile(value:unknown):DraftProfile{
+ if(!record(value)||Object.keys(value).length!==6||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+  (value.stage!=='draft'&&value.stage!=='submitted'))throw new ServiceError(503);
+ function field(v:unknown,max:number,required:boolean){
+  if(typeof v!=='string'||(required&&!v)||v.trim()!==v||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(503);
+  return v;
+ }
+ const complete=value.stage==='submitted';
+ return {name:field(value.name,100,true),city:field(value.city,80,complete),
+  address:field(value.address,240,complete),activity:field(value.activity,80,complete),
+  stage:value.stage,revision:value.revision};
 }
 function validToken(v:unknown):v is string{
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
@@ -37,6 +54,11 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
   if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
  }
  const headers=(s:Session)=>{requireSession(s);return s.mode==='native'?{'X-Session-Token':s.token}:{}};
+ const contexts=new WeakMap<Session,string>();
+ function writeHeaders(s:Session){
+  const scope=contexts.get(s);
+  return {...headers(s),...(scope?{'X-Merchant-Context':scope}:{})};
+ }
  // One deadline includes all flow steps and response body consumption.
  async function bounded<T>(run:(signal:AbortSignal)=>Promise<T>):Promise<T>{
   const controller=new AbortController();
@@ -48,7 +70,11 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
  async function list(s:Session,signal:AbortSignal):Promise<Store[]>{
   const r=await api.GET('/stores',{signal,headers:headers(s)});
   if(!r.response.ok)throw new ServiceError(r.response.status);
-  return parseStores(r.data);
+  const rows=parseStores(r.data);
+  const scope=r.response.headers.get('X-Merchant-Context');
+  if(contexts.has(s)&&contexts.get(s)!==scope)throw new ServiceError(401);
+  if(scope&&/^[a-f0-9]{64}$/.test(scope))contexts.set(s,scope);
+  return rows;
  }
  async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
    const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{signal,credentials,redirect:'error',headers:{Accept:'application/json'}});
@@ -101,8 +127,26 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    throw new ServiceError(503);
   }
  return {
+  context:(s:Session)=>contexts.get(s),
+  profile:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/draft',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseProfile(r.data);
+  }),
+  saveProfile:(s:Session,id:number,body:DraftProfile)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   if(![body.name,body.city,body.address,body.activity].every(validDraftText))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/draft',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseProfile(r.data);
+   if(saved.revision===body.revision||saved.stage!==body.stage||saved.name!==body.name||
+    saved.city!==body.city||saved.address!==body.address||saved.activity!==body.activity)throw new ServiceError(503);
+   return saved;
+  }),
   createDraft:(s:Session,body:StoreDraft)=>bounded(async signal=>{
-   const r=await api.POST('/stores',{signal,headers:headers(s),body});
+   if(!validDraftText(body.name))throw new ServiceError(400);
+   const r=await api.POST('/stores',{signal,headers:writeHeaders(s),body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parseStore(r.data);
    if(store.name!==body.name)throw new ServiceError(503);

@@ -10,6 +10,7 @@ import shutil
 import socket
 import subprocess as sp
 import time
+import tempfile
 import urllib.error
 import urllib.request
 from uuid import UUID
@@ -151,9 +152,8 @@ def up():
                   GOMODCACHE=str(cache / "gomod"), GOCACHE=str(cache / "gobuild"),
                   GOPROXY="off", GOTOOLCHAIN="local", LIVE_STATE=str(state))
     env.update(common)
-    os.chdir("backend")
-    schema = check_schema()
-    os.chdir(root)
+    manifest = root / "infra/dev/migrations.sha256"
+    schema = check_schema(root / "backend", manifest)
     applied = state / "applied"
     if applied.exists() and not schema.startswith(applied.read_bytes()):
         raise SystemExit("Applied migration history changed. Restore the original files.")
@@ -177,9 +177,18 @@ def up():
     run("go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go")
     run(*compose, "up", "-d", "--wait", "--pull", "never", "db")
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
-    run(state / "migrate", "backend/database/migrations", "up",
-        env={**env, "BTHWANI_MIGRATION_DSN": dsn.format("postgres", keys["admin"])})
-    (state / "applied").write_bytes(schema)
+    with tempfile.TemporaryDirectory(dir=state) as tmp:
+        snapshot = Path(tmp) / "database/migrations"
+        shutil.copytree(root / "backend/database/migrations", snapshot)
+        if check_schema(Path(tmp), manifest) != schema:
+            raise SystemExit("Migration inputs changed during startup")
+        run(state / "migrate", snapshot, "up",
+            env={**env, "BTHWANI_MIGRATION_DSN": dsn.format("postgres", keys["admin"])})
+        recorded = Path(tmp) / "applied"
+        recorded.write_bytes(schema)
+        recorded.replace(applied)
+    if check_schema(root / "backend", manifest) != schema:
+        raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
             "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)

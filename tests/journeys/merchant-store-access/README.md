@@ -9,14 +9,20 @@ and explicit read grants are separate. A suspended owner disables access.
 POST /stores accepts a name and requestId. Repeating the same UUID and name
 returns the original Store while access remains valid. A conflicting intent
 returns 409. Creation confers no publication or ordering eligibility.
-The app holds the pending request in screen memory. After remount or device
-restart, check the Store list before starting another intent.
+The app keeps an unresolved creation in memory across focus changes, scoped
+to the verified identity. After a page reload or device restart, check the
+Store list before starting another intent.
+
+Only the admitted owner with a current grant can read and update a private
+draft via /stores/{id}/draft. PUT requires the last observed revision.
+A complete profile can be submitted for review. Withdraw it before editing.
+Submission records a pending state only. No approval or publication occurs.
 
 The Store models at samriqobth/storefront@574e06c and fleetbase/storefront@1b6c0b0
 (server/src/Models/Store.php) distinguish creation, company and network
 membership. Those PHP models do not establish the admission and grant rules
 required here. This slice implements those rules independently in Go and SQL.
-Enrollment, delegation management, editing and publication remain separate.
+Enrollment, delegation management, Operator review and publication remain separate.
 
 ## Persistent development
 
@@ -41,11 +47,11 @@ is rejected. Run up after lock or manifest changes. Stop and restart after
 changing gateway, identity or launcher configuration. The preview reserves
 loopback ports 60279 through 60283 and uses synthetic data exclusively.
 
-Run `node tests/journeys/merchant-store-access/qualification/browser.cjs` from
-the checkout root with a qualified external Playwright 1.66.0 module on NODE_PATH
-and its Chromium headless shell available. This opt-in check adds one synthetic
-draft to the persistent database, loses the response after commit, retries the
-same intent, reloads and checks logout in a second tab on return to focus.
+Set `BTHWANI_BROWSER=1` for `./dev` with a qualified external Playwright 1.66.0
+module on NODE_PATH and its Chromium headless shell available. This opt-in
+check uses a separate synthetic Merchant in the disposable database. It
+verifies readback before simulating response loss, retry across focus changes,
+profile editing, submission, withdrawal and cross-tab logout.
 
 ## Isolated qualification
 

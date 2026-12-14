@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,6 +91,16 @@ func (a api) subject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	if err != nil || id == uuid.Nil || !s.Active || s.Identity.State != "active" || !s.ExpiresAt.After(time.Now()) {
 		reject(w, 401)
 		return uuid.Nil, false
+	}
+	// Scope the client’s in-memory retry to this validated identity. This
+	// value is never used to establish identity or grant permissions.
+	scope := fmt.Sprintf("%x", sha256.Sum256([]byte("merchant-draft:"+id.String())))
+	if expected := r.Header.Values("X-Merchant-Context"); len(expected) > 0 && (len(expected) != 1 || expected[0] != scope) {
+		reject(w, 403)
+		return uuid.Nil, false
+	}
+	if r.Method == http.MethodGet && r.URL.Path == "/stores" {
+		w.Header().Set("X-Merchant-Context", scope)
 	}
 	return id, true
 }
@@ -238,7 +249,7 @@ func main() {
 			reject(w, 403)
 			return
 		}
-		if r.Method == http.MethodPost && r.URL.Path == "/stores" && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
+		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && r.URL.Path == "/stores")) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
 			if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin {
 				reject(w, 403)
 				return

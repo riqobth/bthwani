@@ -194,3 +194,21 @@ test('draft retry preserves intent and rejects an unrelated response',async()=>{
   await assert.rejects(client('native').createDraft(native,body),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+test('profile validation and revision conflicts protect drafts',async()=>{
+ const profile={name:'متجر',city:'عدن',activity:'مخبز',address:'شارع',revision:'1',stage:'draft'};
+ try{
+  for(const invalid of [{revision:'01'},{stage:'published'},{stage:'submitted',address:''},{name:'�'},{owner:3}]){
+   fixture({...profile,...invalid});
+   await assert.rejects(client('native').profile(native,7),rejected(503));
+  }
+  fixture(profile);
+  await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(503));
+  fixture({},409);
+  await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(409));
+  const requests=fixture({...profile,revision:'2'});
+  assert.equal((await client('browser').saveProfile(browser,7,profile)).revision,'2');
+  assert.equal(requests[0].method,'PUT');
+  await assert.rejects(client('browser').createDraft(browser,{name:'�',requestId:'bad'}),rejected(400));
+  assert.equal(requests.length,1);
+ }finally{global.fetch=originalFetch}
+});

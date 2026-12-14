@@ -20,6 +20,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for DraftProfileStage.
+const (
+	Draft     DraftProfileStage = "draft"
+	Submitted DraftProfileStage = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the DraftProfileStage enum.
+func (e DraftProfileStage) Valid() bool {
+	switch e {
+	case Draft:
+		return true
+	case Submitted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorCode.
 const (
 	Conflict     ErrorCode = "conflict"
@@ -50,6 +68,26 @@ func (e ErrorCode) Valid() bool {
 	}
 }
 
+// DraftProfile Owner-only profile. Submission requires all fields. Withdraw before editing a submitted profile. Revision is a positive decimal int64.
+type DraftProfile struct {
+	// Activity Trimmed text without control characters or Unicode replacement character U+FFFD.
+	Activity string `json:"activity"`
+
+	// Address Trimmed text without control characters or Unicode replacement character U+FFFD.
+	Address string `json:"address"`
+
+	// City Trimmed text without control characters or Unicode replacement character U+FFFD.
+	City string `json:"city"`
+
+	// Name Trimmed text without control characters or Unicode replacement character U+FFFD.
+	Name     string            `json:"name"`
+	Revision string            `json:"revision"`
+	Stage    DraftProfileStage `json:"stage"`
+}
+
+// DraftProfileStage defines model for DraftProfile.Stage.
+type DraftProfileStage string
+
 // Error defines model for Error.
 type Error struct {
 	Code ErrorCode `json:"code"`
@@ -66,15 +104,30 @@ type Store struct {
 
 // StoreDraftInput defines model for StoreDraftInput.
 type StoreDraftInput struct {
-	// Name Trimmed Store name without control characters.
+	// Name Trimmed text without control characters or Unicode replacement character U+FFFD.
 	Name string `json:"name"`
 
 	// RequestId One UUID per intent. Reuse with the same name on uncertain outcome.
 	RequestId openapi_types.UUID `json:"requestId"`
 }
 
+// CreateStoreDraftParams defines parameters for CreateStoreDraft.
+type CreateStoreDraftParams struct {
+	// XMerchantContext Opaque identity context for matching in-memory requests after focus changes. Never authorizes access.
+	XMerchantContext *string `json:"X-Merchant-Context,omitempty"`
+}
+
+// SaveDraftProfileParams defines parameters for SaveDraftProfile.
+type SaveDraftProfileParams struct {
+	// XMerchantContext Opaque identity context for matching in-memory requests after focus changes. Never authorizes access.
+	XMerchantContext *string `json:"X-Merchant-Context,omitempty"`
+}
+
 // CreateStoreDraftJSONRequestBody defines body for CreateStoreDraft for application/json ContentType.
 type CreateStoreDraftJSONRequestBody = StoreDraftInput
+
+// SaveDraftProfileJSONRequestBody defines body for SaveDraftProfile for application/json ContentType.
+type SaveDraftProfileJSONRequestBody = DraftProfile
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -83,10 +136,16 @@ type ServerInterface interface {
 	ListStores(w http.ResponseWriter, r *http.Request)
 
 	// (POST /stores)
-	CreateStoreDraft(w http.ResponseWriter, r *http.Request)
+	CreateStoreDraft(w http.ResponseWriter, r *http.Request, params CreateStoreDraftParams)
 
 	// (GET /stores/{id})
 	GetStore(w http.ResponseWriter, r *http.Request, id int64)
+
+	// (GET /stores/{id}/draft)
+	GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64)
+
+	// (PUT /stores/{id}/draft)
+	SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, params SaveDraftProfileParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -115,8 +174,35 @@ func (siw *ServerInterfaceWrapper) ListStores(w http.ResponseWriter, r *http.Req
 // CreateStoreDraft operation middleware
 func (siw *ServerInterfaceWrapper) CreateStoreDraft(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateStoreDraftParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Merchant-Context" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Merchant-Context")]; found {
+		var XMerchantContext string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Merchant-Context", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Merchant-Context", valueList[0], &XMerchantContext, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Merchant-Context", Err: err})
+			return
+		}
+
+		params.XMerchantContext = &XMerchantContext
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateStoreDraft(w, r)
+		siw.Handler.CreateStoreDraft(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -143,6 +229,82 @@ func (siw *ServerInterfaceWrapper) GetStore(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetStore(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDraftProfile operation middleware
+func (siw *ServerInterfaceWrapper) GetDraftProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDraftProfile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveDraftProfile operation middleware
+func (siw *ServerInterfaceWrapper) SaveDraftProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveDraftProfileParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Merchant-Context" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Merchant-Context")]; found {
+		var XMerchantContext string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Merchant-Context", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Merchant-Context", valueList[0], &XMerchantContext, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Merchant-Context", Err: err})
+			return
+		}
+
+		params.XMerchantContext = &XMerchantContext
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveDraftProfile(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -275,6 +437,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores", wrapper.ListStores)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stores", wrapper.CreateStoreDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}", wrapper.GetStore)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}/draft", wrapper.GetDraftProfile)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/stores/{id}/draft", wrapper.SaveDraftProfile)
 
 	return m
 }
@@ -284,24 +448,31 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

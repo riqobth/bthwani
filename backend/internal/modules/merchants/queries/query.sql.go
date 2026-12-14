@@ -75,3 +75,69 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]S
 	}
 	return items, nil
 }
+
+const ownerDraft = `-- name: OwnerDraft :one
+SELECT name, city, address, activity, stage, revision
+FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2
+`
+
+type OwnerDraftParams struct {
+	ProviderSubject pgtype.UUID
+	ID              int64
+}
+
+type OwnerDraftRow struct {
+	Name     string
+	City     string
+	Address  string
+	Activity string
+	Stage    string
+	Revision int64
+}
+
+func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDraftRow, error) {
+	row := q.db.QueryRow(ctx, ownerDraft, arg.ProviderSubject, arg.ID)
+	var i OwnerDraftRow
+	err := row.Scan(
+		&i.Name,
+		&i.City,
+		&i.Address,
+		&i.Activity,
+		&i.Stage,
+		&i.Revision,
+	)
+	return i, err
+}
+
+const saveDraft = `-- name: SaveDraft :one
+SELECT merchants.save_draft($1::uuid, $2::bigint,
+ $3::bigint, $4::text, $5::text,
+ $6::text, $7::text, $8::text)::bigint AS revision
+`
+
+type SaveDraftParams struct {
+	Subject     pgtype.UUID
+	Target      int64
+	Expected    int64
+	DisplayName string
+	City        string
+	Address     string
+	Activity    string
+	Stage       string
+}
+
+func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, error) {
+	row := q.db.QueryRow(ctx, saveDraft,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.DisplayName,
+		arg.City,
+		arg.Address,
+		arg.Activity,
+		arg.Stage,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
