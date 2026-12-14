@@ -148,7 +148,7 @@ SELECT merchant_id, account_id, currency, balance_minor
 FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency;
 
 -- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code FROM fulfillment.captain_board
+SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
 
 -- name: DeliveryAction :one

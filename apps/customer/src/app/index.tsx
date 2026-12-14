@@ -6,7 +6,7 @@ import { type Order, type WalletBalance } from '../../../../packages/api-client/
 import { DeliveryBoard, type Send, type Commit } from '../../../../packages/ui-expo/src/DeliveryBoard';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
-const progress={offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
+const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 
 const payment={unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية'};
 type Account={orders:Order[];wallet:WalletBalance[]};
@@ -38,7 +38,8 @@ function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:bool
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </YStack>:null}
   {order.status==='ready'&&!stage&&order.paymentStatus==='held'?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:null}
-  {stage==='offered'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>العودة للاستلام من المتجر</Button>:null}
+  {stage==='expired'?<Button disabled={busy} bg="#12634F" color="white" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:null}
+  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>العودة للاستلام من المتجر</Button>:null}
   {stage==='picked_up'?<>
    <Paragraph text="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Paragraph>
    <Input aria-label="رمز التسليم" placeholder="رمز التسليم" text="center" direction="ltr" autoCapitalize="none"

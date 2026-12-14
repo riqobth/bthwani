@@ -349,7 +349,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. */
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
         post: operations["TransitionDelivery"];
         delete?: never;
         options?: never;
@@ -593,7 +593,7 @@ export interface components {
             commissionBps: number;
         };
         /** @enum {string} */
-        DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered";
+        DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered" | "expired";
         DeliveryInput: {
             /** @enum {string} */
             action: "request" | "claim" | "pickup" | "receive" | "withdraw";
@@ -613,6 +613,11 @@ export interface components {
             revision: string;
             /** @description Only while this Captain has custody. Show at handover. */
             handoffCode?: string;
+            /**
+             * Format: int32
+             * @description Remaining server time in seconds. Present only for an open offer.
+             */
+            offerSeconds?: number;
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {

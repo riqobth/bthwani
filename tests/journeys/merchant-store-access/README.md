@@ -101,7 +101,12 @@ An immediate retry by the same actor returns the recorded revision.
 
 1. The ordering Customer requests delivery of a ready order with a wallet
    hold via POST `/orders/{id}/delivery` with `action=request`. An unclaimed
-   offer can be withdrawn with `withdraw` for Store pickup.
+   offer can be withdrawn with `withdraw` for Store pickup. In this synthetic
+   preview each new offer lasts five minutes. Once expired it disappears
+   from the Captain board. Both order views show `expired` until the Customer
+   withdraws or sends `request` with the current revision. Neither expiry
+   nor a fresh request changes the existing hold. Retrying the original
+   command never extends the deadline.
 2. An active affiliated Captain with current availability finds the offer
    via GET `/orders/deliveries` and sends `claim` to the delivery endpoint.
 3. The Merchant refreshes Store orders and chooses `authorize` or
@@ -112,9 +117,9 @@ An immediate retry by the same actor returns the recorded revision.
    seconds. Confirmation clears the code and retains the actor and event time. Only then can the existing
    Store settlement run. No Captain fee or earnings policy is implied.
 
-The fixture supplies admission, affiliation and availability. The code records
+The fixture supplies admission and affiliation. Captains opt in to offers. The code records
 exchange between authenticated roles. Physical identity verification,
-destination handling, timed offer expiry, independent recipients, exceptional
+destination handling, independent recipients, exceptional
 custody recovery and tracking remain outside this synthetic journey.
 
 

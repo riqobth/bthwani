@@ -31,6 +31,19 @@ async function verify() {
   }
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
+  if(process.argv[2]==='renew'){
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
+   await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
+   await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText(/متبقي للقبول [0-9]+ ثانية/).waitFor();
+   await courier.getByText('قبول المهمة',{exact:true}).waitFor();
+   for(const page of [buyer,courier]){
+    await page.getByText('تسجيل الخروج',{exact:true}).click();
+    await page.getByText('دخول',{exact:true}).waitFor();
+   }
+   return;
+  }
   await courier.getByText('استقبال العروض لمدة 15 دقيقة',{exact:true}).click();
   await courier.getByText('إيقاف العروض',{exact:true}).click();
   await courier.getByText('استقبال العروض متوقف',{exact:true}).waitFor();

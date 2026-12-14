@@ -288,6 +288,13 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
    fixture(invalid);
    await assert.rejects(client('browser').captainTasks(s),rejected(503));
   }
+  const offer={orderId:9,storeId:7,stage:'offered',revision:'4',offerSeconds:60};
+  fixture([offer]);
+  assert.deepEqual(await client('browser').captainTasks(s),[offer]);
+  for(const invalid of [{...offer,offerSeconds:0},{...offer,offerSeconds:undefined},{...offer,stage:'expired'},{...offer,stage:'assigned'}]){
+   fixture([invalid]);
+   await assert.rejects(client('browser').captainTasks(s),rejected(503));
+  }
   const body={action:'receive',revision:'11',handoffCode:task.handoffCode};
   const requests=fixture({revision:'12'});
   assert.equal(await client('browser').delivery(s,9,body),'12');

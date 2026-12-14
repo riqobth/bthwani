@@ -114,7 +114,7 @@ function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
  if(delivery!==undefined&&(
-  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered'].includes(delivery)||
+  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired'].includes(delivery)||
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const payment=value.paymentStatus;
@@ -169,9 +169,13 @@ function parseTasks(value:unknown):CaptainTask[]{
   if(!record(v)||!storeId(v.orderId)||!storeId(v.storeId)||seen.has(v.orderId)||
      typeof v.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(v.revision)||
      typeof v.stage!=='string'||!['offered','assigned','authorized','picked_up'].includes(v.stage)||
-     Object.keys(v).length!==(v.stage==='picked_up'?5:4))throw new ServiceError(503);
+     Object.keys(v).length!==((v.stage==='picked_up'||v.stage==='offered')?5:4))throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
+  if(task.stage==='offered'){
+   if(!storeId(v.offerSeconds)||v.offerSeconds>2147483647)throw new ServiceError(503);
+   task.offerSeconds=v.offerSeconds;
+  }
   if(task.stage==='picked_up'){
    if(typeof v.handoffCode!=='string'||!proofPattern.test(v.handoffCode))throw new ServiceError(503);
    task.handoffCode=v.handoffCode;
