@@ -176,3 +176,21 @@ test('stalled identity and Store requests abort at the operation deadline',async
   }
  }finally{global.fetch=originalFetch;t.mock.timers.reset()}
 });
+test('draft retry preserves intent and rejects an unrelated response',async()=>{
+ const body={requestId:'f77e052c-af64-4a96-a09a-2263e0e2fff1',name:valid.name};
+ try{
+  const requests=fixture(valid);
+  const c=client('browser');
+  for(let i=0;i<2;i++)assert.deepEqual(await c.createDraft(browser,body),valid);
+  for(const request of requests){
+   assert.equal(request.method,'POST');
+   assert.equal(request.credentials,'same-origin');
+   assert.equal(request.redirect,'error');
+   assert.deepEqual(await request.json(),body);
+  }
+  fixture({...valid,name:'other'});
+  await assert.rejects(client('native').createDraft(native,body),rejected(503));
+  fixture({},409);
+  await assert.rejects(client('native').createDraft(native,body),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

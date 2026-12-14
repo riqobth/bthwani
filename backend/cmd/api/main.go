@@ -43,24 +43,24 @@ func respond(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 func reject(w http.ResponseWriter, status int) {
-	codes := map[int]httpapi.ErrorCode{400: "invalid_input", 401: "unauthorized", 403: "forbidden", 404: "not_found", 503: "unavailable"}
+	codes := map[int]httpapi.ErrorCode{400: "invalid_input", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 503: "unavailable"}
 	respond(w, status, httpapi.Error{Code: codes[status]})
 }
-func (a api) actor(w http.ResponseWriter, r *http.Request) (int64, bool) {
+func (a api) subject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	tokens := r.Header.Values("X-Session-Token")
 	cookies := r.CookiesNamed("ory_kratos_session")
 	validNative := len(tokens) == 1 && len(cookies) == 0 && len(tokens[0]) > 0 && len(tokens[0]) <= 4096 && !strings.ContainsAny(tokens[0], ", \t")
 	validBrowser := len(tokens) == 0 && len(cookies) == 1 && len(cookies[0].Value) > 0 && len(cookies[0].Value) <= 8192
 	if !validNative && !validBrowser {
 		reject(w, 401)
-		return 0, false
+		return uuid.Nil, false
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", a.identityURL+"/sessions/whoami", nil)
 	if err != nil {
 		reject(w, 503)
-		return 0, false
+		return uuid.Nil, false
 	}
 	if validNative {
 		req.Header.Set("X-Session-Token", tokens[0])
@@ -70,29 +70,36 @@ func (a api) actor(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	res, err := a.client.Do(req)
 	if err != nil {
 		reject(w, 503)
-		return 0, false
+		return uuid.Nil, false
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 401 || res.StatusCode == 403 {
 		reject(w, 401)
-		return 0, false
+		return uuid.Nil, false
 	}
 	if res.StatusCode != 200 {
 		reject(w, 503)
-		return 0, false
+		return uuid.Nil, false
 	}
 	var s session
 	if json.NewDecoder(http.MaxBytesReader(w, res.Body, 1<<20)).Decode(&s) != nil {
 		reject(w, 503)
-		return 0, false
+		return uuid.Nil, false
 	}
 	id, err := uuid.Parse(s.Identity.ID)
 	if err != nil || id == uuid.Nil || !s.Active || s.Identity.State != "active" || !s.ExpiresAt.After(time.Now()) {
 		reject(w, 401)
+		return uuid.Nil, false
+	}
+	return id, true
+}
+func (a api) actor(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, ok := a.subject(w, r)
+	if !ok {
 		return 0, false
 	}
 	var person int64
-	err = a.db.QueryRow(r.Context(), "SELECT person_id FROM scope_probe.identity_links WHERE provider_subject=$1", id.String()).Scan(&person)
+	err := a.db.QueryRow(r.Context(), "SELECT person_id FROM scope_probe.identity_links WHERE provider_subject=$1", id.String()).Scan(&person)
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 403)
 		return 0, false
@@ -230,6 +237,12 @@ func main() {
 		if r.Host != l.Addr().String() {
 			reject(w, 403)
 			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == "/stores" && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
+			if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin {
+				reject(w, 403)
+				return
+			}
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 6*time.Second)
 		defer cancel()

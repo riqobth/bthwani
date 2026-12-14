@@ -154,6 +154,24 @@ def up():
     os.chdir("backend")
     schema = check_schema()
     os.chdir(root)
+    applied = state / "applied"
+    if applied.exists() and not schema.startswith(applied.read_bytes()):
+        raise SystemExit("Applied migration history changed. Restore the original files.")
+    if active("api") and (not applied.exists() or schema != applied.read_bytes()):
+        run("systemctl", "--user", "stop", unit("api"))
+    dependencies = [Path(n) for n in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+                                      "apps/merchant/package.json")]
+    fingerprint = hashlib.sha256(b"".join(p.read_bytes() for p in dependencies)).digest()
+    installed = state / "installed"
+    if (not installed.exists() or installed.read_bytes() != fingerprint
+            or not Path("apps/merchant/node_modules/.bin/expo").is_file()):
+        if active("merchant"):
+            run("systemctl", "--user", "stop", unit("merchant"))
+        run(env["BTHWANI_PNPM"], "install", "--offline", "--frozen-lockfile",
+            "--ignore-scripts", "--strict-peer-dependencies", "--store-dir", cache / "pnpm-store",
+            env={**env, "XDG_CACHE_HOME": str(cache / "npm-cache"),
+                 "XDG_DATA_HOME": str(cache / "npm-data")}, stdin=sp.DEVNULL)
+        installed.write_bytes(fingerprint)
     keys = config()
     run("go", "build", "-mod=readonly", "-o", state / "migrate", ".", cwd="tools/locked-migrate")
     run("go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go")

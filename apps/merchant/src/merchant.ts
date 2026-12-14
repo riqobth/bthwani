@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths, components } from './api.generated';
 export type Store=components['schemas']['Store'];
+export type StoreDraft=components['schemas']['StoreDraftInput'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -100,6 +101,13 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    throw new ServiceError(503);
   }
  return {
+  createDraft:(s:Session,body:StoreDraft)=>bounded(async signal=>{
+   const r=await api.POST('/stores',{signal,headers:headers(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const store=parseStore(r.data);
+   if(store.name!==body.name)throw new ServiceError(503);
+   return store;
+  }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),
   detail:(s:Session,id:number)=>bounded(signal=>detail(s,id,signal)),

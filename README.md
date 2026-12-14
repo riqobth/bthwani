@@ -15,6 +15,6 @@ python3 -B -m unittest discover -s tools -p 'test_*.py'
 python3 -B tools/check-docs.py
 ~~~
 
-These are documentation checks, not product tests. Product setup commands will be documented when executable.
+For a prepared Linux workstation, see [Merchant development and qualification](tests/journeys/merchant-store-access/README.md). Run `./dev live up` for the persistent synthetic preview or `./dev` for isolated qualification.
 
 Public visibility is not an outbound software license. Licensing and third-party asset admission require owner decisions before code adoption. The existing BTHWANI portfolio remains preserved outside this repository.

@@ -1,3 +1,4 @@
+import sys
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
@@ -85,10 +86,12 @@ try:
  check('corrected row retained',sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name='Synthetic ungranted store'")=='1')
  sql("INSERT INTO scope_probe.stores VALUES (9007199254740991,'Max safe ID')")
  check('maximum safe ID accepted',sql("SELECT count(*) FROM scope_probe.stores WHERE id=9007199254740991")=='1')
- result=migrate()
+ result=migrate('4')
  check('admission migration applies once',result.returncode==0 and version()=='4' and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
  check('no implicit ownership',sql("SELECT count(*) FROM merchants.store_owners")=='0')
- check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
+ check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate('4').stdout)
+ check('draft migration applies',migrate().returncode==0 and version()=='5')
+ check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
   t=pathlib.Path(td);t.chmod(0o755)
@@ -233,19 +236,40 @@ try:
   check('browser B login accepted',status in (200,204,302,303))
   check('browser B scoped list',browser_call(b2,'/stores')==(200,[{'id':20,'name':'Store B'}]))
   check('gateway does not expose provider admin',browser_call(outsider,'/admin/identities')[0]==404)
+  import concurrent.futures
+  draft={'name':'متجر تجريبي','requestId':'7e12f82c-ec9a-4b72-a013-02bdfeecb711'}
+  def create(t,body=draft):return call(url,'/stores','POST',body,token(t))
+  check('unmapped cannot create',create(c[1])[0]==403)
+  check('invalid draft rejected',create(a[1],{**draft,'owner':2})[0]==400)
+  check('foreign browser origin cannot create',browser_call(b1,'/stores','POST',draft,{'Origin':'https://example.invalid'})[0]==403)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+   results=list(pool.map(create,[a[1]]*4))
+  check('concurrent creation returns one Store',all(r==results[0] and r[0]==200 for r in results))
+  created=results[0][1]
+  check('single durable draft',sql("SELECT count(*) FROM merchants.store_drafts")=='1' and created['name']==draft['name'])
+  check('browser replay after unknown outcome',browser_call(b1,'/stores','POST',draft)==(200,created))
+  check('changed request conflicts',create(a[1],{**draft,'name':'another'})[0]==409)
+  check('other Merchant cannot replay',create(b[1])[0]==409)
+  check('new Store isolated',get('/stores/'+str(created['id']),b[1])[0]==404)
+  check('new Store readable by owner',get('/stores/'+str(created['id']),a[1])==(200,created))
   for state in ('pending','suspended'):
    sql(f"UPDATE merchants.merchants SET state='{state}' WHERE id=101")
+   check(state+' blocks creation',create(a[1],{**draft,'requestId':'b3c106f2-09ca-4892-8949-324304dad787'})[0]==403)
    check(state+' owner excludes Store from list',get('/stores',a[1])==(200,[]))
    check(state+' owner blocks browser detail',browser_call(b1,'/stores/10')[0]==404)
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
   stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
+  check('replay cannot restore revoked access',create(a[1])[0]==409)
   check('revocation immediate list',get('/stores',a[1])==(200,[]))
   check('revocation immediate detail',get('/stores/10',a[1])[0]==404)
   check('other person unaffected',get('/stores/20',b[1])[0]==200)
   check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
   check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
+  if sys.argv[1:]==['--runtime-only']:
+   print('RESULT',checks,'runtime checks passed before development reload tests',flush=True)
+   raise SystemExit(0)
   stage='integrated local development'
   go=pathlib.Path(os.environ['BTHWANI_GO'])
   pnpm=pathlib.Path(os.environ['BTHWANI_PNPM'])

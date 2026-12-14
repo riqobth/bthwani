@@ -1,7 +1,7 @@
 import { useEffect,useMemo,useState } from 'react';
 import { AppState,Platform,ScrollView } from 'react-native';
 import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { merchantClient,ServiceError,type Session,type Store } from '../src/merchant';
+import { merchantClient,ServiceError,type Session,type Store,type StoreDraft } from '../src/merchant';
 import { searchStores } from '../src/store-search';
 import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
@@ -41,6 +41,8 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
  const [session,setSession]=useState<Session|null>(initial);
  const [stores,setStores]=useState<Store[]>([]);
  const [selected,setSelected]=useState<Store|null>(null);
+ const [draftName,setDraftName]=useState('');
+ const [pending,setPending]=useState<StoreDraft|null>(null);
  const [query,setQuery]=useState('');
  const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
  const [busy,setBusy]=useState(isWeb);
@@ -69,7 +71,7 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
  function clearData(){setStores([]);setSelected(null)}
- function clearSession(){remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -93,6 +95,23 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setSelected(null);
   try{setSelected(await client.detail(session,id))}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
+ async function createDraft(){
+  if(!client||!session||busy||logoutPending)return;
+  setBusy(true);setError('');clearData();setQuery('');
+  try{
+   const draft=pending??{name:draftName.trim(),requestId:globalThis.crypto.randomUUID()};
+   setPending(draft);
+   const saved=await client.createDraft(session,draft);
+   setPending(null);setDraftName('');
+   const current=await client.list(session);
+   setStores(current);setSelected(current.find(store=>store.id===saved.id)??null);
+  }catch(e){
+   if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
+    setPending(null);
+    setError(e.status===400?'تحقق من اسم المتجر.':e.status===409?'تعذر تكرار الطلب. حدّث القائمة للتحقق من المتاجر.':explain(e));
+   }else setError('تعذر تأكيد النتيجة. حدّث القائمة قبل إنشاء مسودة أخرى.');
+  }finally{setBusy(false)}
+ }
  async function logout(){
   if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);remember(null);
   try{await client.logout(session);clearSession()}
@@ -111,14 +130,19 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
    </YStack>:
    !session?<YStack gap="3">
     <Paragraph text="right">تسجيل الدخول</Paragraph>
-    <Input accessibilityLabel="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
-    <Input accessibilityLabel="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
+    <Input aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
+    <Input aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
     <Button disabled={busy||!identifier.trim()||!password} onPress={signIn}>دخول</Button>
    </YStack>:<YStack gap="3">
     {!logoutPending?<><Button disabled={busy} onPress={refresh}>تحديث المتاجر</Button>
+    {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
+     <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
+     <Input aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+     <Button disabled={busy||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
+    </YStack>:<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>}
     {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
     {stores.length>0?<YStack gap="2">
-     <Input accessibilityLabel="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);setSelected(null)}} disabled={busy}/>
+     <Input aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);setSelected(null)}} disabled={busy}/>
      {query?<Button disabled={busy} onPress={()=>{setQuery('');setSelected(null)}}>مسح البحث</Button>:null}
      <Paragraph text="right">عرض {visibleStores.length} من {stores.length} متجر</Paragraph>
      {visibleStores.length===0?<Paragraph text="right">لا توجد نتائج مطابقة للبحث.</Paragraph>:null}
@@ -127,7 +151,7 @@ function MerchantScreen({initial,remember}:{initial:Session|null;remember:(s:Ses
     {selected?<YStack p="3" borderWidth={1} borderColor="border-color" gap="2"><H2 text="right">{selected.name}</H2><Paragraph text="right">معرف المتجر: {selected.id}</Paragraph></YStack>:null}</>:null}
     <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
    </YStack>}
-   {busy?<Spinner accessibilityLabel="جارٍ التحميل"/>:null}
+   {busy?<Spinner aria-label="جارٍ التحميل"/>:null}
    {error?<Paragraph accessibilityRole="alert" text="right">{error}</Paragraph>:null}
  </YStack>
  </ScrollView>

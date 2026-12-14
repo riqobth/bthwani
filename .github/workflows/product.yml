@@ -36,7 +36,8 @@ jobs:
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
           go vet -mod=readonly ./...
           go test -mod=readonly -race ./...
-          go build -mod=readonly ./cmd/api
+          go build -mod=readonly -o probe-api ./cmd/api
+          sha256sum --check ../infra/dev/migrations.sha256
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate
         run: |
@@ -64,3 +65,8 @@ jobs:
           cd apps/merchant
           node_modules/.bin/tsc --noEmit -p tsconfig.json
           node_modules/.bin/expo export --platform web --output-dir dist-web
+      - name: Exercise Merchant against real PostgreSQL and Kratos
+        run: |
+          export BTHWANI_WORKTREE="$PWD"
+          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only

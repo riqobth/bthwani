@@ -7,7 +7,26 @@ package queries
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const createStoreDraft = `-- name: CreateStoreDraft :one
+SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
+`
+
+type CreateStoreDraftParams struct {
+	Subject     pgtype.UUID
+	RequestKey  pgtype.UUID
+	DisplayName string
+}
+
+func (q *Queries) CreateStoreDraft(ctx context.Context, arg CreateStoreDraftParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createStoreDraft, arg.Subject, arg.RequestKey, arg.DisplayName)
+	var store_id int64
+	err := row.Scan(&store_id)
+	return store_id, err
+}
 
 const getAccessibleStore = `-- name: GetAccessibleStore :one
 SELECT s.id, s.name FROM scope_probe.stores s

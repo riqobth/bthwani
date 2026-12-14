@@ -1,11 +1,53 @@
 # Merchant scoped Store access — product source candidate
 
 Issue [#2](https://github.com/riqobth/bthwani/issues/2) owns acceptance.
-The candidate implements read-only scoped Store access, real synthetic
+The candidate implements scoped Store reads and draft creation, real synthetic
 Kratos sessions and PostgreSQL data, a Merchant UI, authoritative OpenAPI,
 typed SQL, ordered migrations and an independent native Goose lock executor.
-It does not admit Merchant enrollment, Store creation, production identity,
-final authorization or persistent development operation.
+A linked person needs active Merchant admission to create a draft. Ownership
+and explicit read grants are separate. A suspended owner disables access.
+POST /stores accepts a name and requestId. Repeating the same UUID and name
+returns the original Store while access remains valid. A conflicting intent
+returns 409. Creation confers no publication or ordering eligibility.
+The app holds the pending request in screen memory. After remount or device
+restart, check the Store list before starting another intent.
+
+The Store models at samriqobth/storefront@574e06c and fleetbase/storefront@1b6c0b0
+(server/src/Models/Store.php) distinguish creation, company and network
+membership. Those PHP models do not establish the admission and grant rules
+required here. This slice implements those rules independently in Go and SQL.
+Enrollment, delegation management, editing and publication remain separate.
+
+## Persistent development
+
+Use a Linux user systemd session, Docker Compose, locally available images
+pinned in infra/dev/compose.yaml and the prepared tools below. The launcher
+defaults to ~/.local/share/bthwani/toolchain, node on PATH and ~/.cache/bthwani.
+Override paths with the listed environment variables. No lab path is required.
+
+- `./dev live up` starts or reuses the stack. Open http://127.0.0.1:60279 and
+  use the private synthetic login file named by the command. Keep it local.
+- `./dev live status` lists listeners and Compose state. Inspect host logs
+  with `./dev live logs api`, `./dev live logs merchant` or `./dev live logs gateway`.
+- `./dev live stop api` stops Air and the API only. The same command accepts
+  merchant or gateway. Run up to restore missing units.
+- `./dev live stop` stops the stack while preserving the named database
+  volume and private credentials under ~/.local/state/bthwani.
+
+Metro watches the actual app. Air checks schema fingerprints, stages sqlc
+and OpenAPI output and rebuilds Go. After a qualified forward migration,
+append its digest to infra/dev/migrations.sha256 and run up. Changed history
+is rejected. Run up after lock or manifest changes. Stop and restart after
+changing gateway, identity or launcher configuration. The preview reserves
+loopback ports 60279 through 60283 and uses synthetic data exclusively.
+
+Run `node tests/journeys/merchant-store-access/qualification/browser.cjs` from
+the checkout root with a qualified external Playwright 1.66.0 module on NODE_PATH
+and its Chromium headless shell available. This opt-in check adds one synthetic
+draft to the persistent database, loses the response after commit, retries the
+same intent, reloads and checks logout in a second tab on return to focus.
+
+## Isolated qualification
 
 Run from the repository root with explicit qualified inputs:
 - BTHWANI_GO: Go 1.27.5 executable
@@ -23,8 +65,7 @@ offline builds, synthetic data, loopback addresses and pinned local
 PostgreSQL and Kratos images. It checks regeneration, actual runtime,
 session and Store boundaries, Web export, Metro and Go changes, and cleans
 owned resources. It never deploys. Tool acquisition and a cold independent
-bootstrap are not yet qualified. Interactive apply/resume is not provided
-by this product runner; its prior qualified lab source is preserved separately.
+bootstrap are not yet qualified.
 The existing lab is not an authoritative source or a required code input.
 
 First relocated product candidate: 110 runtime checks, 40 Postman assertions,
@@ -33,7 +74,7 @@ lock section byte-for-byte. Go build, vet, SQL generation and strict TS passed.
 See issue #2 for exact prior and current evidence.
 
 Remaining acceptance: independent human review under the current AGENTS,
-real browser/device UI, final migration/runtime privilege separation,
+device UI coverage, final migration/runtime privilege separation,
 source-to-runtime and recovery gates for actual persistent development,
 full dependency/security/distribution rights, cold bootstrap, domain
 composition and product integration. Do not treat these lab-derived

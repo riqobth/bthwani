@@ -14,6 +14,12 @@ type MerchantsMerchant struct {
 	State    string
 }
 
+type MerchantsStoreDraft struct {
+	StoreID      int64
+	RequestID    pgtype.UUID
+	OriginalName string
+}
+
 type MerchantsStoreOwner struct {
 	StoreID    int64
 	MerchantID int64

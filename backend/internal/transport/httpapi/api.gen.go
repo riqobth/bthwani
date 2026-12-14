@@ -17,10 +17,12 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
 // Defines values for ErrorCode.
 const (
+	Conflict     ErrorCode = "conflict"
 	Forbidden    ErrorCode = "forbidden"
 	InvalidInput ErrorCode = "invalid_input"
 	NotFound     ErrorCode = "not_found"
@@ -31,6 +33,8 @@ const (
 // Valid indicates whether the value is a known member of the ErrorCode enum.
 func (e ErrorCode) Valid() bool {
 	switch e {
+	case Conflict:
+		return true
 	case Forbidden:
 		return true
 	case InvalidInput:
@@ -60,11 +64,26 @@ type Store struct {
 	Name string `json:"name"`
 }
 
+// StoreDraftInput defines model for StoreDraftInput.
+type StoreDraftInput struct {
+	// Name Trimmed Store name without control characters.
+	Name string `json:"name"`
+
+	// RequestId One UUID per intent. Reuse with the same name on uncertain outcome.
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+// CreateStoreDraftJSONRequestBody defines body for CreateStoreDraft for application/json ContentType.
+type CreateStoreDraftJSONRequestBody = StoreDraftInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /stores)
 	ListStores(w http.ResponseWriter, r *http.Request)
+
+	// (POST /stores)
+	CreateStoreDraft(w http.ResponseWriter, r *http.Request)
 
 	// (GET /stores/{id})
 	GetStore(w http.ResponseWriter, r *http.Request, id int64)
@@ -84,6 +103,20 @@ func (siw *ServerInterfaceWrapper) ListStores(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListStores(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateStoreDraft operation middleware
+func (siw *ServerInterfaceWrapper) CreateStoreDraft(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateStoreDraft(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -240,6 +273,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores", wrapper.ListStores)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stores", wrapper.CreateStoreDraft)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}", wrapper.GetStore)
 
 	return m
@@ -250,20 +284,24 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7JffbyM1EMf/FWvgAaRNk15znJI+wYHQiaMghQekKqqc9SSZ6+6Ma8+mF6r935G9+VWuPVFIeUB96bq7",
-	"Y8/3O7Y/ju+glNoLI2uE8R3Ecom1zc0fQpCQGtY5UhK21a9BPAYljDCe2ypiAf7gVRrMYXoiNzWML4F4",
-	"ZStyV8S+USigYdvoUgL9gQ4KmEuYkXPIUACLXs2lYdeFrSxVdlYhTAvQtUcYQ9RAvIC2LSDgTUMBXcqR",
-	"c+6jZPYBS4W2gIlKwCcaIJf+ziXUVmEMxPrNEAqo7Ueqk6XRYPDmdDR69Xr4ZjgYjU4LqIm7T6c7CcSK",
-	"CwxJA9s6S6iJ3yMvdHkY94ghcrDp+KmrtoCIZRNI15M0VZ3q74LcRgwTjJGE0xuHsQzkNf8Lv3h706Dx",
-	"QVbkMJjYBZpS5Jrw3My6/qaJGE20NfYk0ILYLKzirV2fmAtcYTCl1DNidOaWdGkurNIKN0lPoABKubox",
-	"tw7GIGF9dR2sSrzapIWdK+vpJ1ynOt0b61EDnKO28s9NXlxW0Rmrhhyykq73Nj0GkwqLUXfylmgdhr28",
-	"33ubpL3f5Bof0JZKTjyXJEpJq/StU2ssu13p8mIzsRSP5qaxFc2ptEm9+aqyMyNcrb+GAlYYOocwOBmc",
-	"nCXr4pGtJxjDWX5VgLe6zPPaj2nU3Fygpkdaq3nYdw7G8J6iTrqQtISiF45d+KvBoNuPrMi5p/W+2kjq",
-	"f4jC+92eWqRY545fBpzDGL7o77nQ78JiP6eCdl+iEOymQvena5LK4EzcSuuKnsd/a8sl9t4Ka5DqvoYt",
-	"NFh6uedDWz/lGj7R2+csdZB7wMK7jlxmS65jWzh9fgs/U4zEi8JsKFwY/OgTZIykfbGS6zRHuz15bIdn",
-	"z+/w20aXadOXmQE7ACxtNCymktJWprbeJ1nHNvj6vzD4PXpkh1yuzcGZeJ7c+SCKZfLtrFoTUJvA6I7s",
-	"M2vaYKh/R659lEU/YoeizK9ga9Ss4fKu425i2p66+Yjbn3kaGiwOtB3r/G2n/xKLf4OGn6ffC/xe4Pc/",
-	"hN9wMHx+gxeiZn8PeOH3P+T3wZUh4/gvP7Uvp23x6Q3ictpO2z8HAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
