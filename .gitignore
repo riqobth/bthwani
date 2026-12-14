@@ -1,0 +1,14 @@
+# local secrets / generated dependencies
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+.expo/
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+.DS_Store
