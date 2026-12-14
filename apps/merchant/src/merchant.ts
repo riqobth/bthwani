@@ -25,8 +25,9 @@ function parseProfile(value:unknown):DraftProfile{
  if(!record(value)||Object.keys(value).length!==6||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   (value.stage!=='draft'&&value.stage!=='submitted'))throw new ServiceError(503);
+ // Match Go TrimSpace. ECMAScript trim also strips U+FEFF from saved names.
  function field(v:unknown,max:number,required:boolean){
-  if(typeof v!=='string'||(required&&!v)||v.trim()!==v||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(503);
+  if(typeof v!=='string'||(required&&!v)||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(503);
   return v;
  }
  const complete=value.stage==='submitted';
@@ -130,7 +131,7 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
   context:(s:Session)=>contexts.get(s),
   profile:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/draft',{signal,headers:headers(s),params:{path:{id}}});
+   const r=await api.GET('/stores/{id}/draft',{signal,headers:writeHeaders(s),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseProfile(r.data);
   }),

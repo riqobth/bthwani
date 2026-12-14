@@ -201,6 +201,9 @@ test('profile validation and revision conflicts protect drafts',async()=>{
    fixture({...profile,...invalid});
    await assert.rejects(client('native').profile(native,7),rejected(503));
   }
+  const legacy={...profile,name:'\uFEFFStore'};
+  fixture(legacy);
+  assert.deepEqual(await client('native').profile(native,7),legacy);
   fixture(profile);
   await assert.rejects(client('browser').saveProfile(browser,7,profile),rejected(503));
   fixture({},409);

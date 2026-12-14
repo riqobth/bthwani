@@ -109,6 +109,9 @@ func (a api) actor(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
+	return a.linkedPerson(w, r, id)
+}
+func (a api) linkedPerson(w http.ResponseWriter, r *http.Request, id uuid.UUID) (int64, bool) {
 	var person int64
 	err := a.db.QueryRow(r.Context(), "SELECT person_id FROM scope_probe.identity_links WHERE provider_subject=$1", id.String()).Scan(&person)
 	if errors.Is(err, pgx.ErrNoRows) {

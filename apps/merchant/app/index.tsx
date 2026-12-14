@@ -9,7 +9,10 @@ import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
+type Edit={scope:string;id:number;profile:DraftProfile};
 type ScreenProps={
+ edit:Edit|null;
+ rememberEdit:(edit:Edit|null)=>void;
  identifier:string;
  setIdentifier:(value:string)=>void;
  initial:Session|null;
@@ -30,6 +33,7 @@ export default function Merchant(){
  const [visible,setVisible]=useState(true);
  const [revision,setRevision]=useState(0);
  const generation=useRef(0);
+ const [edit,setEdit]=useState<Edit|null>(null);
  const [intent,setIntent]=useState<Intent|null>(null);
  const [retryLogout,setRetryLogout]=useState(false);
  const [nativeSession,setNativeSession]=useState<Session|null>(null);
@@ -52,13 +56,13 @@ export default function Merchant(){
  function current<T>(update:(v:T)=>void){
   return (value:T)=>{if(revision===generation.current)update(value)};
  }
- return visible?<MerchantScreen key={revision} identifier={identifier}
+ return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
   setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
   remember={current<Session|null>(setNativeSession)} unresolved={intent}
   retain={current<Intent|null>(setIntent)} retryLogout={retryLogout}
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
-function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,retain,retryLogout,markLogout}:ScreenProps){
+function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,retryLogout,markLogout}:ScreenProps){
  const wide=useWindowDimensions().width>=840;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
@@ -80,7 +84,24 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
   retain(scope&&draft?{scope,draft}:null);
   setLocalPending(draft);
  }
- function restoreIntent(s:Session){
+ async function restoreWork(s:Session,rows:Store[]){
+  const scope=client?.context(s);
+  if(edit&&client){
+   const store=rows.find(row=>row.id===edit.id);
+   if(edit.scope!==scope||!store)rememberEdit(null);
+   else{
+    const fresh=await client.profile(s,store.id);
+    if(fresh.revision===edit.profile.revision&&fresh.stage==='draft'){
+     setProfile(edit.profile);
+     setNotice('استعدنا تعديلاتك غير المحفوظة.');
+    }else{
+     rememberEdit(null);
+     setProfile(fresh);
+     setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+    }
+    setSelected(store);
+   }
+  }
   if(!unresolved)return;
   if(client?.context(s)!==unresolved.scope){retain(null);return}
   setLocalPending(unresolved.draft);
@@ -106,19 +127,20 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
   let active=true;
   setRestoreState('checking');setBusy(true);setError('');
   setSession(null);setStores([]);setSelected(null);setQuery('');
-  void restoreBrowserSession(client.list).then(result=>{
+  void restoreBrowserSession(client.list).then(async result=>{
    if(!active)return;
    if(result.state==='authenticated'){
-    restoreIntent(result.session);setIdentifier('');setSession(result.session);setStores(result.stores);
+    setIdentifier('');setSession(result.session);setStores(result.stores);
+    try{await restoreWork(result.session,result.stores)}catch(e){setError(explain(e))}
     if(result.denied)setError('الحساب غير مخوّل لإدارة المتاجر.');
    }
-   if(result.state==='signed-out')retain(null);
+   if(result.state==='signed-out'){retain(null);rememberEdit(null)}
    setRestoreState(result.state==='unavailable'?'unavailable':'done');
    setBusy(false);
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){setSelected(null);setProfile(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -137,8 +159,8 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
   finally{setPassword('');setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearData();
-  try{setStores(await client.list(session));restoreIntent(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setNotice('');
+  try{const rows=await client.list(session);setStores(rows);await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
@@ -153,9 +175,9 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
   try{
-   const saved=await client.saveProfile(session,selected.id,{...input,name:input.name.trim(),
+   const saved=await client.saveProfile(session,selected.id,profile?.stage==='submitted'?input:{...input,name:input.name.trim(),
     activity:input.activity.trim(),city:input.city.trim(),address:input.address.trim()});
-   setProfile(saved);
+   rememberEdit(null);setProfile(saved);
    setSelected({...selected,name:saved.name});
    setStores(rows=>rows.map(row=>row.id===selected.id?{...row,name:saved.name}:row));
    setQuery('');
@@ -167,8 +189,9 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
    else setError(explain(e));
   }finally{setBusy(false)}
  }
+ const canCreate=!!(session&&client?.context(session))&&(!unresolved||!!pending);
  async function createDraft(){
-  if(!client||!session||busy||logoutPending)return;
+  if(!client||!session||busy||logoutPending||!canCreate)return;
   setBusy(true);setError('');clearData();setQuery('');
   try{
    const draft=pending??{name:draftName.trim(),requestId:globalThis.crypto.randomUUID()};
@@ -224,7 +247,11 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
     <YStack gap="3" {...(wide?{flex:1}:{})}>
     {selected?<YStack gap="2">
      <Paragraph text="right">معرف المتجر: {selected.id}</Paragraph>
-     {profile?<DraftEditor profile={profile} busy={busy} change={next=>{setProfile(next);setNotice('')}} save={saveProfile}/>:
+     {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
+      const scope=client?.context(session);
+      if(scope)rememberEdit({scope,id:selected.id,profile:next});
+      setProfile(next);setNotice('');
+     }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
@@ -232,7 +259,7 @@ function MerchantScreen({identifier,setIdentifier,initial,remember,unresolved,re
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
      <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
      <Input text="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
-     <Button disabled={busy||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
+     <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
     </YStack>:<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>}
     </>}
     </YStack>

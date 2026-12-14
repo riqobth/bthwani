@@ -10,8 +10,12 @@ POST /stores accepts a name and requestId. Repeating the same UUID and name
 returns the original Store while access remains valid. A conflicting intent
 returns 409. Creation confers no publication or ordering eligibility.
 The app keeps an unresolved creation in memory across focus changes, scoped
-to the verified identity. After a page reload or device restart, check the
-Store list before starting another intent.
+to the verified identity. Resume requires a successful Store refresh before
+retrying with the same request ID. Reloading the page or restarting the app
+loses the in-memory ID. A list read can miss an in-flight creation. Do not
+start a replacement request until the original outcome has been confirmed.
+Unsaved profile edits survive focus changes only while the same identity,
+Store access and draft revision remain valid.
 
 Only the admitted owner with a current grant can read and update a private
 draft via /stores/{id}/draft. PUT requires the last observed revision.

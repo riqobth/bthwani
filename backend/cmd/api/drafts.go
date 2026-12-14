@@ -20,9 +20,9 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func stringFields(body io.Reader, names ...string) (map[string]string, bool) {
-	raw, err := io.ReadAll(io.LimitReader(body, 4097))
-	if err != nil || len(raw) > 4096 || !utf8.Valid(raw) {
+func stringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
+	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
+	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
 		return nil, false
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -62,7 +62,7 @@ func validField(value string, limit int) bool {
 
 func decodeDraft(body io.Reader) (httpapi.StoreDraftInput, bool) {
 	var input httpapi.StoreDraftInput
-	fields, ok := stringFields(body, "name", "requestId")
+	fields, ok := stringFields(body, 4096, "name", "requestId")
 	if !ok {
 		return input, false
 	}
@@ -116,6 +116,9 @@ func (a api) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
 		reject(w, 400)
 		return
 	}
+	if _, linked := a.linkedPerson(w, r, subject); !linked {
+		return
+	}
 	row, err := a.q.OwnerDraft(r.Context(), queries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 404)
@@ -138,13 +141,17 @@ func (a api) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, 
 		reject(w, 400)
 		return
 	}
-	f, ok := stringFields(r.Body, "name", "city", "activity", "address", "stage", "revision")
+	// 500 Unicode code points can take 6000 bytes as escaped surrogate pairs.
+	f, ok := stringFields(r.Body, 8192, "name", "city", "activity", "address", "stage", "revision")
 	revision, err := strconv.ParseInt(f["revision"], 10, 64)
 	if !ok || err != nil || revision < 1 || strconv.FormatInt(revision, 10) != f["revision"] ||
 		f["name"] == "" || !validField(f["name"], 100) || !validField(f["city"], 80) || !validField(f["address"], 240) || !validField(f["activity"], 80) ||
 		(f["stage"] != "draft" && f["stage"] != "submitted") ||
 		(f["stage"] == "submitted" && (f["city"] == "" || f["activity"] == "" || f["address"] == "")) {
 		reject(w, 400)
+		return
+	}
+	if _, linked := a.linkedPerson(w, r, subject); !linked {
 		return
 	}
 	next, err := a.q.SaveDraft(r.Context(), queries.SaveDraftParams{
