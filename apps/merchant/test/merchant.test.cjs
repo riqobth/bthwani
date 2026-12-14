@@ -362,3 +362,52 @@ test('Captain availability checks window bounds and revision acknowledgement',as
   await assert.rejects(api.setAvailability(native,{minutes:1441,revision:'8'}),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('operator store submission queue, review decisions, and wallet credits enforce contracts',async()=>{
+ const submission={id:12,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',stage:'submitted',revision:'2',reviewNote:''};
+ const published={...submission,stage:'published',revision:'3'};
+ const returned={...submission,stage:'draft',revision:'3',reviewNote:'يرجى توضيح العنوان'};
+ const creditInput={requestId:'e1111111-1111-4111-8111-111111111111',personId:5,amountMinor:250,currency:'YER'};
+ const creditEntry={entryId:42,referenceType:'topup',referenceId:5,currency:'YER',amountMinor:250};
+ try{
+  const listReqs=fixture([submission]);
+  assert.deepEqual(await client('browser').storeSubmissions(browser),[submission]);
+  assert.equal(listReqs[0].credentials,'same-origin');
+  for(const bad of [[submission,submission],[{...submission,stage:'unknown'}],[{...submission,city:''}],[{...submission,extra:1}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').storeSubmissions(browser),rejected(503));
+  }
+  fixture({code:'forbidden'},403);
+  await assert.rejects(client('browser').storeSubmissions(browser),rejected(403));
+
+  const badRequests=fixture([]);
+  await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:''}),rejected(400));
+  await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:'   '}),rejected(400));
+  await assert.rejects(client('browser').decideStoreSubmission(browser,0,{decision:'publish',revision:'2',note:''}),rejected(400));
+  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,requestId:'00000000-0000-0000-0000-000000000000'}),rejected(400));
+  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,personId:0}),rejected(400));
+  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,amountMinor:0}),rejected(400));
+  await assert.rejects(client('browser').creditCustomerWallet(browser,{...creditInput,currency:'yer'}),rejected(400));
+  assert.equal(badRequests.length,0);
+
+  fixture(published);
+  assert.deepEqual(await client('browser').decideStoreSubmission(browser,12,{decision:'publish',revision:'2',note:''}),published);
+  fixture(returned);
+  assert.deepEqual(await client('browser').decideStoreSubmission(browser,12,{decision:'return_to_draft',revision:'2',note:'يرجى توضيح العنوان'}),returned);
+  fixture(submission);
+  await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'publish',revision:'2',note:''}),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('browser').decideStoreSubmission(browser,12,{decision:'publish',revision:'2',note:''}),rejected(409));
+
+  const creditReqs=fixture(creditEntry);
+  assert.deepEqual(await client('browser').creditCustomerWallet(browser,creditInput),creditEntry);
+  assert.equal(creditReqs[0].method,'POST');
+  assert.deepEqual(await creditReqs[0].json(),creditInput);
+  for(const badEntry of [{...creditEntry,referenceType:'order_hold'},{...creditEntry,referenceId:6},{...creditEntry,amountMinor:251},{...creditEntry,currency:'USD'}]){
+   fixture(badEntry);
+   await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(503));
+  }
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('browser').creditCustomerWallet(browser,creditInput),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

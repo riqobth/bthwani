@@ -1,5 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+minimumReleaseAgeExclude:
+  - antd@6.7.4
+  - vite@8.4.3
 pmOnFail: error
 strictPeerDependencies: true

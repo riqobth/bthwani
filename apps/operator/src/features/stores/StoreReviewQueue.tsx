@@ -1,0 +1,243 @@
+import { useState } from 'react';
+import { Alert, Button, Input, Modal, Space, Table, Tag, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  ServiceError,
+  type Session,
+  type StoreSubmission,
+  type productClient,
+  validDraftText,
+} from '../../../../../packages/api-client/src';
+
+type OperatorClient = ReturnType<typeof productClient>;
+
+interface StoreReviewQueueProps {
+  client: OperatorClient;
+  session: Session;
+  submissions: StoreSubmission[];
+  loading: boolean;
+  onReload: () => Promise<void>;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+}
+
+export function StoreReviewQueue({
+  client,
+  session,
+  submissions,
+  loading,
+  onReload,
+  onUnauthorized,
+  onForbidden,
+}: StoreReviewQueueProps) {
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
+  const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState<string | null>(null);
+
+  async function submitDecision(
+    store: StoreSubmission,
+    decision: 'publish' | 'return_to_draft',
+    reviewNote: string,
+  ): Promise<boolean> {
+    setBusyId(store.id);
+    setNotice(null);
+    try {
+      await client.decideStoreSubmission(session, store.id, {
+        decision,
+        revision: store.revision,
+        note: reviewNote,
+      });
+      await onReload();
+      setNotice({
+        type: 'success',
+        text:
+          decision === 'publish'
+            ? `تم اعتماد ونشر المتجر رقم ${store.id}.`
+            : `تمت إعادة المتجر رقم ${store.id} إلى المسودة.`,
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return false;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return false;
+        }
+        if (err.status === 409) {
+          await onReload();
+          setNotice({ type: 'error', text: 'تغيّرت حالة المتجر. تم تحديث القائمة.' });
+          return false;
+        }
+        if (err.status === 400) {
+          setNotice({ type: 'error', text: 'تعذر إرسال القرار. تحقق من الحقول المدخلة.' });
+          return false;
+        }
+      }
+      setNotice({ type: 'error', text: 'تعذر تنفيذ قرار المراجعة حاليًا.' });
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function openReturnModal(store: StoreSubmission) {
+    setReturnTarget(store);
+    setNote('');
+    setNoteError(null);
+  }
+
+  async function handleConfirmReturn() {
+    if (!returnTarget) return;
+    const trimmed = note.trim();
+    if (!trimmed) {
+      setNoteError('ملاحظة المراجعة مطلوبة عند الإعادة للمسودة.');
+      return;
+    }
+    if (Array.from(trimmed).length > 240 || !validDraftText(trimmed)) {
+      setNoteError('ملاحظة المراجعة يجب ألا تتجاوز 240 حرفًا بدون رموز غير صالحة.');
+      return;
+    }
+    setNoteError(null);
+    const ok = await submitDecision(returnTarget, 'return_to_draft', trimmed);
+    if (ok) {
+      setReturnTarget(null);
+      setNote('');
+    }
+  }
+
+  const columns: ColumnsType<StoreSubmission> = [
+    {
+      title: 'رقم المتجر',
+      dataIndex: 'id',
+      key: 'id',
+      width: 110,
+    },
+    {
+      title: 'الاسم',
+      dataIndex: 'name',
+      key: 'name',
+    },
+    {
+      title: 'المدينة',
+      dataIndex: 'city',
+      key: 'city',
+    },
+    {
+      title: 'النشاط',
+      dataIndex: 'activity',
+      key: 'activity',
+    },
+    {
+      title: 'العنوان',
+      dataIndex: 'address',
+      key: 'address',
+    },
+    {
+      title: 'المراجعة',
+      dataIndex: 'revision',
+      key: 'revision',
+      width: 110,
+      render: (rev: string) => <Tag color="blue">#{rev}</Tag>,
+    },
+    {
+      title: 'الإجراء',
+      key: 'actions',
+      render: (_, record) => (
+        <Space wrap>
+          <Button
+            type="primary"
+            size="small"
+            loading={busyId === record.id}
+            disabled={busyId !== null && busyId !== record.id}
+            onClick={() => void submitDecision(record, 'publish', '')}
+          >
+            اعتماد ونشر
+          </Button>
+          <Button
+            size="small"
+            danger
+            disabled={busyId !== null}
+            onClick={() => openReturnModal(record)}
+          >
+            إعادة للمسودة
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      <Table<StoreSubmission>
+        rowKey="id"
+        columns={columns}
+        dataSource={submissions}
+        loading={loading}
+        pagination={false}
+        scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText: (
+            <Typography.Text type="secondary">
+              لا توجد طلبات مراجعة متاجر حاليًا.
+            </Typography.Text>
+          ),
+        }}
+      />
+      <Modal
+        open={returnTarget !== null}
+        title={returnTarget ? `إعادة المتجر رقم ${returnTarget.id} للمسودة` : 'إعادة للمسودة'}
+        onCancel={() => {
+          if (busyId === null) {
+            setReturnTarget(null);
+            setNote('');
+            setNoteError(null);
+          }
+        }}
+        footer={[
+          <Button
+            key="cancel"
+            disabled={busyId !== null}
+            onClick={() => {
+              setReturnTarget(null);
+              setNote('');
+              setNoteError(null);
+            }}
+          >
+            إلغاء
+          </Button>,
+          <Button
+            key="confirm"
+            type="primary"
+            danger
+            loading={returnTarget !== null && busyId === returnTarget.id}
+            onClick={() => void handleConfirmReturn()}
+          >
+            تأكيد الإعادة
+          </Button>,
+        ]}
+      >
+        <Space direction="vertical" size="small" style={{ width: '100%' }}>
+          <label htmlFor="review-note-input">ملاحظة المراجعة</label>
+          <Input.TextArea
+            id="review-note-input"
+            rows={3}
+            maxLength={240}
+            value={note}
+            onChange={(e) => {
+              setNote(e.target.value);
+              if (noteError) setNoteError(null);
+            }}
+            placeholder="اذكر سبب إعادة المتجر للتعديل..."
+          />
+          {noteError ? <Alert type="error" showIcon title={noteError} /> : null}
+        </Space>
+      </Modal>
+    </Space>
+  );
+}

@@ -166,6 +166,7 @@ try:
   cfg=json.loads((ROOT/'infra/dev/identity/kratos.json').read_text())
   cfg['dsn']=f'postgres://postgres:{pw}@db:5432/kratos?sslmode=disable'
   cfg['secrets']={'cookie':[secrets.token_hex(16)],'cipher':[secrets.token_hex(16)]}
+  cfg['selfservice']['methods']['password']['config']={'haveibeenpwned_enabled':False}
   old=cfg['serve']['public']['base_url'].rstrip('/')
   cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
   (t/'kratos.json').write_text(json.dumps(cfg)); (t/'identity.schema.json').write_bytes((ROOT/'infra/dev/identity/identity.schema.json').read_bytes())
@@ -597,6 +598,20 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
    check('one browser order after lost reply and full release',len(get('/orders',a[1])[1])==orders_before+1 and get('/orders',a[1])[1][-1]['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==450 and get(f'/public/stores/{pub_id}/items')[1]==stock_before)
    check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
+   op_ret_req={'name':'متجر مراجعة الإعادة','requestId':'e1234567-1111-4111-8111-111111111111'}
+   op_pub_req={'name':'متجر مراجعة النشر','requestId':'e2234567-1111-4111-8111-111111111111'}
+   st,op_ret_store=create(d[1],op_ret_req)
+   check('merchant D creates draft for operator return browser test',st==200)
+   st,_=call(url,f"/stores/{op_ret_store['id']}/draft",'PUT',{'name':op_ret_req['name'],'city':'صنعاء','address':'شارع حدة','activity':'بقالة','revision':'1','stage':'submitted'},token(d[1]))
+   check('merchant D submits return candidate store',st==200)
+   st,op_pub_store=create(d[1],op_pub_req)
+   check('merchant D creates draft for operator publish browser test',st==200)
+   st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   check('merchant D submits publish candidate store',st==200)
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name']]),text=True,timeout=125,check=True)
+   check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
+   check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
+   check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
@@ -642,7 +657,7 @@ try:
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
    for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
    shutil.copytree(APP/'app',ui/'app');shutil.copytree(APP/'src',ui/'src')
-   for folder in ('packages','apps/customer','apps/captain'):
+   for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))
    import struct,zlib
    (ui/'assets').mkdir()
