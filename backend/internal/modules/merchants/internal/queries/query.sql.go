@@ -29,10 +29,10 @@ func (q *Queries) CreateStoreDraft(ctx context.Context, arg CreateStoreDraftPara
 }
 
 const getAccessibleStore = `-- name: GetAccessibleStore :one
-SELECT s.id, s.name FROM scope_probe.stores s
+SELECT s.id, s.name FROM merchants.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
 JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-JOIN scope_probe.grants g ON g.store_id = s.id
+JOIN identity.store_access_grants g ON g.store_id = s.id
 WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL
 `
 
@@ -41,9 +41,9 @@ type GetAccessibleStoreParams struct {
 	ID       int64
 }
 
-func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStoreParams) (ScopeProbeStore, error) {
+func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStoreParams) (MerchantsStore, error) {
 	row := q.db.QueryRow(ctx, getAccessibleStore, arg.PersonID, arg.ID)
-	var i ScopeProbeStore
+	var i MerchantsStore
 	err := row.Scan(&i.ID, &i.Name)
 	return i, err
 }
@@ -91,8 +91,8 @@ const isStoreOwner = `-- name: IsStoreOwner :one
 SELECT EXISTS(
     SELECT 1 FROM merchants.store_owners o
     JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-    JOIN scope_probe.identity_links l ON l.person_id = m.person_id
-    JOIN scope_probe.grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
+    JOIN identity.identity_links l ON l.person_id = m.person_id
+    JOIN identity.store_access_grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
     WHERE l.provider_subject = $1 AND o.store_id = $2
 )::boolean AS owned
 `
@@ -110,22 +110,22 @@ func (q *Queries) IsStoreOwner(ctx context.Context, arg IsStoreOwnerParams) (boo
 }
 
 const listAccessibleStores = `-- name: ListAccessibleStores :many
-SELECT s.id, s.name FROM scope_probe.stores s
+SELECT s.id, s.name FROM merchants.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
 JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-JOIN scope_probe.grants g ON g.store_id = s.id
+JOIN identity.store_access_grants g ON g.store_id = s.id
 WHERE g.person_id = $1 AND g.revoked_at IS NULL ORDER BY s.id
 `
 
-func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]ScopeProbeStore, error) {
+func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]MerchantsStore, error) {
 	rows, err := q.db.Query(ctx, listAccessibleStores, personID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ScopeProbeStore
+	var items []MerchantsStore
 	for rows.Next() {
-		var i ScopeProbeStore
+		var i MerchantsStore
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}

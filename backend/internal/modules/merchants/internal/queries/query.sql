@@ -1,14 +1,14 @@
 -- name: ListAccessibleStores :many
-SELECT s.id, s.name FROM scope_probe.stores s
+SELECT s.id, s.name FROM merchants.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
 JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-JOIN scope_probe.grants g ON g.store_id = s.id
+JOIN identity.store_access_grants g ON g.store_id = s.id
 WHERE g.person_id = $1 AND g.revoked_at IS NULL ORDER BY s.id;
 -- name: GetAccessibleStore :one
-SELECT s.id, s.name FROM scope_probe.stores s
+SELECT s.id, s.name FROM merchants.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
 JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-JOIN scope_probe.grants g ON g.store_id = s.id
+JOIN identity.store_access_grants g ON g.store_id = s.id
 WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL;
 
 -- name: CreateStoreDraft :one
@@ -47,7 +47,7 @@ FROM merchants.published_stores WHERE id = $1;
 SELECT EXISTS(
     SELECT 1 FROM merchants.store_owners o
     JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
-    JOIN scope_probe.identity_links l ON l.person_id = m.person_id
-    JOIN scope_probe.grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
+    JOIN identity.identity_links l ON l.person_id = m.person_id
+    JOIN identity.store_access_grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
     WHERE l.provider_subject = $1 AND o.store_id = $2
 )::boolean AS owned;

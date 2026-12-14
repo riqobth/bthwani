@@ -12,6 +12,11 @@ type MerchantsPublishedStore struct {
 	Activity string
 }
 
+type MerchantsStore struct {
+	ID   int64
+	Name string
+}
+
 type OperatorsReviewableStore struct {
 	ID         int64
 	Name       string
@@ -32,9 +37,4 @@ type OperatorsSubmittedStore struct {
 	Stage      string
 	Revision   int64
 	ReviewNote string
-}
-
-type ScopeProbeStore struct {
-	ID   int64
-	Name string
 }

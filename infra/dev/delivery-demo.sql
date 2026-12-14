@@ -10,12 +10,12 @@ DECLARE
     item bigint;
     purchase bigint;
 BEGIN
-    IF EXISTS (SELECT FROM scope_probe.identity_links WHERE provider_subject=buyer AND person_id=7101)
-       AND EXISTS (SELECT FROM scope_probe.identity_links WHERE provider_subject=courier AND person_id=7102)
+    IF EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
+       AND EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
     THEN RETURN; END IF;
-    SELECT provider_subject INTO STRICT merchant FROM scope_probe.identity_links WHERE person_id=1;
-    INSERT INTO scope_probe.people VALUES (7101),(7102),(7103);
-    INSERT INTO scope_probe.identity_links VALUES (buyer,7101),(courier,7102),(reviewer,7103);
+    SELECT provider_subject INTO STRICT merchant FROM identity.identity_links WHERE person_id=1;
+    INSERT INTO identity.people VALUES (7101),(7102),(7103);
+    INSERT INTO identity.identity_links VALUES (buyer,7101),(courier,7102),(reviewer,7103);
     INSERT INTO operators.operators VALUES (7103,7103,'active');
     shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
     IF shop <= 0 OR merchants.save_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي','مخبز','submitted') <> 2 THEN

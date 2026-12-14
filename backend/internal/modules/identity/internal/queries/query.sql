@@ -1,6 +1,6 @@
 -- name: IsActiveOperator :one
 SELECT EXISTS(
-    SELECT 1 FROM scope_probe.identity_links l
+    SELECT 1 FROM identity.identity_links l
     JOIN operators.operators o ON o.person_id = l.person_id
     WHERE l.provider_subject = $1 AND o.state = 'active'
 )::boolean AS active;

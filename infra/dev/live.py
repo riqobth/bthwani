@@ -138,12 +138,12 @@ def seed(keys):
     email = "merchant-" + state.name + "@example.invalid"
     subject = register(email, keys["password"])
     sql = f"""BEGIN;
-    INSERT INTO scope_probe.people VALUES (1) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.people VALUES (1) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
     INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
+    INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
     INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
@@ -159,8 +159,8 @@ def seed_operator():
     password = secrets.token_hex(16)
     subject = register(email, password)
     sql = f"""BEGIN;
-    INSERT INTO scope_probe.people VALUES (5) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.people VALUES (5) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
     INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",

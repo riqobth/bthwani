@@ -79,7 +79,7 @@ def verify_remaining():
   s,v=call(kurl,'/self-service/login?flow='+f['id'],'POST',{'method':'password','identifier':a[2],'password':a[3]});assert s==200
   check('same provider identity on relogin',v['session']['identity']['id']==a[0])
   check('relogin does not restore revoked grant',get('/stores',v['session_token'])==(200,[]))
-  stage='mapping removal';sql('DELETE FROM scope_probe.identity_links WHERE person_id=2')
+  stage='mapping removal';sql('DELETE FROM identity.identity_links WHERE person_id=2')
   check('removed mapping denied',get('/stores',b[1])[0]==403)
   stage='provider outage'; docker('stop',kr)
   check('browser provider outage fails closed',browser_call(b2,'/stores')[0]==503)
@@ -177,7 +177,7 @@ try:
   check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
   stage='register'; a=register(1);b=register(2);c=register(3)
   check('three distinct real identities',len({a[0],b[0],c[0]})==3)
-  stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
+  stage='seed'; sql(f"INSERT INTO identity.people VALUES (1),(2); INSERT INTO merchants.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO identity.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   stage='backend'; proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
@@ -254,7 +254,7 @@ try:
   else:
    print('NOT RUN optional Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
   stage='privileges'
-  check('runtime cannot write mapping or grants',sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.identity_links','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','scope_probe.grants','INSERT,UPDATE,DELETE')")=='t')
+  check('runtime cannot write mapping or grants',sql("SELECT NOT has_table_privilege('scope_runtime','identity.identity_links','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','identity.store_access_grants','INSERT,UPDATE,DELETE')")=='t')
   stage='browser session qualification'
   class NoRedirect(urllib.request.HTTPRedirectHandler):
    def redirect_request(self,*args,**kwargs): return None
@@ -332,9 +332,9 @@ try:
   check('full escaped profile reaches revision validation',save(maximum)[0]==409)
   check('private draft hidden across Merchants',get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
   check('browser origin required on edits',browser_call(b1,profile_path,'PUT',profile)[0]==403)
-  sql(f"INSERT INTO scope_probe.grants(person_id,store_id) VALUES (2,{created['id']})")
+  sql(f"INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (2,{created['id']})")
   check('read grant cannot edit or inspect profile',get('/stores/'+str(created['id']),b[1])[0]==200 and get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
-  sql(f"UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
   profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='مخبز',name=n) for n in ['متجر أول','متجر ثان']]
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    saved=list(pool.map(save,profiles))
@@ -349,7 +349,7 @@ try:
   check('withdraw preserves profile',save(dict(submitted,stage='draft'))==(200,dict(current,revision='4')))
   stage='operator review and public discovery'
   op=register(5); d=register(6)
-  sql(f"INSERT INTO scope_probe.people VALUES(5),(6); INSERT INTO scope_probe.identity_links VALUES ('{op[0]}',5),('{d[0]}',6); INSERT INTO operators.operators VALUES(201,5,'active'); INSERT INTO merchants.merchants VALUES(106,6,'active')")
+  sql(f"INSERT INTO identity.people VALUES(5),(6); INSERT INTO identity.identity_links VALUES ('{op[0]}',5),('{d[0]}',6); INSERT INTO operators.operators VALUES(201,5,'active'); INSERT INTO merchants.merchants VALUES(106,6,'active')")
   check('runtime cannot assign operators directly',sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=='t')
   pub_req=dict(name='متجر للنشر',requestId='8a21f44b-1122-4a9b-8e23-92f1e1a0d111')
   st,pub_store=create(d[1],pub_req)
@@ -510,8 +510,8 @@ try:
   check('concurrent refund retries return the same release',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
   stage='Store Captain custody and customer confirmation'
   cap1,cap2=register(7),register(8)
-  sql(f"""INSERT INTO scope_probe.people VALUES (7),(8);
-    INSERT INTO scope_probe.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
+  sql(f"""INSERT INTO identity.people VALUES (7),(8);
+    INSERT INTO identity.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
     INSERT INTO fulfillment.captains (person_id,active,available_until) VALUES (7,true,NULL),(8,true,now()-interval '1 minute');
     INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
   st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -594,7 +594,7 @@ try:
   stage='operator merchant and captain admission'
   check('runtime cannot write admissions directly',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','fulfillment.captains','INSERT,UPDATE,DELETE')")=='t')
   cand=register(20)
-  sql(f"INSERT INTO scope_probe.people VALUES(20),(21); INSERT INTO scope_probe.identity_links VALUES ('{cand[0]}',20)")
+  sql(f"INSERT INTO identity.people VALUES(20),(21); INSERT INTO identity.identity_links VALUES ('{cand[0]}',20)")
   check('non-operator denied admission endpoints',get('/operator/merchants',a[1])[0]==403 and call(url,'/operator/merchants/20','PUT',{'state':'active'},token(a[1]))[0]==403 and get('/operator/captains',a[1])[0]==403 and call(url,'/operator/captains/20','PUT',{'active':True},token(a[1]))[0]==403)
   check('admission rejects unknown person and invalid input',call(url,'/operator/merchants/999999','PUT',{'state':'active'},token(op[1]))[0]==404 and call(url,'/operator/captains/999999','PUT',{'active':True},token(op[1]))[0]==404 and call(url,'/operator/merchants/20','PUT',{'state':'unknown'},token(op[1]))[0]==400)
   st,pending_m=call(url,'/operator/merchants/20','PUT',{'state':'pending'},token(op[1]))
@@ -612,13 +612,13 @@ try:
   check('store owner links, lists, deactivates, and reactivates captain',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}) and any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}))
   check('store owner membership restored clean',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
   stage='self-service onboarding'
-  check('runtime cannot write people or identity_links directly',sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.people','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','scope_probe.identity_links','INSERT,UPDATE,DELETE')")=='t')
+  check('runtime cannot write people or identity_links directly',sql("SELECT NOT has_table_privilege('scope_runtime','identity.people','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','identity.identity_links','INSERT,UPDATE,DELETE')")=='t')
   fresh=register(30)
   check('unregistered identity denied stores and missing me profile',get('/me',fresh[1])[0]==404 and get('/stores',fresh[1])[0]==403 and call(url,'/me/merchant-application','POST',None,token(fresh[1]))[0]==403)
   with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
    registrations=list(pool.map(lambda _:call(url,'/me/register','POST',None,token(fresh[1])),range(4)))
   (st1,p1),(st2,p2)=registrations[:2]
-  check('concurrent registration creates one stable person',all(r==registrations[0] and r[0]==200 for r in registrations) and sql(f"SELECT count(*) FROM scope_probe.identity_links WHERE provider_subject='{fresh[0]}'")=='1')
+  check('concurrent registration creates one stable person',all(r==registrations[0] and r[0]==200 for r in registrations) and sql(f"SELECT count(*) FROM identity.identity_links WHERE provider_subject='{fresh[0]}'")=='1')
   check('self-service person registration idempotent and scoped',st1==200 and st2==200 and p1==p2 and p1['personId']>=10000 and p1['merchantState']=='none' and p1['captainState']=='none' and p1['isOperator'] is False and get('/me',fresh[1])==(200,p1) and get('/stores',fresh[1])==(200,[]))
   st_m,pm=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
   st_m2,pm2=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
@@ -628,7 +628,7 @@ try:
   check('operator approval reflected in me profile',call(url,f"/operator/merchants/{p1['personId']}",'PUT',{'state':'active'},token(op[1]))[0]==200 and call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':True},token(op[1]))[0]==200 and get('/me',fresh[1])[1]=={'personId':p1['personId'],'merchantState':'active','captainState':'active','isOperator':False})
   check('captain deactivation is not a new application',call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':False},token(op[1]))[0]==200 and call(url,'/me/captain-application','POST',None,token(fresh[1]))[1]['captainState']=='inactive' and get('/captain/availability',fresh[1])[0]==404)
   check('runtime cannot edit retired subjects',sql("SELECT NOT has_table_privilege('scope_runtime','identity.retired_subjects','INSERT,UPDATE,DELETE')")=='t')
-  sql(f"DELETE FROM scope_probe.identity_links WHERE provider_subject='{fresh[0]}'")
+  sql(f"DELETE FROM identity.identity_links WHERE provider_subject='{fresh[0]}'")
   check('removed identity cannot silently self-register again',call(url,'/me/register','POST',None,token(fresh[1]))[0]==403 and get('/stores',fresh[1])[0]==403)
   # Real browser registration through the product's same-origin proxy.
   reg_browser,_=browser()
@@ -695,7 +695,7 @@ try:
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)
-   sql(f"INSERT INTO scope_probe.people VALUES(4); INSERT INTO scope_probe.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+   sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=120,check=True)
    check('browser journey isolated from persistent preview',True)
   for state in ('pending','suspended'):
@@ -707,7 +707,7 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
-  stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
+  stage='grant revocation';sql('UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1')
   check('revoked owner cannot edit draft',save(dict(current,revision='4'))[0]==404)
   check('replay cannot restore revoked access',create(a[1])[0]==409)
   check('revocation immediate list',get('/stores',a[1])==(200,[]))
