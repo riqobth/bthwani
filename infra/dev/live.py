@@ -24,8 +24,9 @@ origin = "http://127.0.0.1:60279"
 identity = "http://127.0.0.1:60281"
 api = "http://127.0.0.1:60282"
 metro = "http://127.0.0.1:60283"
-roles = ("merchant", "customer", "captain")
-services = {"api": (60282, "/stores", 401), **{role: (60283, "/status", 200) for role in roles},
+roles = ("merchant", "customer", "captain", "operator")
+services = {"api": (60282, "/stores", 401),
+            **{role: (60283, "/" if role == "operator" else "/status", 200) for role in roles},
             "gateway": (60279, "/stores", 401)}
 env = os.environ
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
@@ -150,6 +151,23 @@ def seed(keys):
     (state / "seeded").touch()
 
 
+def seed_operator():
+    path = state / "operator.txt"
+    if path.exists():
+        return
+    email = "operator-" + state.name + "@example.invalid"
+    password = secrets.token_hex(16)
+    subject = register(email, password)
+    sql = f"""BEGIN;
+    INSERT INTO scope_probe.people VALUES (5) ON CONFLICT DO NOTHING;
+    INSERT INTO scope_probe.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
+    INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
+    COMMIT;"""
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "stores", input=sql, text=True)
+    path.write_text(email + "\n" + password + "\n")
+
+
 def delivery_demo():
     participants = {}
     for role in ("customer", "captain"):
@@ -188,8 +206,9 @@ def up(role):
         dependencies.extend(sorted(Path(folder).glob("*/package.json")))
     fingerprint = hashlib.sha256(b"".join(p.read_bytes() for p in dependencies)).digest()
     installed = state / "installed"
+    ui_bin = root / "apps" / role / "node_modules/.bin" / ("vite" if role == "operator" else "expo")
     if (not installed.exists() or installed.read_bytes() != fingerprint
-            or not Path(f"apps/{role}/node_modules/.bin/expo").is_file()):
+            or not ui_bin.is_file()):
         if active(role):
             run("systemctl", "--user", "stop", unit(role))
         run(env["BTHWANI_PNPM"], "install", "--offline", "--frozen-lockfile",
@@ -220,6 +239,8 @@ def up(role):
     run(*compose, "up", "-d", "--pull", "never", "identity")
     wait(60281, "/health/ready", 200)
     seed(keys)
+    if role == "operator":
+        seed_operator()
     if args.delivery_demo:
         delivery_demo()
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
@@ -228,15 +249,21 @@ def up(role):
            "PROBE_SYNTHETIC_LOCAL": "1", "PROBE_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "PROBE_IDENTITY_URL": identity, "PROBE_LISTEN": "127.0.0.1:60282", "PROBE_BROWSER_ORIGIN": origin})
     app = root / "apps" / role
-    start(role, app, [app / "node_modules/.bin/expo", "start", "--localhost",
-          "--port", "60283", "--max-workers", "4"],
-          {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
+    if role == "operator":
+        start(role, app, [ui_bin, "--host", "127.0.0.1", "--port", "60283", "--strictPort"],
+              {"PATH": common["PATH"]})
+    else:
+        start(role, app, [ui_bin, "start", "--localhost",
+              "--port", "60283", "--max-workers", "4"],
+              {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
     # Replacing a running Go binary on disk leaves the old routes in memory.
-    gateway_version = hashlib.sha256((state / "gateway").read_bytes()).digest()
+    ui_mode = "vite" if role == "operator" else "metro"
+    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + ui_mode.encode()).digest()
     running_version = state / "gateway.running"
     if active("gateway") and (not running_version.exists() or running_version.read_bytes() != gateway_version):
         run("systemctl", "--user", "stop", unit("gateway"))
-    start("gateway", root, [state / "gateway"], {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro})
+    start("gateway", root, [state / "gateway"],
+          {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro, "DEV_UI_MODE": ui_mode, "DEV_REPO_ROOT": str(root)})
     running_version.write_bytes(gateway_version)
     wait(60279, "/", 200)
     print(role.title(), origin)
@@ -252,7 +279,7 @@ args = parser.parse_args()
 if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
 if args.action == "up" and args.service and args.service not in roles:
-    parser.error("select merchant, customer or captain")
+    parser.error("select merchant, customer, captain or operator")
 os.umask(0o077)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
