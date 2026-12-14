@@ -24,7 +24,7 @@ BEGIN
     IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3 THEN
         RAISE EXCEPTION 'Demo Store publication failed';
     END IF;
-    INSERT INTO fulfillment.captains VALUES (7102,true,'infinity');
+    INSERT INTO fulfillment.captains (person_id,active) VALUES (7102,true);
     INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
     item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
     purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2]);

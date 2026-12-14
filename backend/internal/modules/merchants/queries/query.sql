@@ -154,3 +154,11 @@ WHERE provider_subject = $1 ORDER BY order_id;
 -- name: DeliveryAction :one
 SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(action)::text, sqlc.arg(proof)::text)::bigint AS revision;
+
+-- name: CaptainAvailability :one
+SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+WHERE provider_subject = $1;
+
+-- name: SetCaptainAvailability :one
+SELECT fulfillment.set_availability(sqlc.arg(subject)::uuid, sqlc.arg(expected)::bigint,
+ sqlc.arg(duration_minutes)::integer)::bigint AS revision;

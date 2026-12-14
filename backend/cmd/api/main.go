@@ -204,6 +204,7 @@ func main() {
 	mux.Handle("/orders", stores)
 	mux.Handle("/orders/", stores)
 	mux.Handle("/wallet", stores)
+	mux.Handle("/captain/availability", stores)
 	mux.Handle("/merchant/", stores)
 	mux.Handle("/operator/", stores)
 	mux.Handle("/public/", stores)

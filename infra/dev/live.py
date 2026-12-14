@@ -231,7 +231,13 @@ def up(role):
     start(role, app, [app / "node_modules/.bin/expo", "start", "--localhost",
           "--port", "60283", "--max-workers", "4"],
           {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
+    # Replacing a running Go binary on disk leaves the old routes in memory.
+    gateway_version = hashlib.sha256((state / "gateway").read_bytes()).digest()
+    running_version = state / "gateway.running"
+    if active("gateway") and (not running_version.exists() or running_version.read_bytes() != gateway_version):
+        run("systemctl", "--user", "stop", unit("gateway"))
     start("gateway", root, [state / "gateway"], {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro})
+    running_version.write_bytes(gateway_version)
     wait(60279, "/", 200)
     print(role.title(), origin)
     if (state / (role + ".txt")).exists():

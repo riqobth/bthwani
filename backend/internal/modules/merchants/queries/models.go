@@ -162,9 +162,17 @@ type FinancePosting struct {
 }
 
 type FulfillmentCaptain struct {
-	PersonID       int64
-	Active         bool
-	AvailableUntil pgtype.Timestamptz
+	PersonID             int64
+	Active               bool
+	AvailableUntil       pgtype.Timestamptz
+	AvailabilityRevision int64
+	LastMinutes          pgtype.Int4
+}
+
+type FulfillmentCaptainAvailability struct {
+	ProviderSubject      pgtype.UUID
+	AvailabilityRevision int64
+	RemainingSeconds     int64
 }
 
 type FulfillmentCaptainBoard struct {
