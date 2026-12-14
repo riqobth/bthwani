@@ -148,9 +148,9 @@ SELECT merchant_id, account_id, currency, balance_minor
 FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency;
 
 -- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision FROM fulfillment.captain_tasks
+SELECT order_id, store_id, stage, revision, handoff_code FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
 
 -- name: DeliveryAction :one
-SELECT fulfillment.transition(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
- sqlc.arg(expected)::bigint, sqlc.arg(action)::text, NULL)::bigint AS revision;
+SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(action)::text, sqlc.arg(proof)::text)::bigint AS revision;

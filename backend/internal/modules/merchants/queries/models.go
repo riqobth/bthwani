@@ -166,6 +166,15 @@ type FulfillmentCaptain struct {
 	AvailableUntil pgtype.Timestamptz
 }
 
+type FulfillmentCaptainBoard struct {
+	ProviderSubject pgtype.UUID
+	OrderID         int64
+	StoreID         int64
+	Stage           string
+	Revision        int64
+	HandoffCode     string
+}
+
 type FulfillmentCaptainTask struct {
 	ProviderSubject pgtype.UUID
 	OrderID         int64
@@ -175,9 +184,11 @@ type FulfillmentCaptainTask struct {
 }
 
 type FulfillmentDelivery struct {
-	OrderID   int64
-	CaptainID pgtype.Int8
-	Stage     string
+	OrderID     int64
+	CaptainID   pgtype.Int8
+	Stage       string
+	HandoffCode pgtype.Text
+	RetryAfter  pgtype.Timestamptz
 }
 
 type FulfillmentEvent struct {

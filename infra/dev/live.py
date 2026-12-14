@@ -1,4 +1,4 @@
-"""Persistent, loopback-only synthetic Merchant development on Linux."""
+"""Persistent, loopback-only synthetic Expo development on Linux."""
 import argparse
 import fcntl
 import hashlib
@@ -24,7 +24,8 @@ origin = "http://127.0.0.1:60279"
 identity = "http://127.0.0.1:60281"
 api = "http://127.0.0.1:60282"
 metro = "http://127.0.0.1:60283"
-services = {"api": (60282, "/stores", 401), "merchant": (60283, "/status", 200),
+roles = ("merchant", "customer", "captain")
+services = {"api": (60282, "/stores", 401), **{role: (60283, "/status", 200) for role in roles},
             "gateway": (60279, "/stores", 401)}
 env = os.environ
 compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
@@ -107,15 +108,12 @@ def start(name, cwd, command, extra):
     wait(*services[name])
 
 
-def seed(keys):
-    if (state / "seeded").exists():
-        return
-    email = "merchant-" + state.name + "@example.invalid"
+def register(email, password):
     def flow(kind):
         url = identity + "/self-service/" + kind
         with http.open(url + "/api", timeout=5) as response:
             flow_id = json.load(response)["id"]
-        body = {"method": "password", "password": keys["password"]}
+        body = {"method": "password", "password": password}
         if kind == "registration":
             body["traits"] = {"email": email}
         else:
@@ -126,11 +124,18 @@ def seed(keys):
             data = json.load(response)
         return UUID(data["session"]["identity"]["id"])
     try:
-        subject = flow("registration")
+        return flow("registration")
     except urllib.error.HTTPError as e:
         if e.code != 400:
             raise
-        subject = flow("login")
+        return flow("login")
+
+
+def seed(keys):
+    if (state / "seeded").exists():
+        return
+    email = "merchant-" + state.name + "@example.invalid"
+    subject = register(email, keys["password"])
     sql = f"""BEGIN;
     INSERT INTO scope_probe.people VALUES (1) ON CONFLICT DO NOTHING;
     INSERT INTO scope_probe.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
@@ -145,7 +150,26 @@ def seed(keys):
     (state / "seeded").touch()
 
 
-def up():
+def delivery_demo():
+    participants = {}
+    for role in ("customer", "captain"):
+        path = state / (role + ".txt")
+        if not path.exists():
+            with path.open("x") as f:
+                f.write(f"{role}-{state.name}@example.invalid\n{secrets.token_hex(16)}\n")
+        participants[role] = register(*path.read_text().splitlines())
+    sql = Path("infra/dev/delivery-demo.sql").read_text()
+    for role, subject in participants.items():
+        sql = sql.replace("@" + role, str(subject))
+    run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
+        "-U", "postgres", "-d", "stores", input=sql, text=True)
+
+
+def up(role):
+    running = next((r for r in roles if active(r)), None)
+    role = role or running or "merchant"
+    if running and role != running:
+        raise SystemExit(f"Metro is serving {running}. Run ./dev live stop {running} before switching to {role}.")
     cache = Path(env["BTHWANI_CACHE"])
     common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
                   str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
@@ -159,14 +183,15 @@ def up():
         raise SystemExit("Applied migration history changed. Restore the original files.")
     if active("api") and (not applied.exists() or schema != applied.read_bytes()):
         run("systemctl", "--user", "stop", unit("api"))
-    dependencies = [Path(n) for n in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
-                                      "apps/merchant/package.json")]
+    dependencies = [Path(n) for n in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")]
+    for folder in ("apps", "packages"):
+        dependencies.extend(sorted(Path(folder).glob("*/package.json")))
     fingerprint = hashlib.sha256(b"".join(p.read_bytes() for p in dependencies)).digest()
     installed = state / "installed"
     if (not installed.exists() or installed.read_bytes() != fingerprint
-            or not Path("apps/merchant/node_modules/.bin/expo").is_file()):
-        if active("merchant"):
-            run("systemctl", "--user", "stop", unit("merchant"))
+            or not Path(f"apps/{role}/node_modules/.bin/expo").is_file()):
+        if active(role):
+            run("systemctl", "--user", "stop", unit(role))
         run(env["BTHWANI_PNPM"], "install", "--offline", "--frozen-lockfile",
             "--ignore-scripts", "--strict-peer-dependencies", "--store-dir", cache / "pnpm-store",
             env={**env, "XDG_CACHE_HOME": str(cache / "npm-cache"),
@@ -195,26 +220,33 @@ def up():
     run(*compose, "up", "-d", "--pull", "never", "identity")
     wait(60281, "/health/ready", 200)
     seed(keys)
+    if args.delivery_demo:
+        delivery_demo()
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            "PROBE_SYNTHETIC_LOCAL": "1", "PROBE_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
            "PROBE_IDENTITY_URL": identity, "PROBE_LISTEN": "127.0.0.1:60282", "PROBE_BROWSER_ORIGIN": origin})
-    app = root / "apps/merchant"
-    start("merchant", app, [app / "node_modules/.bin/expo", "start", "--localhost",
+    app = root / "apps" / role
+    start(role, app, [app / "node_modules/.bin/expo", "start", "--localhost",
           "--port", "60283", "--max-workers", "4"],
           {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
     start("gateway", root, [state / "gateway"], {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro})
     wait(60279, "/", 200)
-    print("Merchant", origin, "Synthetic login stored in", state / "merchant.txt")
+    print(role.title(), origin)
+    if (state / (role + ".txt")).exists():
+        print("Synthetic login stored in", state / (role + ".txt"))
 
 
 parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs"])
 parser.add_argument("service", nargs="?", choices=list(services))
+parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
-if args.action == "up" and args.service:
-    parser.error("up starts missing services and reuses the running stack")
+if args.delivery_demo and args.action != "up":
+    parser.error("--delivery-demo requires up")
+if args.action == "up" and args.service and args.service not in roles:
+    parser.error("select merchant, customer or captain")
 os.umask(0o077)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
@@ -222,7 +254,7 @@ with (state / "lifecycle.lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     names = [args.service] if args.service else list(reversed(services))
     if args.action == "up":
-        up()
+        up(args.service)
     elif args.action == "stop":
         for name in names:
             if active(name):

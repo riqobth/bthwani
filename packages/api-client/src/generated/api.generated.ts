@@ -349,7 +349,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. */
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. */
         post: operations["TransitionDelivery"];
         delete?: never;
         options?: never;
@@ -574,6 +574,8 @@ export interface components {
             /** @enum {string} */
             action: "request" | "claim" | "pickup" | "receive" | "withdraw";
             revision: string;
+            /** @description Required only for receive. Read from the assigned Captain at handover. */
+            handoffCode?: string;
         };
         DeliveryResult: {
             revision: string;
@@ -585,6 +587,8 @@ export interface components {
             storeId: number;
             stage: components["schemas"]["DeliveryStatus"];
             revision: string;
+            /** @description Only while this Captain has custody. Show at handover. */
+            handoffCode?: string;
         };
     };
     responses: never;

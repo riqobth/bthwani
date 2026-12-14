@@ -30,7 +30,7 @@ def generate():
         queries = Path("internal/modules/merchants/queries")
         spec = Path("contracts/http/openapi.json")
         server = Path("internal/transport/httpapi/api.gen.go")
-        client = Path("../apps/merchant/src/api.generated.ts")
+        client = Path("../packages/api-client/src/generated/api.generated.ts")
         shutil.copytree("database", stage / "database")
         (stage / queries).mkdir(parents=True)
         shutil.copy(queries / "query.sql", stage / queries)

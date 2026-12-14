@@ -26,7 +26,7 @@ if sys.argv[1:]:
  os.chdir(root)
  os.execv(sys.executable,[sys.executable,"-B","infra/dev/live.py",*sys.argv[2:]])
 files=[pathlib.Path(n) for n in ("package.json","pnpm-workspace.yaml","pnpm-lock.yaml","dev")]
-for folder in ("apps/merchant","backend","infra/dev/identity","infra/dev/gateway","tests/journeys/merchant-store-access","tools/locked-migrate"):
+for folder in ("apps","packages","backend","infra/dev/identity","infra/dev/gateway","tests/journeys/merchant-store-access","tools/locked-migrate"):
  for path in sorted((root/folder).rglob("*")):
   relative=path.relative_to(root)
   if any(n in ("node_modules",".expo","dist-web","dist","__pycache__","tmp") for n in relative.parts):continue
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(prefix="bthwani-product-check-") as td:
  env.pop("BTHWANI_LIVE_WORKSPACE",None)
  r=subprocess.run(["/bin/sh",str(work/"tests/journeys/merchant-store-access/qualification/verify-worktree.sh")],cwd=work,env=env)
  if r.returncode:raise SystemExit(r.returncode)
- for name in ("pnpm-lock.yaml","apps/merchant/src/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","backend/internal/modules/merchants/queries/db.go","backend/internal/modules/merchants/queries/models.go","backend/internal/modules/merchants/queries/query.sql.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum"):
+ for name in ("pnpm-lock.yaml","packages/api-client/src/generated/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","backend/internal/modules/merchants/queries/db.go","backend/internal/modules/merchants/queries/models.go","backend/internal/modules/merchants/queries/query.sql.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum"):
   assert hashlib.sha256((work/name).read_bytes()).hexdigest()==before[name],name
  print("PASS regenerated files and locks identical to product snapshot",flush=True)
 assert before==hashes()

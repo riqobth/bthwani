@@ -21,6 +21,11 @@ import (
 )
 
 func stringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
+	fields, ok := allowedStringFields(body, limit, names...)
+	return fields, ok && len(fields) == len(names)
+}
+
+func allowedStringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
 	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
 	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
 		return nil, false
@@ -52,7 +57,7 @@ func stringFields(body io.Reader, limit int, names ...string) (map[string]string
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}
-	return fields, len(fields) == len(names)
+	return fields, true
 }
 
 func validField(value string, limit int) bool {

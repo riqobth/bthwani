@@ -3646,7 +3646,7 @@
             }
           }
         },
-        "description": "Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup."
+        "description": "Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry."
       }
     },
     "/orders/deliveries": {
@@ -4555,6 +4555,11 @@
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "handoffCode": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "Required only for receive. Read from the assigned Captain at handover."
           }
         }
       },
@@ -4599,6 +4604,11 @@
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "handoffCode": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$",
+            "description": "Only while this Captain has custody. Show at handover."
           }
         }
       }

@@ -277,3 +277,25 @@ test('store orders and merchant wallets validate contract and actions',async()=>
   await assert.rejects(client('native').merchantWallets(native),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('delivery reads validate custody and receipts stay scoped to the signed-in actor',async()=>{
+ const s={mode:'browser'};
+ const task={orderId:9,storeId:7,stage:'picked_up',revision:'11',handoffCode:'0abdc987'};
+ try{
+  fixture([task]);
+  assert.deepEqual(await client('browser').captainTasks(s),[task]);
+  for(const invalid of [[task,task],[{...task,stage:'offered'}],[{...task,handoffCode:null}],[{...task,stage:'other'}]]){
+   fixture(invalid);
+   await assert.rejects(client('browser').captainTasks(s),rejected(503));
+  }
+  const body={action:'receive',revision:'11',handoffCode:task.handoffCode};
+  const requests=fixture({revision:'12'});
+  assert.equal(await client('browser').delivery(s,9,body),'12');
+  assert.deepEqual(await requests[0].json(),body);
+  assert.equal(new URL(requests[0].url).pathname,'/orders/9/delivery');
+  await assert.rejects(client('browser').delivery(s,9,{...body,action:'pickup'}),rejected(400));
+  await assert.rejects(client('browser').delivery(s,9,{...body,handoffCode:'bad'}),rejected(400));
+  fixture({revision:'13'});
+  await assert.rejects(client('browser').delivery(s,9,body),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

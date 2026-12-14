@@ -106,11 +106,38 @@ An immediate retry by the same actor returns the recorded revision.
    via GET `/orders/deliveries` and sends `claim` to the delivery endpoint.
 3. The Merchant refreshes Store orders and chooses `authorize` or
    `reoffer` on the Store transition endpoint. Authorization ends reassignment.
-4. The assigned Captain confirms `pickup`. The ordering Customer confirms
-   `receive` for this self-recipient journey. Only then can the existing
+4. The assigned Captain confirms `pickup`. At handover the Captain shows the
+   eight-character code from their task. The ordering Customer enters it in
+   `handoffCode` with `receive`. A mismatch delays another attempt by three
+   seconds. Confirmation clears the code and retains the actor and event time. Only then can the existing
    Store settlement run. No Captain fee or earnings policy is implied.
 
-The fixture supplies admission, affiliation and availability. Customer and
-Captain interaction is exercised through HTTP. Physical identity verification,
+The fixture supplies admission, affiliation and availability. The code records
+exchange between authenticated roles. Physical identity verification,
 destination handling, timed offer expiry, independent recipients, exceptional
 custody recovery and tracking remain outside this synthetic journey.
+
+
+### Local delivery preview
+
+Use `./dev live up customer --delivery-demo` on the prepared synthetic workstation.
+This opt-in fixture creates separate synthetic logins, a published bakery, and
+one wallet-funded ready order. Repeating the flag preserves the current order.
+Credentials stay in the private state directory printed by the launcher.
+Open the loopback address in a separate browser profile for each role or log
+out before switching. Metro serves one role at a time.
+
+1. Request delivery in Customer. Switch with `./dev live stop customer` and
+   `./dev live up captain`. Accept the offer.
+2. Switch with `./dev live stop captain` and `./dev live up merchant`.
+   Select مخبز التجربة and authorize pickup.
+3. Stop Merchant with `./dev live stop merchant`. Start Captain again, confirm
+   pickup and show the code. Switch back to Customer and confirm receipt.
+   Stop the preview with `./dev live stop`.
+
+The apps refresh status every 12 seconds while active. There is no GPS capture.
+This preview starts at existing orders. It does not provide a checkout screen,
+new Captain enrollment or payout. For the optional two-browser test, provide
+the Playwright environment described above and set `BTHWANI_DELIVERY_BROWSER=1`
+when running `./dev`. It uses separate browser contexts for the two real Web
+exports against disposable Kratos and PostgreSQL services.

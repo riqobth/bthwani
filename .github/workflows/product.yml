@@ -3,7 +3,8 @@ on:
   pull_request:
     paths: &inputs
       - 'backend/**'
-      - 'apps/merchant/**'
+      - 'apps/**'
+      - 'packages/**'
       - 'tools/locked-migrate/**'
       - 'tests/journeys/merchant-store-access/**'
       - 'infra/dev/**'
@@ -65,6 +66,12 @@ jobs:
           cd apps/merchant
           node_modules/.bin/tsc --noEmit -p tsconfig.json
           node_modules/.bin/expo export --platform web --output-dir dist-web
+      - name: Check Customer and Captain types and Web exports
+        run: |
+          for role in customer captain; do
+            (cd "apps/$role" && node_modules/.bin/tsc --noEmit -p tsconfig.json &&
+              node_modules/.bin/expo export --platform web --output-dir dist)
+          done
       - name: Exercise Merchant against real PostgreSQL and Kratos
         run: |
           export BTHWANI_WORKTREE="$PWD"

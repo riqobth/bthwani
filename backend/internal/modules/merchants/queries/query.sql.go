@@ -30,15 +30,16 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 }
 
 const captainTasks = `-- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision FROM fulfillment.captain_tasks
+SELECT order_id, store_id, stage, revision, handoff_code FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
 `
 
 type CaptainTasksRow struct {
-	OrderID  int64
-	StoreID  int64
-	Stage    string
-	Revision int64
+	OrderID     int64
+	StoreID     int64
+	Stage       string
+	Revision    int64
+	HandoffCode string
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -55,6 +56,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 			&i.StoreID,
 			&i.Stage,
 			&i.Revision,
+			&i.HandoffCode,
 		); err != nil {
 			return nil, err
 		}
@@ -172,8 +174,8 @@ func (q *Queries) CreditCustomerWallet(ctx context.Context, arg CreditCustomerWa
 }
 
 const deliveryAction = `-- name: DeliveryAction :one
-SELECT fulfillment.transition($1::uuid, $2::bigint,
- $3::bigint, $4::text, NULL)::bigint AS revision
+SELECT fulfillment.act($1::uuid, $2::bigint,
+ $3::bigint, $4::text, $5::text)::bigint AS revision
 `
 
 type DeliveryActionParams struct {
@@ -181,6 +183,7 @@ type DeliveryActionParams struct {
 	TargetOrder int64
 	Expected    int64
 	Action      string
+	Proof       string
 }
 
 func (q *Queries) DeliveryAction(ctx context.Context, arg DeliveryActionParams) (int64, error) {
@@ -189,6 +192,7 @@ func (q *Queries) DeliveryAction(ctx context.Context, arg DeliveryActionParams) 
 		arg.TargetOrder,
 		arg.Expected,
 		arg.Action,
+		arg.Proof,
 	)
 	var revision int64
 	err := row.Scan(&revision)
