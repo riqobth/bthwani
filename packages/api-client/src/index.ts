@@ -24,6 +24,8 @@ export type MerchantAccount=components['schemas']['MerchantAccount'];
 export type SetMerchantStateInput=components['schemas']['SetMerchantStateInput'];
 export type CaptainAccount=components['schemas']['CaptainAccount'];
 export type SetCaptainStateInput=components['schemas']['SetCaptainStateInput'];
+export type StoreCaptain=components['schemas']['StoreCaptain'];
+export type SetStoreCaptainInput=components['schemas']['SetStoreCaptainInput'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -127,6 +129,17 @@ function parseCaptainAccount(value:unknown):CaptainAccount{
 function parseCaptainAccounts(value:unknown):CaptainAccount[]{
  if(!Array.isArray(value))throw new ServiceError(503);
  const rows=value.map(parseCaptainAccount);
+ if(new Set(rows.map(c=>c.personId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function parseStoreCaptain(value:unknown):StoreCaptain{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !storeId(value.personId)||typeof value.active!=='boolean'||typeof value.captainActive!=='boolean')throw new ServiceError(503);
+ return {personId:value.personId,active:value.active,captainActive:value.captainActive};
+}
+function parseStoreCaptains(value:unknown):StoreCaptain[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreCaptain);
  if(new Set(rows.map(c=>c.personId)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
@@ -568,6 +581,20 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.PUT('/operator/captains/{personId}',{signal,headers:headers(s),params:{path:{personId}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseCaptainAccount(r.data);
+   if(saved.personId!==personId||saved.active!==body.active)throw new ServiceError(503);
+   return saved;
+  }),
+  storeCaptains:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/captains',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreCaptains(r.data);
+  }),
+  setStoreCaptain:(s:Session,id:number,personId:number,body:SetStoreCaptainInput)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(personId)||typeof body.active!=='boolean')throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/captains/{personId}',{signal,headers:writeHeaders(s),params:{path:{id,personId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreCaptain(r.data);
    if(saved.personId!==personId||saved.active!==body.active)throw new ServiceError(503);
    return saved;
   }),

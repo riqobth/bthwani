@@ -394,6 +394,31 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsRe
 	return i, err
 }
 
+const getStoreCaptain = `-- name: GetStoreCaptain :one
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2 AND person_id = $3
+`
+
+type GetStoreCaptainParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+	PersonID        int64
+}
+
+type GetStoreCaptainRow struct {
+	PersonID      int64
+	Active        bool
+	CaptainActive bool
+}
+
+func (q *Queries) GetStoreCaptain(ctx context.Context, arg GetStoreCaptainParams) (GetStoreCaptainRow, error) {
+	row := q.db.QueryRow(ctx, getStoreCaptain, arg.ProviderSubject, arg.StoreID, arg.PersonID)
+	var i GetStoreCaptainRow
+	err := row.Scan(&i.PersonID, &i.Active, &i.CaptainActive)
+	return i, err
+}
+
 const getStoreOrder = `-- name: GetStoreOrder :one
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
@@ -838,6 +863,44 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]MerchantsPublished
 	return items, nil
 }
 
+const listStoreCaptains = `-- name: ListStoreCaptains :many
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2
+ORDER BY person_id
+`
+
+type ListStoreCaptainsParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type ListStoreCaptainsRow struct {
+	PersonID      int64
+	Active        bool
+	CaptainActive bool
+}
+
+func (q *Queries) ListStoreCaptains(ctx context.Context, arg ListStoreCaptainsParams) ([]ListStoreCaptainsRow, error) {
+	rows, err := q.db.Query(ctx, listStoreCaptains, arg.ProviderSubject, arg.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStoreCaptainsRow
+	for rows.Next() {
+		var i ListStoreCaptainsRow
+		if err := rows.Scan(&i.PersonID, &i.Active, &i.CaptainActive); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStoreOrderItems = `-- name: ListStoreOrderItems :many
 SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
 FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AND order_id = $3 ORDER BY item_id
@@ -1129,6 +1192,30 @@ func (q *Queries) SetMerchantState(ctx context.Context, arg SetMerchantStatePara
 	var merchant_id int64
 	err := row.Scan(&merchant_id)
 	return merchant_id, err
+}
+
+const setStoreCaptain = `-- name: SetStoreCaptain :one
+SELECT fulfillment.set_store_captain($1::uuid, $2::bigint,
+ $3::bigint, $4::boolean)::bigint AS person_id
+`
+
+type SetStoreCaptainParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetCaptain int64
+	IsActive      bool
+}
+
+func (q *Queries) SetStoreCaptain(ctx context.Context, arg SetStoreCaptainParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreCaptain,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetCaptain,
+		arg.IsActive,
+	)
+	var person_id int64
+	err := row.Scan(&person_id)
+	return person_id, err
 }
 
 const settleCompletedOrder = `-- name: SettleCompletedOrder :one

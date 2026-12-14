@@ -1,7 +1,8 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance } from '../src/merchant';
+import { merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance } from '../src/merchant';
+import { CaptainsPanel } from '../src/CaptainsPanel';
 import { CatalogPanel } from '../src/CatalogPanel';
 import { DraftEditor } from '../src/DraftEditor';
 import { OrdersPanel } from '../src/OrdersPanel';
@@ -79,6 +80,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [orders,setOrders]=useState<Order[]|null>(null);
+ const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
  const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
@@ -145,7 +147,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -164,7 +166,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setPassword('');setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('');
   try{const rows=await client.list(session);setStores(rows);try{setWallets(await client.merchantWallets(session))}catch{};await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
@@ -175,10 +177,27 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     setProfile(await client.profile(session,id));
     setItems(await client.items(session,id));
     setOrders(await client.storeOrders(session,id));
+    setCaptains(await client.storeCaptains(session,id));
    }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function setStoreCaptain(personId:number,active:boolean):Promise<boolean>{
+  if(!client||!session||!selected||busy||logoutPending)return false;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.setStoreCaptain(session,selected.id,personId,{active});
+   setCaptains(rows=>rows?[...rows.filter(r=>r.personId!==saved.personId),saved].sort((a,b)=>a.personId-b.personId):[saved]);
+   setNotice(saved.active?'تم تفعيل الكابتن على المتجر.':'تم إيقاف الكابتن على المتجر.');
+   return true;
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===404)setError('الكابتن غير مسجل أو غير موجود.');
+   else if(e instanceof ServiceError&&e.status===409)setError('لا يمكن تفعيل هذا الكابتن على المتجر حاليًا.');
+   else if(e instanceof ServiceError&&e.status===400)setError('تحقق من رقم الكابتن.');
+   else setError(explain(e));
+   return false;
+  }finally{setBusy(false)}
  }
  async function refreshOrders(){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -259,7 +278,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -315,6 +334,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
      {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
