@@ -1,0 +1,14 @@
+{
+  "name": "@bthwani/ui-expo",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "tamagui": "3.3.3",
+    "@tamagui/config": "3.3.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3"
+  }
+}

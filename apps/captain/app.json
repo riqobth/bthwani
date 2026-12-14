@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "BTHWANI Captain",
+    "slug": "bthwani-captain",
+    "scheme": "bthwani-captain",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "plugins": [
+      "expo-router"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

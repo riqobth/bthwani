@@ -488,8 +488,10 @@ try:
   st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('delivery order created',st==200 and shipment['totalMinor']==450)
   delivery_id=shipment['id']
-  def delivery(who,action,rev):
-   return call(url,f'/orders/{delivery_id}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))
+  def delivery(who,action,rev,code=None):
+   body={'action':action,'revision':str(rev)}
+   if code is not None: body['handoffCode']=code
+   return call(url,f'/orders/{delivery_id}/delivery','POST',body,token(who[1]))
   def merchant_step(action,rev):
    return call(url,f'/stores/{pub_id}/orders/{delivery_id}/transition','POST',{'action':action,'revision':str(rev)},token(d[1]))
   def settle_delivery():
@@ -513,10 +515,19 @@ try:
   check('revocation blocks handoff',merchant_step('authorize',7)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
   check('reoffer before custody',merchant_step('reoffer',7)[1]['deliveryStatus']=='offered' and delivery(other,'claim',8)==(200,{'revision':'9'}))
   check('merchant authorizes pickup',merchant_step('authorize',9)[1]['deliveryStatus']=='authorized')
-  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',10)[0]==409 and delivery(a,'receive',10)[0]==409 and merchant_step('reoffer',10)[0]==409 and settle_delivery()[0]==409)
+  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',10)[0]==409 and delivery(a,'receive',10,'00000000')[0]==409 and merchant_step('reoffer',10)[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',10)[0]==404 and delivery(other,'pickup',10)==(200,{'revision':'11'}))
-  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',11)[0]==404 and merchant_step('complete',11)[0]==409)
-  check('customer confirmation idempotent',delivery(a,'receive',11)==delivery(a,'receive',11)==(200,{'revision':'12'}))
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',11,'00000000')[0]==404 and merchant_step('complete',11)[0]==409)
+  proof=get('/orders/deliveries',other[1])[1][0]['handoffCode']
+  check('handoff proof scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
+  wrong='00000000' if proof!='00000000' else '11111111'
+  check('missing or invalid handoff cannot release custody',delivery(a,'receive',11)[0]==400 and delivery(a,'receive',11,wrong)[0]==409 and delivery(a,'receive',11,proof)[0]==409 and settle_delivery()[0]==409)
+  time.sleep(3.1)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
+   check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
+  check('customer confirmation idempotent',delivery(a,'receive',11,proof)==delivery(a,'receive',11,proof)==(200,{'revision':'12'}))
+  check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)
   check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
@@ -560,6 +571,8 @@ try:
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
    for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
    shutil.copytree(APP/'app',ui/'app');shutil.copytree(APP/'src',ui/'src')
+   for folder in ('packages','apps/customer','apps/captain'):
+    shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))
    import struct,zlib
    (ui/'assets').mkdir()
    def pngchunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)

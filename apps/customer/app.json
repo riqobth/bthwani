@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "BTHWANI Customer",
+    "slug": "bthwani-customer",
+    "scheme": "bthwani-customer",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "plugins": [
+      "expo-router"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}

@@ -33,9 +33,13 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
  "$BTHWANI_GO" build -mod=readonly -o probe-api ./cmd/api
 )
-"$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o apps/merchant/src/api.generated.ts
+"$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
 (cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
 sh apps/merchant/test/verify-client.sh
+for role in customer captain; do
+ (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
+  CI=1 node_modules/.bin/expo export --platform web --output-dir dist)
+done
 printf '%s\n' '=== actual Web export ==='
 (cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
 printf '%s\n' '=== native locked migration executor ==='

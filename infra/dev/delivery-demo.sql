@@ -1,0 +1,45 @@
+-- Explicit opt-in only on the synthetic Compose database. On conflict with
+-- other fixtures abort the transaction rather than attaching to their people.
+DO $$
+DECLARE
+    buyer uuid := '@customer';
+    courier uuid := '@captain';
+    reviewer uuid := gen_random_uuid();
+    merchant uuid;
+    shop bigint;
+    item bigint;
+    purchase bigint;
+BEGIN
+    IF EXISTS (SELECT FROM scope_probe.identity_links WHERE provider_subject=buyer AND person_id=7101)
+       AND EXISTS (SELECT FROM scope_probe.identity_links WHERE provider_subject=courier AND person_id=7102)
+    THEN RETURN; END IF;
+    SELECT provider_subject INTO STRICT merchant FROM scope_probe.identity_links WHERE person_id=1;
+    INSERT INTO scope_probe.people VALUES (7101),(7102),(7103);
+    INSERT INTO scope_probe.identity_links VALUES (buyer,7101),(courier,7102),(reviewer,7103);
+    INSERT INTO operators.operators VALUES (7103,7103,'active');
+    shop := merchants.create_draft(merchant,gen_random_uuid(),'مخبز التجربة');
+    IF shop <= 0 OR merchants.save_draft(merchant,shop,1,'مخبز التجربة','مدينة تجريبية','شارع تجريبي','مخبز','submitted') <> 2 THEN
+        RAISE EXCEPTION 'Demo Store creation failed';
+    END IF;
+    IF merchants.review_submission(reviewer,shop,2,'publish','') <> 3 THEN
+        RAISE EXCEPTION 'Demo Store publication failed';
+    END IF;
+    INSERT INTO fulfillment.captains VALUES (7102,true,'infinity');
+    INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
+    item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
+    purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2]);
+    IF purchase <= 0 OR finance.credit_customer_wallet(reviewer,7101,gen_random_uuid(),600,'YER') <= 0 THEN
+        RAISE EXCEPTION 'Demo order creation failed';
+    END IF;
+    UPDATE operators.operators SET state='suspended' WHERE person_id=7103;
+    IF finance.hold_order_payment(buyer,purchase,gen_random_uuid()) <= 0 THEN
+        RAISE EXCEPTION 'Demo hold failed';
+    END IF;
+    IF commerce.transition_store_order(merchant,shop,purchase,1,'accept') <> 2 THEN
+        RAISE EXCEPTION 'Demo acceptance failed';
+    END IF;
+    IF commerce.transition_store_order(merchant,shop,purchase,2,'mark_ready') <> 3 THEN
+        RAISE EXCEPTION 'Demo preparation failed';
+    END IF;
+END;
+$$;

@@ -62,7 +62,9 @@ func main() {
 	mux.HandleFunc("GET /{$}", render)
 	mux.HandleFunc("GET /hot", render)
 	mux.HandleFunc("GET /node_modules/expo-router/entry.bundle", render)
-	mux.HandleFunc("GET /apps/merchant/node_modules/expo-router/entry.bundle", render)
+	for _, role := range []string{"merchant", "customer", "captain"} {
+		mux.HandleFunc("GET /apps/"+role+"/node_modules/expo-router/entry.bundle", render)
+	}
 	if os.Getenv("DEV_QUALIFICATION") == "1" {
 		mux.HandleFunc("GET /qualification-detail", render)
 		mux.HandleFunc("GET /src/lazy-probe.bundle", render)

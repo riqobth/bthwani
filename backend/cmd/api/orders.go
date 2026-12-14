@@ -96,6 +96,12 @@ func decodeAction[T interface {
 	if !ok {
 		return "", 0, false
 	}
+	return parseAction[T](f)
+}
+func parseAction[T interface {
+	~string
+	Valid() bool
+}](f map[string]string) (T, int64, bool) {
 	action := T(f["action"])
 	rev, err := strconv.ParseInt(f["revision"], 10, 64)
 	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] || !action.Valid() {
