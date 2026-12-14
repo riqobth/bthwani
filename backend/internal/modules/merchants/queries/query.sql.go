@@ -47,16 +47,17 @@ func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtyp
 }
 
 const captainTasks = `-- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code FROM fulfillment.captain_board
+SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
 `
 
 type CaptainTasksRow struct {
-	OrderID     int64
-	StoreID     int64
-	Stage       string
-	Revision    int64
-	HandoffCode string
+	OrderID      int64
+	StoreID      int64
+	Stage        string
+	Revision     int64
+	HandoffCode  string
+	OfferSeconds int32
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -74,6 +75,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 			&i.Stage,
 			&i.Revision,
 			&i.HandoffCode,
+			&i.OfferSeconds,
 		); err != nil {
 			return nil, err
 		}

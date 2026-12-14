@@ -134,6 +134,25 @@ try:
  check('orders and reservations migration applies',migrate('9').returncode==0 and version()=='9')
  check('finance ledger migration applies',migrate('10').returncode==0 and version()=='10')
  check('atomic order release migration applies',migrate('11').returncode==0 and version()=='11')
+ check('pre-expiry schema applies',migrate('15').returncode==0 and version()=='15')
+ # Exercise the upgrade with a pre-existing unclaimed offer.
+ sql("""INSERT INTO scope_probe.people VALUES (91),(92);
+     INSERT INTO scope_probe.identity_links VALUES (gen_random_uuid(),91);
+     INSERT INTO merchants.merchants VALUES (92,92,'active');
+     INSERT INTO merchants.store_owners VALUES (30,92);
+     INSERT INTO commerce.orders (id,request_id,customer_person_id,store_id,status,currency,total_minor,revision)
+     VALUES (91,gen_random_uuid(),91,30,'ready','YER',500,4);
+     INSERT INTO fulfillment.deliveries (order_id,stage) VALUES (91,'offered');
+     INSERT INTO fulfillment.events VALUES (91,4,91,'request',now()-interval '1 hour')""")
+ check('offer upgrade preserves original deadline',migrate('16').returncode==0 and sql("SELECT d.offer_expires_at=e.recorded_at+interval '5 minutes' FROM fulfillment.deliveries d JOIN fulfillment.events e USING(order_id) WHERE d.order_id=91")=='t')
+ check('customer can withdraw an expired unclaimed offer',sql("SELECT delivery_status FROM commerce.customer_orders WHERE id=91")=='expired' and sql("SELECT fulfillment.act(provider_subject,91,4,'withdraw',NULL) FROM scope_probe.identity_links WHERE person_id=91")=='5')
+ sql("""DELETE FROM fulfillment.events WHERE order_id=91;
+     DELETE FROM fulfillment.deliveries WHERE order_id=91;
+     DELETE FROM commerce.orders WHERE id=91;
+     DELETE FROM merchants.store_owners WHERE store_id=30;
+     DELETE FROM merchants.merchants WHERE id=92;
+     DELETE FROM scope_probe.identity_links WHERE person_id=91;
+     DELETE FROM scope_probe.people WHERE id IN (91,92)""")
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
  check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
@@ -528,28 +547,48 @@ try:
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
-  check('minimal Captain offer',get('/orders/deliveries',cap1[1])==(200,[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6'}]))
+  status,offers=get('/orders/deliveries',cap1[1])
+  check('minimal timed Captain offer',status==200 and len(offers)==1 and 0<offers[0].pop('offerSeconds')<=300 and offers==[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6'}])
   check('stop hides offers and blocks claim',set_window(cap1,2,0)==(200,{'revision':'3'}) and get('/orders/deliveries',cap1[1])==(200,[]) and delivery(cap1,'claim',6)[0]==404)
   check('late retry cannot undo stop',set_window(cap1,1,duration)[0]==409 and get(availability,cap1[1])==(200,{'revision':'3','remainingSeconds':0}))
   check('both Captains opt in',set_window(cap1,3,60)[0]==200 and set_window(cap2,1,60)[0]==200)
+  def offer_deadline():
+   return sql(f'SELECT offer_expires_at FROM fulfillment.deliveries WHERE order_id={delivery_id}')
+  deadline=offer_deadline()
+  check('active offer cannot be extended',delivery(a,'request',6)[0]==409 and offer_deadline()==deadline)
+  sql(f"UPDATE fulfillment.deliveries SET offer_expires_at=clock_timestamp() WHERE order_id={delivery_id}")
+  expired=get(f'/orders/{delivery_id}',a[1])[1]
+  check('expired offer still requires Customer choice',expired['deliveryStatus']=='expired' and expired['paymentStatus']=='held' and merchant_step('complete',6)[0]==409 and settle_delivery()[0]==409)
+  check('Merchant sees expiry',any(o['id']==delivery_id and o['deliveryStatus']=='expired' for o in get(f'/stores/{pub_id}/orders',d[1])[1]))
+  check('expiry hides both offers and rejects late claim',all(get('/orders/deliveries',who[1])==(200,[]) and delivery(who,'claim',6)[0]==409 for who in [cap1,cap2]))
+  check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
+  check('other customer cannot renew',delivery(b,'request',6)[0]==404)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
+   check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']=='7')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-   claims=list(pool.map(lambda who:delivery(who,'claim',6),[cap1,cap2]))
+   renewals=list(pool.map(lambda _:delivery(a,'request',6),range(2)))
+  check('renewal produces one fresh offer',renewals==[(200,{'revision':'7'})]*2 and get('/orders/deliveries',cap1[1])[1][0]['offerSeconds']>0 and delivery(cap1,'claim',6)[0]==409)
+  check('one hold after renewal',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_hold' AND reference_id={delivery_id}")=='1' and get('/wallet',a[1])[1][0]['balanceMinor']==100)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   claims=list(pool.map(lambda who:delivery(who,'claim',7),[cap1,cap2]))
   check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
-  winner=claims.index((200,{'revision':'7'}))
+  winner=claims.index((200,{'revision':'8'}))
   captain,other=[cap1,cap2][winner],[cap2,cap1][winner]
-  check('claim retry and pre-handoff restrictions',delivery(captain,'claim',6)==(200,{'revision':'7'}) and delivery(captain,'pickup',7)[0]==409 and merchant_step('complete',7)[0]==409)
+  check('accepted task has no deadline',offer_deadline()=='' and 'offerSeconds' not in get('/orders/deliveries',captain[1])[1][0])
+  check('claim retry and pre-handoff restrictions',delivery(captain,'claim',7)==(200,{'revision':'8'}) and delivery(captain,'pickup',8)[0]==409 and merchant_step('complete',8)[0]==409)
   sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
-  check('revocation blocks handoff',merchant_step('authorize',7)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
-  check('reoffer before custody',merchant_step('reoffer',7)[1]['deliveryStatus']=='offered' and delivery(other,'claim',8)==(200,{'revision':'9'}))
+  check('revocation blocks handoff',merchant_step('authorize',8)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
+  check('reoffer before custody',merchant_step('reoffer',8)[1]['deliveryStatus']=='offered' and delivery(other,'claim',9)==(200,{'revision':'10'}))
   check('stop retains accepted assignment',set_window(other,2 if winner==0 else 4,0)[0]==200 and get('/orders/deliveries',other[1])[1][0]['stage']=='assigned')
-  check('merchant authorizes pickup',merchant_step('authorize',9)[1]['deliveryStatus']=='authorized')
-  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',10)[0]==409 and delivery(a,'receive',10,'00000000')[0]==409 and merchant_step('reoffer',10)[0]==409 and settle_delivery()[0]==409)
-  check('only assigned Captain can pick up',delivery(captain,'pickup',10)[0]==404 and delivery(other,'pickup',10)==(200,{'revision':'11'}))
-  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',11,'00000000')[0]==404 and merchant_step('complete',11)[0]==409)
+  check('merchant authorizes pickup',merchant_step('authorize',10)[1]['deliveryStatus']=='authorized')
+  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and merchant_step('reoffer',11)[0]==409 and settle_delivery()[0]==409)
+  check('only assigned Captain can pick up',delivery(captain,'pickup',11)[0]==404 and delivery(other,'pickup',11)==(200,{'revision':'12'}))
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409)
   proof=get('/orders/deliveries',other[1])[1][0]['handoffCode']
   check('handoff proof scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
   wrong='00000000' if proof!='00000000' else '11111111'
-  check('missing or invalid handoff cannot release custody',delivery(a,'receive',11)[0]==400 and delivery(a,'receive',11,wrong)[0]==409 and delivery(a,'receive',11,proof)[0]==409 and settle_delivery()[0]==409)
+  check('missing or invalid handoff cannot release custody',delivery(a,'receive',12)[0]==400 and delivery(a,'receive',12,wrong)[0]==409 and delivery(a,'receive',12,proof)[0]==409 and settle_delivery()[0]==409)
   time.sleep(3.1)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
@@ -558,7 +597,7 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
    check('one browser order after lost reply and full release',len(get('/orders',a[1])[1])==orders_before+1 and get('/orders',a[1])[1][-1]['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==450 and get(f'/public/stores/{pub_id}/items')[1]==stock_before)
    check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
-  check('customer confirmation idempotent',delivery(a,'receive',11,proof)==delivery(a,'receive',11,proof)==(200,{'revision':'12'}))
+  check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)

@@ -28,6 +28,9 @@ func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	for _, row := range rows {
 		task := httpapi.CaptainTask{OrderId: row.OrderID, StoreId: row.StoreID, Stage: httpapi.DeliveryStatus(row.Stage), Revision: strconv.FormatInt(row.Revision, 10)}
+		if row.Stage == "offered" {
+			task.OfferSeconds = &row.OfferSeconds
+		}
 		if row.HandoffCode != "" {
 			task.HandoffCode = &row.HandoffCode
 		}

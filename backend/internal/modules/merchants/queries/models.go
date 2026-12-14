@@ -182,6 +182,7 @@ type FulfillmentCaptainBoard struct {
 	Stage           string
 	Revision        int64
 	HandoffCode     string
+	OfferSeconds    int32
 }
 
 type FulfillmentCaptainTask struct {
@@ -193,11 +194,17 @@ type FulfillmentCaptainTask struct {
 }
 
 type FulfillmentDelivery struct {
-	OrderID     int64
-	CaptainID   pgtype.Int8
-	Stage       string
-	HandoffCode pgtype.Text
-	RetryAfter  pgtype.Timestamptz
+	OrderID        int64
+	CaptainID      pgtype.Int8
+	Stage          string
+	HandoffCode    pgtype.Text
+	RetryAfter     pgtype.Timestamptz
+	OfferExpiresAt pgtype.Timestamptz
+}
+
+type FulfillmentDeliveryProgress struct {
+	OrderID int64
+	Stage   interface{}
 }
 
 type FulfillmentEvent struct {
