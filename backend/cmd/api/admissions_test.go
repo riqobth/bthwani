@@ -36,7 +36,7 @@ func TestDecodeAdmissionInputs(t *testing.T) {
 		if !active {
 			raw = `{"active":false}`
 		}
-		got, ok := decodeSetCaptainState(strings.NewReader(raw))
+		got, ok := httpapi.DecodeSetCaptainStateInput(strings.NewReader(raw))
 		if !ok || got.Active != active {
 			t.Fatalf("valid captain state %v rejected", active)
 		}
@@ -47,7 +47,7 @@ func TestDecodeAdmissionInputs(t *testing.T) {
 		`{"active":1}`,
 		`{"active":true,"extra":1}`,
 	} {
-		if _, ok := decodeSetCaptainState(strings.NewReader(raw)); ok {
+		if _, ok := httpapi.DecodeSetCaptainStateInput(strings.NewReader(raw)); ok {
 			t.Errorf("invalid captain state accepted: %s", raw)
 		}
 	}

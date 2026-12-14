@@ -25,19 +25,6 @@ func decodeSetMerchantState(body io.Reader) (httpapi.SetMerchantStateInput, bool
 	return httpapi.SetMerchantStateInput{State: state}, true
 }
 
-func decodeSetCaptainState(body io.Reader) (httpapi.SetCaptainStateInput, bool) {
-	var out httpapi.SetCaptainStateInput
-	fields, ok := httpapi.DecodeObjectFields(body, 1024, "active")
-	if !ok {
-		return out, false
-	}
-	active, okA := fields["active"].(bool)
-	if !okA {
-		return out, false
-	}
-	return httpapi.SetCaptainStateInput{Active: active}, true
-}
-
 func merchantAccountFromRow(v identityqueries.OperatorsMerchantAccount) httpapi.MerchantAccount {
 	return httpapi.MerchantAccount{
 		Id:       v.ID,
@@ -136,7 +123,7 @@ func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId in
 		httpapi.WriteError(w, 400)
 		return
 	}
-	input, ok := decodeSetCaptainState(r.Body)
+	input, ok := httpapi.DecodeSetCaptainStateInput(r.Body)
 	if !ok {
 		httpapi.WriteError(w, 400)
 		return

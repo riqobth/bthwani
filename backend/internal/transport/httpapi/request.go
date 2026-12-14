@@ -186,3 +186,16 @@ func ParseRevisionAction[T interface {
 	}
 	return action, rev, true
 }
+
+func DecodeSetCaptainStateInput(body io.Reader) (SetCaptainStateInput, bool) {
+	var out SetCaptainStateInput
+	fields, ok := DecodeObjectFields(body, 1024, "active")
+	if !ok {
+		return out, false
+	}
+	active, okA := fields["active"].(bool)
+	if !okA {
+		return out, false
+	}
+	return SetCaptainStateInput{Active: active}, true
+}

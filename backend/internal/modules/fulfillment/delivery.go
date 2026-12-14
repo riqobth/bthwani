@@ -1,4 +1,4 @@
-package main
+package fulfillment
 
 import (
 	"errors"
@@ -9,18 +9,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/queries"
+	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 var handoffPattern = regexp.MustCompile("^[0-9a-f]{8}$")
 
-func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
+func (a Handler) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
 	}
-	rows, err := a.fulfillmentQueries.CaptainTasks(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	rows, err := a.queries.CaptainTasks(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -39,7 +39,7 @@ func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, tasks)
 }
 
-func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Handler) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
@@ -55,7 +55,7 @@ func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64
 		httpapi.WriteError(w, 400)
 		return
 	}
-	next, err := a.fulfillmentQueries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
+	next, err := a.queries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 	})
 	switch {
@@ -70,12 +70,12 @@ func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64
 	}
 }
 
-func (a api) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
+func (a Handler) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
 	}
-	row, err := a.fulfillmentQueries.CaptainAvailability(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	row, err := a.queries.CaptainAvailability(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		httpapi.WriteError(w, 404)
@@ -94,7 +94,7 @@ func decodeAvailability(body io.Reader) (int64, int32, bool) {
 	return revision, minutes, valid && ok && err == nil && revision > 0 && strconv.FormatInt(revision, 10) == raw
 }
 
-func (a api) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
+func (a Handler) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
 		return
@@ -104,7 +104,7 @@ func (a api) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	next, err := a.fulfillmentQueries.SetCaptainAvailability(r.Context(), fulfillmentqueries.SetCaptainAvailabilityParams{
+	next, err := a.queries.SetCaptainAvailability(r.Context(), fulfillmentqueries.SetCaptainAvailabilityParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Expected: expected, DurationMinutes: minutes,
 	})
 	switch {

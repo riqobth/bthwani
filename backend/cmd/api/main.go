@@ -12,7 +12,7 @@ import (
 	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/queries"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/queries"
 	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/queries"
-	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
 	identityqueries "github.com/riqobth/bthwani/backend/internal/modules/identity/queries"
 	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -28,15 +28,15 @@ import (
 )
 
 type api struct {
-	db                 *pgxpool.Pool
-	merchantsQueries   *merchantsqueries.Queries
-	identityQueries    *identityqueries.Queries
-	catalogQueries     *catalogqueries.Queries
-	commerceQueries    *commercequeries.Queries
-	financeQueries     *financequeries.Queries
-	fulfillmentQueries *fulfillmentqueries.Queries
-	identityURL        string
-	client             *http.Client
+	db               *pgxpool.Pool
+	merchantsQueries *merchantsqueries.Queries
+	identityQueries  *identityqueries.Queries
+	catalogQueries   *catalogqueries.Queries
+	commerceQueries  *commercequeries.Queries
+	financeQueries   *financequeries.Queries
+	*fulfillment.Handler
+	identityURL string
+	client      *http.Client
 }
 type session struct {
 	Active    bool      `json:"active"`
@@ -180,7 +180,8 @@ func main() {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
-	a := api{db: db, merchantsQueries: merchantsqueries.New(db), identityQueries: identityqueries.New(db), catalogQueries: catalogqueries.New(db), commerceQueries: commercequeries.New(db), financeQueries: financequeries.New(db), fulfillmentQueries: fulfillmentqueries.New(db), identityURL: config.identity.String(), client: &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	a := api{db: db, merchantsQueries: merchantsqueries.New(db), identityQueries: identityqueries.New(db), catalogQueries: catalogqueries.New(db), commerceQueries: commercequeries.New(db), financeQueries: financequeries.New(db), identityURL: config.identity.String(), client: &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	a.Handler = a.fulfillmentHandler()
 	stores := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 400) }})
 	l, err := net.Listen("tcp4", config.listen)
 	if err != nil {
