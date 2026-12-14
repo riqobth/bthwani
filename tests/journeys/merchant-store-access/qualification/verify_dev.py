@@ -209,7 +209,7 @@ try:
    with urllib.request.urlopen(resolved,timeout=5) as r:
     assert r.status==200 and hashlib.sha256(r.read()).digest()==hashlib.sha256(source.read_bytes()).digest()
   check('all Web entry assets served byte-identically',True)
-  check('source file not exposed',call(url,'/src/merchant.ts')[0]==404)
+  check('source file not exposed',call(url,'/src/features/dashboard/MerchantWorkspace.tsx')[0]==404)
   check('backend file not exposed',call(url,'/backend/verify.py')[0]==404)
   check('asset directory listing denied',call(url,'/_expo/')[0]==404)
   stage='access tests'
@@ -730,7 +730,7 @@ try:
    ui.mkdir(parents=True);be.mkdir();gw.mkdir()
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
    for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
-   shutil.copytree(APP/'app',ui/'app');shutil.copytree(APP/'src',ui/'src')
+   shutil.copytree(APP/'src',ui/'src')
    for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))
    import struct,zlib
@@ -739,7 +739,7 @@ try:
    png=b'\x89PNG\r\n\x1a\n'+pngchunk(b'IHDR',struct.pack('>IIBBBBB',2,2,8,2,0,0,0))+pngchunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77\x11\x88\x77'*2))+pngchunk(b'IEND',b'')
    (ui/'assets/qualification.png').write_bytes(png)
    (ui/'src/lazy-probe.ts').write_text('export const text="BTHWANI_LAZY_MODULE_1701";\n')
-   (ui/'app/qualification-detail.tsx').write_text('import {useState} from "react";\nimport {Image,Button,Text,View} from "react-native";\nexport default function Detail(){const [message,setMessage]=useState("");return <View><Image source={require("../assets/qualification.png")} style={{width:32,height:32}}/><Button title="Load" onPress={()=>import("../src/lazy-probe").then(m=>setMessage(m.text))}/><Text>{message}</Text></View>}\n')
+   (ui/'src/app/qualification-detail.tsx').write_text('import {useState} from "react";\nimport {Image,Button,Text,View} from "react-native";\nexport default function Detail(){const [message,setMessage]=useState("");return <View><Image source={require("../../assets/qualification.png")} style={{width:32,height:32}}/><Button title="Load" onPress={()=>import("../lazy-probe").then(m=>setMessage(m.text))}/><Text>{message}</Text></View>}\n')
 
    for n in ('go.mod','go.sum','sqlc.yaml'):shutil.copy2(P/n,be/n)
    for n in ('internal','cmd','contracts','database'):shutil.copytree(P/n,be/n)
@@ -861,7 +861,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     hmr=spawn([pathlib.Path(os.environ['BTHWANI_NODE']),helper,bundle],root,env,'hmr')
     hlog=root/'hmr.log';wait(lambda:'bundle-registered' in hlog.read_text())
     check('HMR registered through gateway',hmr.poll() is None)
-    uisrc=ui/'app/index.tsx';uisource=uisrc.read_text();heading='بثواني للأعمال'
+    uisrc=ui/'src/features/dashboard/MerchantWorkspace.tsx';uisource=uisrc.read_text();heading='بثواني للأعمال'
     assert uisource.count(heading)==1
     t0=time.monotonic();uisrc.write_text(uisource.replace(heading,heading+' BTHWANI_LIVE_UI_ONE'))
     wait(lambda:'update ONE' in hlog.read_text())
@@ -891,7 +891,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     uisrc.write_text(uisource);wait(lambda:raw(bundle)[0]==200 and b'BTHWANI_LIVE_UI_TWO' not in raw(bundle)[1])
     check('UI correction keeps API and identity working',observed()==(200,'corrected',expected) and browser_call(b2,'/stores')==(200,expected))
     print('UI failure and correction seconds',round(time.monotonic()-t0,3),flush=True)
-    check('original backend UI and lock unchanged',original==(P/'cmd/api/main.go').read_text() and uisource==(APP/'app/index.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
+    check('original backend UI and lock unchanged',original==(P/'cmd/api/main.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
    except Exception:
     for n in ('metro','air','gateway','hmr'):
      p=root/(n+'.log')

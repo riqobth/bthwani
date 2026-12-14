@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
-import type { CatalogItem, CreateCatalogItemInput, UpdateCatalogItemInput } from './merchant';
+import type { CatalogItem, CreateCatalogItemInput, UpdateCatalogItemInput } from '../../../../../packages/api-client/src/index';
 
 type Props = {
  items: CatalogItem[];

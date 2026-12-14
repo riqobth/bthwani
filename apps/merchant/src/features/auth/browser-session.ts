@@ -1,4 +1,4 @@
-import { ServiceError,type Session,type Store } from './merchant';
+import { ServiceError,type Session,type Store } from '../../../../../packages/api-client/src/index';
 
 type BrowserSession = Extract<Session,{mode:'browser'}>;
 export type BrowserRestore =

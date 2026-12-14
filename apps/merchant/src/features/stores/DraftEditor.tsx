@@ -1,5 +1,5 @@
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
-import type { DraftProfile } from './merchant';
+import type { DraftProfile } from '../../../../../packages/api-client/src/index';
 
 const fields = [
  ['name','اسم المتجر',100],
