@@ -82,6 +82,20 @@ class DocumentationChecks(unittest.TestCase):
         self.append("~~~md\n~~~not-a-closer\n")
         self.rejects("unclosed fenced block")
 
+    def test_mixed_code_runs_preserve_visible_links(self):
+        line = "``a ` [hidden](absent.md) b`` [visible](missing.md) `unclosed"
+        self.assertEqual(checker.scan(line)[1], [(1, "missing.md")])
+
+    def test_long_delimiters_and_heading_suffix(self):
+        ticks = "`" * 10000
+        text = f"## Heading   ###   \n{ticks}md\n[hidden](bad)\n{ticks}\nBody."
+        self.assertEqual(checker.scan(text), ({"heading"}, [], True, None))
+        line = f"Body {ticks} [visible](missing.md)"
+        self.assertEqual(checker.scan(line)[1], [(1, "missing.md")])
+
+    def test_short_fence_cannot_close_longer_block(self):
+        self.assertEqual(checker.scan("~~~~md\n~~~\nBody.")[3], 1)
+
     def test_external_links_outside_scope(self):
         self.append("[external](https://example.invalid/missing)\n")
         self.assertEqual(checker.check(self.root), [])
