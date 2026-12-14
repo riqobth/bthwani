@@ -98,7 +98,7 @@ Accept each incremental change against 100% of its applicable mandatory criteria
 
 ## Source references
 
-- [Existing BTHWANI portfolio](https://github.com/orgs/samriqobth/repositories): primary discovery reference for previous capabilities and achievements; not the new product authority or an automatic dependency. Follow [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption) for comparison and qualification.
+- [Existing BTHWANI portfolio](https://github.com/bthwani3-netizen?tab=repositories): primary discovery reference for previous capabilities and achievements; not the new product authority or an automatic dependency. Verify exact component provenance, including still-accessible original Fleetbase-derived sources, rather than infer repository equivalence from names. Follow [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption) for comparison and qualification.
 - [Sambthwani](https://github.com/bthwani3-netizen/Sambthwani), [Samrim](https://github.com/bthwani3-netizen/samrim), [historical work tracking](https://github.com/bthwani3-netizen/bthwani-work-tracking): ideas only.
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
