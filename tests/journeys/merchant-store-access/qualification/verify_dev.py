@@ -491,6 +491,10 @@ try:
   st,o4_ready=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
   st,o4_done=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('o4 completes for settlement',st==200 and o4_done['status']=='completed')
+  check('order captures existing preview source atomically',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500:preview_default')
+  check('changed preview policy does not change captured order terms',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200 and any(u['orderId']==o4['id'] and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('conflicting first settlement rejected with original hold intact',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':600},token(d[1]))[0]==409 and get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
+  check('preview policy restored for later orders',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    settle_results=list(pool.map(lambda _:call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':500},token(d[1])),range(2)))
   check('concurrent settlement settles once with commission',all(r==settle_results[0] and r[0]==200 for r in settle_results) and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
@@ -500,6 +504,7 @@ try:
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
+  check('next order records explicit preview configuration',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='500:preview_configured')
   st,o5_pay=call(url,f"/orders/{o5['id']}/pay",'POST',{'requestId':'d5555555-5555-4555-8555-555555555555'},token(a[1]))
   check('o5 payment held',st==200 and get('/wallet',a[1])[1][0]['balanceMinor']==100)
   st,o6_big=call(url,'/orders','POST',{'requestId':'d6666666-6666-4666-8666-666666666666','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -684,10 +689,11 @@ try:
   check('non-operator denied commission and policy settlement',get('/operator/commissions',a[1])[0]==403 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(a[1]))[0]==403 and get('/operator/orders/unsettled',a[1])[0]==403 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(a[1]))[0]==403)
   check('commission rejects unknown store and out-of-range bps',call(url,'/operator/stores/999999/commission','PUT',{'commissionBps':500},token(op[1]))[0]==404 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':5001},token(op[1]))[0]==400)
   check('operator configures store commission',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[1]['commissionBps']==500 and any(c['storeId']==pub_id and c['commissionBps']==500 for c in get('/operator/commissions',op[1])[1]))
+  check('preview rate changed before policy settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200)
   check('completed order visible in operator unsettled queue',any(u['orderId']==delivery_id and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
   st_pol,pol_entry=call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))
   check('operator settles order by configured policy idempotently',st_pol==200 and pol_entry['referenceType']=='order_settle' and pol_entry['referenceId']==delivery_id and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and not any(u['orderId']==delivery_id for u in get('/operator/orders/unsettled',op[1])[1]))
-  check('policy changes after settlement do not reinterpret committed input',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':600},token(d[1]))[0]==409)
+  check('policy changes after settlement do not reinterpret committed input',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':700},token(op[1]))[0]==200 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':600},token(d[1]))[0]==409)
   check('runtime cannot update settlement input evidence',sql("SELECT NOT has_column_privilege('scope_runtime','finance.journal_entries','settled_commission_bps','UPDATE')")=='t')
   check('synthetic preview commission restored',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
   check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)
@@ -697,6 +703,21 @@ try:
   st_acc,accs=get('/operator/ledger/accounts',op[1])
   st_ent,ents=get('/operator/ledger/entries',op[1])
   check('operator ledger accounts balance to zero and entries record topup and settlement',st_acc==200 and st_ent==200 and sum(x['balanceMinor'] for x in accs)==0 and any(e['referenceType']=='topup' for e in ents) and any(e['referenceType']=='order_settle' for e in ents))
+  stage='historical order terms readback'
+  # Synthetic missing-evidence fixture only in the disposable runtime database.
+  # Genuine upgrade preservation is verified separately in locked-migrate.
+  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
+  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency,stock_qty) VALUES (8101,{pub_id},gen_random_uuid(),'Synthetic legacy fixture','piece',100,'YER',1)")
+  st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
+  check('historical readback fixture order created',st==200)
+  legacy_id=unbound['id']
+  check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
+  check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
+  check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
+  check('historical readback fixture completed',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
+  sql(f"DELETE FROM finance.order_commission_terms WHERE order_id={legacy_id}")
+  check('legacy held obligation returned to Operator with explicit null',any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('legacy hold cannot be reinterpreted or silently settled',call(url,f'/operator/orders/{legacy_id}/settle','POST',None,token(op[1]))[0]==409 and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)

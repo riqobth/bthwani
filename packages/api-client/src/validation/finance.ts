@@ -71,7 +71,7 @@ function parseUnsettledOrder(value:unknown):UnsettledOrder{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.orderId)||!storeId(value.storeId)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
-  !storeId(value.totalMinor)||!isValidBps(value.commissionBps))throw new ServiceError(503);
+  !storeId(value.totalMinor)||(value.commissionBps!==null&&!isValidBps(value.commissionBps)))throw new ServiceError(503);
  return {
   orderId:value.orderId,
   storeId:value.storeId,

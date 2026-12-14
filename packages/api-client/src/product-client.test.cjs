@@ -523,6 +523,11 @@ test('operator commission agreements and settlement enforce contracts',async()=>
 
   fixture([unsettled]);
   assert.deepEqual(await client('browser').operatorUnsettledOrders(browser),[unsettled]);
+  const unknownTerms={...unsettled,commissionBps:null};
+  fixture([unknownTerms]);
+  assert.deepEqual(await client('browser').operatorUnsettledOrders(browser),[unknownTerms]);
+  fixture([{...unsettled,commissionBps:undefined}]);
+  await assert.rejects(client('browser').operatorUnsettledOrders(browser),rejected(503));
   for(const bad of [[unsettled,unsettled],[{...unsettled,commissionBps:-1}],[{...unsettled,totalMinor:0}]]){
    fixture(bad);
    await assert.rejects(client('browser').operatorUnsettledOrders(browser),rejected(503));

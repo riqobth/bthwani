@@ -121,6 +121,21 @@ try:
         oid=sql("SELECT id FROM commerce.orders WHERE request_id='81010000-0000-4000-8000-000000000001'")
         sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT finance.settle_completed_order(lpad('8102',32,'0')::uuid,8101,"+oid+",500)=-1; ASSERT finance.settle_order_by_policy(lpad('8103',32,'0')::uuid,"+oid+")=-1; END $$; COMMIT;")
         check("unknown legacy settlement input conflicts without a duplicate effect",financial_state()==original_finance)
+        with (SOURCE.parent/"tests/order_terms_legacy.sql").open() as fixture:
+            legacy_orders=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("legacy v23 open and known settled orders created",legacy_orders.returncode==0)
+        before_orders=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")
+        original_finance=financial_state()
+        result=finish(start(migrations,24))
+        check("v24 preserves orders and ledger without backfilled terms",result[0]==0 and version()=="24" and financial_state()==original_finance and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==before_orders and sql("SELECT count(*) FROM finance.order_commission_terms")=="0")
+        held=sql("SELECT id FROM commerce.orders WHERE request_id='81010000-0000-4000-8000-000000000002'")
+        pending=sql("SELECT id FROM commerce.orders WHERE request_id='81010000-0000-4000-8000-000000000003'")
+        settled=sql("SELECT id FROM commerce.orders WHERE request_id='81010000-0000-4000-8000-000000000004'")
+        check("unknown held obligation remains visible with null rate",sql("SELECT commission_bps IS NULL FROM finance.operator_unsettled_orders WHERE order_id="+held)=="t")
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ DECLARE receipt bigint; BEGIN ASSERT NOT has_function_privilege('finance.capture_preview_order_terms(bigint)','EXECUTE'); ASSERT NOT has_table_privilege('finance.order_commission_terms','INSERT,UPDATE,DELETE'); ASSERT finance.settle_completed_order(lpad('8102',32,'0')::uuid,8101,"+held+",500)=-1; ASSERT finance.settle_order_by_policy(lpad('8103',32,'0')::uuid,"+held+")=-1; ASSERT finance.hold_order_payment(lpad('8101',32,'0')::uuid,"+pending+",gen_random_uuid())=-1; receipt:=finance.settle_order_by_policy(lpad('8103',32,'0')::uuid,"+settled+"); ASSERT receipt>0; ASSERT finance.settle_completed_order(lpad('8102',32,'0')::uuid,8101,"+settled+",500)=receipt; END $$; COMMIT;")
+        check("unbound new financial effects blocked and known settlement replay preserved",financial_state()==original_finance)
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+pending+",1)=2; END $$; COMMIT;")
+        check("legacy unbound order cancellation remains available",sql("SELECT status FROM commerce.orders WHERE id="+pending)=="cancelled" and financial_state()==original_finance)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

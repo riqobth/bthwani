@@ -3095,7 +3095,7 @@
             }
           },
           "409": {
-            "description": "Insufficient wallet balance or invalid order status",
+            "description": "Insufficient wallet balance, invalid order status, or missing historical order terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -3436,7 +3436,7 @@
             }
           },
           "409": {
-            "description": "Order not completed, no active escrow hold, conflicting committed settlement rate, or unknown historical settlement rate",
+            "description": "Order not completed, no active escrow hold, conflicting order or committed settlement rate, or unknown historical terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -5232,7 +5232,7 @@
         "operationId": "ListUnsettledOrders",
         "responses": {
           "200": {
-            "description": "Completed orders with held escrow awaiting settlement",
+            "description": "Completed orders with held escrow awaiting settlement, including orders requiring historical terms reconciliation",
             "content": {
               "application/json": {
                 "schema": {
@@ -5335,7 +5335,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Order settled under configured Store commission policy, or original receipt replayed without reevaluating committed terms",
+            "description": "Order settled using its captured terms, or original receipt replayed without reevaluating committed terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -5435,7 +5435,7 @@
             }
           },
           "409": {
-            "description": "Order cannot be settled in its current state or has an unknown historical settlement rate",
+            "description": "Order cannot be settled in its current state or has unknown historical order or settlement terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -7038,6 +7038,8 @@
           },
           "commissionBps": {
             "type": "integer",
+            "nullable": true,
+            "description": "Order-time preview rate; null requires historical terms reconciliation",
             "format": "int32",
             "minimum": 0,
             "maximum": 5000

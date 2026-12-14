@@ -194,12 +194,17 @@ func (a Finance) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]httpapi.UnsettledOrder, 0, len(rows))
 	for _, v := range rows {
+		var rate *int32
+		if v.CommissionBps.Valid {
+			value := v.CommissionBps.Int32
+			rate = &value
+		}
 		out = append(out, httpapi.UnsettledOrder{
 			OrderId:       v.OrderID,
 			StoreId:       v.StoreID,
 			Currency:      v.Currency,
 			TotalMinor:    v.TotalMinor,
-			CommissionBps: v.CommissionBps,
+			CommissionBps: rate,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)

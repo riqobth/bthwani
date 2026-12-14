@@ -957,8 +957,11 @@ export interface components {
             currency: string;
             /** Format: int64 */
             totalMinor: number;
-            /** Format: int32 */
-            commissionBps: number;
+            /**
+             * Format: int32
+             * @description Order-time preview rate; null requires historical terms reconciliation
+             */
+            commissionBps: number | null;
         };
         AccountProfile: {
             /** Format: int64 */
@@ -2593,7 +2596,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Insufficient wallet balance or invalid order status */
+            /** @description Insufficient wallet balance, invalid order status, or missing historical order terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2764,7 +2767,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Order not completed, no active escrow hold, conflicting committed settlement rate, or unknown historical settlement rate */
+            /** @description Order not completed, no active escrow hold, conflicting order or committed settlement rate, or unknown historical terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -3726,7 +3729,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Completed orders with held escrow awaiting settlement */
+            /** @description Completed orders with held escrow awaiting settlement, including orders requiring historical terms reconciliation */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -3779,7 +3782,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Order settled under configured Store commission policy, or original receipt replayed without reevaluating committed terms */
+            /** @description Order settled using its captured terms, or original receipt replayed without reevaluating committed terms */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -3829,7 +3832,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Order cannot be settled in its current state or has an unknown historical settlement rate */
+            /** @description Order cannot be settled in its current state or has unknown historical order or settlement terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";

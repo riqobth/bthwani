@@ -212,7 +212,7 @@ export function LedgerOverviewPanel({
     { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
     { title: 'المبلغ', dataIndex: 'totalMinor', key: 'totalMinor' },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
-    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
+    { title: 'عمولة الطلب (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 180, render: (rate: number | null) => rate === null ? 'تحتاج مطابقة الشروط' : rate },
     {
       title: 'الإجراء',
       key: 'actions',
@@ -221,7 +221,7 @@ export function LedgerOverviewPanel({
           type="primary"
           size="small"
           loading={busyKey === `settle-${record.orderId}`}
-          disabled={busyKey !== null}
+          disabled={busyKey !== null || record.commissionBps === null}
           onClick={() => void handleSettleOrder(record.orderId)}
         >
           تسوية الطلب

@@ -4,6 +4,10 @@
 
 package queries
 
+import (
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
 type FinanceEntrySummary struct {
 	EntryID       int64
 	ReferenceType string
@@ -32,5 +36,5 @@ type FinanceOperatorUnsettledOrder struct {
 	StoreID       int64
 	Currency      string
 	TotalMinor    int64
-	CommissionBps int32
+	CommissionBps pgtype.Int4
 }
