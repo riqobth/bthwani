@@ -59,3 +59,51 @@ test('detail validates identifier and response association',async t=>{
   });
  }finally{global.fetch=originalFetch}
 });
+test('session transport rejects wrong mode and invalid credentials before network',async()=>{
+ try{
+  const requests=fixture([]);
+  for(const [mode,s] of [
+   ['native',browser],['browser',native],
+   ...['','x y','a,b','x\nz','x'.repeat(4097)].map(token=>['native',{mode:'native',token}])
+  ]){
+   const c=client(mode);
+   await assert.rejects(c.list(s),rejected(401));
+   await assert.rejects(c.detail(s,7),rejected(401));
+   await assert.rejects(c.logout(s),rejected(401));
+  }
+  assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
+test('authorized API requests disallow automatic redirects',async()=>{
+ try{
+  for(const s of [native,browser]){
+   let requests=fixture([valid]);await client(s.mode).list(s);
+   assert.equal(requests[0].redirect,'error');
+   requests=fixture(valid);await client(s.mode).detail(s,7);
+   assert.equal(requests[0].redirect,'error');
+  }
+ }finally{global.fetch=originalFetch}
+});
+test('native logout never follows an automatic redirect with a session token',async()=>{
+ try{
+  let requests=[];
+  global.fetch=async(url,init)=>{requests.push({url,init});return new Response(null,{status:204})};
+  await client('native').logout(native);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].init.redirect,'error');
+  assert.equal(requests[0].init.credentials,'omit');
+  assert.equal(requests[0].init.method,'DELETE');
+ }finally{global.fetch=originalFetch}
+});
+test('login refuses invalid provider token and does not follow flow redirects',async()=>{
+ try{
+  const calls=[];
+  global.fetch=async(url,init)=>{
+   calls.push({url,init});
+   return new Response(JSON.stringify(calls.length===1?{id:'fixture-flow'}:{session_token:'invalid token'}),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  await assert.rejects(client('native').login('synthetic@example.invalid','fixture'),rejected(503));
+  assert.equal(calls[0].init.redirect,'error');
+  assert.equal(calls[1].init.redirect,'manual');
+ }finally{global.fetch=originalFetch}
+});

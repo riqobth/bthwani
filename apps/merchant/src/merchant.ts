@@ -16,10 +16,16 @@ function parseStores(v:unknown):Store[]{
  if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
  return stores;
 }
+function validToken(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
+}
 export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
  const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
- const api=createClient<paths>({baseUrl:apiUrl,credentials});
- const headers=(s:Session)=>s.mode==='native'?{'X-Session-Token':s.token}:{};
+ const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error'});
+ function requireSession(s:Session){
+  if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
+ }
+ const headers=(s:Session)=>{requireSession(s);return s.mode==='native'?{'X-Session-Token':s.token}:{}};
  async function list(s:Session):Promise<Store[]>{
   const r=await api.GET('/stores',{headers:headers(s)});
   if(!r.response.ok)throw new ServiceError(r.response.status);
@@ -27,7 +33,7 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
  }
  return {
   async login(identifier:string,password:string):Promise<Session>{
-   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{credentials,headers:{Accept:'application/json'}});
+   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{credentials,redirect:'error',headers:{Accept:'application/json'}});
    if(!flow.ok)throw new ServiceError(flow.status);
    const data:unknown=await flow.json();
    if(!record(data)||typeof data.id!=='string')throw new ServiceError(503);
@@ -45,7 +51,7 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    }
    if(!r.ok)throw new ServiceError(r.status);
    const v:unknown=await r.json();
-   if(!record(v)||typeof v.session_token!=='string'||!v.session_token)throw new ServiceError(503);
+   if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
    return {mode:'native',token:v.session_token};
   },
   list,
@@ -58,12 +64,13 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    return store;
   },
   async logout(s:Session):Promise<void>{
+   requireSession(s);
    if(s.mode==='native'){
-    const r=await fetch(identityUrl+'/self-service/logout/api',{method:'DELETE',credentials,headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
+    const r=await fetch(identityUrl+'/self-service/logout/api',{method:'DELETE',credentials,redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
     if(r.status!==204&&r.status!==401)throw new ServiceError(r.status);
     return;
    }
-   const flow=await fetch(identityUrl+'/self-service/logout/browser',{credentials,headers:{Accept:'application/json'}});
+   const flow=await fetch(identityUrl+'/self-service/logout/browser',{credentials,redirect:'error',headers:{Accept:'application/json'}});
    if(flow.status!==401){
     if(!flow.ok)throw new ServiceError(flow.status);
     const v:unknown=await flow.json();
