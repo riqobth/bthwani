@@ -91,6 +91,10 @@ try:
         result=finish(start(migrations))
         latest=int(version())
         check("remaining migrations preserve operator privilege separation",result[0]==0 and latest>=7 and sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/order_release.sql").open() as fixture:
+            release = sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],
+                   stdin=fixture,timeout=30)
+        check("order release preserves stock, escrow and retry invariants",release.returncode == 0)
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
         (migrations/f"{probe1:05d}_lock_probe.sql").write_text("-- +goose Up\nCREATE TABLE scope_probe.lock_probe (id integer PRIMARY KEY);\nINSERT INTO scope_probe.lock_probe VALUES (1);\nSELECT pg_sleep(5);\n-- +goose Down\nDROP TABLE scope_probe.lock_probe;\n")
