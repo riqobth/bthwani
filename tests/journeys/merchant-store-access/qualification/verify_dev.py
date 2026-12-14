@@ -106,7 +106,7 @@ try:
   stage='register'; a=register(1);b=register(2);c=register(3)
   check('three distinct real identities',len({a[0],b[0],c[0]})==3)
   stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
-  stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
   url=proc.stdout.readline().strip()
   assert url.startswith('http://127.0.0.1:')
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
@@ -136,6 +136,7 @@ try:
   check('backend file not exposed',call(url,'/backend/verify.py')[0]==404)
   check('asset directory listing denied',call(url,'/_expo/')[0]==404)
   stage='access tests'
+  check('foreign Host rejected before Store access',get('/stores',a[1],{'Host':'untrusted.example.invalid'})[0]==403)
   check('missing token denied',get('/stores')[0]==401)
   check('forged actor header denied',get('/stores',h={'X-Probe-Actor':'1'})[0]==401)
   check('invalid token denied',get('/stores','invalid')[0]==401)
@@ -303,17 +304,8 @@ func main(){
    res=sp.run([str(go),'build','-o',str(gw/'gateway'),'main.go'],cwd=gw,env=env,capture_output=True,text=True,timeout=90)
    check('stdlib development gateway builds',res.returncode==0)
    src=be/'cmd/api/main.go';original=src.read_text()
-   anchor='origin := "http://" + l.Addr().String()'
-   assert original.count(anchor)==1
-   adjusted=original.replace(anchor,anchor+"""
-    if value := os.Getenv("PROBE_BROWSER_ORIGIN"); value != "" {
-      u, e := url.Parse(value)
-      if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" { panic("loopback origin required") }
-      origin = value
-    }
-""")
    needle='w.Header().Set("Cache-Control", "no-store")'
-   def revision(v):return adjusted.replace(needle,needle+'\n\tw.Header().Set("X-Probe-Revision", "'+v+'")',1)
+   def revision(v):return original.replace(needle,needle+'\n\tw.Header().Set("X-Probe-Revision", "'+v+'")',1)
    src.write_text(revision('initial'))
    (be/'air.toml').write_text("""root = "."
 tmp_dir = "tmp"
@@ -334,7 +326,7 @@ clean_on_exit = true
 [proxy]
 enabled = false
 """)
-   benv={**env,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
+   benv={**env,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
    genv={**env,'DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
    proc.terminate();proc.wait(timeout=5);proc=None
    children=[]
@@ -461,7 +453,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
       try:c.wait(timeout=15)
       except sp.TimeoutExpired:c.kill();c.wait(timeout=5)
    check('integrated processes stopped',all(c.poll() is not None for _,c in children))
-   proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_WEB_ROOT':str(APP/'dist-web')})
+   proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
    wait(lambda:get('/stores')[0]==401)
    check('original backend resumed with same data',get('/stores',b[1])==(200,expected))
   stage='browser logout'

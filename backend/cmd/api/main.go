@@ -1,8 +1,6 @@
 package main
 
 import (
-	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,11 +8,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httputil"
-	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -142,11 +141,11 @@ func (a api) GetStore(w http.ResponseWriter, r *http.Request, id int64) {
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	dsn, base := os.Getenv("PROBE_RUNTIME_DSN"), os.Getenv("PROBE_IDENTITY_URL")
-	if dsn == "" || base == "" {
-		panic("explicit synthetic configuration required")
+	config, err := loadLocalConfig(os.Getenv)
+	if err != nil {
+		panic(err)
 	}
-	db, err := pgxpool.New(ctx, dsn)
+	db, err := pgxpool.NewWithConfig(ctx, config.db)
 	if err != nil {
 		panic("db config")
 	}
@@ -154,26 +153,24 @@ func main() {
 	if db.Ping(ctx) != nil {
 		panic("db ping")
 	}
-	a := api{db, queries.New(db), base, &http.Client{Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	// The local identity service must not inherit an external proxy.
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	defer transport.CloseIdleConnections()
+	a := api{db, queries.New(db), config.identity.String(), &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	stores := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { reject(w, 400) }})
-	listen := os.Getenv("PROBE_LISTEN")
-	if listen == "" {
-		listen = "127.0.0.1:0"
-	}
-	host, _, err := net.SplitHostPort(listen)
-	if err != nil || host != "127.0.0.1" {
-		panic("loopback only")
-	}
-	l, err := net.Listen("tcp4", listen)
+	l, err := net.Listen("tcp4", config.listen)
 	if err != nil {
 		panic("listen")
 	}
-	origin := "http://" + l.Addr().String()
-	target, err := url.Parse(base)
-	if err != nil || target.Scheme != "http" || target.Hostname() != "127.0.0.1" {
-		panic("loopback provider required")
+	defer l.Close()
+	local := "http://" + l.Addr().String()
+	origin := local
+	if config.browserOrigin != "" {
+		origin = config.browserOrigin
 	}
-	proxy := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+	target := config.identity
+	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(target)
 		r.SetXForwarded()
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { reject(w, 503) },
@@ -226,8 +223,14 @@ func main() {
 		mux.HandleFunc("GET /assets/{asset...}", func(w http.ResponseWriter, r *http.Request) { serveFile(w, r, "assets/"+r.PathValue("asset")) })
 	}
 
-	fmt.Println("http://" + l.Addr().String())
-	srv := http.Server{Handler: mux, ReadHeaderTimeout: 3 * time.Second, WriteTimeout: 8 * time.Second}
+	fmt.Println(local)
+	srv := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != l.Addr().String() {
+			reject(w, 403)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	}), ReadHeaderTimeout: 3 * time.Second, WriteTimeout: 8 * time.Second}
 	if srv.Serve(l) != nil {
 		panic("serve")
 	}
