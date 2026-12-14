@@ -2,6 +2,7 @@ import { useEffect,useMemo,useState } from 'react';
 import { Platform,ScrollView } from 'react-native';
 import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
 import { merchantClient,ServiceError,type Session,type Store } from '../src/merchant';
+import { searchStores } from '../src/store-search';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 export default function Merchant(){
@@ -15,6 +16,8 @@ export default function Merchant(){
  const [session,setSession]=useState<Session|null>(null);
  const [stores,setStores]=useState<Store[]>([]);
  const [selected,setSelected]=useState<Store|null>(null);
+ const [query,setQuery]=useState('');
+ const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
  const [busy,setBusy]=useState(isWeb);
  const [error,setError]=useState('');
  const [logoutPending,setLogoutPending]=useState(false);
@@ -30,18 +33,18 @@ export default function Merchant(){
   return ()=>{active=false};
  },[client,isWeb]);
  function clearData(){setStores([]);setSelected(null)}
- function clearSession(){setSession(null);clearData();setLogoutPending(false)}
+ function clearSession(){setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if(e.status===403){clearData();return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===403){clearData();setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
    if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
   return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
  }
  async function signIn(){
-  if(!client||busy)return;setBusy(true);setError('');clearData();
+  if(!client||busy)return;setBusy(true);setError('');clearData();setQuery('');
   try{const s=await client.login(identifier.trim(),password);setSession(s);setStores(await client.list(s))}
   catch(e){setError(explain(e))}
   finally{setPassword('');setBusy(false)}
@@ -55,7 +58,7 @@ export default function Merchant(){
   try{setSelected(await client.detail(session,id))}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setLogoutPending(true);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
@@ -73,7 +76,13 @@ export default function Merchant(){
    </YStack>:<YStack gap="3">
     {!logoutPending?<><Button disabled={busy} onPress={refresh}>تحديث المتاجر</Button>
     {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
-    {stores.map(store=><Button key={store.id} disabled={busy} onPress={()=>detail(store.id)}>{store.name}</Button>)}
+    {stores.length>0?<YStack gap="2">
+     <Input accessibilityLabel="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={value=>{setQuery(value);setSelected(null)}} disabled={busy}/>
+     {query?<Button disabled={busy} onPress={()=>{setQuery('');setSelected(null)}}>مسح البحث</Button>:null}
+     <Paragraph text="right">عرض {visibleStores.length} من {stores.length} متجر</Paragraph>
+     {visibleStores.length===0?<Paragraph text="right">لا توجد نتائج مطابقة للبحث.</Paragraph>:null}
+    </YStack>:null}
+    {visibleStores.map(store=><Button key={store.id} disabled={busy} onPress={()=>detail(store.id)}>{store.name}</Button>)}
     {selected?<YStack p="3" borderWidth={1} borderColor="border-color" gap="2"><H2 text="right">{selected.name}</H2><Paragraph text="right">معرف المتجر: {selected.id}</Paragraph></YStack>:null}</>:null}
     <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
    </YStack>}
