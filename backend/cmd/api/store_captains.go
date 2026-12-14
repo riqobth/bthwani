@@ -16,8 +16,8 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 	if !ok {
 		return
 	}
-	if !validID(id) {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
@@ -26,11 +26,11 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 		StoreID:         id,
 	})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	if !owned {
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 		return
 	}
 	rows, err := a.fulfillmentQueries.ListStoreCaptains(r.Context(), fulfillmentqueries.ListStoreCaptainsParams{
@@ -38,7 +38,7 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 		StoreID:         id,
 	})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.StoreCaptain, 0, len(rows))
@@ -49,7 +49,7 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 			CaptainActive: v.CaptainActive,
 		})
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, personId int64) {
@@ -57,13 +57,13 @@ func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, p
 	if !ok {
 		return
 	}
-	if !validID(id) || !validID(personId) || !validJSONContentType(r) {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(personId) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	input, ok := decodeSetCaptainState(r.Body)
 	if !ok {
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
@@ -75,13 +75,13 @@ func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, p
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case res == -3:
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 	case res == 0 || res == -4:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	case res < 0:
-		reject(w, 409)
+		httpapi.WriteError(w, 409)
 	default:
 		row, err := a.fulfillmentQueries.GetStoreCaptain(r.Context(), fulfillmentqueries.GetStoreCaptainParams{
 			ProviderSubject: subj,
@@ -89,14 +89,14 @@ func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, p
 			PersonID:        personId,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
-			reject(w, 404)
+			httpapi.WriteError(w, 404)
 			return
 		}
 		if err != nil {
-			reject(w, 503)
+			httpapi.WriteError(w, 503)
 			return
 		}
-		respond(w, 200, httpapi.StoreCaptain{
+		httpapi.WriteJSON(w, 200, httpapi.StoreCaptain{
 			PersonId:      row.PersonID,
 			Active:        row.Active,
 			CaptainActive: row.CaptainActive,

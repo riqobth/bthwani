@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"strconv"
 
@@ -21,11 +20,11 @@ func (a api) requireOperator(w http.ResponseWriter, r *http.Request) (uuid.UUID,
 	}
 	active, err := a.identityQueries.IsActiveOperator(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return uuid.Nil, false
 	}
 	if !active {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return uuid.Nil, false
 	}
 	return subject, true
@@ -33,7 +32,7 @@ func (a api) requireOperator(w http.ResponseWriter, r *http.Request) (uuid.UUID,
 
 func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, bool) {
 	var out httpapi.StoreReviewDecision
-	f, ok := stringFields(body, 4096, "decision", "revision", "note")
+	f, ok := httpapi.DecodeStringFields(body, 4096, "decision", "revision", "note")
 	if !ok {
 		return out, 0, false
 	}
@@ -41,7 +40,7 @@ func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, b
 	decision := httpapi.StoreReviewDecisionDecision(f["decision"])
 	note := f["note"]
 	if err != nil || revision < 1 || strconv.FormatInt(revision, 10) != f["revision"] ||
-		!decision.Valid() || !validField(note, 240) ||
+		!decision.Valid() || !httpapi.ValidTextField(note, 240) ||
 		(decision == httpapi.ReturnToDraft && note == "") {
 		return out, 0, false
 	}
@@ -84,14 +83,14 @@ func (a api) ListStoreSubmissions(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.merchantsQueries.ListStoreSubmissions(r.Context())
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.StoreSubmission, 0, len(rows))
 	for _, v := range rows {
 		out = append(out, submissionFromSubmitted(v))
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id int64) {
@@ -99,14 +98,13 @@ func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id in
 	if !ok {
 		return
 	}
-	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if id < 1 || id > 9007199254740991 || err != nil || media != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	input, revision, ok := decodeReviewDecision(r.Body)
 	if !ok {
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 		return
 	}
 	next, err := a.merchantsQueries.ReviewSubmission(r.Context(), merchantsqueries.ReviewSubmissionParams{
@@ -118,31 +116,31 @@ func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id in
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case next == -2:
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 	case next == 0:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	case next < 0:
-		reject(w, 409)
+		httpapi.WriteError(w, 409)
 	default:
 		row, err := a.merchantsQueries.GetReviewableStore(r.Context(), id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			reject(w, 404)
+			httpapi.WriteError(w, 404)
 			return
 		}
 		if err != nil {
-			reject(w, 503)
+			httpapi.WriteError(w, 503)
 			return
 		}
-		respond(w, 200, submissionFromReviewable(row))
+		httpapi.WriteJSON(w, 200, submissionFromReviewable(row))
 	}
 }
 
 func (a api) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 	rows, err := a.merchantsQueries.ListPublishedStores(r.Context())
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.PublishedStore, 0, len(rows))
@@ -155,24 +153,24 @@ func (a api) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 			Activity: v.Activity,
 		})
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a api) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64) {
-	if id < 1 || id > 9007199254740991 {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	v, err := a.merchantsQueries.GetPublishedStore(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 		return
 	}
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
-	respond(w, 200, httpapi.PublishedStore{
+	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
 		Id:       v.ID,
 		Name:     v.Name,
 		City:     v.City,

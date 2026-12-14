@@ -47,30 +47,20 @@ type session struct {
 	} `json:"identity"`
 }
 
-func respond(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-func reject(w http.ResponseWriter, status int) {
-	codes := map[int]httpapi.ErrorCode{400: "invalid_input", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 503: "unavailable"}
-	respond(w, status, httpapi.Error{Code: codes[status]})
-}
 func (a api) subject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	tokens := r.Header.Values("X-Session-Token")
 	cookies := r.CookiesNamed("ory_kratos_session")
 	validNative := len(tokens) == 1 && len(cookies) == 0 && len(tokens[0]) > 0 && len(tokens[0]) <= 4096 && !strings.ContainsAny(tokens[0], ", \t")
 	validBrowser := len(tokens) == 0 && len(cookies) == 1 && len(cookies[0].Value) > 0 && len(cookies[0].Value) <= 8192
 	if !validNative && !validBrowser {
-		reject(w, 401)
+		httpapi.WriteError(w, 401)
 		return uuid.Nil, false
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", a.identityURL+"/sessions/whoami", nil)
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return uuid.Nil, false
 	}
 	if validNative {
@@ -80,33 +70,33 @@ func (a api) subject(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	}
 	res, err := a.client.Do(req)
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return uuid.Nil, false
 	}
 	defer res.Body.Close()
 	if res.StatusCode == 401 || res.StatusCode == 403 {
-		reject(w, 401)
+		httpapi.WriteError(w, 401)
 		return uuid.Nil, false
 	}
 	if res.StatusCode != 200 {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return uuid.Nil, false
 	}
 	var s session
 	if json.NewDecoder(http.MaxBytesReader(w, res.Body, 1<<20)).Decode(&s) != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return uuid.Nil, false
 	}
 	id, err := uuid.Parse(s.Identity.ID)
 	if err != nil || id == uuid.Nil || !s.Active || s.Identity.State != "active" || !s.ExpiresAt.After(time.Now()) {
-		reject(w, 401)
+		httpapi.WriteError(w, 401)
 		return uuid.Nil, false
 	}
 	// Scope the client’s in-memory retry to this validated identity. This
 	// value is never used to establish identity or grant permissions.
 	scope := fmt.Sprintf("%x", sha256.Sum256([]byte("merchant-draft:"+id.String())))
 	if expected := r.Header.Values("X-Merchant-Context"); len(expected) > 0 && (len(expected) != 1 || expected[0] != scope) {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return uuid.Nil, false
 	}
 	if r.Method == http.MethodGet && (r.URL.Path == "/stores" || r.URL.Path == "/me") {
@@ -125,11 +115,11 @@ func (a api) linkedPerson(w http.ResponseWriter, r *http.Request, id uuid.UUID) 
 	var person int64
 	err := a.db.QueryRow(r.Context(), "SELECT person_id FROM scope_probe.identity_links WHERE provider_subject=$1", id.String()).Scan(&person)
 	if errors.Is(err, pgx.ErrNoRows) {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return 0, false
 	}
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return 0, false
 	}
 	return person, true
@@ -142,34 +132,34 @@ func (a api) ListStores(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.merchantsQueries.ListAccessibleStores(r.Context(), person)
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.Store, 0, len(rows))
 	for _, v := range rows {
 		out = append(out, httpapi.Store{Id: v.ID, Name: v.Name})
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 func (a api) GetStore(w http.ResponseWriter, r *http.Request, id int64) {
 	person, ok := a.actor(w, r)
 	if !ok {
 		return
 	}
-	if id < 1 || id > 9007199254740991 {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	v, err := a.merchantsQueries.GetAccessibleStore(r.Context(), merchantsqueries.GetAccessibleStoreParams{PersonID: person, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 		return
 	}
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
-	respond(w, 200, httpapi.Store{Id: v.ID, Name: v.Name})
+	httpapi.WriteJSON(w, 200, httpapi.Store{Id: v.ID, Name: v.Name})
 }
 func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -191,7 +181,7 @@ func main() {
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
 	a := api{db: db, merchantsQueries: merchantsqueries.New(db), identityQueries: identityqueries.New(db), catalogQueries: catalogqueries.New(db), commerceQueries: commercequeries.New(db), financeQueries: financequeries.New(db), fulfillmentQueries: fulfillmentqueries.New(db), identityURL: config.identity.String(), client: &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	stores := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { reject(w, 400) }})
+	stores := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 400) }})
 	l, err := net.Listen("tcp4", config.listen)
 	if err != nil {
 		panic("listen")
@@ -206,7 +196,7 @@ func main() {
 	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(target)
 		r.SetXForwarded()
-	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { reject(w, 503) },
+	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 503) },
 		ModifyResponse: func(r *http.Response) error { r.Header.Set("Cache-Control", "no-store"); return nil }}
 	mux := http.NewServeMux()
 	mux.Handle("/stores", stores)
@@ -222,11 +212,11 @@ func main() {
 	mux.Handle("/public/", stores)
 	browserProxy := func(w http.ResponseWriter, r *http.Request) {
 		if len(r.Header.Values("X-Session-Token")) != 0 {
-			reject(w, 401)
+			httpapi.WriteError(w, 401)
 			return
 		}
 		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin) {
-			reject(w, 403)
+			httpapi.WriteError(w, 403)
 			return
 		}
 		proxy.ServeHTTP(w, r)
@@ -270,12 +260,12 @@ func main() {
 	fmt.Println(local)
 	srv := http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != l.Addr().String() {
-			reject(w, 403)
+			httpapi.WriteError(w, 403)
 			return
 		}
 		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && (r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
 			if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin {
-				reject(w, 403)
+				httpapi.WriteError(w, 403)
 				return
 			}
 		}

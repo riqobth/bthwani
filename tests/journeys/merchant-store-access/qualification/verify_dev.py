@@ -754,7 +754,7 @@ try:
    shutil.copy2(ROOT/'infra/dev/gateway/main.go',gw/'main.go')
    res=sp.run([str(go),'build','-o',str(gw/'gateway'),'main.go'],cwd=gw,env=env,capture_output=True,text=True,timeout=90)
    check('stdlib development gateway builds',res.returncode==0)
-   src=be/'cmd/api/main.go';original=src.read_text()
+   src=be/'internal/transport/httpapi/response.go';original=src.read_text()
    needle='w.Header().Set("Cache-Control", "no-store")'
    def revision(v):return original.replace(needle,needle+'\n\tw.Header().Set("X-Probe-Revision", "'+v+'")',1)
    src.write_text(revision('initial'))
@@ -891,7 +891,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     uisrc.write_text(uisource);wait(lambda:raw(bundle)[0]==200 and b'BTHWANI_LIVE_UI_TWO' not in raw(bundle)[1])
     check('UI correction keeps API and identity working',observed()==(200,'corrected',expected) and browser_call(b2,'/stores')==(200,expected))
     print('UI failure and correction seconds',round(time.monotonic()-t0,3),flush=True)
-    check('original backend UI and lock unchanged',original==(P/'cmd/api/main.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
+    check('original backend UI and lock unchanged',original==(P/'internal/transport/httpapi/response.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
    except Exception:
     for n in ('metro','air','gateway','hmr'):
      p=root/(n+'.log')

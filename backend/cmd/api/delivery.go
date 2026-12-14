@@ -22,7 +22,7 @@ func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.fulfillmentQueries.CaptainTasks(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
@@ -36,7 +36,7 @@ func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 		}
 		tasks = append(tasks, task)
 	}
-	respond(w, 200, tasks)
+	httpapi.WriteJSON(w, 200, tasks)
 }
 
 func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64) {
@@ -44,15 +44,15 @@ func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64
 	if !ok {
 		return
 	}
-	if !validID(id) || !validJSONContentType(r) {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, valid := allowedStringFields(r.Body, 4096, "action", "revision", "handoffCode")
-	action, rev, ok := parseAction[httpapi.DeliveryInputAction](fields)
+	fields, valid := httpapi.DecodeAllowedStringFields(r.Body, 4096, "action", "revision", "handoffCode")
+	action, rev, ok := httpapi.ParseRevisionAction[httpapi.DeliveryInputAction](fields)
 	code, present := fields["handoffCode"]
 	if !valid || !ok || present != (action == httpapi.Receive) || (present && !handoffPattern.MatchString(code)) {
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 		return
 	}
 	next, err := a.fulfillmentQueries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
@@ -60,13 +60,13 @@ func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case next == 0:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	case next < 0:
-		reject(w, 409)
+		httpapi.WriteError(w, 409)
 	default:
-		respond(w, 200, httpapi.DeliveryResult{Revision: strconv.FormatInt(next, 10)})
+		httpapi.WriteJSON(w, 200, httpapi.DeliveryResult{Revision: strconv.FormatInt(next, 10)})
 	}
 }
 
@@ -78,19 +78,19 @@ func (a api) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	row, err := a.fulfillmentQueries.CaptainAvailability(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	default:
-		respond(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds})
+		httpapi.WriteJSON(w, 200, httpapi.CaptainAvailability{Revision: strconv.FormatInt(row.AvailabilityRevision, 10), RemainingSeconds: row.RemainingSeconds})
 	}
 }
 
 func decodeAvailability(body io.Reader) (int64, int32, bool) {
-	fields, valid := decodeObjectFields(body, 4096, "minutes", "revision")
+	fields, valid := httpapi.DecodeObjectFields(body, 4096, "minutes", "revision")
 	raw, _ := fields["revision"].(string)
 	revision, err := strconv.ParseInt(raw, 10, 64)
-	minutes, ok := parseStrictInt32(fields["minutes"], 0, 1440)
+	minutes, ok := httpapi.ParseStrictInt32(fields["minutes"], 0, 1440)
 	return revision, minutes, valid && ok && err == nil && revision > 0 && strconv.FormatInt(revision, 10) == raw
 }
 
@@ -100,8 +100,8 @@ func (a api) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	expected, minutes, valid := decodeAvailability(r.Body)
-	if !validJSONContentType(r) || !valid {
-		reject(w, 400)
+	if !httpapi.ValidJSONContentType(r) || !valid {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	next, err := a.fulfillmentQueries.SetCaptainAvailability(r.Context(), fulfillmentqueries.SetCaptainAvailabilityParams{
@@ -109,12 +109,12 @@ func (a api) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case next == 0:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	case next < 0:
-		reject(w, 409)
+		httpapi.WriteError(w, 409)
 	default:
-		respond(w, 200, httpapi.DeliveryResult{Revision: strconv.FormatInt(next, 10)})
+		httpapi.WriteJSON(w, 200, httpapi.DeliveryResult{Revision: strconv.FormatInt(next, 10)})
 	}
 }

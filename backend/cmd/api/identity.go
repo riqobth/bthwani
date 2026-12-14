@@ -13,14 +13,14 @@ import (
 func (a api) respondAccountProfile(w http.ResponseWriter, r *http.Request, subject uuid.UUID) {
 	row, err := a.identityQueries.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 		return
 	}
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
-	respond(w, 200, httpapi.AccountProfile{
+	httpapi.WriteJSON(w, 200, httpapi.AccountProfile{
 		PersonId:      row.PersonID,
 		MerchantState: httpapi.AccountProfileMerchantState(row.MerchantState),
 		CaptainState:  httpapi.AccountProfileCaptainState(row.CaptainState),
@@ -43,11 +43,11 @@ func (a api) RegisterPerson(w http.ResponseWriter, r *http.Request) {
 	}
 	personID, err := a.identityQueries.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	if personID <= 0 {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return
 	}
 	a.respondAccountProfile(w, r, subject)
@@ -60,11 +60,11 @@ func (a api) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := a.identityQueries.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	if res <= 0 {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return
 	}
 	a.respondAccountProfile(w, r, subject)
@@ -77,11 +77,11 @@ func (a api) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := a.identityQueries.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	if res <= 0 {
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 		return
 	}
 	a.respondAccountProfile(w, r, subject)

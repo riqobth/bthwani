@@ -13,7 +13,7 @@ import (
 
 func decodeSetMerchantState(body io.Reader) (httpapi.SetMerchantStateInput, bool) {
 	var out httpapi.SetMerchantStateInput
-	fields, ok := decodeObjectFields(body, 1024, "state")
+	fields, ok := httpapi.DecodeObjectFields(body, 1024, "state")
 	if !ok {
 		return out, false
 	}
@@ -27,7 +27,7 @@ func decodeSetMerchantState(body io.Reader) (httpapi.SetMerchantStateInput, bool
 
 func decodeSetCaptainState(body io.Reader) (httpapi.SetCaptainStateInput, bool) {
 	var out httpapi.SetCaptainStateInput
-	fields, ok := decodeObjectFields(body, 1024, "active")
+	fields, ok := httpapi.DecodeObjectFields(body, 1024, "active")
 	if !ok {
 		return out, false
 	}
@@ -59,14 +59,14 @@ func (a api) ListOperatorMerchants(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.identityQueries.ListOperatorMerchants(r.Context())
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.MerchantAccount, 0, len(rows))
 	for _, v := range rows {
 		out = append(out, merchantAccountFromRow(v))
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId int64) {
@@ -74,13 +74,13 @@ func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId i
 	if !ok {
 		return
 	}
-	if !validID(personId) || !validJSONContentType(r) {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(personId) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	input, ok := decodeSetMerchantState(r.Body)
 	if !ok {
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 		return
 	}
 	res, err := a.identityQueries.SetMerchantState(r.Context(), identityqueries.SetMerchantStateParams{
@@ -90,24 +90,24 @@ func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId i
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case res == -2:
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 	case res == -3:
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 	case res == 0:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	default:
 		row, err := a.identityQueries.GetOperatorMerchant(r.Context(), personId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			reject(w, 404)
+			httpapi.WriteError(w, 404)
 			return
 		}
 		if err != nil {
-			reject(w, 503)
+			httpapi.WriteError(w, 503)
 			return
 		}
-		respond(w, 200, merchantAccountFromRow(row))
+		httpapi.WriteJSON(w, 200, merchantAccountFromRow(row))
 	}
 }
 
@@ -117,14 +117,14 @@ func (a api) ListOperatorCaptains(w http.ResponseWriter, r *http.Request) {
 	}
 	rows, err := a.identityQueries.ListOperatorCaptains(r.Context())
 	if err != nil {
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 		return
 	}
 	out := make([]httpapi.CaptainAccount, 0, len(rows))
 	for _, v := range rows {
 		out = append(out, captainAccountFromRow(v))
 	}
-	respond(w, 200, out)
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId int64) {
@@ -132,13 +132,13 @@ func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId in
 	if !ok {
 		return
 	}
-	if !validID(personId) || !validJSONContentType(r) {
-		reject(w, 400)
+	if !httpapi.ValidSafeID(personId) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	input, ok := decodeSetCaptainState(r.Body)
 	if !ok {
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 		return
 	}
 	res, err := a.identityQueries.SetCaptainState(r.Context(), identityqueries.SetCaptainStateParams{
@@ -148,23 +148,23 @@ func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId in
 	})
 	switch {
 	case err != nil:
-		reject(w, 503)
+		httpapi.WriteError(w, 503)
 	case res == -2:
-		reject(w, 403)
+		httpapi.WriteError(w, 403)
 	case res == -3:
-		reject(w, 400)
+		httpapi.WriteError(w, 400)
 	case res == 0:
-		reject(w, 404)
+		httpapi.WriteError(w, 404)
 	default:
 		row, err := a.identityQueries.GetOperatorCaptain(r.Context(), personId)
 		if errors.Is(err, pgx.ErrNoRows) {
-			reject(w, 404)
+			httpapi.WriteError(w, 404)
 			return
 		}
 		if err != nil {
-			reject(w, 503)
+			httpapi.WriteError(w, 503)
 			return
 		}
-		respond(w, 200, captainAccountFromRow(row))
+		httpapi.WriteJSON(w, 200, captainAccountFromRow(row))
 	}
 }

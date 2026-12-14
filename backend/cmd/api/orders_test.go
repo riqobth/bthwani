@@ -100,7 +100,7 @@ func TestDeliveryBoundary(t *testing.T) {
 
 	for _, action := range []string{"request", "withdraw", "claim", "pickup", "receive"} {
 		raw := `{"action":"` + action + `","revision":"3"}`
-		got, rev, ok := decodeAction[httpapi.DeliveryInputAction](strings.NewReader(raw))
+		got, rev, ok := httpapi.DecodeRevisionAction[httpapi.DeliveryInputAction](strings.NewReader(raw))
 		if !ok || string(got) != action || rev != 3 {
 			t.Errorf("invalid decoding for %s", action)
 		}
@@ -109,7 +109,7 @@ func TestDeliveryBoundary(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{`{"action":"authorize","revision":"3"}`, `{"action":"claim","revision":"03"}`, `{"action":"claim","revision":"3","captainId":"7"}`} {
-		if _, _, ok := decodeAction[httpapi.DeliveryInputAction](strings.NewReader(raw)); ok {
+		if _, _, ok := httpapi.DecodeRevisionAction[httpapi.DeliveryInputAction](strings.NewReader(raw)); ok {
 			t.Errorf("accepted %s", raw)
 		}
 	}
