@@ -4,5 +4,8 @@
   "version": "0.0.0",
   "dependencies": {
     "openapi-fetch": "0.17.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
   }
 }

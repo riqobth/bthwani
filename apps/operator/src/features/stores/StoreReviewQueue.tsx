@@ -7,7 +7,7 @@ import {
   type StoreSubmission,
   type productClient,
   validDraftText,
-} from '../../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 

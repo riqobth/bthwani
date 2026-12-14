@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, H4, Paragraph, YStack } from 'tamagui';
-import type { CaptainTask } from '../../../../../packages/api-client/src';
-import type { Send } from '../../../../../packages/ui-expo/src/DeliveryBoard';
+import type { CaptainTask } from '@bthwani/api-client';
+import type { Send } from '@bthwani/ui-expo/delivery-board';
 
 export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;busy:boolean;seconds:number}){
  const [show,setShow]=useState(false);

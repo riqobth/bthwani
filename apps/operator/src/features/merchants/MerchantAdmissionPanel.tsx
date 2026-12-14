@@ -18,7 +18,7 @@ import {
   type Session,
   type SetMerchantStateInput,
   type productClient,
-} from '../../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 

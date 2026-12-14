@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Button,H3,Input,Paragraph,YStack } from 'tamagui';
-import type { Store } from '../../../../../packages/api-client/src';
+import type { Store } from '@bthwani/api-client';
 import { searchStores } from './store-search';
 
 type Props={

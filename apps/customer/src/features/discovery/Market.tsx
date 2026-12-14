@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, H4, Input, Paragraph, Spinner, XStack, YStack } from 'tamagui';
-import { ServiceError, type Checkout, type Offer, type PublishedStore } from '../../../../../packages/api-client/src';
-import type { Client, Commit } from '../../../../../packages/ui-expo/src/DeliveryBoard';
+import { ServiceError, type Checkout, type Offer, type PublishedStore } from '@bthwani/api-client';
+import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:Attempt|undefined;setPending:(attempt:Attempt|undefined)=>void};
 type Cart=Record<number,number>;

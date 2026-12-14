@@ -1,8 +1,8 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Button, H4, Input, Paragraph, YStack } from 'tamagui';
-import type { Order } from '../../../../../packages/api-client/src';
-import type { Send, Commit } from '../../../../../packages/ui-expo/src/DeliveryBoard';
+import type { Order } from '@bthwani/api-client';
+import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};

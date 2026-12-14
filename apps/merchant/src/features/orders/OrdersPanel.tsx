@@ -1,5 +1,5 @@
 import { Button, H3, Paragraph, YStack } from 'tamagui';
-import type { Order, OrderTransitionInput } from '../../../../../packages/api-client/src/index';
+import type { Order, OrderTransitionInput } from '@bthwani/api-client';
 
 type Props = {
  orders: Order[];

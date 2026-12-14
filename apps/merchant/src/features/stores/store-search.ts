@@ -1,4 +1,4 @@
-import type { Store } from '../../../../../packages/api-client/src/index';
+import type { Store } from '@bthwani/api-client';
 
 // Only filter the already-authorized list. No network lookup or access grant.
 export function searchStores(stores: readonly Store[], query: string): readonly Store[] {

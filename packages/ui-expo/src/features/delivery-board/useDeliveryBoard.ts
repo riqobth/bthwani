@@ -1,7 +1,7 @@
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform } from 'react-native';
-import { productClient,ServiceError,type Session,type DeliveryInput } from '../../api-client/src';
-import { readAccount,performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from './account-enrollment';
+import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
+import { readAccount,performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;

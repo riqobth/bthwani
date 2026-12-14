@@ -5,7 +5,7 @@ import {
   type Session,
   type StoreSubmission,
   productClient,
-} from '../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { CaptainAdmissionPanel } from '../features/captains/CaptainAdmissionPanel';
 import { LedgerOverviewPanel } from '../features/finance/LedgerOverviewPanel';

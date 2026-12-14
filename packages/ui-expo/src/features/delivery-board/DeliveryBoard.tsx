@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { ScrollView } from 'react-native';
 import { Button,H2,Input,Paragraph,Spinner,YStack } from 'tamagui';
-import type { Session } from '../../api-client/src';
-import { EnrollmentPanel } from './EnrollmentPanel';
-import type { EnrollmentRole } from './account-enrollment';
+import type { Session } from '@bthwani/api-client';
+import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
+import type { EnrollmentRole } from '../enrollment/account-enrollment';
 import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliveryBoard';
 
 export type { Client,Send,Commit } from './useDeliveryBoard';

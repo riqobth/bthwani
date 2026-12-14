@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
-import type { StoreCaptain } from '../../../../../packages/api-client/src/index';
+import type { StoreCaptain } from '@bthwani/api-client';
 
 type Props = {
  captains: StoreCaptain[];

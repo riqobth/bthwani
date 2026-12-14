@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {readAccount,enrollmentAction,performEnrollment}=require(path.resolve(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/ui-expo/src/account-enrollment.js'));
+const {readAccount,enrollmentAction,performEnrollment}=require(path.resolve(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/ui-expo/src/features/enrollment/account-enrollment.js'));
 const {ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 const session={mode:'browser'};
 const profile={personId:10001,merchantState:'none',captainState:'none',isOperator:false};

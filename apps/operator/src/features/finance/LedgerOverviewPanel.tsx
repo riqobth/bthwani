@@ -9,7 +9,7 @@ import {
   type StoreCommission,
   type UnsettledOrder,
   type productClient,
-} from '../../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 

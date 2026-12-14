@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button, H4, Paragraph, YStack } from 'tamagui';
-import { type CaptainTask } from '../../../../../packages/api-client/src';
-import { DeliveryBoard, type Send, type Commit } from '../../../../../packages/ui-expo/src/DeliveryBoard';
+import { type CaptainTask } from '@bthwani/api-client';
+import { DeliveryBoard, type Send, type Commit } from '@bthwani/ui-expo/delivery-board';
 
 import { Mission } from './Mission';
 

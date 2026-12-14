@@ -1,8 +1,8 @@
 import { Market, type Attempt } from '../discovery/Market';
 import { useState } from 'react';
 import { H4, Paragraph, YStack } from 'tamagui';
-import { type Order, type WalletBalance } from '../../../../../packages/api-client/src';
-import { DeliveryBoard } from '../../../../../packages/ui-expo/src/DeliveryBoard';
+import { type Order, type WalletBalance } from '@bthwani/api-client';
+import { DeliveryBoard } from '@bthwani/ui-expo/delivery-board';
 
 import { CustomerOrder } from '../orders/CustomerOrder';
 

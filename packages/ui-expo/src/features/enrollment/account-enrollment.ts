@@ -1,4 +1,4 @@
-import { ServiceError, type AccountProfile, type Session, type productClient } from '../../api-client/src';
+import { ServiceError, type AccountProfile, type Session, type productClient } from '@bthwani/api-client';
 
 type Client = Pick<ReturnType<typeof productClient>,'context'|'me'|'registerPerson'|'applyMerchant'|'applyCaptain'>;
 export type EnrollmentRole='customer'|'merchant'|'captain';
