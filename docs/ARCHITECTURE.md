@@ -1,8 +1,38 @@
-# BTHWANI ? Architecture
+# BTHWANI — Architecture
 
 ## Foundation
 
 Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one Go module, one transactional SQL database and minimal runnable processes initially (API; worker only when required). This is a qualified starting direction, not a mandate to rewrite external components or to implement every domain up front. No mandatory microservices, DB-per-domain, parallel runtime, global abstraction, mass reference import or scaffolding. Separate processes only for proven responsibility, security, lifecycle or scale benefit.
+
+## Selected technical foundations
+
+Use these designated defaults for new implementation, rather than reopen a technology contest for each feature. Selection is not dependency admission or a claim of operational acceptance. Pin supported exact versions, direct/transitive rights, checksums or resolved lock evidence at the real build owners once the applicable slice qualifies them. A material incompatibility, unsupported/security-sensitive version or demonstrably superior fit warrants a reviewed change; do not silently substitute a parallel stack.
+
+| Responsibility | Selected default |
+| --- | --- |
+| Backend runtime and HTTP | Go 1.27 release line, standard net/http routing and middleware; add a framework only for proven unmet needs |
+| Relational data | PostgreSQL 18 release line; mature supported baseline rather than immediate major upgrade; qualify PostGIS when spatial behavior needs it |
+| SQL execution | pgx/v5 and its pool, explicit transaction ownership |
+| Typed SQL | sqlc with pgx/v5, canonical migration inputs and owner queries |
+| Schema changes | Goose v3, one ordered SQL migration stream and one serialized authorized executor; no automatic destructive migration |
+| HTTP contracts and server bindings | OpenAPI 3.0.x as the conservative common baseline, oapi-codegen for Go net/http bindings; validate actual requests and responses, not just generated types |
+| TypeScript API consumption | openapi-typescript and openapi-fetch; one generated contract and scoped transport, no per-app hand-written wire schemas |
+| Toolchain and workspaces | Node.js 24 LTS and pnpm 12 release line as initial qualification targets; one workspace and lock, native Go Modules |
+| Expo target family | Expo SDK 58 as the starting stable compatibility line, its SDK-selected React/React Native/RN Web versions and Expo Router; validate support, required devices and Tamagui together before pinning |
+| Operator navigation | React Router for the React DOM/Vite app; no second Expo router |
+| Server-state reads and mutations | TanStack Query, scoped query keys, explicit invalidation and native focus/network integration; no authority over committed server effects |
+| UI-local state | React state/reducer/context first; no global store unless actual shared-state needs justify it |
+| Complex form state | React Hook Form where needed; native/design-system fields and server-owned validation, no duplicate form engine |
+| Localization | i18next/react-i18next with Intl for formatting and Expo localization/platform direction integration where applicable; shared terms with feature-owned copy |
+| Local storage | Expo SecureStore for appropriate native credentials; Web protected server-managed session cookies when the auth design admits them; SQLite only for justified structured recoverable native data, not default storage of secrets; browser storage only for qualified non-sensitive data |
+| Local live development | Air for Go reload, Metro/Fast Refresh for Expo, Vite HMR for Operator, Compose for required infrastructure; validate dependency ordering and safe recovery independently of watchers |
+| Verification | Go test/race/fuzz and real PostgreSQL integration; TypeScript checks and qualified ESLint; Playwright for Web journeys and visual checks, Maestro for native journeys where supported |
+
+Selection rationale: PostgreSQL supports relational constraints, transactions and spatial extension paths; pgx/sqlc/Goose have separate, complementary responsibilities. OpenAPI generators preserve one wire source across Go and TS. Expo Router uses the existing Expo routing/platform stack. Go's standard HTTP stack, pnpm and native watchers minimize extra infrastructure. TanStack Query manages remote state, not business truth or durable offline commitments. Use selected tools only for actual consumers; never install a catalogue to satisfy this table.
+
+Reference documentation for qualification: [Go release policy](https://go.dev/doc/devel/release), [PostgreSQL support](https://www.postgresql.org/support/versioning/), [pgx/sqlc](https://docs.sqlc.dev/en/latest/guides/using-go-and-pgx.html), [Goose](https://pressly.github.io/goose/), [Go generation](https://github.com/oapi-codegen/oapi-codegen), [TypeScript generation](https://openapi-ts.dev/), [Expo compatibility](https://docs.expo.dev/versions/latest/), [Expo Router](https://docs.expo.dev/router/introduction/), [pnpm](https://pnpm.io/installation), [TanStack Query native integration](https://tanstack.com/query/latest/docs/framework/react/react-native), [Air](https://github.com/air-verse/air). These are source references, not version-lock or test evidence.
+
+Identity/authentication protocol and provider, actual payment/ledger engine, mapping/routing, realtime and specialized storage/integration implementations remain responsibility-specific selections: evaluate existing BTHWANI assets and alternatives before their first use, with exact rights and trust/failure requirements. Do not turn a general-purpose technology preference into an approval of sensitive business implementation, money movement or private-data handling.
 
 ## Target structure
 
@@ -121,8 +151,8 @@ backend/
     seeds/development/     # synthetic reproducible data only
   go.mod
   go.sum
-  sqlc.yaml                 # candidate tooling, if adopted
-  .air.toml                 # candidate tooling, if adopted
+  sqlc.yaml                 # when typed SQL is implemented
+  .air.toml                 # when Go reload is implemented
 ~~~
 
 Use a single Go module initially, with one API executable and optional justified worker; no module per domain or forced service split. Domain-specific HTTP adapters, SQL queries, generated query bindings and tests belong to their domain; shared transport composes routes and protocol concerns, not business behavior. Keep generated HTTP server bindings at their backend transport consumer or domain owner, not as a competing contract. Domain roots expose narrow public Go operations and composition entrypoints. A nested domain internal/ package can hold private storage/adapters; bootstrap outside that domain cannot import its nested internal/ directly. Let the domain compose private adapters through its public entrypoint or qualified dependency injection. Do not weaken Go visibility to simplify wiring.
@@ -160,7 +190,7 @@ Refine domains according to actual semantics, not application names. Independent
 
 ### Applications and shared packages
 
-Expo Router is a candidate for the three Expo apps. If qualified, use src/app/ for routes/layouts and src/features/ for cohesive role-specific features; keep app composition/providers, assets, app.config.ts, package.json and tsconfig.json at the application. Operator uses src/main.tsx, src/app/, src/features/, index.html and vite.config.ts with its own manifest/config. Keep Metro on all Expo targets and Vite only on Operator.
+Expo Router is the designated router for the three Expo apps. Use src/app/ for routes/layouts and src/features/ for cohesive role-specific features; keep app composition/providers, assets, app.config.ts, package.json and tsconfig.json at the application. Operator uses src/main.tsx, src/app/, src/features/, index.html and vite.config.ts with its own manifest/config. Keep Metro on all Expo targets and Vite only on Operator.
 
 | App feature root | Illustrative feature groups (grow by admitted needs) |
 | --- | --- |
@@ -213,7 +243,7 @@ Use [Expo design skills](https://docs.expo.dev/skills/) as appropriate after ins
 
 Canonical HTTP sources live under backend/contracts/http/; start with one openapi.yaml and split with references into domains/ only when useful. Event/realtime sources stay explicitly owned under backend/contracts/ when needed. Generate Go transport bindings at their consumers and TypeScript API types/client under packages/api-client/src/generated/ when qualified; do not manually duplicate wire types or mistake internal domain types for transport types.
 
-One database migration stream lives in backend/database/migrations/ with versioned, domain-attributed SQL changes. Use schemas only when useful, not as presumed security isolation. Place SQL queries, repository adapters, their generated bindings and integration tests at the domain owner (for example inventory/internal/postgres/). Do not create a manually maintained second schema. Keep synthetic development seeds separate from persistent state and protected data. The database engine, query and migration tooling remain candidates until qualified.
+One database migration stream lives in backend/database/migrations/ with versioned, domain-attributed SQL changes. Use schemas only when useful, not as presumed security isolation. Place SQL queries, repository adapters, their generated bindings and integration tests at the domain owner (for example inventory/internal/postgres/). Do not create a manually maintained second schema. Keep synthetic development seeds separate from persistent state and protected data. Use the selected database, query and migration tooling after exact dependency and runtime qualification.
 
 Place unit, domain, storage, feature and package tests beside their owners. Use tests/journeys/ for genuine cross-owner acceptance (for example merchant onboarding, checkout-to-delivery and finance reconciliation), including affected denial and failure paths. Cross-component development-loop tests belong with actual development orchestration or cross-owner verification. Native dependency/import checks and generated-output checks must cover the boundaries they claim to enforce.
 
@@ -223,7 +253,7 @@ Keep the development entrypoint and workspace manifest at the root, unit-specifi
 
 The initial tree is the existing governance files plus only the files required to prove a small real journey. For example, if scoped Merchant Store access is selected, grow apps/merchant/, backend/cmd/api/, backend/internal/bootstrap/, the necessary identity and merchants modules, HTTP contract, migration stream, client package if useful, actual manifests, local runtime configuration and tests. Do not create all four apps, all domains, a worker or all shared packages up front. Other ready slices can proceed independently; this example does not choose the first delivery or authorize sensitive integration without review. Verify local edit-to-visible, generation, migration, real consumers, failure/recovery and clean independent build along with the slice.
 
-One pnpm workspace/lock for compatible TS units; Go Modules for backend. Separate build/lock units only when actual lifecycle warrants. Internal dependencies resolve to their current local owners through native workspace/module resolution; prefer direct source consumption or automatically refreshed build outputs when compilation/generation is required. No internal publish/reinstall loop, copied source, manual symlink authority or competing local version. Ensure compatible package/peer resolution and explicit build inputs, and verify actual resolved paths and runtime provenance at consumers. Retain valid native caches without letting stale artifacts mask source changes. Keep ordinary development runnable independently of production deployment systems; do not make the old workspace or research clones build/runtime dependencies. See [local development](DEVELOPMENT.md#continuous-live-development). Go cmd/internal and nested internal as appropriate: outer internal alone does not prevent sibling import. Prefer simple feature organization; routes connect features and navigation, not business authority. Use Expo Router if qualified, share useful UI across all three Expo targets including Web; share design tokens and platform-neutral primitives with Operator. No forced universal renderer or duplicated UI system. Customer public Store links use the same Store route as market discovery; no separate product/host requirement. Prove browser route/reload, SEO, safe API access, native links and responsive behavior. Browser hardware/background limits must be explicit.
+One pnpm workspace/lock for compatible TS units; Go Modules for backend. Separate build/lock units only when actual lifecycle warrants. Internal dependencies resolve to their current local owners through native workspace/module resolution; prefer direct source consumption or automatically refreshed build outputs when compilation/generation is required. No internal publish/reinstall loop, copied source, manual symlink authority or competing local version. Ensure compatible package/peer resolution and explicit build inputs, and verify actual resolved paths and runtime provenance at consumers. Retain valid native caches without letting stale artifacts mask source changes. Keep ordinary development runnable independently of production deployment systems; do not make the old workspace or research clones build/runtime dependencies. See [local development](DEVELOPMENT.md#continuous-live-development). Go cmd/internal and nested internal as appropriate: outer internal alone does not prevent sibling import. Prefer simple feature organization; routes connect features and navigation, not business authority. Use the selected Expo Router, share useful UI across all three Expo targets including Web; share design tokens and platform-neutral primitives with Operator. No forced universal renderer or duplicated UI system. Customer public Store links use the same Store route as market discovery; no separate product/host requirement. Prove browser route/reload, SEO, safe API access, native links and responsive behavior. Browser hardware/background limits must be explicit.
 
 ## Structural integrity
 
@@ -244,7 +274,7 @@ API consumers (technical clients, not necessarily Customer actors) use authorize
 
 ## Data, contracts and integrity
 
-PostgreSQL is leading greenfield candidate, not a pinned choice; qualify spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Candidate pgx/sqlc and Goose: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore; do not mutate applied migrations. Shared data reads must be explicitly authorized.
+PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore; do not mutate applied migrations. Shared data reads must be explicitly authorized.
 
 Canonical OpenAPI for HTTP, explicit owner event/realtime contracts; split via references only when useful. Generate types/clients when beneficial, never hand-maintain a competing schema. Include auth, errors, semantics, compatibility, idempotency, unknown-outcome reconciliation and consumer tests. Transactional outbox or equivalent only when reliability warrants; no dual writes/event bus by default. Money and security changes require independent human review.
 

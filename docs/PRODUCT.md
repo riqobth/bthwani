@@ -1,4 +1,4 @@
-# BTHWANI ? Product direction
+# BTHWANI — Product direction
 
 This document owns durable product requirements and scope, not implementation status, a fixed backlog or approval of commercial terms. Discover actual capabilities from owning source, contracts, tests and runtime. Keep detailed executable rules and verification at their existing owners, not in parallel product engines or governance.
 
