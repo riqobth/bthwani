@@ -3,6 +3,7 @@ import { Platform,ScrollView } from 'react-native';
 import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
 import { merchantClient,ServiceError,type Session,type Store } from '../src/merchant';
 import { searchStores } from '../src/store-search';
+import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 export default function Merchant(){
@@ -23,17 +24,24 @@ export default function Merchant(){
  const [busy,setBusy]=useState(isWeb);
  const [error,setError]=useState('');
  const [logoutPending,setLogoutPending]=useState(false);
+ const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
+ const [restoreAttempt,setRestoreAttempt]=useState(0);
  useEffect(()=>{
   if(!isWeb||!client){setBusy(false);return;}
-  let active=true;const s:Session={mode:'browser'};
-  client.list(s).then(rows=>{if(active){setSession(s);setStores(rows)}}).catch((e:unknown)=>{
+  let active=true;
+  setRestoreState('checking');setBusy(true);setError('');
+  setSession(null);setStores([]);setSelected(null);setQuery('');
+  void restoreBrowserSession(client.list).then(result=>{
    if(!active)return;
-   if(e instanceof ServiceError&&e.status===401)return;
-   if(e instanceof ServiceError&&e.status===403){setSession(s);setError('الحساب غير مخوّل لإدارة المتاجر.');return;}
-   setError('تعذر الاتصال بالخدمة. أعد المحاولة.');
-  }).finally(()=>{if(active)setBusy(false)});
+   if(result.state==='authenticated'){
+    setSession(result.session);setStores(result.stores);
+    if(result.denied)setError('الحساب غير مخوّل لإدارة المتاجر.');
+   }
+   setRestoreState(result.state==='unavailable'?'unavailable':'done');
+   setBusy(false);
+  });
   return ()=>{active=false};
- },[client,isWeb]);
+ },[client,isWeb,restoreAttempt]);
  function clearData(){setStores([]);setSelected(null)}
  function clearSession(){setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -70,6 +78,11 @@ export default function Merchant(){
   <H2 text="right">بثواني للأعمال</H2>
   <Paragraph text="right">إدارة المتاجر المصرح بها</Paragraph>
   {!client?<Paragraph text="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Paragraph>:
+   restoreState==='checking'?<Paragraph text="right">جارٍ التحقق من الجلسة.</Paragraph>:
+   restoreState==='unavailable'?<YStack gap="3">
+    <Paragraph text="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Paragraph>
+    <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
+   </YStack>:
    !session?<YStack gap="3">
     <Paragraph text="right">تسجيل الدخول</Paragraph>
     <Input accessibilityLabel="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
