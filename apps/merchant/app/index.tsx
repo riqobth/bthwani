@@ -8,6 +8,8 @@ import { DraftEditor } from '../src/DraftEditor';
 import { OrdersPanel } from '../src/OrdersPanel';
 import { searchStores } from '../src/store-search';
 import { restoreBrowserSession } from '../src/browser-session';
+import { EnrollmentPanel } from '../../../packages/ui-expo/src/EnrollmentPanel';
+import { readAccount,performEnrollment,type AccountState,type EnrollmentAction } from '../../../packages/ui-expo/src/account-enrollment';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
@@ -76,6 +78,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [password,setPassword]=useState('');
  const [session,setSession]=useState<Session|null>(initial);
  const [stores,setStores]=useState<Store[]>([]);
+ const [account,setAccount]=useState<AccountState>(undefined);
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
@@ -132,14 +135,22 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }
   let active=true;
   setRestoreState('checking');setBusy(true);setError('');
-  setSession(null);setStores([]);setSelected(null);setQuery('');
+  setSession(null);setAccount(undefined);setWallets([]);setStores([]);setSelected(null);setQuery('');
   void restoreBrowserSession(client.list).then(async result=>{
    if(!active)return;
    if(result.state==='authenticated'){
-    setIdentifier('');setSession(result.session);setStores(result.stores);
-    try{setWallets(await client.merchantWallets(result.session))}catch{}
-    try{await restoreWork(result.session,result.stores)}catch(e){setError(explain(e))}
-    if(result.denied)setError('الحساب غير مخوّل لإدارة المتاجر.');
+    setIdentifier('');setSession(result.session);
+    try{
+     const profile=await readAccount(client,result.session);
+     if(!active)return;
+     setAccount(profile);
+     if(profile){
+      setStores(result.stores);
+      try{const balances=await client.merchantWallets(result.session);if(active)setWallets(balances)}catch{}
+      if(active)await restoreWork(result.session,result.stores);
+      if(result.denied&&active)setError('الحساب غير مخوّل لإدارة المتاجر.');
+     }
+    }catch(e){if(active){setAccount(undefined);setError(explain(e))}}
    }
    if(result.state==='signed-out'){retain(null);rememberEdit(null)}
    setRestoreState(result.state==='unavailable'?'unavailable':'done');
@@ -149,25 +160,45 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[client,isWeb,restoreAttempt]);
  function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if(e.status===403){clearData();setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===403){clearData();setWallets([]);setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
    if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
   return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
  }
- async function signIn(){
-  if(!client||busy)return;setBusy(true);setError('');clearData();setQuery('');
-  try{const s=await client.login(identifier.trim(),password);if(s.mode==="native")remember(s);setIdentifier('');setSession(s);setStores(await client.list(s));try{setWallets(await client.merchantWallets(s))}catch{}}
-  catch(e){setError(explain(e))}
+ async function loadAccount(s:Session){
+  if(!client)return;
+  setAccount(undefined);setWallets([]);
+  const profile=await readAccount(client,s);
+  setAccount(profile);
+  if(!profile)return;
+  const rows=await client.list(s);setStores(rows);
+  try{setWallets(await client.merchantWallets(s))}catch{}
+  await restoreWork(s,rows);
+ }
+ async function signIn(register=false){
+  if(!client||busy)return;setBusy(true);setError('');clearData();setAccount(undefined);setWallets([]);setQuery('');
+  try{
+   const s=await (register?client.register(identifier.trim(),password):client.login(identifier.trim(),password));
+   if(s.mode==='native')remember(s);setIdentifier('');setSession(s);
+   try{await loadAccount(s)}catch(e){setError(explain(e))}
+  }catch(e){setError(register?'تعذر تأكيد إنشاء الحساب. جرّب تسجيل الدخول أولًا قبل إعادة التسجيل.':explain(e))}
   finally{setPassword('');setBusy(false)}
+ }
+ async function enroll(action:EnrollmentAction){
+  if(!client||!session||busy||logoutPending)return;
+  setBusy(true);setError('');setAccount(undefined);clearData();setWallets([]);
+  try{await performEnrollment(client,session,'merchant',action);await loadAccount(session)}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
  }
  async function refresh(){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('');
-  try{const rows=await client.list(session);setStores(rows);try{setWallets(await client.merchantWallets(session))}catch{};await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
+  try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
@@ -266,7 +297,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    else setError(explain(e));
   }finally{setBusy(false)}
  }
- const canCreate=!!(session&&client?.context(session))&&(!unresolved||!!pending);
+ const canCreate=!!(session&&client?.context(session)&&account?.merchantState==='active')&&(!unresolved||!!pending);
  async function createDraft(){
   if(!client||!session||busy||logoutPending||!canCreate)return;
   setBusy(true);setError('');clearData();setQuery('');
@@ -287,7 +318,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);setAccount(undefined);setWallets([]);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
@@ -314,14 +345,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     <Input text="right" direction="ltr" autoComplete="email" aria-label="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
     <Paragraph text="right">كلمة المرور</Paragraph>
     <Input text="right" direction="ltr" autoComplete="current-password" aria-label="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
-    <Button theme="accent" disabled={busy||!identifier.trim()||!password} onPress={signIn}>دخول</Button>
+    <Button theme="accent" disabled={busy||!identifier.trim()||!password} onPress={()=>signIn()}>دخول</Button>
+    <Button disabled={busy||!identifier.trim()||!password} onPress={()=>signIn(true)}>إنشاء حساب جديد</Button>
    </YStack>:<YStack gap="4">
     <YStack flexDirection="row" gap="2">
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
     </YStack>
-    {wallets.length>0?<Paragraph text="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Paragraph>:null}
-    {!logoutPending?<YStack gap="5" flexDirection={wide?'row':'column'}>
+    {!logoutPending?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null}
+    {!logoutPending&&wallets.length>0?<Paragraph text="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Paragraph>:null}
+    {!logoutPending&&account?<YStack gap="5" flexDirection={wide?'row':'column'}>
     <YStack gap="3" {...(wide?{flex:1}:{})}>
     {selected?<YStack gap="2">
      <Paragraph text="right">معرف المتجر: {selected.id}</Paragraph>
@@ -337,11 +370,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
-    {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
+    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
      <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
      <Input text="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
      <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
-    </YStack>:<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>}
+    </YStack>:account.merchantState==='active'?<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>:null}
     </>}
     </YStack>
     <YStack gap="3" {...(wide?{flex:1}:{})}>

@@ -51,7 +51,7 @@ function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:bool
 }
 export default function Customer(){
  const [pending,setPending]=useState<Attempt>();
- return <DeliveryBoard<Account> title="المتاجر" subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام." empty="لا توجد طلبات بعد."
+ return <DeliveryBoard<Account> role="customer" title="المتاجر" subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام." empty="لا توجد طلبات بعد."
   market={(api,scope,busy,commit)=><Market pending={pending} setPending={setPending} api={api} scope={scope} busy={busy} commit={commit}/>}
   load={async(client,session)=>{
    const [orders,wallet]=await Promise.all([client.customerOrders(session),client.wallet(session)]);

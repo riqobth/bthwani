@@ -56,7 +56,7 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
 }
 
 export default function Captain(){
- return <DeliveryBoard<Board> title="مهام التوصيل" subtitle="مهامك والطلبات المتاحة من المتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
+ return <DeliveryBoard<Board> role="captain" title="مهام التوصيل" subtitle="مهامك والطلبات المتاحة من المتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
   load={async(client,session)=>{
    const start=Date.now();
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);

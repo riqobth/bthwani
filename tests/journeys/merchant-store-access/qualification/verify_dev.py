@@ -648,6 +648,10 @@ try:
   st,br_profile=browser_call(reg_browser,'/me/register','POST')
   check('browser self-enrollment grants no role',st==200 and br_profile['merchantState']=='none' and br_profile['captainState']=='none' and br_profile['isOperator'] is False and browser_call(reg_browser,'/me')==(200,br_profile))
 
+  if os.environ.get('BTHWANI_ONBOARDING_BROWSER')=='1':
+   stage='sandboxed onboarding browser journey'
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
+   check('onboarding browser journey isolated from persistent preview',True)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
