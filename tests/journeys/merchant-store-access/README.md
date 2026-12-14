@@ -79,9 +79,11 @@ exit 0, 87.69s. The root workspace relocation retained the external resolved
 lock section byte-for-byte. Go build, vet, SQL generation and strict TS passed.
 See issue #2 for exact prior and current evidence.
 
-Remaining acceptance: independent human review under the current AGENTS,
-device UI coverage, final migration/runtime privilege separation,
-source-to-runtime and recovery gates for actual persistent development,
-full dependency/security/distribution rights, cold bootstrap, domain
-composition and product integration. Do not treat these lab-derived
-synthetic acceptance fixtures as an authorized production system.
+## Acceptance scope
+
+Verify this development increment against the current governance, including
+the isolated runtime, migration lock and recovery, generated contract parity,
+Merchant Web behavior and the affected native client logic. Track physical
+device and simulator journeys, distribution rights, cold bootstrap and
+production activation separately. Synthetic fixtures grant no production
+authority. Keep issue #2 open until its integrated criteria are verified.

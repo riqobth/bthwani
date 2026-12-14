@@ -153,9 +153,11 @@ try:
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
   stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  # The API writes its loopback URL in one short line. Never wait for a newline.
   if not select.select([proc.stdout],[],[],15)[0]:raise RuntimeError('API startup timeout')
-  url=proc.stdout.readline().strip()
-  assert url.startswith('http://127.0.0.1:')
+  if os.read(proc.stdout.fileno(),256) != (browser_origin+'\n').encode():
+   raise RuntimeError('unexpected API startup address')
+  url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
   stage='actual web export serving'
   class ExportHTML(html.parser.HTMLParser):
