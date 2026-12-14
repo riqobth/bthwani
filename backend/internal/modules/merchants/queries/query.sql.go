@@ -48,6 +48,60 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	return i, err
 }
 
+const getPublishedStore = `-- name: GetPublishedStore :one
+SELECT id, name, city, address, activity
+FROM merchants.published_stores WHERE id = $1
+`
+
+func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (MerchantsPublishedStore, error) {
+	row := q.db.QueryRow(ctx, getPublishedStore, id)
+	var i MerchantsPublishedStore
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.City,
+		&i.Address,
+		&i.Activity,
+	)
+	return i, err
+}
+
+const getReviewableStore = `-- name: GetReviewableStore :one
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.reviewable_stores WHERE id = $1
+`
+
+func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsReviewableStore, error) {
+	row := q.db.QueryRow(ctx, getReviewableStore, id)
+	var i OperatorsReviewableStore
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.City,
+		&i.Address,
+		&i.Activity,
+		&i.Stage,
+		&i.Revision,
+		&i.ReviewNote,
+	)
+	return i, err
+}
+
+const isActiveOperator = `-- name: IsActiveOperator :one
+SELECT EXISTS(
+    SELECT 1 FROM scope_probe.identity_links l
+    JOIN operators.operators o ON o.person_id = l.person_id
+    WHERE l.provider_subject = $1 AND o.state = 'active'
+)::boolean AS active
+`
+
+func (q *Queries) IsActiveOperator(ctx context.Context, providerSubject pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isActiveOperator, providerSubject)
+	var active bool
+	err := row.Scan(&active)
+	return active, err
+}
+
 const listAccessibleStores = `-- name: ListAccessibleStores :many
 SELECT s.id, s.name FROM scope_probe.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
@@ -66,6 +120,71 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]S
 	for rows.Next() {
 		var i ScopeProbeStore
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublishedStores = `-- name: ListPublishedStores :many
+SELECT id, name, city, address, activity
+FROM merchants.published_stores ORDER BY id
+`
+
+func (q *Queries) ListPublishedStores(ctx context.Context) ([]MerchantsPublishedStore, error) {
+	rows, err := q.db.Query(ctx, listPublishedStores)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MerchantsPublishedStore
+	for rows.Next() {
+		var i MerchantsPublishedStore
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.City,
+			&i.Address,
+			&i.Activity,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStoreSubmissions = `-- name: ListStoreSubmissions :many
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.submitted_stores ORDER BY id
+`
+
+func (q *Queries) ListStoreSubmissions(ctx context.Context) ([]OperatorsSubmittedStore, error) {
+	rows, err := q.db.Query(ctx, listStoreSubmissions)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OperatorsSubmittedStore
+	for rows.Next() {
+		var i OperatorsSubmittedStore
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.City,
+			&i.Address,
+			&i.Activity,
+			&i.Stage,
+			&i.Revision,
+			&i.ReviewNote,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -107,6 +226,32 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 		&i.Revision,
 	)
 	return i, err
+}
+
+const reviewSubmission = `-- name: ReviewSubmission :one
+SELECT merchants.review_submission($1::uuid, $2::bigint,
+ $3::bigint, $4::text, $5::text)::bigint AS revision
+`
+
+type ReviewSubmissionParams struct {
+	OperatorSubject pgtype.UUID
+	Target          int64
+	Expected        int64
+	Decision        string
+	Note            string
+}
+
+func (q *Queries) ReviewSubmission(ctx context.Context, arg ReviewSubmissionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, reviewSubmission,
+		arg.OperatorSubject,
+		arg.Target,
+		arg.Expected,
+		arg.Decision,
+		arg.Note,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const saveDraft = `-- name: SaveDraft :one

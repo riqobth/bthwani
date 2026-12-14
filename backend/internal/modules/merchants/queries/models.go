@@ -25,6 +25,14 @@ type MerchantsOwnerDraft struct {
 	Revision        int64
 }
 
+type MerchantsPublishedStore struct {
+	ID       int64
+	Name     string
+	City     string
+	Address  string
+	Activity string
+}
+
 type MerchantsStoreDraft struct {
 	StoreID      int64
 	RequestID    pgtype.UUID
@@ -34,11 +42,41 @@ type MerchantsStoreDraft struct {
 	Activity     string
 	Stage        string
 	Revision     int64
+	ReviewNote   string
+	PublishedAt  pgtype.Timestamptz
 }
 
 type MerchantsStoreOwner struct {
 	StoreID    int64
 	MerchantID int64
+}
+
+type OperatorsOperator struct {
+	ID       int64
+	PersonID int64
+	State    string
+}
+
+type OperatorsReviewableStore struct {
+	ID         int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	ReviewNote string
+}
+
+type OperatorsSubmittedStore struct {
+	ID         int64
+	Name       string
+	City       string
+	Address    string
+	Activity   string
+	Stage      string
+	Revision   int64
+	ReviewNote string
 }
 
 type ScopeProbeGrant struct {

@@ -22,3 +22,30 @@ FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2;
 SELECT merchants.save_draft(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(display_name)::text, sqlc.arg(city)::text,
  sqlc.arg(address)::text, sqlc.arg(activity)::text, sqlc.arg(stage)::text)::bigint AS revision;
+
+-- name: IsActiveOperator :one
+SELECT EXISTS(
+    SELECT 1 FROM scope_probe.identity_links l
+    JOIN operators.operators o ON o.person_id = l.person_id
+    WHERE l.provider_subject = $1 AND o.state = 'active'
+)::boolean AS active;
+
+-- name: ListStoreSubmissions :many
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.submitted_stores ORDER BY id;
+
+-- name: GetReviewableStore :one
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.reviewable_stores WHERE id = $1;
+
+-- name: ReviewSubmission :one
+SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
+
+-- name: ListPublishedStores :many
+SELECT id, name, city, address, activity
+FROM merchants.published_stores ORDER BY id;
+
+-- name: GetPublishedStore :one
+SELECT id, name, city, address, activity
+FROM merchants.published_stores WHERE id = $1;
