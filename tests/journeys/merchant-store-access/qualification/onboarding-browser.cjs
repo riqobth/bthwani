@@ -6,12 +6,31 @@ async function verify(){
  const [url,email,password]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
- try{
-  const context=await browser.newContext();
-  const page=await context.newPage();
-  await page.goto(url);
+ const {colors}=await import('../../../../packages/design-tokens/src/index.ts');
+ const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+ const expected=rgb(colors.actionPrimary),expectedText=rgb(colors.textOnAction);
+ async function verifyAction(page){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
+  const button=page.getByRole('button',{name:'دخول',exact:true});
+  await button.waitFor();
+  const element=await button.elementHandle();
+  await page.waitForFunction(({element,expected,expectedText})=>{
+   const labels=[...element.querySelectorAll('*')].filter(node=>node.textContent.trim()==='دخول');
+   return getComputedStyle(element).backgroundColor===expected&&labels.some(node=>getComputedStyle(node).color===expectedText);
+  },{element,expected,expectedText},{timeout:10000});
+ }
+ try{
+  const dark=await browser.newContext({colorScheme:'dark',reducedMotion:'reduce'});
+  const darkPage=await dark.newPage();
+  await darkPage.goto(url);
+  await verifyAction(darkPage);
+  await dark.close();
+  const context=await browser.newContext({colorScheme:'light',reducedMotion:'reduce'});
+  const page=await context.newPage();
+  await page.goto(url);
+  await verifyAction(page);
+  console.log('PASS Merchant primary action resolves canonical brand color in light and dark Web contexts');
   await page.getByText('إنشاء حساب جديد',{exact:true}).click();
   await page.getByText('إكمال إنشاء الحساب',{exact:true}).waitFor();
   assert.equal((await context.request.get(url+'/me')).status(),404);

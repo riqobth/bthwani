@@ -11,3 +11,6 @@ printf '%s\n' '{"private":true,"type":"commonjs"}' > "$out/package.json"
 mkdir -p "$out/node_modules/@bthwani/api-client"
 printf '%s\n' '{"name":"@bthwani/api-client","main":"../../../packages/api-client/src/index.js"}' > "$out/node_modules/@bthwani/api-client/package.json"
 BTHWANI_CLIENT_TEST_OUTPUT="$out" "${BTHWANI_NODE:-node}" --test packages/api-client/src/product-client.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs
+
+# Exercise the installed theme library and canonical design source, not a mock.
+"${BTHWANI_NODE:-node}" --test packages/ui-expo/src/theme/config.test.cjs
