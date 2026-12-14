@@ -56,10 +56,14 @@ Use structured diagnostic events and correlation across affected components, exc
 
 ## Reference-driven adoption
 
+Use internal-first, best-fit reference-driven engineering. The previous [BTHWANI portfolio](https://github.com/orgs/samriqobth/repositories), including its [central platform](https://github.com/samriqobth/platform) and associated repositories, is the primary discovery reference for existing capabilities, local improvements, contracts, tests and potentially reusable assets. Fleetbase upstream is the original comparative source for relevant fixes, improvements and gaps; compare the corresponding upstream components and revisions, not just the umbrella repository. Specialized and other suitable sources provide alternatives by responsibility. The historical Sambthwani, Samrim and bthwani-work-tracking projects contribute ideas, requirements and experience only.
+
+This is a flexible research priority, not an adoption ranking, mandatory sequential gate, exhaustive census or obligation to use a particular stack. Research independent sources in parallel when useful. Preserve agreed capabilities, compare existing implementations with better alternatives and qualify the best fit (including a new implementation or rejection). Availability, ownership of a fork and repository visibility do not establish operational fitness, copyright ownership or permission to adopt every asset. The new repository remains the sole active product authority.
+
 | Candidate | Potential value |
 | --- | --- |
-| [Existing BTHWANI](https://github.com/orgs/samriqobth/repositories) | Existing achievements, capabilities, contracts/tests and qualified assets |
-| [Fleetbase](https://github.com/fleetbase/fleetbase) | Logistics, commerce, dispatch, fleet, integration |
+| [Existing BTHWANI](https://github.com/orgs/samriqobth/repositories) | Primary discovery reference: platform integration, Core API/IAM, Storefront, FleetOps, Ledger, Pallet, existing apps, routing and other assets; qualify per responsibility |
+| [Fleetbase upstream](https://github.com/fleetbase/fleetbase) | Compare original components, fixes, improvements and capabilities with the existing portfolio |
 | [Mercur](https://github.com/mercurjs/mercur) / [Medusa](https://github.com/medusajs/medusa) | Marketplace, catalogue, orders and commerce; assess overlap |
 | [Formance Ledger](https://github.com/formancehq/ledger) | Ledger primitives, not all finance |
 | [Namma Yatri](https://github.com/nammayatri/nammayatri) | Mobility, matching and fares |

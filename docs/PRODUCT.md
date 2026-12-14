@@ -98,7 +98,7 @@ Accept 100% of applicable mandatory criteria at exact source/artifact/environmen
 
 ## Source references
 
-- [Existing BTHWANI portfolio](https://github.com/orgs/samriqobth/repositories): retained reference, not new product authority or dependency.
+- [Existing BTHWANI portfolio](https://github.com/orgs/samriqobth/repositories): primary discovery reference for previous capabilities and achievements; not the new product authority or an automatic dependency. Follow [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption) for comparison and qualification.
 - [Sambthwani](https://github.com/bthwani3-netizen/Sambthwani), [Samrim](https://github.com/bthwani3-netizen/samrim), [historical work tracking](https://github.com/bthwani3-netizen/bthwani-work-tracking): ideas only.
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
