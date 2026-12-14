@@ -3436,7 +3436,7 @@
             }
           },
           "409": {
-            "description": "Order not completed or no active escrow hold",
+            "description": "Order not completed, no active escrow hold, conflicting committed settlement rate, or unknown historical settlement rate",
             "content": {
               "application/json": {
                 "schema": {
@@ -5335,7 +5335,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Order settled under configured store commission policy",
+            "description": "Order settled under configured Store commission policy, or original receipt replayed without reevaluating committed terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -5435,7 +5435,7 @@
             }
           },
           "409": {
-            "description": "Order cannot be settled in its current state",
+            "description": "Order cannot be settled in its current state or has an unknown historical settlement rate",
             "content": {
               "application/json": {
                 "schema": {

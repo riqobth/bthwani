@@ -2764,7 +2764,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Order not completed or no active escrow hold */
+            /** @description Order not completed, no active escrow hold, conflicting committed settlement rate, or unknown historical settlement rate */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -3779,7 +3779,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Order settled under configured store commission policy */
+            /** @description Order settled under configured Store commission policy, or original receipt replayed without reevaluating committed terms */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -3829,7 +3829,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Order cannot be settled in its current state */
+            /** @description Order cannot be settled in its current state or has an unknown historical settlement rate */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
