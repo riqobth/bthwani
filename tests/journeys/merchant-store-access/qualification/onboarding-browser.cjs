@@ -1,11 +1,11 @@
-const { chromium }=require('playwright');
+const { launchBrowser } = require('./browser-launch.cjs');
 const { readFileSync }=require('node:fs');
 const assert=require('node:assert/strict');
 
 async function verify(){
  const [url,email,password]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
- const browser=await chromium.launch({headless:true,chromiumSandbox:true});
+ const browser=await launchBrowser();
  try{
   const context=await browser.newContext();
   const page=await context.newPage();

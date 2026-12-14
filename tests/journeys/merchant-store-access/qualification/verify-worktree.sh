@@ -24,6 +24,7 @@ CI=1 "$BTHWANI_PNPM" install --offline --frozen-lockfile --ignore-scripts --stri
 test "$lock" = "$(sha256sum pnpm-lock.yaml)"
 "$BTHWANI_NODE" infra/dev/check-workspace.cjs
 "$BTHWANI_NODE" --test infra/dev/check-workspace.test.cjs
+"$BTHWANI_NODE" --test tests/journeys/merchant-store-access/qualification/browser-launch.test.cjs
 printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 (
  cd backend
