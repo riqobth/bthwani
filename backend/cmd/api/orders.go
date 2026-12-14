@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -19,7 +18,7 @@ import (
 
 func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
 	var out httpapi.CreateOrderInput
-	fields, ok := decodeObjectFields(body, 16384, "requestId", "storeId", "items")
+	fields, ok := decodeObjectFields(body, 65536, "requestId", "storeId", "items")
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -37,15 +36,25 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	seen := make(map[int64]struct{}, len(rawItems))
 
 	for _, entry := range rawItems {
-		rawBytes, err := json.Marshal(entry)
-		if err != nil {
+		obj, ok := entry.(map[string]any)
+		_, reviewed := obj["expected"]
+		if !ok || (!reviewed && len(obj) != 2) || (reviewed && len(obj) != 3) || (len(items) > 0 && reviewed != (items[0].Expected != nil)) {
 			return out, nil, nil, false
 		}
-		dec := json.NewDecoder(bytes.NewReader(rawBytes))
-		dec.UseNumber()
-		var obj map[string]any
-		if dec.Decode(&obj) != nil || obj == nil || len(obj) != 2 {
-			return out, nil, nil, false
+		var expected *httpapi.ExpectedOffer
+		if reviewed {
+			e, ok := obj["expected"].(map[string]any)
+			if !ok || len(e) != 4 {
+				return out, nil, nil, false
+			}
+			title, _ := e["title"].(string)
+			unit, _ := e["unit"].(string)
+			currency, _ := e["currency"].(string)
+			price, ok := parseStrictInt64(e["priceMinor"], 1, 9007199254740991)
+			if !ok || !validCurrency(currency) || title == "" || !validField(title, 120) || unit == "" || !validField(unit, 40) {
+				return out, nil, nil, false
+			}
+			expected = &httpapi.ExpectedOffer{Title: title, Unit: unit, Currency: currency, PriceMinor: price}
 		}
 		itemID, okID := parseStrictInt64(obj["itemId"], 1, 9007199254740991)
 		qty, okQ := parseStrictInt32(obj["quantity"], 1, 10000)
@@ -56,7 +65,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		seen[itemID] = struct{}{}
-		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty})
+		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected})
 		itemIDs = append(itemIDs, itemID)
 		quantities = append(quantities, qty)
 	}
@@ -150,7 +159,10 @@ func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) 
 			LineTotalMinor: v.LineTotalMinor,
 		})
 	}
-	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines), nil
+	order := buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines)
+	payment := httpapi.OrderPaymentStatus(o.PaymentStatus)
+	order.PaymentStatus = &payment
+	return order, nil
 }
 
 func (a api) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
@@ -205,9 +217,31 @@ func (a api) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 				LineTotalMinor: li.LineTotalMinor,
 			})
 		}
-		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines))
+		order := buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines)
+		payment := httpapi.OrderPaymentStatus(v.PaymentStatus)
+		order.PaymentStatus = &payment
+		out = append(out, order)
 	}
 	respond(w, 200, out)
+}
+
+// Compare the reserved snapshot before commit, including on idempotent replay.
+func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if input.Items[0].Expected == nil {
+		return true
+	}
+	offers := make(map[int64]*httpapi.ExpectedOffer, len(input.Items))
+	for _, item := range input.Items {
+		offers[item.ItemId] = item.Expected
+	}
+	for _, line := range order.Items {
+		e := offers[line.ItemId]
+		if e == nil || e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
+			return false
+		}
+		delete(offers, line.ItemId)
+	}
+	return len(offers) == 0
 }
 
 func (a api) CreateOrder(w http.ResponseWriter, r *http.Request) {
@@ -225,6 +259,13 @@ func (a api) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		reject(w, 503)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	a.q = a.q.WithTx(tx)
 	orderID, err := a.q.CreateOrder(r.Context(), queries.CreateOrderParams{
 		Subject:     subj,
 		TargetStore: input.StoreId,
@@ -250,6 +291,14 @@ func (a api) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
+			reject(w, 503)
+			return
+		}
+		if !matchesOffers(input, order) {
+			reject(w, 409)
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
 			reject(w, 503)
 			return
 		}

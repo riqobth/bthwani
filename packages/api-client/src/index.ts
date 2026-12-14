@@ -8,6 +8,9 @@ export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
 export type CaptainTask=components['schemas']['CaptainTask'];
 export type DeliveryInput=components['schemas']['DeliveryInput'];
+export type PublishedStore=components['schemas']['PublishedStore'];
+export type Offer=components['schemas']['PublicCatalogItem'];
+export type Checkout=components['schemas']['CreateOrderInput'];
 export type Order=components['schemas']['Order'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];
@@ -47,6 +50,18 @@ function parseProfile(value:unknown):DraftProfile{
 function trimmedText(v:unknown,max:number,status:number){
  if(typeof v!=='string'||!v||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(status);
  return v;
+}
+function parseOffer(value:unknown):Offer{
+ if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
+  !storeId(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.stockQty)||value.stockQty>2147483647)throw new ServiceError(503);
+ return {id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
+  unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,stockQty:value.stockQty};
+}
+function parsePublished(value:unknown):PublishedStore{
+ if(!record(value)||Object.keys(value).length!==5||!storeId(value.id))throw new ServiceError(503);
+ return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
+  activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503)};
 }
 function parseCatalogItem(value:unknown):CatalogItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
@@ -101,7 +116,9 @@ function parseOrder(value:unknown):Order{
   typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered'].includes(delivery)||
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
- if(Object.keys(value).length!==(delivery===undefined?7:8)||
+ const payment=value.paymentStatus;
+ if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled'].includes(payment)))throw new ServiceError(503);
+ if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!storeId(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -111,6 +128,7 @@ function parseOrder(value:unknown):Order{
   id:value.id,
   storeId:value.storeId,
   status:value.status as Order['status'],
+  ...(payment===undefined?{}:{paymentStatus:payment as NonNullable<Order['paymentStatus']>}),
   ...(delivery===undefined?{}:{deliveryStatus:delivery as NonNullable<Order['deliveryStatus']>}),
   currency:value.currency,
   totalMinor:value.totalMinor,
@@ -118,9 +136,16 @@ function parseOrder(value:unknown):Order{
   items:value.items.map(parseOrderLineItem)
  };
 }
-function parseOrders(value:unknown):Order[]{
+function customerOrder(value:unknown){
+ const order=parseOrder(value);
+ if(!order.paymentStatus||!order.items.length||new Set(order.items.map(i=>i.itemId)).size!==order.items.length||
+    order.items.some(i=>i.unitPriceMinor*i.quantity!==i.lineTotalMinor)||
+    order.items.reduce((sum,i)=>sum+i.lineTotalMinor,0)!==order.totalMinor)throw new ServiceError(503);
+ return order;
+}
+function parseOrders(value:unknown,parse=parseOrder):Order[]{
  if(!Array.isArray(value))throw new ServiceError(503);
- const rows=value.map(parseOrder);
+ const rows=value.map(parse);
  if(new Set(rows.map(o=>o.id)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
@@ -319,10 +344,61 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(saved.id!==orderId||saved.storeId!==id)throw new ServiceError(503);
    return saved;
   }),
+  marketplace:()=>bounded(async signal=>{
+   const r=await api.GET('/public/stores',{signal});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data))throw new ServiceError(503);
+   const stores=r.data.map(parsePublished);
+   if(new Set(stores.map(s=>s.id)).size!==stores.length)throw new ServiceError(503);
+   return stores;
+  }),
+  shop:(id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const params={path:{id}};
+   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params}),api.GET('/public/stores/{id}/items',{signal,params})]);
+   for(const r of [profile,items])if(!r.response.ok)throw new ServiceError(r.response.status);
+   const store=parsePublished(profile.data);
+   if(store.id!==id||!Array.isArray(items.data))throw new ServiceError(503);
+   const offers=items.data.map(parseOffer);
+   if(offers.some(i=>i.storeId!==id)||new Set(offers.map(i=>i.id)).size!==offers.length)throw new ServiceError(503);
+   return {store,offers};
+  }),
+  checkout:(s:Session,body:Checkout)=>bounded(async signal=>{
+   if(!contexts.has(s)||!body.items.length||body.items.some(i=>!i.expected))throw new ServiceError(400);
+   const r=await api.POST('/orders',{signal,headers:writeHeaders(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const order=customerOrder(r.data);
+   if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
+    const item=body.items.find(i=>i.itemId===line.itemId);
+    return !item?.expected||item.quantity!==line.quantity||item.expected.currency!==order.currency||
+     item.expected.title!==line.title||item.expected.unit!==line.unit||item.expected.priceMinor!==line.unitPriceMinor;
+   }))throw new ServiceError(503);
+   return order;
+  }),
+  wallet:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/wallet',{signal,headers:writeHeaders(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseWallets(r.data);
+  }),
+  pay:(s:Session,order:Order,requestId:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(order.id)||order.paymentStatus!=='unpaid')throw new ServiceError(400);
+   const r=await api.POST('/orders/{id}/pay',{signal,headers:writeHeaders(s),params:{path:{id:order.id}},body:{requestId}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const entry=r.data;
+   if(!entry||!storeId(entry.entryId)||entry.referenceType!=='order_hold'||entry.referenceId!==order.id||
+    entry.amountMinor!==order.totalMinor||entry.currency!==order.currency)throw new ServiceError(503);
+  }),
+  cancel:(s:Session,order:Order)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(order.id))throw new ServiceError(400);
+   const r=await api.POST('/orders/{id}/cancel',{signal,headers:writeHeaders(s),params:{path:{id:order.id}},body:{revision:order.revision}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=customerOrder(r.data);
+   if(saved.id!==order.id||saved.status!=='cancelled')throw new ServiceError(503);
+  }),
   customerOrders:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/orders',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   return parseOrders(r.data);
+   return parseOrders(r.data,customerOrder);
   }),
   captainTasks:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/orders/deliveries',{signal,headers:writeHeaders(s)});

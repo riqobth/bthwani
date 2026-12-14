@@ -43,6 +43,33 @@ async function verify() {
   await buyer.getByText('تأكيد استلام الطلب',{exact:true}).click();
   await buyer.getByText('تم التسليم',{exact:true}).waitFor();
   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+  const click=text=>buyer.getByText(text,{exact:true}).first().click();
+  await click('تصفّح المتجر');
+  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.reload();
+  await buyer.getByLabel('إضافة خبز بر محسن').click();
+  // Drop the first committed response. Both submissions must use one intent.
+  let intent;
+  await buyer.route(url+'/orders',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   const body=route.request().postDataJSON();
+   if(intent){
+    assert.deepEqual(body,intent);
+    return route.continue();
+   }
+   intent=body;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort();
+  });
+  await click('تأكيد الطلب');
+  await click('متابعة الحجز السابق');
+  await click('الدفع بالمحفظة');
+  await click('تأكيد حجز 450 YER');
+  await buyer.getByText('الرصيد المتاح 0 YER',{exact:true}).waitFor();
+  await click('إلغاء الطلب');
+  await click('تأكيد الإلغاء');
+  await buyer.getByText('الرصيد المتاح 450 YER',{exact:true}).waitFor();
   for(const page of [buyer,courier]){
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await page.getByText('تسجيل الخروج',{exact:true}).click();

@@ -299,3 +299,32 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   await assert.rejects(client('browser').delivery(s,9,body),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('reviewed checkout binds the actor and checks the reservation and hold receipts',async()=>{
+ const expected={title:'Bread',unit:'loaf',priceMinor:300,currency:'YER'};
+ const body={requestId:'c1111111-1111-4111-8111-111111111111',storeId:7,items:[{itemId:2,quantity:2,expected}]};
+ const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const order={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[line]};
+ const hold={entryId:1,referenceId:8,referenceType:'order_hold',currency:'YER',amountMinor:600};
+ let result=[];
+ const scope='a'.repeat(64);
+ try{
+  global.fetch=async request=>{
+   if(request.method==='POST')assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   return Response.json(result,{headers:{'X-Merchant-Context':scope}});
+  };
+  const api=client('browser');
+  await assert.rejects(api.checkout(browser,body),rejected(400));
+  await api.list(browser);
+  result=order;
+  assert.deepEqual(await api.checkout(browser,body),order);
+  for(result of [{...order,storeId:8},{...order,totalMinor:601},{...order,items:[{...line,unit:'kg'}]},{...order,paymentStatus:'unknown'}]){
+   await assert.rejects(api.checkout(browser,body),rejected(503));
+  }
+  result=hold;
+  await api.pay(browser,order,body.requestId);
+  for(result of [{...hold,referenceId:9},{...hold,referenceType:'order_release'},{...hold,amountMinor:601}]){
+   await assert.rejects(api.pay(browser,order,body.requestId),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});

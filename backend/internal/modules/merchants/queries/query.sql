@@ -89,11 +89,11 @@ SELECT commerce.create_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bi
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[])::bigint AS order_id;
 
 -- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id;
 
 -- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2;
 
 -- name: ListCustomerOrderItems :many

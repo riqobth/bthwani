@@ -220,7 +220,7 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 }
 
 const getCustomerOrder = `-- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2
 `
 
@@ -237,6 +237,7 @@ type GetCustomerOrderRow struct {
 	TotalMinor     int64
 	Revision       int64
 	DeliveryStatus string
+	PaymentStatus  string
 }
 
 func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderParams) (GetCustomerOrderRow, error) {
@@ -250,6 +251,7 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 		&i.TotalMinor,
 		&i.Revision,
 		&i.DeliveryStatus,
+		&i.PaymentStatus,
 	)
 	return i, err
 }
@@ -519,7 +521,7 @@ func (q *Queries) ListCustomerOrderItems(ctx context.Context, arg ListCustomerOr
 }
 
 const listCustomerOrders = `-- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id
 `
 
@@ -531,6 +533,7 @@ type ListCustomerOrdersRow struct {
 	TotalMinor     int64
 	Revision       int64
 	DeliveryStatus string
+	PaymentStatus  string
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerOrdersRow, error) {
@@ -550,6 +553,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.TotalMinor,
 			&i.Revision,
 			&i.DeliveryStatus,
+			&i.PaymentStatus,
 		); err != nil {
 			return nil, err
 		}
