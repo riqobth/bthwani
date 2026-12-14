@@ -93,7 +93,13 @@ function parseOrderLineItem(value:unknown):OrderLineItem{
  };
 }
 function parseOrder(value:unknown):Order{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
+ if(!record(value)||Array.isArray(value))throw new ServiceError(503);
+ const delivery=value.deliveryStatus;
+ if(delivery!==undefined&&(
+  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered'].includes(delivery)||
+  value.status!==(delivery==='delivered'?'completed':'ready')
+ ))throw new ServiceError(503);
+ if(Object.keys(value).length!==(delivery===undefined?7:8)||
   !storeId(value.id)||!storeId(value.storeId)||!storeId(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -103,6 +109,7 @@ function parseOrder(value:unknown):Order{
   id:value.id,
   storeId:value.storeId,
   status:value.status as Order['status'],
+  ...(delivery===undefined?{}:{deliveryStatus:delivery as NonNullable<Order['deliveryStatus']>}),
   currency:value.currency,
   totalMinor:value.totalMinor,
   revision:value.revision,
@@ -285,7 +292,7 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
   }),
   transitionStoreOrder:(s:Session,id:number,orderId:number,body:OrderTransitionInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(orderId)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
-    !['accept','reject','mark_ready','complete'].includes(body.action))throw new ServiceError(400);
+    !['accept','reject','mark_ready','complete','authorize','reoffer'].includes(body.action))throw new ServiceError(400);
    const r=await api.POST('/stores/{id}/orders/{orderId}/transition',{signal,headers:writeHeaders(s),params:{path:{id,orderId}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseOrder(r.data);

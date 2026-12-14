@@ -52,6 +52,7 @@ type CommerceCustomerOrder struct {
 	Currency        string
 	TotalMinor      int64
 	Revision        int64
+	DeliveryStatus  string
 }
 
 type CommerceCustomerOrderItem struct {
@@ -95,6 +96,7 @@ type CommerceStoreOrder struct {
 	Currency        string
 	TotalMinor      int64
 	Revision        int64
+	DeliveryStatus  string
 }
 
 type CommerceStoreOrderItem struct {
@@ -156,6 +158,40 @@ type FinancePosting struct {
 	EntryID     int64
 	AccountID   int64
 	AmountMinor int64
+}
+
+type FulfillmentCaptain struct {
+	PersonID       int64
+	Active         bool
+	AvailableUntil pgtype.Timestamptz
+}
+
+type FulfillmentCaptainTask struct {
+	ProviderSubject pgtype.UUID
+	OrderID         int64
+	StoreID         int64
+	Stage           string
+	Revision        int64
+}
+
+type FulfillmentDelivery struct {
+	OrderID   int64
+	CaptainID pgtype.Int8
+	Stage     string
+}
+
+type FulfillmentEvent struct {
+	OrderID    int64
+	Revision   int64
+	ActorID    int64
+	Action     string
+	RecordedAt pgtype.Timestamptz
+}
+
+type FulfillmentMembership struct {
+	PersonID int64
+	StoreID  int64
+	Active   bool
 }
 
 type MerchantsMerchant struct {

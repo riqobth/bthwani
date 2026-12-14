@@ -29,6 +29,43 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 	return revision, err
 }
 
+const captainTasks = `-- name: CaptainTasks :many
+SELECT order_id, store_id, stage, revision FROM fulfillment.captain_tasks
+WHERE provider_subject = $1 ORDER BY order_id
+`
+
+type CaptainTasksRow struct {
+	OrderID  int64
+	StoreID  int64
+	Stage    string
+	Revision int64
+}
+
+func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
+	rows, err := q.db.Query(ctx, captainTasks, providerSubject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CaptainTasksRow
+	for rows.Next() {
+		var i CaptainTasksRow
+		if err := rows.Scan(
+			&i.OrderID,
+			&i.StoreID,
+			&i.Stage,
+			&i.Revision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createCatalogItem = `-- name: CreateCatalogItem :one
 SELECT catalog.create_item($1::uuid, $2::bigint,
  $3::uuid, $4::text, $5::text,
@@ -134,6 +171,30 @@ func (q *Queries) CreditCustomerWallet(ctx context.Context, arg CreditCustomerWa
 	return entry_id, err
 }
 
+const deliveryAction = `-- name: DeliveryAction :one
+SELECT fulfillment.transition($1::uuid, $2::bigint,
+ $3::bigint, $4::text, NULL)::bigint AS revision
+`
+
+type DeliveryActionParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	Expected    int64
+	Action      string
+}
+
+func (q *Queries) DeliveryAction(ctx context.Context, arg DeliveryActionParams) (int64, error) {
+	row := q.db.QueryRow(ctx, deliveryAction,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.Expected,
+		arg.Action,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
 const getAccessibleStore = `-- name: GetAccessibleStore :one
 SELECT s.id, s.name FROM scope_probe.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
@@ -155,7 +216,7 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 }
 
 const getCustomerOrder = `-- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2
 `
 
@@ -165,12 +226,13 @@ type GetCustomerOrderParams struct {
 }
 
 type GetCustomerOrderRow struct {
-	ID         int64
-	StoreID    int64
-	Status     string
-	Currency   string
-	TotalMinor int64
-	Revision   int64
+	ID             int64
+	StoreID        int64
+	Status         string
+	Currency       string
+	TotalMinor     int64
+	Revision       int64
+	DeliveryStatus string
 }
 
 func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderParams) (GetCustomerOrderRow, error) {
@@ -183,6 +245,7 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 		&i.Currency,
 		&i.TotalMinor,
 		&i.Revision,
+		&i.DeliveryStatus,
 	)
 	return i, err
 }
@@ -285,7 +348,7 @@ func (q *Queries) GetReviewableStore(ctx context.Context, id int64) (OperatorsRe
 }
 
 const getStoreOrder = `-- name: GetStoreOrder :one
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
 `
 
@@ -296,12 +359,13 @@ type GetStoreOrderParams struct {
 }
 
 type GetStoreOrderRow struct {
-	ID         int64
-	StoreID    int64
-	Status     string
-	Currency   string
-	TotalMinor int64
-	Revision   int64
+	ID             int64
+	StoreID        int64
+	Status         string
+	Currency       string
+	TotalMinor     int64
+	Revision       int64
+	DeliveryStatus string
 }
 
 func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (GetStoreOrderRow, error) {
@@ -314,6 +378,7 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.Currency,
 		&i.TotalMinor,
 		&i.Revision,
+		&i.DeliveryStatus,
 	)
 	return i, err
 }
@@ -450,17 +515,18 @@ func (q *Queries) ListCustomerOrderItems(ctx context.Context, arg ListCustomerOr
 }
 
 const listCustomerOrders = `-- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id
 `
 
 type ListCustomerOrdersRow struct {
-	ID         int64
-	StoreID    int64
-	Status     string
-	Currency   string
-	TotalMinor int64
-	Revision   int64
+	ID             int64
+	StoreID        int64
+	Status         string
+	Currency       string
+	TotalMinor     int64
+	Revision       int64
+	DeliveryStatus string
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerOrdersRow, error) {
@@ -479,6 +545,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.Currency,
 			&i.TotalMinor,
 			&i.Revision,
+			&i.DeliveryStatus,
 		); err != nil {
 			return nil, err
 		}
@@ -724,7 +791,7 @@ func (q *Queries) ListStoreOrderItems(ctx context.Context, arg ListStoreOrderIte
 }
 
 const listStoreOrders = `-- name: ListStoreOrders :many
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
 `
 
@@ -734,12 +801,13 @@ type ListStoreOrdersParams struct {
 }
 
 type ListStoreOrdersRow struct {
-	ID         int64
-	StoreID    int64
-	Status     string
-	Currency   string
-	TotalMinor int64
-	Revision   int64
+	ID             int64
+	StoreID        int64
+	Status         string
+	Currency       string
+	TotalMinor     int64
+	Revision       int64
+	DeliveryStatus string
 }
 
 func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams) ([]ListStoreOrdersRow, error) {
@@ -758,6 +826,7 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 			&i.Currency,
 			&i.TotalMinor,
 			&i.Revision,
+			&i.DeliveryStatus,
 		); err != nil {
 			return nil, err
 		}

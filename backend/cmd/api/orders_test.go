@@ -47,7 +47,7 @@ func TestDecodeOrderCancelAndTransition(t *testing.T) {
 		}
 	}
 
-	for _, action := range []string{"accept", "reject", "mark_ready", "complete"} {
+	for _, action := range []string{"accept", "reject", "mark_ready", "complete", "authorize", "reoffer"} {
 		raw := `{"action":"` + action + `","revision":"2"}`
 		got, rev, ok := decodeOrderTransition(strings.NewReader(raw))
 		if !ok || string(got) != action || rev != 2 {
@@ -87,4 +87,30 @@ func TestOrderBoundaryGuards(t *testing.T) {
 	w = httptest.NewRecorder()
 	a.TransitionStoreOrder(w, httptest.NewRequest(http.MethodPost, "/stores/1/orders/1/transition", nil), 1, 1)
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+}
+
+func TestDeliveryBoundary(t *testing.T) {
+	a := api{}
+	w := httptest.NewRecorder()
+	a.ListCaptainTasks(w, httptest.NewRequest(http.MethodGet, "/orders/deliveries", nil))
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+	w = httptest.NewRecorder()
+	a.TransitionDelivery(w, httptest.NewRequest(http.MethodPost, "/orders/1/delivery", nil), 1)
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+
+	for _, action := range []string{"request", "withdraw", "claim", "pickup", "receive"} {
+		raw := `{"action":"` + action + `","revision":"3"}`
+		got, rev, ok := decodeAction[httpapi.DeliveryInputAction](strings.NewReader(raw))
+		if !ok || string(got) != action || rev != 3 {
+			t.Errorf("invalid decoding for %s", action)
+		}
+		if _, _, ok := decodeOrderTransition(strings.NewReader(raw)); ok {
+			t.Errorf("delivery action accepted on Store route: %s", action)
+		}
+	}
+	for _, raw := range []string{`{"action":"authorize","revision":"3"}`, `{"action":"claim","revision":"03"}`, `{"action":"claim","revision":"3","captainId":"7"}`} {
+		if _, _, ok := decodeAction[httpapi.DeliveryInputAction](strings.NewReader(raw)); ok {
+			t.Errorf("accepted %s", raw)
+		}
+	}
 }

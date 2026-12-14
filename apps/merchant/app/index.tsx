@@ -180,6 +180,15 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
  }
+ async function refreshOrders(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   setOrders(await client.storeOrders(session,selected.id));
+  }catch(e){
+   setOrders([]);setError(explain(e));
+  }finally{setBusy(false)}
+ }
  async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
@@ -305,7 +314,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
      {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
-     {orders?<OrdersPanel orders={orders} busy={busy} onTransition={transitionStoreOrder}/>:null}
+     {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">

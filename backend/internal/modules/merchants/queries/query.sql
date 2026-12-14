@@ -89,11 +89,11 @@ SELECT commerce.create_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bi
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[])::bigint AS order_id;
 
 -- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id;
 
 -- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2;
 
 -- name: ListCustomerOrderItems :many
@@ -105,11 +105,11 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
  sqlc.arg(expected)::bigint)::bigint AS revision;
 
 -- name: ListStoreOrders :many
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
 
 -- name: GetStoreOrder :one
-SELECT id, store_id, status, currency, total_minor, revision
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
 
 -- name: ListStoreOrderItems :many
@@ -146,3 +146,11 @@ FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency;
 -- name: ListMerchantWallets :many
 SELECT merchant_id, account_id, currency, balance_minor
 FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency;
+
+-- name: CaptainTasks :many
+SELECT order_id, store_id, stage, revision FROM fulfillment.captain_tasks
+WHERE provider_subject = $1 ORDER BY order_id;
+
+-- name: DeliveryAction :one
+SELECT fulfillment.transition(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(action)::text, NULL)::bigint AS revision;

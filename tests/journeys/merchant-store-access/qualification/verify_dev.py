@@ -479,6 +479,46 @@ try:
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    ref_results=list(pool.map(lambda _:call(url,f"/orders/{o5['id']}/refund",'POST',{},token(a[1])),range(2)))
   check('concurrent refund retries return the same release',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
+  stage='Store Captain custody and customer confirmation'
+  cap1,cap2=register(7),register(8)
+  sql(f"""INSERT INTO scope_probe.people VALUES (7),(8);
+    INSERT INTO scope_probe.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
+    INSERT INTO fulfillment.captains VALUES (7,true,now()+interval '1 hour'),(8,true,now()-interval '1 minute');
+    INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
+  st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('delivery order created',st==200 and shipment['totalMinor']==450)
+  delivery_id=shipment['id']
+  def delivery(who,action,rev):
+   return call(url,f'/orders/{delivery_id}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))
+  def merchant_step(action,rev):
+   return call(url,f'/stores/{pub_id}/orders/{delivery_id}/transition','POST',{'action':action,'revision':str(rev)},token(d[1]))
+  def settle_delivery():
+   return call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':500},token(d[1]))
+  check('delivery preparation',merchant_step('accept',1)[0]==200 and merchant_step('mark_ready',2)[0]==200)
+  check('no unpaid dispatch',delivery(a,'request',3)[0]==409)
+  check('delivery payment held',call(url,f'/orders/{delivery_id}/pay','POST',{'requestId':'d9999999-9999-4999-8999-999999999999'},token(a[1]))[0]==200)
+  check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
+  check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
+  check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
+  check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
+  check('minimal Captain offer',get('/orders/deliveries',cap1[1])==(200,[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6'}]))
+  sql("UPDATE fulfillment.captains SET available_until=now()+interval '1 hour' WHERE person_id=8")
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   claims=list(pool.map(lambda who:delivery(who,'claim',6),[cap1,cap2]))
+  check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
+  winner=claims.index((200,{'revision':'7'}))
+  captain,other=[cap1,cap2][winner],[cap2,cap1][winner]
+  check('claim retry and pre-handoff restrictions',delivery(captain,'claim',6)==(200,{'revision':'7'}) and delivery(captain,'pickup',7)[0]==409 and merchant_step('complete',7)[0]==409)
+  sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
+  check('revocation blocks handoff',merchant_step('authorize',7)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
+  check('reoffer before custody',merchant_step('reoffer',7)[1]['deliveryStatus']=='offered' and delivery(other,'claim',8)==(200,{'revision':'9'}))
+  check('merchant authorizes pickup',merchant_step('authorize',9)[1]['deliveryStatus']=='authorized')
+  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',10)[0]==409 and delivery(a,'receive',10)[0]==409 and merchant_step('reoffer',10)[0]==409 and settle_delivery()[0]==409)
+  check('only assigned Captain can pick up',delivery(captain,'pickup',10)[0]==404 and delivery(other,'pickup',10)==(200,{'revision':'11'}))
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',11)[0]==404 and merchant_step('complete',11)[0]==409)
+  check('customer confirmation idempotent',delivery(a,'receive',11)==delivery(a,'receive',11)==(200,{'revision':'12'}))
+  check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
+  check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)
   check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
   check('all account balances equal sum of postings',sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   if os.environ.get('BTHWANI_BROWSER')=='1':

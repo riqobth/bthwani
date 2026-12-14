@@ -4,6 +4,7 @@ import type { Order, OrderTransitionInput } from './merchant';
 type Props = {
  orders: Order[];
  busy: boolean;
+ onRefresh: () => void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
 };
 
@@ -16,10 +17,19 @@ const statusLabel: Record<Order['status'], string> = {
  rejected: 'مرفوض'
 };
 
-export function OrdersPanel({ orders, busy, onTransition }: Props) {
+const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
+ offered: 'بانتظار قبول كابتن من المتجر',
+ assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
+ authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
+ picked_up: 'الطلب مع الكابتن بانتظار تأكيد العميل',
+ delivered: 'أكّد العميل استلام الطلب'
+};
+
+export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
  return (
   <YStack gap="3">
    <H3 text="right">طلبات المتجر</H3>
+   <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
    {orders.length === 0 ? (
     <Paragraph text="right">لا توجد طلبات لهذا المتجر بعد.</Paragraph>
    ) : (
@@ -28,12 +38,15 @@ export function OrdersPanel({ orders, busy, onTransition }: Props) {
       <Paragraph text="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Paragraph>
+      {order.deliveryStatus ? (
+       <Paragraph text="right">{deliveryLabel[order.deliveryStatus]}</Paragraph>
+      ) : null}
       {order.items.map(line => (
        <Paragraph key={line.itemId} text="right">
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Paragraph>
       ))}
-      <YStack flexDirection="row" gap="2">
+      <YStack flexDirection="row" flexWrap="wrap" gap="2">
        {order.status === 'pending' ? (
         <>
          <Button
@@ -60,7 +73,19 @@ export function OrdersPanel({ orders, busy, onTransition }: Props) {
          تجهيز الطلب
         </Button>
        ) : null}
-       {order.status === 'ready' ? (
+       {order.deliveryStatus === 'assigned' ? (
+        <>
+         <Button theme="accent" disabled={busy}
+          onPress={() => onTransition(order.id, { action: 'authorize', revision: order.revision })}>
+          السماح بالاستلام
+         </Button>
+         <Button disabled={busy}
+          onPress={() => onTransition(order.id, { action: 'reoffer', revision: order.revision })}>
+          إعادة عرض المهمة
+         </Button>
+        </>
+       ) : null}
+       {order.status === 'ready' && !order.deliveryStatus ? (
         <Button
          theme="accent"
          disabled={busy}
