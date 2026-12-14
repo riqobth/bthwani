@@ -91,3 +91,26 @@ Merchant Web behavior and the affected native client logic. Track physical
 device and simulator journeys, distribution rights, cold bootstrap and
 production activation separately. Synthetic fixtures grant no production
 authority. Keep issue #2 open until its integrated criteria are verified.
+
+## Store Captain delivery
+
+The synthetic journey exercises the Store-affiliated Captain method in
+[Product](../../../docs/PRODUCT.md). It uses the current order revision for
+every step. Refresh the order or task list after an uncertain response.
+An immediate retry by the same actor returns the recorded revision.
+
+1. The ordering Customer requests delivery of a ready order with a wallet
+   hold via POST `/orders/{id}/delivery` with `action=request`. An unclaimed
+   offer can be withdrawn with `withdraw` for Store pickup.
+2. An active affiliated Captain with current availability finds the offer
+   via GET `/orders/deliveries` and sends `claim` to the delivery endpoint.
+3. The Merchant refreshes Store orders and chooses `authorize` or
+   `reoffer` on the Store transition endpoint. Authorization ends reassignment.
+4. The assigned Captain confirms `pickup`. The ordering Customer confirms
+   `receive` for this self-recipient journey. Only then can the existing
+   Store settlement run. No Captain fee or earnings policy is implied.
+
+The fixture supplies admission, affiliation and availability. Customer and
+Captain interaction is exercised through HTTP. Physical identity verification,
+destination handling, timed offer expiry, independent recipients, exceptional
+custody recovery and tracking remain outside this synthetic journey.

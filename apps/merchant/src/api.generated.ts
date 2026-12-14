@@ -340,6 +340,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. */
+        post: operations["TransitionDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCaptainTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -490,13 +523,14 @@ export interface components {
             totalMinor: number;
             revision: string;
             items: components["schemas"]["OrderLineItem"][];
+            deliveryStatus?: components["schemas"]["DeliveryStatus"];
         };
         OrderCancelInput: {
             revision: string;
         };
         OrderTransitionInput: {
             /** @enum {string} */
-            action: "accept" | "reject" | "mark_ready" | "complete";
+            action: "accept" | "reject" | "mark_ready" | "complete" | "authorize" | "reoffer";
             revision: string;
         };
         WalletBalance: {
@@ -533,6 +567,24 @@ export interface components {
         OrderSettleInput: {
             /** Format: int32 */
             commissionBps: number;
+        };
+        /** @enum {string} */
+        DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered";
+        DeliveryInput: {
+            /** @enum {string} */
+            action: "request" | "claim" | "pickup" | "receive" | "withdraw";
+            revision: string;
+        };
+        DeliveryResult: {
+            revision: string;
+        };
+        CaptainTask: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            storeId: number;
+            stage: components["schemas"]["DeliveryStatus"];
+            revision: string;
         };
     };
     responses: never;
@@ -2331,6 +2383,144 @@ export interface operations {
             };
             /** @description Order not completed or no active escrow hold */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    TransitionDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryInput"];
+            };
+        };
+        responses: {
+            /** @description Updated order revision */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResult"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order unavailable to this actor */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stale revision or delivery transition unavailable */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCaptainTasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available Store offers and current assignments for this Captain */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainTask"][];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

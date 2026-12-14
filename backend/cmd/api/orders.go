@@ -85,11 +85,18 @@ func decodeOrderCancel(body io.Reader) (int64, bool) {
 }
 
 func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, int64, bool) {
+	return decodeAction[httpapi.OrderTransitionInputAction](body)
+}
+
+func decodeAction[T interface {
+	~string
+	Valid() bool
+}](body io.Reader) (T, int64, bool) {
 	f, ok := stringFields(body, 4096, "action", "revision")
 	if !ok {
 		return "", 0, false
 	}
-	action := httpapi.OrderTransitionInputAction(f["action"])
+	action := T(f["action"])
 	rev, err := strconv.ParseInt(f["revision"], 10, 64)
 	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] || !action.Valid() {
 		return "", 0, false
@@ -97,11 +104,11 @@ func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, 
 	return action, rev, true
 }
 
-func buildOrder(id, storeID int64, status, currency string, totalMinor, revision int64, lines []httpapi.OrderLineItem) httpapi.Order {
+func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor, revision int64, lines []httpapi.OrderLineItem) httpapi.Order {
 	if lines == nil {
 		lines = []httpapi.OrderLineItem{}
 	}
-	return httpapi.Order{
+	order := httpapi.Order{
 		Id:         id,
 		StoreId:    storeID,
 		Status:     httpapi.OrderStatus(status),
@@ -110,6 +117,11 @@ func buildOrder(id, storeID int64, status, currency string, totalMinor, revision
 		Revision:   strconv.FormatInt(revision, 10),
 		Items:      lines,
 	}
+	if delivery != "" {
+		stage := httpapi.DeliveryStatus(delivery)
+		order.DeliveryStatus = &stage
+	}
+	return order
 }
 
 func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
@@ -132,7 +144,7 @@ func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) 
 			LineTotalMinor: v.LineTotalMinor,
 		})
 	}
-	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.TotalMinor, o.Revision, lines), nil
+	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines), nil
 }
 
 func (a api) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
@@ -155,7 +167,7 @@ func (a api) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orde
 			LineTotalMinor: v.LineTotalMinor,
 		})
 	}
-	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.TotalMinor, o.Revision, lines), nil
+	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines), nil
 }
 
 func (a api) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -187,7 +199,7 @@ func (a api) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 				LineTotalMinor: li.LineTotalMinor,
 			})
 		}
-		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.TotalMinor, v.Revision, lines))
+		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines))
 	}
 	respond(w, 200, out)
 }
@@ -343,7 +355,7 @@ func (a api) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64) {
 				LineTotalMinor: li.LineTotalMinor,
 			})
 		}
-		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.TotalMinor, v.Revision, lines))
+		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines))
 	}
 	respond(w, 200, out)
 }
