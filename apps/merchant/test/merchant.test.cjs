@@ -249,3 +249,23 @@ test('catalog items validate contract, inputs, retries, and conflicts',async()=>
   assert.equal(updateReqs[0].method,'PUT');
  }finally{global.fetch=originalFetch}
 });
+test('store orders and merchant wallets validate contract and actions',async()=>{
+ const order={id:5,storeId:7,status:'pending',currency:'YER',totalMinor:500,revision:'1',items:[{itemId:11,title:'خبز بر',unit:'رغيف',unitPriceMinor:250,quantity:2,lineTotalMinor:500}]};
+ try{
+  fixture([order]);
+  assert.deepEqual(await client('native').storeOrders(native,7),[order]);
+  fixture([{...order,storeId:8}]);
+  await assert.rejects(client('native').storeOrders(native,7),rejected(503));
+  fixture([{...order,status:'bad'}]);
+  await assert.rejects(client('native').storeOrders(native,7),rejected(503));
+  const accepted={...order,status:'accepted',revision:'2'};
+  fixture(accepted);
+  assert.deepEqual(await client('browser').transitionStoreOrder(browser,7,5,{action:'accept',revision:'1'}),accepted);
+  await assert.rejects(client('browser').transitionStoreOrder(browser,7,5,{action:'invalid',revision:'1'}),rejected(400));
+  const wallets=[{accountId:1,currency:'YER',balanceMinor:428}];
+  fixture(wallets);
+  assert.deepEqual(await client('native').merchantWallets(native),wallets);
+  fixture([{accountId:1,currency:'YER',balanceMinor:-1}]);
+  await assert.rejects(client('native').merchantWallets(native),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

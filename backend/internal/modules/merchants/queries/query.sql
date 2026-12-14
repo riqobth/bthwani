@@ -119,3 +119,30 @@ FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AN
 -- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint, sqlc.arg(action)::text)::bigint AS revision;
+
+-- name: CreditCustomerWallet :one
+SELECT finance.credit_customer_wallet(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(credit_amount)::bigint, sqlc.arg(curr)::text)::bigint AS entry_id;
+
+-- name: HoldOrderPayment :one
+SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::bigint AS entry_id;
+
+-- name: ReleaseOrderHold :one
+SELECT finance.release_order_hold(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
+
+-- name: SettleCompletedOrder :one
+SELECT finance.settle_completed_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint, sqlc.arg(commission_bps)::integer)::bigint AS entry_id;
+
+-- name: GetLedgerEntrySummary :one
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries WHERE entry_id = $1;
+
+-- name: ListCustomerWallets :many
+SELECT account_id, currency, balance_minor
+FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency;
+
+-- name: ListMerchantWallets :many
+SELECT merchant_id, account_id, currency, balance_minor
+FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency;

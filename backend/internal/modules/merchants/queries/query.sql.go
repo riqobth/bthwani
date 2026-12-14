@@ -108,6 +108,32 @@ func (q *Queries) CreateStoreDraft(ctx context.Context, arg CreateStoreDraftPara
 	return store_id, err
 }
 
+const creditCustomerWallet = `-- name: CreditCustomerWallet :one
+SELECT finance.credit_customer_wallet($1::uuid, $2::bigint,
+ $3::uuid, $4::bigint, $5::text)::bigint AS entry_id
+`
+
+type CreditCustomerWalletParams struct {
+	OperatorSubject pgtype.UUID
+	TargetPerson    int64
+	RequestKey      pgtype.UUID
+	CreditAmount    int64
+	Curr            string
+}
+
+func (q *Queries) CreditCustomerWallet(ctx context.Context, arg CreditCustomerWalletParams) (int64, error) {
+	row := q.db.QueryRow(ctx, creditCustomerWallet,
+		arg.OperatorSubject,
+		arg.TargetPerson,
+		arg.RequestKey,
+		arg.CreditAmount,
+		arg.Curr,
+	)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
 const getAccessibleStore = `-- name: GetAccessibleStore :one
 SELECT s.id, s.name FROM scope_probe.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
@@ -157,6 +183,24 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 		&i.Currency,
 		&i.TotalMinor,
 		&i.Revision,
+	)
+	return i, err
+}
+
+const getLedgerEntrySummary = `-- name: GetLedgerEntrySummary :one
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries WHERE entry_id = $1
+`
+
+func (q *Queries) GetLedgerEntrySummary(ctx context.Context, entryID int64) (FinanceEntrySummary, error) {
+	row := q.db.QueryRow(ctx, getLedgerEntrySummary, entryID)
+	var i FinanceEntrySummary
+	err := row.Scan(
+		&i.EntryID,
+		&i.ReferenceType,
+		&i.ReferenceID,
+		&i.Currency,
+		&i.AmountMinor,
 	)
 	return i, err
 }
@@ -272,6 +316,24 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.Revision,
 	)
 	return i, err
+}
+
+const holdOrderPayment = `-- name: HoldOrderPayment :one
+SELECT finance.hold_order_payment($1::uuid, $2::bigint,
+ $3::uuid)::bigint AS entry_id
+`
+
+type HoldOrderPaymentParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) HoldOrderPayment(ctx context.Context, arg HoldOrderPaymentParams) (int64, error) {
+	row := q.db.QueryRow(ctx, holdOrderPayment, arg.Subject, arg.TargetOrder, arg.RequestKey)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
 }
 
 const isActiveOperator = `-- name: IsActiveOperator :one
@@ -417,6 +479,74 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.Currency,
 			&i.TotalMinor,
 			&i.Revision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCustomerWallets = `-- name: ListCustomerWallets :many
+SELECT account_id, currency, balance_minor
+FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency
+`
+
+type ListCustomerWalletsRow struct {
+	AccountID    int64
+	Currency     string
+	BalanceMinor int64
+}
+
+func (q *Queries) ListCustomerWallets(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerWalletsRow, error) {
+	rows, err := q.db.Query(ctx, listCustomerWallets, providerSubject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCustomerWalletsRow
+	for rows.Next() {
+		var i ListCustomerWalletsRow
+		if err := rows.Scan(&i.AccountID, &i.Currency, &i.BalanceMinor); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMerchantWallets = `-- name: ListMerchantWallets :many
+SELECT merchant_id, account_id, currency, balance_minor
+FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency
+`
+
+type ListMerchantWalletsRow struct {
+	MerchantID   int64
+	AccountID    int64
+	Currency     string
+	BalanceMinor int64
+}
+
+func (q *Queries) ListMerchantWallets(ctx context.Context, providerSubject pgtype.UUID) ([]ListMerchantWalletsRow, error) {
+	rows, err := q.db.Query(ctx, listMerchantWallets, providerSubject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMerchantWalletsRow
+	for rows.Next() {
+		var i ListMerchantWalletsRow
+		if err := rows.Scan(
+			&i.MerchantID,
+			&i.AccountID,
+			&i.Currency,
+			&i.BalanceMinor,
 		); err != nil {
 			return nil, err
 		}
@@ -706,6 +836,22 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const releaseOrderHold = `-- name: ReleaseOrderHold :one
+SELECT finance.release_order_hold($1::uuid, $2::bigint)::bigint AS entry_id
+`
+
+type ReleaseOrderHoldParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+}
+
+func (q *Queries) ReleaseOrderHold(ctx context.Context, arg ReleaseOrderHoldParams) (int64, error) {
+	row := q.db.QueryRow(ctx, releaseOrderHold, arg.Subject, arg.TargetOrder)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
+}
+
 const reviewSubmission = `-- name: ReviewSubmission :one
 SELECT merchants.review_submission($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
@@ -763,6 +909,30 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const settleCompletedOrder = `-- name: SettleCompletedOrder :one
+SELECT finance.settle_completed_order($1::uuid, $2::bigint,
+ $3::bigint, $4::integer)::bigint AS entry_id
+`
+
+type SettleCompletedOrderParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetOrder   int64
+	CommissionBps int32
+}
+
+func (q *Queries) SettleCompletedOrder(ctx context.Context, arg SettleCompletedOrderParams) (int64, error) {
+	row := q.db.QueryRow(ctx, settleCompletedOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.CommissionBps,
+	)
+	var entry_id int64
+	err := row.Scan(&entry_id)
+	return entry_id, err
 }
 
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one

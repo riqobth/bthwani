@@ -44,6 +44,8 @@ func main() {
 	mux.Handle("/stores/", ap)
 	mux.Handle("/orders", ap)
 	mux.Handle("/orders/", ap)
+	mux.Handle("/wallet", ap)
+	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
 	mux.Handle("/public/", ap)
 	mux.Handle("GET /self-service/login/browser", ap)
