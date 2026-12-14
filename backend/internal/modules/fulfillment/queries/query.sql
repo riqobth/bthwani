@@ -1,0 +1,30 @@
+-- name: CaptainTasks :many
+SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds FROM fulfillment.captain_board
+WHERE provider_subject = $1 ORDER BY order_id;
+
+-- name: DeliveryAction :one
+SELECT fulfillment.act(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(action)::text, sqlc.arg(proof)::text)::bigint AS revision;
+
+-- name: CaptainAvailability :one
+SELECT availability_revision, remaining_seconds FROM fulfillment.captain_availability
+WHERE provider_subject = $1;
+
+-- name: SetCaptainAvailability :one
+SELECT fulfillment.set_availability(sqlc.arg(subject)::uuid, sqlc.arg(expected)::bigint,
+ sqlc.arg(duration_minutes)::integer)::bigint AS revision;
+
+-- name: ListStoreCaptains :many
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2
+ORDER BY person_id;
+
+-- name: GetStoreCaptain :one
+SELECT person_id, active, captain_active
+FROM fulfillment.store_captains
+WHERE provider_subject = $1 AND store_id = $2 AND person_id = $3;
+
+-- name: SetStoreCaptain :one
+SELECT fulfillment.set_store_captain(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_captain)::bigint, sqlc.arg(is_active)::boolean)::bigint AS person_id;

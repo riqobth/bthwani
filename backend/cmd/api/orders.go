@@ -12,7 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -140,11 +141,11 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 }
 
 func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
-	o, err := a.q.GetCustomerOrder(ctx, queries.GetCustomerOrderParams{ProviderSubject: subj, ID: id})
+	o, err := a.commerceQueries.GetCustomerOrder(ctx, commercequeries.GetCustomerOrderParams{ProviderSubject: subj, ID: id})
 	if err != nil {
 		return httpapi.Order{}, err
 	}
-	rows, err := a.q.ListCustomerOrderItems(ctx, queries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: id})
+	rows, err := a.commerceQueries.ListCustomerOrderItems(ctx, commercequeries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: id})
 	if err != nil {
 		return httpapi.Order{}, err
 	}
@@ -166,11 +167,11 @@ func (a api) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) 
 }
 
 func (a api) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
-	o, err := a.q.GetStoreOrder(ctx, queries.GetStoreOrderParams{ProviderSubject: subj, StoreID: storeID, ID: orderID})
+	o, err := a.commerceQueries.GetStoreOrder(ctx, commercequeries.GetStoreOrderParams{ProviderSubject: subj, StoreID: storeID, ID: orderID})
 	if err != nil {
 		return httpapi.Order{}, err
 	}
-	rows, err := a.q.ListStoreOrderItems(ctx, queries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: storeID, OrderID: orderID})
+	rows, err := a.commerceQueries.ListStoreOrderItems(ctx, commercequeries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: storeID, OrderID: orderID})
 	if err != nil {
 		return httpapi.Order{}, err
 	}
@@ -194,14 +195,14 @@ func (a api) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	rows, err := a.q.ListCustomerOrders(r.Context(), subj)
+	rows, err := a.commerceQueries.ListCustomerOrders(r.Context(), subj)
 	if err != nil {
 		reject(w, 503)
 		return
 	}
 	out := make([]httpapi.Order, 0, len(rows))
 	for _, v := range rows {
-		itemRows, err := a.q.ListCustomerOrderItems(r.Context(), queries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: v.ID})
+		itemRows, err := a.commerceQueries.ListCustomerOrderItems(r.Context(), commercequeries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: v.ID})
 		if err != nil {
 			reject(w, 503)
 			return
@@ -265,8 +266,8 @@ func (a api) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(r.Context())
-	a.q = a.q.WithTx(tx)
-	orderID, err := a.q.CreateOrder(r.Context(), queries.CreateOrderParams{
+	a.commerceQueries = a.commerceQueries.WithTx(tx)
+	orderID, err := a.commerceQueries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:     subj,
 		TargetStore: input.StoreId,
 		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
@@ -342,7 +343,7 @@ func (a api) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id int6
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	next, err := a.q.CancelCustomerOrder(r.Context(), queries.CancelCustomerOrderParams{
+	next, err := a.commerceQueries.CancelCustomerOrder(r.Context(), commercequeries.CancelCustomerOrderParams{
 		Subject:     subj,
 		TargetOrder: id,
 		Expected:    rev,
@@ -378,7 +379,7 @@ func (a api) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	owned, err := a.q.IsStoreOwner(r.Context(), queries.IsStoreOwnerParams{ProviderSubject: subj, StoreID: id})
+	owned, err := a.merchantsQueries.IsStoreOwner(r.Context(), merchantsqueries.IsStoreOwnerParams{ProviderSubject: subj, StoreID: id})
 	if err != nil {
 		reject(w, 503)
 		return
@@ -387,14 +388,14 @@ func (a api) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64) {
 		reject(w, 404)
 		return
 	}
-	rows, err := a.q.ListStoreOrders(r.Context(), queries.ListStoreOrdersParams{ProviderSubject: subj, StoreID: id})
+	rows, err := a.commerceQueries.ListStoreOrders(r.Context(), commercequeries.ListStoreOrdersParams{ProviderSubject: subj, StoreID: id})
 	if err != nil {
 		reject(w, 503)
 		return
 	}
 	out := make([]httpapi.Order, 0, len(rows))
 	for _, v := range rows {
-		itemRows, err := a.q.ListStoreOrderItems(r.Context(), queries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: id, OrderID: v.ID})
+		itemRows, err := a.commerceQueries.ListStoreOrderItems(r.Context(), commercequeries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: id, OrderID: v.ID})
 		if err != nil {
 			reject(w, 503)
 			return
@@ -430,7 +431,7 @@ func (a api) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, id int
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	next, err := a.q.TransitionStoreOrder(r.Context(), queries.TransitionStoreOrderParams{
+	next, err := a.commerceQueries.TransitionStoreOrder(r.Context(), commercequeries.TransitionStoreOrderParams{
 		Subject:     subj,
 		TargetStore: id,
 		TargetOrder: orderId,

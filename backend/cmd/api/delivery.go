@@ -9,7 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -20,7 +20,7 @@ func (a api) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := a.q.CaptainTasks(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	rows, err := a.fulfillmentQueries.CaptainTasks(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		reject(w, 503)
 		return
@@ -55,7 +55,7 @@ func (a api) TransitionDelivery(w http.ResponseWriter, r *http.Request, id int64
 		reject(w, 400)
 		return
 	}
-	next, err := a.q.DeliveryAction(r.Context(), queries.DeliveryActionParams{
+	next, err := a.fulfillmentQueries.DeliveryAction(r.Context(), fulfillmentqueries.DeliveryActionParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id, Expected: rev, Action: string(action), Proof: code,
 	})
 	switch {
@@ -75,7 +75,7 @@ func (a api) GetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	row, err := a.q.CaptainAvailability(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	row, err := a.fulfillmentQueries.CaptainAvailability(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		reject(w, 404)
@@ -104,7 +104,7 @@ func (a api) SetCaptainAvailability(w http.ResponseWriter, r *http.Request) {
 		reject(w, 400)
 		return
 	}
-	next, err := a.q.SetCaptainAvailability(r.Context(), queries.SetCaptainAvailabilityParams{
+	next, err := a.fulfillmentQueries.SetCaptainAvailability(r.Context(), fulfillmentqueries.SetCaptainAvailabilityParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Expected: expected, DurationMinutes: minutes,
 	})
 	switch {

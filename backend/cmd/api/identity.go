@@ -11,7 +11,7 @@ import (
 )
 
 func (a api) respondAccountProfile(w http.ResponseWriter, r *http.Request, subject uuid.UUID) {
-	row, err := a.q.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	row, err := a.identityQueries.GetAccountProfile(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 404)
 		return
@@ -41,7 +41,7 @@ func (a api) RegisterPerson(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	personID, err := a.q.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	personID, err := a.identityQueries.RegisterPerson(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		reject(w, 503)
 		return
@@ -58,7 +58,7 @@ func (a api) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := a.q.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	res, err := a.identityQueries.ApplyMerchant(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		reject(w, 503)
 		return
@@ -75,7 +75,7 @@ func (a api) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	res, err := a.q.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	res, err := a.identityQueries.ApplyCaptain(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		reject(w, 503)
 		return

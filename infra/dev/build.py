@@ -6,6 +6,8 @@ import shutil
 import subprocess
 import tempfile
 
+from sql_sources import query_sources, expected_outputs, verify_outputs
+
 
 def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
     import hashlib
@@ -27,13 +29,14 @@ def generate():
         if check_schema() != (state / "applied").read_bytes():
             raise SystemExit("Schema changed. Run ./dev live up before activation.")
         stage = Path(tmp)
-        queries = Path("internal/modules/merchants/queries")
+        queries = query_sources(Path("."))
         spec = Path("contracts/http/openapi.json")
         server = Path("internal/transport/httpapi/api.gen.go")
         client = Path("../packages/api-client/src/generated/api.generated.ts")
         shutil.copytree("database", stage / "database")
-        (stage / queries).mkdir(parents=True)
-        shutil.copy(queries / "query.sql", stage / queries)
+        for query in queries:
+            (stage / query.parent).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(query, stage / query)
         shutil.copy("sqlc.yaml", stage)
         subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
         subprocess.run([os.environ["BTHWANI_SQLC"], "generate"], cwd=stage, check=True)
@@ -41,7 +44,10 @@ def generate():
                         "-package", "httpapi", "-o", stage / server.name, spec], check=True)
         subprocess.run([os.environ["BTHWANI_TS_OPENAPI"], spec, "-o", stage / client.name], check=True)
         outputs = {stage / server.name: server, stage / client.name: client}
-        outputs.update({p: queries / p.name for p in (stage / queries).glob("*.go")})
+        generated = verify_outputs(stage)
+        if generated != expected_outputs(Path(".")):
+            raise SystemExit("SQL generation did not cover the original sources")
+        outputs.update({stage / p: p for p in generated})
         for src, dst in outputs.items():
             if not dst.exists() or dst.read_bytes() != src.read_bytes():
                 with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:

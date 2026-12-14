@@ -15,7 +15,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -225,7 +226,7 @@ func (a api) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	owned, err := a.q.IsStoreOwner(r.Context(), queries.IsStoreOwnerParams{
+	owned, err := a.merchantsQueries.IsStoreOwner(r.Context(), merchantsqueries.IsStoreOwnerParams{
 		ProviderSubject: subj,
 		StoreID:         id,
 	})
@@ -237,7 +238,7 @@ func (a api) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
 		reject(w, 404)
 		return
 	}
-	rows, err := a.q.ListOwnerItems(r.Context(), queries.ListOwnerItemsParams{
+	rows, err := a.catalogQueries.ListOwnerItems(r.Context(), catalogqueries.ListOwnerItemsParams{
 		ProviderSubject: subj,
 		StoreID:         id,
 	})
@@ -267,7 +268,7 @@ func (a api) CreateStoreItem(w http.ResponseWriter, r *http.Request, id int64, _
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	itemID, err := a.q.CreateCatalogItem(r.Context(), queries.CreateCatalogItemParams{
+	itemID, err := a.catalogQueries.CreateCatalogItem(r.Context(), catalogqueries.CreateCatalogItemParams{
 		Subject:     subj,
 		TargetStore: id,
 		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
@@ -286,7 +287,7 @@ func (a api) CreateStoreItem(w http.ResponseWriter, r *http.Request, id int64, _
 	case itemID < 0:
 		reject(w, 409)
 	default:
-		row, err := a.q.GetOwnerItem(r.Context(), queries.GetOwnerItemParams{
+		row, err := a.catalogQueries.GetOwnerItem(r.Context(), catalogqueries.GetOwnerItemParams{
 			ProviderSubject: subj,
 			StoreID:         id,
 			ID:              itemID,
@@ -318,7 +319,7 @@ func (a api) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int64, i
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	next, err := a.q.UpdateCatalogItem(r.Context(), queries.UpdateCatalogItemParams{
+	next, err := a.catalogQueries.UpdateCatalogItem(r.Context(), catalogqueries.UpdateCatalogItemParams{
 		Subject:     subj,
 		TargetStore: id,
 		TargetItem:  itemId,
@@ -338,7 +339,7 @@ func (a api) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int64, i
 	case next < 0:
 		reject(w, 409)
 	default:
-		row, err := a.q.GetOwnerItem(r.Context(), queries.GetOwnerItemParams{
+		row, err := a.catalogQueries.GetOwnerItem(r.Context(), catalogqueries.GetOwnerItemParams{
 			ProviderSubject: subj,
 			StoreID:         id,
 			ID:              itemId,
@@ -360,7 +361,7 @@ func (a api) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int
 		reject(w, 400)
 		return
 	}
-	if _, err := a.q.GetPublishedStore(r.Context(), id); err != nil {
+	if _, err := a.merchantsQueries.GetPublishedStore(r.Context(), id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			reject(w, 404)
 			return
@@ -368,7 +369,7 @@ func (a api) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int
 		reject(w, 503)
 		return
 	}
-	rows, err := a.q.ListPublicStoreItems(r.Context(), id)
+	rows, err := a.catalogQueries.ListPublicStoreItems(r.Context(), id)
 	if err != nil {
 		reject(w, 503)
 		return

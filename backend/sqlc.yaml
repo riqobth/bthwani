@@ -8,3 +8,49 @@ sql:
         package: queries
         out: internal/modules/merchants/queries
         sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/identity/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/identity/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/catalog/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/catalog/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/commerce/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/commerce/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/finance/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/finance/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/fulfillment/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/fulfillment/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true

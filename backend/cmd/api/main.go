@@ -9,7 +9,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/queries"
+	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/queries"
+	financequeries "github.com/riqobth/bthwani/backend/internal/modules/finance/queries"
+	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/queries"
+	identityqueries "github.com/riqobth/bthwani/backend/internal/modules/identity/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"io/fs"
 	"net"
@@ -23,10 +28,15 @@ import (
 )
 
 type api struct {
-	db          *pgxpool.Pool
-	q           *queries.Queries
-	identityURL string
-	client      *http.Client
+	db                 *pgxpool.Pool
+	merchantsQueries   *merchantsqueries.Queries
+	identityQueries    *identityqueries.Queries
+	catalogQueries     *catalogqueries.Queries
+	commerceQueries    *commercequeries.Queries
+	financeQueries     *financequeries.Queries
+	fulfillmentQueries *fulfillmentqueries.Queries
+	identityURL        string
+	client             *http.Client
 }
 type session struct {
 	Active    bool      `json:"active"`
@@ -130,7 +140,7 @@ func (a api) ListStores(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rows, err := a.q.ListAccessibleStores(r.Context(), person)
+	rows, err := a.merchantsQueries.ListAccessibleStores(r.Context(), person)
 	if err != nil {
 		reject(w, 503)
 		return
@@ -150,7 +160,7 @@ func (a api) GetStore(w http.ResponseWriter, r *http.Request, id int64) {
 		reject(w, 400)
 		return
 	}
-	v, err := a.q.GetAccessibleStore(r.Context(), queries.GetAccessibleStoreParams{PersonID: person, ID: id})
+	v, err := a.merchantsQueries.GetAccessibleStore(r.Context(), merchantsqueries.GetAccessibleStoreParams{PersonID: person, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 404)
 		return
@@ -180,7 +190,7 @@ func main() {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
-	a := api{db, queries.New(db), config.identity.String(), &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	a := api{db: db, merchantsQueries: merchantsqueries.New(db), identityQueries: identityqueries.New(db), catalogQueries: catalogqueries.New(db), commerceQueries: commercequeries.New(db), financeQueries: financequeries.New(db), fulfillmentQueries: fulfillmentqueries.New(db), identityURL: config.identity.String(), client: &http.Client{Transport: transport, Timeout: 2 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	stores := httpapi.HandlerWithOptions(a, httpapi.StdHTTPServerOptions{ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { reject(w, 400) }})
 	l, err := net.Listen("tcp4", config.listen)
 	if err != nil {

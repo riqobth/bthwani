@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -19,7 +19,7 @@ func (a api) requireOperator(w http.ResponseWriter, r *http.Request) (uuid.UUID,
 	if !ok {
 		return uuid.Nil, false
 	}
-	active, err := a.q.IsActiveOperator(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	active, err := a.identityQueries.IsActiveOperator(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	if err != nil {
 		reject(w, 503)
 		return uuid.Nil, false
@@ -52,7 +52,7 @@ func decodeReviewDecision(body io.Reader) (httpapi.StoreReviewDecision, int64, b
 	}, revision, true
 }
 
-func submissionFromSubmitted(v queries.OperatorsSubmittedStore) httpapi.StoreSubmission {
+func submissionFromSubmitted(v merchantsqueries.OperatorsSubmittedStore) httpapi.StoreSubmission {
 	return httpapi.StoreSubmission{
 		Id:         v.ID,
 		Name:       v.Name,
@@ -65,7 +65,7 @@ func submissionFromSubmitted(v queries.OperatorsSubmittedStore) httpapi.StoreSub
 	}
 }
 
-func submissionFromReviewable(v queries.OperatorsReviewableStore) httpapi.StoreSubmission {
+func submissionFromReviewable(v merchantsqueries.OperatorsReviewableStore) httpapi.StoreSubmission {
 	return httpapi.StoreSubmission{
 		Id:         v.ID,
 		Name:       v.Name,
@@ -82,7 +82,7 @@ func (a api) ListStoreSubmissions(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.q.ListStoreSubmissions(r.Context())
+	rows, err := a.merchantsQueries.ListStoreSubmissions(r.Context())
 	if err != nil {
 		reject(w, 503)
 		return
@@ -109,7 +109,7 @@ func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id in
 		reject(w, 400)
 		return
 	}
-	next, err := a.q.ReviewSubmission(r.Context(), queries.ReviewSubmissionParams{
+	next, err := a.merchantsQueries.ReviewSubmission(r.Context(), merchantsqueries.ReviewSubmissionParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		Target:          id,
 		Expected:        revision,
@@ -126,7 +126,7 @@ func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id in
 	case next < 0:
 		reject(w, 409)
 	default:
-		row, err := a.q.GetReviewableStore(r.Context(), id)
+		row, err := a.merchantsQueries.GetReviewableStore(r.Context(), id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			reject(w, 404)
 			return
@@ -140,7 +140,7 @@ func (a api) DecideStoreSubmission(w http.ResponseWriter, r *http.Request, id in
 }
 
 func (a api) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.q.ListPublishedStores(r.Context())
+	rows, err := a.merchantsQueries.ListPublishedStores(r.Context())
 	if err != nil {
 		reject(w, 503)
 		return
@@ -163,7 +163,7 @@ func (a api) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64)
 		reject(w, 400)
 		return
 	}
-	v, err := a.q.GetPublishedStore(r.Context(), id)
+	v, err := a.merchantsQueries.GetPublishedStore(r.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 404)
 		return

@@ -6,7 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -20,7 +21,7 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	owned, err := a.q.IsStoreOwner(r.Context(), queries.IsStoreOwnerParams{
+	owned, err := a.merchantsQueries.IsStoreOwner(r.Context(), merchantsqueries.IsStoreOwnerParams{
 		ProviderSubject: subj,
 		StoreID:         id,
 	})
@@ -32,7 +33,7 @@ func (a api) ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 		reject(w, 404)
 		return
 	}
-	rows, err := a.q.ListStoreCaptains(r.Context(), queries.ListStoreCaptainsParams{
+	rows, err := a.fulfillmentQueries.ListStoreCaptains(r.Context(), fulfillmentqueries.ListStoreCaptainsParams{
 		ProviderSubject: subj,
 		StoreID:         id,
 	})
@@ -66,7 +67,7 @@ func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, p
 		return
 	}
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	res, err := a.q.SetStoreCaptain(r.Context(), queries.SetStoreCaptainParams{
+	res, err := a.fulfillmentQueries.SetStoreCaptain(r.Context(), fulfillmentqueries.SetStoreCaptainParams{
 		Subject:       subj,
 		TargetStore:   id,
 		TargetCaptain: personId,
@@ -82,7 +83,7 @@ func (a api) SetStoreCaptain(w http.ResponseWriter, r *http.Request, id int64, p
 	case res < 0:
 		reject(w, 409)
 	default:
-		row, err := a.q.GetStoreCaptain(r.Context(), queries.GetStoreCaptainParams{
+		row, err := a.fulfillmentQueries.GetStoreCaptain(r.Context(), fulfillmentqueries.GetStoreCaptainParams{
 			ProviderSubject: subj,
 			StoreID:         id,
 			PersonID:        personId,

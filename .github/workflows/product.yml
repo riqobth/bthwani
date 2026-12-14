@@ -29,8 +29,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify source snapshot selection
-        run: python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
+      - name: Verify development and generated SQL inputs
+        run: |
+          python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
+          python3 -B infra/dev/sql_sources.py backend
       - name: Validate contract and test API
         working-directory: backend
         run: |

@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	identityqueries "github.com/riqobth/bthwani/backend/internal/modules/identity/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -38,7 +38,7 @@ func decodeSetCaptainState(body io.Reader) (httpapi.SetCaptainStateInput, bool) 
 	return httpapi.SetCaptainStateInput{Active: active}, true
 }
 
-func merchantAccountFromRow(v queries.OperatorsMerchantAccount) httpapi.MerchantAccount {
+func merchantAccountFromRow(v identityqueries.OperatorsMerchantAccount) httpapi.MerchantAccount {
 	return httpapi.MerchantAccount{
 		Id:       v.ID,
 		PersonId: v.PersonID,
@@ -46,7 +46,7 @@ func merchantAccountFromRow(v queries.OperatorsMerchantAccount) httpapi.Merchant
 	}
 }
 
-func captainAccountFromRow(v queries.OperatorsCaptainAccount) httpapi.CaptainAccount {
+func captainAccountFromRow(v identityqueries.OperatorsCaptainAccount) httpapi.CaptainAccount {
 	return httpapi.CaptainAccount{
 		PersonId: v.PersonID,
 		Active:   v.Active,
@@ -57,7 +57,7 @@ func (a api) ListOperatorMerchants(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.q.ListOperatorMerchants(r.Context())
+	rows, err := a.identityQueries.ListOperatorMerchants(r.Context())
 	if err != nil {
 		reject(w, 503)
 		return
@@ -83,7 +83,7 @@ func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId i
 		reject(w, 400)
 		return
 	}
-	res, err := a.q.SetMerchantState(r.Context(), queries.SetMerchantStateParams{
+	res, err := a.identityQueries.SetMerchantState(r.Context(), identityqueries.SetMerchantStateParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetPerson:    personId,
 		NewState:        string(input.State),
@@ -98,7 +98,7 @@ func (a api) SetMerchantState(w http.ResponseWriter, r *http.Request, personId i
 	case res == 0:
 		reject(w, 404)
 	default:
-		row, err := a.q.GetOperatorMerchant(r.Context(), personId)
+		row, err := a.identityQueries.GetOperatorMerchant(r.Context(), personId)
 		if errors.Is(err, pgx.ErrNoRows) {
 			reject(w, 404)
 			return
@@ -115,7 +115,7 @@ func (a api) ListOperatorCaptains(w http.ResponseWriter, r *http.Request) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return
 	}
-	rows, err := a.q.ListOperatorCaptains(r.Context())
+	rows, err := a.identityQueries.ListOperatorCaptains(r.Context())
 	if err != nil {
 		reject(w, 503)
 		return
@@ -141,7 +141,7 @@ func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId in
 		reject(w, 400)
 		return
 	}
-	res, err := a.q.SetCaptainState(r.Context(), queries.SetCaptainStateParams{
+	res, err := a.identityQueries.SetCaptainState(r.Context(), identityqueries.SetCaptainStateParams{
 		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true},
 		TargetPerson:    personId,
 		IsActive:        input.Active,
@@ -156,7 +156,7 @@ func (a api) SetCaptainState(w http.ResponseWriter, r *http.Request, personId in
 	case res == 0:
 		reject(w, 404)
 	default:
-		row, err := a.q.GetOperatorCaptain(r.Context(), personId)
+		row, err := a.identityQueries.GetOperatorCaptain(r.Context(), personId)
 		if errors.Is(err, pgx.ErrNoRows) {
 			reject(w, 404)
 			return

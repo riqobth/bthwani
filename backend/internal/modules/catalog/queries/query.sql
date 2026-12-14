@@ -1,0 +1,24 @@
+-- name: ListOwnerItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
+
+-- name: GetOwnerItem :one
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
+
+-- name: CreateCatalogItem :one
+SELECT catalog.create_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(title)::text, sqlc.arg(unit)::text,
+ sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
+ sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS item_id;
+
+-- name: UpdateCatalogItem :one
+SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint, sqlc.arg(expected)::bigint,
+ sqlc.arg(title)::text, sqlc.arg(unit)::text,
+ sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
+ sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
+
+-- name: ListPublicStoreItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty
+FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;

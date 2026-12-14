@@ -16,7 +16,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
+	merchantsqueries "github.com/riqobth/bthwani/backend/internal/modules/merchants/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -95,7 +95,7 @@ func (a api) CreateStoreDraft(w http.ResponseWriter, r *http.Request, _ httpapi.
 		reject(w, 400)
 		return
 	}
-	id, err := a.q.CreateStoreDraft(r.Context(), queries.CreateStoreDraftParams{
+	id, err := a.merchantsQueries.CreateStoreDraft(r.Context(), merchantsqueries.CreateStoreDraftParams{
 		Subject:     pgtype.UUID{Bytes: subject, Valid: true},
 		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
 		DisplayName: input.Name,
@@ -124,7 +124,7 @@ func (a api) GetDraftProfile(w http.ResponseWriter, r *http.Request, id int64) {
 	if _, linked := a.linkedPerson(w, r, subject); !linked {
 		return
 	}
-	row, err := a.q.OwnerDraft(r.Context(), queries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
+	row, err := a.merchantsQueries.OwnerDraft(r.Context(), merchantsqueries.OwnerDraftParams{ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		reject(w, 404)
 		return
@@ -159,7 +159,7 @@ func (a api) SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, 
 	if _, linked := a.linkedPerson(w, r, subject); !linked {
 		return
 	}
-	next, err := a.q.SaveDraft(r.Context(), queries.SaveDraftParams{
+	next, err := a.merchantsQueries.SaveDraft(r.Context(), merchantsqueries.SaveDraftParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Target: id, Expected: revision, DisplayName: f["name"],
 		City: f["city"], Activity: f["activity"], Address: f["address"], Stage: f["stage"],
 	})

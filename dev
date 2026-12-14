@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clean-source Merchant vertical-slice qualification from the product worktree."""
+"""Clean-source product qualification from the active worktree."""
 import hashlib
 import os
 import pathlib
@@ -31,6 +31,8 @@ if sys.argv[1:]:
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(root/"infra/dev"))
 from source_snapshot import source_files
+from sql_sources import verify_outputs
+query_outputs={"backend/"+str(p) for p in verify_outputs(root/"backend")}
 files=source_files(root)
 def hashes():
  return {str(p):hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}
@@ -46,7 +48,8 @@ with tempfile.TemporaryDirectory(prefix="bthwani-product-check-") as td:
  env.pop("BTHWANI_LIVE_WORKSPACE",None)
  r=subprocess.run(["/bin/sh",str(work/"tests/journeys/merchant-store-access/qualification/verify-worktree.sh")],cwd=work,env=env)
  if r.returncode:raise SystemExit(r.returncode)
- for name in ("pnpm-lock.yaml","packages/api-client/src/generated/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","backend/internal/modules/merchants/queries/db.go","backend/internal/modules/merchants/queries/models.go","backend/internal/modules/merchants/queries/query.sql.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum"):
+ assert query_outputs=={"backend/"+str(p) for p in verify_outputs(work/"backend")}, "generated SQL output inventory changed"
+ for name in ("pnpm-lock.yaml","packages/api-client/src/generated/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum",*sorted(query_outputs)):
   assert hashlib.sha256((work/name).read_bytes()).hexdigest()==before[name],name
  print("PASS regenerated files and locks identical to product snapshot",flush=True)
 assert before==hashes()
