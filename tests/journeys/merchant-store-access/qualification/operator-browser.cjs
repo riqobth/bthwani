@@ -1,0 +1,89 @@
+const { chromium } = require('playwright');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+async function verify() {
+ const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName] = JSON.parse(readFileSync(0, 'utf8'));
+ assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
+ const browser = await chromium.launch({ headless: true });
+ try {
+  async function openOperatorApp([email, password]) {
+   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+   await page.route(url + '/**', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/') return route.fulfill({ path: path.join(root, 'index.html') });
+    if (pathname.startsWith('/assets/')) {
+     const file = path.resolve(root, '.' + pathname);
+     assert.ok(file.startsWith(root + path.sep));
+     return route.fulfill({ path: file });
+    }
+    return route.continue();
+   });
+   await page.goto(url);
+   assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+   await page.getByLabel('البريد الإلكتروني').fill(email);
+   await page.getByLabel('كلمة المرور').fill(password);
+   await page.getByRole('button', { name: 'دخول' }).click();
+   return page;
+  }
+
+  const deniedPage = await openOperatorApp(nonOperatorCreds);
+  await deniedPage.getByText('الحساب غير مخول للوصول إلى لوحة المشغل أو موقوف.', { exact: true }).waitFor();
+  await deniedPage.getByRole('button', { name: 'تسجيل الخروج' }).click();
+  await deniedPage.getByRole('button', { name: 'دخول' }).waitFor();
+  await deniedPage.close();
+
+  const page = await openOperatorApp(operatorCreds);
+  const returnRow = page.locator('tr', { hasText: returnStoreName });
+  const publishRow = page.locator('tr', { hasText: publishStoreName });
+  await returnRow.waitFor();
+  await publishRow.waitFor();
+
+  await returnRow.getByRole('button', { name: 'إعادة للمسودة' }).click();
+  await page.getByRole('button', { name: 'تأكيد الإعادة' }).click();
+  await page.getByText('ملاحظة المراجعة مطلوبة عند الإعادة للمسودة.', { exact: true }).waitFor();
+  await page.getByLabel('ملاحظة المراجعة').fill('يرجى توضيح العنوان');
+  await page.getByRole('button', { name: 'تأكيد الإعادة' }).click();
+  await returnRow.waitFor({ state: 'detached' });
+
+  await publishRow.getByRole('button', { name: 'اعتماد ونشر' }).click();
+  await publishRow.waitFor({ state: 'detached' });
+
+  await page.getByRole('tab', { name: 'شحن المحافظ' }).click();
+  await page.getByLabel('رقم الشخص').fill(String(customerPersonId));
+  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('250');
+  await page.getByLabel('العملة').fill('YER');
+
+  let intent;
+  await page.route(url + '/operator/wallets/credit', async (route) => {
+   if (route.request().method() !== 'POST') return route.continue();
+   const body = route.request().postDataJSON();
+   if (intent) {
+    assert.deepEqual(body, intent);
+    return route.continue();
+   }
+   intent = body;
+   const response = await route.fetch();
+   assert.equal(response.status(), 200);
+   await route.abort();
+  });
+
+  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
+  await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
+  await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+  await page.getByRole('button', { name: 'دخول' }).waitFor();
+ } finally {
+  await browser.close();
+ }
+}
+
+verify().catch((error) => {
+ console.error('Operator browser check failed', error.stack || error);
+ process.exitCode = 1;
+});

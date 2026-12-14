@@ -16,6 +16,10 @@ export type Order=components['schemas']['Order'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];
 export type WalletBalance=components['schemas']['WalletBalance'];
+export type StoreSubmission=components['schemas']['StoreSubmission'];
+export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
+export type CreditWalletInput=components['schemas']['CreditWalletInput'];
+export type LedgerEntrySummary=components['schemas']['LedgerEntrySummary'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -51,6 +55,52 @@ function parseProfile(value:unknown):DraftProfile{
 function trimmedText(v:unknown,max:number,status:number){
  if(typeof v!=='string'||!v||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(status);
  return v;
+}
+function optionalTrimmedText(v:unknown,max:number,required:boolean,status:number){
+ if(typeof v!=='string'||(required&&!v)||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(status);
+ return v;
+}
+function parseStoreSubmission(value:unknown):StoreSubmission{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==8||!storeId(value.id)||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
+  (value.stage!=='draft'&&value.stage!=='submitted'&&value.stage!=='published'))throw new ServiceError(503);
+ const complete=value.stage==='submitted'||value.stage==='published';
+ return {
+  id:value.id,
+  name:optionalTrimmedText(value.name,100,true,503),
+  city:optionalTrimmedText(value.city,80,complete,503),
+  address:optionalTrimmedText(value.address,240,complete,503),
+  activity:optionalTrimmedText(value.activity,80,complete,503),
+  stage:value.stage,
+  revision:value.revision,
+  reviewNote:optionalTrimmedText(value.reviewNote,240,false,503)
+ };
+}
+function parseStoreSubmissions(value:unknown):StoreSubmission[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseStoreSubmission);
+ if(new Set(rows.map(s=>s.id)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
+function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
+  !storeId(value.entryId)||
+  typeof value.referenceType!=='string'||!ledgerReferenceTypes.has(value.referenceType)||
+  typeof value.referenceId!=='number'||!Number.isSafeInteger(value.referenceId)||value.referenceId<0||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.amountMinor))throw new ServiceError(503);
+ return {
+  entryId:value.entryId,
+  referenceType:value.referenceType as LedgerEntrySummary['referenceType'],
+  referenceId:value.referenceId,
+  currency:value.currency,
+  amountMinor:value.amountMinor
+ };
+}
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isNonNilUuid(value:unknown):value is string{
+ return typeof value==='string'&&uuidPattern.test(value)&&value!=='00000000-0000-0000-0000-000000000000';
 }
 function parseOffer(value:unknown):Offer{
  if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
@@ -439,6 +489,33 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseWallets(r.data);
+  }),
+  storeSubmissions:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/store-submissions',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreSubmissions(r.data);
+  }),
+  decideStoreSubmission:(s:Session,id:number,body:StoreReviewDecision)=>bounded(async signal=>{
+   if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='return_to_draft')||
+    typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
+    typeof body.note!=='string'||/^\p{White_Space}|\p{White_Space}$/u.test(body.note)||
+    Array.from(body.note).length>240||!validDraftText(body.note)||
+    (body.decision==='return_to_draft'&&body.note.trim().length===0))throw new ServiceError(400);
+   const r=await api.POST('/operator/store-submissions/{id}/decision',{signal,headers:headers(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreSubmission(r.data);
+   if(saved.id!==id||saved.revision===body.revision)throw new ServiceError(503);
+   return saved;
+  }),
+  creditCustomerWallet:(s:Session,body:CreditWalletInput)=>bounded(async signal=>{
+   if(!isNonNilUuid(body.requestId)||!storeId(body.personId)||!storeId(body.amountMinor)||
+    typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency))throw new ServiceError(400);
+   const r=await api.POST('/operator/wallets/credit',{signal,headers:headers(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseLedgerEntrySummary(r.data);
+   if(saved.referenceType!=='topup'||saved.referenceId!==body.personId||
+    saved.amountMinor!==body.amountMinor||saved.currency!==body.currency)throw new ServiceError(503);
+   return saved;
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

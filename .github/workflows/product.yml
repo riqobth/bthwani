@@ -72,6 +72,11 @@ jobs:
             (cd "apps/$role" && node_modules/.bin/tsc --noEmit -p tsconfig.json &&
               node_modules/.bin/expo export --platform web --output-dir dist)
           done
+      - name: Check Operator types and Vite build
+        run: |
+          cd apps/operator
+          node_modules/.bin/tsc --noEmit -p tsconfig.json
+          node_modules/.bin/vite build
       - name: Exercise Merchant against real PostgreSQL and Kratos
         run: |
           export BTHWANI_WORKTREE="$PWD"

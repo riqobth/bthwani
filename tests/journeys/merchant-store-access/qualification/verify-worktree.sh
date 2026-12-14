@@ -40,6 +40,8 @@ for role in customer captain; do
  (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
   CI=1 node_modules/.bin/expo export --platform web --output-dir dist)
 done
+(cd apps/operator; node_modules/.bin/tsc --noEmit -p tsconfig.json
+ CI=1 node_modules/.bin/vite build)
 printf '%s\n' '=== actual Web export ==='
 (cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
 printf '%s\n' '=== native locked migration executor ==='
