@@ -1,9 +1,9 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { merchantClient,ServiceError,type Session,type Store,type StoreDraft } from '../src/merchant';
+import { merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Session,type Store,type StoreDraft,type UpdateCatalogItemInput } from '../src/merchant';
+import { CatalogPanel } from '../src/CatalogPanel';
 import { DraftEditor } from '../src/DraftEditor';
-import type { DraftProfile } from '../src/merchant';
 import { searchStores } from '../src/store-search';
 import { restoreBrowserSession } from '../src/browser-session';
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
@@ -76,6 +76,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [stores,setStores]=useState<Store[]>([]);
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
+ const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
  const [pending,setLocalPending]=useState<StoreDraft|null>(null);
@@ -140,7 +141,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){setPending(null);setDraftName('');remember(null);setSession(null);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -159,17 +160,47 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setPassword('');setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setNotice('');
   try{const rows=await client.list(session);setStores(rows);await restoreWork(session,rows)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
   if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
   try{
    const store=await client.detail(session,id);
-   try{setProfile(await client.profile(session,id))}
+   try{
+    setProfile(await client.profile(session,id));
+    setItems(await client.items(session,id));
+   }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function createCatalogItem(input:CreateCatalogItemInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const created=await client.createItem(session,selected.id,input);
+   setItems(rows=>rows?[...rows.filter(r=>r.id!==created.id),created]:[created]);
+   setNotice('تمت إضافة المنتج.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409)setError('تعارض في الطلب. حدّث القائمة.');
+   else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المنتج.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
+ }
+ async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.updateItem(session,selected.id,itemId,input);
+   setItems(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
+   setNotice('تم تحديث المنتج.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409){
+    setError('تغيّر الصنف. حدّث المتجر لقراءة النسخة الحالية.');
+   }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المنتج.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
  }
  async function saveProfile(input:DraftProfile){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -201,7 +232,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -254,6 +285,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
+     {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
     {typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">

@@ -44,6 +44,71 @@ type CatalogStoreItem struct {
 	Revision   int64
 }
 
+type CommerceCustomerOrder struct {
+	ProviderSubject pgtype.UUID
+	ID              int64
+	StoreID         int64
+	Status          string
+	Currency        string
+	TotalMinor      int64
+	Revision        int64
+}
+
+type CommerceCustomerOrderItem struct {
+	ProviderSubject pgtype.UUID
+	OrderID         int64
+	ItemID          int64
+	Title           string
+	Unit            string
+	UnitPriceMinor  int64
+	Quantity        int32
+	LineTotalMinor  int64
+}
+
+type CommerceOrder struct {
+	ID               int64
+	RequestID        pgtype.UUID
+	CustomerPersonID int64
+	StoreID          int64
+	Status           string
+	Currency         string
+	TotalMinor       int64
+	Revision         int64
+	CreatedAt        pgtype.Timestamptz
+}
+
+type CommerceOrderItem struct {
+	OrderID        int64
+	ItemID         int64
+	Title          string
+	Unit           string
+	UnitPriceMinor int64
+	Quantity       int32
+	LineTotalMinor int64
+}
+
+type CommerceStoreOrder struct {
+	ProviderSubject pgtype.UUID
+	ID              int64
+	StoreID         int64
+	Status          string
+	Currency        string
+	TotalMinor      int64
+	Revision        int64
+}
+
+type CommerceStoreOrderItem struct {
+	ProviderSubject pgtype.UUID
+	OrderID         int64
+	StoreID         int64
+	ItemID          int64
+	Title           string
+	Unit            string
+	UnitPriceMinor  int64
+	Quantity        int32
+	LineTotalMinor  int64
+}
+
 type MerchantsMerchant struct {
 	ID       int64
 	PersonID int64
