@@ -99,7 +99,7 @@ try:
         before_tables=table_state(old_tables)
         function_metadata="SELECT jsonb_agg(jsonb_build_array(p.oid,p.proowner,p.proacl,p.prosecdef,p.proconfig) ORDER BY p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('identity','merchants','operators','catalog','commerce','finance','fulfillment')"
         before_functions=sql(function_metadata)
-        result=finish(start(migrations))
+        result=finish(start(migrations,22))
         check("domain ownership upgrade preserves table identity, all rows, ACLs, constraints and triggers",result[0]==0 and version()=="22" and table_state(new_tables)==before_tables)
         check("domain ownership upgrade preserves function identity, ACLs and execution settings",sql(function_metadata)==before_functions)
         check("no obsolete schema or function body reference remains",sql("SELECT NOT EXISTS(SELECT FROM pg_namespace WHERE nspname='scope_probe') AND NOT EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('identity','merchants','operators','catalog','commerce','finance','fulfillment') AND p.prosrc LIKE '%scope_probe.%')")=="t")
@@ -110,6 +110,18 @@ try:
             release = sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],
                    stdin=fixture,timeout=30)
         check("order release preserves stock, escrow and retry invariants",release.returncode == 0)
+        with (SOURCE.parent/"tests/settlement_legacy.sql").open() as fixture:
+            legacy=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("legacy v22 settlement made by original commands",legacy.returncode==0 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle'")=="1")
+        def financial_state():
+            return [sql("SELECT jsonb_agg(to_jsonb(x) - 'settled_commission_bps' ORDER BY id) FROM finance."+table+" x") for table in ("journal_entries","postings","accounts")]
+        original_finance=financial_state()
+        result=finish(start(migrations,23))
+        check("v23 preserves historical ledger and does not invent settlement rates",result[0]==0 and version()=="23" and financial_state()==original_finance and sql("SELECT count(*) FROM finance.journal_entries WHERE settled_commission_bps IS NOT NULL")=="0")
+        oid=sql("SELECT id FROM commerce.orders WHERE request_id='81010000-0000-4000-8000-000000000001'")
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT finance.settle_completed_order(lpad('8102',32,'0')::uuid,8101,"+oid+",500)=-1; ASSERT finance.settle_order_by_policy(lpad('8103',32,'0')::uuid,"+oid+")=-1; END $$; COMMIT;")
+        check("unknown legacy settlement input conflicts without a duplicate effect",financial_state()==original_finance)
+        latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
         (migrations/f"{probe1:05d}_lock_probe.sql").write_text("-- +goose Up\nCREATE TABLE public.lock_probe (id integer PRIMARY KEY);\nINSERT INTO public.lock_probe VALUES (1);\nSELECT pg_sleep(5);\n-- +goose Down\nDROP TABLE public.lock_probe;\n")
