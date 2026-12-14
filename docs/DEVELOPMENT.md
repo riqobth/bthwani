@@ -30,7 +30,7 @@ Verify exact staged changes and affected tests, preserve recovery, verify merged
 
 ## First delivery
 
-Start with a real small journey (e.g. identity and scoped Store access as prerequisite to commerce), not a mandatory all-domain phase. Establish minimal executable backend, schema, contract and affected app only when used, then iterate into Merchant-to-published Store, Customer checkout, stock/financial invariants and delivery/ride journeys by readiness. No Marketer scaffolding or duplicate storefront. Document current evidence and blockers in owning GitHub work; do not label the initial documentation or passing bootstrap CI as a working product.
+Start with a real small journey (e.g. identity and scoped Store access as prerequisite to commerce), not a mandatory all-domain phase. Establish minimal executable backend, schema, contract and affected app only when used, then iterate into Merchant-to-published Store, Customer checkout, stock/financial invariants and delivery/ride journeys by readiness. No FieldMarketer scaffolding or duplicate storefront. Document current evidence and blockers in owning GitHub work; do not label the initial documentation or passing bootstrap CI as a working product.
 
 ## Bootstrap enforcement
 
