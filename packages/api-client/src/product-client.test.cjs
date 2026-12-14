@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {productClient:merchantClient,ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'../../../packages/api-client/src/index.js'));
+const {productClient:merchantClient,ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 const native={mode:'native',token:'synthetic-session'};
 const browser={mode:'browser'};
 const valid={id:7,name:'Synthetic Store'};

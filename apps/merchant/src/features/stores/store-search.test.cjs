@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {searchStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'features/stores/store-search.js'));
+const {searchStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/stores/store-search.js'));
 const rows=Object.freeze([
  Object.freeze({id:7,name:'متجر صنعاء'}),
  Object.freeze({id:17,name:'Aden Market'}),

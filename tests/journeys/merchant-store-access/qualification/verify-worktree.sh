@@ -35,7 +35,7 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 )
 "$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
 (cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
-sh apps/merchant/test/verify-client.sh
+sh tests/journeys/merchant-store-access/qualification/verify-client.sh
 for role in customer captain; do
  (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
   CI=1 node_modules/.bin/expo export --platform web --output-dir dist)

@@ -63,7 +63,7 @@ jobs:
       - name: Check Merchant types, client behavior and Web export
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
-          sh apps/merchant/test/verify-client.sh
+          sh tests/journeys/merchant-store-access/qualification/verify-client.sh
           git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
           cd apps/merchant
           node_modules/.bin/tsc --noEmit -p tsconfig.json

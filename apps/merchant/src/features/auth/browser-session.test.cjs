@@ -2,8 +2,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const output=process.env.BTHWANI_CLIENT_TEST_OUTPUT;
-const {restoreBrowserSession}=require(path.join(output,'features/auth/browser-session.js'));
-const {productClient:merchantClient,ServiceError}=require(path.join(output,'../../../packages/api-client/src/index.js'));
+const {restoreBrowserSession}=require(path.join(output,'apps/merchant/src/features/auth/browser-session.js'));
+const {productClient:merchantClient,ServiceError}=require(path.join(output,'packages/api-client/src/index.js'));
 const fixture=[{id:7,name:'Synthetic Store'}];
 
 test('browser restore uses only an explicit browser session and current scoped result',async()=>{
