@@ -49,3 +49,37 @@ FROM merchants.published_stores ORDER BY id;
 -- name: GetPublishedStore :one
 SELECT id, name, city, address, activity
 FROM merchants.published_stores WHERE id = $1;
+
+-- name: IsStoreOwner :one
+SELECT EXISTS(
+    SELECT 1 FROM merchants.store_owners o
+    JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
+    JOIN scope_probe.identity_links l ON l.person_id = m.person_id
+    JOIN scope_probe.grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
+    WHERE l.provider_subject = $1 AND o.store_id = $2
+)::boolean AS owned;
+
+-- name: ListOwnerItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
+
+-- name: GetOwnerItem :one
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
+
+-- name: CreateCatalogItem :one
+SELECT catalog.create_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(title)::text, sqlc.arg(unit)::text,
+ sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
+ sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS item_id;
+
+-- name: UpdateCatalogItem :one
+SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint, sqlc.arg(expected)::bigint,
+ sqlc.arg(title)::text, sqlc.arg(unit)::text,
+ sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
+ sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS revision;
+
+-- name: ListPublicStoreItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty
+FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
