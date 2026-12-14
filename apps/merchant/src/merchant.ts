@@ -1,0 +1,65 @@
+import createClient from 'openapi-fetch';
+import type { paths, components } from './api.generated';
+export type Store=components['schemas']['Store'];
+export type Session={mode:'native';token:string}|{mode:'browser'};
+export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
+function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
+export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
+ const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
+ const api=createClient<paths>({baseUrl:apiUrl,credentials});
+ const headers=(s:Session)=>s.mode==='native'?{'X-Session-Token':s.token}:{};
+ async function list(s:Session):Promise<Store[]>{
+  const r=await api.GET('/stores',{headers:headers(s)});
+  if(!r.response.ok||!r.data)throw new ServiceError(r.response.status);
+  return r.data;
+ }
+ return {
+  async login(identifier:string,password:string):Promise<Session>{
+   const flow=await fetch(identityUrl+'/self-service/login/'+(mode==='browser'?'browser':'api'),{credentials,headers:{Accept:'application/json'}});
+   if(!flow.ok)throw new ServiceError(flow.status);
+   const data:unknown=await flow.json();
+   if(!record(data)||typeof data.id!=='string')throw new ServiceError(503);
+   const body:Record<string,string>={method:'password',identifier,password};
+   if(mode==='browser'){
+    if(!record(data.ui)||!Array.isArray(data.ui.nodes))throw new ServiceError(503);
+    const node=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
+    if(!record(node)||!record(node.attributes)||typeof node.attributes.value!=='string')throw new ServiceError(503);
+    body.csrf_token=node.attributes.value;
+   }
+   const r=await fetch(identityUrl+'/self-service/login?flow='+encodeURIComponent(data.id),{method:'POST',credentials,redirect:'manual',headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body)});
+   if(mode==='browser'){
+    if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
+    return {mode:'browser'};
+   }
+   if(!r.ok)throw new ServiceError(r.status);
+   const v:unknown=await r.json();
+   if(!record(v)||typeof v.session_token!=='string'||!v.session_token)throw new ServiceError(503);
+   return {mode:'native',token:v.session_token};
+  },
+  list,
+  async detail(s:Session,id:number):Promise<Store>{
+   const r=await api.GET('/stores/{id}',{headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok||!r.data)throw new ServiceError(r.response.status);
+   return r.data;
+  },
+  async logout(s:Session):Promise<void>{
+   if(s.mode==='native'){
+    const r=await fetch(identityUrl+'/self-service/logout/api',{method:'DELETE',credentials,headers:{'Content-Type':'application/json'},body:JSON.stringify({session_token:s.token})});
+    if(r.status!==204&&r.status!==401)throw new ServiceError(r.status);
+    return;
+   }
+   const flow=await fetch(identityUrl+'/self-service/logout/browser',{credentials,headers:{Accept:'application/json'}});
+   if(flow.status!==401){
+    if(!flow.ok)throw new ServiceError(flow.status);
+    const v:unknown=await flow.json();
+    if(!record(v)||typeof v.logout_url!=='string')throw new ServiceError(503);
+    const target=new URL(v.logout_url,identityUrl);
+    if(target.origin!==new URL(identityUrl).origin||target.pathname!=='/self-service/logout')throw new ServiceError(503);
+    const r=await fetch(target.toString(),{credentials,redirect:'manual'});
+    if(!r.ok&&r.type!=='opaqueredirect')throw new ServiceError(r.status);
+   }
+   try{await list(s)}catch(e){if(e instanceof ServiceError&&e.status===401)return;throw e;}
+   throw new ServiceError(503);
+  }
+ };
+}

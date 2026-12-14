@@ -1,0 +1,8 @@
+$kind: collection
+name: BTHWANI Merchant synthetic Store contract
+description: Derived from backend/openapi.json 0.0.3; only isolated synthetic fixtures, no production or shared tokens.
+variables:
+  baseUrl: ""
+  tokenA: ""
+  tokenB: ""
+  tokenUnmapped: ""

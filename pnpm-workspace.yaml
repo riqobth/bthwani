@@ -1,0 +1,4 @@
+packages:
+  - "apps/merchant"
+pmOnFail: error
+strictPeerDependencies: true

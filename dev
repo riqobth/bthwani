@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Clean-source Merchant vertical-slice qualification from the product worktree."""
+import hashlib
+import os
+import pathlib
+import shutil
+import subprocess
+import tempfile
+root=pathlib.Path(__file__).resolve().parent
+files=[pathlib.Path(n) for n in ("package.json","pnpm-workspace.yaml","pnpm-lock.yaml","dev")]
+for folder in ("apps/merchant","backend","infra/dev/identity","tests/journeys/merchant-store-access","tools/locked-migrate"):
+ for path in sorted((root/folder).rglob("*")):
+  relative=path.relative_to(root)
+  if any(n in ("node_modules",".expo","dist-web","dist","__pycache__","tmp") for n in relative.parts):continue
+  if path.is_file() and path.name not in ("locked-migrate","probe-api") and path.suffix!=".pyc":files.append(relative)
+def hashes():
+ return {str(p):hashlib.sha256((root/p).read_bytes()).hexdigest() for p in files}
+before=hashes()
+with tempfile.TemporaryDirectory(prefix="bthwani-product-check-") as td:
+ work=pathlib.Path(td)
+ for p in files:
+  dest=work/p
+  dest.parent.mkdir(parents=True,exist_ok=True)
+  shutil.copy2(root/p,dest)
+ print("PASS clean product source snapshot",len(files),"files",flush=True)
+ env={**os.environ,"BTHWANI_WORKTREE":str(work)}
+ env.pop("BTHWANI_LIVE_WORKSPACE",None)
+ r=subprocess.run(["/bin/sh",str(work/"tests/journeys/merchant-store-access/qualification/verify-worktree.sh")],cwd=work,env=env)
+ if r.returncode:raise SystemExit(r.returncode)
+ for name in ("pnpm-lock.yaml","apps/merchant/src/api.generated.ts","backend/internal/transport/httpapi/api.gen.go","backend/internal/modules/merchants/queries/db.go","backend/internal/modules/merchants/queries/models.go","backend/internal/modules/merchants/queries/query.sql.go","tools/locked-migrate/go.mod","tools/locked-migrate/go.sum"):
+  assert hashlib.sha256((work/name).read_bytes()).hexdigest()==before[name],name
+ print("PASS regenerated files and locks identical to product snapshot",flush=True)
+assert before==hashes()
+print("PASS original product sources unchanged and disposable worktree removed",flush=True)

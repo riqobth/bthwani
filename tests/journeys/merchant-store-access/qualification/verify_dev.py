@@ -1,0 +1,503 @@
+import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
+P=ROOT/'backend'
+APP=ROOT/'apps/merchant'
+TEST=pathlib.Path(__file__).resolve().parent
+tag='bthwani-repro-dev-'+secrets.token_hex(5)
+db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
+pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
+ki='oryd/kratos@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643'
+pw=secrets.token_hex(24); rp=secrets.token_hex(24)
+owned=[]; network=False; proc=None; checks=0; stage='setup'
+def run(*args, input=None, timeout=60):
+ r=sp.run(args,input=input,text=True,capture_output=True,timeout=timeout)
+ if r.returncode:
+  safe=re.sub(r'[0-9a-f]{24,}', '[redacted]', r.stderr)
+  safe=re.sub(r'postgres(?:ql)?://[^\s"\']+', '[dsn redacted]', safe)
+  if safe.strip(): print('DIAGNOSTIC',safe[-1500:],flush=True)
+  raise RuntimeError(f'{stage}: {args[0]} exit {r.returncode}')
+ return r.stdout.strip()
+def docker(*args): return run('docker',*args)
+def sql(q, database='stores'): return docker('exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d',database,'-At','-c',q)
+def wait(fn):
+ for i in range(180):
+  try:
+   if fn(): return
+  except Exception: pass
+  time.sleep(.25)
+ raise RuntimeError(stage+': readiness timeout')
+def port(name,p):
+ return int(docker('port',name,str(p)+'/tcp').removeprefix('127.0.0.1:'))
+def call(base,path,method='GET',body=None,headers=None):
+ h={'Accept':'application/json',**(headers or {})}
+ if body is not None: h['Content-Type']='application/json'
+ req=urllib.request.Request(base+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
+ try:
+  with urllib.request.urlopen(req,timeout=5) as r: return r.status,json.loads(r.read() or b'null')
+ except urllib.error.HTTPError as e:
+  return e.code,None
+def check(name,condition):
+ global checks
+ if not condition: raise AssertionError(name)
+ checks+=1; print('PASS',name,flush=True)
+def token(t): return {'X-Session-Token':t}
+def register(i):
+ e=f'probe-{i}-{secrets.token_hex(5)}@example.invalid'; password=secrets.token_urlsafe(30)
+ s,f=call(kurl,'/self-service/registration/api')
+ assert s==200
+ s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}})
+ assert s in (200,201) and v['session_token']
+ return v['identity']['id'],v['session_token'],e,password
+try:
+ stage='network'; docker('network','create',net); network=True
+ stage='postgres'; docker('run','-d','--name',db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg);owned.append(db)
+ wait(lambda: docker('exec',db,'pg_isready','-h','127.0.0.1','-U','postgres','-d','kratos'))
+ dp=port(db,5432)
+ sql('CREATE DATABASE stores','postgres')
+ sql("CREATE ROLE scope_runtime LOGIN PASSWORD '"+rp+"'")
+ stage='locked goose'
+ migration=[os.environ['BTHWANI_LOCKED_MIGRATE'],str(P/'database/migrations'),'up']
+ migration_env={**os.environ,'BTHWANI_MIGRATION_DSN':f'postgres://postgres:{pw}@127.0.0.1:{dp}/stores?sslmode=disable'}
+ def migrate(*args):
+  return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
+ # Prove an actual v2 upgrade, including atomic rejection of incompatible data.
+ result=migrate('2')
+ check('native locked executor applies v2',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 2' in result.stdout)
+ version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
+ constraints=lambda:sql("SELECT count(*) FROM pg_constraint WHERE conrelid='scope_probe.stores'::regclass AND conname IN ('store_name_nonempty','store_id_js_safe')")
+ check('migration v2 baseline',version()=='2' and constraints()=='0')
+ sql("INSERT INTO scope_probe.stores VALUES (30,'')")
+ result=migrate()
+ check('migration rejects incompatible existing data',result.returncode!=0 and 'store_name_nonempty' in result.stderr)
+ check('migration failure atomic and row retained',version()=='2' and constraints()=='0' and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name=''")=='1')
+ sql("UPDATE scope_probe.stores SET name='Synthetic ungranted store' WHERE id=30")
+ result=migrate()
+ check('native locked executor applies v3',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
+ result=migrate()
+ check('native locked executor repeat is no-op',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 0' in result.stdout)
+ check('migration applies once with corrected data',version()=='3' and constraints()=='2' and sql("SELECT count(*) FROM public.goose_db_version WHERE version_id=3 AND is_applied")=='1')
+ for query,constraint in [
+  ("INSERT INTO scope_probe.stores VALUES (31,'')",'store_name_nonempty'),
+  ("INSERT INTO scope_probe.stores VALUES (0,'invalid')",'store_id_js_safe'),
+  ("INSERT INTO scope_probe.stores VALUES (9007199254740992,'invalid')",'store_id_js_safe')]:
+  result=sp.run(['docker','exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores','-c',query],capture_output=True,text=True,timeout=10)
+  check('database rejects '+constraint,result.returncode!=0 and constraint in result.stderr)
+ check('corrected row retained',sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name='Synthetic ungranted store'")=='1')
+ sql("INSERT INTO scope_probe.stores VALUES (9007199254740991,'Max safe ID')")
+ check('maximum safe ID accepted',sql("SELECT count(*) FROM scope_probe.stores WHERE id=9007199254740991")=='1')
+ stage='kratos config'
+ with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
+  t=pathlib.Path(td);t.chmod(0o755)
+  with socket.socket() as s: s.bind(('127.0.0.1',0)); kp=s.getsockname()[1]
+  kurl=f'http://127.0.0.1:{kp}'
+  with socket.socket() as sock: sock.bind(('127.0.0.1',0)); bp=sock.getsockname()[1]
+  browser_origin=f'http://127.0.0.1:{bp}'
+  cfg=json.loads((ROOT/'infra/dev/identity/kratos.json').read_text())
+  cfg['dsn']=f'postgres://postgres:{pw}@db:5432/kratos?sslmode=disable'
+  cfg['secrets']={'cookie':[secrets.token_hex(16)],'cipher':[secrets.token_hex(16)]}
+  old=cfg['serve']['public']['base_url'].rstrip('/')
+  cfg=json.loads(json.dumps(cfg).replace(old,browser_origin))
+  (t/'kratos.json').write_text(json.dumps(cfg)); (t/'identity.schema.json').write_bytes((ROOT/'infra/dev/identity/identity.schema.json').read_bytes())
+  (t/'kratos.json').chmod(0o644); (t/'identity.schema.json').chmod(0o644)
+  stage='kratos migrate'; docker('run','--rm','--network',net,'-v',td+':/probe:ro',ki,'migrate','sql','-e','--yes','--config','/probe/kratos.json')
+  stage='kratos serve'; docker('run','-d','--name',kr,'--network',net,'--network-alias','kratos','-v',td+':/probe:ro','-p',f'127.0.0.1:{kp}:4433',ki,'serve','--dev','--config','/probe/kratos.json');owned.append(kr)
+  wait(lambda: call(kurl,'/health/ready')[0]==200)
+  check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
+  stage='register'; a=register(1);b=register(2);c=register(3)
+  check('three distinct real identities',len({a[0],b[0],c[0]})==3)
+  stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
+  stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  url=proc.stdout.readline().strip()
+  assert url.startswith('http://127.0.0.1:')
+  def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
+  stage='actual web export serving'
+  class ExportHTML(html.parser.HTMLParser):
+   def __init__(self): super().__init__(); self.assets=[]
+   def handle_starttag(self,tag,attrs):
+    a=dict(attrs)
+    if tag=='script' and a.get('src'): self.assets.append(a['src'])
+    if tag=='link' and a.get('rel')=='stylesheet' and a.get('href'): self.assets.append(a['href'])
+  with urllib.request.urlopen(url+'/',timeout=5) as r:
+   index_bytes=r.read()
+   check('actual exported Web HTML served',r.status==200 and index_bytes==(APP/'dist-web/index.html').read_bytes())
+   check('Web index no-store and nosniff',r.headers.get('Cache-Control')=='no-store' and r.headers.get('X-Content-Type-Options')=='nosniff')
+  parser=ExportHTML();parser.feed(index_bytes.decode('utf-8'))
+  check('Web index references built assets',len(parser.assets)>0)
+  for asset in parser.assets:
+   resolved=urllib.parse.urljoin(url+'/',asset)
+   parsed=urllib.parse.urlparse(resolved)
+   assert parsed.scheme+'://'+parsed.netloc==url
+   source=APP/'dist-web'/parsed.path.lstrip('/')
+   assert source.is_file()
+   with urllib.request.urlopen(resolved,timeout=5) as r:
+    assert r.status==200 and hashlib.sha256(r.read()).digest()==hashlib.sha256(source.read_bytes()).digest()
+  check('all Web entry assets served byte-identically',True)
+  check('source file not exposed',call(url,'/src/merchant.ts')[0]==404)
+  check('backend file not exposed',call(url,'/backend/verify.py')[0]==404)
+  check('asset directory listing denied',call(url,'/_expo/')[0]==404)
+  stage='access tests'
+  check('missing token denied',get('/stores')[0]==401)
+  check('forged actor header denied',get('/stores',h={'X-Probe-Actor':'1'})[0]==401)
+  check('invalid token denied',get('/stores','invalid')[0]==401)
+  check('unmapped identity denied',get('/stores',c[1])[0]==403)
+  check('A list only own store',get('/stores',a[1])==(200,[{'id':10,'name':'Store A'}]))
+  check('B list only own store',get('/stores',b[1])==(200,[{'id':20,'name':'Store B'}]))
+  check('spoof actor ignored',get('/stores',a[1],{'X-Probe-Actor':'2'})==(200,[{'id':10,'name':'Store A'}]))
+  check('A own detail',get('/stores/10',a[1])==(200,{'id':10,'name':'Store A'}))
+  check('A cross-store denied',get('/stores/20',a[1])[0]==404)
+  check('B cross-store denied',get('/stores/10',b[1])[0]==404)
+  check('unknown store same status',get('/stores/999',a[1])[0]==404)
+  check('malformed store id denied',get('/stores/abc',a[1])[0]==400)
+  # Separate Postman runner: actual API/identity fixture, no cloud or persistent tokens.
+  if os.environ.get('BTHWANI_POSTMAN'):
+   stage='Postman Store contract'
+   postman=pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve()
+   collection=TEST.parent/'postman/collections/merchant-store-contract'
+   assert postman.is_file() and collection.is_dir()
+   with tempfile.TemporaryDirectory(prefix='postman-fixture-') as tpm:
+    home=pathlib.Path(tpm)
+    data=home/'rows.json'
+    data.write_text(json.dumps([{'baseUrl':url,'tokenA':a[1],'tokenB':b[1],'tokenUnmapped':c[1]}]))
+    data.chmod(0o600)
+    penv={**os.environ,'HOME':str(home),'XDG_CONFIG_HOME':str(home/'config'),'XDG_CACHE_HOME':str(home/'cache'),'XDG_DATA_HOME':str(home/'data')}
+    # No account credentials, no result dispatch, no persistent report.
+    for key in list(penv):
+     if key.startswith('POSTMAN_'):del penv[key]
+    cli=sp.run([str(postman),'--version'],env=penv,capture_output=True,text=True,timeout=15)
+    check('qualified Postman CLI version',cli.returncode==0 and cli.stdout.strip()=='1.83.0')
+    lint=sp.run([str(postman),'collection','lint',str(collection)],env=penv,capture_output=True,text=True,timeout=30)
+    check('Postman collection lint clean',lint.returncode==0 and 'Errors: 0 | Warnings: 0' in lint.stdout)
+    result=sp.run([str(postman),'collection','run',str(collection),'--iteration-data',str(data),'--no-report-events'],env=penv,capture_output=True,text=True,timeout=90)
+    # Require the exact aggregate assertion count and zero failures.
+    lines=[line for line in result.stdout.splitlines() if re.fullmatch(r'\|\s*assertions\s*\|\s*40\s*\|\s*0\s*\|',line.strip())]
+    check('Postman contract run succeeds',result.returncode==0)
+    check('Postman reports exactly 40 assertions and zero failures',len(lines)==1)
+    print('Postman summary:',lines[0],flush=True)
+  else:
+   print('NOT RUN optional Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
+  stage='privileges'
+  check('runtime cannot write mapping or grants',sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.identity_links','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','scope_probe.grants','INSERT,UPDATE,DELETE')")=='t')
+  stage='browser session qualification'
+  class NoRedirect(urllib.request.HTTPRedirectHandler):
+   def redirect_request(self,*args,**kwargs): return None
+  def browser():
+   jar=http.cookiejar.CookieJar()
+   return urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar),NoRedirect()),jar
+  def browser_call(opener,path,method='GET',body=None,headers=None):
+   h={'Accept':'application/json',**(headers or {})}
+   if method=='POST': h.setdefault('Origin',url)
+   if body is not None: h['Content-Type']='application/json'
+   req=urllib.request.Request(url+path,data=None if body is None else json.dumps(body).encode(),headers=h,method=method)
+   try:
+    with opener.open(req,timeout=5) as r:
+     raw=r.read()
+     try: payload=json.loads(raw)
+     except ValueError: payload=None
+     return r.status,payload
+   except urllib.error.HTTPError as e: return e.code,None
+  def login_flow(opener):
+   status,flow=browser_call(opener,'/self-service/login/browser')
+   if status!=200 or not flow: raise RuntimeError('browser login flow status '+str(status))
+   csrf=next(n['attributes']['value'] for n in flow['ui']['nodes'] if n['attributes'].get('name')=='csrf_token')
+   return '/self-service/login?flow='+flow['id'],csrf
+  b1,j1=browser(); b2,j2=browser(); outsider,j3=browser()
+  check('browser unauthenticated Store access denied',browser_call(b1,'/stores')[0]==401)
+  path,csrf=login_flow(b1)
+  body={'method':'password','identifier':a[2],'password':a[3],'csrf_token':csrf}
+  check('cross-origin browser login blocked',browser_call(b1,path,'POST',body,{'Origin':'http://example.invalid'})[0]==403)
+  check('missing CSRF token denied',browser_call(b1,path,'POST',{k:v for k,v in body.items() if k!='csrf_token'})[0] in (400,403))
+  check('no session after missing CSRF',browser_call(b1,'/stores')[0]==401)
+  path,csrf=login_flow(b1); body['csrf_token']=csrf
+  check('incorrect CSRF token denied',browser_call(b1,path,'POST',{**body,'csrf_token':'invalid'})[0] in (400,403))
+  check('no session after incorrect CSRF',browser_call(b1,'/stores')[0]==401)
+  path,csrf=login_flow(b1);body['csrf_token']=csrf
+  status,data=browser_call(b1,path,'POST',body)
+  check('browser A login accepted',status in (200,204,302,303))
+  check('browser login does not return native token',not isinstance(data,dict) or 'session_token' not in data)
+  session_cookie=next((c for c in j1 if c.name=='ory_kratos_session'),None)
+  check('browser session cookie is HttpOnly',session_cookie is not None and any(k.lower()=='httponly' for k in session_cookie._rest))
+  check('browser A scoped list',browser_call(b1,'/stores')==(200,[{'id':10,'name':'Store A'}]))
+  check('browser A other store denied',browser_call(b1,'/stores/20')[0]==404)
+  check('native token plus cookie denied',browser_call(b1,'/stores',headers=token(b[1]))[0]==401)
+  check('forged cookie denied',browser_call(outsider,'/stores',headers={'Cookie':'ory_kratos_session=invalid'})[0]==401)
+  check('duplicate session cookie denied',browser_call(outsider,'/stores',headers={'Cookie':'ory_kratos_session='+session_cookie.value+'; ory_kratos_session='+session_cookie.value})[0]==401)
+  path,csrf=login_flow(b2)
+  status,_=browser_call(b2,path,'POST',{'method':'password','identifier':b[2],'password':b[3],'csrf_token':csrf})
+  check('browser B login accepted',status in (200,204,302,303))
+  check('browser B scoped list',browser_call(b2,'/stores')==(200,[{'id':20,'name':'Store B'}]))
+  check('gateway does not expose provider admin',browser_call(outsider,'/admin/identities')[0]==404)
+  stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
+  check('revocation immediate list',get('/stores',a[1])==(200,[]))
+  check('revocation immediate detail',get('/stores/10',a[1])[0]==404)
+  check('other person unaffected',get('/stores/20',b[1])[0]==200)
+  check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
+  check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
+  stage='integrated local development'
+  lab=pathlib.Path(os.environ['BTHWANI_CACHE']).parent;home=pathlib.Path.home()
+  go=pathlib.Path(os.environ['BTHWANI_GO'])
+  pnpm=pathlib.Path(os.environ['BTHWANI_PNPM'])
+  env={**os.environ,'PATH':str(pathlib.Path(os.environ['BTHWANI_NODE']).parent)+':'+str(go.parent)+':'+os.environ['PATH'],'GOTOOLCHAIN':'local','GOPROXY':'off','GOMODCACHE':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'gomod'),'GOCACHE':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'gobuild'),'XDG_CACHE_HOME':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'npm-cache'),'XDG_DATA_HOME':str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'npm-data'),'EXPO_NO_TELEMETRY':'1','EXPO_OFFLINE':'1'}
+  env.pop('CI',None)
+  with tempfile.TemporaryDirectory(prefix='repro-dev-',dir=P.parent) as td:
+   root=pathlib.Path(td);gw=root/'gateway'
+   edit=root
+   ui=edit/'apps/merchant';be=edit/'backend'
+   ui.mkdir(parents=True);be.mkdir();gw.mkdir()
+   for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
+   for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
+   shutil.copytree(APP/'app',ui/'app');shutil.copytree(APP/'src',ui/'src')
+   import struct,zlib
+   (ui/'assets').mkdir()
+   def pngchunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+   png=b'\x89PNG\r\n\x1a\n'+pngchunk(b'IHDR',struct.pack('>IIBBBBB',2,2,8,2,0,0,0))+pngchunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77\x11\x88\x77'*2))+pngchunk(b'IEND',b'')
+   (ui/'assets/qualification.png').write_bytes(png)
+   (ui/'src/lazy-probe.ts').write_text('export const text="BTHWANI_LAZY_MODULE_1701";\n')
+   (ui/'app/qualification-detail.tsx').write_text('import {useState} from "react";\nimport {Image,Button,Text,View} from "react-native";\nexport default function Detail(){const [message,setMessage]=useState("");return <View><Image source={require("../assets/qualification.png")} style={{width:32,height:32}}/><Button title="Load" onPress={()=>import("../src/lazy-probe").then(m=>setMessage(m.text))}/><Text>{message}</Text></View>}\n')
+
+   for n in ('go.mod','go.sum','sqlc.yaml'):shutil.copy2(P/n,be/n)
+   for n in ('internal','cmd','contracts','database'):shutil.copytree(P/n,be/n)
+   digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+   lock=digest(edit/'pnpm-lock.yaml')
+   result=sp.run([str(pnpm),'install','--offline','--frozen-lockfile','--ignore-scripts','--strict-peer-dependencies','--store-dir',str(pathlib.Path(os.environ['BTHWANI_CACHE'])/'pnpm-store')],cwd=edit,env={**env,'CI':'1'},capture_output=True,text=True,timeout=120)
+   check('integrated offline frozen UI installation',result.returncode==0 and digest(edit/'pnpm-lock.yaml')==lock)
+   def free_port():
+    with socket.socket() as sock:sock.bind(('127.0.0.1',0));return sock.getsockname()[1]
+   mp,ap=free_port(),free_port()
+   assert len({mp,ap,bp,kp,dp})==5
+   (gw/'main.go').write_text(r"""package main
+import("net/http";"net/http/httputil";"net/url";"net";"os";"strings";"time")
+func endpoint(s string)*url.URL{
+ u,e:=url.Parse(s);if e!=nil||u.Scheme!="http"||u.Hostname()!="127.0.0.1"||u.Port()==""||u.Path!=""||u.RawQuery!=""||u.User!=nil||u.Fragment!=""{panic("loopback required")};return u
+}
+func main(){
+ public:=endpoint(os.Getenv("DEV_ORIGIN"));api:=endpoint(os.Getenv("DEV_API"));metro:=endpoint(os.Getenv("DEV_METRO"))
+ unavailable:=func(w http.ResponseWriter,r *http.Request,e error){w.Header().Set("Cache-Control","no-store");http.Error(w,"development service unavailable",503)}
+ ap:=&httputil.ReverseProxy{Rewrite:func(r *httputil.ProxyRequest){r.SetURL(api)},ErrorHandler:unavailable}
+ mp:=&httputil.ReverseProxy{Rewrite:func(r *httputil.ProxyRequest){
+ r.SetURL(metro)
+ for _,h:=range []string{"Cookie","Authorization","Proxy-Authorization","X-Session-Token","X-Actor-ID","Referer"}{r.Out.Header.Del(h)}
+ if r.In.Header.Get("Origin")==public.String(){r.Out.Header.Set("Origin",metro.String())}
+ },ModifyResponse:func(r *http.Response)error{r.Header.Del("Set-Cookie");r.Header.Set("Cache-Control","no-store");return nil},ErrorHandler:unavailable}
+ mux:=http.NewServeMux()
+ mux.Handle("/stores",ap);mux.Handle("/stores/",ap)
+ mux.Handle("GET /self-service/login/browser",ap);mux.Handle("POST /self-service/login",ap)
+ mux.Handle("GET /self-service/logout/browser",ap);mux.Handle("GET /self-service/logout",ap)
+ render:=func(w http.ResponseWriter,r *http.Request){
+ if o:=r.Header.Get("Origin");o!=""&&o!=public.String(){http.Error(w,"origin forbidden",403);return};mp.ServeHTTP(w,r)}
+ mux.HandleFunc("GET /{$}",render);mux.HandleFunc("GET /hot",render)
+ mux.HandleFunc("GET /node_modules/expo-router/entry.bundle",render)
+ mux.HandleFunc("GET /apps/merchant/node_modules/expo-router/entry.bundle",render)
+ mux.HandleFunc("GET /qualification-detail",render)
+ mux.HandleFunc("GET /src/lazy-probe.bundle",render)
+ mux.HandleFunc("GET /apps/merchant/src/lazy-probe.bundle",render)
+ mux.HandleFunc("GET /assets/{$}",func(w http.ResponseWriter,r *http.Request){
+ q,err:=url.ParseQuery(r.URL.RawQuery)
+ if err!=nil||len(q)!=1||len(q["unstable_path"])!=1||(q.Get("unstable_path")!="./assets/qualification.png"&&q.Get("unstable_path")!="./apps/merchant/assets/qualification.png"){http.NotFound(w,r);return}
+ render(w,r)
+ })
+
+ srv:=http.Server{Handler:http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){if !strings.EqualFold(r.Host,public.Host){http.Error(w,"host forbidden",403);return};mux.ServeHTTP(w,r)}),ReadHeaderTimeout:3*time.Second}
+ l,e:=net.Listen("tcp4",public.Host);if e!=nil{panic("listen")};if srv.Serve(l)!=nil{panic("serve")}
+}
+""")
+   res=sp.run([str(go),'build','-o',str(gw/'gateway'),'main.go'],cwd=gw,env=env,capture_output=True,text=True,timeout=90)
+   check('stdlib development gateway builds',res.returncode==0)
+   src=be/'cmd/api/main.go';original=src.read_text()
+   anchor='origin := "http://" + l.Addr().String()'
+   assert original.count(anchor)==1
+   adjusted=original.replace(anchor,anchor+"""
+    if value := os.Getenv("PROBE_BROWSER_ORIGIN"); value != "" {
+      u, e := url.Parse(value)
+      if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" { panic("loopback origin required") }
+      origin = value
+    }
+""")
+   needle='w.Header().Set("Cache-Control", "no-store")'
+   def revision(v):return adjusted.replace(needle,needle+'\n\tw.Header().Set("X-Probe-Revision", "'+v+'")',1)
+   src.write_text(revision('initial'))
+   (be/'air.toml').write_text("""root = "."
+tmp_dir = "tmp"
+env_files = []
+[build]
+cmd = "go build -mod=readonly -o ./tmp/backend ./cmd/api"
+entrypoint = ["./tmp/backend"]
+include_ext = ["go"]
+exclude_dir = ["tmp"]
+exclude_unchanged = true
+delay = 200
+stop_on_error = true
+send_interrupt = true
+kill_delay = 500
+rerun = false
+[misc]
+clean_on_exit = true
+[proxy]
+enabled = false
+""")
+   benv={**env,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
+   genv={**env,'DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
+   proc.terminate();proc.wait(timeout=5);proc=None
+   children=[]
+   def spawn(args,cwd,child_env,name):
+    with (root/(name+'.log')).open('w') as log:child=sp.Popen([str(x) for x in args],cwd=cwd,env=child_env,stdout=log,stderr=sp.STDOUT)
+    children.append((name,child));return child
+   def raw(address,headers=None):
+    try:
+     with urllib.request.urlopen(urllib.request.Request(address,headers=headers or {}),timeout=25) as response:return response.status,response.read()
+    except urllib.error.HTTPError as e:return e.code,e.read()
+   expected=[{'id':20,'name':'Store B'}]
+   def observed():
+    try:
+     with urllib.request.urlopen(urllib.request.Request(url+'/stores',headers=token(b[1])),timeout=2) as response:return response.status,response.headers.get('X-Probe-Revision'),json.loads(response.read())
+    except (urllib.error.URLError,TimeoutError,ConnectionError):return None
+   try:
+    t0=time.monotonic()
+    metro=spawn([ui/'node_modules/.bin/expo','start','--localhost','--port',str(mp),'--max-workers','4'],ui,env,'metro')
+    watcher=spawn([pathlib.Path(os.environ['BTHWANI_AIR']),'-c','air.toml'],be,benv,'air')
+    gateway=spawn([gw/'gateway'],gw,genv,'gateway')
+    wait(lambda:observed()==(200,'initial',expected))
+    check('scoped API read through stable development origin',True)
+    def page():
+     status,data=raw(url+'/');return data if status==200 and b'<html' in data.lower() else None
+    class Scripts(html.parser.HTMLParser):
+     def __init__(self):super().__init__();self.scripts=[]
+     def handle_starttag(self,tag,attrs):
+      if tag=='script' and dict(attrs).get('src'):self.scripts.append(dict(attrs)['src'])
+    wait(page);parser=Scripts();parser.feed(page().decode())
+    entry=next(x for x in parser.scripts if '.bundle' in x)
+    parts=urllib.parse.urlsplit(urllib.parse.urljoin(url+'/',entry))
+    lazyurl=urllib.parse.urlunsplit(parts)
+    status,lazybody=raw(lazyurl)
+    check('actual default lazy graph delivered via gateway',status==200 and len(lazybody)>100000 and b'BTHWANI_LAZY_MODULE_1701' not in lazybody)
+    detailstatus,detailbody=raw(url+'/qualification-detail')
+    check('direct detail route delivered through stable origin',detailstatus==200 and b'<html' in detailbody.lower())
+    text=lazybody.decode()
+    matches=re.findall(r'["\x27]([^"\x27\s]*lazy-probe[^"\x27\s]*\.bundle\?[^"\x27\s]+)["\x27]',text)
+    check('lazy chunk URL derived from actual Metro entry',bool(matches))
+    chunkurl=urllib.parse.urljoin(url+'/',matches[0])
+    check('actual lazy chunk same origin',urllib.parse.urlsplit(chunkurl).netloc==urllib.parse.urlsplit(url).netloc)
+    st,chunk=raw(chunkurl)
+    check('actual lazy module content through gateway',st==200 and b'BTHWANI_LAZY_MODULE_1701' in chunk)
+    assetpaths=re.findall(r'["\x27](/assets/\?[^"\x27\s]*qualification\.png)["\x27]',text)
+    check('asset URL derived from actual Metro entry',bool(assetpaths))
+    asseturl=urllib.parse.urljoin(url+'/',assetpaths[0])
+    check('asset bytes delivered through gateway',raw(asseturl)==(200,png))
+    check('unregistered asset denied',raw(url+'/assets/?unstable_path=.%2Fassets/unknown.png')[0]==404)
+    check('asset duplicate parameter denied',raw(asseturl+'&unstable_path=.%2Fassets/qualification.png')[0]==404)
+    check('direct source route denied',raw(url+'/src/lazy-probe.ts')[0]==404)
+    check('unregistered module bundle denied',raw(url+'/src/unknown.bundle?platform=web')[0]==404)
+    check('cross-origin asset rejected',raw(asseturl,{'Origin':'http://example.invalid'})[0]==403)
+    started=time.monotonic()
+    (ui/'src/lazy-probe.ts').write_text('export const text="BTHWANI_LAZY_MODULE_EDITED_1701";\n')
+    wait(lambda:b'BTHWANI_LAZY_MODULE_EDITED_1701' in raw(chunkurl)[1])
+    check('lazy module source edit delivered without Metro restart',metro.poll() is None)
+    print('Lazy source edit seconds',round(time.monotonic()-started,3),flush=True)
+    (ui/'src/lazy-probe.ts').write_text('export const text="BTHWANI_LAZY_MODULE_1701";\n')
+    wait(lambda:b'BTHWANI_LAZY_MODULE_1701' in raw(chunkurl)[1])
+    check('lazy module restored',raw(asseturl)==(200,png))
+    params=dict(urllib.parse.parse_qsl(parts.query));params['lazy']='false'
+    bundle=urllib.parse.urlunsplit((parts.scheme,parts.netloc,parts.path,urllib.parse.urlencode(params),''))
+    status,js=raw(bundle)
+    check('Metro HTML and actual JS through same origin',status==200 and len(js)>100000)
+    check('browser session survives gateway switch',browser_call(b2,'/stores')==(200,expected))
+    check('revoked grant survives gateway switch',get('/stores',a[1])==(200,[]))
+    check('admin not routed',browser_call(outsider,'/admin/identities')[0]==404)
+    check('cross-origin Metro request denied',raw(url+'/',{'Origin':'http://example.invalid'})[0]==403)
+    check('cross-origin login denied',browser_call(b2,'/self-service/login','POST',{}, {'Origin':'http://example.invalid'})[0]==403)
+    print('Integrated readiness seconds',round(time.monotonic()-t0,3),flush=True)
+    listeners=sp.check_output(['ss','-ltn'],text=True)
+    for port in (bp,ap,mp):
+     addresses=[l.split()[3] for l in listeners.splitlines()[1:] if len(l.split())>3 and l.split()[3].endswith(':'+str(port))]
+     check('local listener only '+str(port),bool(addresses) and all(a.startswith('127.0.0.1:') for a in addresses))
+    helper=root/'hmr-client.mjs'
+    helper.write_text("""const url=new URL(process.argv[2]);const hot=new URL(url);hot.protocol='ws:';hot.pathname='/hot';
+const ws=new WebSocket(hot);ws.onopen=()=>{console.log('OPEN');ws.send(JSON.stringify({type:'register-entrypoints',entryPoints:[url.href]}))};
+ws.onmessage=e=>{const s=String(e.data);const m=JSON.parse(s);console.log(m.type+' '+(s.includes('BTHWANI_LIVE_UI_ONE')?'ONE':'')+' '+(s.includes('BTHWANI_LIVE_UI_TWO')?'TWO':''))};
+ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.log('ERROR');process.exit(1)};setTimeout(()=>ws.close(),90000);
+""")
+    hmr=spawn([pathlib.Path(os.environ['BTHWANI_NODE']),helper,bundle],root,env,'hmr')
+    hlog=root/'hmr.log';wait(lambda:'bundle-registered' in hlog.read_text())
+    check('HMR registered through gateway',hmr.poll() is None)
+    uisrc=ui/'app/index.tsx';uisource=uisrc.read_text();heading='بثواني للأعمال'
+    assert uisource.count(heading)==1
+    t0=time.monotonic();uisrc.write_text(uisource.replace(heading,heading+' BTHWANI_LIVE_UI_ONE'))
+    wait(lambda:'update ONE' in hlog.read_text())
+    check('actual UI edit delivered via HMR and HTTP',b'BTHWANI_LIVE_UI_ONE' in raw(bundle)[1])
+    print('UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    t0=time.monotonic();src.write_text(revision('edited'))
+    wait(lambda:observed()==(200,'edited',expected))
+    check('Go reload without gateway/Metro restart',all(p.poll() is None for p in (hmr,metro,gateway)))
+    print('Go edit seconds',round(time.monotonic()-t0,3),flush=True)
+    check('browser session survives Go reload',browser_call(b2,'/stores')==(200,expected))
+    t0=time.monotonic();src.write_text(revision('edited')+'\nthis_is_not_valid_go\n')
+    wait(lambda:'syntax error' in (root/'air.log').read_text(errors='replace') and raw(url+'/stores',token(b[1]))[0]==503)
+    check('failed Go build safely stops API but Metro stays live',raw(bundle)[0]==200 and hmr.poll() is None)
+    print('Go safe failure seconds',round(time.monotonic()-t0,3),flush=True)
+    t0=time.monotonic();uisrc.write_text(uisource.replace(heading,heading+' BTHWANI_LIVE_UI_TWO'))
+    wait(lambda:'TWO' in hlog.read_text())
+    check('same HMR connection delivers edit during Go failure',b'BTHWANI_LIVE_UI_TWO' in raw(bundle)[1] and hlog.read_text().count('OPEN')==1 and 'CLOSED' not in hlog.read_text())
+    print('UI edit during backend failure seconds',round(time.monotonic()-t0,3),flush=True)
+    t0=time.monotonic();src.write_text(revision('corrected'))
+    wait(lambda:observed()==(200,'corrected',expected))
+    check('Go correction recovers without restarting UI',all(p.poll() is None for p in (hmr,metro,gateway)))
+    print('Go correction seconds',round(time.monotonic()-t0,3),flush=True)
+    check('session and revocation survive recovery',browser_call(b2,'/stores')==(200,expected) and get('/stores',a[1])==(200,[]))
+    t0=time.monotonic();uisrc.write_text(uisource+'\nconst = ;\n')
+    wait(lambda:raw(bundle)[0]==500)
+    check('UI syntax failure leaves API working',observed()==(200,'corrected',expected))
+    uisrc.write_text(uisource);wait(lambda:raw(bundle)[0]==200 and b'BTHWANI_LIVE_UI_TWO' not in raw(bundle)[1])
+    check('UI correction keeps API and identity working',observed()==(200,'corrected',expected) and browser_call(b2,'/stores')==(200,expected))
+    print('UI failure and correction seconds',round(time.monotonic()-t0,3),flush=True)
+    check('original backend UI and lock unchanged',original==(P/'cmd/api/main.go').read_text() and uisource==(APP/'app/index.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
+   except Exception:
+    for n in ('metro','air','gateway','hmr'):
+     p=root/(n+'.log')
+     if p.exists():print(n+' diagnostic',re.sub(r'[0-9a-f]{24,}','[redacted]',p.read_text(errors='replace')[-1200:]),flush=True)
+    raise
+   finally:
+    for n,c in reversed(children):
+     if c.poll() is None:
+      c.send_signal(signal.SIGINT if n=='air' else signal.SIGTERM)
+      try:c.wait(timeout=15)
+      except sp.TimeoutExpired:c.kill();c.wait(timeout=5)
+   check('integrated processes stopped',all(c.poll() is not None for _,c in children))
+   proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_WEB_ROOT':str(APP/'dist-web')})
+   wait(lambda:get('/stores')[0]==401)
+   check('original backend resumed with same data',get('/stores',b[1])==(200,expected))
+  stage='browser logout'
+  st,flow=browser_call(b1,'/self-service/logout/browser')
+  check('browser logout flow available',st==200 and isinstance(flow,dict))
+  u=urllib.parse.urlparse(flow['logout_url'])
+  check('logout target same origin',u.scheme+'://'+u.netloc==url and u.path=='/self-service/logout')
+  st,_=browser_call(b1,u.path+'?'+u.query)
+  check('browser logout accepted',st in (200,204,302,303))
+  check('browser logged-out cookie denied',browser_call(b1,'/stores')[0]==401)
+  stage='logout'; s,_=call(kurl,'/self-service/logout/api','DELETE',{'session_token':a[1]})
+  check('logout accepted',s==204)
+  check('logged-out token denied by backend',get('/stores',a[1])[0]==401)
+  stage='relogin'; s,f=call(kurl,'/self-service/login/api');assert s==200
+  s,v=call(kurl,'/self-service/login?flow='+f['id'],'POST',{'method':'password','identifier':a[2],'password':a[3]});assert s==200
+  check('same provider identity on relogin',v['session']['identity']['id']==a[0])
+  check('relogin does not restore revoked grant',get('/stores',v['session_token'])==(200,[]))
+  stage='mapping removal';sql('DELETE FROM scope_probe.identity_links WHERE person_id=2')
+  check('removed mapping denied',get('/stores',b[1])[0]==403)
+  stage='provider outage'; docker('stop',kr)
+  check('browser provider outage fails closed',browser_call(b2,'/stores')[0]==503)
+  check('provider unavailable fails closed',get('/stores',v['session_token'])[0]==503)
+  print('RESULT',checks,'checks passed',flush=True)
+finally:
+ if proc:
+  proc.terminate();proc.wait(timeout=5)
+ volumes=set()
+ for name in reversed(owned):
+  mounts=json.loads(docker('inspect','--format','{{json .Mounts}}',name))
+  volumes.update(m['Name'] for m in mounts if m['Type']=='volume')
+  docker('rm','-f','-v',name)
+ for volume in volumes:
+  result=sp.run(['docker','volume','inspect',volume],capture_output=True,text=True,timeout=10)
+  assert result.returncode!=0 and 'no such volume' in result.stderr.lower()
+ print('Owned anonymous volumes removed',len(volumes),flush=True)
+ if network: docker('network','rm',net)
+ assert not docker('ps','-a','--filter','name='+tag,'--format','{{.Names}}')
+ assert not docker('network','ls','--filter','name='+tag,'--format','{{.Name}}')
+ print('CLEANUP verified',flush=True)

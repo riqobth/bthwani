@@ -1,0 +1,84 @@
+import { useEffect,useMemo,useState } from 'react';
+import { Platform,ScrollView } from 'react-native';
+import { Button,H2,Input,Paragraph,YStack,Spinner } from 'tamagui';
+import { merchantClient,ServiceError,type Session,type Store } from '../src/merchant';
+const nativeApi=process.env.EXPO_PUBLIC_API_URL;
+const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
+export default function Merchant(){
+ const isWeb=Platform.OS==='web';
+ const client=useMemo(()=>{
+  if(isWeb)return typeof window==='undefined'?null:merchantClient(window.location.origin,window.location.origin,'browser');
+  return nativeApi&&nativeIdentity?merchantClient(nativeApi,nativeIdentity,'native'):null;
+ },[isWeb]);
+ const [identifier,setIdentifier]=useState('');
+ const [password,setPassword]=useState('');
+ const [session,setSession]=useState<Session|null>(null);
+ const [stores,setStores]=useState<Store[]>([]);
+ const [selected,setSelected]=useState<Store|null>(null);
+ const [busy,setBusy]=useState(isWeb);
+ const [error,setError]=useState('');
+ const [logoutPending,setLogoutPending]=useState(false);
+ useEffect(()=>{
+  if(!isWeb||!client){setBusy(false);return;}
+  let active=true;const s:Session={mode:'browser'};
+  client.list(s).then(rows=>{if(active){setSession(s);setStores(rows)}}).catch((e:unknown)=>{
+   if(!active)return;
+   if(e instanceof ServiceError&&e.status===401)return;
+   if(e instanceof ServiceError&&e.status===403){setSession(s);setError('الحساب غير مخوّل لإدارة المتاجر.');return;}
+   setError('تعذر الاتصال بالخدمة. أعد المحاولة.');
+  }).finally(()=>{if(active)setBusy(false)});
+  return ()=>{active=false};
+ },[client,isWeb]);
+ function clearData(){setStores([]);setSelected(null)}
+ function clearSession(){setSession(null);clearData();setLogoutPending(false)}
+ function explain(e:unknown){
+  if(e instanceof ServiceError){
+   if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
+   if(e.status===403){clearData();return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
+   if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
+  }
+  return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
+ }
+ async function signIn(){
+  if(!client||busy)return;setBusy(true);setError('');clearData();
+  try{const s=await client.login(identifier.trim(),password);setSession(s);setStores(await client.list(s))}
+  catch(e){setError(explain(e))}
+  finally{setPassword('');setBusy(false)}
+ }
+ async function refresh(){
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearData();
+  try{setStores(await client.list(session))}catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function detail(id:number){
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setSelected(null);
+  try{setSelected(await client.detail(session,id))}catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function logout(){
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setLogoutPending(true);
+  try{await client.logout(session);clearSession()}
+  catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
+  finally{setBusy(false)}
+ }
+ return <ScrollView contentContainerStyle={{flexGrow:1}}>
+ <YStack flex={1} p="4" gap="4" w="100%" maxW={560} self="center" bg="background">
+  <H2 text="right">بثواني للأعمال</H2>
+  <Paragraph text="right">إدارة المتاجر المصرح بها</Paragraph>
+  {!client?<Paragraph text="right">لم تُضبط عناوين بيئة التطوير.</Paragraph>:
+   !session?<YStack gap="3">
+    <Paragraph text="right">تسجيل الدخول</Paragraph>
+    <Input accessibilityLabel="البريد الإلكتروني" placeholder="البريد الإلكتروني" value={identifier} onChangeText={setIdentifier} autoCapitalize="none" keyboardType="email-address" disabled={busy}/>
+    <Input accessibilityLabel="كلمة المرور" placeholder="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry type={isWeb?'password':undefined} disabled={busy}/>
+    <Button disabled={busy||!identifier.trim()||!password} onPress={signIn}>دخول</Button>
+   </YStack>:<YStack gap="3">
+    {!logoutPending?<><Button disabled={busy} onPress={refresh}>تحديث المتاجر</Button>
+    {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
+    {stores.map(store=><Button key={store.id} disabled={busy} onPress={()=>detail(store.id)}>{store.name}</Button>)}
+    {selected?<YStack p="3" borderWidth={1} borderColor="border-color" gap="2"><H2 text="right">{selected.name}</H2><Paragraph text="right">معرف المتجر: {selected.id}</Paragraph></YStack>:null}</>:null}
+    <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
+   </YStack>}
+   {busy?<Spinner accessibilityLabel="جارٍ التحميل"/>:null}
+   {error?<Paragraph accessibilityRole="alert" text="right">{error}</Paragraph>:null}
+ </YStack>
+ </ScrollView>
+}

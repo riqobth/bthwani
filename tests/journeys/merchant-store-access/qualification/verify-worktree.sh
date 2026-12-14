@@ -1,0 +1,53 @@
+#!/bin/sh
+# Bounded development qualification; not a production launcher.
+set -eu
+cd "$BTHWANI_WORKTREE"
+for tool in "$BTHWANI_GO" "$BTHWANI_PNPM" "$BTHWANI_NODE" "$BTHWANI_SQLC" "$BTHWANI_OAPI" "$BTHWANI_TS_OPENAPI" "$BTHWANI_AIR"; do
+ test -x "$tool"
+done
+export PATH="$(dirname "$BTHWANI_NODE"):$(dirname "$BTHWANI_GO"):$PATH"
+export GOTOOLCHAIN=local GOPROXY=off
+export GOMODCACHE="$BTHWANI_CACHE/gomod" GOCACHE="$BTHWANI_CACHE/gobuild"
+export XDG_CACHE_HOME="$BTHWANI_CACHE/npm-cache" XDG_DATA_HOME="$BTHWANI_CACHE/npm-data"
+export EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
+case "$("$BTHWANI_GO" version)" in "go version go1.27.5 "*) ;; *) exit 2;; esac
+test "$("$BTHWANI_NODE" --version)" = v24.24.0
+test "$("$BTHWANI_PNPM" --version)" = 12.27.0
+test "$("$BTHWANI_SQLC" version)" = v1.31.1
+test "$("$BTHWANI_TS_OPENAPI" --version)" = v7.13.0
+printf '%s  %s\n' '41f919f70f7cba5b06a5a28a8883b8656bfa9cc1e4c2690318246782c943ce69' "$BTHWANI_OAPI" | sha256sum -c -
+printf '%s  %s\n' '34f8fe821e4a08b99f5e9fc2babf16857dd59a7177e727fdb7ba3f7238f5e981' "$BTHWANI_AIR" | sha256sum -c -
+
+printf '%s\n' '=== locked dependency install ==='
+lock="$(sha256sum pnpm-lock.yaml)"
+CI=1 "$BTHWANI_PNPM" install --offline --frozen-lockfile --ignore-scripts --strict-peer-dependencies --store-dir "$BTHWANI_CACHE/pnpm-store"
+test "$lock" = "$(sha256sum pnpm-lock.yaml)"
+printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
+(
+ cd backend
+ "$BTHWANI_GO" mod verify
+ "$BTHWANI_GO" run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
+ "$BTHWANI_SQLC" compile
+ "$BTHWANI_SQLC" generate
+ "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
+ "$BTHWANI_GO" build -mod=readonly -o probe-api ./cmd/api
+)
+"$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o apps/merchant/src/api.generated.ts
+(cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
+printf '%s\n' '=== actual Web export ==='
+(cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
+printf '%s\n' '=== native locked migration executor ==='
+(
+ cd tools/locked-migrate
+ "$BTHWANI_GO" mod verify
+ "$BTHWANI_GO" build -mod=readonly -o locked-migrate .
+)
+export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+printf '%s\n' '=== integrated real runtime verification ==='
+python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py
+test "$lock" = "$(sha256sum pnpm-lock.yaml)"
+if [ -n "$(printenv BTHWANI_LIVE_WORKSPACE || true)" ]; then
+ printf '%s\n' 'PASS one-command live session closed'
+else
+ printf '%s\n' 'PASS one-command source build and integrated runtime'
+fi

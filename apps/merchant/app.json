@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "BTHWANI Merchant Qualification",
+    "slug": "bthwani-merchant-qualification",
+    "scheme": "bthwani-merchant-qualification",
+    "platforms": ["ios","android","web"],
+    "plugins": ["expo-router"],
+    "web": {"bundler": "metro", "output": "single"}
+  }
+}
