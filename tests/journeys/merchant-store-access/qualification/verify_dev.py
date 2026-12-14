@@ -128,7 +128,8 @@ try:
  check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate('4').stdout)
  check('draft migration applies',migrate('5').returncode==0 and version()=='5')
  check('owner profiles migration applies',migrate('6').returncode==0 and version()=='6')
- check('store publication migration applies',migrate().returncode==0 and version()=='7')
+ check('store publication migration applies',migrate('7').returncode==0 and version()=='7')
+ check('store catalog migration applies',migrate().returncode==0 and version()=='8')
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
@@ -358,10 +359,43 @@ try:
   check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,d_profile=get(pub_profile_path,d[1])
   check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
+  stage='store catalog and offers'
+  check('runtime cannot write catalog items directly',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.store_items','INSERT,UPDATE,DELETE')")=='t')
+  check('unpublished store public catalog returns 404',get(f"/public/stores/{created['id']}/items")[0]==404)
+  item_req={'requestId':'f1b30f1e-2233-4a55-9b66-112233445566','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True}
+  def create_item(t,body=item_req,sid=pub_id):return call(url,f'/stores/{sid}/items','POST',body,token(t))
+  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+   item_results=list(pool.map(create_item,[d[1]]*4))
+  check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
+  item1=item_results[0][1]
+  check('single durable catalog item created',sql("SELECT count(*) FROM catalog.store_items")=='1' and item1['revision']=='1' and item1['stockQty']==10)
+  check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
+  check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
+  hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
+  st,item2=create_item(d[1],hidden_req)
+  check('merchant D creates unavailable item',st==200 and item2['available'] is False)
+  check('owner sees both items',len(get(f'/stores/{pub_id}/items',d[1])[1])==2)
+  expected_public_item={'id':item1['id'],'storeId':pub_id,'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10}
+  check('public catalog shows only available in-stock items',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_item]))
+  up1={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':0,'available':True,'revision':'1'}
+  up2={'title':'خبز بر بديل','unit':'رغيف','priceMinor':350,'currency':'YER','stockQty':4,'available':True,'revision':'1'}
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   up_results=list(pool.map(lambda b:call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',b,token(d[1])),[up1,up2]))
+  check('only one concurrent item update wins',sorted(r[0] for r in up_results)==[200,409])
+  up_win_idx=next(i for i,r in enumerate(up_results) if r[0]==200)
+  up_win_body=[up1,up2][up_win_idx]
+  up_win_resp=up_results[up_win_idx][1]
+  check('item update retry is idempotent',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',up_win_body,token(d[1]))==(200,up_win_resp))
+  check('other merchant cannot update item',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**up_win_body,'revision':'2'},token(a[1]))[0]==404)
+  restored_item={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
+  st,item1_final=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',restored_item,token(d[1]))
+  check('merchant restores item stock for public catalog',st==200 and item1_final['revision']=='3' and item1_final['stockQty']==5)
+  expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
+  check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
-  check('suspended merchant hides published store immediately',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404)
+  check('suspended merchant hides published store and catalog immediately',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404 and get(f'/public/stores/{pub_id}/items')[0]==404)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=106")
-  check('reactivated merchant restores published store',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  check('reactivated merchant restores published store and catalog',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub) and get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)

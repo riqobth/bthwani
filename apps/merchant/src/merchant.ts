@@ -3,6 +3,9 @@ import type { paths, components } from './api.generated';
 export type Store=components['schemas']['Store'];
 export type StoreDraft=components['schemas']['StoreDraftInput'];
 export type DraftProfile=components['schemas']['DraftProfile'];
+export type CatalogItem=components['schemas']['CatalogItem'];
+export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput'];
+export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export class ServiceError extends Error{constructor(public readonly status:number){super('request failed')}}
 function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
@@ -34,6 +37,42 @@ function parseProfile(value:unknown):DraftProfile{
  return {name:field(value.name,100,true),city:field(value.city,80,complete),
   address:field(value.address,240,complete),activity:field(value.activity,80,complete),
   stage:value.stage,revision:value.revision};
+}
+function trimmedText(v:unknown,max:number,status:number){
+ if(typeof v!=='string'||!v||/^\p{White_Space}|\p{White_Space}$/u.test(v)||Array.from(v).length>max||!validDraftText(v))throw new ServiceError(status);
+ return v;
+}
+function parseCatalogItem(value:unknown):CatalogItem{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
+  !storeId(value.id)||!storeId(value.storeId)||!storeId(value.priceMinor)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  typeof value.stockQty!=='number'||!Number.isInteger(value.stockQty)||value.stockQty<0||value.stockQty>2147483647||
+  typeof value.available!=='boolean'||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision))throw new ServiceError(503);
+ return {
+  id:value.id,
+  storeId:value.storeId,
+  title:trimmedText(value.title,120,503),
+  unit:trimmedText(value.unit,40,503),
+  priceMinor:value.priceMinor,
+  currency:value.currency,
+  stockQty:value.stockQty,
+  available:value.available,
+  revision:value.revision
+ };
+}
+function parseCatalogItems(value:unknown):CatalogItem[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseCatalogItem);
+ if(new Set(rows.map(item=>item.id)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+function validateCatalogInput(body:CreateCatalogItemInput|UpdateCatalogItemInput){
+ trimmedText(body.title,120,400);
+ trimmedText(body.unit,40,400);
+ if(!/^[A-Z]{3}$/.test(body.currency)||!storeId(body.priceMinor)||
+  !Number.isInteger(body.stockQty)||body.stockQty<0||body.stockQty>2147483647||
+  typeof body.available!=='boolean')throw new ServiceError(400);
 }
 function validToken(v:unknown):v is string{
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
@@ -152,6 +191,37 @@ export function merchantClient(apiUrl:string,identityUrl:string,mode:Session['mo
    const store=parseStore(r.data);
    if(store.name!==body.name)throw new ServiceError(503);
    return store;
+  }),
+  items:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const rows=parseCatalogItems(r.data);
+   if(rows.some(item=>item.storeId!==id))throw new ServiceError(503);
+   return rows;
+  }),
+  createItem:(s:Session,id:number,body:CreateCatalogItemInput)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   validateCatalogInput(body);
+   const r=await api.POST('/stores/{id}/items',{signal,headers:writeHeaders(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseCatalogItem(r.data);
+   if(saved.storeId!==id||saved.title!==body.title||saved.unit!==body.unit||
+    saved.priceMinor!==body.priceMinor||saved.currency!==body.currency||
+    saved.stockQty!==body.stockQty||saved.available!==body.available)throw new ServiceError(503);
+   return saved;
+  }),
+  updateItem:(s:Session,id:number,itemId:number,body:UpdateCatalogItemInput)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId))throw new ServiceError(400);
+   validateCatalogInput(body);
+   const r=await api.PUT('/stores/{id}/items/{itemId}',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseCatalogItem(r.data);
+   if(saved.id!==itemId||saved.storeId!==id||saved.revision===body.revision||
+    saved.title!==body.title||saved.unit!==body.unit||
+    saved.priceMinor!==body.priceMinor||saved.currency!==body.currency||
+    saved.stockQty!==body.stockQty||saved.available!==body.available)throw new ServiceError(503);
+   return saved;
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

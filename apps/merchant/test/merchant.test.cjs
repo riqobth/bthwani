@@ -218,3 +218,34 @@ test('profile validation and revision conflicts protect drafts',async()=>{
   assert.equal(requests.length,1);
  }finally{global.fetch=originalFetch}
 });
+test('catalog items validate contract, inputs, retries, and conflicts',async()=>{
+ const item={id:11,storeId:7,title:'خبز بر',unit:'رغيف',priceMinor:250,currency:'YER',stockQty:10,available:true,revision:'1'};
+ const createBody={requestId:'123e4567-e89b-42d3-a456-426614174000',title:item.title,unit:item.unit,priceMinor:item.priceMinor,currency:item.currency,stockQty:item.stockQty,available:item.available};
+ const updateBody={title:'خبز أبيض',unit:'ربطة',priceMinor:500,currency:'YER',stockQty:0,available:false,revision:'1'};
+ try{
+  fixture([item]);
+  assert.deepEqual(await client('native').items(native,7),[item]);
+  fixture([{...item,storeId:8}]);
+  await assert.rejects(client('native').items(native,7),rejected(503));
+  for(const bad of [{priceMinor:1.5},{stockQty:-1},{currency:'yer'},{available:'yes'},{extra:1}]){
+   fixture([{...item,...bad}]);
+   await assert.rejects(client('native').items(native,7),rejected(503));
+  }
+  const createReqs=fixture(item);
+  assert.deepEqual(await client('browser').createItem(browser,7,createBody),item);
+  assert.deepEqual(await client('browser').createItem(browser,7,createBody),item);
+  assert.equal(createReqs.length,2);
+  await assert.rejects(client('browser').createItem(browser,7,{...createBody,priceMinor:1.5}),rejected(400));
+  await assert.rejects(client('browser').createItem(browser,7,{...createBody,stockQty:-1}),rejected(400));
+  await assert.rejects(client('browser').createItem(browser,7,{...createBody,currency:'bad'}),rejected(400));
+  assert.equal(createReqs.length,2);
+  fixture({...item,...updateBody,revision:'1'});
+  await assert.rejects(client('browser').updateItem(browser,7,11,updateBody),rejected(503));
+  fixture({},409);
+  await assert.rejects(client('browser').updateItem(browser,7,11,updateBody),rejected(409));
+  const updated={...item,...updateBody,revision:'2'};
+  const updateReqs=fixture(updated);
+  assert.deepEqual(await client('browser').updateItem(browser,7,11,updateBody),updated);
+  assert.equal(updateReqs[0].method,'PUT');
+ }finally{global.fetch=originalFetch}
+});

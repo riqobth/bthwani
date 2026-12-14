@@ -8,6 +8,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type CatalogOwnerItem struct {
+	ProviderSubject pgtype.UUID
+	ID              int64
+	StoreID         int64
+	Title           string
+	Unit            string
+	PriceMinor      int64
+	Currency        string
+	StockQty        int32
+	Available       bool
+	Revision        int64
+}
+
+type CatalogPublicStoreItem struct {
+	ID         int64
+	StoreID    int64
+	Title      string
+	Unit       string
+	PriceMinor int64
+	Currency   string
+	StockQty   int32
+}
+
+type CatalogStoreItem struct {
+	ID         int64
+	StoreID    int64
+	RequestID  pgtype.UUID
+	Title      string
+	Unit       string
+	PriceMinor int64
+	Currency   string
+	StockQty   int32
+	Available  bool
+	Revision   int64
+}
+
 type MerchantsMerchant struct {
 	ID       int64
 	PersonID int64

@@ -11,6 +11,42 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createCatalogItem = `-- name: CreateCatalogItem :one
+SELECT catalog.create_item($1::uuid, $2::bigint,
+ $3::uuid, $4::text, $5::text,
+ $6::bigint, $7::text,
+ $8::integer, $9::boolean)::bigint AS item_id
+`
+
+type CreateCatalogItemParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Title       string
+	Unit        string
+	PriceMinor  int64
+	Currency    string
+	StockQty    int32
+	Available   bool
+}
+
+func (q *Queries) CreateCatalogItem(ctx context.Context, arg CreateCatalogItemParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createCatalogItem,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Title,
+		arg.Unit,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.StockQty,
+		arg.Available,
+	)
+	var item_id int64
+	err := row.Scan(&item_id)
+	return item_id, err
+}
+
 const createStoreDraft = `-- name: CreateStoreDraft :one
 SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
 `
@@ -45,6 +81,46 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	row := q.db.QueryRow(ctx, getAccessibleStore, arg.PersonID, arg.ID)
 	var i ScopeProbeStore
 	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
+const getOwnerItem = `-- name: GetOwnerItem :one
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
+`
+
+type GetOwnerItemParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+	ID              int64
+}
+
+type GetOwnerItemRow struct {
+	ID         int64
+	StoreID    int64
+	Title      string
+	Unit       string
+	PriceMinor int64
+	Currency   string
+	StockQty   int32
+	Available  bool
+	Revision   int64
+}
+
+func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (GetOwnerItemRow, error) {
+	row := q.db.QueryRow(ctx, getOwnerItem, arg.ProviderSubject, arg.StoreID, arg.ID)
+	var i GetOwnerItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.StoreID,
+		&i.Title,
+		&i.Unit,
+		&i.PriceMinor,
+		&i.Currency,
+		&i.StockQty,
+		&i.Available,
+		&i.Revision,
+	)
 	return i, err
 }
 
@@ -102,6 +178,28 @@ func (q *Queries) IsActiveOperator(ctx context.Context, providerSubject pgtype.U
 	return active, err
 }
 
+const isStoreOwner = `-- name: IsStoreOwner :one
+SELECT EXISTS(
+    SELECT 1 FROM merchants.store_owners o
+    JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
+    JOIN scope_probe.identity_links l ON l.person_id = m.person_id
+    JOIN scope_probe.grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
+    WHERE l.provider_subject = $1 AND o.store_id = $2
+)::boolean AS owned
+`
+
+type IsStoreOwnerParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+func (q *Queries) IsStoreOwner(ctx context.Context, arg IsStoreOwnerParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isStoreOwner, arg.ProviderSubject, arg.StoreID)
+	var owned bool
+	err := row.Scan(&owned)
+	return owned, err
+}
+
 const listAccessibleStores = `-- name: ListAccessibleStores :many
 SELECT s.id, s.name FROM scope_probe.stores s
 JOIN merchants.store_owners o ON o.store_id = s.id
@@ -120,6 +218,91 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]S
 	for rows.Next() {
 		var i ScopeProbeStore
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOwnerItems = `-- name: ListOwnerItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
+`
+
+type ListOwnerItemsParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type ListOwnerItemsRow struct {
+	ID         int64
+	StoreID    int64
+	Title      string
+	Unit       string
+	PriceMinor int64
+	Currency   string
+	StockQty   int32
+	Available  bool
+	Revision   int64
+}
+
+func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) ([]ListOwnerItemsRow, error) {
+	rows, err := q.db.Query(ctx, listOwnerItems, arg.ProviderSubject, arg.StoreID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnerItemsRow
+	for rows.Next() {
+		var i ListOwnerItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.StoreID,
+			&i.Title,
+			&i.Unit,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.StockQty,
+			&i.Available,
+			&i.Revision,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPublicStoreItems = `-- name: ListPublicStoreItems :many
+SELECT id, store_id, title, unit, price_minor, currency, stock_qty
+FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id
+`
+
+func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]CatalogPublicStoreItem, error) {
+	rows, err := q.db.Query(ctx, listPublicStoreItems, storeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CatalogPublicStoreItem
+	for rows.Next() {
+		var i CatalogPublicStoreItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.StoreID,
+			&i.Title,
+			&i.Unit,
+			&i.PriceMinor,
+			&i.Currency,
+			&i.StockQty,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -281,6 +464,45 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.Address,
 		arg.Activity,
 		arg.Stage,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const updateCatalogItem = `-- name: UpdateCatalogItem :one
+SELECT catalog.update_item($1::uuid, $2::bigint,
+ $3::bigint, $4::bigint,
+ $5::text, $6::text,
+ $7::bigint, $8::text,
+ $9::integer, $10::boolean)::bigint AS revision
+`
+
+type UpdateCatalogItemParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	Expected    int64
+	Title       string
+	Unit        string
+	PriceMinor  int64
+	Currency    string
+	StockQty    int32
+	Available   bool
+}
+
+func (q *Queries) UpdateCatalogItem(ctx context.Context, arg UpdateCatalogItemParams) (int64, error) {
+	row := q.db.QueryRow(ctx, updateCatalogItem,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.Expected,
+		arg.Title,
+		arg.Unit,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.StockQty,
+		arg.Available,
 	)
 	var revision int64
 	err := row.Scan(&revision)
