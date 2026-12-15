@@ -98,8 +98,17 @@ async function verify() {
    await route.abort();
   });
 
+  // No request may leave the form for a fractional or unsafe amount.
+  for (const invalid of ['250.5', '9007199254740992', '1e3']) {
+   await page.getByLabel('المبلغ بالوحدة الصغرى').fill(invalid);
+   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
+   await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.', { exact: true }).waitFor();
+   assert.equal(intent, undefined);
+  }
+  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('٢٥٠');
   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
   await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.', { exact: true }).waitFor();
+  assert.equal(intent.amountMinor, 250);
   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
 

@@ -14,6 +14,7 @@ import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './
 export type * from './contracts';
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
+export { parseIntegerInput } from './validation/integer-input';
 
 export function productClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
  apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
