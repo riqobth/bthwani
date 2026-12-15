@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync }=require('node:fs');
 const assert=require('node:assert/strict');
@@ -5,6 +6,7 @@ const assert=require('node:assert/strict');
 async function verify(){
  const [url,email,password]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
  const {colors}=await import('../../../packages/design-tokens/src/index.ts');
  const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
@@ -23,11 +25,14 @@ async function verify(){
  try{
   const dark=await browser.newContext({colorScheme:'dark',reducedMotion:'reduce'});
   const darkPage=await dark.newPage();
+  await coverage.start(darkPage, 'merchant', url);
   await darkPage.goto(url);
   await verifyAction(darkPage);
+  await coverage.finish(darkPage);
   await dark.close();
   const context=await browser.newContext({colorScheme:'light',reducedMotion:'reduce'});
   const page=await context.newPage();
+  await coverage.start(page, 'merchant', url);
   await page.goto(url);
   await verifyAction(page);
   console.log('PASS Merchant primary action resolves canonical brand color in light and dark Web contexts');
@@ -53,6 +58,6 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').waitFor();
   assert.equal((await context.request.get(url+'/me')).status(),401);
   console.log('PASS sandboxed Merchant self-service UI, explicit enrollment, pending role readback and logout');
- }finally{await browser.close()}
+ }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }
 verify().catch(e=>{console.error(e.name,e.message.split('\n')[0]);process.exitCode=1});
