@@ -43,9 +43,12 @@ test('semantic foreground/background pairs and actual control boundaries',async(
  }
 });
 test('semantic metrics have coherent scale and platform density',async()=>{
- const {spacing,radii,typography,layout,controlMetrics,motion}=await tokens;
+ const {spacing,radii,typography,layout,controlMetrics,motion,font}=await tokens;
  assert.ok(typography.title.fontSize>typography.section.fontSize&&typography.section.fontSize>typography.body.fontSize);
- for(const text of Object.values(typography))assert.ok(text.lineHeight>=text.fontSize*1.3);
+ for(const text of Object.values(typography)){
+  assert.ok(text.lineHeight>=text.fontSize*1.3);
+  assert.ok(Object.hasOwn(font.faces,text.fontWeight));
+ }
  assert.ok(spacing.section>spacing.xxl&&spacing.xxl>spacing.lg);
  assert.equal(controlMetrics.radius,radii.control);
  assert.ok(controlMetrics.minHeight>=44&&controlMetrics.minWidth>=44&&controlMetrics.compactHeight>=44);

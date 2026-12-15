@@ -3,6 +3,7 @@ import { ConfigProvider } from 'antd';
 import arEG from 'antd/locale/ar_EG';
 import { themes } from '@bthwani/design-tokens';
 import { operatorTheme } from './theme';
+import './fonts.css';
 
 const darkQuery='(prefers-color-scheme: dark)';
 const motionQuery='(prefers-reduced-motion: reduce)';

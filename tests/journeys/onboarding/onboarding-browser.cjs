@@ -1,3 +1,4 @@
+const {verifyBrandFont}=require('../_shared/verify-brand-font.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync }=require('node:fs');
@@ -11,6 +12,7 @@ async function verify(){
  const {themes}=await import('../../../packages/design-tokens/src/index.ts');
  const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
  async function verifyAction(page,mode){
+  await verifyBrandFont(page,"merchant");
   const expected=rgb(themes[mode].action),expectedText=rgb(themes[mode].onAction);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);

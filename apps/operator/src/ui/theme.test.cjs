@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 test('Ant Design resolves the actual canonical scheme, state and density roles',async()=>{
  const {operatorTheme}=await import('./theme.ts');
- const {themes,layout,radii}=await import('@bthwani/design-tokens');
+ const {themes,layout,radii,font}=await import('@bthwani/design-tokens');
  const {theme}=require('antd');
  for(const mode of ['light','dark']){
   const t=themes[mode];
@@ -15,6 +15,7 @@ test('Ant Design resolves the actual canonical scheme, state and density roles',
    colorBgLayout:'canvas',colorBgElevated:'elevated',colorBorder:'controlBorder',
    colorSuccessBg:'successSurface',colorErrorBg:'dangerSurface',
   }))assert.equal(actual[k].toLowerCase(),t[role].toLowerCase(),mode+' '+k);
+  assert.equal(actual.fontFamily,font.family+', '+font.webFallback);
   assert.equal(actual.borderRadius,radii.small);
   assert.equal(actual.controlHeight,layout.operator.controlHeight);
   assert.equal(actual.motion,false);

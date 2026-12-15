@@ -1,3 +1,4 @@
+const {verifyBrandFont}=require('../_shared/verify-brand-font.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
@@ -28,6 +29,7 @@ async function verify() {
    await coverage.start(page, 'operator', url);
    await page.goto(url);
    assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+   await verifyBrandFont(page,"operator");
    const signIn=page.getByRole('button',{name:'دخول',exact:true});
    await signIn.waitFor();
    for(const mode of ['dark','light']){

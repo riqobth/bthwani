@@ -1,7 +1,7 @@
 import {useState,type ReactNode} from 'react';
 import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type ViewStyle,type TextStyle,type TextInputProps,type TextProps} from 'react-native';
 import {spacing,radii,typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
-import {useDesignTheme} from './theme/provider';
+import {useDesignTheme,useDesignTypography} from './theme/provider';
 
 type Direction='rtl'|'ltr';
 type Space=keyof typeof spacing;
@@ -21,9 +21,9 @@ type BodyProps=Pick<TextProps,'children'|'accessibilityRole'|'role'> & {
  align?:TextStyle['textAlign'];direction?:Direction;color?:ThemeColorRole;emphasis?:'strong'|'code'|'wordmark';background?:ThemeColorRole;radius?:Radius;padding?:Space;
 };
 function Copy({type,heading,children,align='right',direction='rtl',color,emphasis,background,radius,padding,accessibilityRole,role}:BodyProps&{type:keyof typeof typography;heading?:boolean}){
- const t=useDesignTheme();
+ const t=useDesignTheme(),typeStyle=useDesignTypography();
  return <Text {...dir(direction)} accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={role}
-  style={[typography[emphasis??type],{textAlign:align,writingDirection:direction,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
+  style={[typeStyle(emphasis??type),{textAlign:align,writingDirection:direction,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
 }
 export const Body=(p:BodyProps)=><Copy type="body" {...p}/>;
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
@@ -45,7 +45,7 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
 }
 type ButtonProps={children?:ReactNode;onPress:()=>void|Promise<unknown>;disabled?:boolean;variant?:Variant;compact?:boolean;flex?:number;'aria-label'?:string};
 export function Button({children,onPress,disabled=false,variant='secondary',compact=false,flex,'aria-label':label}:ButtonProps){
- const t=useDesignTheme(),[focus,setFocus]=useState(false);
+ const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
  return <Pressable {...dir()} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
   onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
   style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
@@ -53,23 +53,23 @@ export function Button({children,onPress,disabled=false,variant='secondary',comp
    borderRadius:controlMetrics.radius,paddingVertical:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
    alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,
   }}}>
-  {({pressed})=><Text {...dir()} style={[typography.strong,{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
+  {({pressed})=><Text {...dir()} style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
  </Pressable>;
 }
 type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:TextStyle['textAlign'];direction?:Direction;disabled?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
 export function Field({align='right',direction='rtl',disabled=false,flex,minWidth,label,error,hint,...props}:FieldProps){
- const t=useDesignTheme(),[focus,setFocus]=useState(false);
+ const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
  const input=<TextInput {...props} {...dir(direction)} {...(Platform.OS==='web'?{disabled}: {})} editable={!disabled}
   accessibilityLabel={props.accessibilityLabel??props['aria-label']??label}
   accessibilityHint={error??hint??props.accessibilityHint}
   aria-disabled={disabled} accessibilityState={{disabled}} placeholderTextColor={t.muted}
   onFocus={e=>{setFocus(true);props.onFocus?.(e)}} onBlur={e=>{setFocus(false);props.onBlur?.(e)}}
-  style={[typography.body,{minHeight:controlMetrics.minHeight,minWidth,flex:label||error||hint?undefined:flex,borderWidth:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:controlMetrics.paddingVertical,textAlign:align,writingDirection:direction,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
+  style={[typeStyle('body'),{minHeight:controlMetrics.minHeight,minWidth,flex:label||error||hint?undefined:flex,borderWidth:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:controlMetrics.paddingVertical,textAlign:align,writingDirection:direction,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
  if(!label&&!error&&!hint)return input;
  return <View style={{gap:spacing.xs,flex,minWidth}}>
-  {label?<Text {...dir()} style={[typography.strong,{color:t.text,textAlign:'right'}]}>{label}</Text>:null}
+  {label?<Text {...dir()} style={[typeStyle('strong'),{color:t.text,textAlign:'right'}]}>{label}</Text>:null}
   {input}
-  {error||hint?<Text {...dir()} accessibilityRole={error?'alert':undefined} style={[typography.caption,{color:error?t.danger:t.muted,textAlign:'right'}]}>{error??hint}</Text>:null}
+  {error||hint?<Text {...dir()} accessibilityRole={error?'alert':undefined} style={[typeStyle('caption'),{color:error?t.danger:t.muted,textAlign:'right'}]}>{error??hint}</Text>:null}
  </View>;
 }
 export function Loading({'aria-label':label}:{'aria-label'?:string}){

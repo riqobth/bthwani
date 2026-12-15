@@ -1,4 +1,4 @@
-import { themes, typography, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
+import { themes, typography, font, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
 import { theme, type ThemeConfig } from 'antd';
 
 // Ant Design derives its implementation-specific aliases from the product
@@ -24,7 +24,7 @@ export function operatorTheme(mode:ThemeName,reducedMotion:boolean):ThemeConfig 
    colorFillSecondary:t.control,colorFillTertiary:t.tint,controlOutline:t.focus,
    colorBgMask:t.overlay,
    borderRadius:radii.small,controlHeight:layout.operator.controlHeight,
-   fontSize:layout.operator.fontSize,lineHeight:typography.body.lineHeight/typography.body.fontSize,
+   fontFamily:font.family+', '+font.webFallback,fontSize:layout.operator.fontSize,lineHeight:typography.body.lineHeight/typography.body.fontSize,
    sizeUnit:spacing.xs,sizeStep:spacing.xs,padding:spacing.lg,margin:spacing.lg,
    motion:!reducedMotion,motionDurationFast:motion.fast+'ms',motionDurationMid:motion.standard+'ms',motionDurationSlow:motion.slow+'ms',
   },

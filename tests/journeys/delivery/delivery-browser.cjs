@@ -1,3 +1,4 @@
+const {verifyBrandFont}=require('../_shared/verify-brand-font.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
@@ -27,6 +28,7 @@ async function verify() {
    });
    await coverage.start(page, role, url);
    await page.goto(url);
+   await verifyBrandFont(page,role);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByText('دخول',{exact:true}).click();

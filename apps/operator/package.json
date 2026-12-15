@@ -15,7 +15,8 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "@bthwani/api-client": "workspace:*",
-    "@bthwani/design-tokens": "workspace:*"
+    "@bthwani/design-tokens": "workspace:*",
+    "@bthwani/brand": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

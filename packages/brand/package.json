@@ -1,0 +1,10 @@
+{
+  "name": "@bthwani/brand",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./fonts/regular.ttf": "./src/fonts/ReadexPro_400Regular.ttf",
+    "./fonts/semibold.ttf": "./src/fonts/ReadexPro_600SemiBold.ttf",
+    "./fonts/bold.ttf": "./src/fonts/ReadexPro_700Bold.ttf"
+  }
+}
