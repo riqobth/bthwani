@@ -696,6 +696,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/shared-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create one offer from an existing owned Store SKU/stock using an exact source revision. No new product, SKU, stock or balance. Replay the same request with identical input to receive the immutable creation receipt even after later edits; conflicting reuse is rejected. */
+        post: operations["CreateSharedStoreOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1104,6 +1121,30 @@ export interface components {
             moreReservations: boolean;
             recentMovements: components["schemas"]["StockMovement"][];
             moreMovements: boolean;
+        };
+        CreateSharedOfferInput: {
+            /** Format: uuid */
+            requestId: string;
+            sourceRevision: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
+            available: boolean;
+        };
+        SharedOfferReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            sourceItemId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            requestId: string;
+            sourceRevision: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
+            available: boolean;
         };
     };
     responses: never;
@@ -4392,6 +4433,97 @@ export interface operations {
             };
             /** @description Store absent or not owned */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateSharedStoreOffer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Opaque identity context for matching in-memory requests after focus changes. Never authorizes access. */
+                "X-Merchant-Context"?: string;
+            };
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSharedOfferInput"];
+            };
+        };
+        responses: {
+            /** @description Immutable shared offer creation receipt */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedOfferReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Source revision changed or request already used for different input */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

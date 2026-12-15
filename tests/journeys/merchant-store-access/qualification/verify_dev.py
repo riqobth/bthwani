@@ -715,13 +715,26 @@ try:
   st_ent,ents=get('/operator/ledger/entries',op[1])
   check('operator ledger accounts balance to zero and entries record topup and settlement',st_acc==200 and st_ent==200 and sum(x['balanceMinor'] for x in accs)==0 and any(e['referenceType']=='topup' for e in ents) and any(e['referenceType']=='order_settle' for e in ents))
   stage='shared stock identity'
-  # Explicit synthetic alias: no public command to link existing stock yet.
-  # Use a separate SKU so the earlier checkout and stock assertions stay intact.
+  # Use an independent SKU and the real authorized shared-offer command.
   shared_req={'requestId':'b2900000-0000-4000-8000-000000000001','title':'Shared stock fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':5,'available':True}
   st,shared=create_item(d[1],shared_req)
   check('shared stock fixture created through authorized existing contract',st==200)
-  first=shared['id']; alias=8299
-  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT {alias},store_id,gen_random_uuid(),sku_id,stock_id,unit,200,currency FROM catalog.store_items WHERE id={first}")
+  first=shared['id']
+  share_path=f'/stores/{pub_id}/items/{first}/shared-offers'
+  share_input={'requestId':'b3200000-0000-4000-8000-000000000001','sourceRevision':shared['revision'],'priceMinor':200,'currency':'YER','available':True}
+  share=lambda actor,body=share_input,path=share_path:call(url,path,'POST',body,token(actor))
+  def stock_effects():
+   return sql("SELECT concat_ws(':',(SELECT count(*) FROM catalog.products),(SELECT count(*) FROM catalog.variants),(SELECT count(*) FROM catalog.store_skus),(SELECT count(*) FROM inventory.stock),(SELECT count(*) FROM inventory.movements),(SELECT count(*) FROM inventory.reservations))")
+  before_share=stock_effects()
+  check('shared offer rejects unauthorized actors and unknown source',share(a[1])[0]==404 and share(c[1])[0]==403 and share(op[1])[0]==404 and call(url,share_path,'POST',share_input)[0]==401 and share(d[1],path=f'/stores/{created["id"]}/items/{first}/shared-offers')[0]==404)
+  check('shared offer rejects invalid and stale command without stock effects',share(d[1],{**share_input,'stockQty':5})[0]==400 and share(d[1],{**share_input,'priceMinor':0})[0]==400 and share(d[1],{**share_input,'sourceRevision':'2'})[0]==409 and stock_effects()==before_share)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   creations=list(pool.map(lambda _:share(d[1]),range(2)))
+  st,receipt=creations[0]
+  check('concurrent identical shared offer creation returns one immutable receipt',st==200 and creations[1]==creations[0] and receipt['sourceItemId']==first and receipt['storeId']==pub_id and receipt['requestId']==share_input['requestId'] and receipt['priceMinor']==200)
+  alias=receipt['itemId']
+  check('shared offer creates no product SKU stock or movement duplicates',alias!=first and stock_effects()==before_share and sql(f"SELECT count(*) FROM catalog.shared_offer_intents WHERE offer_id={alias} AND source_item_id={first}")=='1' and sql(f"SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ({first},{alias})")=='1')
+  check('changed shared intent and cross-command replay rejected',share(d[1],{**share_input,'priceMinor':201})[0]==409 and share(d[1],{**share_input,'requestId':shared_req['requestId']})[0]==409 and create_item(d[1],{**shared_req,'requestId':share_input['requestId'],'priceMinor':200})[0]==409)
   shared_qty=lambda:sql(f"SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id={first}")
   shared_revs=lambda:sql(f"SELECT string_agg(revision::text,',' ORDER BY id) FROM catalog.store_items WHERE id IN ({first},{alias})")
   shared_body=lambda suffix,lines:{'requestId':f'b2900000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':i,'quantity':q} for i,q in lines]}
@@ -730,6 +743,7 @@ try:
   st,both=call(url,'/orders','POST',shared_body(3,[(first,2),(alias,2)]),token(a[1]))
   check('aggregate successful reservation decrements once and invalidates both offer revisions',st==200 and both['totalMinor']==600 and shared_qty()=='1' and shared_revs()=='2,2' and sql(f"SELECT count(DISTINCT stock_id) FROM commerce.order_items WHERE order_id={both['id']}")=='1')
   check('shared order records one aggregate durable obligation and reserve movement',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='held:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='reserve' AND available_before=5 AND available_after=1 AND quantity=4")=='1')
+  check('shared creation replay returns original receipt after stock and source revision change',share(d[1])==(200,receipt) and shared_qty()=='1' and share(d[1],{**share_input,'requestId':'b3200000-0000-4000-8000-000000000002'})[0]==409)
   stock_path=f'/stores/{pub_id}/items/{first}/stock'
   alias_path=f'/stores/{pub_id}/items/{alias}/stock'
   sd_status,sd=get(stock_path,d[1]); alias_status,alias_sd=get(alias_path,d[1])
@@ -758,6 +772,10 @@ try:
    if st!=200:raise RuntimeError('shared history fixture recount failed')
   st,bounded_history=get(stock_path,d[1])
   check('stock history read is bounded with explicit truncation',st==200 and bounded_history['moreMovements'] and len(bounded_history['recentMovements'])==20 and bounded_history['recentMovements'][0]['availableAfter']==5 and int(bounded_history['recentMovements'][0]['id'])>int(bounded_history['recentMovements'][-1]['id']))
+  # The receipt survives mutable offer price edits and retains original input.
+  st,changed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':201,'currency':'YER','stockQty':5,'available':True,'revision':'28'},token(d[1]))
+  check('shared receipt survives subsequent offer price changes',st==200 and changed['priceMinor']==201 and share(d[1])==(200,receipt))
+  check('runtime cannot directly alter shared offer intent evidence',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.shared_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
   # Hide fixture offers from later UI journeys without changing stock or history.
   sql(f"UPDATE catalog.store_items SET available=false WHERE id IN ({first},{alias})")
   stage='historical order terms readback'
@@ -819,11 +837,13 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)
    check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
+   check('actual Merchant shared offer form creates inactive offer on the same stock',True)
   st,consent=call(url,consent_path,'POST',None,token(d[1]))
   check('consent creates or reads back one durable receipt',st==200 and consent['versionId']==agreement_id and call(url,consent_path,'POST',None,token(d[1]))==(200,consent) and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id='"+agreement_id+"'")=='1')
   check('consent never creates review or activation',any(v['versionId']==agreement_id and v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]) and sql("SELECT count(*) FROM finance.agreement_reviews")=='0' and sql("SELECT count(*) FROM finance.agreement_activations")=='0')
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
   check('revoked Store grant immediately denies inventory detail',get(stock_path,d[1])[0]==404)
+  check('revoked Store grant denies prior shared offer receipt replay',share(d[1])[0]==404)
   check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
   check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))

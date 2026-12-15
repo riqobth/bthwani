@@ -25,3 +25,8 @@ FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
 
 -- name: GetOwnerStockDetail :one
 SELECT inventory.owner_stock_detail(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS detail;
+
+-- name: CreateSharedOffer :one
+SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
+ sqlc.arg(price_minor)::bigint,sqlc.arg(currency)::text,sqlc.arg(available)::boolean)::bigint AS item_id;

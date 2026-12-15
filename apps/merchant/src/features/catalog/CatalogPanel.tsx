@@ -1,7 +1,8 @@
+import { SharedOfferForm } from './SharedOfferForm';
 import { StockDetailPanel } from './StockDetailPanel';
 import { useState } from 'react';
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
-import type { StockDetail, CatalogItem, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
+import type { StockDetail, CatalogItem, CreateSharedOfferInput, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
 
 type Props = {
  items: CatalogItem[];
@@ -9,11 +10,13 @@ type Props = {
  detail: StockDetail|null;
  onStock: (itemId:number)=>void;
  onCloseStock: ()=>void;
+ onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => void;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => void;
 };
 
-export function CatalogPanel({ items, busy, detail, onStock, onCloseStock, onCreate, onUpdate }: Props) {
+export function CatalogPanel({ items, busy, detail, onStock, onCloseStock, onCreateShared, onCreate, onUpdate }: Props) {
+ const [sharedSource,setSharedSource]=useState<number|null>(null);
  const [title, setTitle] = useState('');
  const [unit, setUnit] = useState('');
  const [price, setPrice] = useState('');
@@ -67,6 +70,8 @@ export function CatalogPanel({ items, busy, detail, onStock, onCloseStock, onCre
       </Paragraph>
       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
       {detail?.itemId===item.id?<StockDetailPanel detail={detail} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock}/>:null}
+      <Button disabled={busy||sharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
+      {sharedSource===item.id?<SharedOfferForm item={item} busy={busy} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       <YStack flexDirection="row" gap="2">
        <Button
         disabled={busy}

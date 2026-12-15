@@ -34,3 +34,5 @@ export type MerchantAgreementVersion=components['schemas']['MerchantAgreementVer
 export type AgreementConsentReceipt=components['schemas']['AgreementConsentReceipt'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export type StockDetail=components['schemas']['StockDetail'];
+export type CreateSharedOfferInput=components['schemas']['CreateSharedOfferInput'];
+export type SharedOfferReceipt=components['schemas']['SharedOfferReceipt'];

@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
+import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
 import { record,storeId,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
@@ -143,6 +143,19 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const detail=parseStockDetail(r.data);
    if(detail.storeId!==id||detail.itemId!==itemId)throw new ServiceError(503);
    return detail;
+  }),
+  createSharedOffer:(s:Session,id:number,itemId:number,body:CreateSharedOfferInput)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(body.requestId)||!storeId(body.priceMinor)||
+    typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency)||
+    typeof body.sourceRevision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.sourceRevision)||
+    typeof body.available!=='boolean')throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/items/{itemId}/shared-offers',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v:unknown=r.data;
+   if(!record(v)||Object.keys(v).length!==8||v.storeId!==id||v.sourceItemId!==itemId||!storeId(v.itemId)||v.itemId===itemId||
+    v.requestId!==body.requestId||v.sourceRevision!==body.sourceRevision||v.priceMinor!==body.priceMinor||
+    v.currency!==body.currency||v.available!==body.available)throw new ServiceError(503);
+   return v as unknown as SharedOfferReceipt;
   }),
   createItem:(s:Session,id:number,body:CreateCatalogItemInput)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);

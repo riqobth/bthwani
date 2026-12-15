@@ -1,0 +1,30 @@
+import { useState } from 'react';
+import { Button, Input, Paragraph, YStack } from 'tamagui';
+import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
+
+export function SharedOfferForm({item,busy,onCreate,onClose}:{item:CatalogItem;busy:boolean;onCreate:(id:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;onClose:()=>void}){
+ const [price,setPrice]=useState(String(item.priceMinor));
+ const [pending,setPending]=useState<CreateSharedOfferInput|null>(null);
+ const [submitting,setSubmitting]=useState(false);
+ const amount=Number(price);
+ const valid=price.trim()!==''&&Number.isSafeInteger(amount)&&amount>=1&&typeof globalThis.crypto?.randomUUID==='function';
+ async function submit(){
+  if(busy||submitting||(!pending&&!valid))return;
+  const intent=pending??{requestId:globalThis.crypto.randomUUID(),sourceRevision:item.revision,priceMinor:amount,currency:item.currency,available:false};
+  setPending(intent);setSubmitting(true);
+  try{
+   const outcome=await onCreate(item.id,intent);
+   if(outcome==='confirmed')onClose();
+   else if(outcome==='rejected')setPending(null);
+  }finally{setSubmitting(false)}
+ }
+ return <YStack gap="2" p="3" borderWidth={1} borderColor="border-color" rounded="4">
+  <Paragraph text="right">عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Paragraph>
+  <Paragraph text="right">يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Paragraph>
+  <Input aria-label="سعر العرض المشترك" text="right" direction="ltr" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>
+  <Paragraph text="right">{item.currency}</Paragraph>
+  {pending&&!submitting?<Paragraph text="right">لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Paragraph>:null}
+  <Button disabled={busy||submitting||(!pending&&!valid)} onPress={()=>void submit()}>{pending?'إعادة تأكيد العرض نفسه':'حفظ العرض المشترك'}</Button>
+  <Button disabled={busy||submitting||!!pending} onPress={onClose}>إلغاء إنشاء العرض</Button>
+ </YStack>
+}

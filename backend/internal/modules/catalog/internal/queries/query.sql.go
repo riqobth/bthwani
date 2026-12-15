@@ -47,6 +47,39 @@ func (q *Queries) CreateCatalogItem(ctx context.Context, arg CreateCatalogItemPa
 	return item_id, err
 }
 
+const createSharedOffer = `-- name: CreateSharedOffer :one
+SELECT catalog.create_shared_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bigint,
+ $6::bigint,$7::text,$8::boolean)::bigint AS item_id
+`
+
+type CreateSharedOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	RequestKey  pgtype.UUID
+	Expected    int64
+	PriceMinor  int64
+	Currency    string
+	Available   bool
+}
+
+func (q *Queries) CreateSharedOffer(ctx context.Context, arg CreateSharedOfferParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createSharedOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.RequestKey,
+		arg.Expected,
+		arg.PriceMinor,
+		arg.Currency,
+		arg.Available,
+	)
+	var item_id int64
+	err := row.Scan(&item_id)
+	return item_id, err
+}
+
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3

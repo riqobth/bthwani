@@ -2,6 +2,7 @@ const { launchBrowser } = require('./browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 
+let stage='login';
 async function verify(){
  const [url,email,password,storeName,versionId,stockItemId,stockTitle]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
@@ -15,6 +16,7 @@ async function verify(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByText(storeName,{exact:true}).first().click();
   if(stockItemId){
+  stage='read stock';
    const path='/items/'+stockItemId+'/stock';
    const read=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(path)&&r.request().method()==='GET');
    await page.getByRole('button',{name:'عرض المخزون — '+stockTitle,exact:true}).click();
@@ -22,10 +24,35 @@ async function verify(){
    const detail=await response.json();assert.equal(detail.itemId,stockItemId);
    await page.getByText('المتاح: '+detail.availableQty+' · المحجوز: '+detail.heldQty+' · '+detail.unit,{exact:true}).waitFor();
    await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor();
+  stage='close stock';
    await page.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
-   assert.equal(await page.getByText('أحدث حركات المخزون',{exact:true}).count(),0);
+   await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor({state:'detached'});
+   assert.equal(await page.getByText('أحدث حركات المخزون',{exact:true}).count(),0,'stock panel removed after close');
+  stage='open shared form';
+   const create=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/items/'+stockItemId+'/shared-offers')&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'إنشاء عرض مشترك — '+stockTitle,exact:true}).click();
+  stage='enter price';
+   await page.getByLabel('سعر العرض المشترك').fill('345');
+  stage='submit shared offer';
+   await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).click();
+  stage='read receipt';
+   const saved=await create;assert.equal(saved.status(),200,'shared offer POST HTTP status');
+   const receipt=await saved.json();
+   assert.equal(receipt.available,false,'initial availability');assert.equal(receipt.sourceItemId,stockItemId,'source association');assert.equal(receipt.priceMinor,345,'submitted price');
+  stage='wait for confirmation';
+   await page.getByText('تم إنشاء العرض المشترك دون إضافة مخزون.',{exact:true}).waitFor();
+  stage='catalogue readback';
+   const list=await page.request.get(new URL(saved.url()).origin+new URL(saved.url()).pathname.split('/items/')[0]+'/items');
+   assert.equal(list.status(),200,'scoped list readback');
+   const offer=(await list.json()).find(x=>x.id===receipt.itemId);
+   assert.ok(offer,'created offer in list');assert.equal(offer.available,false,'created offer availability');assert.equal(offer.stockQty,detail.availableQty,'unchanged stock');
+  stage='stock identity readback';
+   const linked=await page.request.get(new URL(saved.url()).origin+new URL(saved.url()).pathname.split('/items/')[0]+'/items/'+receipt.itemId+'/stock');
+   assert.equal(linked.status(),200,'linked offer stock readback');assert.equal((await linked.json()).stockId,detail.stockId,'same stock identity');
+
   }
 
+  stage='agreement';
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
   await page.getByText('النسخة: '+versionId,{exact:true}).waitFor();
   await page.getByText('العمولة: 4.00% من إجمالي الطلب — YER',{exact:true}).waitFor();
@@ -44,4 +71,4 @@ async function verify(){
   console.log('PASS Merchant agreement consent confirmation and durable readback without activation');
  }finally{await browser.close()}
 }
-verify().catch(error=>{console.error(error.name,error.message.split('\n')[0]);process.exitCode=1});
+verify().catch(error=>{console.error(stage,error.name,error.message.split('\n')[0],typeof error.actual==='number'||typeof error.actual==='boolean'?String(error.actual):'',typeof error.expected==='number'||typeof error.expected==='boolean'?String(error.expected):'');process.exitCode=1});

@@ -1,7 +1,7 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -299,6 +299,25 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    else setError(explain(e));
   }finally{setBusy(false)}
  }
+ async function createSharedOffer(itemId:number,input:CreateSharedOfferInput):Promise<'confirmed'|'rejected'|'unknown'>{
+  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
+  try{
+   await client.createSharedOffer(session,selected.id,itemId,input);
+   setItems(await client.items(session,selected.id));
+   setNotice('تم إنشاء العرض المشترك دون إضافة مخزون.');
+   return 'confirmed';
+  }catch(e){
+   if(e instanceof ServiceError&&[400,409].includes(e.status)){
+    setError(e.status===409?'تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد.':'تحقق من سعر العرض.');
+    if(e.status===409)try{setItems(await client.items(session,selected.id))}catch{setItems(null)}
+    return 'rejected';
+   }
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){setError(explain(e));return 'unknown'}
+   setError('تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه، أو حدّث قائمة المتجر للتحقق قبل إنشاء عرض آخر.');
+   return 'unknown';
+  }finally{setBusy(false)}
+ }
  async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
@@ -393,7 +412,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
-     {items?<CatalogPanel items={items} busy={busy} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel key={selected.id} items={items} busy={busy} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}

@@ -637,3 +637,19 @@ test('scoped inventory readback validates association, bounded evidence and deni
   requests=fixture(detail);await assert.rejects(client('native').stockDetail(native,7,0),rejected(400));assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('shared offer contract accepts only exact scoped immutable receipt',async()=>{
+ const body={requestId:'b3200000-0000-4000-8000-000000000001',sourceRevision:'1',priceMinor:200,currency:'YER',available:false};
+ const receipt={storeId:7,sourceItemId:8,itemId:9,...body};
+ try{
+  let requests=fixture(receipt);
+  assert.deepEqual(await client('native').createSharedOffer(native,7,8,body),receipt);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/shared-offers');
+  assert.deepEqual(await requests[0].json(),body);
+  for(const invalid of [{...receipt,storeId:6},{...receipt,sourceItemId:6},{...receipt,itemId:8},{...receipt,priceMinor:201},{...receipt,stockQty:4},{...receipt,available:true}]){
+   fixture(invalid);await assert.rejects(client('native').createSharedOffer(native,7,8,body),rejected(503));
+  }
+  fixture({code:'conflict'},409);await assert.rejects(client('native').createSharedOffer(native,7,8,body),rejected(409));
+  requests=fixture(receipt);await assert.rejects(client('native').createSharedOffer(native,7,8,{...body,priceMinor:0}),rejected(400));assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
