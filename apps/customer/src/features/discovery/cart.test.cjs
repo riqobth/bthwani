@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {editLine,removeLine,reviewLine,reviewCart,draftQuantity}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/cart.js'));
+const {editLine,removeLine,reviewLine,reviewCart,draftQuantity,adoptDraftOwner,visibleDrafts,updateDraft}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/cart.js'));
 const pack={id:1,storeId:7,title:'Pack',unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:8};
 test('exact customer quantity input retains invalid text and accepts Arabic counts',()=>{
  for(const raw of ['', '1.5','1e2','9','-1','10001','9007199254740992']){
@@ -42,4 +42,18 @@ test('mixed currencies, unsafe totals and too many lines are refused; zero-price
  const many=offers.reduce((a,o)=>editLine(a,o,'1'),{});
  assert.equal(reviewCart(many,offers).tooMany,true);
  assert.equal(reviewCart(many,offers).valid,false);
+});
+
+test('draft owner survives temporary unavailability without exposing or reassigning a private draft',()=>{
+ let d={owner:'verified-account-a',stores:{}};
+ d=updateDraft(d,'verified-account-a',7,c=>editLine(c,pack,'٣'));
+ assert.deepEqual(visibleDrafts(d,'verified-account-a',false),{});
+ assert.deepEqual(visibleDrafts(d,'verified-account-b',true),{});
+ assert.equal(adoptDraftOwner(d,'verified-account-a'),d);
+ assert.equal(visibleDrafts(d,'verified-account-a',true)[7][1].raw,'٣');
+ assert.equal(updateDraft(d,'verified-account-b',7,()=>({})),d);
+ const switched=adoptDraftOwner(d,'verified-account-b');
+ assert.deepEqual(switched.stores,{});
+ assert.deepEqual(adoptDraftOwner(d,undefined).stores,{});
+ assert.equal(updateDraft(switched,'verified-account-a',7,c=>editLine(c,pack,'4')),switched);
 });

@@ -11,7 +11,7 @@ export function EnrollmentPanel({account,role,busy,onEnroll}:{account:AccountSta
   state==='suspended'||state==='inactive'?'الدور غير نشط. تواصل مع المشغل لمراجعة حالته.':
   role==='merchant'?'يمكنك إرسال طلب الانضمام كتاجر.':
   'يمكنك إرسال طلب الانضمام ككابتن.';
- return <Stack gap="3" padding="4" borderWidth={1} borderColor="border-color" radius="4">
+ return <Stack gap="3" padding="4" borderWidth={1} borderColor="border" radius="4">
   <Body align="right">{message}</Body>
   {action?<Button disabled={busy} onPress={()=>onEnroll(action)}>{action==='register'?'إكمال إنشاء الحساب':role==='merchant'?'إرسال طلب الانضمام كتاجر':'إرسال طلب الانضمام ككابتن'}</Button>:null}
  </Stack>;

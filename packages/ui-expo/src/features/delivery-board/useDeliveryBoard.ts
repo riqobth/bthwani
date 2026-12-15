@@ -38,10 +38,6 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const writing=useRef(false);
 
  useEffect(()=>{
-  if(Platform.OS==='web'){
-   document.documentElement.lang='ar';
-   document.documentElement.dir='rtl';
-  }
   const sub=AppState.addEventListener('change',state=>{
    if(state!=='active'){
     generation.current++;

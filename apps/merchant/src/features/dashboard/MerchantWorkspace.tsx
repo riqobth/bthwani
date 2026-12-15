@@ -35,10 +35,6 @@ type ScreenProps={
 export default function Merchant(){
  const [identifier,setIdentifier]=useState('');
  useEffect(()=>{
-  if(Platform.OS==='web'){
-   document.documentElement.lang='ar';
-   document.documentElement.dir='rtl';
-  }
  },[]);
  const [visible,setVisible]=useState(true);
  const [revision,setRevision]=useState(0);
@@ -428,7 +424,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
- return <Stack flex={1} background="background" direction="rtl">
+ return <Stack flex={1} background="canvas" direction="rtl">
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?1000:920} alignSelf="center" padding={wide?'6':'4'} gap="5"
   flexDirection={wide&&!session?'row':'column'} alignItems={wide&&!session?'center':'stretch'}>
@@ -436,7 +432,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   <Title align="right">بثواني للأعمال</Title>
   <Body align="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Body>
  </Stack>
- <Stack gap="4" padding={wide?'5':'4'} borderWidth={1} borderColor="border-color" radius="5"
+ <Stack gap="4" padding={wide?'5':'4'} borderWidth={1} borderColor="border" radius="5"
   {...(wide&&!session?{flex:1}:{})}>
   {!client?<Body align="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
    restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:

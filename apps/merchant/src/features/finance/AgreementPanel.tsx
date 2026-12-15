@@ -6,12 +6,12 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
  versions:MerchantAgreementVersion[]|null;busy:boolean;onLoad:()=>void;onConsent:(versionId:string)=>void
 }){
  const [confirm,setConfirm]=useState<string|null>(null);
- return <Stack gap="3" borderWidth={1} borderColor="border-color" radius="4" padding="3">
+ return <Stack gap="3" borderWidth={1} borderColor="border" radius="4" padding="3">
   <SectionTitle align="right">الاتفاقيات التجريبية</SectionTitle>
   <Body align="right">للتطوير فقط. الموافقة لا تعني المراجعة أو التفعيل أو التزامًا ماليًا حقيقيًا.</Body>
   <Button disabled={busy} onPress={()=>{setConfirm(null);onLoad()}}>عرض الاتفاقيات</Button>
   {versions?.length===0?<Body align="right">لا توجد اتفاقيات متاحة.</Body>:null}
-  {versions?.map(v=><Stack key={v.versionId} gap="2" borderWidth={1} borderColor="border-color" radius="3" padding="3">
+  {versions?.map(v=><Stack key={v.versionId} gap="2" borderWidth={1} borderColor="border" radius="3" padding="3">
    <Body align="right">النسخة: {v.versionId}</Body>
    <Body align="right">العمولة: {(v.commissionBps/100).toFixed(2)}% من إجمالي الطلب — {v.currency}</Body>
    <Body align="right">التحصيل: المنصة؛ الدفع: المحفظة؛ التقريب: حذف كسور الوحدة النقدية الصغرى.</Body>

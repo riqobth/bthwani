@@ -28,7 +28,7 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
  return (
   <Stack gap="3">
    <SectionTitle align="right">كباتن المتجر</SectionTitle>
-   <Stack gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+   <Stack gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
     <Body align="right">ربط كابتن مقبول بالمتجر</Body>
     <Field
      align="right"
@@ -56,7 +56,7 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
     <Body align="right">لا يوجد كباتن مرتبطون بهذا المتجر بعد.</Body>
    ) : (
     captains.map(captain => (
-     <Stack key={captain.personId} gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+     <Stack key={captain.personId} gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
       <Body align="right">
        كابتن رقم {captain.personId} — {captain.active ? 'نشط على المتجر' : 'موقوف على المتجر'}
       </Body>

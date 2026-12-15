@@ -4,6 +4,19 @@ type Expected=ReviewedCheckout['items'][number]['expected'];
 export type DraftLine={itemId:number;raw:string;expected:Expected};
 export type Cart=Record<number,DraftLine>;
 export type StoreCarts=Record<number,Cart>;
+export type CartDrafts={owner:string|undefined;stores:StoreCarts};
+// A transient unavailable read hides the draft but does not change its owner.
+// An actual identity change discards the old draft; it is never reassigned.
+export function adoptDraftOwner(drafts:CartDrafts,owner:string|undefined):CartDrafts{
+ return drafts.owner===owner?drafts:{owner,stores:{}};
+}
+export function visibleDrafts(drafts:CartDrafts,owner:string|undefined,ready:boolean):StoreCarts{
+ return ready&&drafts.owner===owner?drafts.stores:{};
+}
+export function updateDraft(drafts:CartDrafts,owner:string|undefined,id:number,update:(cart:Cart)=>Cart):CartDrafts{
+ if(drafts.owner!==owner)return drafts;
+ return {owner,stores:{...drafts.stores,[id]:update(drafts.stores[id]??{})}};
+}
 
 const expectedOffer=(offer:Offer):Expected=>({title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency});
 export function draftQuantity(line:DraftLine){return parseIntegerInput(line.raw,0,10000)}

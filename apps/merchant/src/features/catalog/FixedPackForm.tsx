@@ -21,7 +21,7 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   if(next===kind)return;
   setKind(next);setSize('');setAvailable('');setRate('');
  }
- return <Stack gap="2" borderTopWidth={1} borderColor="border-color" padding="2">
+ return <Stack gap="2" borderTopWidth={1} borderColor="border" padding="2">
   <ItemTitle align="right">عبوات ثابتة القياس</ItemTitle>
   <Body align="right">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
   <Row gap="2" flexWrap="wrap">

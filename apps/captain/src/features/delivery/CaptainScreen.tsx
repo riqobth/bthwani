@@ -1,4 +1,3 @@
-import { colors } from '@bthwani/design-tokens';
 import { useEffect, useState } from 'react';
 import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import { type CaptainTask } from '@bthwani/api-client';
@@ -27,11 +26,11 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
   },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
  }
  return <Stack gap="3">
-  <Stack padding="4" radius={18} background={colors.surfaceTint} gap="2">
+  <Stack padding="4" radius={18} background="tint" gap="2">
    <ItemTitle align="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</ItemTitle>
    <Body align="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Body>
    {minutes?<Button disabled={busy} onPress={()=>update(0)}>إيقاف العروض</Button>:<>
-    <Button disabled={busy} background={colors.actionPrimary} color={colors.textOnAction} onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
+    <Button disabled={busy} background="action" color="onAction" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
     <Button disabled={busy} onPress={()=>update(60)}>استقبال العروض لمدة ساعة</Button>
    </>}
   </Stack>

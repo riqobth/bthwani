@@ -35,7 +35,7 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
     <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
     orders.map(order => (
-     <Stack key={order.id} gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+     <Stack key={order.id} gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
       <Body align="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Body>

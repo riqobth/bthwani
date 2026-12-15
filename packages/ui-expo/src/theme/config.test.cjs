@@ -11,16 +11,24 @@ function contrast(a,b){
  return (values[0]+0.05)/(values[1]+0.05);
 }
 test('canonical product theme preserves readable controls and status in both schemes',async()=>{
- const {colors,themes,spacing,typography}=await import('@bthwani/design-tokens');
+ const {colors,themes,spacing,typography,controlMetrics}=await import('@bthwani/design-tokens');
  assert.ok(contrast(colors.textOnAction,colors.actionPrimary)>=4.5);
  assert.ok(contrast(colors.textOnAction,colors.brandDeep)>=4.5);
  for(const [name,t] of Object.entries(themes)){
   for(const [fg,bg] of [['text','canvas'],['text','surface'],['text','tint'],['text','control'],['muted','surface'],['warning','canvas'],['disabledText','disabled']])
    assert.ok(contrast(t[fg],t[bg])>=4.5,name+' '+fg+'/'+bg);
-  assert.ok(contrast(t.focus,t.surface)>=3,name+' focus/surface');
+  for(const [fg,bg,minimum] of [
+   ['controlBorder','surface',3],['controlBorder','canvas',3],['controlBorder','control',3],
+   ['focus','surface',3],['focus','control',3],['focusOnAction','action',3],['focusOnAction','actionPressed',3],
+   ['onAction','action',4.5],['onAction','actionPressed',4.5],['onBrand','brand',4.5],
+   ['onBrandMuted','brand',4.5],['brandHighlight','brand',4.5],['accent','surface',4.5],
+  ])assert.ok(contrast(t[fg],t[bg])>=minimum,name+' '+fg+'/'+bg);
+  assert.equal(t.onBrandMuted,colors.textOnBrandMuted,name+' brand foreground must not resolve as surface tint');
+
  }
  assert.ok(contrast(colors.textOnBrand,colors.brandDeep)>=4.5);
  assert.ok(contrast(colors.textOnBrandMuted,colors.brandDeep)>=4.5);
  assert.ok(typography.title>typography.section&&typography.section>typography.body);
  assert.ok(spacing[6]>spacing[1]);
+ assert.ok(controlMetrics.minHeight>=44&&controlMetrics.minWidth>=44);
 });

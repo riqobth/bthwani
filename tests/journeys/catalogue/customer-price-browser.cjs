@@ -107,6 +107,7 @@ async function verify(){
    await page.goto(url+'/?shop='+storeId);
    const pack=page.getByTestId('market-offer-'+packId);
    await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   stage='verify fixed-pack quantity input';
    const quantity=pack.getByLabel('كمية Synthetic fixed mass pack',{exact:true});
    const packWrites=[];
    page.on('request',r=>{if(r.url()===url+'/orders'&&r.method()==='POST')packWrites.push(r)});
@@ -117,9 +118,27 @@ async function verify(){
    }
    await quantity.fill('٣');
    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   stage='preserve private draft across temporary account read';
+   const walletURL=url+'/wallet';
+   let releaseWallet;
+   const holdWallet=new Promise(resolve=>{releaseWallet=resolve});
+   const delayWallet=async route=>{await holdWallet;return route.continue()};
+   await page.route(walletURL,delayWallet);
+   try{
+    const requested=page.waitForRequest(r=>r.url()===walletURL&&r.method()==='GET');
+    await page.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+    await requested;
+    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor({state:'detached'});
+    assert.ok(await quantity.isDisabled());
+   }finally{releaseWallet();await page.unroute(walletURL,delayWallet)}
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isEnabled());
+   stage='preserve fixed-pack draft while browsing marketplace';
    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
    const savedCart=page.getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
    await savedCart.waitFor();
+   stage='review fixed-pack after authoritative Merchant price change';
    // A real authorized Merchant update while the Customer browses away.
    const merchantContext=await browser.newContext();
    const headers={'X-Session-Token':merchantToken};
@@ -139,6 +158,7 @@ async function verify(){
    assert.equal(packWrites.length,0);
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
    await page.getByText('الإجمالي 975 YER',{exact:true}).waitFor();
+   stage='review fixed-pack after price restoration';
    // Return the synthetic fixture to its original price and require review again.
    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
    await savedCart.waitFor();
@@ -156,6 +176,7 @@ async function verify(){
     await pack.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-cart-quantity.png')});
    }
+   stage='commit reviewed fixed-pack order';
    const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
    await confirm.click();
    const result=await response;assert.equal(result.status(),200);

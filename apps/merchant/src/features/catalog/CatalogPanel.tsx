@@ -68,7 +68,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
     <Body align="right">لا توجد أصناف في هذا المتجر بعد.</Body>
    ) : (
     items.map(item => (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
       <Body align="right">
        {item.title} — {item.unit} ({item.priceMinor} {item.currency})
       </Body>

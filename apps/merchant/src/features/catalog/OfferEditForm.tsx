@@ -49,7 +49,7 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    if(result!=='unknown')setAttempt(null);
   }finally{inFlight.current=false;setSubmitting(false)}
  }
- return <Stack gap="3" padding="3" borderTopWidth={1} borderColor="border-color">
+ return <Stack gap="3" padding="3" borderTopWidth={1} borderColor="border">
   <ItemTitle align="right">تحرير العرض</ItemTitle>
   <Body align="right">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
   <Stack gap="1">
