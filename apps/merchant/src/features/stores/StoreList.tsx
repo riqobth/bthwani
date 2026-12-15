@@ -16,10 +16,10 @@ type Props={
 
 export function StoreList({stores,query,wide,busy,error,onQueryChange,onClearQuery,onSelect}:Props){
  const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
- return <Stack gap="3" {...(wide?{flex:1}:{})}>
+ return <Stack gap="md" {...(wide?{flex:1}:{})}>
     <SectionTitle align="right">متاجري</SectionTitle>
     {stores.length===0&&!busy&&!error?<Body align="right">لا توجد متاجر مصرح بها.</Body>:null}
-    {stores.length>0?<Stack gap="2">
+    {stores.length>0?<Stack gap="sm">
      <Field align="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
      {query?<Button disabled={busy} onPress={onClearQuery}>مسح البحث</Button>:null}
      <Body align="right">عرض {visibleStores.length} من {stores.length} متجر</Body>

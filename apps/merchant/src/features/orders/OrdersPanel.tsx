@@ -28,14 +28,14 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 
 export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
  return (
-  <Stack gap="3">
+  <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
    <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
    {orders.length === 0 ? (
     <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
     orders.map(order => (
-     <Stack key={order.id} gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
+     <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body align="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Body>
@@ -48,7 +48,7 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Body>
       ))}
-      <Stack flexDirection="row" flexWrap="wrap" gap="2">
+      <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'pending' ? (
         <>
          <Button

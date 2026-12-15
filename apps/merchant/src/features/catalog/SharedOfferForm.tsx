@@ -18,7 +18,7 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
    if(outcome==='confirmed')onClose();
   }finally{submittingRef.current=false;setSubmitting(false)}
  }
- return <Stack gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
+ return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
   <Body align="right">عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
   <Body align="right">يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
   <Field aria-label="سعر العرض المشترك" align="right" direction="ltr" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>

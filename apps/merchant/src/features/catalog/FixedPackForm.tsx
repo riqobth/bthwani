@@ -21,10 +21,10 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   if(next===kind)return;
   setKind(next);setSize('');setAvailable('');setRate('');
  }
- return <Stack gap="2" borderTopWidth={1} borderColor="border" padding="2">
+ return <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
   <ItemTitle align="right">عبوات ثابتة القياس</ItemTitle>
   <Body align="right">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
-  <Row gap="2" flexWrap="wrap">
+  <Row gap="sm" flexWrap="wrap">
    <Button flex={1} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
    <Button flex={1} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
   </Row>
@@ -34,8 +34,8 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   <Field aria-label="إجمالي المقدار المتاح" value={available} onChangeText={setAvailable} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>
   <Body align="right">السعر لكل {standard} بالوحدة الصغرى ({currency})</Body>
   <Field aria-label="سعر المقدار المرجعي" value={rate} onChangeText={setRate} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>
-  {result.ok?<Stack gap="1">
-   <Body fontWeight="700" align="right">{result.pack.unit}</Body>
+  {result.ok?<Stack gap="xs">
+   <Body emphasis="strong" align="right">{result.pack.unit}</Body>
    <Body align="right">عدد العبوات: {result.pack.stockQty}</Body>
    <Body align="right">سعر العبوة: {result.pack.priceMinor} {currency}</Body>
   </Stack>:touched?<Body role="alert" align="right">{errors[result.reason]}</Body>:null}

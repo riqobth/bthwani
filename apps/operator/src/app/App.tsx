@@ -1,6 +1,6 @@
-import { colors } from '@bthwani/design-tokens';
+import { layout, spacing } from '@bthwani/design-tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Layout, Space, Spin, Tabs, Typography } from 'antd';
+import { Alert, Button, Card, Layout, Space, Spin, Tabs, Typography, Grid, theme } from 'antd';
 import {
   ServiceError,
   type Session,
@@ -19,6 +19,8 @@ type AuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'ready' | 'error
 const BROWSER_SESSION: Session = { mode: 'browser' };
 
 export function App() {
+  const {token}=theme.useToken();
+  const screens=Grid.useBreakpoint();
   const client = useMemo(
     () => productClient(window.location.origin, window.location.origin, 'browser'),
     [],
@@ -89,7 +91,7 @@ export function App() {
 
   if (authState === 'forbidden') {
     return (
-      <div style={{ maxWidth: 520, margin: '64px auto', padding: 16 }}>
+      <div style={{ maxWidth: layout.workspace.authWidth, margin: spacing.page+'px auto', padding: spacing.lg }}>
         <Card>
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Alert
@@ -109,7 +111,7 @@ export function App() {
 
   if (authState === 'error') {
     return (
-      <div style={{ maxWidth: 520, margin: '64px auto', padding: 16 }}>
+      <div style={{ maxWidth: layout.workspace.authWidth, margin: spacing.page+'px auto', padding: spacing.lg }}>
         <Card>
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Alert type="error" showIcon title={bannerError ?? 'تعذر الاتصال بالخدمة.'} />
@@ -123,23 +125,23 @@ export function App() {
   }
 
   return (
-    <Layout style={{ minHeight: '100vh', background: colors.surfaceOperator }}>
+    <Layout style={{ minHeight: '100vh', background: token.colorBgLayout }}>
       <Layout.Header
         style={{
-          background: colors.surfaceRaised,
-          borderBottom: `1px solid ${colors.borderSubtle}`,
-          paddingInline: 24,
+          background: token.colorBgContainer,
+          borderBottom: `1px solid ${token.colorBorderSecondary}`,
+          paddingInline: spacing.xxl,
           height: 'auto',
           lineHeight: 'normal',
-          paddingBlock: 14,
+          paddingBlock: spacing.lg,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: 12,
+          gap: spacing.md,
         }}
       >
-        <Typography.Title level={4} style={{ margin: 0, color: colors.textAccent }}>
+        <Typography.Title level={4} style={{ margin: 0, color: token.colorPrimary }}>
           لوحة المشغل — بثواني
         </Typography.Title>
         <Space wrap>
@@ -151,11 +153,12 @@ export function App() {
           </Button>
         </Space>
       </Layout.Header>
-      <Layout.Content style={{ padding: 24, maxWidth: 1120, width: '100%', marginInline: 'auto' }}>
+      <Layout.Content style={{ padding: screens.md?spacing.xxl:spacing.lg, maxWidth: layout.workspace.maxContent, width: '100%', marginInline: 'auto' }}>
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           {bannerError ? <Alert type="error" showIcon title={bannerError} /> : null}
           <Card>
             <Tabs
+              tabPlacement={screens.lg?'start':'top'}
               defaultActiveKey="stores"
               items={[
                 {

@@ -10,6 +10,8 @@ async function verify() {
  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
+ const {themes}=await import('../../../packages/design-tokens/src/index.ts');
+ const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
  try {
   async function openOperatorApp([email, password]) {
    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -26,6 +28,15 @@ async function verify() {
    await coverage.start(page, 'operator', url);
    await page.goto(url);
    assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+   const signIn=page.getByRole('button',{name:'دخول',exact:true});
+   await signIn.waitFor();
+   for(const mode of ['dark','light']){
+    await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
+    await page.waitForFunction(({fill,text,mode})=>{
+     const button=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()==='دخول');
+     return document.documentElement.style.colorScheme===mode&&button&&getComputedStyle(button).backgroundColor===fill&&getComputedStyle(button).color===text;
+    },{fill:rgb(themes[mode].action),text:rgb(themes[mode].onAction),mode});
+   }
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button', { name: 'دخول' }).click();

@@ -171,6 +171,32 @@ async function verify(){
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
    assert.equal(packWrites.length,0);
+   stage='verify rebuilt cart responsive controls and live theme';
+   const {themes}=await import('../../../packages/design-tokens/src/index.ts');
+   const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+   for(const [width,mode] of [[320,'light'],[390,'dark'],[1024,'light']]){
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
+    const el=await confirm.elementHandle();
+    await page.waitForFunction(({el,expected})=>getComputedStyle(el).backgroundColor===expected,{el,expected:rgb(themes[mode].action)});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'horizontal overflow at '+width);
+    const box=await quantity.boundingBox();
+    assert.ok(box&&box.height>=44&&box.width>=44,'quantity touch target at '+width);
+    assert.equal(await quantity.inputValue(),'٣');
+    if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+     await pack.scrollIntoViewIfNeeded();
+     await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-'+width+'-'+mode+'.png')});
+    }
+   }
+   await page.setViewportSize({width:390,height:844});
+   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+   await page.getByRole('button',{name:'إفراغ سلة هذا المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إفراغ السلة',exact:true}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isEnabled());
+   assert.equal(packWrites.length,0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
     await pack.scrollIntoViewIfNeeded();

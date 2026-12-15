@@ -1,3 +1,4 @@
+import { layout,spacing } from '@bthwani/design-tokens';
 import { useState } from 'react';
 import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd';
 import { ServiceError, type productClient } from '@bthwani/api-client';
@@ -40,13 +41,13 @@ export function OperatorAuth({ client, onAuthenticated }: OperatorAuthProps) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: 16,
+        padding: spacing.lg,
       }}
     >
-      <Card style={{ width: '100%', maxWidth: 420 }}>
+      <Card style={{ width: '100%', maxWidth: layout.workspace.authWidth }}>
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <div>
-            <Typography.Title level={3} style={{ marginBottom: 4 }}>
+            <Typography.Title level={3} style={{ marginBottom: spacing.xs }}>
               لوحة المشغل — بثواني
             </Typography.Title>
             <Typography.Text type="secondary">

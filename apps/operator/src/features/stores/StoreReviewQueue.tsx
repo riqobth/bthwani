@@ -142,7 +142,7 @@ export function StoreReviewQueue({
       dataIndex: 'revision',
       key: 'revision',
       width: 110,
-      render: (rev: string) => <Tag color="blue">#{rev}</Tag>,
+      render: (rev: string) => <Tag color="processing">#{rev}</Tag>,
     },
     {
       title: 'الإجراء',

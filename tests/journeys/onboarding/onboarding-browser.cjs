@@ -8,10 +8,10 @@ async function verify(){
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
- const {colors}=await import('../../../packages/design-tokens/src/index.ts');
+ const {themes}=await import('../../../packages/design-tokens/src/index.ts');
  const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
- const expected=rgb(colors.actionPrimary),expectedText=rgb(colors.textOnAction);
- async function verifyAction(page){
+ async function verifyAction(page,mode){
+  const expected=rgb(themes[mode].action),expectedText=rgb(themes[mode].onAction);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   const button=page.getByRole('button',{name:'دخول',exact:true});
@@ -27,14 +27,14 @@ async function verify(){
   const darkPage=await dark.newPage();
   await coverage.start(darkPage, 'merchant', url);
   await darkPage.goto(url);
-  await verifyAction(darkPage);
+  await verifyAction(darkPage,'dark');
   await coverage.finish(darkPage);
   await dark.close();
   const context=await browser.newContext({colorScheme:'light',reducedMotion:'reduce'});
   const page=await context.newPage();
   await coverage.start(page, 'merchant', url);
   await page.goto(url);
-  await verifyAction(page);
+  await verifyAction(page,'light');
   console.log('PASS Merchant primary action resolves canonical brand color in light and dark Web contexts');
   await page.getByText('إنشاء حساب جديد',{exact:true}).click();
   await page.getByText('إكمال إنشاء الحساب',{exact:true}).waitFor();

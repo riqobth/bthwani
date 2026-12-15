@@ -49,24 +49,24 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    if(result!=='unknown')setAttempt(null);
   }finally{inFlight.current=false;setSubmitting(false)}
  }
- return <Stack gap="3" padding="3" borderTopWidth={1} borderColor="border">
+ return <Stack gap="md" padding="md" borderTopWidth={1} borderColor="border">
   <ItemTitle align="right">تحرير العرض</ItemTitle>
   <Body align="right">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
-  <Stack gap="1">
-   <Body align="right" fontWeight="700">بيانات المنتج</Body>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">بيانات المنتج</Body>
    <Body align="right">اسم المنتج</Body>
    <Field aria-label="اسم المنتج المعدّل" align="right" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
   </Stack>
-  <Stack gap="1">
-   <Body align="right" fontWeight="700">السعر والتوفر</Body>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">السعر والتوفر</Body>
    <Body align="right">السعر بالوحدة الصغرى</Body>
    <Field aria-label="سعر العرض المعدّل" align="right" direction="ltr" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
    <Body align="right">العملة</Body>
    <Field aria-label="عملة العرض المعدّل" align="right" direction="ltr" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
    <Button disabled={locked} onPress={()=>change('available',!draft.available)}>{draft.available?'العرض متاح — إيقاف':'العرض متوقف — تفعيل'}</Button>
   </Stack>
-  <Stack gap="1">
-   <Body align="right" fontWeight="700">المخزون</Body>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">المخزون</Body>
    <Body align="right">الوحدة</Body>
    <Field aria-label="وحدة العرض المعدّلة" align="right" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
    {unit!==base.unit?<Body align="right">تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Body>:null}
@@ -75,7 +75,7 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Body align="right">إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
   </Stack>
   {attempt&&outcome==='unknown'?<Body role="alert" align="right">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
-  {stale&&!attempt?<Stack gap="1">
+  {stale&&!attempt?<Stack gap="xs">
    <Body role="alert" align="right">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}

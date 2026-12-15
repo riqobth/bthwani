@@ -12,17 +12,17 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- return <Stack radius={18} padding="4" gap="3" background="surface">
+ return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
-  <Body align="right" color="accent" fontWeight="700">{stage?progress[stage]:status[order.status]}</Body>
+  <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
   {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
   <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {order.status==='pending'?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
-  {confirm?<Stack gap="2">
-   <Button disabled={busy} background="action" color="onAction" onPress={()=>{
+  {confirm?<Stack gap="sm">
+   <Button disabled={busy} variant="primary" onPress={()=>{
     setConfirm(undefined);
     if(confirm==='pay')commit(async(api,s)=>{
      await api.pay(s,order,uuid.v4());
@@ -36,13 +36,13 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
   {order.status==='ready'&&!stage&&order.paymentStatus==='held'?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:null}
-  {stage==='expired'?<Button disabled={busy} background="action" color="onAction" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:null}
+  {stage==='expired'?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>العودة للاستلام من المتجر</Button>:null}
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
     autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={v=>setCode(v.toLowerCase())}/>
-   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} background="action" color="onAction"
+   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} variant="primary"
     onPress={()=>{send(id,{action:'receive',revision,handoffCode:code});setCode('')}}>تأكيد استلام الطلب</Button>
   </>:null}
  </Stack>;

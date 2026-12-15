@@ -1,4 +1,5 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
+import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
 import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
@@ -70,7 +71,7 @@ export default function Merchant(){
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
 function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
- const wide=useWindowDimensions().width>=840;
+ const wide=useWindowDimensions().width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
   try{
@@ -426,31 +427,31 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  return <Stack flex={1} background="canvas" direction="rtl">
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
- <Stack width="100%" maxWidth={session?1000:920} alignSelf="center" padding={wide?'6':'4'} gap="5"
+ <Stack width="100%" maxWidth={session?layout.workspace.maxContent:layout.workspace.splitAuthWidth} alignSelf="center" padding={wide?'xxl':'lg'} gap="xl"
   flexDirection={wide&&!session?'row':'column'} alignItems={wide&&!session?'center':'stretch'}>
- <Stack gap="2" {...(wide&&!session?{flex:1}:{})}>
+ <Stack gap="sm" {...(wide&&!session?{flex:1}:{})}>
   <Title align="right">بثواني للأعمال</Title>
   <Body align="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Body>
  </Stack>
- <Stack gap="4" padding={wide?'5':'4'} borderWidth={1} borderColor="border" radius="5"
+ <Stack gap="lg" padding={wide?'xl':'lg'} borderWidth={1} borderColor="border" radius="card"
   {...(wide&&!session?{flex:1}:{})}>
   {!client?<Body align="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
    restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:
-   restoreState==='unavailable'?<Stack gap="3">
+   restoreState==='unavailable'?<Stack gap="md">
     <Body align="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
     <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
    </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
-    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="4">
-    <Stack flexDirection="row" gap="2">
+    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="lg">
+    <Stack flexDirection="row" gap="sm">
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
     </Stack>
     {!logoutPending?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null}
     {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
-    {!logoutPending&&account?<Stack gap="5" flexDirection={wide?'row':'column'}>
-    <Stack gap="3" {...(wide?{flex:1}:{})}>
-    {selected?<Stack gap="2">
+    {!logoutPending&&account?<Stack gap="xl" flexDirection={wide?'row':'column'}>
+    <Stack gap="md" {...(wide?{flex:1}:{})}>
+    {selected?<Stack gap="sm">
      <Body align="right">معرف المتجر: {selected.id}</Body>
      {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
       const scope=client?.context(session);
@@ -465,7 +466,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </Stack>:<>
-    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<Stack gap="2">
+    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<Stack gap="sm">
      <Body align="right">مسودة متجر جديد غير منشور</Body>
      <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
      <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>

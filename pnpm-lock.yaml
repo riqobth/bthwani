@@ -358,6 +358,9 @@ importers:
       '@bthwani/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@bthwani/ui-expo':
         specifier: workspace:*
         version: link:../../packages/ui-expo

@@ -4,7 +4,7 @@ import type { StockDetail } from '@bthwani/api-client';
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 export function StockDetailPanel({detail,busy,onReload,onClose}:{detail:StockDetail;busy:boolean;onReload:()=>void;onClose:()=>void}){
- return <Stack gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
+ return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
   <SectionTitle align="right">تفاصيل المخزون</SectionTitle>
   <Body align="right">المتاح: {detail.availableQty} · المحجوز: {detail.heldQty} · {detail.unit}</Body>
   <Body align="right">هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>

@@ -1,0 +1,52 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const tokens=import('./index.ts');
+
+function luminance(hex){
+ const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255)
+  .map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4);
+ return rgb[0]*0.2126+rgb[1]*0.7152+rgb[2]*0.0722;
+}
+function contrast(a,b){
+ const values=[luminance(a),luminance(b)].sort((x,y)=>y-x);
+ return (values[0]+0.05)/(values[1]+0.05);
+}
+test('one theme contract and no public primitive palette',async()=>{
+ const {themes,...publicApi}=await tokens;
+ assert.equal('colors' in publicApi,false);
+ assert.deepEqual(Object.keys(themes.light).sort(),Object.keys(themes.dark).sort());
+ for(const t of Object.values(themes)){
+  for(const [role,value] of Object.entries(t))assert.match(value,role==='overlay'?/^rgba\(/:/^#[0-9A-Fa-f]{6}$/);
+ }
+ assert.notEqual(themes.light.action,themes.dark.action);
+ assert.notEqual(themes.light.canvas,themes.dark.canvas);
+});
+
+test('semantic foreground/background pairs and actual control boundaries',async()=>{
+ const {themes}=await tokens;
+ for(const [name,t] of Object.entries(themes)){
+  for(const [fg,bg] of [
+   ['text','canvas'],['text','surface'],['text','tint'],['text','control'],['text','elevated'],
+   ['muted','surface'],['muted','canvas'],['muted','tint'],['disabledText','disabled'],
+   ['onAction','action'],['onAction','actionPressed'],['onBrand','brand'],['onBrandMuted','brand'],
+   ['brandHighlight','brand'],['accent','surface'],['accent','tint'],['accent','control'],
+   ['success','successSurface'],['warning','warningSurface'],['danger','dangerSurface'],['info','infoSurface'],
+   ['warning','surface'],['danger','surface'],['warning','canvas'],
+  ])assert.ok(contrast(t[fg],t[bg])>=4.5,name+' '+fg+'/'+bg+' '+contrast(t[fg],t[bg]).toFixed(2));
+  for(const [fg,bg] of [
+   ['controlBorder','surface'],['controlBorder','canvas'],['controlBorder','control'],['controlBorder','tint'],
+   ['focus','surface'],['focus','control'],['focusOnAction','action'],['focusOnAction','actionPressed'],
+   ['action','canvas'],['action','surface'],['action','tint'],
+  ])assert.ok(contrast(t[fg],t[bg])>=3,name+' '+fg+'/'+bg+' '+contrast(t[fg],t[bg]).toFixed(2));
+ }
+});
+test('semantic metrics have coherent scale and platform density',async()=>{
+ const {spacing,radii,typography,layout,controlMetrics,motion}=await tokens;
+ assert.ok(typography.title.fontSize>typography.section.fontSize&&typography.section.fontSize>typography.body.fontSize);
+ for(const text of Object.values(typography))assert.ok(text.lineHeight>=text.fontSize*1.3);
+ assert.ok(spacing.section>spacing.xxl&&spacing.xxl>spacing.lg);
+ assert.equal(controlMetrics.radius,radii.control);
+ assert.ok(controlMetrics.minHeight>=44&&controlMetrics.minWidth>=44&&controlMetrics.compactHeight>=44);
+ assert.ok(layout.operator.controlHeight>=24&&layout.operator.controlHeight<layout.mobile.controlHeight);
+ assert.ok(motion.fast<motion.standard&&motion.standard<motion.slow);
+});

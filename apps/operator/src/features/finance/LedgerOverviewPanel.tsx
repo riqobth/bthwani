@@ -36,10 +36,10 @@ const KIND_LABELS: Record<LedgerAccount['accountKind'], string> = {
 };
 
 const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; color: string }> = {
-  topup: { text: 'شحن محفظة', color: 'green' },
-  order_hold: { text: 'حجز طلب', color: 'blue' },
-  order_release: { text: 'فك حجز', color: 'orange' },
-  order_settle: { text: 'تسوية طلب', color: 'purple' },
+  topup: { text: 'شحن محفظة', color: 'success' },
+  order_hold: { text: 'حجز طلب', color: 'processing' },
+  order_release: { text: 'فك حجز', color: 'warning' },
+  order_settle: { text: 'تسوية طلب', color: 'default' },
 };
 
 export function LedgerOverviewPanel({
@@ -166,7 +166,7 @@ export function LedgerOverviewPanel({
       title: 'الغرض',
       dataIndex: 'accountKind',
       key: 'accountKind',
-      render: (k: LedgerAccount['accountKind']) => <Tag color="blue">{KIND_LABELS[k]}</Tag>,
+      render: (k: LedgerAccount['accountKind']) => <Tag color="processing">{KIND_LABELS[k]}</Tag>,
     },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
     {

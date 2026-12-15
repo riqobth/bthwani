@@ -60,7 +60,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  }
 
  return (
-  <Stack gap="3">
+  <Stack gap="md">
    <SectionTitle align="right">الكتالوج والأسعار</SectionTitle>
    {creationBlocked?<Body align="right">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
    {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body align="right">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
@@ -68,7 +68,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
     <Body align="right">لا توجد أصناف في هذا المتجر بعد.</Body>
    ) : (
     items.map(item => (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="2" padding="3" borderWidth={1} borderColor="border" radius="4">
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body align="right">
        {item.title} — {item.unit} ({item.priceMinor} {item.currency})
       </Body>
@@ -80,7 +80,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
       <Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>}
-      <Stack flexDirection="row" gap="2">
+      <Stack flexDirection="row" gap="sm">
        <Button
         disabled={busy||editingId===item.id}
         onPress={() =>
@@ -117,7 +117,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
      </Stack>
     ))
    )}
-   <Stack gap="2">
+   <Stack gap="sm">
     <Body align="right">إضافة صنف جديد</Body>
     <Field align="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
     {!pending&&!packForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}

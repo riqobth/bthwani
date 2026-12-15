@@ -25,12 +25,12 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
    return duration?'تم تحديث فترة التوفر.':'تم إيقاف العروض الجديدة.';
   },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
  }
- return <Stack gap="3">
-  <Stack padding="4" radius={18} background="tint" gap="2">
+ return <Stack gap="md">
+  <Stack padding="lg" radius="card" background="tint" gap="sm">
    <ItemTitle align="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</ItemTitle>
    <Body align="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Body>
    {minutes?<Button disabled={busy} onPress={()=>update(0)}>إيقاف العروض</Button>:<>
-    <Button disabled={busy} background="action" color="onAction" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
+    <Button disabled={busy} variant="primary" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
     <Button disabled={busy} onPress={()=>update(60)}>استقبال العروض لمدة ساعة</Button>
    </>}
   </Stack>
