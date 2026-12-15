@@ -125,3 +125,93 @@ class LivePreflightTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("invalid choice", result.stderr)
         self.assertFalse((self.home / ".local/state/bthwani").exists())
+
+    def prepare_running_fixture(self, role):
+        """Model service discovery only; all service commands are isolated fakes."""
+        bin_dir = self.home / "empty-bin"
+        bin_dir.mkdir()
+        log = self.home / "commands.log"
+        self.env["LIVE_TEST_LOG"] = str(log)
+        self.env["LIVE_TEST_ROLE"] = role
+        node = bin_dir / "node"
+        node.write_text("#!/bin/sh\nprintf 'v24.24.0\\n'\n")
+        node.chmod(0o700)
+        self.env["BTHWANI_NODE"] = str(node)
+        docker = bin_dir / "docker"
+        docker.write_text("""#!/bin/sh
+printf 'docker %s\\n' "$*" >> "$LIVE_TEST_LOG"
+case "$*" in
+ *'ps --status running --services') printf 'db\\nidentity\\n'; exit 0 ;;
+ *) exit 99 ;;
+esac
+""")
+        docker.chmod(0o700)
+        systemctl = bin_dir / "systemctl"
+        systemctl.write_text("""#!/bin/sh
+printf 'systemctl %s\\n' "$*" >> "$LIVE_TEST_LOG"
+[ "$1" = "--user" ] && [ "$2" = "is-active" ] && [ "$3" = "--quiet" ] || exit 99
+case "$4" in
+ *-api.service|*-gateway.service|*-"$LIVE_TEST_ROLE".service) exit 0 ;;
+ *) exit 3 ;;
+esac
+""")
+        systemctl.chmod(0o700)
+        base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
+        base.mkdir(parents=True)
+        migration = self.root / "backend/database/migrations/00001_fixture.sql"
+        migration.parent.mkdir(parents=True)
+        migration.write_text("-- +goose Up\nSELECT 1;\n")
+        manifest = self.root / "infra/dev/migrations.sha256"
+        manifest.write_text(hashlib.sha256(migration.read_bytes()).hexdigest() + "  database/migrations/00001_fixture.sql\n")
+        return base, migration, manifest, log
+
+    def assert_discovery_only(self, base, log):
+        commands = log.read_text().splitlines()
+        self.assertTrue(any(x.startswith("docker ") for x in commands))
+        self.assertTrue(any(x.startswith("systemctl ") for x in commands))
+        for command in commands:
+            self.assertTrue(command.startswith("systemctl --user is-active --quiet ") or command.endswith("ps --status running --services"), command)
+        self.assertFalse((base / "local.json").exists())
+        self.assertFalse((base / "installed").exists())
+
+    def test_running_other_role_requires_explicit_stop(self):
+        base, migration, manifest, log = self.prepare_running_fixture("merchant")
+        result = self.run_up()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Metro is serving merchant", result.stderr)
+        self.assertIn("Run ./dev live stop merchant", result.stderr)
+        self.assert_discovery_only(base, log)
+
+    def test_changed_applied_history_blocks_before_stopping_api(self):
+        base, migration, manifest, log = self.prepare_running_fixture("captain")
+        applied = base / "applied"
+        previous = b"previous accepted history\n"
+        applied.write_bytes(previous)
+        result = self.run_up()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Applied migration history changed", result.stderr)
+        self.assertEqual(applied.read_bytes(), previous)
+        self.assert_discovery_only(base, log)
+
+    def test_unqualified_migration_edit_blocks_before_stopping_api(self):
+        base, migration, manifest, log = self.prepare_running_fixture("captain")
+        applied = base / "applied"
+        previous = manifest.read_bytes()
+        applied.write_bytes(previous)
+        migration.write_text("-- +goose Up\nSELECT 2;\n")
+        result = self.run_up()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unqualified migration change", result.stderr)
+        self.assertEqual(applied.read_bytes(), previous)
+        self.assert_discovery_only(base, log)
+
+    def test_node_execution_failure_is_reported_before_startup(self):
+        node = self.home / "explicit/node"
+        node.parent.mkdir()
+        node.write_text("#!/bin/sh\nexit 1\n")
+        node.chmod(0o700)
+        self.env["BTHWANI_NODE"] = str(node)
+        result = self.run_up()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Cannot execute BTHWANI_NODE", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
