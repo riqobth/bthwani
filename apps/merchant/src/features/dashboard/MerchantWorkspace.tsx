@@ -5,6 +5,7 @@ import { productClient as merchantClient,ServiceError,type CatalogItem,type Stoc
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
+import type { OfferUpdateOutcome } from '../catalog/OfferEditForm';
 import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
@@ -355,19 +356,32 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    return 'unknown';
   }finally{setBusy(false)}
  }
- async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setNotice('');
-  setStockDetail(null);
+ async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput):Promise<OfferUpdateOutcome>{
+  if(!client||!session||!selected||busy||logoutPending||!client.context(session))return 'unknown';
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
    await client.updateItem(session,selected.id,itemId,input);
-   setItems(await client.items(session,selected.id));
    setNotice('تم تحديث المنتج.');
+   try{setItems(await client.items(session,selected.id))}
+   catch(e){
+    if(e instanceof ServiceError&&[401,403,404].includes(e.status))clearData();
+    else setItems(null);
+    setError('تم تأكيد الحفظ، لكن تعذر تحديث الكتالوج. حدّث المتجر لقراءة النسخة الحالية.');
+   }
+   return 'confirmed';
   }catch(e){
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){
+    clearData();setError(explain(e));return 'unknown';
+   }
+   if(e instanceof ServiceError&&e.status===400){setError('تحقق من بيانات المنتج.');return 'rejected'}
    if(e instanceof ServiceError&&e.status===409){
-    setError('تغيّر الصنف. حدّث المتجر لقراءة النسخة الحالية.');
-   }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المنتج.');
-   else setError(explain(e));
+    setError('لم يُقبل التعديل. راجع النسخة الحالية وشروط المخزون.');
+    try{setItems(await client.items(session,selected.id))}
+    catch(readError){if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))clearData()}
+    return 'conflict';
+   }
+   setError('تعذر تأكيد نتيجة الحفظ. أعد تأكيد التعديل نفسه أو اقرأ الحالة الحالية.');
+   return 'unknown';
   }finally{setBusy(false)}
  }
  async function saveProfile(input:DraftProfile){

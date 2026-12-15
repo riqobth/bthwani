@@ -1,6 +1,7 @@
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
 import { StockDetailPanel } from './StockDetailPanel';
+import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
 import { useState,useRef } from 'react';
 import type { CatalogAttempt } from './catalog-attempt';
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
@@ -16,12 +17,13 @@ type Props = {
  onCloseStock: ()=>void;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => Promise<'confirmed'|'rejected'|'unknown'>;
- onUpdate: (itemId: number, input: UpdateCatalogItemInput) => void;
+ onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
 export function CatalogPanel({ items, busy, pending, creationBlocked, detail, onStock, onCloseStock, onCreateShared, onCreate, onUpdate }: Props) {
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
+ const [editingId,setEditingId]=useState<number|null>(null);
  const [sharedSource,setSharedSource]=useState<number|null>(sharedAttempt?.sourceItemId??null);
  const activeSharedSource=sharedAttempt?.sourceItemId??sharedSource;
  const [title,setTitle]=useState(privateAttempt?.title??'');
@@ -75,9 +77,10 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
       {detail?.itemId===item.id?<StockDetailPanel detail={detail} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock}/>:null}
       <Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
+      {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>}
       <YStack flexDirection="row" gap="2">
        <Button
-        disabled={busy}
+        disabled={busy||editingId===item.id}
         onPress={() =>
          onUpdate(item.id, {
           title: item.title,
@@ -93,7 +96,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
         {item.available ? 'إيقاف' : 'تفعيل'}
        </Button>
        <Button
-        disabled={busy}
+        disabled={busy||editingId===item.id||item.stockQty>=2147483647}
         onPress={() =>
          onUpdate(item.id, {
           title: item.title,
