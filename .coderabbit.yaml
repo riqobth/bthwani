@@ -1,5 +1,33 @@
-# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# Advisory reviews on demand; native CI and applicable acceptance gates remain.
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+# Advisory review; AGENTS.md and its references own engineering acceptance.
+# Public repositories below the service's star threshold need a manual PR review trigger.
+enable_free_tier: true
+early_access: false
 reviews:
-  auto_review:
+  profile: chill
+  high_level_summary_in_walkthrough: true
+  poem: false
+  auto_approvals:
     enabled: false
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: false
+  path_instructions:
+    - path: "**/*"
+      instructions: >-
+        Apply AGENTS.md and the applicable canonical PRODUCT, ARCHITECTURE,
+        DEVELOPMENT and SECURITY references. Focus on actionable, material
+        correctness, contract and consumer compatibility, security, data and
+        financial integrity, recovery and regression evidence. Respect immutable
+        applied migrations and generated source ownership. Distinguish findings
+        from proven failures. Do not propose bypassing controls, weakening tests,
+        exposing protected data or replacing actual acceptance with AI approval.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - docs/PRODUCT.md
+      - docs/ARCHITECTURE.md
+      - docs/DEVELOPMENT.md
+      - SECURITY.md

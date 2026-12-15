@@ -13,6 +13,7 @@ on:
       - package.json
       - pnpm-*.yaml
       - .github/workflows/product.yml
+      - sonar-project.properties
   push:
     branches: [main]
     paths: *inputs
@@ -34,9 +35,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify development and generated SQL inputs
         run: |
-          python3 -B -m unittest discover -s infra/dev -p 'test_*.py'
+          mkdir -p coverage
+          # Use the portable upstream wheel with its published SHA-256, no global install.
+          curl -fsSL --proto '=https' --proto-redir '=https' https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl -o "$RUNNER_TEMP/coverage.whl"
+          echo "b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185  $RUNNER_TEMP/coverage.whl" | sha256sum -c -
+          python3 -m zipfile -e "$RUNNER_TEMP/coverage.whl" "$RUNNER_TEMP/coverage-python"
+          export PYTHONPATH="$RUNNER_TEMP/coverage-python"
+          export COVERAGE_FILE="$PWD/coverage/.coverage"
+          python3 -B -m coverage run --branch --source=infra/dev -m unittest discover -s infra/dev -p 'test_*.py'
+          python3 -B -m coverage xml -o coverage/python.xml
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
           python3 -B infra/dev/sql_sources.py backend
       - name: Validate contract and test API
@@ -46,8 +56,8 @@ jobs:
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
           go vet -mod=readonly ./...
-          go test -mod=readonly -race ./...
-          go build -mod=readonly -o bthwani-api ./cmd/api
+          go test -mod=readonly -race -covermode=atomic -coverpkg=./... -coverprofile=../coverage/go-unit.out ./...
+          go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api
           sha256sum --check ../infra/dev/migrations.sha256
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate
@@ -72,8 +82,8 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
           node infra/dev/check-workspace.cjs
-          node --test infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs
-          sh tests/journeys/merchant-store-access/qualification/verify-client.sh
+          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs
+          BTHWANI_COVERAGE_DIR="$PWD/coverage" sh tests/journeys/merchant-store-access/qualification/verify-client.sh
           git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
           cd apps/merchant
           node_modules/.bin/tsc --noEmit -p tsconfig.json
@@ -101,4 +111,29 @@ jobs:
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
-          python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          mkdir -p coverage/go-runtime
+          GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          go tool covdata textfmt -i=coverage/go-runtime -o=coverage/go-runtime.out
+          test -s coverage/go-runtime.out
+          grep -q '^mode: atomic$' coverage/go-runtime.out
+      # Fork PRs run all product checks without repository secrets.
+      # Sonar analysis is limited to trusted same-repository PRs and main.
+      - name: Verify coverage reports
+        run: |
+          for report in go-unit.out go-runtime.out client.lcov theme.lcov node.lcov python.xml; do
+            test -s "coverage/$report"
+          done
+          grep -q '^SF:.*\.ts$' coverage/client.lcov
+      - name: Cache Sonar analyzer downloads
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.sonar/cache
+          key: sonar-${{ runner.os }}-8.5.0
+      - name: Analyze with SonarQube Cloud
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          scannerVersion: 8.5.0.16571
