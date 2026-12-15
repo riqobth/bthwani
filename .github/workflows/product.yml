@@ -44,12 +44,32 @@ jobs:
           # Use the portable upstream wheel with its published SHA-256, no global install.
           curl -fsSL --proto '=https' --proto-redir '=https' https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl -o "$RUNNER_TEMP/coverage.whl"
           echo "b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185  $RUNNER_TEMP/coverage.whl" | sha256sum -c -
-          python3 -m zipfile -e "$RUNNER_TEMP/coverage.whl" "$RUNNER_TEMP/coverage-python"
-          export PYTHONPATH="$RUNNER_TEMP/coverage-python"
+          # Install the verified wheel into a disposable site directory so its
+          # subprocess startup hook also runs in the isolated CLI tests.
+          python3 -m venv --without-pip "$RUNNER_TEMP/coverage-env"
+          py="$RUNNER_TEMP/coverage-env/bin/python"
+          site=$("$py" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          "$py" -m zipfile -e "$RUNNER_TEMP/coverage.whl" "$site"
           export COVERAGE_FILE="$PWD/coverage/.coverage"
-          python3 -B -m coverage run --branch --source=infra/dev,tools -m unittest discover -s infra/dev -p 'test_*.py'
-          python3 -B -m coverage run --append --branch --source=infra/dev,tools -m unittest discover -s tools -p 'test_*.py'
-          python3 -B -m coverage xml -o coverage/python.xml
+          export COVERAGE_RCFILE="$RUNNER_TEMP/coverage.ini"
+          cat > "$COVERAGE_RCFILE" <<'EOF'
+          [run]
+          branch = True
+          include =
+              */infra/dev/*.py
+              */tools/*.py
+          patch = subprocess, execv
+          parallel = True
+          [paths]
+          dev =
+              infra/dev
+              */bthwani-live-preflight-*/product/infra/dev
+          EOF
+          "$py" -B -m coverage run -m unittest discover -s infra/dev -p 'test_*.py'
+          "$py" -B -m coverage run -m unittest discover -s tools -p 'test_*.py'
+          "$py" -B -m coverage combine
+          # Include even unexecuted tracked sources, not only observed files.
+          "$py" -B -m coverage xml -o coverage/python.xml $(git ls-files 'infra/dev/*.py' 'tools/*.py')
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
           python3 -B infra/dev/sql_sources.py backend
           go test -count=1 -race -covermode=atomic -coverprofile=coverage/gateway.out infra/dev/gateway/main.go infra/dev/gateway/main_test.go

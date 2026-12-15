@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class LivePreflightTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        self.temp = tempfile.TemporaryDirectory(prefix="bthwani-live-preflight-")
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name) / "home"
         self.home.mkdir()
