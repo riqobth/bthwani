@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -146,5 +148,125 @@ func TestActorRejectsProviderFailureAndInvalidSession(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// Use real local HTTP connections, not a mocked shutdown implementation.
+func TestServeUntilStopped(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		timeout time.Duration
+		finish  bool
+	}{
+		{"drains in-flight response", time.Second, true},
+		{"closes request after deadline", 100 * time.Millisecond, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, err := net.Listen("tcp4", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			stop, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			entered := make(chan struct{})
+			draining := make(chan struct{})
+			release := make(chan struct{})
+			handlerDone := make(chan struct{})
+			srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				defer close(handlerDone)
+				close(entered)
+				select {
+				case <-release:
+					_, _ = io.WriteString(w, "completed")
+				case <-r.Context().Done():
+				}
+			})}
+			defer srv.Close()
+			srv.RegisterOnShutdown(func() { close(draining) })
+			serverDone := make(chan error, 1)
+			go func() { serverDone <- serveUntilStopped(srv, l, stop, tc.timeout) }()
+			type result struct {
+				body string
+				err  error
+			}
+			clientDone := make(chan result, 1)
+			client := &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{}}
+			defer client.CloseIdleConnections()
+			go func() {
+				resp, err := client.Get("http://" + l.Addr().String())
+				if err != nil {
+					clientDone <- result{err: err}
+					return
+				}
+				defer resp.Body.Close()
+				b, err := io.ReadAll(resp.Body)
+				clientDone <- result{body: string(b), err: err}
+			}()
+			await := func(ch <-chan struct{}, name string) {
+				t.Helper()
+				select {
+				case <-ch:
+				case <-time.After(3 * time.Second):
+					t.Fatal("timeout waiting for " + name)
+				}
+			}
+			await(entered, "request")
+			stoppedAt := time.Now()
+			cancel()
+			await(draining, "shutdown")
+			if tc.finish {
+				select {
+				case <-handlerDone:
+					t.Fatal("in-flight request ended before drain")
+				default:
+				}
+				close(release)
+			}
+			select {
+			case got := <-clientDone:
+				if tc.finish && (got.err != nil || got.body != "completed") {
+					t.Fatalf("drained response: %+v", got)
+				}
+				if !tc.finish {
+					if got.err == nil {
+						t.Fatal("request outlived the drain deadline")
+					}
+					if e, ok := got.err.(net.Error); ok && e.Timeout() {
+						t.Fatalf("client timeout rather than server drain: %v", got.err)
+					}
+					// Allow scheduling delay, but reject early closure and a
+					// substantially longer (e.g. fixed two-second) deadline.
+					elapsed := time.Since(stoppedAt)
+					if elapsed < tc.timeout || elapsed > tc.timeout+time.Second {
+						t.Fatalf("drain duration %v outside [%v, %v]", elapsed, tc.timeout, tc.timeout+time.Second)
+					}
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("client did not finish")
+			}
+			await(handlerDone, "handler")
+			select {
+			case err := <-serverDone:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("server did not stop")
+			}
+		})
+	}
+}
+
+func TestServeUntilStoppedReturnsListenerFailure(t *testing.T) {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err = serveUntilStopped(&http.Server{}, l, context.Background(), time.Second); err == nil {
+		t.Fatal("expected listener failure")
 	}
 }

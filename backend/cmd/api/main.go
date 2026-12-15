@@ -19,7 +19,9 @@ import (
 )
 
 func main() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Startup has a deadline; the server lifetime must not inherit that deadline.
+	lifetime := context.Background()
+	ctx, cancel := context.WithTimeout(lifetime, 10*time.Second)
 	defer cancel()
 	config, err := loadLocalConfig(os.Getenv)
 	if err != nil {
@@ -130,20 +132,33 @@ func main() {
 		defer cancel()
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	}), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
-	stop, release := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	stop, release := signal.NotifyContext(lifetime, os.Interrupt, syscall.SIGTERM)
 	defer release()
+	if err := serveUntilStopped(&srv, l, stop, 4*time.Second); err != nil {
+		panic("serve")
+	}
+}
+
+// Stop accepting work on cancellation, but give in-flight requests their own
+// bounded drain interval. Also join the shutdown path if Serve fails early.
+func serveUntilStopped(srv *http.Server, l net.Listener, stop context.Context, timeout time.Duration) error {
+	running, cancel := context.WithCancel(stop)
+	defer cancel()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		<-stop.Done()
-		drain, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-		defer cancel()
+		<-running.Done()
+		drain, release := context.WithTimeout(context.WithoutCancel(running), timeout)
+		defer release()
 		if srv.Shutdown(drain) != nil {
 			_ = srv.Close()
 		}
 	}()
-	if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
-		panic("serve")
-	}
+	err := srv.Serve(l)
+	cancel()
 	<-done
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
 }

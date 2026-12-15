@@ -2,8 +2,10 @@ from pathlib import Path
 import hashlib
 import tempfile
 import unittest
+from unittest.mock import patch
+import stat
 
-from build import schema_status
+from build import schema_status, publish_generated
 
 
 class SchemaStatusTests(unittest.TestCase):
@@ -31,3 +33,33 @@ class SchemaStatusTests(unittest.TestCase):
             manifest.write_text(entry(first)+entry(second))
             self.assertIn('history differs',schema_status(root,manifest,applied))
             self.assertEqual(len(applied.read_text().splitlines()),1)
+
+class GeneratedSourceTests(unittest.TestCase):
+    def test_changed_source_is_private_and_unchanged_source_is_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, dst = root / "staged.go", root / "generated.go"
+            src.write_bytes(b"generated source")
+            publish_generated(src, dst)
+            self.assertEqual(dst.read_bytes(), src.read_bytes())
+            self.assertEqual(stat.S_IMODE(dst.stat().st_mode), 0o600)
+            inode = dst.stat().st_ino
+            publish_generated(src, dst)
+            self.assertEqual(dst.stat().st_ino, inode)
+            src.write_bytes(b"updated source")
+            publish_generated(src, dst)
+            self.assertEqual(dst.read_bytes(), src.read_bytes())
+            self.assertEqual(stat.S_IMODE(dst.stat().st_mode), 0o600)
+            self.assertEqual(set(root.iterdir()), {src, dst})
+
+    def test_failed_replace_preserves_previous_source_and_cleans_temporary_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, dst = root / "staged.go", root / "generated.go"
+            src.write_bytes(b"new")
+            dst.write_bytes(b"original")
+            with patch("build.os.replace", side_effect=OSError("replacement failed")):
+                with self.assertRaisesRegex(OSError, "replacement failed"):
+                    publish_generated(src, dst)
+            self.assertEqual(dst.read_bytes(), b"original")
+            self.assertEqual(set(root.iterdir()), {src, dst})
