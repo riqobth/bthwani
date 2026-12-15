@@ -21,7 +21,7 @@ func decodeSharedOffer(body io.Reader) (httpapi.CreateSharedOfferInput, int64, b
 	requestID, err := uuid.Parse(key)
 	revision, okRev := fields["sourceRevision"].(string)
 	expected, revErr := strconv.ParseInt(revision, 10, 64)
-	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 1, 9007199254740991)
+	price, okPrice := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
 	currency, okCurrency := fields["currency"].(string)
 	available, okAvail := fields["available"].(bool)
 	if !okKey || err != nil || requestID == uuid.Nil || len(key) != 36 || !okRev || revErr != nil || expected < 1 || strconv.FormatInt(expected, 10) != revision || !okPrice || !okCurrency || !httpapi.ValidCurrencyCodeSyntax(currency) || !okAvail {

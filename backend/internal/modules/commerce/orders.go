@@ -50,7 +50,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			title, _ := e["title"].(string)
 			unit, _ := e["unit"].(string)
 			currency, _ := e["currency"].(string)
-			price, ok := httpapi.ParseStrictInt64(e["priceMinor"], 1, 9007199254740991)
+			price, ok := httpapi.ParseStrictInt64(e["priceMinor"], 0, 9007199254740991)
 			if !ok || !httpapi.ValidCurrencyCodeSyntax(currency) || title == "" || !httpapi.ValidTextField(title, 120) || unit == "" || !httpapi.ValidTextField(unit, 40) {
 				return out, nil, nil, false
 			}

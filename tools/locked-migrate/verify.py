@@ -303,6 +303,24 @@ try:
         after_moves=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")
         check("v33 original retry after edits creates no further stock or movement",sql("SELECT "+private_command)==private_offer and sql("SELECT catalog.owner_private_creation(lpad('8102',32,'0')::uuid,8101,'"+private_key+"')")==private_receipt and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==after_edit and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==after_moves)
         check("v33 rejects changed creation and denies foreign receipt",sql("SELECT "+private_command.replace("'Immutable fixture'","'Changed fixture'")+"=-1 AND catalog.owner_private_creation(lpad('8101',32,'0')::uuid,8101,'"+private_key+"') IS NULL AND NOT has_table_privilege('scope_runtime','catalog.private_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        # Qualify the forward-only widening without rewriting existing data.
+        before_zero={table:sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t") for table in (
+            'catalog.store_items','catalog.private_offer_intents','catalog.shared_offer_intents',
+            'commerce.orders','commerce.order_items','inventory.stock','inventory.reservations','inventory.movements')}
+        before_finance=financial_state()
+        total_constraint="SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='commerce.orders'::regclass AND conname='orders_total_minor_check'"
+        before_total=sql(total_constraint)
+        result=finish(start(migrations,34))
+        if result[0]:print("Zero price migration diagnostic",result[2][-2000:],flush=True)
+        check("v34 preserves existing offer receipts orders stock and finance",result[0]==0 and version()=="34" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_zero.items()))
+        check("v34 retains shared command privileges and positive order totals",bool(before_total) and sql(total_constraint)==before_total and sql("SELECT has_function_privilege('scope_runtime','catalog.create_shared_offer(uuid,bigint,bigint,uuid,bigint,bigint,text,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','catalog.shared_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        zero_command="catalog.create_item(lpad('8102',32,'0')::uuid,8101,'b3400000-0000-4000-8000-000000000111','Explicit zero','piece',0,'USD',5,true)"
+        zero_offer=sql("SELECT "+zero_command)
+        check("v34 zero private price is durable and replayable",int(zero_offer)>0 and sql("SELECT "+zero_command)==zero_offer and sql("SELECT catalog.owner_private_creation(lpad('8102',32,'0')::uuid,8101,'b3400000-0000-4000-8000-000000000111')->>'priceMinor'")=="0")
+        zero_shared="catalog.create_shared_offer(lpad('8102',32,'0')::uuid,8101,"+zero_offer+",'b3400000-0000-4000-8000-000000000112',1,0,'USD',false)"
+        zero_alias=sql("SELECT "+zero_shared)
+        check("v34 zero shared price preserves one stock and original intent",int(zero_alias)>0 and sql("SELECT "+zero_shared)==zero_alias and sql("SELECT price_minor FROM catalog.shared_offer_intents WHERE offer_id="+zero_alias)=="0" and sql("SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ("+zero_offer+","+zero_alias+")")=="1")
+        check("v34 shared command still rejects missing and negative price",sql("SELECT "+zero_shared.replace(",1,0,'USD'",",1,NULL,'USD'")+"=-1 AND "+zero_shared.replace(",1,0,'USD'",",1,-1,'USD'")+"=-1")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

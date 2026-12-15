@@ -94,8 +94,8 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
      <H4 text="right">سلة المتجر</H4>
      {selected.map(i=><Paragraph key={i.id} text="right">{i.title} × {cart[i.id]} {i.unit}</Paragraph>)}
      <Paragraph text="right">{Number.isSafeInteger(total)?'الإجمالي '+total+' '+currency:'خفّض الكمية لتقليل الإجمالي'}</Paragraph>
-     <Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>
-     {scope?<Button disabled={busy||!Number.isSafeInteger(total)} bg={colors.actionPrimary} color={colors.textOnAction}
+     {total===0?<Paragraph text="right">الطلبات المجانية بالكامل غير متاحة حاليًا. أضف منتجًا مدفوعًا لإتمام الطلب.</Paragraph>:<Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>}
+     {scope?<Button disabled={busy||!Number.isSafeInteger(total)||total===0} bg={colors.actionPrimary} color={colors.textOnAction}
       onPress={()=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:selected.map(({id,title,unit,priceMinor,currency})=>({
        itemId:id,quantity:cart[id]!,expected:{title,unit,priceMinor,currency}
       }))})}>تأكيد الطلب</Button>:<Paragraph text="right">سجّل الدخول لإتمام الطلب.</Paragraph>}

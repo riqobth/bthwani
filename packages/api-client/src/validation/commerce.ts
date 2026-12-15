@@ -1,11 +1,11 @@
 import { ServiceError } from '../service-error';
 import type { Order,OrderLineItem } from '../contracts';
-import { record,storeId,trimmedText } from './primitives';
+import { record,storeId,nonnegativeMinor,trimmedText } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 function parseOrderLineItem(value:unknown):OrderLineItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
-  !storeId(value.itemId)||!storeId(value.unitPriceMinor)||!storeId(value.lineTotalMinor)||
+  !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
  return {
   itemId:value.itemId,

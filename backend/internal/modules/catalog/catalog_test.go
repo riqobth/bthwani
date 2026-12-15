@@ -19,7 +19,9 @@ func TestDecodeCreateCatalogItem(t *testing.T) {
 		strings.Replace(valid, `"title":"خبز بر"`, `"title":"خبز بر","title":"مكرر"`, 1),
 		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":250.5`, 1),
 		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":250.0`, 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":0`, 1),
+		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":-1`, 1),
+		strings.Replace(valid, `"priceMinor":250,`, "", 1),
+		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":null`, 1),
 		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":9007199254740992`, 1),
 		strings.Replace(valid, `"stockQty":15`, `"stockQty":-1`, 1),
 		strings.Replace(valid, `"stockQty":15`, `"stockQty":1.5`, 1),
@@ -52,11 +54,31 @@ func TestDecodeUpdateCatalogItem(t *testing.T) {
 		strings.Replace(valid, `"revision":"2"`, `"revision":"02"`, 1),
 		strings.Replace(valid, `"revision":"2"`, `"revision":"0"`, 1),
 		strings.Replace(valid, `"revision":"2"`, `"revision":2`, 1),
-		strings.Replace(valid, `"priceMinor":500`, `"priceMinor":0`, 1),
+		strings.Replace(valid, `"priceMinor":500`, `"priceMinor":-1`, 1),
 		strings.Replace(valid, `"stockQty":0`, `"stockQty":-1`, 1),
 	} {
 		if _, _, ok := decodeUpdateCatalogItem(strings.NewReader(raw)); ok {
 			t.Errorf("invalid update catalog item accepted: %s", raw)
+		}
+	}
+}
+
+func TestExplicitZeroOfferPrice(t *testing.T) {
+	create := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","title":"Free","unit":"piece","priceMinor":0,"currency":"YER","stockQty":1,"available":true}`
+	if got, ok := decodeCreateCatalogItem(strings.NewReader(create)); !ok || got.PriceMinor != 0 {
+		t.Fatal("explicit zero create rejected")
+	}
+	update := `{"title":"Free","unit":"piece","priceMinor":0,"currency":"YER","stockQty":1,"available":true,"revision":"1"}`
+	if got, _, ok := decodeUpdateCatalogItem(strings.NewReader(update)); !ok || got.PriceMinor != 0 {
+		t.Fatal("explicit zero update rejected")
+	}
+	shared := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","sourceRevision":"1","priceMinor":0,"currency":"YER","available":true}`
+	if got, _, ok := decodeSharedOffer(strings.NewReader(shared)); !ok || got.PriceMinor != 0 {
+		t.Fatal("explicit zero shared offer rejected")
+	}
+	for _, raw := range []string{strings.Replace(shared, `"priceMinor":0,`, "", 1), strings.Replace(shared, `"priceMinor":0`, `"priceMinor":null`, 1), strings.Replace(shared, `"priceMinor":0`, `"priceMinor":-1`, 1)} {
+		if _, _, ok := decodeSharedOffer(strings.NewReader(raw)); ok {
+			t.Fatal("missing or invalid shared price accepted")
 		}
 	}
 }

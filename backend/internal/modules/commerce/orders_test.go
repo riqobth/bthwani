@@ -76,3 +76,16 @@ func TestDeliveryAndStoreActionsRemainDistinct(t *testing.T) {
 		}
 	}
 }
+
+func TestReviewedZeroOfferPrice(t *testing.T) {
+	raw := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":1,"items":[{"itemId":1,"quantity":2,"expected":{"title":"Free","unit":"piece","currency":"YER","priceMinor":0}},{"itemId":2,"quantity":1,"expected":{"title":"Paid","unit":"piece","currency":"YER","priceMinor":100}}]}`
+	got, _, _, ok := decodeCreateOrder(strings.NewReader(raw))
+	if !ok || got.Items[0].Expected.PriceMinor != 0 || got.Items[1].Expected.PriceMinor != 100 {
+		t.Fatal("reviewed mixed order rejected")
+	}
+	for _, invalid := range []string{strings.Replace(raw, `"priceMinor":0`, `"priceMinor":null`, 1), strings.Replace(raw, `"priceMinor":0`, `"priceMinor":-1`, 1), strings.Replace(raw, `,"priceMinor":0`, "", 1)} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(invalid)); ok {
+			t.Fatal("missing or invalid quote price accepted")
+		}
+	}
+}

@@ -23,7 +23,10 @@ async function verify(){
   stage='private input';
   await page.getByLabel('اسم المنتج',{exact:true}).fill(title);
   await page.getByLabel('الوحدة',{exact:true}).fill('piece');
-  await page.getByLabel('السعر بالوحدة الصغرى').fill('123');
+  await page.getByLabel('السعر بالوحدة الصغرى').fill('');
+  await page.getByLabel('الكمية المتوفرة').fill('٠');
+  assert.ok(await page.getByRole('button',{name:'إضافة منتج',exact:true}).isDisabled());
+  await page.getByLabel('السعر بالوحدة الصغرى').fill('٠');
   await page.getByLabel('الكمية المتوفرة').fill('');
   assert.ok(await page.getByRole('button',{name:'إضافة منتج',exact:true}).isDisabled());
   await page.getByLabel('الكمية المتوفرة').fill('٠');
@@ -42,7 +45,7 @@ async function verify(){
     return route.fulfill({response:result});
    }
    original=body;committed=saved;
-   assert.equal(body.stockQty,0);
+   assert.equal(body.stockQty,0);assert.equal(body.priceMinor,0);assert.equal(saved.priceMinor,0);
    await route.abort();
   });
   stage='private lost reply';
@@ -59,6 +62,7 @@ async function verify(){
   await resumeStore();
   assert.equal(await page.getByLabel('اسم المنتج',{exact:true}).inputValue(),title);
   assert.equal(await page.getByLabel('الكمية المتوفرة').inputValue(),'0');
+  assert.equal(await page.getByLabel('السعر بالوحدة الصغرى').inputValue(),'0');
   stage='private replay';
   const createdRow=page.getByTestId('catalog-offer-'+committed.id);
   await createdRow.first().waitFor();
@@ -95,17 +99,20 @@ async function verify(){
     return route.fulfill({response});
    }
    sharedBody=body;sharedReceipt=receipt;
+   assert.equal(body.priceMinor,0);assert.equal(receipt.priceMinor,0);
    await route.abort();
   });
   stage='shared input';
   await createdRow.getByRole('button',{name:'إنشاء عرض مشترك — '+title,exact:true}).click();
-  await page.getByLabel('سعر العرض المشترك').fill('345');
+  await page.getByLabel('سعر العرض المشترك').fill('');
+  assert.ok(await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).isDisabled());
+  await page.getByLabel('سعر العرض المشترك').fill('٠');
   stage='shared lost reply';
   await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).click();
   await page.getByRole('button',{name:'إعادة تأكيد العرض نفسه',exact:true}).waitFor();
   stage='shared remount';
   await resumeStore();
-  assert.equal(await page.getByLabel('سعر العرض المشترك').inputValue(),'345');
+  assert.equal(await page.getByLabel('سعر العرض المشترك').inputValue(),'0');
   stage='shared replay';
   await page.getByRole('button',{name:'إعادة تأكيد العرض نفسه',exact:true}).click();
   await page.getByText('تم إنشاء العرض المشترك دون إضافة مخزون.',{exact:true}).waitFor();

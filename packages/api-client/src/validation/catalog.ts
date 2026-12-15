@@ -1,17 +1,17 @@
 import { ServiceError } from '../service-error';
 import type { CatalogItem,CreateCatalogItemInput,UpdateCatalogItemInput,Offer } from '../contracts';
-import { record,storeId,trimmedText } from './primitives';
+import { record,storeId,nonnegativeMinor,trimmedText } from './primitives';
 
 export function parseOffer(value:unknown):Offer{
  if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
-  !storeId(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !nonnegativeMinor(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   !storeId(value.stockQty)||value.stockQty>2147483647)throw new ServiceError(503);
  return {id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,stockQty:value.stockQty};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
-  !storeId(value.id)||!storeId(value.storeId)||!storeId(value.priceMinor)||
+  !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.priceMinor)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   typeof value.stockQty!=='number'||!Number.isInteger(value.stockQty)||value.stockQty<0||value.stockQty>2147483647||
   typeof value.available!=='boolean'||
@@ -37,7 +37,7 @@ export function parseCatalogItems(value:unknown):CatalogItem[]{
 export function validateCatalogInput(body:CreateCatalogItemInput|UpdateCatalogItemInput){
  trimmedText(body.title,120,400);
  trimmedText(body.unit,40,400);
- if(!/^[A-Z]{3}$/.test(body.currency)||!storeId(body.priceMinor)||
+ if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||
   !Number.isInteger(body.stockQty)||body.stockQty<0||body.stockQty>2147483647||
   typeof body.available!=='boolean')throw new ServiceError(400);
 }

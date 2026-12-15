@@ -726,7 +726,7 @@ try:
    return sql("SELECT concat_ws(':',(SELECT count(*) FROM catalog.products),(SELECT count(*) FROM catalog.variants),(SELECT count(*) FROM catalog.store_skus),(SELECT count(*) FROM inventory.stock),(SELECT count(*) FROM inventory.movements),(SELECT count(*) FROM inventory.reservations))")
   before_share=stock_effects()
   check('shared offer rejects unauthorized actors and unknown source',share(a[1])[0]==404 and share(c[1])[0]==403 and share(op[1])[0]==404 and call(url,share_path,'POST',share_input)[0]==401 and share(d[1],path=f'/stores/{created["id"]}/items/{first}/shared-offers')[0]==404)
-  check('shared offer rejects invalid and stale command without stock effects',share(d[1],{**share_input,'stockQty':5})[0]==400 and share(d[1],{**share_input,'priceMinor':0})[0]==400 and share(d[1],{**share_input,'sourceRevision':'2'})[0]==409 and stock_effects()==before_share)
+  check('shared offer rejects invalid and stale command without stock effects',share(d[1],{**share_input,'stockQty':5})[0]==400 and share(d[1],{**share_input,'priceMinor':-1})[0]==400 and share(d[1],{**share_input,'sourceRevision':'2'})[0]==409 and stock_effects()==before_share)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    creations=list(pool.map(lambda _:share(d[1]),range(2)))
   st,receipt=creations[0]
@@ -884,6 +884,42 @@ try:
    check('Postman replay retains exactly one committed settlement',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='1')
    covered=set().union(*(r['coveredOperations'] for r in postman_reports))
    print(f'Postman aggregate: {sum(r["requests"] for r in postman_reports)} requests, {sum(r["assertions"] for r in postman_reports)} assertions; {len(covered)}/{postman_reports[0]["operationCount"]} OpenAPI operations',flush=True)
+  stage='explicit zero offer and mixed order'
+  free_req={'requestId':'b3400000-0000-4000-8000-000000000010','title':'Zero price fixture','unit':'piece','priceMinor':0,'currency':'YER','stockQty':5,'available':True}
+  for bad_price in (None,-1,0.5,9007199254740992):
+   check('invalid price cannot create offer '+str(bad_price),create_item(d[1],{**free_req,'priceMinor':bad_price})[0]==400)
+  check('absent price is not explicit zero',create_item(d[1],{k:v for k,v in free_req.items() if k!='priceMinor'})[0]==400)
+  status,free=create_item(d[1],free_req)
+  check('zero private price creates and replays exact original intent',status==200 and free['priceMinor']==0 and create_item(d[1],free_req)==(200,free) and get(f"/stores/{pub_id}/item-creations/{free_req['requestId']}",d[1])[1]['priceMinor']==0)
+  free_url=f"/stores/{pub_id}/items/{free['id']}"
+  free_update={k:free_req[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}
+  status,paid=call(url,free_url,'PUT',{**free_update,'priceMinor':150,'revision':free['revision']},token(d[1]))
+  check('repricing does not rewrite zero creation receipt',status==200 and paid['priceMinor']==150 and get(f"/stores/{pub_id}/item-creations/{free_req['requestId']}",d[1])[1]['priceMinor']==0)
+  alias_body={'requestId':'b3400000-0000-4000-8000-000000000011','sourceRevision':paid['revision'],'priceMinor':0,'currency':'YER','available':True}
+  status,alias=call(url,free_url+'/shared-offers','POST',alias_body,token(d[1]))
+  check('explicit free shared offer on paid stock',status==200 and alias['priceMinor']==0 and call(url,free_url+'/shared-offers','POST',alias_body,token(d[1]))==(200,alias))
+  paid_id,free_id=paid['id'],alias['itemId']
+  public={item['id']:item for item in get(f'/public/stores/{pub_id}/items')[1]}
+  check('public paid and free offers share exact available quantity',public[paid_id]['priceMinor']==150 and public[free_id]['priceMinor']==0 and public[paid_id]['stockQty']==public[free_id]['stockQty']==5)
+  def zero_order(suffix,lines):
+   return {'requestId':f'b3400000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':item,'quantity':qty,'expected':{k:public[item][k] for k in ('title','unit','priceMinor','currency')}} for item,qty in lines]}
+  def zero_state():
+   return (get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1],get('/wallet',a[1])[1],sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM finance.journal_entries"))
+  before_zero=zero_state()
+  check('all-free checkout remains blocked without reservation or financial effects',call(url,'/orders','POST',zero_order(12,[(free_id,1)]),token(a[1]))[0]==409 and zero_state()==before_zero)
+  check('mixed shared demand still cannot oversell',call(url,'/orders','POST',zero_order(13,[(free_id,3),(paid_id,3)]),token(a[1]))[0]==409 and zero_state()==before_zero)
+  mixed_req=zero_order(14,[(paid_id,1),(free_id,2)])
+  status,mixed=call(url,'/orders','POST',mixed_req,token(a[1]))
+  check('mixed checkout succeeds',status==200)
+  mid=mixed['id']
+  check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
+  check('synthetic credit for exact mixed-order payment',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+  wallet_before=get('/wallet',a[1])[1]
+  status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
+  check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
+  status,cancelled=call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))
+  check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
+  check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')
   check('reservation quantities and dispositions reconcile to exact order lines and effects',sql("WITH demand AS (SELECT oi.order_id,oi.stock_id,sum(oi.quantity)::integer AS quantity,CASE WHEN o.status IN ('pending','accepted','ready') THEN 'held' WHEN o.status IN ('cancelled','rejected') THEN 'released' ELSE 'consumed' END AS state FROM commerce.order_items oi JOIN commerce.orders o ON o.id=oi.order_id GROUP BY oi.order_id,oi.stock_id,o.status) SELECT NOT EXISTS(SELECT FROM demand d FULL JOIN inventory.reservations r USING(order_id,stock_id) WHERE d.quantity IS DISTINCT FROM r.quantity OR d.state IS DISTINCT FROM r.state) AND NOT EXISTS(SELECT FROM inventory.reservations r WHERE (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind='reserve')<>1 OR (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind IN ('release','consume'))<>CASE WHEN r.state='held' THEN 0 ELSE 1 END)")=='t')
