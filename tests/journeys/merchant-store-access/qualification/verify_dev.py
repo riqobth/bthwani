@@ -395,6 +395,12 @@ try:
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
+  if sys.argv[1:]==['--catalogue-browser-only']:
+   stage='focused catalogue creation remount journey'
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   check('focused catalogue creation remount journey',True)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.reserve(bigint,uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.finish_reservation(bigint,uuid,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.recount_available(uuid,text,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.reservations','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.movements','INSERT,UPDATE,DELETE')")=='t')
   private_identity_sql="SELECT concat_ws(':',i.sku_id,k.variant_id,v.product_id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id WHERE i.id="+str(item1['id'])
   private_identity=sql(private_identity_sql)
@@ -840,6 +846,8 @@ try:
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   check('actual Merchant private and shared creation replay after lost reply and remount',True)
    sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)
    check('actual Merchant inventory detail panel reads and closes scoped evidence',True)

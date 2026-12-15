@@ -5,6 +5,7 @@ import { productClient as merchantClient,ServiceError,type CatalogItem,type Stoc
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
+import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
 import { StoreList } from '../stores/StoreList';
@@ -25,6 +26,8 @@ type ScreenProps={
  remember:(session:Session|null)=>void;
  unresolved:Intent|null;
  retain:(intent:Intent|null)=>void;
+ catalogueAttempt:CatalogAttempt|null;
+ retainCatalogueAttempt:(attempt:CatalogAttempt|null)=>void;
  retryLogout:boolean;
  markLogout:(pending:boolean)=>void;
 };
@@ -41,6 +44,7 @@ export default function Merchant(){
  const generation=useRef(0);
  const [edit,setEdit]=useState<Edit|null>(null);
  const [intent,setIntent]=useState<Intent|null>(null);
+ const [catalogueAttempt,setCatalogueAttempt]=useState<CatalogAttempt|null>(null);
  const [retryLogout,setRetryLogout]=useState(false);
  const [nativeSession,setNativeSession]=useState<Session|null>(null);
  useEffect(()=>{
@@ -65,10 +69,10 @@ export default function Merchant(){
  return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
   setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
   remember={current<Session|null>(setNativeSession)} unresolved={intent}
-  retain={current<Intent|null>(setIntent)} retryLogout={retryLogout}
+  retain={current<Intent|null>(setIntent)} catalogueAttempt={catalogueAttempt} retainCatalogueAttempt={current<CatalogAttempt|null>(setCatalogueAttempt)} retryLogout={retryLogout}
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
-function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,retryLogout,markLogout}:ScreenProps){
+function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
  const wide=useWindowDimensions().width>=840;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
@@ -91,6 +95,20 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
  const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
+ const catalogueRef=useRef<CatalogAttempt|null>(catalogueAttempt);
+ function rememberCatalogue(attempt:CatalogAttempt|null){
+  catalogueRef.current=attempt;
+  retainCatalogueAttempt(attempt);
+ }
+ function beginCatalogue(attempt:CatalogAttempt):boolean{
+  if(catalogueRef.current&&!sameCatalogAttempt(catalogueRef.current,attempt)){
+   setError('توجد محاولة إنشاء غير مؤكدة. أعد تأكيدها قبل طلب آخر.');
+   return false;
+  }
+  rememberCatalogue(attempt);
+  return true;
+ }
+
  const [pending,setLocalPending]=useState<StoreDraft|null>(null);
  function setPending(draft:StoreDraft|null){
   const scope=session&&client?.context(session);
@@ -99,6 +117,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function restoreWork(s:Session,rows:Store[]){
   const scope=client?.context(s);
+  if(catalogueRef.current&&!canRestoreCatalogAttempt(catalogueRef.current,scope,rows))rememberCatalogue(null);
   if(edit&&client){
    const store=rows.find(row=>row.id===edit.id);
    if(edit.scope!==scope||!store)rememberEdit(null);
@@ -155,7 +174,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }
     }catch(e){if(active){setAccount(undefined);setError(explain(e))}}
    }
-   if(result.state==='signed-out'){retain(null);rememberEdit(null)}
+   if(result.state==='signed-out'){retain(null);rememberEdit(null);rememberCatalogue(null)}
    setRestoreState(result.state==='unavailable'?'unavailable':'done');
    setBusy(false);
   });
@@ -163,11 +182,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[client,isWeb,restoreAttempt]);
  function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if(e.status===403){clearData();setWallets([]);setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===403){rememberCatalogue(null);clearData();setWallets([]);setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
    if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
@@ -287,14 +306,18 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
   if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  const scope=client.context(session);
+  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
+  if(!beginCatalogue({kind:'private',scope,storeId:selected.id,input}))return 'unknown';
   setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
    const created=await client.createItem(session,selected.id,input);
-   setItems(rows=>rows?[...rows.filter(r=>r.id!==created.id),created]:[created]);
+   rememberCatalogue(null);
+   setItems(rows=>reconcileCreatedItem(rows,created));
    setNotice('تمت إضافة المنتج.');
    return 'confirmed';
   }catch(e){
-   if(e instanceof ServiceError&&e.status===400){setError('تحقق من بيانات المنتج.');return 'rejected'}
+   if(e instanceof ServiceError&&e.status===400){rememberCatalogue(null);setError('تحقق من بيانات المنتج.');return 'rejected'}
    if(e instanceof ServiceError&&e.status===409){
     setError('تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.');
     try{setItems(await client.items(session,selected.id))}catch{}
@@ -305,20 +328,30 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function createSharedOffer(itemId:number,input:CreateSharedOfferInput):Promise<'confirmed'|'rejected'|'unknown'>{
   if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  const scope=client.context(session);
+  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
+  if(!beginCatalogue({kind:'shared',scope,storeId:selected.id,sourceItemId:itemId,input}))return 'unknown';
   setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
    await client.createSharedOffer(session,selected.id,itemId,input);
-   setItems(await client.items(session,selected.id));
+   // The immutable receipt confirms the command even if list refresh fails.
+   rememberCatalogue(null);
    setNotice('تم إنشاء العرض المشترك دون إضافة مخزون.');
+   try{setItems(await client.items(session,selected.id))}
+   catch(e){
+    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+    else setError('تم إنشاء العرض، لكن تعذر تحديث الكتالوج. حدّث المتجر.');
+   }
    return 'confirmed';
   }catch(e){
    if(e instanceof ServiceError&&[400,409].includes(e.status)){
+    rememberCatalogue(null);
     setError(e.status===409?'تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد.':'تحقق من سعر العرض.');
-    if(e.status===409)try{setItems(await client.items(session,selected.id))}catch{setItems(null)}
+    if(e.status===409)try{setItems(await client.items(session,selected.id))}catch{}
     return 'rejected';
    }
    if(e instanceof ServiceError&&[401,403,404].includes(e.status)){setError(explain(e));return 'unknown'}
-   setError('تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه، أو حدّث قائمة المتجر للتحقق قبل إنشاء عرض آخر.');
+   setError('تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه.');
    return 'unknown';
   }finally{setBusy(false)}
  }
@@ -376,7 +409,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);setAccount(undefined);setWallets([]);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
@@ -416,7 +449,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
-     {items?<CatalogPanel key={selected.id} items={items} busy={busy} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel key={selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
