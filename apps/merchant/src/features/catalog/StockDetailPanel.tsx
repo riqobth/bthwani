@@ -15,7 +15,7 @@ export function StockDetailPanel({detail,busy,onReload,onClose}:{detail:StockDet
   {detail.moreReservations?<Paragraph text="right">نعرض أحدث 20 حجزًا فقط.</Paragraph>:null}
   <Paragraph text="right">أحدث حركات المخزون</Paragraph>
   {detail.recentMovements.map(m=><Paragraph key={m.id} text="right">
-   {kinds[m.kind]} · {m.availableBefore===null?'':m.availableBefore+' ← '}{m.availableAfter} {m.unit}{m.orderId===null?'':' · طلب '+m.orderId}{m.origin==='legacy_baseline'?' · رصيد عند الترحيل':''}
+   {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}{m.origin==='legacy_baseline'?' · رصيد عند الترحيل':''}
   </Paragraph>)}
   {detail.moreMovements?<Paragraph text="right">نعرض أحدث 20 حركة فقط.</Paragraph>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>

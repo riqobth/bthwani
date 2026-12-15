@@ -638,6 +638,32 @@ test('scoped inventory readback validates association, bounded evidence and deni
  }finally{global.fetch=originalFetch}
 });
 
+test('inventory movements retain exact previous and current unit and balance effects',async()=>{
+ const initial={id:'1',orderId:null,kind:'opening',origin:'native',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:7,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
+ const recount={...initial,id:'2',kind:'recount',previousUnit:'piece',availableBefore:7,availableAfter:6};
+ const changed={...recount,id:'3',kind:'unit_recount',unit:'box',availableBefore:6,availableAfter:2};
+ const reserve={...changed,id:'4',kind:'reserve',previousUnit:'box',orderId:9,availableBefore:2,availableAfter:1,quantity:1};
+ const release={...reserve,id:'5',kind:'release',availableBefore:1,availableAfter:2};
+ const consume={...reserve,id:'6',orderId:10,kind:'consume',availableBefore:1,availableAfter:1};
+ const detail={storeId:7,itemId:8,stockId:'b2900000-0000-4000-8000-000000000001',skuId:'b2900000-0000-4000-8000-000000000002',unit:'box',availableQty:1,heldQty:'0',recentReservations:[],moreReservations:false,recentMovements:[],moreMovements:false};
+ try{
+  for(const movement of [initial,recount,changed,reserve,release,consume]){
+   const snapshot={...detail,recentMovements:[movement]};
+   fixture(snapshot);
+   assert.deepEqual(await client('native').stockDetail(native,7,8),snapshot);
+  }
+  for(const movement of [
+   {...changed,previousUnit:'box'},{...changed,previousUnit:null},{...recount,unit:'box'},
+   {...reserve,availableAfter:2},{...reserve,quantity:2},{...reserve,previousUnit:'piece'},
+   {...release,availableBefore:2},{...release,quantity:2},{...consume,availableAfter:0},
+   {...consume,availableAfter:2},{...reserve,quantity:null},{...changed,availableBefore:null}
+  ]){
+   fixture({...detail,recentMovements:[movement]});
+   await assert.rejects(client('native').stockDetail(native,7,8),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('shared offer contract accepts only exact scoped immutable receipt',async()=>{
  const body={requestId:'b3200000-0000-4000-8000-000000000001',sourceRevision:'1',priceMinor:200,currency:'YER',available:false};
  const receipt={storeId:7,sourceItemId:8,itemId:9,...body};
