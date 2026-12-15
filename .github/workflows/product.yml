@@ -1,5 +1,6 @@
 name: Product
 on:
+  workflow_dispatch:
   pull_request:
     paths: &inputs
       - 'backend/**'
@@ -15,6 +16,10 @@ on:
   push:
     branches: [main]
     paths: *inputs
+# Superseded PR revisions no longer provide current acceptance evidence.
+concurrency:
+  group: product-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
