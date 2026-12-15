@@ -90,31 +90,50 @@ async function verify() {
   await buyer.waitForURL(/shop=[0-9]+/);
   await buyer.reload();
   await buyer.getByLabel('إضافة خبز بر محسن').click();
-  // Drop the first committed response. Recovery must read its owner receipt,
-  // not issue a second write when the result already exists.
+  // First lose the command before commit, then lose its committed response.
+  // Both failures must retain one exact intent; the third action only reads.
   let intent,committed,submissions=0;
   await buyer.route(url+'/orders',async route=>{
    if(route.request().method()!=='POST')return route.continue();
    submissions++;
-   assert.equal(submissions,1,'committed checkout must not be written again');
-   intent=route.request().postDataJSON();
+   const body=route.request().postDataJSON();
+   if(submissions===1){
+    intent=body;
+    return route.abort();
+   }
+   assert.equal(submissions,2,'a committed checkout must not be written again');
+   assert.deepEqual(body,intent);
    const response=await route.fetch();
    assert.equal(response.status(),200);
    committed=await response.json();
    await route.abort();
   });
+  const lostReply=()=>buyer.waitForEvent('requestfailed',{predicate:r=>r.url()===url+'/orders'&&r.method()==='POST'});
+  const firstFailure=lostReply();
   await click('تأكيد الطلب');
+  await firstFailure;
+  assert.ok(intent);
+  assert.equal(submissions,1);
+  assert.equal(committed,undefined);
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
-  assert.ok(intent&&committed);
-  const receiptResponse=buyer.waitForResponse(r=>r.url()===url+'/orders/requests/'+intent.requestId&&r.request().method()==='GET');
+  const receiptPath=url+'/orders/requests/'+intent.requestId;
+  const observeReceipt=()=>buyer.waitForResponse(r=>r.url()===receiptPath&&r.request().method()==='GET');
+  const absent=observeReceipt();
+  const secondFailure=lostReply();
+  await click('متابعة الحجز السابق');
+  assert.equal((await absent).status(),404);
+  await secondFailure;
+  assert.ok(committed,'the second exact command must have committed before its reply was lost');
+  assert.equal(submissions,2);
+  const receiptResponse=observeReceipt();
   await click('متابعة الحجز السابق');
   const receipt=await receiptResponse;
   assert.equal(receipt.status(),200);
   assert.deepEqual(await receipt.json(),{requestId:intent.requestId,order:committed});
   const recoveredOrder=buyer.getByText('طلب رقم '+committed.id,{exact:true}).locator('..');
   await recoveredOrder.getByText('غير مدفوع',{exact:true}).waitFor();
-  assert.equal(submissions,1);
-  console.log('PASS Customer reconciles a committed lost reply through owner readback without replaying the write');
+  assert.equal(submissions,2);
+  console.log('PASS Customer reconciles absent and committed lost replies using one exact intent and no extra write');
   await recoveredOrder.getByText('الدفع بالمحفظة',{exact:true}).click();
   await click('تأكيد حجز 450 YER');
   await buyer.getByText('الرصيد المتاح 0 YER',{exact:true}).waitFor();
