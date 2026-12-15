@@ -218,6 +218,20 @@ try:
         check("pre-upgrade pending order releases authoritative stock once on retry",sql("SELECT status FROM commerce.orders WHERE id="+pending_upgrade)=="cancelled" and int(sql("SELECT available_qty FROM inventory.stock WHERE offer_id=8101"))==quantity_before+1 and int(sql("SELECT revision FROM catalog.store_items WHERE id=8101"))==revision_before+1 and financial_state()==old_finance)
         repeat=finish(start(migrations,27))
         check("v27 repeated migration is a no-op",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1])
+        # Preserve the exact v27 offer title, fields, stock and order history.
+        old_offer_data=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
+        old_stock=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY offer_id) FROM inventory.stock x")
+        old_order_data=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")
+        old_line_data=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")
+        result=finish(start(migrations,28))
+        if result[0]: print("Private product migration diagnostic",result[2][-2000:],flush=True)
+        check("v28 preserves all offer fields through canonical private product title",result[0]==0 and version()=="28" and sql("SELECT jsonb_agg((to_jsonb(i)-'sku_id')||jsonb_build_object('title',p.title) ORDER BY i.id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id")==old_offer_data)
+        check("v28 preserves stock, order snapshots, terms and financial effects",sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY offer_id) FROM inventory.stock x")==old_stock and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==old_order_data and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")==old_line_data and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==old_terms and financial_state()==old_finance)
+        check("v28 creates one private identity chain per offer without duplicate title",sql("SELECT (SELECT count(*) FROM catalog.products)=(SELECT count(*) FROM catalog.store_items) AND (SELECT count(*) FROM catalog.variants)=(SELECT count(*) FROM catalog.store_items) AND (SELECT count(*) FROM catalog.store_skus)=(SELECT count(*) FROM catalog.store_items) AND NOT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='catalog' AND table_name='store_items' AND column_name='title')")=="t")
+        check("v28 private identity writes are not directly available to runtime",sql("SELECT NOT has_table_privilege('scope_runtime','catalog.products','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.variants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.store_skus','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','catalog.initialize_private_sku(bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','catalog.rename_private_product(uuid,bigint,text)','EXECUTE')")=="t")
+        identities=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
+        repeat=finish(start(migrations,28))
+        check("v28 repeat preserves all allocated identities",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")==identities)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

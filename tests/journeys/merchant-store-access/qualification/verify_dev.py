@@ -396,6 +396,10 @@ try:
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
   check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(bigint,integer)','EXECUTE')")=='t')
+  private_identity_sql="SELECT concat_ws(':',i.sku_id,k.variant_id,v.product_id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id WHERE i.id="+str(item1['id'])
+  private_identity=sql(private_identity_sql)
+  check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
+  check('runtime cannot mutate private identity or call internal creation',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.products','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.variants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.store_skus','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','catalog.initialize_private_sku(bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','catalog.rename_private_product(uuid,bigint,text)','EXECUTE')")=='t')
   check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
   check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
   hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
@@ -417,6 +421,7 @@ try:
   restored_item={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
   st,item1_final=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',restored_item,token(d[1]))
   check('merchant restores item stock for public catalog',st==200 and item1_final['revision']=='3' and item1_final['stockQty']==5)
+  check('legacy item rename preserves product variant and SKU identity',sql(private_identity_sql)==private_identity and sql("SELECT p.title FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id WHERE i.id="+str(item1['id']))==restored_item['title'])
   expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
   check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
@@ -710,7 +715,7 @@ try:
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
   check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
-  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency) VALUES (8101,{pub_id},gen_random_uuid(),'Synthetic legacy fixture','piece',100,'YER'); INSERT INTO inventory.stock VALUES (8101,2)")
+  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,unit,price_minor,currency) VALUES (8101,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture'),'piece',100,'YER'); INSERT INTO inventory.stock VALUES (8101,2)")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
@@ -739,9 +744,9 @@ try:
   check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   stage='versioned synthetic agreement order consumer'
   # Owner-only fixture in the disposable database; no runtime approval endpoint.
-  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency)
-       VALUES (8201,{pub_id},gen_random_uuid(),'Synthetic agreement item','piece',100,'YER'),
-              (8202,{pub_id},gen_random_uuid(),'Synthetic expired agreement item','piece',100,'USD');
+  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,unit,price_minor,currency)
+       VALUES (8201,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic agreement item'),'piece',100,'YER'),
+              (8202,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic expired agreement item'),'piece',100,'USD');
        INSERT INTO inventory.stock VALUES (8201,1),(8202,1);
        INSERT INTO finance.store_agreement_versions
        (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
