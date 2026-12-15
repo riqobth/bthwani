@@ -287,6 +287,22 @@ try:
         shared_offer=sql("SELECT "+shared_command)
         check("v32 creates one offer on the same stock and durable intent with no balance effect",int(shared_offer)>0 and shared_offer!=stock_offer and sql("SELECT "+shared_command)==shared_offer and sql("SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ("+stock_offer+","+shared_offer+")")=="1" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==before_stock and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==before_movements)
         check("v32 intent receipt is private and cross-owner command denied",sql("SELECT NOT has_table_privilege('scope_runtime','catalog.shared_offer_intents','SELECT,INSERT,UPDATE,DELETE') AND catalog.create_shared_offer(lpad('8101',32,'0')::uuid,8101,"+stock_offer+",'"+shared_key+"',"+source_rev+",201,'USD',false)=0")=="t")
+        before_items=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
+        before_shared_intents=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY offer_id) FROM catalog.shared_offer_intents x")
+        result=finish(start(migrations,33))
+        if result[0]:print("Private creation receipt migration diagnostic",result[2][-2000:],flush=True)
+        check("v33 leaves original catalogue stock obligations movements and finance unchanged",result[0]==0 and version()=="33" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")==before_items and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY offer_id) FROM catalog.shared_offer_intents x")==before_shared_intents and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==before_stock and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,stock_id) FROM inventory.reservations x")==before_reservations and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==before_movements and financial_state()==before_finance)
+        check("v33 does not fabricate legacy private receipts",sql("SELECT count(*) FROM catalog.private_offer_intents")=="0" and sql("SELECT catalog.owner_private_creation(lpad('8102',32,'0')::uuid,8101,(SELECT request_id FROM catalog.store_items WHERE id="+stock_offer+")) IS NULL")=="t")
+        private_key="b3300000-0000-4000-8000-000000000111"
+        private_command="catalog.create_item(lpad('8102',32,'0')::uuid,8101,'"+private_key+"','Immutable fixture','piece',102,'USD',7,true)"
+        private_offer=sql("SELECT "+private_command)
+        private_receipt=sql("SELECT catalog.owner_private_creation(lpad('8102',32,'0')::uuid,8101,'"+private_key+"')")
+        check("v33 records one exact private creation receipt",int(private_offer)>0 and json.loads(private_receipt)=={'storeId':8101,'itemId':int(private_offer),'requestId':private_key,'title':'Immutable fixture','unit':'piece','priceMinor':102,'currency':'USD','stockQty':7,'available':True})
+        sql("SELECT catalog.update_item(lpad('8102',32,'0')::uuid,8101,"+private_offer+",1,'Changed fixture','piece',105,'USD',3,false)")
+        after_edit=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")
+        after_moves=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")
+        check("v33 original retry after edits creates no further stock or movement",sql("SELECT "+private_command)==private_offer and sql("SELECT catalog.owner_private_creation(lpad('8102',32,'0')::uuid,8101,'"+private_key+"')")==private_receipt and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==after_edit and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==after_moves)
+        check("v33 rejects changed creation and denies foreign receipt",sql("SELECT "+private_command.replace("'Immutable fixture'","'Changed fixture'")+"=-1 AND catalog.owner_private_creation(lpad('8101',32,'0')::uuid,8101,'"+private_key+"') IS NULL AND NOT has_table_privilege('scope_runtime','catalog.private_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

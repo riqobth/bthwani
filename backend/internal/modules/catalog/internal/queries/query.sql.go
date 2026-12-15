@@ -120,6 +120,23 @@ func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (Get
 	return i, err
 }
 
+const getOwnerPrivateCreation = `-- name: GetOwnerPrivateCreation :one
+SELECT catalog.owner_private_creation($1::uuid,$2::bigint,$3::uuid)::jsonb AS receipt
+`
+
+type GetOwnerPrivateCreationParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) GetOwnerPrivateCreation(ctx context.Context, arg GetOwnerPrivateCreationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerPrivateCreation, arg.Subject, arg.TargetStore, arg.RequestKey)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const getOwnerStockDetail = `-- name: GetOwnerStockDetail :one
 SELECT inventory.owner_stock_detail($1::uuid,$2::bigint,$3::bigint)::jsonb AS detail
 `

@@ -401,6 +401,10 @@ try:
   check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
   check('runtime cannot mutate private identity or call internal creation',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.products','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.variants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.store_skus','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','catalog.initialize_private_sku(bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','catalog.rename_private_product(uuid,bigint,text)','EXECUTE')")=='t')
   check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
+  receipt_path=f"/stores/{pub_id}/item-creations/{item_req['requestId']}"
+  expected_creation_receipt={'storeId':pub_id,'itemId':item1['id'],**item_req}
+  check('private creation receipt binds exact original input and item identity',get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.private_offer_intents")=='1')
+  check('private creation receipt is scoped and private',get(receipt_path,a[1])[0]==404 and get(receipt_path,c[1])[0]==403 and call(url,receipt_path)[0]==401 and get(receipt_path.replace(f'/stores/{pub_id}/',f"/stores/{created['id']}/"),d[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.private_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
   check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
   hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
   st,item2=create_item(d[1],hidden_req)
@@ -421,6 +425,8 @@ try:
   restored_item={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
   st,item1_final=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',restored_item,token(d[1]))
   check('merchant restores item stock for public catalog',st==200 and item1_final['revision']=='3' and item1_final['stockQty']==5)
+  check('private creation retry returns same current item despite changed title price and stock',create_item(d[1])==(200,item1_final) and get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.store_items")=='2' and sql("SELECT count(*) FROM inventory.stock")=='2')
+  check('mutable current values cannot replace original creation intent',create_item(d[1],{**item_req,**{k:item1_final[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}})[0]==409)
   check('legacy item rename preserves product variant and SKU identity',sql(private_identity_sql)==private_identity and sql("SELECT p.title FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id WHERE i.id="+str(item1['id']))==restored_item['title'])
   expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
   check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
@@ -844,6 +850,7 @@ try:
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
   check('revoked Store grant immediately denies inventory detail',get(stock_path,d[1])[0]==404)
   check('revoked Store grant denies prior shared offer receipt replay',share(d[1])[0]==404)
+  check('revoked Store grant denies private creation receipt and replay',get(receipt_path,d[1])[0]==404 and create_item(d[1])[0]==404)
   check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
   check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))

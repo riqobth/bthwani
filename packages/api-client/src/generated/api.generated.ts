@@ -125,6 +125,7 @@ export interface paths {
         };
         get: operations["ListStoreItems"];
         put?: never;
+        /** @description Create a private product/SKU/offer with initial available stock, or replay the exact recorded request. Returns current item projection; original recorded input is available through the creation receipt. Historical requests without recorded input retain legacy exact-current-input matching; no historical receipt is inferred. */
         post: operations["CreateStoreItem"];
         delete?: never;
         options?: never;
@@ -713,6 +714,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/item-creations/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read immutable original inputs and created item association for a recorded private SKU creation by its request UUID. Existing offers without recorded creation input have no receipt; current fields are not reconstructed as history. Current Store access is required. */
+        get: operations["GetStoreItemCreationReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1144,6 +1162,22 @@ export interface components {
             /** Format: int64 */
             priceMinor: number;
             currency: string;
+            available: boolean;
+        };
+        CatalogItemCreationReceipt: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            requestId: string;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            priceMinor: number;
+            currency: string;
+            /** Format: int32 */
+            stockQty: number;
             available: boolean;
         };
     };
@@ -4524,6 +4558,80 @@ export interface operations {
             };
             /** @description Source revision changed or request already used for different input */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreItemCreationReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original private catalogue creation receipt */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemCreationReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Receipt absent or Store not owned */
+            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

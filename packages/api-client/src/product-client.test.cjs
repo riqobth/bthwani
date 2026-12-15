@@ -653,3 +653,24 @@ test('shared offer contract accepts only exact scoped immutable receipt',async()
   requests=fixture(receipt);await assert.rejects(client('native').createSharedOffer(native,7,8,{...body,priceMinor:0}),rejected(400));assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('private item replay after edit accepts current projection only with exact original receipt',async()=>{
+ const body={requestId:'b3300000-0000-4000-8000-000000000001',title:'original',unit:'piece',priceMinor:100,currency:'YER',stockQty:5,available:true};
+ const saved={id:9,storeId:7,title:'changed',unit:'piece',priceMinor:101,currency:'YER',stockQty:2,available:false,revision:'3'};
+ const receipt={storeId:7,itemId:9,...body};
+ try{
+  for(const [reply,expected] of [[receipt,200],[{...receipt,itemId:10},503],[{...receipt,stockQty:2},503],[{...receipt,storeId:8},503]]){
+   const requests=[];
+   global.fetch=async request=>{
+    requests.push(request);
+    return new Response(JSON.stringify(request.method==='POST'?saved:reply),{status:200,headers:{'Content-Type':'application/json'}});
+   };
+   const c=client('native');
+   if(expected===200)assert.deepEqual(await c.createItem(native,7,body),saved);
+   else await assert.rejects(c.createItem(native,7,body),rejected(503));
+   assert.equal(requests.length,2);
+   assert.equal(new URL(requests[1].url).pathname,'/stores/7/item-creations/'+body.requestId);
+  }
+  fixture(receipt);assert.deepEqual(await client('native').itemCreationReceipt(native,7,body),receipt);
+ }finally{global.fetch=originalFetch}
+});

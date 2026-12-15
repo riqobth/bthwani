@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
+import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
 import { record,storeId,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
@@ -36,6 +36,17 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   try{return await run(controller.signal)}
   catch(error){if(controller.signal.aborted)throw new ServiceError(503);throw error}
   finally{clearTimeout(timer)}
+ }
+ async function readCreationReceipt(s:Session,id:number,body:CreateCatalogItemInput,signal:AbortSignal):Promise<CatalogItemCreationReceipt>{
+  if(!storeId(id)||!isNonNilUuid(body.requestId))throw new ServiceError(400);
+  validateCatalogInput(body);
+  const r=await api.GET('/stores/{id}/item-creations/{requestId}',{signal,headers:headers(s),params:{path:{id,requestId:body.requestId}}});
+  if(!r.response.ok)throw new ServiceError(r.response.status);
+  const v:unknown=r.data;
+  if(!record(v)||Object.keys(v).length!==9||v.storeId!==id||!storeId(v.itemId)||
+   v.requestId!==body.requestId||v.title!==body.title||v.unit!==body.unit||v.priceMinor!==body.priceMinor||
+   v.currency!==body.currency||v.stockQty!==body.stockQty||v.available!==body.available)throw new ServiceError(503);
+  return v as unknown as CatalogItemCreationReceipt;
  }
  async function list(s:Session,signal:AbortSignal):Promise<Store[]>{
   const r=await api.GET('/stores',{signal,headers:headers(s)});
@@ -157,15 +168,20 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
     v.currency!==body.currency||v.available!==body.available)throw new ServiceError(503);
    return v as unknown as SharedOfferReceipt;
   }),
+  itemCreationReceipt:(s:Session,id:number,body:CreateCatalogItemInput)=>bounded(signal=>readCreationReceipt(s,id,body,signal)),
   createItem:(s:Session,id:number,body:CreateCatalogItemInput)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    validateCatalogInput(body);
    const r=await api.POST('/stores/{id}/items',{signal,headers:writeHeaders(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseCatalogItem(r.data);
-   if(saved.storeId!==id||saved.title!==body.title||saved.unit!==body.unit||
-    saved.priceMinor!==body.priceMinor||saved.currency!==body.currency||
-    saved.stockQty!==body.stockQty||saved.available!==body.available)throw new ServiceError(503);
+   if(saved.storeId!==id)throw new ServiceError(503);
+   if(saved.title!==body.title||saved.unit!==body.unit||saved.priceMinor!==body.priceMinor||
+    saved.currency!==body.currency||saved.stockQty!==body.stockQty||saved.available!==body.available){
+    // An exact original receipt, not equal mutable fields, establishes replay.
+    const receipt=await readCreationReceipt(s,id,body,signal);
+    if(receipt.itemId!==saved.id)throw new ServiceError(503);
+   }
    return saved;
   }),
   updateItem:(s:Session,id:number,itemId:number,body:UpdateCatalogItemInput)=>bounded(async signal=>{
