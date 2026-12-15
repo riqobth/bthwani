@@ -395,7 +395,7 @@ try:
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
-  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(bigint,integer)','EXECUTE')")=='t')
+  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(uuid,integer)','EXECUTE')")=='t')
   private_identity_sql="SELECT concat_ws(':',i.sku_id,k.variant_id,v.product_id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id WHERE i.id="+str(item1['id'])
   private_identity=sql(private_identity_sql)
   check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
@@ -711,11 +711,40 @@ try:
   st_acc,accs=get('/operator/ledger/accounts',op[1])
   st_ent,ents=get('/operator/ledger/entries',op[1])
   check('operator ledger accounts balance to zero and entries record topup and settlement',st_acc==200 and st_ent==200 and sum(x['balanceMinor'] for x in accs)==0 and any(e['referenceType']=='topup' for e in ents) and any(e['referenceType']=='order_settle' for e in ents))
+  stage='shared stock identity'
+  # Explicit synthetic alias: no public command to link existing stock yet.
+  # Use a separate SKU so the earlier checkout and stock assertions stay intact.
+  shared_req={'requestId':'b2900000-0000-4000-8000-000000000001','title':'Shared stock fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':5,'available':True}
+  st,shared=create_item(d[1],shared_req)
+  check('shared stock fixture created through authorized existing contract',st==200)
+  first=shared['id']; alias=8299
+  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT {alias},store_id,gen_random_uuid(),sku_id,stock_id,unit,200,currency FROM catalog.store_items WHERE id={first}")
+  shared_qty=lambda:sql(f"SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id={first}")
+  shared_revs=lambda:sql(f"SELECT string_agg(revision::text,',' ORDER BY id) FROM catalog.store_items WHERE id IN ({first},{alias})")
+  shared_body=lambda suffix,lines:{'requestId':f'b2900000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':i,'quantity':q} for i,q in lines]}
+  check('two public offers project the same authoritative five units',shared_qty()=='5' and all(x['stockQty']==5 for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  check('aggregated demand cannot oversell one stock identity',call(url,'/orders','POST',shared_body(2,[(first,3),(alias,3)]),token(a[1]))[0]==409 and shared_qty()=='5' and shared_revs()=='1,1')
+  st,both=call(url,'/orders','POST',shared_body(3,[(first,2),(alias,2)]),token(a[1]))
+  check('aggregate successful reservation decrements once and invalidates both offer revisions',st==200 and both['totalMinor']==600 and shared_qty()=='1' and shared_revs()=='2,2' and sql(f"SELECT count(DISTINCT stock_id) FROM commerce.order_items WHERE order_id={both['id']}")=='1')
+  check('stale alias editor cannot overwrite reserved quantity',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'1'},token(d[1]))[0]==409 and shared_qty()=='1')
+  cancel_shared=lambda:call(url,f"/orders/{both['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
+  check('aggregate release and retry restore stock exactly once',cancel_shared()[0]==200 and cancel_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='3,3')
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   aliases=list(pool.map(lambda p:call(url,'/orders','POST',p[1],token(p[0])),[(a[1],shared_body(4,[(first,4)])),(b[1],shared_body(5,[(alias,4)]))]))
+  check('different customers competing through different offers cannot oversell shared stock',sorted(x[0] for x in aliases)==[200,409] and shared_qty()=='1' and shared_revs()=='4,4')
+  shared_winner=next(x[1] for x in aliases if x[0]==200)
+  reject_shared=lambda:call(url,f"/stores/{pub_id}/orders/{shared_winner['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
+  check('merchant rejection restores captured shared stock once',reject_shared()[0]==200 and reject_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='5,5')
+  check('shared unit cannot be relabeled through an individual offer',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'box','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))[0]==409 and shared_qty()=='5')
+  st,renamed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
+  check('shared name edits invalidate both offer revisions',st==200 and shared_revs()=='6,6' and all(x['title']=='Shared name edited' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  # Hide fixture offers from later UI journeys without changing stock or history.
+  sql(f"UPDATE catalog.store_items SET available=false WHERE id IN ({first},{alias})")
   stage='historical order terms readback'
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
   check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
-  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,unit,price_minor,currency) VALUES (8101,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture'),'piece',100,'YER'); INSERT INTO inventory.stock VALUES (8101,2)")
+  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',2) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
@@ -744,10 +773,11 @@ try:
   check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   stage='versioned synthetic agreement order consumer'
   # Owner-only fixture in the disposable database; no runtime approval endpoint.
-  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,unit,price_minor,currency)
-       VALUES (8201,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic agreement item'),'piece',100,'YER'),
-              (8202,{pub_id},gen_random_uuid(),catalog.initialize_private_sku({pub_id},'Synthetic expired agreement item'),'piece',100,'USD');
-       INSERT INTO inventory.stock VALUES (8201,1),(8202,1);
+  sql(f"""WITH k AS (SELECT id,currency,catalog.initialize_private_sku({pub_id},title) AS sku_id
+          FROM (VALUES (8201,'YER','Synthetic agreement item'),(8202,'USD','Synthetic expired agreement item')) f(id,currency,title)),
+       s AS (SELECT *,inventory.initialize_available(sku_id,'piece',1) AS stock_id FROM k)
+       INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency)
+       SELECT id,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,currency FROM s;
        INSERT INTO finance.store_agreement_versions
        (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
        VALUES ('82010000-0000-4000-8000-000000000001',{pub_id},'YER',400,'order_total','platform','wallet','truncate_minor',
@@ -789,7 +819,7 @@ try:
   vid=version_order['id']
   check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
   expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
-  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT available_qty FROM inventory.stock WHERE offer_id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
+  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
   check('versioned order holds funds',call(url,f'/orders/{vid}/pay','POST',{'requestId':'82010000-0000-4000-8000-000000000006'},token(a[1]))[0]==200)
   for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
    check('versioned order '+action,call(url,f'/stores/{pub_id}/orders/{vid}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)

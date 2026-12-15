@@ -232,6 +232,17 @@ try:
         identities=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
         repeat=finish(start(migrations,28))
         check("v28 repeat preserves all allocated identities",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")==identities)
+        old_offer_data=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
+        old_stock=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY offer_id) FROM inventory.stock x")
+        old_line_data=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")
+        result=finish(start(migrations,29))
+        if result[0]: print("Shared stock migration diagnostic",result[2][-2000:],flush=True)
+        check("v29 preserves offer identity and every legacy balance without merging",result[0]==0 and version()=="29" and sql("SELECT jsonb_agg(to_jsonb(x)-'stock_id' ORDER BY id) FROM catalog.store_items x")==old_offer_data and sql("SELECT jsonb_agg(jsonb_build_object('offer_id',i.id,'available_qty',s.available_qty) ORDER BY i.id) FROM catalog.store_items i JOIN inventory.stock s ON s.id=i.stock_id")==old_stock)
+        check("v29 binds historical order lines to stock without changing snapshots or financial effects",sql("SELECT jsonb_agg(to_jsonb(x)-'stock_id' ORDER BY order_id,item_id) FROM commerce.order_items x")==old_line_data and sql("SELECT NOT EXISTS(SELECT FROM commerce.order_items oi JOIN catalog.store_items i ON i.id=oi.item_id WHERE oi.stock_id<>i.stock_id)")=="t" and financial_state()==old_finance and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==old_terms)
+        check("v29 runtime cannot call private stock operations or release",sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.initialize_available(uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.set_available(uuid,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(uuid,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.restore_order_stock(bigint)','EXECUTE')")=="t")
+        identities=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")
+        repeat=finish(start(migrations,29))
+        check("v29 repeat preserves allocated stock identities",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==identities)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
