@@ -1,14 +1,14 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
+import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
 import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
-import { parseOrder,customerOrder,parseOrders } from './validation/commerce';
+import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './validation/commerce';
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
 export type * from './contracts';
@@ -242,6 +242,28 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const offers=items.data.map(parseOffer);
    if(offers.some(i=>i.storeId!==id)||new Set(offers.map(i=>i.id)).size!==offers.length)throw new ServiceError(503);
    return {store,offers};
+  }),
+  activeCheckoutAttempt:(s:Session)=>bounded(async signal=>{
+   if(!contexts.has(s))throw new ServiceError(400);
+   const r=await api.GET('/orders/checkout-attempt',{signal,headers:writeHeaders(s)});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseReviewedCheckout(r.data);
+  }),
+  saveCheckoutAttempt:(s:Session,body:ReviewedCheckout)=>bounded(async signal=>{
+   if(!contexts.has(s))throw new ServiceError(400);
+   const reviewed=parseReviewedCheckout(body,400);
+   const r=await api.PUT('/orders/checkout-attempt',{signal,headers:writeHeaders(s),body:reviewed});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseReviewedCheckout(r.data);
+   if(JSON.stringify(saved)!==JSON.stringify(reviewed))throw new ServiceError(503);
+   return saved;
+  }),
+  closeCheckoutAttempt:(s:Session,requestId:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||!isNonNilUuid(requestId))throw new ServiceError(400);
+   const r=await api.POST('/orders/checkout-attempt/{requestId}/close',{signal,headers:writeHeaders(s),params:{path:{requestId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!record(r.data)||Object.keys(r.data).length!==1||r.data.requestId!==requestId.toLowerCase())throw new ServiceError(503);
   }),
   checkout:(s:Session,body:Checkout)=>bounded(async signal=>{
    if(!contexts.has(s)||!body.items.length||body.items.some(i=>!i.expected))throw new ServiceError(400);

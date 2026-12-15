@@ -244,6 +244,26 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback(r.Context())
 	a.queries = a.queries.WithTx(tx)
+	reviewed, err := checkoutBody(input)
+	if err != nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	guard, err := a.queries.GuardCheckoutAttempt(r.Context(), commercequeries.GuardCheckoutAttemptParams{
+		Subject: subj, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if guard == -4 {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	if guard != 1 {
+		httpapi.WriteError(w, 409)
+		return
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:     subj,
 		TargetStore: input.StoreId,

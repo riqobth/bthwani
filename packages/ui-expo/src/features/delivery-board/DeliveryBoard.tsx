@@ -14,7 +14,7 @@ type Props<T> = {
  subtitle:string;
  empty:string;
  load:(client:Client,session:Session)=>Promise<T[]>;
- market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit)=>ReactNode;
+ market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit)=>ReactNode;
 };
 
@@ -31,7 +31,7 @@ export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market}:
     <Paragraph text="right" color={colors.textOnBrandMuted}>{subtitle}</Paragraph>
    </YStack>
    {message?<Paragraph role="alert" text="right" color={colors.warningText}>{message}</Paragraph>:null}
-   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit):null}
+   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows):null}
    {!client?<Paragraph text="right">تحقّق من إعدادات الاتصال بالخدمة.</Paragraph>:!session?
     <YStack bg={colors.surfaceRaised} p="4" rounded={18} gap="3">
      <Paragraph text="right" fontWeight="700">الدخول إلى حسابك</Paragraph>

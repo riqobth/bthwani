@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
+SELECT commerce.active_checkout_attempt($1::uuid)::jsonb AS attempt
+`
+
+func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, activeCheckoutAttempt, subject)
+	var attempt []byte
+	err := row.Scan(&attempt)
+	return attempt, err
+}
+
 const cancelCustomerOrder = `-- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order($1::uuid, $2::bigint,
  $3::bigint)::bigint AS revision
@@ -27,6 +38,22 @@ func (q *Queries) CancelCustomerOrder(ctx context.Context, arg CancelCustomerOrd
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const closeCheckoutAttempt = `-- name: CloseCheckoutAttempt :one
+SELECT commerce.close_checkout_attempt($1::uuid, $2::uuid)::bigint AS result
+`
+
+type CloseCheckoutAttemptParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAttemptParams) (int64, error) {
+	row := q.db.QueryRow(ctx, closeCheckoutAttempt, arg.Subject, arg.RequestKey)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
 }
 
 const createOrder = `-- name: CreateOrder :one
@@ -142,6 +169,23 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.DeliveryStatus,
 	)
 	return i, err
+}
+
+const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
+SELECT commerce.guard_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
+`
+
+type GuardCheckoutAttemptParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Reviewed   []byte
+}
+
+func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAttemptParams) (int64, error) {
+	row := q.db.QueryRow(ctx, guardCheckoutAttempt, arg.Subject, arg.RequestKey, arg.Reviewed)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
@@ -332,6 +376,23 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveCheckoutAttempt = `-- name: SaveCheckoutAttempt :one
+SELECT commerce.save_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
+`
+
+type SaveCheckoutAttemptParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+	Reviewed   []byte
+}
+
+func (q *Queries) SaveCheckoutAttempt(ctx context.Context, arg SaveCheckoutAttemptParams) (int64, error) {
+	row := q.db.QueryRow(ctx, saveCheckoutAttempt, arg.Subject, arg.RequestKey, arg.Reviewed)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
 }
 
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one

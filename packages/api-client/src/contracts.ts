@@ -11,6 +11,7 @@ export type DeliveryInput=components['schemas']['DeliveryInput'];
 export type PublishedStore=components['schemas']['PublishedStore'];
 export type Offer=components['schemas']['PublicCatalogItem'];
 export type Checkout=components['schemas']['CreateOrderInput'];
+export type ReviewedCheckout=components['schemas']['ReviewedCheckoutInput'];
 export type Order=components['schemas']['Order'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];

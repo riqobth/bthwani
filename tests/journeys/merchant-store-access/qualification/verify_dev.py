@@ -872,6 +872,24 @@ try:
        SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions;""")
   check('fixture credit for versioned order',call(url,'/operator/wallets/credit','POST',{'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
   version_req={'requestId':'82010000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':8201,'quantity':1}]}
+  # Durable reviewed preparation is separate from actual reservation and money.
+  offer=next(i for i in call(url,f'/public/stores/{pub_id}/items')[1] if i['id']==8201)
+  version_req['items'][0]['expected']={k:offer[k] for k in ('title','unit','priceMinor','currency')}
+  attempt_path='/orders/checkout-attempt'
+  def attempt_effects():
+   return (sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM inventory.movements"),sql("SELECT count(*) FROM finance.journal_entries"))
+  before_attempt=attempt_effects()
+  abandoned={**version_req,'requestId':'82010000-0000-4000-8000-000000000010'}
+  abandon_path=attempt_path+'/'+abandoned['requestId']+'/close'
+  check('no active attempt before reviewed preparation',get(attempt_path,a[1])[0]==404)
+  check('reviewed preparation requires a linked actor and reviewed lines',call(url,attempt_path,'PUT',abandoned)[0]==401 and call(url,attempt_path,'PUT',{**abandoned,'items':[{'itemId':8201,'quantity':1}]},token(a[1]))[0]==400)
+  check('durable preparation stores and replays exact reviewed intent',call(url,attempt_path,'PUT',abandoned,token(a[1]))==(200,abandoned) and call(url,attempt_path,'PUT',abandoned,token(a[1]))==(200,abandoned) and get(attempt_path,a[1])==(200,abandoned))
+  check('active preparation isolated from other actors',get(attempt_path,b[1])[0]==404 and call(url,abandon_path,'POST',None,token(b[1]))[0]==404 and call(url,attempt_path,'PUT',abandoned,token(b[1]))[0]==409)
+  check('active preparation rejects changed review or replacement identity',call(url,attempt_path,'PUT',{**abandoned,'items':[{**abandoned['items'][0],'quantity':2}]},token(a[1]))[0]==409 and call(url,attempt_path,'PUT',version_req,token(a[1]))[0]==409 and call(url,'/orders','POST',version_req,token(a[1]))[0]==409)
+  check('preparation and denied replacement have no stock order or financial effect',attempt_effects()==before_attempt)
+  check('explicit abandonment is idempotent and fences delayed reservation',call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',abandoned,token(a[1]))[0]==409 and attempt_effects()==before_attempt)
+  check('closed identity cannot be prepared again',call(url,attempt_path,'PUT',abandoned,token(a[1]))[0]==409)
+  check('new reviewed preparation preserves original request',call(url,attempt_path,'PUT',version_req,token(a[1]))==(200,version_req))
   st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
   check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')
   vid=version_order['id']
@@ -882,6 +900,9 @@ try:
   check('request readback hides foreign and unknown order identities',get(request_readback,b[1])[0]==404 and get('/orders/requests/82010000-0000-4000-8000-000000000005',a[1])[0]==404 and call(url,request_readback)[0]==401)
   check('request readback rejects malformed and nil identities',get('/orders/requests/not-a-uuid',a[1])[0]==400 and get('/orders/requests/00000000-0000-0000-0000-000000000000',a[1])[0]==400)
   check('request readback has no order inventory or financial side effects',readback_state==(sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM inventory.movements"),sql("SELECT count(*) FROM finance.journal_entries")))
+  close_path=attempt_path+'/'+version_req['requestId']+'/close'
+  check('committed attempt remains recoverable until explicit closure',get(attempt_path,a[1])==(200,version_req))
+  check('closing committed attempt preserves authoritative order and effects',call(url,close_path,'POST',None,token(a[1]))==(200,{'requestId':version_req['requestId']}) and get(attempt_path,a[1])[0]==404 and get(request_readback,a[1])==(200,initial_receipt) and attempt_effects()==readback_state)
   check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
   expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
   check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
