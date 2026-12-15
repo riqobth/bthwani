@@ -51,6 +51,7 @@ jobs:
           python3 -B -m coverage xml -o coverage/python.xml
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
           python3 -B infra/dev/sql_sources.py backend
+          go test -count=1 -race -covermode=atomic -coverprofile=coverage/gateway.out infra/dev/gateway/main.go infra/dev/gateway/main_test.go
       - name: Validate contract and test API
         working-directory: backend
         run: |
@@ -143,7 +144,7 @@ jobs:
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Verify coverage reports
         run: |
-          for report in go-unit.out go-runtime.out client.lcov theme.lcov node.lcov python.xml; do
+          for report in go-unit.out go-runtime.out gateway.out client.lcov theme.lcov node.lcov python.xml; do
             test -s "coverage/$report"
           done
           grep -q '^SF:.*\.ts$' coverage/client.lcov

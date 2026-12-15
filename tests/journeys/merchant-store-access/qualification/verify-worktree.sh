@@ -25,6 +25,7 @@ test "$lock" = "$(sha256sum pnpm-lock.yaml)"
 "$BTHWANI_NODE" infra/dev/check-workspace.cjs
 "$BTHWANI_NODE" --test infra/dev/check-workspace.test.cjs
 "$BTHWANI_NODE" --test tests/journeys/_shared/browser-launch.test.cjs
+"$BTHWANI_GO" test -count=1 infra/dev/gateway/main.go infra/dev/gateway/main_test.go
 printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 (
  cd backend
