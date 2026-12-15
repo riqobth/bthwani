@@ -60,9 +60,9 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           mkdir -p bin
-          curl -fsSL https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz -o node.tar.xz
+          curl -fsSL --proto '=https' --proto-redir '=https' https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz -o node.tar.xz
           tar -xJf node.tar.xz --strip-components=1 node-v24.24.0-linux-x64/bin/node
-          curl -fsSL https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz -o pnpm.tgz
+          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz -o pnpm.tgz
           tar -xzf pnpm.tgz -C bin --strip-components=1 package/pnpm
           echo '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f  bin/node' | sha256sum -c -
           echo '133ed4b21ceff582cc5286c0254d2af2c892fbd9244f0a092d8d0834d8798268  bin/pnpm' | sha256sum -c -

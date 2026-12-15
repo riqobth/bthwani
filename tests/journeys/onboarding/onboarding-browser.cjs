@@ -7,7 +7,7 @@ async function verify(){
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
  const {colors}=await import('../../../packages/design-tokens/src/index.ts');
- const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+ const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>Number.parseInt(x,16)).join(', ')+')';
  const expected=rgb(colors.actionPrimary),expectedText=rgb(colors.textOnAction);
  async function verifyAction(page){
   await page.getByLabel('البريد الإلكتروني').fill(email);
