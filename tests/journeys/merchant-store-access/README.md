@@ -176,3 +176,8 @@ the Playwright environment described above and set `BTHWANI_DELIVERY_BROWSER=1`
 when running `./dev`. It uses separate browser contexts for the two real Web
 exports against disposable Kratos and PostgreSQL services. It drops a committed
 checkout reply, retries, pays, cancels and verifies stock and wallet recovery.
+
+
+### Isolated local preview data
+
+Keep editing the primary checkout. When pending schema changes cannot be applied to saved local data, stop its owned preview and use `./dev live up captain --profile preview --delivery-demo` (or the desired role). Profiles share the same loopback ports and source tree, so only one preview may run at once. Each profile has its own synthetic database, identity configuration and state. The optional private `active-profile` file inside the checkout's original local state directory selects the default for ordinary `./dev live` commands; `--profile default` explicitly selects the original data. Do not start the original data with an incompatible or unaccepted schema. Stop a profile without removing its volumes, and preserve backup/recovery material before switching. No additional Git checkout is required.

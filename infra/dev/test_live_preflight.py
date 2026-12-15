@@ -1,5 +1,6 @@
 """Live startup must reject an invalid interpreter before touching services."""
 import os
+import hashlib
 from pathlib import Path
 import subprocess
 import shutil
@@ -23,8 +24,8 @@ class LivePreflightTests(unittest.TestCase):
             shutil.copyfile(ROOT / name, self.root / name)
         self.env = {**os.environ, "HOME": str(self.home), "PATH": str(self.home / "empty-bin")}
 
-    def run_up(self):
-        return subprocess.run([sys.executable, str(self.root / "dev"), "live", "up", "captain"],
+    def run_up(self, *extra):
+        return subprocess.run([sys.executable, str(self.root / "dev"), "live", "up", "captain", *extra],
                               cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
 
     def fake_node(self, path):
@@ -47,6 +48,28 @@ class LivePreflightTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Live development requires Node v24.24.0", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_invalid_profile_rejected_without_state_creation(self):
+        result = self.run_up("--profile", "../outside")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid local profile name", result.stderr)
+        self.assertFalse((self.home / ".local/state/bthwani").exists())
+
+    def test_selected_profile_isolated_from_original(self):
+        base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
+        base.mkdir(parents=True)
+        (base / "active-profile").write_text("preview\n")
+        (base / "applied").write_text("original schema")
+        self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
+        result = self.run_up()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Local synthetic profile: preview", result.stdout)
+        self.assertIn("Qualified Node v24.24.0 not found", result.stderr)
+        self.assertEqual((base / "applied").read_text(), "original schema")
+        self.assertTrue(base.with_name(base.name + "-preview").is_dir())
+        result = self.run_up("--profile", "default")
+        self.assertIn("Local synthetic profile: default", result.stdout)
+        self.assertEqual((base / "active-profile").read_text(), "preview\n")
 
     def test_local_node_is_discovered_when_login_path_is_missing(self):
         self.env.pop("BTHWANI_NODE", None)
