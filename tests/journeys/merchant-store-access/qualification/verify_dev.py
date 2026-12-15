@@ -382,9 +382,20 @@ try:
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
+  def unit_history_fixture():
+   body={'requestId':'b3600000-0000-4000-8000-000000000001','title':'Explicit unit recount fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
+   status,item=create_item(d[1],body)
+   check('unit history fixture created with original count',status==200 and item['stockQty']==7)
+   item_url=f"/stores/{pub_id}/items/{item['id']}"
+   update={k:body[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}
+   status,changed=call(url,item_url,'PUT',{**update,'unit':'box','stockQty':2,'revision':item['revision']},token(d[1]))
+   check('explicit unit recount stores new count without inventing conversion',status==200 and changed['unit']=='box' and changed['stockQty']==2)
+   status,history=get(item_url+'/stock',d[1])
+   check('stock movement preserves both historical unit bases',status==200 and history['recentMovements'][0]['kind']=='unit_recount' and history['recentMovements'][0]['previousUnit']=='piece' and history['recentMovements'][0]['availableBefore']==7 and history['recentMovements'][0]['unit']=='box' and history['recentMovements'][0]['availableAfter']==2)
+   return item['id']
   if sys.argv[1:]==['--catalogue-browser-only']:
    stage='focused catalogue creation remount journey'
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture()]),text=True,timeout=90,check=True)
    check('focused catalogue creation remount journey',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -833,7 +844,7 @@ try:
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture()]),text=True,timeout=90,check=True)
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)

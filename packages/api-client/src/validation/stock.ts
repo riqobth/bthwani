@@ -3,7 +3,7 @@ import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
 const qty=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=2147483647;
-const positive=(v:unknown)=>qty(v)&&v>0;
+const positive=(v:unknown):v is number=>qty(v)&&v>0;
 const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const digit=(v:unknown)=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v);
 const unit=(v:unknown)=>trimmedText(v,40,503);
@@ -34,6 +34,16 @@ export function parseStockDetail(value:unknown):StockDetail{
   if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
    orderEffect!==(row.orderId!==null)||orderEffect!==(row.quantity!==null)||
    row.origin==='legacy_baseline'&&!opening)fail();
+  // Preserve the movement owner's exact unit and balance invariants on readback.
+  if(!opening){
+   if(!qty(row.availableBefore)||(row.kind==='unit_recount')!==(row.previousUnit!==row.unit))fail();
+   if(orderEffect){
+    if(!positive(row.quantity))fail();
+    if(row.kind==='reserve'&&row.availableBefore-row.availableAfter!==row.quantity||
+     row.kind==='release'&&row.availableAfter-row.availableBefore!==row.quantity||
+     row.kind==='consume'&&row.availableAfter!==row.availableBefore)fail();
+   }
+  }
   movements.add(row.id);
  }
  // Each field and bounded row validated above before the generated wire type is used.
