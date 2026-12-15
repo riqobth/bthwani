@@ -4,7 +4,7 @@ import {
   Button,
   Card,
   Form,
-  InputNumber,
+  Input,
   Select,
   Space,
   Table,
@@ -15,6 +15,7 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   type MerchantAccount,
   ServiceError,
+  parseIntegerInput,
   type Session,
   type SetMerchantStateInput,
   type productClient,
@@ -44,7 +45,7 @@ export function MerchantAdmissionPanel({
   const [rows, setRows] = useState<MerchantAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [personId, setPersonId] = useState<number | null>(null);
+  const [personInput, setPersonInput] = useState('');
   const [stateInput, setStateInput] = useState<SetMerchantStateInput['state']>('active');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -108,7 +109,8 @@ export function MerchantAdmissionPanel({
   }
 
   async function handleFormSubmit() {
-    if (personId === null || !Number.isSafeInteger(personId) || personId < 1) {
+    const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
+    if (personId === null) {
       setNotice({ type: 'error', text: 'أدخل رقم شخص صحيحًا.' });
       return;
     }
@@ -165,13 +167,12 @@ export function MerchantAdmissionPanel({
       <Card size="small" title="قبول أو تحديث تاجر">
         <Form layout="inline" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="merchant-person-id" required>
-            <InputNumber
+            <Input
               id="merchant-person-id"
-              min={1}
-              max={9007199254740991}
-              precision={0}
-              value={personId}
-              onChange={(val) => setPersonId(typeof val === 'number' ? val : null)}
+              inputMode="numeric"
+              dir="ltr"
+              value={personInput}
+              onChange={event => setPersonInput(event.target.value)}
               disabled={busyKey !== null}
             />
           </Form.Item>

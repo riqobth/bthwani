@@ -116,9 +116,31 @@ async function verify() {
   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
 
+  const admissionWrites = [];
+  page.on('request', request => {
+   const pathname = new URL(request.url()).pathname;
+   if (request.method() === 'PUT' && /^\/operator\/(merchants|captains)\/[^/]+$/.test(pathname)) admissionWrites.push(pathname);
+  });
+  async function exactAdmission(kind, buttonName) {
+   const input = page.locator('#'+kind+'-person-id');
+   const save = page.getByRole('button', {name:buttonName});
+   const before = [...admissionWrites];
+   for (const invalid of [String(candidatePersonId)+'.1','0','1e3','9007199254740992','']) {
+    await input.fill(invalid);
+    await save.click();
+    await page.getByText('أدخل رقم شخص صحيحًا.',{exact:true}).waitFor();
+    assert.equal(await input.inputValue(),invalid);
+    assert.deepEqual(admissionWrites,before);
+   }
+   const target='/operator/'+(kind==='merchant'?'merchants':'captains')+'/'+candidatePersonId;
+   await input.fill(String(candidatePersonId).replace(/[0-9]/g,digit=>String.fromCharCode(0x660+Number(digit))));
+   const response=page.waitForResponse(r=>r.url()===url+target&&r.request().method()==='PUT');
+   await save.click();
+   assert.equal((await response).status(),200);
+   assert.deepEqual(admissionWrites,[...before,target]);
+  }
   await page.getByRole('tab', { name: 'إدارة التجار' }).click();
-  await page.locator('#merchant-person-id').fill(String(candidatePersonId));
-  await page.getByRole('button', { name: 'حفظ حالة التاجر' }).click();
+  await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
   await merchantRow.getByRole('button', { name: 'إيقاف' }).click();
@@ -127,8 +149,7 @@ async function verify() {
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
   await page.getByRole('tab', { name: 'إدارة الكباتن' }).click();
-  await page.locator('#captain-person-id').fill(String(candidatePersonId));
-  await page.getByRole('button', { name: 'حفظ حالة الكابتن' }).click();
+  await exactAdmission('captain','حفظ حالة الكابتن');
   await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const captainRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
   await captainRow.getByRole('button', { name: 'إيقاف' }).click();
