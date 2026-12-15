@@ -48,16 +48,33 @@ async function verify(){
   await confirm.click();
   const freeResult=await freeResponse;assert.equal(freeResult.status(),200);
   const freeOrder=await freeResult.json();assert.equal(freeOrder.totalMinor,0);assert.equal(freeOrder.paymentStatus,'not_required');
-  await page.getByText('تم تسجيل الطلب رقم '+freeOrder.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
-  stage='read free order';
+  assert.deepEqual(freeResult.request().postDataJSON().items.map(i=>[i.itemId,i.quantity,i.expected.priceMinor]),[[freeId,1,0]]);
+  // Both free and mixed checkout can remount the screen after navigation.
+  // Require authoritative readback and rendered order state, not a transient alert.
+  stage='read authoritative free order';
   const freeCard=page.getByText('طلب رقم '+freeOrder.id,{exact:true}).locator('..');
   await freeCard.getByText('لا يتطلب دفعًا · الاستلام من المتجر',{exact:true}).waitFor();
+  await freeCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+  const freeDetail=await page.request.get(url+'/orders/'+freeOrder.id);
+  assert.equal(freeDetail.status(),200);
+  assert.deepEqual(await freeDetail.json(),freeOrder);
   assert.equal(await freeCard.getByText('الدفع بالمحفظة',{exact:true}).count(),0);
   stage='cancel free order';
   await freeCard.getByText('إلغاء الطلب',{exact:true}).click();
+  const cancellation=page.waitForResponse(r=>r.url()===url+'/orders/'+freeOrder.id+'/cancel'&&r.request().method()==='POST');
   await freeCard.getByText('تأكيد الإلغاء',{exact:true}).click();
-  stage='confirm cancellation';
-  await page.getByText('تم إلغاء الطلب رقم '+freeOrder.id,{exact:true}).waitFor();
+  const cancelled=await cancellation;
+  assert.equal(cancelled.status(),200);
+  const cancelledOrder=await cancelled.json();
+  assert.equal(cancelledOrder.id,freeOrder.id);
+  assert.equal(cancelledOrder.status,'cancelled');
+  assert.equal(cancelledOrder.paymentStatus,'not_required');
+  stage='confirm authoritative cancellation';
+  await freeCard.getByText('ملغى',{exact:true}).waitFor();
+  assert.equal(await freeCard.getByText('إلغاء الطلب',{exact:true}).count(),0);
+  const cancelledDetail=await page.request.get(url+'/orders/'+freeOrder.id);
+  assert.equal(cancelledDetail.status(),200);
+  assert.deepEqual(await cancelledDetail.json(),cancelledOrder);
   stage='reopen store after cancellation';
   await page.goto(url+'/?shop='+storeId);
   await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
