@@ -88,6 +88,10 @@ def wait(port, path, expected):
 
 
 def unit(name):
+    if name not in services:
+        raise ValueError("unknown development service")
+    if not re.fullmatch(r"bthwani-live-[0-9a-f]{12}(?:-[a-z][a-z0-9-]{0,23})?", project):
+        raise ValueError("invalid development project")
     return project + "-" + name + ".service"
 
 
