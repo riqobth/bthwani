@@ -5,7 +5,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 
 async function verify(){
- const [url,[email,password],storeId,paidId,freeId,packId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,[email,password],storeId,paidId,freeId,packId,merchantToken]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps','customer','dist');
  let stage='launch';
@@ -107,8 +107,55 @@ async function verify(){
    await page.goto(url+'/?shop='+storeId);
    const pack=page.getByTestId('market-offer-'+packId);
    await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
-   for(let n=0;n<3;n++)await add(pack).click();
+   const quantity=pack.getByLabel('كمية Synthetic fixed mass pack',{exact:true});
+   const packWrites=[];
+   page.on('request',r=>{if(r.url()===url+'/orders'&&r.method()==='POST')packWrites.push(r)});
+   for(const invalid of ['','1.5','1e2','9','10001']){
+    await quantity.fill(invalid);
+    assert.equal(await quantity.inputValue(),invalid);
+    assert.ok(await confirm.isDisabled());
+   }
+   await quantity.fill('٣');
    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   const savedCart=page.getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
+   await savedCart.waitFor();
+   // A real authorized Merchant update while the Customer browses away.
+   const merchantContext=await browser.newContext();
+   const headers={'X-Session-Token':merchantToken};
+   const itemsURL=url+'/stores/'+storeId+'/items';
+   const ownerItems=await merchantContext.request.get(itemsURL,{headers});
+   assert.equal(ownerItems.status(),200);
+   const initial=(await ownerItems.json()).find(i=>i.id===packId);
+   const {title,unit,priceMinor,currency,stockQty,available,revision}=initial;
+   const changed=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor:325,currency,stockQty,available,revision}});
+   assert.equal(changed.status(),200);
+   const updated=await changed.json();
+   await savedCart.locator('..').getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await pack.getByText('325 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   await pack.getByText('تغير العرض.',{exact:false}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isDisabled());
+   assert.equal(packWrites.length,0);
+   await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
+   await page.getByText('الإجمالي 975 YER',{exact:true}).waitFor();
+   // Return the synthetic fixture to its original price and require review again.
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   await savedCart.waitFor();
+   const restored=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor,currency,stockQty,available,revision:updated.revision}});
+   assert.equal(restored.status(),200);
+   await merchantContext.close();
+   await savedCart.locator('..').getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   assert.ok(await confirm.isDisabled());
+   await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   assert.equal(packWrites.length,0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await pack.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-cart-quantity.png')});
+   }
    const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
    await confirm.click();
    const result=await response;assert.equal(result.status(),200);

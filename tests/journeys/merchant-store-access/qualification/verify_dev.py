@@ -1013,7 +1013,7 @@ try:
    pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' else None
    if pack_id is not None:
     check('Merchant fixed pack stored as exact unit, count and price',len(packs)==1 and packs[0]['unit']=='عبوة 250 غ' and packs[0]['stockQty']==8 and packs[0]['priceMinor']==300)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id,pack_id]),text=True,timeout=110,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id,pack_id,d[1]]),text=True,timeout=140,check=True)
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]

@@ -4,10 +4,11 @@ import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, H4, Input, Paragraph, Spinner, XStack, YStack } from 'tamagui';
 import { type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
+import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,type Cart,type StoreCarts } from './cart';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null};
-type Cart=Record<number,number>;
+
 export function Market({api,scope,busy,commit,pending}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [stores,setStores]=useState<PublishedStore[]>();
@@ -15,13 +16,24 @@ export function Market({api,scope,busy,commit,pending}:Props){
  const [query,setQuery]=useState('');
  const [error,setError]=useState(false);
  const [refresh,setRefresh]=useState(0);
- const [cart,setCart]=useState<Cart>({});
+ const [drafts,setDrafts]=useState<{owner:string|undefined;stores:StoreCarts}>({owner:scope,stores:{}});
+ const storesForScope=drafts.owner===scope?drafts.stores:{};
+ const storeId=detail?.store.id;
+ const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
+ // A changed/unknown account never reads a previous account's draft.
+ useEffect(()=>setDrafts(prev=>prev.owner===scope?prev:{owner:scope,stores:{}}),[scope]);
+ function updateCart(id:number,update:(current:Cart)=>Cart){
+  setDrafts(prev=>{
+   if(prev.owner!==scope)return prev;
+   return {owner:scope,stores:{...prev.stores,[id]:update(prev.stores[id]??{})}};
+  });
+ }
  const retry=scope?pending:null;
  const [confirmClose,setConfirmClose]=useState(false);
  useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
  useEffect(()=>{
   let active=true;
-  setDetail(undefined);setStores(undefined);setError(false);setCart({});
+  setDetail(undefined);setStores(undefined);setError(false);
   async function read(){
    if(shop===undefined){
     const list=await api.marketplace();
@@ -44,7 +56,7 @@ export function Market({api,scope,busy,commit,pending}:Props){
    const saved=existing??await client.checkout(session,reviewed);
    // Closing only after authoritative success preserves unknown outcomes.
    await client.closeCheckoutAttempt(session,reviewed.requestId);
-   setCart({});router.replace('/');
+   updateCart(body.storeId,()=>({}));router.replace('/');
    setRefresh(n=>n+1);
    return 'تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
@@ -62,18 +74,23 @@ export function Market({api,scope,busy,commit,pending}:Props){
    <Paragraph text="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Paragraph>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
     await client.closeCheckoutAttempt(session,retry.requestId);
-    setConfirmClose(false);setCart({});setRefresh(n=>n+1);router.replace('/');
+    setConfirmClose(false);updateCart(retry.storeId,()=>({}));setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
    <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
   </YStack>:<Button disabled={busy} onPress={()=>setConfirmClose(true)}>إنهاء المحاولة السابقة</Button>}
  </YStack>;
  const offers=detail?.offers??[];
- const selected=offers.filter(i=>cart[i.id]);
- const currency=selected[0]?.currency;
- const total=selected.reduce((sum,i)=>sum+i.priceMinor*(cart[i.id]??0),0);
+ const review=reviewCart(cart,offers);
  function change(item:Offer,delta:number){
-  setCart(prev=>({...prev,[item.id]:Math.max(0,Math.min(item.stockQty,10000,(prev[item.id]??0)+delta))}));
+  if(storeId===undefined)return;
+  updateCart(storeId,prev=>{
+   const qty=prev[item.id]?draftQuantity(prev[item.id]!):0;
+   if(qty===null)return prev;
+   const next=qty+delta;
+   if(next<0||next>10000||(delta>0&&next>item.stockQty))return prev;
+   return editLine(prev,item,String(next));
+  });
  }
  const matches=stores?.filter(s=>[s.name,s.city,s.activity].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
  return <YStack gap="3">
@@ -85,6 +102,7 @@ export function Market({api,scope,busy,commit,pending}:Props){
     {matches.map(store=><YStack key={store.id} p="4" rounded={18} bg={colors.surfaceRaised} gap="2">
      <H4 text="right">{store.name}</H4>
      <Paragraph text="right">{store.city} · {store.activity}</Paragraph>
+     {Object.keys(storesForScope[store.id]??{}).length?<Paragraph text="right">سلة محفوظة أثناء التصفح: {Object.keys(storesForScope[store.id]??{}).length} أصناف</Paragraph>:null}
      <Button bg={colors.actionPrimary} color={colors.textOnAction} disabled={busy} onPress={()=>router.setParams({shop:String(store.id)})}>تصفّح المتجر</Button>
     </YStack>)}
    </>:detail&&String(detail.store.id)===shop?<>
@@ -92,26 +110,43 @@ export function Market({api,scope,busy,commit,pending}:Props){
     <Paragraph text="right">{detail.store.city} · {detail.store.address}</Paragraph>
     {!offers.length?<Paragraph text="right">لا توجد منتجات متاحة حاليًا.</Paragraph>:null}
     {offers.map(i=>{
-     const qty=cart[i.id]??0;
+     const line=cart[i.id];
+     const qty=line?draftQuantity(line):0;
+     const issue=review.errors[i.id];
+     const max=Math.min(i.stockQty,10000);
      return <YStack key={i.id} testID={'market-offer-'+i.id} p="4" rounded={18} bg={colors.surfaceRaised} gap="2">
       <H4 text="right">{i.title}</H4>
       <Paragraph text="right">{i.priceMinor} {i.currency} / {i.unit} · المتاح {i.stockQty}</Paragraph>
       <XStack items="center" gap="3">
-       <Button aria-label={'إضافة '+i.title} disabled={busy||qty>=Math.min(10000,i.stockQty)||(!qty&&selected.length>=50)||!!currency&&currency!==i.currency} onPress={()=>change(i,1)}>+</Button>
-       <Paragraph>{qty}</Paragraph>
-       <Button aria-label={'إنقاص '+i.title} disabled={busy||!qty} onPress={()=>change(i,-1)}>−</Button>
+       <Button aria-label={'إضافة '+i.title} disabled={busy||qty===null||qty>=max||(!line&&review.lines.length>=50)||issue==='changed'} onPress={()=>change(i,1)}>+</Button>
+       <Input aria-label={'كمية '+i.title} text="center" direction="ltr" keyboardType="numeric" flex={1} minW={60} value={line?.raw??'0'} disabled={busy||issue==='changed'||(!line&&review.lines.length>=50)} onChangeText={raw=>{if(storeId!==undefined)updateCart(storeId,prev=>editLine(prev,i,raw))}}/>
+       <Button aria-label={'إنقاص '+i.title} disabled={busy||qty===null||qty===0||issue==='changed'} onPress={()=>change(i,-1)}>−</Button>
       </XStack>
+      {issue==='quantity'?<Paragraph role="alert" text="right">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Paragraph>:null}
+      {issue==='changed'?<YStack gap="1">
+       <Paragraph role="alert" text="right">تغير العرض. السابق: {line!.expected.title} · {line!.expected.priceMinor} {line!.expected.currency} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Paragraph>
+       <Button disabled={busy} onPress={()=>updateCart(i.storeId,prev=>reviewLine(prev,i))}>اعتماد العرض الحالي — {i.title}</Button>
+      </YStack>:null}
+      {line?<Button disabled={busy} onPress={()=>updateCart(i.storeId,prev=>removeLine(prev,i.id))}>إزالة {i.title} من السلة</Button>:null}
      </YStack>;
     })}
-    {selected.length?<YStack p="4" rounded={18} bg={colors.surfaceTint} gap="2">
+    {review.lines.length?<YStack p="4" rounded={18} bg={colors.surfaceTint} gap="2">
      <H4 text="right">سلة المتجر</H4>
-     {selected.map(i=><Paragraph key={i.id} text="right">{i.title} × {cart[i.id]} {i.unit}</Paragraph>)}
-     <Paragraph text="right">{Number.isSafeInteger(total)?'الإجمالي '+total+' '+currency:'خفّض الكمية لتقليل الإجمالي'}</Paragraph>
-     {total===0?<Paragraph text="right">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Paragraph>:<Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>}
-     {scope?<Button disabled={busy||!Number.isSafeInteger(total)} bg={colors.actionPrimary} color={colors.textOnAction}
-      onPress={()=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:selected.map(({id,title,unit,priceMinor,currency})=>({
-       itemId:id,quantity:cart[id]!,expected:{title,unit,priceMinor,currency}
-      }))})}>تأكيد الطلب</Button>:<Paragraph text="right">سجّل الدخول لإتمام الطلب.</Paragraph>}
+     {review.lines.map(line=><YStack key={line.itemId} gap="1">
+      <Paragraph text="right">{line.expected.title} × {line.raw} {line.expected.unit}</Paragraph>
+      {review.errors[line.itemId]==='missing'?<>
+       <Paragraph role="alert" text="right">هذا العرض غير متاح الآن.</Paragraph>
+       <Button disabled={busy} onPress={()=>updateCart(detail.store.id,prev=>removeLine(prev,line.itemId))}>إزالة العرض غير المتاح</Button>
+      </>:null}
+     </YStack>)}
+     {review.mixed?<Paragraph role="alert" text="right">اختر عروضًا بعملة واحدة في الطلب.</Paragraph>:null}
+     {review.tooMany?<Paragraph role="alert" text="right">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Paragraph>:null}
+     {review.overflow?<Paragraph role="alert" text="right">خفّض الكمية لتقليل الإجمالي.</Paragraph>:null}
+     <Paragraph text="right">{review.valid?'الإجمالي '+review.total+' '+review.currency:'راجع كميات السلة والعروض قبل التأكيد.'}</Paragraph>
+     {review.valid&&review.total===0?<Paragraph text="right">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Paragraph>:<Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>}
+     <Button disabled={busy} onPress={()=>updateCart(detail.store.id,()=>({}))}>إفراغ سلة هذا المتجر</Button>
+     {scope?<Button disabled={busy||!review.valid} bg={colors.actionPrimary} color={colors.textOnAction}
+      onPress={()=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items})}>تأكيد الطلب</Button>:<Paragraph text="right">سجّل الدخول لإتمام الطلب.</Paragraph>}
     </YStack>:null}
    </>:<Spinner/>}
  </YStack>;
