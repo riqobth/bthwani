@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Form, Input, InputNumber, Space } from 'antd';
+import { Alert, Button, Card, Descriptions, Form, Input, Space } from 'antd';
 import {
   ServiceError,
+  parseIntegerInput,
   type LedgerEntrySummary,
   type Session,
   type productClient,
@@ -22,8 +23,8 @@ export function WalletCreditPanel({
   onUnauthorized,
   onForbidden,
 }: WalletCreditPanelProps) {
-  const [personId, setPersonId] = useState<number | null>(null);
-  const [amountMinor, setAmountMinor] = useState<number | null>(null);
+  const [personInput, setPersonInput] = useState('');
+  const [amountInput, setAmountInput] = useState('');
   const [currency, setCurrency] = useState('YER');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,13 +34,11 @@ export function WalletCreditPanel({
   async function handleSubmit() {
     if (busy) return;
     const normalizedCurrency = currency.trim().toUpperCase();
+    const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
+    const amountMinor = parseIntegerInput(amountInput, 1, Number.MAX_SAFE_INTEGER);
     if (
       personId === null ||
-      !Number.isSafeInteger(personId) ||
-      personId < 1 ||
       amountMinor === null ||
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor < 1 ||
       !/^[A-Z]{3}$/.test(normalizedCurrency)
     ) {
       setError('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.');
@@ -98,25 +97,23 @@ export function WalletCreditPanel({
           {error ? <Alert type="error" showIcon title={error} /> : null}
           <Form layout="vertical" onFinish={() => void handleSubmit()}>
             <Form.Item label="رقم الشخص" htmlFor="wallet-person-id" required>
-              <InputNumber
+              <Input
                 id="wallet-person-id"
-                min={1}
-                max={9007199254740991}
-                precision={0}
-                value={personId}
-                onChange={(val) => setPersonId(typeof val === 'number' ? val : null)}
+                inputMode="numeric"
+                dir="ltr"
+                value={personInput}
+                onChange={(event) => setPersonInput(event.target.value)}
                 disabled={busy}
                 style={{ width: '100%' }}
               />
             </Form.Item>
             <Form.Item label="المبلغ بالوحدة الصغرى" htmlFor="wallet-amount-minor" required>
-              <InputNumber
+              <Input
                 id="wallet-amount-minor"
-                min={1}
-                max={9007199254740991}
-                precision={0}
-                value={amountMinor}
-                onChange={(val) => setAmountMinor(typeof val === 'number' ? val : null)}
+                inputMode="numeric"
+                dir="ltr"
+                value={amountInput}
+                onChange={(event) => setAmountInput(event.target.value)}
                 disabled={busy}
                 style={{ width: '100%' }}
               />

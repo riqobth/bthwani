@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -6,6 +7,7 @@ const assert = require('node:assert/strict');
 async function verify() {
  const [url, customer, captain] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
  try {
   async function open(role,[email,password]){
@@ -23,6 +25,7 @@ async function verify() {
     }
     return route.continue();
    });
+   await coverage.start(page, role, url);
    await page.goto(url);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
@@ -91,6 +94,6 @@ async function verify() {
    await page.getByText('تسجيل الخروج',{exact:true}).click();
    await page.getByText('دخول',{exact:true}).waitFor();
   }
- }finally{await browser.close()}
+ }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }
 verify().catch(error=>{console.error('Delivery browser check failed',error.stack.split('\n').filter(line=>line.includes('delivery-browser.cjs:')).join('\n'));process.exitCode=1});

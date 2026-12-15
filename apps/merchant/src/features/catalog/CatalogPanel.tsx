@@ -1,4 +1,4 @@
-import { parseCatalogInteger } from './catalog-input';
+import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
 import { StockDetailPanel } from './StockDetailPanel';
 import { useState,useRef } from 'react';
@@ -32,8 +32,8 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
 
- const parsedPrice=parseCatalogInteger(price,1,Number.MAX_SAFE_INTEGER);
- const parsedStock=parseCatalogInteger(stock,0,2147483647);
+ const parsedPrice=parseIntegerInput(price,1,Number.MAX_SAFE_INTEGER);
+ const parsedStock=parseIntegerInput(stock,0,2147483647);
  const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(
   typeof globalThis.crypto?.randomUUID==='function'&&title.trim().length>0&&unit.trim().length>0&&
   /^[A-Z]{3}$/.test(currency.trim())&&parsedPrice!==null&&parsedStock!==null));

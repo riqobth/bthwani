@@ -119,23 +119,23 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
           node infra/dev/check-workspace.cjs
-          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs
+          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
           BTHWANI_COVERAGE_DIR="$PWD/coverage" sh tests/journeys/merchant-store-access/qualification/verify-client.sh
           git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
           cd apps/merchant
           node_modules/.bin/tsc --noEmit -p tsconfig.json
-          node_modules/.bin/expo export --platform web --output-dir dist-web
+          node_modules/.bin/expo export --platform web --source-maps external --output-dir dist-web
       - name: Check Customer and Captain types and Web exports
         run: |
           for role in customer captain; do
             (cd "apps/$role" && node_modules/.bin/tsc --noEmit -p tsconfig.json &&
-              node_modules/.bin/expo export --platform web --output-dir dist)
+              node_modules/.bin/expo export --platform web --source-maps external --output-dir dist)
           done
       - name: Check Operator types and Vite build
         run: |
           cd apps/operator
           node_modules/.bin/tsc --noEmit -p tsconfig.json
-          node_modules/.bin/vite build
+          node_modules/.bin/vite build --sourcemap
       - name: Exercise real PostgreSQL, Kratos and sandboxed Web journeys
         env:
           BTHWANI_BROWSER: '1'
@@ -151,8 +151,11 @@ jobs:
           export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
           export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
           export BTHWANI_POSTMAN_PR_HEAD="${{ github.event.pull_request.head.sha || '' }}"
+          export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
+          node tests/journeys/_shared/browser-coverage.cjs --prepare
           mkdir -p coverage/go-runtime
           GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          node tests/journeys/_shared/browser-coverage.cjs coverage/browser.lcov
           test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/merchant-store-contract.json"
           test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/product-contract.json"
           go tool covdata textfmt -i=coverage/go-runtime -o=coverage/go-runtime.out
@@ -172,7 +175,7 @@ jobs:
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Verify coverage reports
         run: |
-          for report in go-unit.out go-runtime.out gateway.out go-migrate.out client.lcov theme.lcov node.lcov python.xml; do
+          for report in go-unit.out go-runtime.out gateway.out go-migrate.out client.lcov theme.lcov node.lcov browser.lcov python.xml; do
             test -s "coverage/$report"
           done
           grep -q '^SF:.*\.ts$' coverage/client.lcov

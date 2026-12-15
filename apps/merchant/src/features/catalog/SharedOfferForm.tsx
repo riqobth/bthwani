@@ -1,4 +1,4 @@
-import { parseCatalogInteger } from './catalog-input';
+import { parseIntegerInput } from '@bthwani/api-client';
 import { useState,useRef } from 'react';
 import { Button, Input, Paragraph, YStack } from 'tamagui';
 import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
@@ -7,7 +7,7 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
  const [price,setPrice]=useState(String(pending?.priceMinor??item.priceMinor));
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
- const amount=parseCatalogInteger(price,1,Number.MAX_SAFE_INTEGER);
+ const amount=parseIntegerInput(price,1,Number.MAX_SAFE_INTEGER);
  const valid=amount!==null&&typeof globalThis.crypto?.randomUUID==='function';
  async function submit(){
   if(busy||submitting||submittingRef.current||(!pending&&!valid))return;

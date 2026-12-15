@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Clean-source product qualification from the active worktree."""
 import hashlib
+import json
 import os
 import pathlib
 import shutil
@@ -19,7 +20,7 @@ for key, executable in {
 os.environ.setdefault("BTHWANI_NODE",shutil.which("node") or
                       shutil.which("node",path=str(pathlib.Path.home()/".local/bin")) or "")
 os.environ.setdefault("BTHWANI_CACHE",str(pathlib.Path.home()/".cache/bthwani"))
-for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN"):
+for key in ("GO","PNPM","NODE","SQLC","OAPI","TS_OPENAPI","AIR","CACHE","POSTMAN","BROWSER_COVERAGE_DIR"):
  name="BTHWANI_"+key
  if os.environ.get(name):
   os.environ[name]=os.path.abspath(os.path.expanduser(os.environ[name]))
@@ -48,6 +49,11 @@ with tempfile.TemporaryDirectory(prefix="bthwani-product-check-") as td:
  print("PASS clean product source snapshot",len(files),"files",flush=True)
  env={**os.environ,"BTHWANI_WORKTREE":str(work)}
  env.pop("BTHWANI_LIVE_WORKSPACE",None)
+ if env.get("BTHWANI_BROWSER_COVERAGE_DIR"):
+  # Use the actual snapshot selection, not an invented Git checkout or file scan.
+  inventory=work/".browser-coverage-sources.json"
+  inventory.write_text(json.dumps([str(p) for p in files]))
+  env["BTHWANI_BROWSER_COVERAGE_INVENTORY"]=str(inventory)
  r=subprocess.run(["/bin/sh",str(work/"tests/journeys/merchant-store-access/qualification/verify-worktree.sh")],cwd=work,env=env)
  if r.returncode:raise SystemExit(r.returncode)
  assert query_outputs=={"backend/"+str(p) for p in verify_outputs(work/"backend")}, "generated SQL output inventory changed"

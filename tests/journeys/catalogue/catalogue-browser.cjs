@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -5,10 +6,12 @@ let stage='login';
 async function verify(){
  const [url,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
  try{
   const context=await browser.newContext({viewport:{width:430,height:850}});
   const page=await context.newPage();
+  await coverage.start(page, 'merchant', url);
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -114,6 +117,6 @@ async function verify(){
   const s=await source.json(),a=await alias.json();
   assert.equal(s.stockId,a.stockId);assert.equal(s.availableQty,0);assert.equal(a.availableQty,0);
   console.log('PASS actual Merchant private and shared creation lost-reply replay across session-screen remount');
- }finally{await browser.close()}
+ }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }
 verify().catch(e=>{console.error('Catalogue browser',stage,e.name,e.message.split('\n')[0]);process.exitCode=1});
