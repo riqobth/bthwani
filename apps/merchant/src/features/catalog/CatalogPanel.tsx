@@ -1,10 +1,11 @@
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
+import { FixedPackForm } from './FixedPackForm';
 import { StockDetailPanel } from './StockDetailPanel';
 import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
 import { useState,useRef } from 'react';
 import type { CatalogAttempt } from './catalog-attempt';
-import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
+import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import type { StockDetail, CatalogItem, CreateSharedOfferInput, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
 
 type Props = {
@@ -31,12 +32,13 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  const [price,setPrice]=useState(privateAttempt?String(privateAttempt.priceMinor):'');
  const [currency,setCurrency]=useState(privateAttempt?.currency??'YER');
  const [stock,setStock]=useState(privateAttempt?String(privateAttempt.stockQty):'1');
+ const [packForm,setPackForm]=useState(false);
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
 
  const parsedPrice=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
  const parsedStock=parseIntegerInput(stock,0,2147483647);
- const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(
+ const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(!packForm&&
   typeof globalThis.crypto?.randomUUID==='function'&&title.trim().length>0&&unit.trim().length>0&&
   /^[A-Z]{3}$/.test(currency.trim())&&parsedPrice!==null&&parsedStock!==null));
  const formLocked=busy||submitting||creationBlocked||!!pending;
@@ -58,27 +60,27 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  }
 
  return (
-  <YStack gap="3">
-   <H3 text="right">الكتالوج والأسعار</H3>
-   {creationBlocked?<Paragraph text="right">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Paragraph>:null}
-   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Paragraph text="right">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Paragraph>:null}
+  <Stack gap="md">
+   <SectionTitle align="right">الكتالوج والأسعار</SectionTitle>
+   {creationBlocked?<Body align="right">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
+   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body align="right">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
    {items.length === 0 ? (
-    <Paragraph text="right">لا توجد أصناف في هذا المتجر بعد.</Paragraph>
+    <Body align="right">لا توجد أصناف في هذا المتجر بعد.</Body>
    ) : (
     items.map(item => (
-     <YStack key={item.id} testID={"catalog-offer-"+item.id} gap="2" p="3" borderWidth={1} borderColor="border-color" rounded="4">
-      <Paragraph text="right">
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+      <Body align="right">
        {item.title} — {item.unit} ({item.priceMinor} {item.currency})
-      </Paragraph>
-      <Paragraph text="right">
+      </Body>
+      <Body align="right">
        المخزون: {item.stockQty} · {item.available ? 'متاح' : 'متوقف'}
-      </Paragraph>
+      </Body>
       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
       {detail?.itemId===item.id?<StockDetailPanel detail={detail} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock}/>:null}
       <Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>}
-      <YStack flexDirection="row" gap="2">
+      <Stack flexDirection="row" gap="sm">
        <Button
         disabled={busy||editingId===item.id}
         onPress={() =>
@@ -111,22 +113,25 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
        >
         +1 مخزون
        </Button>
-      </YStack>
-     </YStack>
+      </Stack>
+     </Stack>
     ))
    )}
-   <YStack gap="2">
-    <Paragraph text="right">إضافة صنف جديد</Paragraph>
-    <Input text="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
-    <Input text="right" aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
-    <Input text="right" direction="ltr" aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
-    <Input text="right" direction="ltr" aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
-    <Input text="right" direction="ltr" aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
-    {privateAttempt&&!submitting?<Paragraph text="right">لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Paragraph>:null}
+   <Stack gap="sm">
+    <Body align="right">إضافة صنف جديد</Body>
+    <Field align="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
+    {!pending&&!packForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
+    {!pending&&packForm?<FixedPackForm busy={formLocked} currency={currency.trim()} onClose={()=>setPackForm(false)}
+     onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setStock(String(pack.stockQty));setPackForm(false)}}/>:null}
+    <Field align="right" aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
+    <Field align="right" direction="ltr" aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
+    <Field align="right" direction="ltr" aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
+    <Field align="right" direction="ltr" aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
+    {privateAttempt&&!submitting?<Body align="right">لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}
     <Button disabled={!canSubmit} onPress={()=>void submitNew()}>
      {privateAttempt?'إعادة تأكيد إضافة المنتج':'إضافة منتج'}
     </Button>
-   </YStack>
-  </YStack>
+   </Stack>
+  </Stack>
  );
 }

@@ -36,3 +36,10 @@ test('detect transitive platform coupling and terminate on cycles',()=>{
  assert.deepEqual(dependencyPath(graph,operator.name,ui.name),[operator.name,bridge.name,ui.name]);
  assert.equal(dependencyPath(graph,operator.name,'@bthwani/api-client'),undefined);
 });
+
+test('detect named, conditional, functional and local-palette color decisions while allowing semantic roles',()=>{
+ const source='<Tag color={active ? "green" : "red"}/><Box style={{backgroundColor:"rgba(0,0,0,.4)"}}/><Box color="onBrand"/><Tag color="success"/>';
+ assert.deepEqual(rawColors('a.tsx',source),['color=green','color=red','backgroundColor=rgba(0,0,0,.4)']);
+ assert.deepEqual(rawColors('a.tsx','const palette={success:"#00ff00"};'),['palette.success=#00ff00']);
+ assert.deepEqual(rawColors('a.tsx','<Box style={{padding:27}} id="#123456"/>'),[]);
+});

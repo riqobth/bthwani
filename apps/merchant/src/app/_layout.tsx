@@ -1,10 +1,14 @@
 import { Stack } from 'expo-router';
-import { useColorScheme } from 'react-native';
-import { TamaguiProvider } from 'tamagui';
-import { config } from '../../tamagui.config';
-export default function RootLayout(){
-  const scheme=useColorScheme();
-  return <TamaguiProvider config={config} defaultTheme={scheme==='dark'?'dark':'light'}>
-    <Stack screenOptions={{headerShown:false}} />
-  </TamaguiProvider>;
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
+
+function AppRoutes(){
+ const theme=useDesignTheme();
+ return <SafeAreaView style={{flex:1,backgroundColor:theme.canvas}}>
+  <Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:theme.canvas}}} />
+ </SafeAreaView>;
+}
+
+export default function Layout(){
+ return <ThemeProvider><AppRoutes/></ThemeProvider>;
 }

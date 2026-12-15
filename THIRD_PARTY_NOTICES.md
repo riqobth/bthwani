@@ -1,10 +1,9 @@
 # Third-party notices — candidate source
 
-This record covers notices for the generated source checked into this candidate.
+This record covers notices for generated source and adapted reference UI patterns and design values checked into this candidate.
 It is not an outbound BTHWANI license or approval to redistribute installed
 dependencies, compiled executables, app bundles, images, or other artifacts.
-No reference-portfolio source, installed packages, tool binaries, real data or
-credentials are included in this change.
+No complete reference applications, branded assets, installed packages, tool binaries, real data or credentials are included.
 
 | Generated source | Generator / exact upstream source | License retained |
 | --- | --- | --- |
@@ -17,3 +16,18 @@ The checked-in outputs are generated against BTHWANI-authored SQL/OpenAPI;
 the manifests/locks identify external dependencies but do not vendor them.
 Full direct/transitive admission, applicable notices for distributed
 artifacts, security and owner licensing decisions remain separate gates.
+
+
+## Adapted reference presentation
+
+| Owner | Exact reference and scope | License retained |
+| --- | --- | --- |
+| `packages/design-tokens`, `packages/ui-expo`, Customer discovery | [Delivery Plus customer, 4de75ed](https://github.com/Delivery-Plus0/delivery-plus-customer-app/tree/4de75ed6b2b7f717fc182e13c7bb447c277ba312): `src/constants/theme.ts`, UI button/input/screen/quantity patterns and cart presentation; adapted product-independent scales, status pairs and interaction structures, no branded assets or business/service code | [MIT](docs/third-party/delivery-plus-ui.txt) |
+| `packages/design-tokens`, Customer discovery | [Enatega frontend, d9eb29e](https://github.com/enatega/food-delivery-multivendor/tree/d9eb29e8b32b6ec11ee038f94d43caa0eba54bab): `enatega-multivendor-app/src/ui/designSystem/tokens.js` and `src/components/CartItem/CartItem.js`; adapted semantic neutral/light/dark values and quantity feedback, no backend or proprietary assets | [MIT](docs/third-party/enatega-ui.txt) |
+
+The original reference names/brands, imagery, fonts and dependencies are not licensed for use merely by this record. These entries record the actual bounded adaptations, not approval of an entire upstream product. Mercur/Medusa administrative navigation and system-theme patterns were inspected as behavioral references only; no code or assets imported.
+
+
+## Shared brand typography
+
+The unmodified Readex Pro Regular (400), SemiBold (600) and Bold (700) font binaries at `packages/brand/src/fonts/` are from [@expo-google-fonts/readex-pro 0.4.1](https://www.npmjs.com/package/@expo-google-fonts/readex-pro/v/0.4.1), the exact version and SHA-512 integrity recorded in the inspected Delivery Plus lockfile. The assets retain the [SIL Open Font License 1.1](packages/brand/src/fonts/OFL-ReadexPro.txt). Only the three required original font binaries and their license are adopted, not the generator or other reference assets. The shared semantic typography contract is in design-tokens; Expo and Operator load the same source assets through their native renderers.

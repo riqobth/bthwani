@@ -3,11 +3,11 @@
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": true,
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*.tsx",
-    "src/**/*.ts",
-    "tamagui.config.ts"
+    "src/**/*.ts"
   ]
 }

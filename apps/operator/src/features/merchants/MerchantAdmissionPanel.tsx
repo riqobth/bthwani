@@ -31,9 +31,9 @@ interface MerchantAdmissionPanelProps {
 }
 
 const STATE_LABELS: Record<MerchantAccount['state'], { text: string; color: string }> = {
-  active: { text: 'نشط', color: 'green' },
-  pending: { text: 'قيد المراجعة', color: 'gold' },
-  suspended: { text: 'موقوف', color: 'red' },
+  active: { text: 'نشط', color: 'success' },
+  pending: { text: 'قيد المراجعة', color: 'warning' },
+  suspended: { text: 'موقوف', color: 'error' },
 };
 
 export function MerchantAdmissionPanel({

@@ -1,4 +1,4 @@
-import { Button, H3, Paragraph, YStack } from 'tamagui';
+import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import type { Order, OrderTransitionInput } from '@bthwani/api-client';
 
 type Props = {
@@ -28,31 +28,31 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 
 export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
  return (
-  <YStack gap="3">
-   <H3 text="right">طلبات المتجر</H3>
+  <Stack gap="md">
+   <SectionTitle align="right">طلبات المتجر</SectionTitle>
    <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
    {orders.length === 0 ? (
-    <Paragraph text="right">لا توجد طلبات لهذا المتجر بعد.</Paragraph>
+    <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
     orders.map(order => (
-     <YStack key={order.id} gap="2" p="3" borderWidth={1} borderColor="border-color" rounded="4">
-      <Paragraph text="right">
+     <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+      <Body align="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
-      </Paragraph>
-      {order.totalMinor===0?<Paragraph text="right">لا يتطلب دفعًا · الاستلام من المتجر</Paragraph>:null}
+      </Body>
+      {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.deliveryStatus ? (
-       <Paragraph text="right">{deliveryLabel[order.deliveryStatus]}</Paragraph>
+       <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}
       {order.items.map(line => (
-       <Paragraph key={line.itemId} text="right">
+       <Body key={line.itemId} align="right">
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
-       </Paragraph>
+       </Body>
       ))}
-      <YStack flexDirection="row" flexWrap="wrap" gap="2">
+      <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'pending' ? (
         <>
          <Button
-          theme="accent"
+          variant="primary"
           disabled={busy}
           onPress={() => onTransition(order.id, { action: 'accept', revision: order.revision })}
          >
@@ -68,7 +68,7 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
        ) : null}
        {order.status === 'accepted' ? (
         <Button
-         theme="accent"
+         variant="primary"
          disabled={busy}
          onPress={() => onTransition(order.id, { action: 'mark_ready', revision: order.revision })}
         >
@@ -77,7 +77,7 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
        ) : null}
        {order.deliveryStatus === 'assigned' ? (
         <>
-         <Button theme="accent" disabled={busy}
+         <Button variant="primary" disabled={busy}
           onPress={() => onTransition(order.id, { action: 'authorize', revision: order.revision })}>
           السماح بالاستلام
          </Button>
@@ -89,17 +89,17 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         <Button
-         theme="accent"
+         variant="primary"
          disabled={busy}
          onPress={() => onTransition(order.id, { action: 'complete', revision: order.revision })}
         >
          إكمال الطلب
         </Button>
        ) : null}
-      </YStack>
-     </YStack>
+      </Stack>
+     </Stack>
     ))
    )}
-  </YStack>
+  </Stack>
  );
 }

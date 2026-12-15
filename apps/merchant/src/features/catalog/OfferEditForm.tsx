@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, H4, Input, Paragraph, YStack } from 'tamagui';
+import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import { parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
 
 export type OfferUpdateOutcome='confirmed'|'conflict'|'rejected'|'unknown';
@@ -49,39 +49,39 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    if(result!=='unknown')setAttempt(null);
   }finally{inFlight.current=false;setSubmitting(false)}
  }
- return <YStack gap="3" p="3" borderTopWidth={1} borderColor="border-color">
-  <H4 text="right">تحرير العرض</H4>
-  <Paragraph text="right">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Paragraph>
-  <YStack gap="1">
-   <Paragraph text="right" fontWeight="700">بيانات المنتج</Paragraph>
-   <Paragraph text="right">اسم المنتج</Paragraph>
-   <Input aria-label="اسم المنتج المعدّل" text="right" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
-  </YStack>
-  <YStack gap="1">
-   <Paragraph text="right" fontWeight="700">السعر والتوفر</Paragraph>
-   <Paragraph text="right">السعر بالوحدة الصغرى</Paragraph>
-   <Input aria-label="سعر العرض المعدّل" text="right" direction="ltr" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
-   <Paragraph text="right">العملة</Paragraph>
-   <Input aria-label="عملة العرض المعدّل" text="right" direction="ltr" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
+ return <Stack gap="md" padding="md" borderTopWidth={1} borderColor="border">
+  <ItemTitle align="right">تحرير العرض</ItemTitle>
+  <Body align="right">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">بيانات المنتج</Body>
+   <Body align="right">اسم المنتج</Body>
+   <Field aria-label="اسم المنتج المعدّل" align="right" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
+  </Stack>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">السعر والتوفر</Body>
+   <Body align="right">السعر بالوحدة الصغرى</Body>
+   <Field aria-label="سعر العرض المعدّل" align="right" direction="ltr" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
+   <Body align="right">العملة</Body>
+   <Field aria-label="عملة العرض المعدّل" align="right" direction="ltr" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
    <Button disabled={locked} onPress={()=>change('available',!draft.available)}>{draft.available?'العرض متاح — إيقاف':'العرض متوقف — تفعيل'}</Button>
-  </YStack>
-  <YStack gap="1">
-   <Paragraph text="right" fontWeight="700">المخزون</Paragraph>
-   <Paragraph text="right">الوحدة</Paragraph>
-   <Input aria-label="وحدة العرض المعدّلة" text="right" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
-   {unit!==base.unit?<Paragraph text="right">تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Paragraph>:null}
-   <Paragraph text="right">الرصيد المتاح بعد التعديل</Paragraph>
-   <Input aria-label="كمية العرض المعدّلة" text="right" direction="ltr" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
-   <Paragraph text="right">إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Paragraph>
-  </YStack>
-  {attempt&&outcome==='unknown'?<Paragraph role="alert" text="right">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Paragraph>:null}
-  {stale&&!attempt?<YStack gap="1">
-   <Paragraph role="alert" text="right">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Paragraph>
+  </Stack>
+  <Stack gap="xs">
+   <Body align="right" emphasis="strong">المخزون</Body>
+   <Body align="right">الوحدة</Body>
+   <Field aria-label="وحدة العرض المعدّلة" align="right" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
+   {unit!==base.unit?<Body align="right">تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Body>:null}
+   <Body align="right">الرصيد المتاح بعد التعديل</Body>
+   <Field aria-label="كمية العرض المعدّلة" align="right" direction="ltr" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
+   <Body align="right">إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
+  </Stack>
+  {attempt&&outcome==='unknown'?<Body role="alert" align="right">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
+  {stale&&!attempt?<Stack gap="xs">
+   <Body role="alert" align="right">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
-  </YStack>:null}
-  {outcome==='conflict'&&!stale?<Paragraph role="alert" text="right">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Paragraph>:null}
-  {!valid&&!attempt?<Paragraph text="right">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Paragraph>:null}
-  <Button theme="accent" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
+  </Stack>:null}
+  {outcome==='conflict'&&!stale?<Body role="alert" align="right">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Body>:null}
+  {!valid&&!attempt?<Body align="right">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  <Button variant="primary" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
   <Button disabled={busy||submitting} onPress={onClose}>{attempt?'إغلاق التحرير دون تأكيد النتيجة':'إلغاء التحرير'}</Button>
- </YStack>;
+ </Stack>;
 }

@@ -118,7 +118,7 @@ export function CaptainAdmissionPanel({
       key: 'active',
       width: 120,
       render: (active: boolean) => (
-        <Tag color={active ? 'green' : 'red'}>{active ? 'نشط' : 'موقوف'}</Tag>
+        <Tag color={active ? 'success' : 'error'}>{active ? 'نشط' : 'موقوف'}</Tag>
       ),
     },
     {

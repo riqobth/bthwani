@@ -5,7 +5,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 
 async function verify(){
- const [url,[email,password],storeId,paidId,freeId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,[email,password],storeId,paidId,freeId,packId,merchantToken]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps','customer','dist');
  let stage='launch';
@@ -102,6 +102,133 @@ async function verify(){
   await mixedCard.getByText(/الإجمالي\s*\u2066150 YER\u2069/).waitFor();
   await mixedCard.getByText('الدفع بالمحفظة',{exact:true}).waitFor();
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
+  if(packId!==undefined&&packId!==null){
+   stage='buy exact fixed measurement packs';
+   await page.goto(url+'/?shop='+storeId);
+   const pack=page.getByTestId('market-offer-'+packId);
+   await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   stage='verify fixed-pack quantity input';
+   const quantity=pack.getByLabel('كمية Synthetic fixed mass pack',{exact:true});
+   const packWrites=[];
+   page.on('request',r=>{if(r.url()===url+'/orders'&&r.method()==='POST')packWrites.push(r)});
+   for(const invalid of ['','1.5','1e2','9','10001']){
+    await quantity.fill(invalid);
+    assert.equal(await quantity.inputValue(),invalid);
+    assert.ok(await confirm.isDisabled());
+   }
+   await quantity.fill('٣');
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   stage='preserve private draft across temporary account read';
+   const walletURL=url+'/wallet';
+   let releaseWallet;
+   const holdWallet=new Promise(resolve=>{releaseWallet=resolve});
+   const delayWallet=async route=>{await holdWallet;return route.continue()};
+   await page.route(walletURL,delayWallet);
+   try{
+    const requested=page.waitForRequest(r=>r.url()===walletURL&&r.method()==='GET');
+    await page.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+    await requested;
+    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor({state:'detached'});
+    assert.ok(await quantity.isDisabled());
+   }finally{releaseWallet();await page.unroute(walletURL,delayWallet)}
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isEnabled());
+   stage='preserve fixed-pack draft while browsing marketplace';
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   const savedCart=page.getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
+   await savedCart.waitFor();
+   stage='review fixed-pack after authoritative Merchant price change';
+   // A real authorized Merchant update while the Customer browses away.
+   const merchantContext=await browser.newContext();
+   const headers={'X-Session-Token':merchantToken};
+   const itemsURL=url+'/stores/'+storeId+'/items';
+   const ownerItems=await merchantContext.request.get(itemsURL,{headers});
+   assert.equal(ownerItems.status(),200);
+   const initial=(await ownerItems.json()).find(i=>i.id===packId);
+   const {title,unit,priceMinor,currency,stockQty,available,revision}=initial;
+   const changed=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor:325,currency,stockQty,available,revision}});
+   assert.equal(changed.status(),200);
+   const updated=await changed.json();
+   await savedCart.locator('..').getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await pack.getByText('325 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   await pack.getByText('تغير العرض.',{exact:false}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isDisabled());
+   assert.equal(packWrites.length,0);
+   await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
+   await page.getByText('الإجمالي 975 YER',{exact:true}).waitFor();
+   stage='review fixed-pack after price restoration';
+   // Return the synthetic fixture to its original price and require review again.
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   await savedCart.waitFor();
+   const restored=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor,currency,stockQty,available,revision:updated.revision}});
+   assert.equal(restored.status(),200);
+   await merchantContext.close();
+   await savedCart.locator('..').getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   assert.ok(await confirm.isDisabled());
+   await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   assert.equal(packWrites.length,0);
+   stage='verify rebuilt cart responsive controls and live theme';
+   const {themes}=await import('../../../packages/design-tokens/src/index.ts');
+   const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
+   for(const [width,mode] of [[320,'light'],[390,'dark'],[1024,'light']]){
+    await page.setViewportSize({width,height:844});
+    await page.emulateMedia({colorScheme:mode,reducedMotion:'reduce'});
+    const el=await confirm.elementHandle();
+    await page.waitForFunction(({el,expected})=>getComputedStyle(el).backgroundColor===expected,{el,expected:rgb(themes[mode].action)});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'horizontal overflow at '+width);
+    const box=await quantity.boundingBox();
+    assert.ok(box&&box.height>=44&&box.width>=44,'quantity touch target at '+width);
+    const cardBounds=await pack.boundingBox();
+    for(const name of ['إضافة Synthetic fixed mass pack','إنقاص Synthetic fixed mass pack']){
+     const buttonBounds=await pack.getByRole('button',{name,exact:true}).boundingBox();
+     assert.ok(buttonBounds&&buttonBounds.width>=44&&buttonBounds.height>=44,'quantity button touch target');
+     assert.ok(buttonBounds.x>=cardBounds.x&&buttonBounds.x+buttonBounds.width<=cardBounds.x+cardBounds.width+1,'quantity button contained within card at '+width);
+    }
+    assert.equal(await quantity.inputValue(),'٣');
+    if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+     await pack.scrollIntoViewIfNeeded();
+     await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-'+width+'-'+mode+'.png')});
+    }
+   }
+   await page.setViewportSize({width:390,height:844});
+   await page.emulateMedia({colorScheme:'light',reducedMotion:'reduce'});
+   await page.getByRole('button',{name:'إفراغ سلة هذا المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إفراغ السلة',exact:true}).waitFor();
+   assert.equal(await quantity.inputValue(),'٣');
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   assert.equal(await quantity.inputValue(),'٣');
+   assert.ok(await confirm.isEnabled());
+   assert.equal(packWrites.length,0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await pack.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-cart-quantity.png')});
+   }
+   stage='commit reviewed fixed-pack order';
+   const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await confirm.click();
+   const result=await response;assert.equal(result.status(),200);
+   const order=await result.json();
+   assert.deepEqual(order.items,[{itemId:packId,title:'Synthetic fixed mass pack',unit:'عبوة 250 غ',unitPriceMinor:300,quantity:3,lineTotalMinor:900}]);
+   assert.equal(order.totalMinor,900);assert.equal(order.paymentStatus,'unpaid');
+   const card=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+   await card.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+   const publicItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
+   assert.equal(publicItems.find(i=>i.id===packId).stockQty,5);
+   const cancelResponse=page.waitForResponse(r=>r.url()===url+'/orders/'+order.id+'/cancel'&&r.request().method()==='POST');
+   await card.getByText('إلغاء الطلب',{exact:true}).click();
+   await card.getByText('تأكيد الإلغاء',{exact:true}).click();
+   const cancelled=await cancelResponse;assert.equal(cancelled.status(),200);
+   assert.deepEqual((await cancelled.json()).items,order.items);
+   await card.getByText('ملغى',{exact:true}).waitFor();
+   const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
+   assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
+  }
  }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
  finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

@@ -1,0 +1,62 @@
+import {parseIntegerInput,type Offer,type ReviewedCheckout} from '@bthwani/api-client';
+
+type Expected=ReviewedCheckout['items'][number]['expected'];
+export type DraftLine={itemId:number;raw:string;expected:Expected};
+export type Cart=Record<number,DraftLine>;
+export type StoreCarts=Record<number,Cart>;
+export type CartDrafts={owner:string|undefined;stores:StoreCarts};
+// A transient unavailable read hides the draft but does not change its owner.
+// An actual identity change discards the old draft; it is never reassigned.
+export function adoptDraftOwner(drafts:CartDrafts,owner:string|undefined):CartDrafts{
+ return drafts.owner===owner?drafts:{owner,stores:{}};
+}
+export function visibleDrafts(drafts:CartDrafts,owner:string|undefined,ready:boolean):StoreCarts{
+ return ready&&drafts.owner===owner?drafts.stores:{};
+}
+export function updateDraft(drafts:CartDrafts,owner:string|undefined,id:number,update:(cart:Cart)=>Cart):CartDrafts{
+ if(drafts.owner!==owner)return drafts;
+ return {owner,stores:{...drafts.stores,[id]:update(drafts.stores[id]??{})}};
+}
+
+const expectedOffer=(offer:Offer):Expected=>({title:offer.title,unit:offer.unit,priceMinor:offer.priceMinor,currency:offer.currency});
+export function draftQuantity(line:DraftLine){return parseIntegerInput(line.raw,0,10000)}
+export function sameOffer(line:DraftLine,offer:Offer){
+ const e=line.expected;
+ return e.title===offer.title&&e.unit===offer.unit&&e.priceMinor===offer.priceMinor&&e.currency===offer.currency;
+}
+export function editLine(cart:Cart,offer:Offer,raw:string):Cart{
+ const previous=cart[offer.id];
+ if(draftQuantity({itemId:offer.id,raw,expected:expectedOffer(offer)})===0){
+  return removeLine(cart,offer.id);
+ }
+ return {...cart,[offer.id]:{itemId:offer.id,raw,expected:previous?.expected??expectedOffer(offer)}};
+}
+export function removeLine(cart:Cart,id:number):Cart{
+ const next={...cart};delete next[id];return next;
+}
+export function reviewLine(cart:Cart,offer:Offer):Cart{
+ const line=cart[offer.id];
+ return line?{...cart,[offer.id]:{...line,expected:expectedOffer(offer)}}:cart;
+}
+
+export function reviewCart(cart:Cart,offers:Offer[]){
+ const lines=Object.values(cart);
+ const byId=new Map(offers.map(o=>[o.id,o]));
+ const items:ReviewedCheckout['items']=[];
+ const errors:Record<number,'missing'|'changed'|'quantity'>={};
+ for(const line of lines){
+  const offer=byId.get(line.itemId);
+  const qty=draftQuantity(line);
+  if(!offer){errors[line.itemId]='missing';continue}
+  if(!sameOffer(line,offer)){errors[line.itemId]='changed';continue}
+  if(qty===null||qty<1||qty>offer.stockQty){errors[line.itemId]='quantity';continue}
+  items.push({itemId:line.itemId,quantity:qty,expected:line.expected});
+ }
+ const currency=items[0]?.expected.currency;
+ const mixed=items.some(i=>i.expected.currency!==currency);
+ const tooMany=lines.length>50;
+ const sum=items.reduce((n,i)=>n+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n);
+ const overflow=sum>BigInt(Number.MAX_SAFE_INTEGER);
+ const valid=lines.length>0&&Object.keys(errors).length===0&&!mixed&&!tooMany&&!overflow;
+ return {lines,items,errors,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
+}

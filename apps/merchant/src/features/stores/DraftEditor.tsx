@@ -1,4 +1,4 @@
-import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
+import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import type { DraftProfile } from '@bthwani/api-client';
 
 const fields = [
@@ -20,19 +20,19 @@ export function DraftEditor({profile,busy,change,save}:Props){
  const published=profile.stage==='published';
  const locked=submitted||published;
  const complete=fields.every(([key])=>profile[key].trim());
- return <YStack gap="3">
-  <H3 text="right">{published?'المتجر منشور':submitted?'بانتظار المراجعة':'تعديل المسودة'}</H3>
-  <Paragraph text="right">{published?'المتجر منشور ومتاح للعملاء.':submitted?'المتجر غير منشور. اسحب الطلب لتعديل بياناته.':'يمكنك حفظ بيانات جزئية. أكمل الحقول الأربعة قبل إرسال المسودة للمراجعة.'}</Paragraph>
-  {fields.map(([key,label,limit])=><YStack key={key} gap="1">
-   <Paragraph text="right">{label}</Paragraph>
-   <Input text="right" aria-label={label} value={profile[key]} maxLength={limit}
+ return <Stack gap="md">
+  <SectionTitle align="right">{published?'المتجر منشور':submitted?'بانتظار المراجعة':'تعديل المسودة'}</SectionTitle>
+  <Body align="right">{published?'المتجر منشور ومتاح للعملاء.':submitted?'المتجر غير منشور. اسحب الطلب لتعديل بياناته.':'يمكنك حفظ بيانات جزئية. أكمل الحقول الأربعة قبل إرسال المسودة للمراجعة.'}</Body>
+  {fields.map(([key,label,limit])=><Stack key={key} gap="xs">
+   <Body align="right">{label}</Body>
+   <Field align="right" aria-label={label} value={profile[key]} maxLength={limit}
     disabled={busy||locked} onChangeText={value=>change({...profile,[key]:value})}/>
-  </YStack>)}
+  </Stack>)}
   {published?null:submitted?
    <Button disabled={busy} onPress={()=>save({...profile,stage:'draft'})}>سحب طلب المراجعة</Button>:
    <>
     <Button disabled={busy||!profile.name.trim()} onPress={()=>save(profile)}>حفظ التعديلات</Button>
-    <Button theme="accent" disabled={busy||!complete} onPress={()=>save({...profile,stage:'submitted'})}>إرسال للمراجعة</Button>
+    <Button variant="primary" disabled={busy||!complete} onPress={()=>save({...profile,stage:'submitted'})}>إرسال للمراجعة</Button>
    </>}
- </YStack>;
+ </Stack>;
 }

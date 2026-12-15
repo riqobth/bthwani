@@ -32,20 +32,29 @@ function imports(file, text) {
  visit(tree);
  return found;
 }
-// Catch literal colors in actual visual properties, not arbitrary strings or IDs.
-const visualColor = /^(?:bg|background|backgroundColor|color|colorPrimary|border(?:Color|Top|Bottom|Left|Right)|fill|stroke|shadowColor)$/;
+// Detect visual colors in props, conditional expressions and local palette
+// declarations without treating arbitrary text, IDs or semantic status names as colors.
+const visualColor = /^(?:bg|background(?:Color)?|color(?:[A-Z]\w*)?|border(?:\w*Color|Top|Bottom|Left|Right)?|fill|stroke|shadowColor)$/;
+const colorLiteral = v => /#[a-f0-9]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\s*\(/i.test(v) ||
+ /^(?:white|black|red|green|blue|gold|orange|purple|cyan|magenta|volcano|geekblue|lime|yellow|pink|gray|grey|brown|navy|teal)$/i.test(v);
 function rawColors(file,text) {
  const tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true),found=[];
+ function value(node,name){
+  if(!node)return;
+  if(ts.isJsxExpression(node)||ts.isParenthesizedExpression(node)||ts.isAsExpression(node)||ts.isSatisfiesExpression(node))return value(node.expression,name);
+  if(ts.isStringLiteralLike(node)){if(colorLiteral(node.text))found.push(name+'='+node.text);return;}
+  if(ts.isConditionalExpression(node)){value(node.whenTrue,name);value(node.whenFalse,name);return;}
+  if(ts.isObjectLiteralExpression(node))for(const p of node.properties){if(ts.isPropertyAssignment(p))value(p.initializer,name+'.'+p.name.getText(tree));}
+ }
  function visit(node){
   if(ts.isJsxAttribute(node)||ts.isPropertyAssignment(node)){
    const name=node.name.getText(tree).replace(/^['"]|['"]$/g,'');
-   let val=node.initializer;
-   if(val&&ts.isJsxExpression(val))val=val.expression;
-   if(visualColor.test(name)&&val&&ts.isStringLiteralLike(val)&&(/#[a-f0-9]{3,8}\b/i.test(val.text)||/^(white|black)$/i.test(val.text)))found.push(name+'='+val.text);
+   if(visualColor.test(name))value(node.initializer,name);
   }
+  if(ts.isVariableDeclaration(node)&&ts.isIdentifier(node.name)&&/^(?:palette|colors|themeColors|(?:light|dark)Colors)$/i.test(node.name.text))value(node.initializer,node.name.text);
   ts.forEachChild(node,visit);
  }
- visit(tree);return found;
+ visit(tree);return [...new Set(found)];
 }
 function dependencyNames(unit) {
  return {...unit.manifest.dependencies,...unit.manifest.devDependencies,...unit.manifest.peerDependencies,...unit.manifest.optionalDependencies};
@@ -146,7 +155,7 @@ function check() {
  }
 
  const shared=units.get('@bthwani/ui-expo');
- if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','tamagui']){
+ if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','expo','expo-font']){
   const app=units.get('@bthwani/'+role);if(!app)continue;
   try{
    const resolve=u=>fs.realpathSync(createRequire(path.join(u.dir,'package.json')).resolve(lib));

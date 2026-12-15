@@ -1009,11 +1009,18 @@ try:
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id]),text=True,timeout=90,check=True)
+   packs=[i for i in get(f'/public/stores/{pub_id}/items')[1] if i['title']=='Synthetic fixed mass pack']
+   pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' else None
+   if pack_id is not None:
+    check('Merchant fixed pack stored as exact unit, count and price',len(packs)==1 and packs[0]['unit']=='عبوة 250 غ' and packs[0]['stockQty']==8 and packs[0]['priceMinor']==300)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id,pack_id,d[1]]),text=True,timeout=140,check=True)
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
-   check('actual Customer browser creates free pickup and mixed order',len(created_browser)==2 and len(browser_free)==len(browser_mixed)==1 and browser_free[0]['status']=='cancelled' and browser_free[0]['paymentStatus']=='not_required' and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   check('actual Customer browser creates free pickup and mixed order',len(created_browser)==2+int(pack_id is not None) and len(browser_free)==len(browser_mixed)==1 and browser_free[0]['status']=='cancelled' and browser_free[0]['paymentStatus']=='not_required' and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   if pack_id is not None:
+    pack_orders=[o for o in created_browser if o['totalMinor']==900]
+    check('fixed pack browser order preserves original measured label and exact reservation release',len(pack_orders)==1 and pack_orders[0]['status']=='cancelled' and pack_orders[0]['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={pack_orders[0]['id']}")=='released:3' and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
    browser_order=browser_mixed[0]
    status,released=call(url,f"/orders/{browser_order['id']}/cancel",'POST',{'revision':browser_order['revision']},token(a[1]))
    check('mixed browser order cancellation restores shared stock without payment',status==200 and released['status']=='cancelled' and get('/wallet',a[1])[1]==wallet_before and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
@@ -1067,7 +1074,7 @@ try:
    ui=edit/'apps/merchant';be=edit/'backend'
    ui.mkdir(parents=True);be.mkdir();gw.mkdir()
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
-   for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
+   for n in ('app.json','package.json','tsconfig.json'):shutil.copy2(APP/n,ui/n)
    shutil.copytree(APP/'src',ui/'src')
    for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))

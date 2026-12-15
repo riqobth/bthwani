@@ -1,6 +1,5 @@
-import { colors } from '@bthwani/design-tokens';
 import { useEffect, useState } from 'react';
-import { Button, H4, Paragraph, YStack } from 'tamagui';
+import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import { type CaptainTask } from '@bthwani/api-client';
 import { DeliveryBoard, type Send, type Commit } from '@bthwani/ui-expo/delivery-board';
 
@@ -26,18 +25,18 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
    return duration?'تم تحديث فترة التوفر.':'تم إيقاف العروض الجديدة.';
   },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
  }
- return <YStack gap="3">
-  <YStack p="4" rounded={18} bg={colors.surfaceTint} gap="2">
-   <H4 text="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</H4>
-   <Paragraph text="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Paragraph>
+ return <Stack gap="md">
+  <Stack padding="lg" radius="card" background="tint" gap="sm">
+   <ItemTitle align="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</ItemTitle>
+   <Body align="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Body>
    {minutes?<Button disabled={busy} onPress={()=>update(0)}>إيقاف العروض</Button>:<>
-    <Button disabled={busy} bg={colors.actionPrimary} color={colors.textOnAction} onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
+    <Button disabled={busy} variant="primary" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
     <Button disabled={busy} onPress={()=>update(60)}>استقبال العروض لمدة ساعة</Button>
    </>}
-  </YStack>
-  {!tasks.length?<Paragraph text="right">لا توجد مهام متاحة حاليًا.</Paragraph>:null}
+  </Stack>
+  {!tasks.length?<Body align="right">لا توجد مهام متاحة حاليًا.</Body>:null}
   {tasks.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>)}
- </YStack>;
+ </Stack>;
 }
 
 export default function Captain(){
