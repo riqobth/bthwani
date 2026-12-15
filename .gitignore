@@ -24,3 +24,6 @@ __pycache__/
 /apps/merchant/dist-web/
 
 /backend/idstore-config-*/
+
+# Sonar local analysis metadata
+.scannerwork/
