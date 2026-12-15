@@ -243,6 +243,33 @@ try:
         identities=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")
         repeat=finish(start(migrations,29))
         check("v29 repeat preserves allocated stock identities",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==identities)
+        # Create a real pending v29 order in a currency with no scheduled
+        # agreement, so v30 must recover an actual outstanding obligation.
+        stock_offer=sql("SELECT catalog.create_item(lpad('8102',32,'0')::uuid,8101,gen_random_uuid(),'Legacy pending stock fixture','piece',100,'USD',5,true)")
+        assert int(stock_offer)>0
+        legacy_pending=sql("SELECT commerce.create_order(lpad('8101',32,'0')::uuid,8101,gen_random_uuid(),ARRAY["+stock_offer+"]::bigint[],ARRAY[2])")
+        assert int(legacy_pending)>0
+        before_stock=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")
+        before_lines=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")
+        before_orders=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")
+        before_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
+        before_finance=financial_state()
+        # A mismatched historical held unit must stop the entire migration,
+        # not invent a conversion or silently release an obligation.
+        sql("UPDATE commerce.order_items SET unit='mismatched legacy unit' WHERE order_id="+legacy_pending)
+        result=finish(start(migrations,30))
+        check("v30 rejects unresolved held-unit mismatch atomically",result[0]!=0 and "explicit unit reconciliation" in result[2] and version()=="29" and sql("SELECT to_regclass('inventory.reservations') IS NULL AND to_regclass('inventory.movements') IS NULL")=="t" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==before_stock)
+        sql("UPDATE commerce.order_items SET unit='piece' WHERE order_id="+legacy_pending)
+        result=finish(start(migrations,30))
+        if result[0]: print("Stock lifecycle migration diagnostic",result[2][-2000:],flush=True)
+        check("v30 preserves exact existing stock, orders, snapshots and financial data",result[0]==0 and version()=="30" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==before_stock and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")==before_lines and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==before_orders and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==before_terms and financial_state()==before_finance)
+        check("v30 baseline preserves known obligations without inventing historical movements",sql("SELECT state||':'||quantity||':'||origin FROM inventory.reservations WHERE order_id="+legacy_pending)=="held:2:legacy_snapshot" and sql("SELECT (SELECT count(*) FROM inventory.movements)=(SELECT count(*) FROM inventory.stock) AND NOT EXISTS(SELECT FROM inventory.movements WHERE kind<>'opening' OR origin<>'legacy_baseline' OR order_id IS NOT NULL)")=="t")
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+legacy_pending+",1)=2; ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+legacy_pending+",1)=2; END $$; COMMIT;")
+        check("migrated held reservation releases once against its real available baseline",sql("SELECT available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id="+stock_offer)=="5" and sql("SELECT state FROM inventory.reservations WHERE order_id="+legacy_pending)=="released" and sql("SELECT count(*) FROM inventory.movements WHERE order_id="+legacy_pending+" AND kind='release' AND available_before=3 AND available_after=5")=="1")
+        check("v30 runtime cannot directly mutate or invoke private inventory lifecycle",sql("SELECT NOT has_table_privilege('scope_runtime','inventory.reservations','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.movements','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.reserve(bigint,uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.finish_reservation(bigint,uuid,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.recount_available(uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.finish_order_stock(bigint,text)','EXECUTE')")=="t")
+        movement_snapshot=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")
+        repeat=finish(start(migrations,30))
+        check("v30 repeated migration does not recreate opening balances or obligations",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==movement_snapshot)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -395,7 +395,7 @@ try:
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
-  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(uuid,integer)','EXECUTE')")=='t')
+  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.reserve(bigint,uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.finish_reservation(bigint,uuid,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.recount_available(uuid,text,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.reservations','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.movements','INSERT,UPDATE,DELETE')")=='t')
   private_identity_sql="SELECT concat_ws(':',i.sku_id,k.variant_id,v.product_id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id WHERE i.id="+str(item1['id'])
   private_identity=sql(private_identity_sql)
   check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
@@ -444,6 +444,7 @@ try:
   check('concurrent order creation returns one order',all(r==ord_results[0] and r[0]==200 for r in ord_results))
   o1=ord_results[0][1]
   check('order reserves stock and computes total',o1['status']=='pending' and o1['totalMinor']==600 and o1['revision']=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
+  check('single offer with a held obligation cannot relabel stock',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**restored_item,'unit':'box','stockQty':3,'revision':'4'},token(d[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
   check('changed order requestId conflicts',call(url,'/orders','POST',{**ord_req,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==409)
   check('other customer cannot access or cancel order',get('/orders',b[1])==(200,[]) and get(f"/orders/{o1['id']}",b[1])[0]==404 and call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(b[1]))[0]==404)
   race_a={'requestId':'c3333333-3333-4333-8333-333333333333','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
@@ -474,6 +475,7 @@ try:
   check('merchant marks order ready',st==200 and o3_ready['status']=='ready' and o3_ready['revision']=='3')
   st,o3_done=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('merchant completes order',st==200 and o3_done['status']=='completed' and o3_done['revision']=='4')
+  check('walk-in completion consumes reservation without a second stock debit',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o3['id']}")=='consumed:1' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={o3['id']} AND kind='consume' AND available_before=available_after")=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==4)
   stage='finance double-entry ledger'
   check('runtime cannot write finance tables directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.accounts','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.postings','INSERT,UPDATE,DELETE')")=='t')
   credit_req={'requestId':'d1111111-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'}
@@ -690,6 +692,7 @@ try:
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
+  check('delivery completion consumes its reservation exactly once',sql(f"SELECT state FROM inventory.reservations WHERE order_id={delivery_id}")=='consumed' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={delivery_id} AND kind='consume' AND available_before=available_after")=='1')
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   stage='commission agreements and policy settlement'
@@ -726,15 +729,18 @@ try:
   check('aggregated demand cannot oversell one stock identity',call(url,'/orders','POST',shared_body(2,[(first,3),(alias,3)]),token(a[1]))[0]==409 and shared_qty()=='5' and shared_revs()=='1,1')
   st,both=call(url,'/orders','POST',shared_body(3,[(first,2),(alias,2)]),token(a[1]))
   check('aggregate successful reservation decrements once and invalidates both offer revisions',st==200 and both['totalMinor']==600 and shared_qty()=='1' and shared_revs()=='2,2' and sql(f"SELECT count(DISTINCT stock_id) FROM commerce.order_items WHERE order_id={both['id']}")=='1')
+  check('shared order records one aggregate durable obligation and reserve movement',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='held:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='reserve' AND available_before=5 AND available_after=1 AND quantity=4")=='1')
   check('stale alias editor cannot overwrite reserved quantity',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'1'},token(d[1]))[0]==409 and shared_qty()=='1')
   cancel_shared=lambda:call(url,f"/orders/{both['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   check('aggregate release and retry restore stock exactly once',cancel_shared()[0]==200 and cancel_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='3,3')
+  check('shared order records exactly one release movement and resolved obligation',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='released:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='release' AND available_before=1 AND available_after=5 AND quantity=4")=='1')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    aliases=list(pool.map(lambda p:call(url,'/orders','POST',p[1],token(p[0])),[(a[1],shared_body(4,[(first,4)])),(b[1],shared_body(5,[(alias,4)]))]))
   check('different customers competing through different offers cannot oversell shared stock',sorted(x[0] for x in aliases)==[200,409] and shared_qty()=='1' and shared_revs()=='4,4')
   shared_winner=next(x[1] for x in aliases if x[0]==200)
   reject_shared=lambda:call(url,f"/stores/{pub_id}/orders/{shared_winner['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
   check('merchant rejection restores captured shared stock once',reject_shared()[0]==200 and reject_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='5,5')
+  check('rejection records one terminal release',sql(f"SELECT state FROM inventory.reservations WHERE order_id={shared_winner['id']}")=='released' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={shared_winner['id']} AND kind='release'")=='1')
   check('shared unit cannot be relabeled through an individual offer',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'box','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))[0]==409 and shared_qty()=='5')
   st,renamed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
   check('shared name edits invalidate both offer revisions',st==200 and shared_revs()=='6,6' and all(x['title']=='Shared name edited' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
@@ -828,6 +834,8 @@ try:
   st,receipt=call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))
   check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
+  check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')
+  check('reservation quantities and dispositions reconcile to exact order lines and effects',sql("WITH demand AS (SELECT oi.order_id,oi.stock_id,sum(oi.quantity)::integer AS quantity,CASE WHEN o.status IN ('pending','accepted','ready') THEN 'held' WHEN o.status IN ('cancelled','rejected') THEN 'released' ELSE 'consumed' END AS state FROM commerce.order_items oi JOIN commerce.orders o ON o.id=oi.order_id GROUP BY oi.order_id,oi.stock_id,o.status) SELECT NOT EXISTS(SELECT FROM demand d FULL JOIN inventory.reservations r USING(order_id,stock_id) WHERE d.quantity IS DISTINCT FROM r.quantity OR d.state IS DISTINCT FROM r.state) AND NOT EXISTS(SELECT FROM inventory.reservations r WHERE (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind='reserve')<>1 OR (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind IN ('release','consume'))<>CASE WHEN r.state='held' THEN 0 ELSE 1 END)")=='t')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)
