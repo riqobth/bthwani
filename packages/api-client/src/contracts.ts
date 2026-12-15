@@ -30,4 +30,6 @@ export type StoreCommission=components['schemas']['StoreCommission'];
 export type SetStoreCommissionInput=components['schemas']['SetStoreCommissionInput'];
 export type UnsettledOrder=components['schemas']['UnsettledOrder'];
 export type AccountProfile=components['schemas']['AccountProfile'];
+export type MerchantAgreementVersion=components['schemas']['MerchantAgreementVersion'];
+export type AgreementConsentReceipt=components['schemas']['AgreementConsentReceipt'];
 export type Session={mode:'native';token:string}|{mode:'browser'};

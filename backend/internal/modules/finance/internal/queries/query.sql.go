@@ -11,6 +11,23 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consentMerchantAgreementVersion = `-- name: ConsentMerchantAgreementVersion :one
+SELECT finance.consent_merchant_agreement_version($1::uuid,$2::bigint,$3::uuid)::uuid AS evidence_ref
+`
+
+type ConsentMerchantAgreementVersionParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetVersion pgtype.UUID
+}
+
+func (q *Queries) ConsentMerchantAgreementVersion(ctx context.Context, arg ConsentMerchantAgreementVersionParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, consentMerchantAgreementVersion, arg.Subject, arg.TargetStore, arg.TargetVersion)
+	var evidence_ref pgtype.UUID
+	err := row.Scan(&evidence_ref)
+	return evidence_ref, err
+}
+
 const creditCustomerWallet = `-- name: CreditCustomerWallet :one
 SELECT finance.credit_customer_wallet($1::uuid, $2::bigint,
  $3::uuid, $4::bigint, $5::text)::bigint AS entry_id
@@ -115,6 +132,22 @@ func (q *Queries) ListCustomerWallets(ctx context.Context, providerSubject pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const listMerchantAgreementVersions = `-- name: ListMerchantAgreementVersions :one
+SELECT finance.list_merchant_agreement_versions($1::uuid,$2::bigint)::jsonb AS versions
+`
+
+type ListMerchantAgreementVersionsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListMerchantAgreementVersions(ctx context.Context, arg ListMerchantAgreementVersionsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listMerchantAgreementVersions, arg.Subject, arg.TargetStore)
+	var versions []byte
+	err := row.Scan(&versions)
+	return versions, err
 }
 
 const listMerchantWallets = `-- name: ListMerchantWallets :many

@@ -747,8 +747,30 @@ try:
                tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview'),
               ('82010000-0000-4000-8000-000000000002',{pub_id},'USD',200,'order_total','platform','wallet','truncate_minor',
                tstzrange(now()-interval '2 hours',now()-interval '1 hour','[)'),'synthetic_preview');
-       INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref)
-       SELECT id,6,gen_random_uuid() FROM finance.store_agreement_versions;
+       """)
+  agreement_id='82010000-0000-4000-8000-000000000001'
+  expired_id='82010000-0000-4000-8000-000000000002'
+  agreement_path=f'/stores/{pub_id}/agreement-versions'
+  consent_path=f'{agreement_path}/{agreement_id}/consent'
+  check('merchant sees own synthetic versions with exact terms and no approval',get(agreement_path,d[1])[0]==200 and any(v['versionId']==agreement_id and v['commissionBps']==400 and v['scope']=='synthetic_preview' and not v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]))
+  check('other scoped merchant cannot read or consent agreement',get(agreement_path,a[1])==(200,[]) and call(url,consent_path,'POST',None,token(a[1]))[0]==404)
+  check('operator cannot consent on behalf of merchant',call(url,consent_path,'POST',None,token(op[1]))[0]==404)
+  check('unauthenticated agreement read denied',call(url,agreement_path)[0]==401)
+  check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
+  check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id]),text=True,timeout=90,check=True)
+   check('actual Merchant browser confirms immutable synthetic agreement',True)
+  st,consent=call(url,consent_path,'POST',None,token(d[1]))
+  check('consent creates or reads back one durable receipt',st==200 and consent['versionId']==agreement_id and call(url,consent_path,'POST',None,token(d[1]))==(200,consent) and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id='"+agreement_id+"'")=='1')
+  check('consent never creates review or activation',any(v['versionId']==agreement_id and v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]) and sql("SELECT count(*) FROM finance.agreement_reviews")=='0' and sql("SELECT count(*) FROM finance.agreement_activations")=='0')
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
+  check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
+  check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))
+  # Review and activation remain owner-only fixtures, not actual operator authority.
+  sql("""INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref)
+       SELECT id,6,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='82010000-0000-4000-8000-000000000002';
        INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
        SELECT version_id,person_id,5,gen_random_uuid() FROM finance.agreement_consents;
        INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)

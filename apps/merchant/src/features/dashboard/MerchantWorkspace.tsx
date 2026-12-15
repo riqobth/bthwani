@@ -1,7 +1,8 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { productClient as merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import { DraftEditor } from '../stores/DraftEditor';
@@ -86,6 +87,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [orders,setOrders]=useState<Order[]|null>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
+ const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
  const [notice,setNotice]=useState('');
  const [draftName,setDraftName]=useState('');
  const [pending,setLocalPending]=useState<StoreDraft|null>(null);
@@ -158,7 +160,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -197,7 +199,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
@@ -213,6 +215,27 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function loadAgreements(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setAgreements(null);
+  try{setAgreements({storeId:selected.id,versions:await client.merchantAgreementVersions(session,selected.id)})}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
+ }
+ async function consentAgreement(versionId:string){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');setAgreements(null);
+  try{
+   await client.consentMerchantAgreementVersion(session,selected.id,versionId);
+   const rows=await client.merchantAgreementVersions(session,selected.id);
+   if(!rows.some(v=>v.versionId===versionId&&v.consented))throw new ServiceError(503);
+   setAgreements({storeId:selected.id,versions:rows});setNotice('تم تسجيل الموافقة التجريبية؛ تحقق من حالة المراجعة والتفعيل المعروضة.');
+  }catch(e){
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+   else if(e instanceof ServiceError&&e.status===409)setError('النسخة منتهية أو الموافقة متعارضة. حدّث الاتفاقيات.');
+   else setError('لم يتم تأكيد نتيجة الموافقة. حدّث الاتفاقيات للتحقق قبل إعادة المحاولة.');
+  }finally{setBusy(false)}
  }
  async function setStoreCaptain(personId:number,active:boolean):Promise<boolean>{
   if(!client||!session||!selected||busy||logoutPending)return false;
@@ -360,6 +383,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
      {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {profile?<AgreementPanel key={selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>
@@ -372,7 +396,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     </YStack>
     <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
      onQueryChange={value=>{setQuery(value);clearSelection()}}
-     onClearQuery={()=>{setQuery('');setSelected(null)}} onSelect={detail}/>
+     onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
     </YStack>:null}
    </YStack>}
    {busy?<Spinner aria-label="جارٍ التحميل"/>:null}

@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
-import type { WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder } from '../contracts';
-import { record,storeId,trimmedText } from './primitives';
+import type { WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
+import { record,storeId,trimmedText,isNonNilUuid } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
@@ -96,4 +96,28 @@ function parseWalletBalance(value:unknown):WalletBalance{
 export function parseWallets(value:unknown):WalletBalance[]{
  if(!Array.isArray(value))throw new ServiceError(503);
  return value.map(parseWalletBalance);
+}
+
+export function parseMerchantAgreementVersions(value:unknown,id:number):MerchantAgreementVersion[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map((v:unknown)=>{
+  if(!record(v)||Array.isArray(v)||Object.keys(v).length!==14||
+   !isNonNilUuid(v.versionId)||v.storeId!==id||
+   typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)||!isValidBps(v.commissionBps)||
+   v.commissionBasis!=='order_total'||v.collector!=='platform'||v.paymentMode!=='wallet'||
+   v.rounding!=='truncate_minor'||v.scope!=='synthetic_preview'||
+   typeof v.effectiveFrom!=='string'||typeof v.effectiveUntil!=='string'||
+   !Number.isFinite(Date.parse(v.effectiveFrom))||!Number.isFinite(Date.parse(v.effectiveUntil))||
+   Date.parse(v.effectiveFrom)>=Date.parse(v.effectiveUntil)||
+   typeof v.consented!=='boolean'||typeof v.reviewed!=='boolean'||typeof v.scheduled!=='boolean'||
+   (v.reviewed&&!v.consented)||(v.scheduled&&!v.reviewed))throw new ServiceError(503);
+  return v as MerchantAgreementVersion;
+ });
+ if(new Set(rows.map(v=>v.versionId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+export function parseAgreementConsentReceipt(value:unknown,versionId:string):AgreementConsentReceipt{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
+  value.versionId!==versionId||!isNonNilUuid(value.evidenceRef))throw new ServiceError(503);
+ return {versionId,evidenceRef:value.evidenceRef};
 }

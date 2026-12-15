@@ -57,3 +57,9 @@ ORDER BY order_id;
 
 -- name: SettleOrderByPolicy :one
 SELECT finance.settle_order_by_policy(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
+
+-- name: ListMerchantAgreementVersions :one
+SELECT finance.list_merchant_agreement_versions(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS versions;
+
+-- name: ConsentMerchantAgreementVersion :one
+SELECT finance.consent_merchant_agreement_version(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_version)::uuid)::uuid AS evidence_ref;

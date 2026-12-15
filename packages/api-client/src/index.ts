@@ -6,7 +6,7 @@ import { record,storeId,validDraftText,isNonNilUuid,validToken,serviceOrigin } f
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
-import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets } from './validation/finance';
+import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
 import { parseOrder,customerOrder,parseOrders } from './validation/commerce';
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
@@ -265,6 +265,18 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseWallets(r.data);
+  }),
+  merchantAgreementVersions:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/agreement-versions',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseMerchantAgreementVersions(r.data,id);
+  }),
+  consentMerchantAgreementVersion:(s:Session,id:number,versionId:string)=>bounded(async signal=>{
+   if(!storeId(id)||!isNonNilUuid(versionId))throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/agreement-versions/{versionId}/consent',{signal,headers:writeHeaders(s),params:{path:{id,versionId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseAgreementConsentReceipt(r.data,versionId);
   }),
   storeSubmissions:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/store-submissions',{signal,headers:headers(s)});

@@ -4000,7 +4000,7 @@
             }
           }
         },
-        "description": "Change only the signed-in active Captain\u2019s availability for new tasks."
+        "description": "Change only the signed-in active Captain’s availability for new tasks."
       }
     },
     "/operator/merchants": {
@@ -5824,6 +5824,298 @@
           }
         }
       }
+    },
+    "/stores/{id}/agreement-versions": {
+      "get": {
+        "operationId": "ListMerchantAgreementVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic agreement versions for currently owned and granted Store; empty when none accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MerchantAgreementVersion"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/agreement-versions/{versionId}/consent": {
+      "post": {
+        "operationId": "ConsentMerchantAgreementVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Explicit synthetic consent receipt, or original receipt on identical authorized replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementConsentReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store or agreement version absent or not accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Expired version or conflicting consent actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5881,7 +6173,7 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "requestId": {
             "type": "string",
@@ -5907,25 +6199,25 @@
             "maxLength": 100,
             "minLength": 1,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -5966,22 +6258,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -5998,7 +6290,7 @@
           "reviewNote": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -6025,7 +6317,7 @@
           "note": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -6099,13 +6391,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -6152,13 +6444,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -6197,13 +6489,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -6978,7 +7270,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "commissionBps": {
             "type": "integer",
@@ -7077,11 +7369,118 @@
               "none",
               "pending",
               "active",
-            "inactive"
+              "inactive"
             ]
           },
           "isOperator": {
             "type": "boolean"
+          }
+        }
+      },
+      "MerchantAgreementVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId",
+          "storeId",
+          "currency",
+          "commissionBps",
+          "commissionBasis",
+          "collector",
+          "paymentMode",
+          "rounding",
+          "effectiveFrom",
+          "effectiveUntil",
+          "scope",
+          "consented",
+          "reviewed",
+          "scheduled"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "commissionBps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "commissionBasis": {
+            "type": "string",
+            "enum": [
+              "order_total"
+            ]
+          },
+          "collector": {
+            "type": "string",
+            "enum": [
+              "platform"
+            ]
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "wallet"
+            ]
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "truncate_minor"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "synthetic_preview"
+            ]
+          },
+          "consented": {
+            "type": "boolean"
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "scheduled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgreementConsentReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId",
+          "evidenceRef"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidenceRef": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

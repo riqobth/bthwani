@@ -555,6 +555,31 @@ test('operator commission agreements and settlement enforce contracts',async()=>
  }finally{global.fetch=originalFetch}
 });
 
+test('synthetic merchant consent binds one exact scoped version and validates readback',async()=>{
+ const versionId='82010000-0000-4000-8000-000000000001';
+ const evidenceRef='82010000-0000-4000-8000-000000000002';
+ const terms={versionId,storeId:7,currency:'YER',commissionBps:0,commissionBasis:'order_total',collector:'platform',paymentMode:'wallet',rounding:'truncate_minor',effectiveFrom:'2030-01-01T00:00:00Z',effectiveUntil:'2030-02-01T00:00:00Z',scope:'synthetic_preview',consented:false,reviewed:false,scheduled:false};
+ try{
+  fixture([terms]);
+  assert.deepEqual(await client('browser').merchantAgreementVersions(browser,7),[terms]);
+  for(const bad of [[terms,terms],[{...terms,storeId:8}],[{...terms,reviewed:true}],[{...terms,scheduled:true}],[{...terms,scope:'production'}],[{...terms,effectiveUntil:terms.effectiveFrom}],[{...terms,commissionBps:null}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').merchantAgreementVersions(browser,7),rejected(503));
+  }
+  const noRequests=fixture({});
+  await assert.rejects(client('browser').consentMerchantAgreementVersion(browser,0,versionId),rejected(400));
+  await assert.rejects(client('browser').consentMerchantAgreementVersion(browser,7,'invalid'),rejected(400));
+  assert.equal(noRequests.length,0);
+  const calls=fixture({versionId,evidenceRef});
+  assert.deepEqual(await client('browser').consentMerchantAgreementVersion(browser,7,versionId),{versionId,evidenceRef});
+  assert.equal(calls[0].method,'POST');
+  fixture({versionId:evidenceRef,evidenceRef});
+  await assert.rejects(client('browser').consentMerchantAgreementVersion(browser,7,versionId),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('browser').consentMerchantAgreementVersion(browser,7,versionId),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
 test('self-service registration and account profile endpoints enforce contracts',async()=>{
  const profile={personId:10001,merchantState:'none',captainState:'none',isOperator:false};
  try{

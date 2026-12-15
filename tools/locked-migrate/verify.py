@@ -173,6 +173,29 @@ try:
         check("concurrent agreement activation waits on the same interval",activation1.poll() is None and activation2.poll() is None)
         a1,a2=finish(activation1),finish(activation2)
         check("concurrent overlapping activation commits exactly one version",a1[0]==0 and a2[0]!=0 and "23P01" in a2[2] and sql("SELECT count(*) FROM finance.agreement_activations")=="1")
+        prior_versions=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM finance.store_agreement_versions x")
+        prior_activations=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY version_id) FROM finance.agreement_activations x")
+        prior_consents=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY version_id) FROM finance.agreement_consents x")
+        result=finish(start(migrations,26))
+        check("v26 preserves existing agreement evidence",result[0]==0 and version()=="26" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM finance.store_agreement_versions x")==prior_versions and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY version_id) FROM finance.agreement_activations x")==prior_activations and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY version_id) FROM finance.agreement_consents x")==prior_consents)
+        sql("""INSERT INTO finance.store_agreement_versions
+          (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+          VALUES(lpad('8303',32,'0')::uuid,8101,'YER',0,'order_total','platform','wallet','truncate_minor',
+                 tstzrange(now(),now()+interval '1 hour','[)'),'synthetic_preview');""")
+        def consent_fixture(pause=False):
+            query=("BEGIN; SET LOCAL ROLE scope_runtime; SELECT finance.consent_merchant_agreement_version(lpad('8102',32,'0')::uuid,8101,lpad('8303',32,'0')::uuid); "
+                   + ("SELECT pg_sleep(4); " if pause else "")+"COMMIT;")
+            proc=sp.Popen(["docker","exec",name,"psql","-XAtq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",query],
+                          stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            children.append(proc)
+            return proc
+        consent1=consent_fixture(True)
+        wait(lambda:sleeping()=="1")
+        consent2=consent_fixture()
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND state='active' AND wait_event_type='Lock' AND query LIKE '%SELECT finance.consent_merchant_agreement_version%'")=="1")
+        c1,c2=finish(consent1),finish(consent2)
+        check("concurrent identical consent returns one durable receipt",c1[0]==c2[0]==0 and c1[1].strip()==c2[1].strip() and len(c1[1].strip())==36 and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id=lpad('8303',32,'0')::uuid")=="1")
+        check("consent does not grant review or activation",sql("SELECT count(*) FROM finance.agreement_reviews WHERE version_id=lpad('8303',32,'0')::uuid")=="0" and sql("SELECT count(*) FROM finance.agreement_activations WHERE version_id=lpad('8303',32,'0')::uuid")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
