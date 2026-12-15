@@ -328,6 +328,8 @@ with (base_state / "lifecycle.lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     names = [args.service] if args.service else list(reversed(services))
     if args.action == "up":
+        if (state / "preserved").exists():
+            raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
         up(args.service)
     elif args.action == "stop":
         for name in names:
@@ -336,6 +338,8 @@ with (base_state / "lifecycle.lock").open("w") as lock:
         if not args.service:
             run(*compose, "stop")
     elif args.action == "status":
+        if (state / "preserved").exists():
+            print("Preserved data profile: startup disabled")
         for name in names:
             print(name, "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable")
         run(*compose, "ps")

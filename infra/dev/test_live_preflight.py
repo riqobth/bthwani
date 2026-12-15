@@ -71,6 +71,22 @@ class LivePreflightTests(unittest.TestCase):
         self.assertIn("Local synthetic profile: default", result.stdout)
         self.assertEqual((base / "active-profile").read_text(), "preview\n")
 
+    def test_preserved_profile_blocks_start_before_services(self):
+        base = self.home / ".local/state/bthwani" / hashlib.sha256(bytes(self.root)).hexdigest()[:12]
+        base.mkdir(parents=True)
+        (base / "preserved").touch()
+        (base / "applied").write_text("saved schema")
+        (base / "active-profile").write_text("preview\n")
+        self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
+        blocked = self.run_up("--profile", "default")
+        self.assertNotEqual(blocked.returncode, 0)
+        self.assertIn("Profile default is preserved", blocked.stderr)
+        self.assertNotIn("Qualified Node", blocked.stderr)
+        self.assertEqual((base / "applied").read_text(), "saved schema")
+        allowed = self.run_up()
+        self.assertIn("Qualified Node v24.24.0 not found", allowed.stderr)
+        self.assertNotIn("is preserved", allowed.stderr)
+
     def test_local_node_is_discovered_when_login_path_is_missing(self):
         self.env.pop("BTHWANI_NODE", None)
         self.fake_node(self.home / ".local/bin/node")
