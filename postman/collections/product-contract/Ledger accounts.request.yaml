@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/ledger/accounts"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("YER accounts balance to zero", () => { const a=pm.response.json().filter(x => x.currency === "YER"); pm.expect(a.length).to.be.greaterThan(0); pm.expect(a.reduce((sum,x) => sum+x.balanceMinor,0)).to.eql(0); });
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+    language: text/javascript
+order: 10000

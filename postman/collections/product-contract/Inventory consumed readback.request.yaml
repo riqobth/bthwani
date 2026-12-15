@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/items/8201/stock"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("stock disposition matches completed order", () => { pm.expect(pm.response.json()).to.include({storeId:Number(pm.iterationData.get("storeId")),itemId:8201,availableQty:0,heldQty:"0"}); pm.expect(pm.response.json().recentReservations.some(r => r.orderId === Number(pm.iterationData.get("versionOrderId")) && r.state === "consumed" && Number(r.quantity) === 1)).to.eql(true); });
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+      pm.test("JSON content type", () => pm.expect(pm.response.headers.get("Content-Type")).to.include("application/json"));
+    language: text/javascript
+order: 5000

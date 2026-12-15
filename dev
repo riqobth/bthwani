@@ -32,6 +32,8 @@ sys.dont_write_bytecode=True
 sys.path.insert(0,str(root/"infra/dev"))
 from source_snapshot import source_files
 from sql_sources import verify_outputs
+# The development owners are tested against the real checkout before snapshotting.
+subprocess.run([sys.executable,"-B","-m","unittest","discover","-s","infra/dev","-p","test_*.py"],cwd=root,check=True)
 query_outputs={"backend/"+str(p) for p in verify_outputs(root/"backend")}
 files=source_files(root)
 def hashes():

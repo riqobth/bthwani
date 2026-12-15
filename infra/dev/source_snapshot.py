@@ -7,7 +7,7 @@ INPUTS = (
     "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "dev",
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
     "infra/dev/check-workspace.cjs", "infra/dev/check-workspace.test.cjs",
-    "tests/journeys", "tools/locked-migrate",
+    "tests/journeys", "postman/collections", "tools/locked-migrate",
 )
 
 
