@@ -14,11 +14,60 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for AccountProfileCaptainState.
+const (
+	AccountProfileCaptainStateActive   AccountProfileCaptainState = "active"
+	AccountProfileCaptainStateInactive AccountProfileCaptainState = "inactive"
+	AccountProfileCaptainStateNone     AccountProfileCaptainState = "none"
+	AccountProfileCaptainStatePending  AccountProfileCaptainState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AccountProfileCaptainState enum.
+func (e AccountProfileCaptainState) Valid() bool {
+	switch e {
+	case AccountProfileCaptainStateActive:
+		return true
+	case AccountProfileCaptainStateInactive:
+		return true
+	case AccountProfileCaptainStateNone:
+		return true
+	case AccountProfileCaptainStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountProfileMerchantState.
+const (
+	AccountProfileMerchantStateActive    AccountProfileMerchantState = "active"
+	AccountProfileMerchantStateNone      AccountProfileMerchantState = "none"
+	AccountProfileMerchantStatePending   AccountProfileMerchantState = "pending"
+	AccountProfileMerchantStateSuspended AccountProfileMerchantState = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AccountProfileMerchantState enum.
+func (e AccountProfileMerchantState) Valid() bool {
+	switch e {
+	case AccountProfileMerchantStateActive:
+		return true
+	case AccountProfileMerchantStateNone:
+		return true
+	case AccountProfileMerchantStatePending:
+		return true
+	case AccountProfileMerchantStateSuspended:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for DeliveryInputAction.
 const (
@@ -154,22 +203,22 @@ func (e LedgerAccountAccountKind) Valid() bool {
 
 // Defines values for LedgerAccountOwnerType.
 const (
-	Captain  LedgerAccountOwnerType = "captain"
-	Customer LedgerAccountOwnerType = "customer"
-	Merchant LedgerAccountOwnerType = "merchant"
-	Platform LedgerAccountOwnerType = "platform"
+	LedgerAccountOwnerTypeCaptain  LedgerAccountOwnerType = "captain"
+	LedgerAccountOwnerTypeCustomer LedgerAccountOwnerType = "customer"
+	LedgerAccountOwnerTypeMerchant LedgerAccountOwnerType = "merchant"
+	LedgerAccountOwnerTypePlatform LedgerAccountOwnerType = "platform"
 )
 
 // Valid indicates whether the value is a known member of the LedgerAccountOwnerType enum.
 func (e LedgerAccountOwnerType) Valid() bool {
 	switch e {
-	case Captain:
+	case LedgerAccountOwnerTypeCaptain:
 		return true
-	case Customer:
+	case LedgerAccountOwnerTypeCustomer:
 		return true
-	case Merchant:
+	case LedgerAccountOwnerTypeMerchant:
 		return true
-	case Platform:
+	case LedgerAccountOwnerTypePlatform:
 		return true
 	default:
 		return false
@@ -221,24 +270,99 @@ func (e MerchantAccountState) Valid() bool {
 	}
 }
 
+// Defines values for MerchantAgreementVersionCollector.
+const (
+	MerchantAgreementVersionCollectorPlatform MerchantAgreementVersionCollector = "platform"
+)
+
+// Valid indicates whether the value is a known member of the MerchantAgreementVersionCollector enum.
+func (e MerchantAgreementVersionCollector) Valid() bool {
+	switch e {
+	case MerchantAgreementVersionCollectorPlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MerchantAgreementVersionCommissionBasis.
+const (
+	OrderTotal MerchantAgreementVersionCommissionBasis = "order_total"
+)
+
+// Valid indicates whether the value is a known member of the MerchantAgreementVersionCommissionBasis enum.
+func (e MerchantAgreementVersionCommissionBasis) Valid() bool {
+	switch e {
+	case OrderTotal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MerchantAgreementVersionPaymentMode.
+const (
+	Wallet MerchantAgreementVersionPaymentMode = "wallet"
+)
+
+// Valid indicates whether the value is a known member of the MerchantAgreementVersionPaymentMode enum.
+func (e MerchantAgreementVersionPaymentMode) Valid() bool {
+	switch e {
+	case Wallet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MerchantAgreementVersionRounding.
+const (
+	TruncateMinor MerchantAgreementVersionRounding = "truncate_minor"
+)
+
+// Valid indicates whether the value is a known member of the MerchantAgreementVersionRounding enum.
+func (e MerchantAgreementVersionRounding) Valid() bool {
+	switch e {
+	case TruncateMinor:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MerchantAgreementVersionScope.
+const (
+	SyntheticPreview MerchantAgreementVersionScope = "synthetic_preview"
+)
+
+// Valid indicates whether the value is a known member of the MerchantAgreementVersionScope enum.
+func (e MerchantAgreementVersionScope) Valid() bool {
+	switch e {
+	case SyntheticPreview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OrderPaymentStatus.
 const (
-	Held     OrderPaymentStatus = "held"
-	Released OrderPaymentStatus = "released"
-	Settled  OrderPaymentStatus = "settled"
-	Unpaid   OrderPaymentStatus = "unpaid"
+	OrderPaymentStatusHeld     OrderPaymentStatus = "held"
+	OrderPaymentStatusReleased OrderPaymentStatus = "released"
+	OrderPaymentStatusSettled  OrderPaymentStatus = "settled"
+	OrderPaymentStatusUnpaid   OrderPaymentStatus = "unpaid"
 )
 
 // Valid indicates whether the value is a known member of the OrderPaymentStatus enum.
 func (e OrderPaymentStatus) Valid() bool {
 	switch e {
-	case Held:
+	case OrderPaymentStatusHeld:
 		return true
-	case Released:
+	case OrderPaymentStatusReleased:
 		return true
-	case Settled:
+	case OrderPaymentStatusSettled:
 		return true
-	case Unpaid:
+	case OrderPaymentStatusUnpaid:
 		return true
 	default:
 		return false
@@ -326,6 +450,93 @@ func (e SetMerchantStateInputState) Valid() bool {
 	}
 }
 
+// Defines values for StockMovementKind.
+const (
+	Consume     StockMovementKind = "consume"
+	Opening     StockMovementKind = "opening"
+	Recount     StockMovementKind = "recount"
+	Release     StockMovementKind = "release"
+	Reserve     StockMovementKind = "reserve"
+	UnitRecount StockMovementKind = "unit_recount"
+)
+
+// Valid indicates whether the value is a known member of the StockMovementKind enum.
+func (e StockMovementKind) Valid() bool {
+	switch e {
+	case Consume:
+		return true
+	case Opening:
+		return true
+	case Recount:
+		return true
+	case Release:
+		return true
+	case Reserve:
+		return true
+	case UnitRecount:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StockMovementOrigin.
+const (
+	StockMovementOriginLegacyBaseline StockMovementOrigin = "legacy_baseline"
+	StockMovementOriginNative         StockMovementOrigin = "native"
+)
+
+// Valid indicates whether the value is a known member of the StockMovementOrigin enum.
+func (e StockMovementOrigin) Valid() bool {
+	switch e {
+	case StockMovementOriginLegacyBaseline:
+		return true
+	case StockMovementOriginNative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StockReservationOrigin.
+const (
+	StockReservationOriginLegacySnapshot StockReservationOrigin = "legacy_snapshot"
+	StockReservationOriginNative         StockReservationOrigin = "native"
+)
+
+// Valid indicates whether the value is a known member of the StockReservationOrigin enum.
+func (e StockReservationOrigin) Valid() bool {
+	switch e {
+	case StockReservationOriginLegacySnapshot:
+		return true
+	case StockReservationOriginNative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StockReservationState.
+const (
+	StockReservationStateConsumed StockReservationState = "consumed"
+	StockReservationStateHeld     StockReservationState = "held"
+	StockReservationStateReleased StockReservationState = "released"
+)
+
+// Valid indicates whether the value is a known member of the StockReservationState enum.
+func (e StockReservationState) Valid() bool {
+	switch e {
+	case StockReservationStateConsumed:
+		return true
+	case StockReservationStateHeld:
+		return true
+	case StockReservationStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StoreReviewDecisionDecision.
 const (
 	Publish       StoreReviewDecisionDecision = "publish"
@@ -363,6 +574,26 @@ func (e StoreSubmissionStage) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AccountProfile defines model for AccountProfile.
+type AccountProfile struct {
+	CaptainState  AccountProfileCaptainState  `json:"captainState"`
+	IsOperator    bool                        `json:"isOperator"`
+	MerchantState AccountProfileMerchantState `json:"merchantState"`
+	PersonId      int64                       `json:"personId"`
+}
+
+// AccountProfileCaptainState defines model for AccountProfile.CaptainState.
+type AccountProfileCaptainState string
+
+// AccountProfileMerchantState defines model for AccountProfile.MerchantState.
+type AccountProfileMerchantState string
+
+// AgreementConsentReceipt defines model for AgreementConsentReceipt.
+type AgreementConsentReceipt struct {
+	EvidenceRef openapi_types.UUID `json:"evidenceRef"`
+	VersionId   openapi_types.UUID `json:"versionId"`
 }
 
 // AvailabilityInput defines model for AvailabilityInput.
@@ -410,6 +641,19 @@ type CatalogItem struct {
 	Unit       string `json:"unit"`
 }
 
+// CatalogItemCreationReceipt defines model for CatalogItemCreationReceipt.
+type CatalogItemCreationReceipt struct {
+	Available  bool               `json:"available"`
+	Currency   string             `json:"currency"`
+	ItemId     int64              `json:"itemId"`
+	PriceMinor int64              `json:"priceMinor"`
+	RequestId  openapi_types.UUID `json:"requestId"`
+	StockQty   int32              `json:"stockQty"`
+	StoreId    int64              `json:"storeId"`
+	Title      string             `json:"title"`
+	Unit       string             `json:"unit"`
+}
+
 // CreateCatalogItemInput defines model for CreateCatalogItemInput.
 type CreateCatalogItemInput struct {
 	Available  bool               `json:"available"`
@@ -426,6 +670,15 @@ type CreateOrderInput struct {
 	Items     []OrderItemInput   `json:"items"`
 	RequestId openapi_types.UUID `json:"requestId"`
 	StoreId   int64              `json:"storeId"`
+}
+
+// CreateSharedOfferInput defines model for CreateSharedOfferInput.
+type CreateSharedOfferInput struct {
+	Available      bool               `json:"available"`
+	Currency       string             `json:"currency"`
+	PriceMinor     int64              `json:"priceMinor"`
+	RequestId      openapi_types.UUID `json:"requestId"`
+	SourceRevision string             `json:"sourceRevision"`
 }
 
 // CreditWalletInput defines model for CreditWalletInput.
@@ -529,6 +782,39 @@ type MerchantAccount struct {
 
 // MerchantAccountState defines model for MerchantAccount.State.
 type MerchantAccountState string
+
+// MerchantAgreementVersion defines model for MerchantAgreementVersion.
+type MerchantAgreementVersion struct {
+	Collector       MerchantAgreementVersionCollector       `json:"collector"`
+	CommissionBasis MerchantAgreementVersionCommissionBasis `json:"commissionBasis"`
+	CommissionBps   int32                                   `json:"commissionBps"`
+	Consented       bool                                    `json:"consented"`
+	Currency        string                                  `json:"currency"`
+	EffectiveFrom   time.Time                               `json:"effectiveFrom"`
+	EffectiveUntil  time.Time                               `json:"effectiveUntil"`
+	PaymentMode     MerchantAgreementVersionPaymentMode     `json:"paymentMode"`
+	Reviewed        bool                                    `json:"reviewed"`
+	Rounding        MerchantAgreementVersionRounding        `json:"rounding"`
+	Scheduled       bool                                    `json:"scheduled"`
+	Scope           MerchantAgreementVersionScope           `json:"scope"`
+	StoreId         int64                                   `json:"storeId"`
+	VersionId       openapi_types.UUID                      `json:"versionId"`
+}
+
+// MerchantAgreementVersionCollector defines model for MerchantAgreementVersion.Collector.
+type MerchantAgreementVersionCollector string
+
+// MerchantAgreementVersionCommissionBasis defines model for MerchantAgreementVersion.CommissionBasis.
+type MerchantAgreementVersionCommissionBasis string
+
+// MerchantAgreementVersionPaymentMode defines model for MerchantAgreementVersion.PaymentMode.
+type MerchantAgreementVersionPaymentMode string
+
+// MerchantAgreementVersionRounding defines model for MerchantAgreementVersion.Rounding.
+type MerchantAgreementVersionRounding string
+
+// MerchantAgreementVersionScope defines model for MerchantAgreementVersion.Scope.
+type MerchantAgreementVersionScope string
 
 // Order defines model for Order.
 type Order struct {
@@ -636,6 +922,70 @@ type SetStoreCommissionInput struct {
 	CommissionBps int32 `json:"commissionBps"`
 }
 
+// SharedOfferReceipt defines model for SharedOfferReceipt.
+type SharedOfferReceipt struct {
+	Available      bool               `json:"available"`
+	Currency       string             `json:"currency"`
+	ItemId         int64              `json:"itemId"`
+	PriceMinor     int64              `json:"priceMinor"`
+	RequestId      openapi_types.UUID `json:"requestId"`
+	SourceItemId   int64              `json:"sourceItemId"`
+	SourceRevision string             `json:"sourceRevision"`
+	StoreId        int64              `json:"storeId"`
+}
+
+// StockDetail defines model for StockDetail.
+type StockDetail struct {
+	AvailableQty       int32              `json:"availableQty"`
+	HeldQty            string             `json:"heldQty"`
+	ItemId             int64              `json:"itemId"`
+	MoreMovements      bool               `json:"moreMovements"`
+	MoreReservations   bool               `json:"moreReservations"`
+	RecentMovements    []StockMovement    `json:"recentMovements"`
+	RecentReservations []StockReservation `json:"recentReservations"`
+	SkuId              openapi_types.UUID `json:"skuId"`
+	StockId            openapi_types.UUID `json:"stockId"`
+	StoreId            int64              `json:"storeId"`
+	Unit               string             `json:"unit"`
+}
+
+// StockMovement defines model for StockMovement.
+type StockMovement struct {
+	AvailableAfter  int32               `json:"availableAfter"`
+	AvailableBefore *int32              `json:"availableBefore"`
+	Id              string              `json:"id"`
+	Kind            StockMovementKind   `json:"kind"`
+	OrderId         *int64              `json:"orderId"`
+	Origin          StockMovementOrigin `json:"origin"`
+	PreviousUnit    *string             `json:"previousUnit"`
+	Quantity        *int32              `json:"quantity"`
+	RecordedAt      time.Time           `json:"recordedAt"`
+	Unit            string              `json:"unit"`
+}
+
+// StockMovementKind defines model for StockMovement.Kind.
+type StockMovementKind string
+
+// StockMovementOrigin defines model for StockMovement.Origin.
+type StockMovementOrigin string
+
+// StockReservation defines model for StockReservation.
+type StockReservation struct {
+	OrderId    int64                  `json:"orderId"`
+	Origin     StockReservationOrigin `json:"origin"`
+	Quantity   int32                  `json:"quantity"`
+	RecordedAt time.Time              `json:"recordedAt"`
+	ResolvedAt *time.Time             `json:"resolvedAt"`
+	State      StockReservationState  `json:"state"`
+	Unit       string                 `json:"unit"`
+}
+
+// StockReservationOrigin defines model for StockReservation.Origin.
+type StockReservationOrigin string
+
+// StockReservationState defines model for StockReservation.State.
+type StockReservationState string
+
 // Store defines model for Store.
 type Store struct {
 	Id   int64  `json:"id"`
@@ -692,7 +1042,8 @@ type StoreSubmissionStage string
 
 // UnsettledOrder defines model for UnsettledOrder.
 type UnsettledOrder struct {
-	CommissionBps int32  `json:"commissionBps"`
+	// CommissionBps Order-time preview rate; null requires historical terms reconciliation
+	CommissionBps *int32 `json:"commissionBps"`
 	Currency      string `json:"currency"`
 	OrderId       int64  `json:"orderId"`
 	StoreId       int64  `json:"storeId"`
@@ -737,6 +1088,12 @@ type CreateStoreItemParams struct {
 
 // UpdateStoreItemParams defines parameters for UpdateStoreItem.
 type UpdateStoreItemParams struct {
+	// XMerchantContext Opaque identity context for matching in-memory requests after focus changes. Never authorizes access.
+	XMerchantContext *string `json:"X-Merchant-Context,omitempty"`
+}
+
+// CreateSharedStoreOfferParams defines parameters for CreateSharedStoreOffer.
+type CreateSharedStoreOfferParams struct {
 	// XMerchantContext Opaque identity context for matching in-memory requests after focus changes. Never authorizes access.
 	XMerchantContext *string `json:"X-Merchant-Context,omitempty"`
 }
@@ -786,6 +1143,9 @@ type CreateStoreItemJSONRequestBody = CreateCatalogItemInput
 // UpdateStoreItemJSONRequestBody defines body for UpdateStoreItem for application/json ContentType.
 type UpdateStoreItemJSONRequestBody = UpdateCatalogItemInput
 
+// CreateSharedStoreOfferJSONRequestBody defines body for CreateSharedStoreOffer for application/json ContentType.
+type CreateSharedStoreOfferJSONRequestBody = CreateSharedOfferInput
+
 // SettleStoreOrderJSONRequestBody defines body for SettleStoreOrder for application/json ContentType.
 type SettleStoreOrderJSONRequestBody = OrderSettleInput
 
@@ -800,6 +1160,18 @@ type ServerInterface interface {
 
 	// (PUT /captain/availability)
 	SetCaptainAvailability(w http.ResponseWriter, r *http.Request)
+
+	// (GET /me)
+	GetMe(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/captain-application)
+	ApplyCaptain(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/merchant-application)
+	ApplyMerchant(w http.ResponseWriter, r *http.Request)
+
+	// (POST /me/register)
+	RegisterPerson(w http.ResponseWriter, r *http.Request)
 
 	// (GET /merchant/wallets)
 	GetMerchantWallets(w http.ResponseWriter, r *http.Request)
@@ -885,6 +1257,12 @@ type ServerInterface interface {
 	// (GET /stores/{id})
 	GetStore(w http.ResponseWriter, r *http.Request, id int64)
 
+	// (GET /stores/{id}/agreement-versions)
+	ListMerchantAgreementVersions(w http.ResponseWriter, r *http.Request, id int64)
+
+	// (POST /stores/{id}/agreement-versions/{versionId}/consent)
+	ConsentMerchantAgreementVersion(w http.ResponseWriter, r *http.Request, id int64, versionId openapi_types.UUID)
+
 	// (GET /stores/{id}/captains)
 	ListStoreCaptains(w http.ResponseWriter, r *http.Request, id int64)
 
@@ -897,6 +1275,9 @@ type ServerInterface interface {
 	// (PUT /stores/{id}/draft)
 	SaveDraftProfile(w http.ResponseWriter, r *http.Request, id int64, params SaveDraftProfileParams)
 
+	// (GET /stores/{id}/item-creations/{requestId})
+	GetStoreItemCreationReceipt(w http.ResponseWriter, r *http.Request, id int64, requestId openapi_types.UUID)
+
 	// (GET /stores/{id}/items)
 	ListStoreItems(w http.ResponseWriter, r *http.Request, id int64)
 
@@ -905,6 +1286,12 @@ type ServerInterface interface {
 
 	// (PUT /stores/{id}/items/{itemId})
 	UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params UpdateStoreItemParams)
+
+	// (POST /stores/{id}/items/{itemId}/shared-offers)
+	CreateSharedStoreOffer(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params CreateSharedStoreOfferParams)
+
+	// (GET /stores/{id}/items/{itemId}/stock)
+	GetStoreItemStock(w http.ResponseWriter, r *http.Request, id int64, itemId int64)
 
 	// (GET /stores/{id}/orders)
 	ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64)
@@ -947,6 +1334,62 @@ func (siw *ServerInterfaceWrapper) SetCaptainAvailability(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetCaptainAvailability(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyCaptain operation middleware
+func (siw *ServerInterfaceWrapper) ApplyCaptain(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyCaptain(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyMerchant operation middleware
+func (siw *ServerInterfaceWrapper) ApplyMerchant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyMerchant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RegisterPerson operation middleware
+func (siw *ServerInterfaceWrapper) RegisterPerson(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterPerson(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1531,6 +1974,67 @@ func (siw *ServerInterfaceWrapper) GetStore(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// ListMerchantAgreementVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListMerchantAgreementVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMerchantAgreementVersions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConsentMerchantAgreementVersion operation middleware
+func (siw *ServerInterfaceWrapper) ConsentMerchantAgreementVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "versionId" -------------
+	var versionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "versionId", r.PathValue("versionId"), &versionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "versionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConsentMerchantAgreementVersion(w, r, id, versionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListStoreCaptains operation middleware
 func (siw *ServerInterfaceWrapper) ListStoreCaptains(w http.ResponseWriter, r *http.Request) {
 
@@ -1668,6 +2172,41 @@ func (siw *ServerInterfaceWrapper) SaveDraftProfile(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetStoreItemCreationReceipt operation middleware
+func (siw *ServerInterfaceWrapper) GetStoreItemCreationReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", r.PathValue("requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStoreItemCreationReceipt(w, r, id, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListStoreItems operation middleware
 func (siw *ServerInterfaceWrapper) ListStoreItems(w http.ResponseWriter, r *http.Request) {
 
@@ -1794,6 +2333,100 @@ func (siw *ServerInterfaceWrapper) UpdateStoreItem(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateStoreItem(w, r, id, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSharedStoreOffer operation middleware
+func (siw *ServerInterfaceWrapper) CreateSharedStoreOffer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSharedStoreOfferParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Merchant-Context" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Merchant-Context")]; found {
+		var XMerchantContext string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Merchant-Context", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Merchant-Context", valueList[0], &XMerchantContext, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Merchant-Context", Err: err})
+			return
+		}
+
+		params.XMerchantContext = &XMerchantContext
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSharedStoreOffer(w, r, id, itemId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStoreItemStock operation middleware
+func (siw *ServerInterfaceWrapper) GetStoreItemStock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemId" -------------
+	var itemId int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemId", r.PathValue("itemId"), &itemId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStoreItemStock(w, r, id, itemId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2074,6 +2707,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/operator/stores/{id}/commission", wrapper.SetStoreCommission)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/operator/orders/unsettled", wrapper.ListUnsettledOrders)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/operator/orders/{id}/settle", wrapper.SettleOrderByPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/register", wrapper.RegisterPerson)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/merchant-application", wrapper.ApplyMerchant)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/captain-application", wrapper.ApplyCaptain)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}/agreement-versions", wrapper.ListMerchantAgreementVersions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stores/{id}/agreement-versions/{versionId}/consent", wrapper.ConsentMerchantAgreementVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}/items/{itemId}/stock", wrapper.GetStoreItemStock)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/stores/{id}/items/{itemId}/shared-offers", wrapper.CreateSharedStoreOffer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/stores/{id}/item-creations/{requestId}", wrapper.GetStoreItemCreationReceipt)
 
 	return m
 }
@@ -2083,95 +2725,129 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"7F3rctw4dn4VVGd/JJtuqe3x7K7tX7Y8k1WNb7Hsna31eF0QebobIxLgAKDkXkVVeY08TCrvkhfIK6Rw",
+	"APDWZN/Ebt3wZ0aWSAI4OJcP54bLQSTSTHDgWg2eXQ5UNIOU4o8vokjkXL+XYsISML+hccw0E5wm76XI",
+	"QGoGavBsQhMFw0FW+dXlIKKZpoyfaKrxVeB5Onj2ecAFh8FwkAGPGZ8OhgMaaXZufsW4+/HLcKDnGQye",
+	"DZSW5qGr4YCpdxlIqoU0H3N/PhUiAcrN31OQ0YxyvcF4KlfmtxC3DpiBVIIfx+ZbEyFTqgfPBozrPzwZ",
+	"DAcp/cZS8/2n4/EfHz19+vj7J398Mn769NFwkDJu//So+CjjGqYgB1dXw4GE33ImITZTK4ZoTn9Yp15t",
+	"9eVcxemvEGkz1xdTCZAC10eCK+D6A0TAMr3hjsE5i4FH8AEmtUXnOYsHxaglhc5BKrZAovanGysvXx3W",
+	"hm1d3DllCT1lCdPzY57lmy4rZTzX9scYVCRZZl4cPBv8DaQgSotMEQ4XREwmINUBeS8UMxxCzmmSgyJK",
+	"U6kJxWcuGI/FBZlIkRIF8hwk0SyFg8GwxiPfPa7yyKMnT8YVvhgv8oUhzjlTOK3LQUa1Bmlm+PfPj0ZP",
+	"v3wej55+uRwPH/3p6ncrKVt8aFgsvI2oR5a/nIRvSFEnQa1yuF+xWVAYiyuscM+Gy5SQUsYZn55AJHis",
+	"2pe0921dmNaS1X+k6mzDVc8oj8VkciRiWBSZdzyZk4sZS4DoGVPEDUNmVJEoV1rE8wNyMhMXhGqCXzoH",
+	"aaSjuvjx6CkdTb5ctq57OEA5rJC8PoMPfvVV+SOME2XfOCDvJRgdSISZ60RIQjkRGXAr4O2iuoT5hgMh",
+	"Y5D9cvR1OGM4UJpOcXN+J42qHvzTYWnCD539PnwFCTsHOTcmJFf2NSFhp5LpKVWO5SdbWXA7u2qaiOmx",
+	"hnRTXWTlO+lQR1EuJfBo3iTzi9Hfvlx+105e1vNWZ5JF8IZxIfv97vVYSERn/67nzRl993ilTtsBGw0H",
+	"mmm7hSn99hr4VM8Gzx49tmaz+Hddjfz9l1++jcejX3759mjyyy/f/jgxPz6d/N///PeX37euOedMN4Z4",
+	"0ucIDWFgdTmwK3SzqDFFhUsrGzOssPb60nMkgRrJ2Q4B7kKYNKTHd0agfstB6bUAbRChPYhQKT2Ojap7",
+	"dD2RapUjIzxQkaZtjhs7kKE7z+/3kDV3z4fvEExtwYFGVuo/LMOJdpiC2a+Qn47tm99bArp/lTxEpaTz",
+	"rThoxwC0uit15aGWUPpkRiXE78zxIEh8db9ELo1fprczbGVz6p/uFpqVkhIz/TNNEtBbbV1q3B87IPRW",
+	"m74D18lmW75kw6pOlwrRKitt2x9/CN1qbyLtuM67ct18zKAJZamZFYvO8gxhQQTWq3vB9CyW9KLVqbvU",
+	"ufHBLb30HLivHpAPQGPr9dMzIFQpNuUQF+6P7Z0dvTmIHLVWnBT8fnwAlSd6Y39Y386sZVN0fovK9qP/",
+	"BpAD3QaYH3M9E5L9A2LHDhB/RY6I7Xfw9/Atw7HbWOKVpJO1QxwNb9gFBzlCbsnsBw7ISX6aMmVWR9yS",
+	"FaFJQiYMEuOd+tmxJzmFiZBAjP4y3ixKlHlTa4jLj3n9SJgilGTeMR1DxFKaENQNyHCL7lnn7qxP+KNk",
+	"aQox0fBNEyMoItckElxLkZBoRiWNNEhFhCSfOItEDERCltAIgwvlE+TTv/7444+vDqxe8vjqT+NrQjga",
+	"xxKU2ve8Hz+57sSju0htTlPY96QfjfsF/b14Ub1+iY0mwLigE0QjWflpwtSsVXc0tBrS0/FCycvDUhzX",
+	"9IX+IKWQKzVRI9gq4tpSGD+nCYu/MrS75mRS05MTIU9ZHAMfDAdc6K8TkfPYPlbxOUWCTxIW6dVLx+Fb",
+	"1/Itg0g7bL2hdj3JsyyZE8EJGHtAEsbBWeVzBhcQk2gG0ZnI9QF5YRiPT43tNiMRCWYGCq01cM2k4VIT",
+	"MEDn2KLKvE0Yfc3D8nYH4OX7uNZBtm2fX0M8BbltNBHf+onxuMrCVU40fCEuEPcBlTaML+EceN6eLHBK",
+	"E8qvuzmjxb/1g/P7ji8IA0OucWwYd370I/663JMsodoMgeygtEhBVnIXyrSF1RoDTx/lGOUihjV+qB0F",
+	"a7vazYU/cC3nJ3maUjm/y8dBMOvo/zRoMDSPoG9+KT7c5BktMsTjGBv8OhNJXPxDQgJUQfFvBVonsJp5",
+	"PGWao9aXV3cjVHa2jXXeOB7eToX1HjHciSdANVOjNsyJahPhilvAfn4pcX2a0l9s+s/GICdJIHIZYAsq",
+	"qc0ORCJ1h7GXVLH6YRI5TgtNk1WvZqrd5e334fvxeGV+T2QTsyDuz0cIkwngtv0oRVqbYUw1jDRLYelr",
+	"n7hmyfrvZXRutu5NA2leoO+tlYQep7UvWRrMaZ6sfEzLnEdUw9e0IajlR43bOs6Trq+qSNTVj5pzPQPN",
+	"oq+ZnU/7V3cRkOspP670Y1f0WZ09Fzl9WJGW+t5VKN/koQXm8PSs8m9lX6u70Sb3GFrYVMi3kIR4wWW0",
+	"WWJM3+p7iwDMa8YBs1+uFoMsbvfK1dXPSUcOiZkTTma2SaED84C8AsnOwfktM6GMa+lXkUtOE3MokgyU",
+	"OQl5Scl5RpE1Z5DYbUbrbH60hjnulPJrHMEbPr6qSYog8wxHY8f0WQL2d5GBgkni/v4rnjL3J9poN3rH",
+	"icsTSByxamqgMo9hNUewO+KF3HaExNvGKb8fH3AjJrnZFMH5HFbJXd03saNUld9yyjXrCpr7rz4a1yHE",
+	"Grzh8yGKATrpWKiWzaPIfVMjYRw+7kR0eqT0fj0w9q33O/EldfFMw83TmECFlAs71slk7+l8O3XSQ3Cy",
+	"c1InaLa2mVev6H/BWVr9dufkP0rKFc63n+CptaeFtcQlyLOvTdtaDanhw+hQ7dnybxW7fG9c8dH2mcL3",
+	"ORX4juYi7sKHfc20207OM0GgE/PZbYplnF1qhO9WEKMSDm1GK1e8GW01Xt/M7gOMy+N/a+zmysha26ad",
+	"gD6qFNFtq0Tb65xaFFhHGdIJ6DfV2r5t5tGz467bUXcCGlncEe4GaWanUVjKu2fDKzmFIRd/T5mKxztY",
+	"33VzIPeR9VrxEVTp0JE131Pq5YmxmK9AU5Zsy9nbARbjnnJvVrbin8f/Ue7G7/9lb/yfCglvxDmGNVRH",
+	"abqQ8KHMPuh4SkKELtrKp9ZyH+I++Nfq6duPx20Z2xEWiNens/5IlTdXD6bO8k2KC24ujfw2VLZ4Eniy",
+	"FZi1Ji8l/7fuZQu3LbJWk2s7xds/sq2Av5hokFuIePGBl5gkufILPE+cqdQyh7YvWmzbqrrbM8vOGuko",
+	"IgPuE09siNjuz9fynzbDCErXuYub5Gl7lkoPdcWrFy4km7KaIyCBKY3mX0+pgoRxQHzd2XYDg2YiV5/W",
+	"EY/mbK6V2rfcn7cRDcwWyRjiF3r9cOdNFIuW5dNnNvnFbV5jGxYVgxOTYVPyaq68ChU6Bb6q3TeT+Z0U",
+	"yXcyr+I0UzOhlzPv2izUD8tIUCI5X/pOB6/WI2K1o95iMM6plPZo157ZtuTYCqM57lSud03BxBWa1ojV",
+	"wY0be1p25r/Yyl/RuSp3uO6x50rkm7ncsrYszZl1k6Q4Tt/kGX9HyBI/+nYtX9gu8GU5/HAdt4V5Gkti",
+	"tnG53I+Sgorjodn9BsinT8evSAaSmB3m2tTo5ApwWZhtrmgKxNDBJK7nPAKJFWIi15FoNIpaK8zlfJ/L",
+	"o124ax8wLecVRGwLQYorrxVeRuv2xtF1LvlXLb7aGok2y8OFhjZX9Q3VdzTIWKyvliaBc+4kaFnK1Z/L",
+	"v6/6qJ2UL/U515sJJlyb2eDi7e3i4/7rlNYLqbQUK9Uo1CY1n7hLFNsq8a9pyhu613wSYTRxiZxEUg3P",
+	"iYHUZanljBl7xyKaEA0yVaaEV/CIJYy6GPMmCGH10XIbN/xOjkp3N82trWlYV4rbagDzKYsfWA+XG2kC",
+	"dg87uuywQZdtUPHS1i9tVx7Xt2j3UiI37kclLkSG/Yo3Kf8y/AxRLpmen5iAhaXeSykulMkEK3Bcw6xk",
+	"9LfcmBRhutBKouyDJBLijMFzcmrfJ7lJqzbYfmTdGWRKNVzQ+QF5C6YLZSTSU2ZaQuBB4C36pNygBvMz",
+	"M5b9pje+zwZCzr+eSaqF+uqGLUlDM/YTYAyl9q3OBVgvmJ/+c4Llv9RkfFNNWAzomymXmWG6OB4piunN",
+	"gMYgy+n9deQGHX0UZ9AyN0NyxicClaTVB0WpD0EETWgUgVKE8pggaiGR6083KMojBs8G44PHB2O0jBlw",
+	"mrHBs8F3B+OD72wrjRlu5KFzJRzSRkPXKei2Vh40xuNY0Sy1aN0rJHby1VSdYfq7wMbKrk5j8G+g2xrH",
+	"DgdFcr0Z7PF4bCELngHNjzTLEhbhdw5/VXajbNxsVVStbTgkbTPL3wiCJrQ+LbtpOKkjGs1gdGTP1fXx",
+	"y17YI7SxbSDRDPlk/Ki3ddky9paVvDEGnE+HxBWpD4lrz0Fsbbc4g5iUAtH3Cr/b/Qpf5HpmJC5CASyk",
+	"zzTJ5YIkwqDTlGaZYUshPR0KXVM4TPte+pPdL/2tINb5V/TGMQKHvYI9HXpf2Pf72NNXgOlVPJqTSpeE",
+	"52ZDMyk0VhKQmGpKrLME4p7XaabkkGxDM2DnA9u0CD1Q2BpnxHhjJ/73P/9L1dTHKl140q0L0XK8FPG8",
+	"N8Ivdnm/quMCcwK72qEebrRGahPrKu083iPURNrIhWQaUJhjK/nmTKrlLlT0ePfMfuw0km8fEqxMsDIP",
+	"3co8GT/dw562qpiiEU+wnNtZzqvh4DCFymlhAfS/gV1i/MZFOi1Eeo3iakOopSybc5MUCZCi9jNo4luo",
+	"jpZqYk0kTJnSYFZMSVLd6DkEmb6eTHu3wKiySPOVTKgWQX9hOoo5k3Gz8l50Di3HID4/Joj57QRcNR3d",
+	"EOz9AawHJt++udgGAv6m7Ed2gxJeeEKDiAcRDyK+RMQ9jbvF+oN74j1uzG1E6nU+2RHFgpj37N8Kctyj",
+	"HFtzd2gbwqnlh2377M/u0WvK81rFa/UQ/EKXrSX22y6IuPBzOITffXdoEPRrCLpwFxH7k3e3pL9mSvtr",
+	"i4/8w/uQ9cbltmsIe3Ect68EIb+tQh5pA8OtX40WEU7Pk0Gw+xTsw0tf0nNlvuWCz10xYn9VeUYlTUHj",
+	"3D5f2tQik8VTJhZVCoXq4d1hZea9JZt+2U28urW9zJ5D1k09t1KvYRwBSI45snGITQc9fTN6+r7Foz9S",
+	"OQVd9Rv5G1WCObq+OSpy/teDmo2K0v1Azsag62BOfIWUqyPUt8cP8DPAz4cr7wne4nJYHMXWkfna/UP7",
+	"kfjakOvIu30hHDGDjAcZdzLubiHYQMR/cG/sT8Jr10mtIeYfsNlW86KFIO1B2h+stPvY0HqC/qZ4eh9C",
+	"3rz4a5PIUDDlQbiDcHtxXdNdXOuG/aD8xS19wPfsMF5QdquVW3AZB2UdXMbBZXynbBK2lFGHue9HtBR3",
+	"1rsW7Qd11sdcK0PB331H7OJsownTHZTY27EJvaBMm2I/++kUuDbqIkpyc1eEf80aG/OL1a2Sgp4MoPZB",
+	"K5BLFl8dWnHqTk62t4yhIL+cvxcJi+ZrwVq2T0C7I0DZ5iJb3F2kjVNLMcmNgBKmFYlopnOJnUFlqoZE",
+	"eJOO1fN4aYrtBDqHuGgcKgHOaZJTVHUYPdPafyLA06B2AzztY7lWZHcHS/dSTW8XEVFu1nEKhQZi3Kof",
+	"11LJnnCFxFzhnJ9xccGr6AiNgfl7Cax2pG4epK3FJ0eqaLa73Evc6My7x+yOctC1sjt8c1aC61MlPHfX",
+	"0Ac9H+B1EHknxRZpV5uQt2Nt0908hqY43jq0vQP3cUuH9z07jxeU4CKf2ea7TuWRcn9dkyzXt7nSiz2g",
+	"9aDFA1q/9nJPFuTtVBmUalZ6gd1PfZSOMF5cznIHEf2JpgmUjbEq24jd6okuLk0Phro3Q+2sc1S7pKcr",
+	"vNtMhH4ItrnjuuKbsM/VFPQ1Us5DWDdY4mCJe7fEIZzbqxVyLSUOIwkx092nwyP8+1GutEhB2o4PO2pX",
+	"bIeyQ9yItl8v8uJp4ZtYWApCTM4ZJbHITxMYgfmGz1cOliBYgmAJ7lKCz17OXR+sCiU0kUDjubkOxV11",
+	"ErPJBDCMshvhe1AGT/oPdoY/vELfY67S+ilK3tgIP7mgh0OjpId6VUcXQqXa5grtDpj6EW4Elzpt0RmM",
+	"x+k5YbKZPQFyBlUXrsjoe+nv/YWwLhh3xwHoMVf5ZMIiZhN2RHQ2rCp3wjSkw+KiDJtm4W7MxrzC1PI6",
+	"gYRNmXmhaLYRUnl6wq2Hsb1BaVVBt+tJ9dFcOrXPdoBmwHVg7IuCqawzT5gDjr3D0GeMUaXYlBvuUeXN",
+	"M+W9AsEWBNj70JWBCRku6wFcO8g+mHz5TnRcPzuTGDRlwRkbtOF91IZ7TGAv82DQ6Yy3ETN7YXfQ8D1o",
+	"+MOI8giSJSE5/PstV/b9e2FwoXbtt9ILgzNLIB7asxSRgLseI8qlfO7jhTORxERCAtQ4/KkWqamISMK1",
+	"psEyBZ/NXbdZN5SxyQUfOQWEp+wd3W35UC2y88LMqza5PZjrnyRiQiixgV2r90eTnMe+1QChypXLWSM+",
+	"JFFCWWq2MmPRGckz8wR13hLnBUGnm3HHMZkWtbxU4QXl+FWs3nVfPCCfFOCfvIPFDuy55oD8zPQslvTC",
+	"5A3kHMeH2HpmiBaOuOYnOwkzrzw7ID+iUozA5BnYTghAZpTHYjI5EjEckBfGMZhSHc1cYwRQxNdpUU2M",
+	"3dNEzySY4sFI8FiRU5iYIfB27wPygpcKGGcTUW5KDS/chLnVy0hwY0GnlHFyai9qL858tiK6uv5i5QuX",
+	"sn8sMpz9heUPAU/5td7Sm+F93UudbQNICiApgKTdgKRq7EcL64Cn0S4KNG8IJRXGuSxpqS46wKWe4FJG",
+	"593ei/d0/jBdF+/p/BZnNVsVkNE5xm+xBxbjrg1WMLrB6AajGzwTG6aU1C/5LJjYIXrroqglkiz0hwlp",
+	"JH2aZQnGBbHsRmjzd2TLP4skDg3Xahv6g+0IWffen9LozGDlqF4TFAxmMJjBYAaDuUlPuCJ+eCjhV2se",
+	"cI2+pmtmVXIwhduawsxk70au/cLSbMoiz/fEPruPhMr6mOvkVDayke8VTuqbAYYDBVEumZ4Pnn3+ssgO",
+	"K1PrGtvzUKBRkytXcmFAPve+NuGhqYXDQn8vNxgRysgxPnyf9MP65is6opomYmposFlVAOMjmzSFg2H+",
+	"PyVZUC1Btdwj1bIG8twj4FwbZ55EItsNyBwO/jrydyPhV+BbS2rNu4z+lkN51I3sg6gkMM0EW9/zUQqp",
+	"kHOfGKJcf8yJiHJFzBBTUAfkLZybM2SuZ0Kyf4ByB0iTE1LOPaNagzRj//0zHU3Go6dfLv/w5Op3g+Cc",
+	"Cc6ZUA91m9sAoFZ7JelEL2Kwm1EriPwsCUrs16L3tlRAu+yNjHS8ub6LrVlhvESF+BCJzSRDD4Sg5/eo",
+	"598WXtniasd9+tpvU3Mq56ROBHcX8YdqsOu7qtd0Sj4sX2SnTageUILSD0o/lPdua9U0CcmwPevvw6Ip",
+	"zugc5Oq7mIrrpP1rf/FvPTifchcp1nJazbmegWZRpSmRpz8e8VxVUDI3tzm4It2ppFz7g8VzAmmm5+Ri",
+	"BpxwwWG3uQbBygQrc3vze4Ly9srj8NL9dIzXd3Dl6NHhlLIPdGqy26TTh62jF6tdbxJ5jtNt9VLt6FxQ",
+	"ENUR+4OtjG3N4fxmBmGaqMI8uC309bTtF+YK7iTRSF/h5YudqylYg2ANQrbnbm79EHIRwN2zFNAfHM/6",
+	"1QlZ67npFdRuKjEfqmGPbEuFNaLxR/7JB3f+qi5/rV71jlIkYdxoXqwhhuCXCzbyJu5A8Zj7Xtx5ZY17",
+	"iK7szA4cXtpLZY5txGX5TYxFU+Lbfnjza7ofV0Fast/gPZDeFHaJq2MmkkJ6ClLNWBYugwzm72bN3709",
+	"Fnphu+OXMDilYsr/zEpOwW6gTWbitgnPbhD0QzX5mDC2LK0C097eSzFhycPJrqgtuq0IQCJTVpPuglEL",
+	"Ri3kWmypFzFrtXRkhsNdP6nhrec2eg63VqcPQ1769czUHnuWBhMZTGQwkffSRN5QR1J/MleaTqHSljRA",
+	"gJ4Oe0xDOsLiIJu8U9xgWE2sb5Y+0JiwNM21mX2ZDILa0N1Z56qNzNcJVUpEDAdwhesSIiFNr/fMW4Sf",
+	"PhE/CdOpnGnlDTf59On41QH54RtTGO51N+OZUguR6/JTxes4DTKj52Do6jJUnhddzicMklgR6qIH5n2u",
+	"tMyR9lS5HnvzA3LkXrDWyooWYXZeRlEutkn3FQemvP/ITccn29x+X3ix87c2kanSPaFJ3tbOUY4vPZNF",
+	"9vUcSl6Rxe4EFBJQSEAhWxXCuXs2ChxShmYxczyY6h5N9Rr5OA+0wc6GrXXeYVGDcmFJfNX21gm2INiC",
+	"YAuuE3usZ58GG9BPM49GVBQPWIQW4DaTIs4jfXjy06dDeykUFqMzzjQzOfl+9v4e+6IPBKYgwjcaVc5S",
+	"7ihwQD7gulRxeMLzXCaF6b/KBH9eqwSw79rjF1OVIfVMinw6w5Ga0PuA/Llsal74ahdOd/arEjAUnMCU",
+	"RnM76ZGb2sg+4R3AuEmz6pctSmGKMD4B2Xp+q3RIQTMS3OB31g1ut7KCCW4kK6qGSdpSG0rcERq0BCgS",
+	"6mbuF0i5XY1oAgbr8xx+eGn+tywb2t7PeGvRRNvouKKAZ24hnrHMdJfwTJ7FAc8EPBPwzN4Svm2w9b7g",
+	"mnouQAAvOwEvh2pGJcQjG1Tvvr3duZsEB3fj+ESK1BRTQBGWR3+65UXjg7Ld6u0l45Q7B5MSuYygcsX6",
+	"W0E4XHjn1dC8ObQeKsPB7mI844YqPFWKplCkBlgXV9F4wrqAtCiuXzcvlIkKTdcTgXPgDj8k1PwXYqbV",
+	"81p1uYRcgQ3720uHOt1GSEkkwDtDooD3At67rv/K8hSy081U9ZXjL0m0OC4kzGoTpyJCkkVAfwH9BW/W",
+	"ZsupIwSn4R2ntji6jLUIfq79QEUDyzqTQn22ZBn1i0TO9dAhP7wv/becWsE0KaIGcSlNHo+rYUcF8hzJ",
+	"atNIU3GOjY3chUfcoUxrX9x9SE7YD8hrGxU8pQoSxsFX/GazuXLo8By4NliiSPF8W7mY1rYCoAkS+YC8",
+	"MWI1SejUBAxj1CxEy5xbFeO/sDQF9AQJFmDgHvtfR2evQFOWLOmCXbKB4jRTMxGASQAmIeMnZPzcUits",
+	"L6hfnfb5zj734PI+cd1rdbx2flJDJsQThk9lUP5B+QflH5T/bVb+h5f4fzyEgdYJdPfTPsG/lwbhDhw/",
+	"3NrudAs2pLWl/Y04al9DPAX5A9dyfpKnKZXt/UdFmiVgg/KxOUHjhGMbzDFPigsTPUl9ZyxzBM8Sqg31",
+	"jUoGnoc+pcFeBi/u7mL4VjDvV/9uVI64ksgroKHZUdeIzymemUjiYS30ammB3b7TlGkNsdNY2OtcUg1Y",
+	"xpDzMy4ueDXbX4NMVQAhuwIhlTYMnUDkY/FMACM3AUZK+t8IIHGn8i5lUHIQxCa9w9UTEQmW8Zxz3wAQ",
+	"CQlQZUL6fE4uaJKARl1BqBapkfZkftCzCARQEkBJACXLQcm9ySys7lroL9QLeLBaelkH2SMXdf0Zn1SD",
+	"fTiK7VgvbU7hWtd1+NCwszouHVEFVR38rQ9WvK+GAwVRLpmeI4J/S80h7sTxzbPPXwywfmmtX/W3X67+",
+	"fwA=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

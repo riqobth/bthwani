@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "BTHWANI Merchant Qualification",
+    "name": "BTHWANI Merchant",
     "slug": "bthwani-merchant-qualification",
     "scheme": "bthwani-merchant-qualification",
     "platforms": ["ios","android","web"],

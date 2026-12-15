@@ -183,10 +183,23 @@ settings:
 
 importers:
 
-  .: {}
+  .:
+    devDependencies:
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
 
   apps/captain:
     dependencies:
+      '@bthwani/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@bthwani/ui-expo':
+        specifier: workspace:*
+        version: link:../../packages/ui-expo
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -214,9 +227,6 @@ importers:
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(expo@58.1.3)
-      openapi-fetch:
-        specifier: 0.17.0
-        version: 0.17.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -263,6 +273,15 @@ importers:
 
   apps/customer:
     dependencies:
+      '@bthwani/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@bthwani/ui-expo':
+        specifier: workspace:*
+        version: link:../../packages/ui-expo
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -290,9 +309,6 @@ importers:
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(expo@58.1.3)
-      openapi-fetch:
-        specifier: 0.17.0
-        version: 0.17.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -339,6 +355,12 @@ importers:
 
   apps/merchant:
     dependencies:
+      '@bthwani/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@bthwani/ui-expo':
+        specifier: workspace:*
+        version: link:../../packages/ui-expo
       '@expo/dom-webview':
         specifier: 58.0.2
         version: 58.0.2(expo@58.1.3)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -366,9 +388,6 @@ importers:
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(expo@58.1.3)
-      openapi-fetch:
-        specifier: 0.17.0
-        version: 0.17.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -415,12 +434,15 @@ importers:
 
   apps/operator:
     dependencies:
+      '@bthwani/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       antd:
         specifier: 6.7.4
         version: 6.7.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      openapi-fetch:
-        specifier: 0.17.0
-        version: 0.17.0
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -450,8 +472,16 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
 
+  packages/design-tokens: {}
+
   packages/ui-expo:
     dependencies:
+      '@bthwani/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@bthwani/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
       '@tamagui/config':
         specifier: 3.3.3
         version: 3.3.3(da022223d3e672a8110dc6d726d505a5)
@@ -3666,6 +3696,16 @@ packages:
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
+
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.66.0:
+    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+    engines: {node: '>=20'}
+    hasBin: true
 
   plist@3.1.1:
     resolution: {integrity: sha512-ZIfcLJC+7E7FBFnDxm9MPmt7D+DidyQ26lewieO75AdhA2ayMtsJSES0iWzqJQbcVRSrTufQoy0DR94xHue0oA==}
@@ -9305,6 +9345,12 @@ snapshots:
   picomatch@2.3.2: {}
 
   picomatch@4.0.7: {}
+
+  playwright-core@1.66.0: {}
+
+  playwright@1.66.0:
+    dependencies:
+      playwright-core: 1.66.0
 
   plist@3.1.1:
     dependencies:

@@ -37,28 +37,28 @@ func localOrigin(value string) (*url.URL, error) {
 
 func loadLocalConfig(get func(string) string) (localConfig, error) {
 	var c localConfig
-	if get("PROBE_SYNTHETIC_LOCAL") != "1" {
+	if get("BTHWANI_API_SYNTHETIC_LOCAL") != "1" {
 		return c, errors.New("explicit synthetic local mode required")
 	}
 	var err error
-	c.identity, err = localOrigin(get("PROBE_IDENTITY_URL"))
+	c.identity, err = localOrigin(get("BTHWANI_API_IDENTITY_URL"))
 	if err != nil {
 		return c, err
 	}
-	c.listen = get("PROBE_LISTEN")
+	c.listen = get("BTHWANI_API_LISTEN")
 	if c.listen == "" {
 		c.listen = "127.0.0.1:0"
 	}
 	if !localAddress(c.listen, true) {
 		return c, errors.New("loopback listener required")
 	}
-	if value := get("PROBE_BROWSER_ORIGIN"); value != "" {
+	if value := get("BTHWANI_API_BROWSER_ORIGIN"); value != "" {
 		if _, err = localOrigin(value); err != nil {
 			return c, err
 		}
 		c.browserOrigin = value
 	}
-	dsn := get("PROBE_RUNTIME_DSN")
+	dsn := get("BTHWANI_API_RUNTIME_DSN")
 	if dsn == "" {
 		return c, errors.New("explicit synthetic database configuration required")
 	}

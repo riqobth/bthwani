@@ -1,3 +1,4 @@
+import { colors } from '@bthwani/design-tokens';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ConfigProvider } from 'antd';
@@ -9,6 +10,8 @@ if (!container) {
   throw new Error('Missing root element');
 }
 
+document.body.style.backgroundColor = colors.surfaceOperator;
+
 createRoot(container).render(
   <StrictMode>
     <ConfigProvider
@@ -16,7 +19,7 @@ createRoot(container).render(
       locale={arEG}
       theme={{
         token: {
-          colorPrimary: '#12634F',
+          colorPrimary: colors.actionPrimary,
           borderRadius: 10,
         },
       }}

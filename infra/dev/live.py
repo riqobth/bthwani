@@ -4,6 +4,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -15,11 +16,10 @@ import urllib.error
 import urllib.request
 from uuid import UUID
 
-from build import check_schema
+from build import check_schema, schema_status
 
 root = Path.cwd()
-state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
-project = "bthwani-live-" + state.name
+base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
 origin = "http://127.0.0.1:60279"
 identity = "http://127.0.0.1:60281"
 api = "http://127.0.0.1:60282"
@@ -29,7 +29,6 @@ services = {"api": (60282, "/stores", 401),
             **{role: (60283, "/" if role == "operator" else "/status", 200) for role in roles},
             "gateway": (60279, "/stores", 401)}
 env = os.environ
-compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -138,12 +137,12 @@ def seed(keys):
     email = "merchant-" + state.name + "@example.invalid"
     subject = register(email, keys["password"])
     sql = f"""BEGIN;
-    INSERT INTO scope_probe.people VALUES (1) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.people VALUES (1) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.identity_links VALUES ('{subject}',1) ON CONFLICT DO NOTHING;
     INSERT INTO merchants.merchants VALUES (101,1,'active') ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
+    INSERT INTO merchants.stores VALUES (10,'متجر تجريبي') ON CONFLICT DO NOTHING;
     INSERT INTO merchants.store_owners VALUES (10,101) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (1,10) ON CONFLICT DO NOTHING;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
         "-U", "postgres", "-d", "stores", input=sql, text=True)
@@ -159,8 +158,8 @@ def seed_operator():
     password = secrets.token_hex(16)
     subject = register(email, password)
     sql = f"""BEGIN;
-    INSERT INTO scope_probe.people VALUES (5) ON CONFLICT DO NOTHING;
-    INSERT INTO scope_probe.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.people VALUES (5) ON CONFLICT DO NOTHING;
+    INSERT INTO identity.identity_links VALUES ('{subject}',5) ON CONFLICT DO NOTHING;
     INSERT INTO operators.operators VALUES (201,5,'active') ON CONFLICT DO NOTHING;
     COMMIT;"""
     run(*compose, "exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1",
@@ -183,7 +182,38 @@ def delivery_demo():
         "-U", "postgres", "-d", "stores", input=sql, text=True)
 
 
+def check_profile_ports():
+    # Profiles isolate state, not ports. Fail before migrations if another
+    # environment owns any of the shared loopback listeners.
+    running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
+                                  text=True).splitlines())
+    ports = {60280: "db" in running, 60281: "identity" in running,
+             60282: active("api"), 60279: active("gateway"),
+             60283: any(active(role) for role in roles)}
+    for port, owned in ports.items():
+        if not owned:
+            try:
+                with socket.socket() as sock:
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                    sock.bind(("127.0.0.1", port))
+            except OSError:
+                raise SystemExit(f"Port {port} is in use outside profile {profile}; stop its owning environment first.") from None
+
+
 def up(role):
+    # Check the interpreter used by the contract generator and UI shims before
+    # changing services, dependencies or the persistent database.
+    node = Path(env.get("BTHWANI_NODE", ""))
+    if (not node.is_absolute() or node.name != "node" or
+            not node.is_file() or not os.access(node, os.X_OK)):
+        raise SystemExit("Qualified Node v24.24.0 not found. Set BTHWANI_NODE to its absolute executable path.")
+    try:
+        version = sp.check_output([node, "--version"], text=True).strip()
+    except (OSError, sp.CalledProcessError):
+        raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
+    if version != "v24.24.0":
+        raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
+    check_profile_ports()
     running = next((r for r in roles if active(r)), None)
     role = role or running or "merchant"
     if running and role != running:
@@ -246,8 +276,8 @@ def up(role):
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
-           "PROBE_SYNTHETIC_LOCAL": "1", "PROBE_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
-           "PROBE_IDENTITY_URL": identity, "PROBE_LISTEN": "127.0.0.1:60282", "PROBE_BROWSER_ORIGIN": origin})
+           "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
+           "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282", "BTHWANI_API_BROWSER_ORIGIN": origin})
     app = root / "apps" / role
     if role == "operator":
         start(role, app, [ui_bin, "--host", "127.0.0.1", "--port", "60283", "--strictPort"],
@@ -274,6 +304,7 @@ def up(role):
 parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs"])
 parser.add_argument("service", nargs="?", choices=list(services))
+parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
 if args.delivery_demo and args.action != "up":
@@ -281,12 +312,24 @@ if args.delivery_demo and args.action != "up":
 if args.action == "up" and args.service and args.service not in roles:
     parser.error("select merchant, customer, captain or operator")
 os.umask(0o077)
+selection = base_state / "active-profile"
+profile = args.profile if args.profile is not None else (selection.read_text().strip() if selection.exists() else "default")
+if not re.fullmatch(r"[a-z][a-z0-9-]{0,23}", profile):
+    parser.error("invalid local profile name")
+state = base_state if profile == "default" else base_state.with_name(base_state.name + "-" + profile)
+project = "bthwani-live-" + state.name
+compose = ["docker", "compose", "--env-file", "/dev/null", "-p", project, "-f", "infra/dev/compose.yaml"]
+base_state.mkdir(parents=True, exist_ok=True)
 state.mkdir(parents=True, exist_ok=True)
 env["LIVE_STATE"] = str(state)
-with (state / "lifecycle.lock").open("w") as lock:
+print("Local synthetic profile:", profile, flush=True)
+# All profiles of this checkout share the loopback listeners and source tree.
+with (base_state / "lifecycle.lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     names = [args.service] if args.service else list(reversed(services))
     if args.action == "up":
+        if (state / "preserved").exists():
+            raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
         up(args.service)
     elif args.action == "stop":
         for name in names:
@@ -295,6 +338,9 @@ with (state / "lifecycle.lock").open("w") as lock:
         if not args.service:
             run(*compose, "stop")
     elif args.action == "status":
+        if (state / "preserved").exists():
+            print("Preserved data profile: startup disabled")
+        print(schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied"), flush=True)
         for name in names:
             print(name, "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable")
         run(*compose, "ps")

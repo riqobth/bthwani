@@ -5,7 +5,7 @@ import {
   type LedgerEntrySummary,
   type Session,
   type productClient,
-} from '../../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 

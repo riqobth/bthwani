@@ -1,0 +1,476 @@
+import { useEffect,useMemo,useState,useRef } from 'react';
+import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
+import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
+import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { AgreementPanel } from '../finance/AgreementPanel';
+import { CaptainsPanel } from '../captains/CaptainsPanel';
+import { CatalogPanel } from '../catalog/CatalogPanel';
+import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
+import { DraftEditor } from '../stores/DraftEditor';
+import { OrdersPanel } from '../orders/OrdersPanel';
+import { StoreList } from '../stores/StoreList';
+import { MerchantSignIn } from '../auth/MerchantSignIn';
+import { restoreBrowserSession } from '../auth/browser-session';
+import { EnrollmentPanel } from '@bthwani/ui-expo/enrollment';
+import { readAccount,performEnrollment,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+const nativeApi=process.env.EXPO_PUBLIC_API_URL;
+const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
+type Intent={scope:string;draft:StoreDraft};
+type Edit={scope:string;id:number;profile:DraftProfile};
+type ScreenProps={
+ edit:Edit|null;
+ rememberEdit:(edit:Edit|null)=>void;
+ identifier:string;
+ setIdentifier:(value:string)=>void;
+ initial:Session|null;
+ remember:(session:Session|null)=>void;
+ unresolved:Intent|null;
+ retain:(intent:Intent|null)=>void;
+ catalogueAttempt:CatalogAttempt|null;
+ retainCatalogueAttempt:(attempt:CatalogAttempt|null)=>void;
+ retryLogout:boolean;
+ markLogout:(pending:boolean)=>void;
+};
+export default function Merchant(){
+ const [identifier,setIdentifier]=useState('');
+ useEffect(()=>{
+  if(Platform.OS==='web'){
+   document.documentElement.lang='ar';
+   document.documentElement.dir='rtl';
+  }
+ },[]);
+ const [visible,setVisible]=useState(true);
+ const [revision,setRevision]=useState(0);
+ const generation=useRef(0);
+ const [edit,setEdit]=useState<Edit|null>(null);
+ const [intent,setIntent]=useState<Intent|null>(null);
+ const [catalogueAttempt,setCatalogueAttempt]=useState<CatalogAttempt|null>(null);
+ const [retryLogout,setRetryLogout]=useState(false);
+ const [nativeSession,setNativeSession]=useState<Session|null>(null);
+ useEffect(()=>{
+  const hide=()=>{generation.current++;setVisible(false)};
+  const resume=()=>{setRevision(++generation.current);setVisible(true)};
+  if(Platform.OS==='web'){
+   const changed=()=>document.hidden?hide():resume();
+   document.addEventListener('visibilitychange',changed);
+   window.addEventListener('focus',resume);
+   return ()=>{
+    document.removeEventListener('visibilitychange',changed);
+    window.removeEventListener('focus',resume);
+   };
+  }
+  const sub=AppState.addEventListener('change',state=>state==='active'?resume():hide());
+  return ()=>sub.remove();
+ },[]);
+ // Remount on return so pending reads cannot repopulate a different account.
+ function current<T>(update:(v:T)=>void){
+  return (value:T)=>{if(revision===generation.current)update(value)};
+ }
+ return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
+  setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
+  remember={current<Session|null>(setNativeSession)} unresolved={intent}
+  retain={current<Intent|null>(setIntent)} catalogueAttempt={catalogueAttempt} retainCatalogueAttempt={current<CatalogAttempt|null>(setCatalogueAttempt)} retryLogout={retryLogout}
+  markLogout={current<boolean>(setRetryLogout)}/>:null;
+}
+function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
+ const wide=useWindowDimensions().width>=840;
+ const isWeb=Platform.OS==='web';
+ const client=useMemo(()=>{
+  try{
+   if(isWeb)return typeof window==='undefined'?null:merchantClient(window.location.origin,window.location.origin,'browser');
+   return nativeApi&&nativeIdentity?merchantClient(nativeApi,nativeIdentity,'native'):null;
+  }catch(e){if(e instanceof ServiceError&&e.status===400)return null;throw e;}
+ },[isWeb]);
+ const [password,setPassword]=useState('');
+ const [session,setSession]=useState<Session|null>(initial);
+ const [stores,setStores]=useState<Store[]>([]);
+ const [account,setAccount]=useState<AccountState>(undefined);
+ const [selected,setSelected]=useState<Store|null>(null);
+ const [profile,setProfile]=useState<DraftProfile|null>(null);
+ const [items,setItems]=useState<CatalogItem[]|null>(null);
+ const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
+ const [orders,setOrders]=useState<Order[]|null>(null);
+ const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
+ const [wallets,setWallets]=useState<WalletBalance[]>([]);
+ const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
+ const [notice,setNotice]=useState('');
+ const [draftName,setDraftName]=useState('');
+ const catalogueRef=useRef<CatalogAttempt|null>(catalogueAttempt);
+ function rememberCatalogue(attempt:CatalogAttempt|null){
+  catalogueRef.current=attempt;
+  retainCatalogueAttempt(attempt);
+ }
+ function beginCatalogue(attempt:CatalogAttempt):boolean{
+  if(catalogueRef.current&&!sameCatalogAttempt(catalogueRef.current,attempt)){
+   setError('توجد محاولة إنشاء غير مؤكدة. أعد تأكيدها قبل طلب آخر.');
+   return false;
+  }
+  rememberCatalogue(attempt);
+  return true;
+ }
+
+ const [pending,setLocalPending]=useState<StoreDraft|null>(null);
+ function setPending(draft:StoreDraft|null){
+  const scope=session&&client?.context(session);
+  retain(scope&&draft?{scope,draft}:null);
+  setLocalPending(draft);
+ }
+ async function restoreWork(s:Session,rows:Store[]){
+  const scope=client?.context(s);
+  if(catalogueRef.current&&!canRestoreCatalogAttempt(catalogueRef.current,scope,rows))rememberCatalogue(null);
+  if(edit&&client){
+   const store=rows.find(row=>row.id===edit.id);
+   if(edit.scope!==scope||!store)rememberEdit(null);
+   else{
+    const fresh=await client.profile(s,store.id);
+    if(fresh.revision===edit.profile.revision&&fresh.stage==='draft'){
+     setProfile(edit.profile);
+     setNotice('استعدنا تعديلاتك غير المحفوظة.');
+    }else{
+     rememberEdit(null);
+     setProfile(fresh);
+     setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
+    }
+    setSelected(store);
+   }
+  }
+  if(!unresolved)return;
+  if(client?.context(s)!==unresolved.scope){retain(null);return}
+  setLocalPending(unresolved.draft);
+  setDraftName(unresolved.draft.name);
+ }
+ const [query,setQuery]=useState('');
+ const [busy,setBusy]=useState(isWeb);
+ const [error,setError]=useState('');
+ const [logoutPending,setLocalLogout]=useState(retryLogout);
+ function setLogoutPending(value:boolean){
+  if(!isWeb)markLogout(value);
+  setLocalLogout(value);
+ }
+ const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
+ const [restoreAttempt,setRestoreAttempt]=useState(0);
+ useEffect(()=>{
+  if(!client){setBusy(false);return;}
+  if(!isWeb){
+   if(initial&&!retryLogout)void refresh();
+   return;
+  }
+  let active=true;
+  setRestoreState('checking');setBusy(true);setError('');
+  setSession(null);setAccount(undefined);setWallets([]);setStores([]);setSelected(null);setQuery('');
+  void restoreBrowserSession(client.list).then(async result=>{
+   if(!active)return;
+   if(result.state==='authenticated'){
+    setIdentifier('');setSession(result.session);
+    try{
+     const profile=await readAccount(client,result.session);
+     if(!active)return;
+     setAccount(profile);
+     if(profile){
+      setStores(result.stores);
+      try{const balances=await client.merchantWallets(result.session);if(active)setWallets(balances)}catch{}
+      if(active)await restoreWork(result.session,result.stores);
+      if(result.denied&&active)setError('الحساب غير مخوّل لإدارة المتاجر.');
+     }
+    }catch(e){if(active){setAccount(undefined);setError(explain(e))}}
+   }
+   if(result.state==='signed-out'){retain(null);rememberEdit(null);rememberCatalogue(null)}
+   setRestoreState(result.state==='unavailable'?'unavailable':'done');
+   setBusy(false);
+  });
+  return ()=>{active=false};
+ },[client,isWeb,restoreAttempt]);
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
+ function clearData(){setStores([]);clearSelection()}
+ function clearSession(){rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
+ function explain(e:unknown){
+  if(e instanceof ServiceError){
+   if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
+   if(e.status===403){rememberCatalogue(null);clearData();setWallets([]);setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
+   if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
+  }
+  return 'تعذر الاتصال بالخدمة. أعد المحاولة.';
+ }
+ async function loadAccount(s:Session){
+  if(!client)return;
+  setAccount(undefined);setWallets([]);
+  const profile=await readAccount(client,s);
+  setAccount(profile);
+  if(!profile)return;
+  const rows=await client.list(s);setStores(rows);
+  try{setWallets(await client.merchantWallets(s))}catch{}
+  await restoreWork(s,rows);
+ }
+ async function signIn(register=false){
+  if(!client||busy)return;setBusy(true);setError('');clearData();setAccount(undefined);setWallets([]);setQuery('');
+  try{
+   const s=await (register?client.register(identifier.trim(),password):client.login(identifier.trim(),password));
+   if(s.mode==='native')remember(s);setIdentifier('');setSession(s);
+   try{await loadAccount(s)}catch(e){setError(explain(e))}
+  }catch(e){setError(register?'تعذر تأكيد إنشاء الحساب. جرّب تسجيل الدخول أولًا قبل إعادة التسجيل.':explain(e))}
+  finally{setPassword('');setBusy(false)}
+ }
+ async function enroll(action:EnrollmentAction){
+  if(!client||!session||busy||logoutPending)return;
+  setBusy(true);setError('');setAccount(undefined);clearData();setWallets([]);
+  try{await performEnrollment(client,session,'merchant',action);await loadAccount(session)}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
+ }
+ async function refresh(){
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
+  try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function detail(id:number){
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');clearSelection();
+  try{
+   const store=await client.detail(session,id);
+   try{
+    setProfile(await client.profile(session,id));
+    setItems(await client.items(session,id));
+    setOrders(await client.storeOrders(session,id));
+    setCaptains(await client.storeCaptains(session,id));
+   }
+   catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
+   setSelected(store);
+  }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ async function loadAgreements(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setAgreements(null);
+  try{setAgreements({storeId:selected.id,versions:await client.merchantAgreementVersions(session,selected.id)})}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
+ }
+ async function consentAgreement(versionId:string){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');setAgreements(null);
+  try{
+   await client.consentMerchantAgreementVersion(session,selected.id,versionId);
+   const rows=await client.merchantAgreementVersions(session,selected.id);
+   if(!rows.some(v=>v.versionId===versionId&&v.consented))throw new ServiceError(503);
+   setAgreements({storeId:selected.id,versions:rows});setNotice('تم تسجيل الموافقة التجريبية؛ تحقق من حالة المراجعة والتفعيل المعروضة.');
+  }catch(e){
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+   else if(e instanceof ServiceError&&e.status===409)setError('النسخة منتهية أو الموافقة متعارضة. حدّث الاتفاقيات.');
+   else setError('لم يتم تأكيد نتيجة الموافقة. حدّث الاتفاقيات للتحقق قبل إعادة المحاولة.');
+  }finally{setBusy(false)}
+ }
+ async function setStoreCaptain(personId:number,active:boolean):Promise<boolean>{
+  if(!client||!session||!selected||busy||logoutPending)return false;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.setStoreCaptain(session,selected.id,personId,{active});
+   setCaptains(rows=>rows?[...rows.filter(r=>r.personId!==saved.personId),saved].sort((a,b)=>a.personId-b.personId):[saved]);
+   setNotice(saved.active?'تم تفعيل الكابتن على المتجر.':'تم إيقاف الكابتن على المتجر.');
+   return true;
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===404)setError('الكابتن غير مسجل أو غير موجود.');
+   else if(e instanceof ServiceError&&e.status===409)setError('لا يمكن تفعيل هذا الكابتن على المتجر حاليًا.');
+   else if(e instanceof ServiceError&&e.status===400)setError('تحقق من رقم الكابتن.');
+   else setError(explain(e));
+   return false;
+  }finally{setBusy(false)}
+ }
+ async function loadStock(itemId:number){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setStockDetail(null);
+  try{setStockDetail(await client.stockDetail(session,selected.id,itemId))}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
+ }
+ async function refreshOrders(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
+  try{
+   setOrders(await client.storeOrders(session,selected.id));
+  }catch(e){
+   setOrders([]);setError(explain(e));
+  }finally{setBusy(false)}
+ }
+ async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
+  try{
+   const saved=await client.transitionStoreOrder(session,selected.id,orderId,input);
+   setOrders(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
+   if(input.action==='reject')setItems(await client.items(session,selected.id));
+   setNotice('تم تحديث حالة الطلب.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409)setError('تغيّرت حالة الطلب. حدّث المتجر.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
+ }
+ async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
+  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  const scope=client.context(session);
+  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
+  if(!beginCatalogue({kind:'private',scope,storeId:selected.id,input}))return 'unknown';
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
+  try{
+   const created=await client.createItem(session,selected.id,input);
+   rememberCatalogue(null);
+   setItems(rows=>reconcileCreatedItem(rows,created));
+   setNotice('تمت إضافة المنتج.');
+   return 'confirmed';
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===400){rememberCatalogue(null);setError('تحقق من بيانات المنتج.');return 'rejected'}
+   if(e instanceof ServiceError&&e.status===409){
+    setError('تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.');
+    try{setItems(await client.items(session,selected.id))}catch{}
+    return 'unknown';
+   }
+   setError(explain(e));return 'unknown';
+  }finally{setBusy(false)}
+ }
+ async function createSharedOffer(itemId:number,input:CreateSharedOfferInput):Promise<'confirmed'|'rejected'|'unknown'>{
+  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  const scope=client.context(session);
+  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
+  if(!beginCatalogue({kind:'shared',scope,storeId:selected.id,sourceItemId:itemId,input}))return 'unknown';
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
+  try{
+   await client.createSharedOffer(session,selected.id,itemId,input);
+   // The immutable receipt confirms the command even if list refresh fails.
+   rememberCatalogue(null);
+   setNotice('تم إنشاء العرض المشترك دون إضافة مخزون.');
+   try{setItems(await client.items(session,selected.id))}
+   catch(e){
+    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+    else setError('تم إنشاء العرض، لكن تعذر تحديث الكتالوج. حدّث المتجر.');
+   }
+   return 'confirmed';
+  }catch(e){
+   if(e instanceof ServiceError&&[400,409].includes(e.status)){
+    rememberCatalogue(null);
+    setError(e.status===409?'تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد.':'تحقق من سعر العرض.');
+    if(e.status===409)try{setItems(await client.items(session,selected.id))}catch{}
+    return 'rejected';
+   }
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){setError(explain(e));return 'unknown'}
+   setError('تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه.');
+   return 'unknown';
+  }finally{setBusy(false)}
+ }
+ async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
+  try{
+   await client.updateItem(session,selected.id,itemId,input);
+   setItems(await client.items(session,selected.id));
+   setNotice('تم تحديث المنتج.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409){
+    setError('تغيّر الصنف. حدّث المتجر لقراءة النسخة الحالية.');
+   }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المنتج.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
+ }
+ async function saveProfile(input:DraftProfile){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.saveProfile(session,selected.id,profile?.stage==='submitted'?input:{...input,name:input.name.trim(),
+    activity:input.activity.trim(),city:input.city.trim(),address:input.address.trim()});
+   rememberEdit(null);setProfile(saved);
+   setSelected({...selected,name:saved.name});
+   setStores(rows=>rows.map(row=>row.id===selected.id?{...row,name:saved.name}:row));
+   setQuery('');
+   setNotice(saved.stage==='submitted'?'تم إرسال المسودة للمراجعة.':'تم حفظ المسودة.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409){
+    clearData();setError('تغيّرت المسودة. حدّث قائمة المتاجر وافتح النسخة الحالية.');
+   }else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المسودة.');
+   else setError(explain(e));
+  }finally{setBusy(false)}
+ }
+ const canCreate=!!(session&&client?.context(session)&&account?.merchantState==='active')&&(!unresolved||!!pending);
+ async function createDraft(){
+  if(!client||!session||busy||logoutPending||!canCreate)return;
+  setBusy(true);setError('');clearData();setQuery('');
+  try{
+   const draft=pending??{name:draftName.trim(),requestId:globalThis.crypto.randomUUID()};
+   setPending(draft);
+   const saved=await client.createDraft(session,draft);
+   setPending(null);setDraftName('');
+   const current=await client.list(session);
+   setStores(current);
+   const store=current.find(row=>row.id===saved.id);
+   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+  }catch(e){
+   if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
+    setPending(null);
+    setError(e.status===400?'تحقق من اسم المتجر.':e.status===409?'تعذر تكرار الطلب. حدّث القائمة للتحقق من المتاجر.':explain(e));
+   }else setError('تعذر تأكيد النتيجة. حدّث القائمة قبل إنشاء مسودة أخرى.');
+  }finally{setBusy(false)}
+ }
+ async function logout(){
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);
+  try{await client.logout(session);clearSession()}
+  catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
+  finally{setBusy(false)}
+ }
+ return <YStack flex={1} bg="background" direction="rtl">
+ <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
+ <YStack w="100%" maxW={session?1000:920} self="center" p={wide?'6':'4'} gap="5"
+  flexDirection={wide&&!session?'row':'column'} items={wide&&!session?'center':'stretch'}>
+ <YStack gap="2" {...(wide&&!session?{flex:1}:{})}>
+  <H2 text="right">بثواني للأعمال</H2>
+  <Paragraph text="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Paragraph>
+ </YStack>
+ <YStack gap="4" p={wide?'5':'4'} borderWidth={1} borderColor="border-color" rounded="5"
+  {...(wide&&!session?{flex:1}:{})}>
+  {!client?<Paragraph text="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Paragraph>:
+   restoreState==='checking'?<Paragraph text="right">جارٍ التحقق من الجلسة.</Paragraph>:
+   restoreState==='unavailable'?<YStack gap="3">
+    <Paragraph text="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Paragraph>
+    <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
+   </YStack>:
+   !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
+    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<YStack gap="4">
+    <YStack flexDirection="row" gap="2">
+     {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
+     <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
+    </YStack>
+    {!logoutPending?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null}
+    {!logoutPending&&wallets.length>0?<Paragraph text="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Paragraph>:null}
+    {!logoutPending&&account?<YStack gap="5" flexDirection={wide?'row':'column'}>
+    <YStack gap="3" {...(wide?{flex:1}:{})}>
+    {selected?<YStack gap="2">
+     <Paragraph text="right">معرف المتجر: {selected.id}</Paragraph>
+     {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
+      const scope=client?.context(session);
+      if(scope)rememberEdit({scope,id:selected.id,profile:next});
+      setProfile(next);setNotice('');
+     }} save={saveProfile}/>:
+      <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
+     {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
+     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
+     {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
+     <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
+    </YStack>:<>
+    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
+     <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
+     <Input text="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+     <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
+    </YStack>:account.merchantState==='active'?<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>:null}
+    </>}
+    </YStack>
+    <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
+     onQueryChange={value=>{setQuery(value);clearSelection()}}
+     onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
+    </YStack>:null}
+   </YStack>}
+   {busy?<Spinner aria-label="جارٍ التحميل"/>:null}
+   {error?<Paragraph accessibilityRole="alert" text="right">{error}</Paragraph>:null}
+ </YStack>
+ </YStack>
+ </ScrollView>
+ </YStack>
+}

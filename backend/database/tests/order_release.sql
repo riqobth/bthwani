@@ -2,14 +2,14 @@
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL plpgsql.check_asserts = on;
-INSERT INTO scope_probe.people VALUES (1),(2),(3);
-INSERT INTO scope_probe.identity_links
-SELECT lpad(id::text,32,'0')::uuid, id FROM scope_probe.people;
+INSERT INTO identity.people VALUES (1),(2),(3);
+INSERT INTO identity.identity_links
+SELECT lpad(id::text,32,'0')::uuid, id FROM identity.people WHERE id IN (1,2,3);
 INSERT INTO operators.operators VALUES (1,3,'active');
 INSERT INTO merchants.merchants VALUES (1,2,'active');
-INSERT INTO scope_probe.stores VALUES (1,'Store');
+INSERT INTO merchants.stores VALUES (1,'Store');
 INSERT INTO merchants.store_owners VALUES (1,1);
-INSERT INTO scope_probe.grants VALUES (2,1,NULL);
+INSERT INTO identity.store_access_grants VALUES (2,1,NULL);
 INSERT INTO merchants.store_drafts
     (store_id, request_id, original_name, city, address, activity, stage, published_at)
 VALUES (1,gen_random_uuid(),'Store','City','Street','Food','published',now());

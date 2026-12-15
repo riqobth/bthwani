@@ -1,1 +1,1 @@
-export { config } from '../../packages/ui-expo/src/config';
+export { config } from '@bthwani/ui-expo/theme';

@@ -1,9 +1,13 @@
 import sys, select
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+from postman_evidence import expected_cases, verify_evidence
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
+JOURNEYS=ROOT/'tests/journeys'
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -79,7 +83,7 @@ def verify_remaining():
   s,v=call(kurl,'/self-service/login?flow='+f['id'],'POST',{'method':'password','identifier':a[2],'password':a[3]});assert s==200
   check('same provider identity on relogin',v['session']['identity']['id']==a[0])
   check('relogin does not restore revoked grant',get('/stores',v['session_token'])==(200,[]))
-  stage='mapping removal';sql('DELETE FROM scope_probe.identity_links WHERE person_id=2')
+  stage='mapping removal';sql('DELETE FROM identity.identity_links WHERE person_id=2')
   check('removed mapping denied',get('/stores',b[1])[0]==403)
   stage='provider outage'; docker('stop',kr)
   check('browser provider outage fails closed',browser_call(b2,'/stores')[0]==503)
@@ -157,7 +161,7 @@ try:
  check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
  stage='kratos config'
- with tempfile.TemporaryDirectory(prefix='idstore-config-',dir=P) as td:
+ with tempfile.TemporaryDirectory(prefix='bthwani-identity-fixture-') as td:
   t=pathlib.Path(td);t.chmod(0o755)
   with socket.socket() as s: s.bind(('127.0.0.1',0)); kp=s.getsockname()[1]
   kurl=f'http://127.0.0.1:{kp}'
@@ -177,10 +181,10 @@ try:
   check('public loopback only; admin unpublished',docker('port',kr)=='4433/tcp -> 127.0.0.1:'+str(kp))
   stage='register'; a=register(1);b=register(2);c=register(3)
   check('three distinct real identities',len({a[0],b[0],c[0]})==3)
-  stage='seed'; sql(f"INSERT INTO scope_probe.people VALUES (1),(2); INSERT INTO scope_probe.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO scope_probe.grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO scope_probe.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
+  stage='seed'; sql(f"INSERT INTO identity.people VALUES (1),(2); INSERT INTO merchants.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO identity.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
-  stage='backend'; proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+  stage='backend'; proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
   # The API writes its loopback URL in one short line. Never wait for a newline.
   if not select.select([proc.stdout],[],[],15)[0]:raise RuntimeError('API startup timeout')
   if os.read(proc.stdout.fileno(),256) != (browser_origin+'\n').encode():
@@ -209,7 +213,7 @@ try:
    with urllib.request.urlopen(resolved,timeout=5) as r:
     assert r.status==200 and hashlib.sha256(r.read()).digest()==hashlib.sha256(source.read_bytes()).digest()
   check('all Web entry assets served byte-identically',True)
-  check('source file not exposed',call(url,'/src/merchant.ts')[0]==404)
+  check('source file not exposed',call(url,'/src/features/dashboard/MerchantWorkspace.tsx')[0]==404)
   check('backend file not exposed',call(url,'/backend/verify.py')[0]==404)
   check('asset directory listing denied',call(url,'/_expo/')[0]==404)
   stage='access tests'
@@ -246,15 +250,14 @@ try:
     lint=sp.run([str(postman),'collection','lint',str(collection)],env=penv,capture_output=True,text=True,timeout=30)
     check('Postman collection lint clean',lint.returncode==0 and 'Errors: 0 | Warnings: 0' in lint.stdout)
     result=sp.run([str(postman),'collection','run',str(collection),'--iteration-data',str(data),'--no-report-events'],env=penv,capture_output=True,text=True,timeout=90)
-    # Require the exact aggregate assertion count and zero failures.
-    lines=[line for line in result.stdout.splitlines() if re.fullmatch(r'\|\s*assertions\s*\|\s*40\s*\|\s*0\s*\|',line.strip())]
     check('Postman contract run succeeds',result.returncode==0)
-    check('Postman reports exactly 40 assertions and zero failures',len(lines)==1)
-    print('Postman summary:',lines[0],flush=True)
+    cases, assertions=verify_evidence(result.stdout,expected_cases(collection))
+    check('Postman all saved named request cases and assertions passed',True)
+    print(f'Postman summary: {cases} request cases, {assertions} assertions, 0 failures',flush=True)
   else:
    print('NOT RUN optional Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
   stage='privileges'
-  check('runtime cannot write mapping or grants',sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.identity_links','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','scope_probe.grants','INSERT,UPDATE,DELETE')")=='t')
+  check('runtime cannot write mapping or grants',sql("SELECT NOT has_table_privilege('scope_runtime','identity.identity_links','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','identity.store_access_grants','INSERT,UPDATE,DELETE')")=='t')
   stage='browser session qualification'
   class NoRedirect(urllib.request.HTTPRedirectHandler):
    def redirect_request(self,*args,**kwargs): return None
@@ -332,9 +335,9 @@ try:
   check('full escaped profile reaches revision validation',save(maximum)[0]==409)
   check('private draft hidden across Merchants',get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
   check('browser origin required on edits',browser_call(b1,profile_path,'PUT',profile)[0]==403)
-  sql(f"INSERT INTO scope_probe.grants(person_id,store_id) VALUES (2,{created['id']})")
+  sql(f"INSERT INTO identity.store_access_grants(person_id,store_id) VALUES (2,{created['id']})")
   check('read grant cannot edit or inspect profile',get('/stores/'+str(created['id']),b[1])[0]==200 and get(profile_path,b[1])[0]==404 and save(profile,b[1])[0]==404)
-  sql(f"UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=2 AND store_id={created['id']}")
   profiles=[dict(profile,city='عدن',address='شارع تجريبي',activity='مخبز',name=n) for n in ['متجر أول','متجر ثان']]
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    saved=list(pool.map(save,profiles))
@@ -349,7 +352,7 @@ try:
   check('withdraw preserves profile',save(dict(submitted,stage='draft'))==(200,dict(current,revision='4')))
   stage='operator review and public discovery'
   op=register(5); d=register(6)
-  sql(f"INSERT INTO scope_probe.people VALUES(5),(6); INSERT INTO scope_probe.identity_links VALUES ('{op[0]}',5),('{d[0]}',6); INSERT INTO operators.operators VALUES(201,5,'active'); INSERT INTO merchants.merchants VALUES(106,6,'active')")
+  sql(f"INSERT INTO identity.people VALUES(5),(6); INSERT INTO identity.identity_links VALUES ('{op[0]}',5),('{d[0]}',6); INSERT INTO operators.operators VALUES(201,5,'active'); INSERT INTO merchants.merchants VALUES(106,6,'active')")
   check('runtime cannot assign operators directly',sql("SELECT NOT has_table_privilege('scope_runtime','operators.operators','INSERT,UPDATE,DELETE')")=='t')
   pub_req=dict(name='متجر للنشر',requestId='8a21f44b-1122-4a9b-8e23-92f1e1a0d111')
   st,pub_store=create(d[1],pub_req)
@@ -394,8 +397,23 @@ try:
    item_results=list(pool.map(create_item,[d[1]]*4))
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
-  check('single durable catalog item created',sql("SELECT count(*) FROM catalog.store_items")=='1' and item1['revision']=='1' and item1['stockQty']==10)
+  check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
+  if sys.argv[1:]==['--catalogue-browser-only']:
+   stage='focused catalogue creation remount journey'
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   check('focused catalogue creation remount journey',True)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
+  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.reserve(bigint,uuid,text,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.finish_reservation(bigint,uuid,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.recount_available(uuid,text,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.reservations','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.movements','INSERT,UPDATE,DELETE')")=='t')
+  private_identity_sql="SELECT concat_ws(':',i.sku_id,k.variant_id,v.product_id) FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id WHERE i.id="+str(item1['id'])
+  private_identity=sql(private_identity_sql)
+  check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
+  check('runtime cannot mutate private identity or call internal creation',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.products','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.variants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.store_skus','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','catalog.initialize_private_sku(bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','catalog.rename_private_product(uuid,bigint,text)','EXECUTE')")=='t')
   check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
+  receipt_path=f"/stores/{pub_id}/item-creations/{item_req['requestId']}"
+  expected_creation_receipt={'storeId':pub_id,'itemId':item1['id'],**item_req}
+  check('private creation receipt binds exact original input and item identity',get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.private_offer_intents")=='1')
+  check('private creation receipt is scoped and private',get(receipt_path,a[1])[0]==404 and get(receipt_path,c[1])[0]==403 and call(url,receipt_path)[0]==401 and get(receipt_path.replace(f'/stores/{pub_id}/',f"/stores/{created['id']}/"),d[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.private_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
   check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
   hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
   st,item2=create_item(d[1],hidden_req)
@@ -416,6 +434,9 @@ try:
   restored_item={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
   st,item1_final=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',restored_item,token(d[1]))
   check('merchant restores item stock for public catalog',st==200 and item1_final['revision']=='3' and item1_final['stockQty']==5)
+  check('private creation retry returns same current item despite changed title price and stock',create_item(d[1])==(200,item1_final) and get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.store_items")=='2' and sql("SELECT count(*) FROM inventory.stock")=='2')
+  check('mutable current values cannot replace original creation intent',create_item(d[1],{**item_req,**{k:item1_final[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}})[0]==409)
+  check('legacy item rename preserves product variant and SKU identity',sql(private_identity_sql)==private_identity and sql("SELECT p.title FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id WHERE i.id="+str(item1['id']))==restored_item['title'])
   expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
   check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
@@ -438,6 +459,7 @@ try:
   check('concurrent order creation returns one order',all(r==ord_results[0] and r[0]==200 for r in ord_results))
   o1=ord_results[0][1]
   check('order reserves stock and computes total',o1['status']=='pending' and o1['totalMinor']==600 and o1['revision']=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
+  check('single offer with a held obligation cannot relabel stock',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**restored_item,'unit':'box','stockQty':3,'revision':'4'},token(d[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
   check('changed order requestId conflicts',call(url,'/orders','POST',{**ord_req,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==409)
   check('other customer cannot access or cancel order',get('/orders',b[1])==(200,[]) and get(f"/orders/{o1['id']}",b[1])[0]==404 and call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(b[1]))[0]==404)
   race_a={'requestId':'c3333333-3333-4333-8333-333333333333','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
@@ -468,6 +490,7 @@ try:
   check('merchant marks order ready',st==200 and o3_ready['status']=='ready' and o3_ready['revision']=='3')
   st,o3_done=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('merchant completes order',st==200 and o3_done['status']=='completed' and o3_done['revision']=='4')
+  check('walk-in completion consumes reservation without a second stock debit',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o3['id']}")=='consumed:1' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={o3['id']} AND kind='consume' AND available_before=available_after")=='1' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==4)
   stage='finance double-entry ledger'
   check('runtime cannot write finance tables directly',sql("SELECT NOT has_table_privilege('scope_runtime','finance.accounts','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.postings','INSERT,UPDATE,DELETE')")=='t')
   credit_req={'requestId':'d1111111-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'}
@@ -491,13 +514,22 @@ try:
   st,o4_ready=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
   st,o4_done=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
   check('o4 completes for settlement',st==200 and o4_done['status']=='completed')
+  check('order captures existing preview source atomically',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500:preview_default')
+  check('changed preview policy does not change captured order terms',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200 and any(u['orderId']==o4['id'] and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('conflicting first settlement rejected with original hold intact',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':600},token(d[1]))[0]==409 and get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    settle_results=list(pool.map(lambda _:call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':500},token(d[1])),range(2)))
   check('concurrent settlement settles once with commission',all(r==settle_results[0] and r[0]==200 for r in settle_results) and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
+  check('settlement records exact rate, not just rounded proceeds',sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={o4['id']}")=='500')
+  check('conflicting same-rounded settlement retry rejected',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':501},token(d[1]))[0]==409 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
+  check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
+  st,replay=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('retry after policy update preserves prior order and captured terms',st==200 and replay['id']==o4['id'] and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
+  check('preview policy restored for delivery orders',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
   st,o5_pay=call(url,f"/orders/{o5['id']}/pay",'POST',{'requestId':'d5555555-5555-4555-8555-555555555555'},token(a[1]))
   check('o5 payment held',st==200 and get('/wallet',a[1])[1][0]['balanceMinor']==100)
   st,o6_big=call(url,'/orders','POST',{'requestId':'d6666666-6666-4666-8666-666666666666','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -510,8 +542,8 @@ try:
   check('concurrent refund retries return the same release',all(r==ref_results[0] and r[0]==200 for r in ref_results) and get('/wallet',a[1])[1][0]['balanceMinor']==550)
   stage='Store Captain custody and customer confirmation'
   cap1,cap2=register(7),register(8)
-  sql(f"""INSERT INTO scope_probe.people VALUES (7),(8);
-    INSERT INTO scope_probe.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
+  sql(f"""INSERT INTO identity.people VALUES (7),(8);
+    INSERT INTO identity.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
     INSERT INTO fulfillment.captains (person_id,active,available_until) VALUES (7,true,NULL),(8,true,now()-interval '1 minute');
     INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
   st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
@@ -565,7 +597,7 @@ try:
   check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
   check('other customer cannot renew',delivery(b,'request',6)[0]==404)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
    check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']=='7')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    renewals=list(pool.map(lambda _:delivery(a,'request',6),range(2)))
@@ -594,7 +626,7 @@ try:
   stage='operator merchant and captain admission'
   check('runtime cannot write admissions directly',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','fulfillment.captains','INSERT,UPDATE,DELETE')")=='t')
   cand=register(20)
-  sql(f"INSERT INTO scope_probe.people VALUES(20),(21); INSERT INTO scope_probe.identity_links VALUES ('{cand[0]}',20)")
+  sql(f"INSERT INTO identity.people VALUES(20),(21); INSERT INTO identity.identity_links VALUES ('{cand[0]}',20)")
   check('non-operator denied admission endpoints',get('/operator/merchants',a[1])[0]==403 and call(url,'/operator/merchants/20','PUT',{'state':'active'},token(a[1]))[0]==403 and get('/operator/captains',a[1])[0]==403 and call(url,'/operator/captains/20','PUT',{'active':True},token(a[1]))[0]==403)
   check('admission rejects unknown person and invalid input',call(url,'/operator/merchants/999999','PUT',{'state':'active'},token(op[1]))[0]==404 and call(url,'/operator/captains/999999','PUT',{'active':True},token(op[1]))[0]==404 and call(url,'/operator/merchants/20','PUT',{'state':'unknown'},token(op[1]))[0]==400)
   st,pending_m=call(url,'/operator/merchants/20','PUT',{'state':'pending'},token(op[1]))
@@ -611,11 +643,52 @@ try:
   check('operator reactivates captain 20 for store membership',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
   check('store owner links, lists, deactivates, and reactivates captain',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}) and any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':True},token(d[1]))==(200,{'personId':20,'active':True,'captainActive':True}))
   check('store owner membership restored clean',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
+  stage='self-service onboarding'
+  check('runtime cannot write people or identity_links directly',sql("SELECT NOT has_table_privilege('scope_runtime','identity.people','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','identity.identity_links','INSERT,UPDATE,DELETE')")=='t')
+  fresh=register(30)
+  check('unregistered identity denied stores and missing me profile',get('/me',fresh[1])[0]==404 and get('/stores',fresh[1])[0]==403 and call(url,'/me/merchant-application','POST',None,token(fresh[1]))[0]==403)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+   registrations=list(pool.map(lambda _:call(url,'/me/register','POST',None,token(fresh[1])),range(4)))
+  (st1,p1),(st2,p2)=registrations[:2]
+  check('concurrent registration creates one stable person',all(r==registrations[0] and r[0]==200 for r in registrations) and sql(f"SELECT count(*) FROM identity.identity_links WHERE provider_subject='{fresh[0]}'")=='1')
+  check('self-service person registration idempotent and scoped',st1==200 and st2==200 and p1==p2 and p1['personId']>=10000 and p1['merchantState']=='none' and p1['captainState']=='none' and p1['isOperator'] is False and get('/me',fresh[1])==(200,p1) and get('/stores',fresh[1])==(200,[]))
+  st_m,pm=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
+  st_m2,pm2=call(url,'/me/merchant-application','POST',None,token(fresh[1]))
+  check('merchant application starts pending and blocks store creation',st_m==200 and st_m2==200 and pm==pm2 and pm['merchantState']=='pending' and create(fresh[1],{'name':'متجر جديد','requestId':'f3234567-1111-4111-8111-111111111111'})[0]==403)
+  st_c,pc=call(url,'/me/captain-application','POST',None,token(fresh[1]))
+  check('captain application starts pending without availability access',st_c==200 and pc['captainState']=='pending' and get('/captain/availability',fresh[1])[0]==404)
+  check('operator approval reflected in me profile',call(url,f"/operator/merchants/{p1['personId']}",'PUT',{'state':'active'},token(op[1]))[0]==200 and call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':True},token(op[1]))[0]==200 and get('/me',fresh[1])[1]=={'personId':p1['personId'],'merchantState':'active','captainState':'active','isOperator':False})
+  check('captain deactivation is not a new application',call(url,f"/operator/captains/{p1['personId']}",'PUT',{'active':False},token(op[1]))[0]==200 and call(url,'/me/captain-application','POST',None,token(fresh[1]))[1]['captainState']=='inactive' and get('/captain/availability',fresh[1])[0]==404)
+  check('runtime cannot edit retired subjects',sql("SELECT NOT has_table_privilege('scope_runtime','identity.retired_subjects','INSERT,UPDATE,DELETE')")=='t')
+  sql(f"DELETE FROM identity.identity_links WHERE provider_subject='{fresh[0]}'")
+  check('removed identity cannot silently self-register again',call(url,'/me/register','POST',None,token(fresh[1]))[0]==403 and get('/stores',fresh[1])[0]==403)
+  # Real browser registration through the product's same-origin proxy.
+  reg_browser,_=browser()
+  st,flow=browser_call(reg_browser,'/self-service/registration/browser')
+  check('browser registration flow available',st==200 and isinstance(flow,dict))
+  csrf=next(n['attributes']['value'] for n in flow['ui']['nodes'] if n['attributes'].get('name')=='csrf_token')
+  reg_path='/self-service/registration?flow='+flow['id']
+  reg_body={'method':'password','traits':{'email':'onboard-'+secrets.token_hex(6)+'@example.invalid'},'password':secrets.token_urlsafe(30),'csrf_token':csrf}
+  check('foreign origin registration denied',browser_call(reg_browser,reg_path,'POST',reg_body,{'Origin':'http://example.invalid'})[0]==403)
+  check('browser registration validates csrf',browser_call(reg_browser,reg_path,'POST',{**reg_body,'csrf_token':'invalid'})[0] in (400,403))
+  st,flow=browser_call(reg_browser,'/self-service/registration/browser')
+  assert st==200
+  reg_body['csrf_token']=next(n['attributes']['value'] for n in flow['ui']['nodes'] if n['attributes'].get('name')=='csrf_token')
+  st,_=browser_call(reg_browser,'/self-service/registration?flow='+flow['id'],'POST',reg_body)
+  check('same-origin browser registration creates provider session',st in (200,201,302,303) and browser_call(reg_browser,'/me')[0]==404)
+  check('foreign origin cannot enroll browser person',browser_call(reg_browser,'/me/register','POST',headers={'Origin':'http://example.invalid'})[0]==403)
+  st,br_profile=browser_call(reg_browser,'/me/register','POST')
+  check('browser self-enrollment grants no role',st==200 and br_profile['merchantState']=='none' and br_profile['captainState']=='none' and br_profile['isOperator'] is False and browser_call(reg_browser,'/me')==(200,br_profile))
+
+  if os.environ.get('BTHWANI_ONBOARDING_BROWSER')=='1':
+   stage='sandboxed onboarding browser journey'
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'onboarding/onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
+   check('onboarding browser journey isolated from persistent preview',True)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    orders_before=len(get('/orders',a[1])[1])
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
    check('one browser order after lost reply and full release',len(get('/orders',a[1])[1])==orders_before+1 and get('/orders',a[1])[1][-1]['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==450 and get(f'/public/stores/{pub_id}/items')[1]==stock_before)
    check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
    op_ret_req={'name':'متجر مراجعة الإعادة','requestId':'e1234567-1111-4111-8111-111111111111'}
@@ -628,12 +701,13 @@ try:
    check('merchant D creates draft for operator publish browser test',st==200)
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
+  check('delivery completion consumes its reservation exactly once',sql(f"SELECT state FROM inventory.reservations WHERE order_id={delivery_id}")=='consumed' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={delivery_id} AND kind='consume' AND available_before=available_after")=='1')
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
   stage='commission agreements and policy settlement'
@@ -641,9 +715,13 @@ try:
   check('non-operator denied commission and policy settlement',get('/operator/commissions',a[1])[0]==403 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(a[1]))[0]==403 and get('/operator/orders/unsettled',a[1])[0]==403 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(a[1]))[0]==403)
   check('commission rejects unknown store and out-of-range bps',call(url,'/operator/stores/999999/commission','PUT',{'commissionBps':500},token(op[1]))[0]==404 and call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':5001},token(op[1]))[0]==400)
   check('operator configures store commission',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[1]['commissionBps']==500 and any(c['storeId']==pub_id and c['commissionBps']==500 for c in get('/operator/commissions',op[1])[1]))
+  check('preview rate changed before policy settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':600},token(op[1]))[0]==200)
   check('completed order visible in operator unsettled queue',any(u['orderId']==delivery_id and u['commissionBps']==500 for u in get('/operator/orders/unsettled',op[1])[1]))
   st_pol,pol_entry=call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))
   check('operator settles order by configured policy idempotently',st_pol==200 and pol_entry['referenceType']=='order_settle' and pol_entry['referenceId']==delivery_id and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and not any(u['orderId']==delivery_id for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('policy changes after settlement do not reinterpret committed input',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':700},token(op[1]))[0]==200 and call(url,f'/operator/orders/{delivery_id}/settle','POST',None,token(op[1]))==(200,pol_entry) and call(url,f'/stores/{pub_id}/orders/{delivery_id}/settle','POST',{'commissionBps':600},token(d[1]))[0]==409)
+  check('runtime cannot update settlement input evidence',sql("SELECT NOT has_column_privilege('scope_runtime','finance.journal_entries','settled_commission_bps','UPDATE')")=='t')
+  check('synthetic preview commission restored',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
   check('delivery settles once after receipt',settle_delivery()[0]==200 and settle_delivery()[0]==200 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==856)
   check('double-entry journal entries sum to zero',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0')
   check('all account balances equal sum of postings',sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
@@ -651,10 +729,171 @@ try:
   st_acc,accs=get('/operator/ledger/accounts',op[1])
   st_ent,ents=get('/operator/ledger/entries',op[1])
   check('operator ledger accounts balance to zero and entries record topup and settlement',st_acc==200 and st_ent==200 and sum(x['balanceMinor'] for x in accs)==0 and any(e['referenceType']=='topup' for e in ents) and any(e['referenceType']=='order_settle' for e in ents))
+  stage='shared stock identity'
+  # Use an independent SKU and the real authorized shared-offer command.
+  shared_req={'requestId':'b2900000-0000-4000-8000-000000000001','title':'Shared stock fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':5,'available':True}
+  st,shared=create_item(d[1],shared_req)
+  check('shared stock fixture created through authorized existing contract',st==200)
+  first=shared['id']
+  share_path=f'/stores/{pub_id}/items/{first}/shared-offers'
+  share_input={'requestId':'b3200000-0000-4000-8000-000000000001','sourceRevision':shared['revision'],'priceMinor':200,'currency':'YER','available':True}
+  share=lambda actor,body=share_input,path=share_path:call(url,path,'POST',body,token(actor))
+  def stock_effects():
+   return sql("SELECT concat_ws(':',(SELECT count(*) FROM catalog.products),(SELECT count(*) FROM catalog.variants),(SELECT count(*) FROM catalog.store_skus),(SELECT count(*) FROM inventory.stock),(SELECT count(*) FROM inventory.movements),(SELECT count(*) FROM inventory.reservations))")
+  before_share=stock_effects()
+  check('shared offer rejects unauthorized actors and unknown source',share(a[1])[0]==404 and share(c[1])[0]==403 and share(op[1])[0]==404 and call(url,share_path,'POST',share_input)[0]==401 and share(d[1],path=f'/stores/{created["id"]}/items/{first}/shared-offers')[0]==404)
+  check('shared offer rejects invalid and stale command without stock effects',share(d[1],{**share_input,'stockQty':5})[0]==400 and share(d[1],{**share_input,'priceMinor':0})[0]==400 and share(d[1],{**share_input,'sourceRevision':'2'})[0]==409 and stock_effects()==before_share)
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   creations=list(pool.map(lambda _:share(d[1]),range(2)))
+  st,receipt=creations[0]
+  check('concurrent identical shared offer creation returns one immutable receipt',st==200 and creations[1]==creations[0] and receipt['sourceItemId']==first and receipt['storeId']==pub_id and receipt['requestId']==share_input['requestId'] and receipt['priceMinor']==200)
+  alias=receipt['itemId']
+  check('shared offer creates no product SKU stock or movement duplicates',alias!=first and stock_effects()==before_share and sql(f"SELECT count(*) FROM catalog.shared_offer_intents WHERE offer_id={alias} AND source_item_id={first}")=='1' and sql(f"SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ({first},{alias})")=='1')
+  check('changed shared intent and cross-command replay rejected',share(d[1],{**share_input,'priceMinor':201})[0]==409 and share(d[1],{**share_input,'requestId':shared_req['requestId']})[0]==409 and create_item(d[1],{**shared_req,'requestId':share_input['requestId'],'priceMinor':200})[0]==409)
+  shared_qty=lambda:sql(f"SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id={first}")
+  shared_revs=lambda:sql(f"SELECT string_agg(revision::text,',' ORDER BY id) FROM catalog.store_items WHERE id IN ({first},{alias})")
+  shared_body=lambda suffix,lines:{'requestId':f'b2900000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':i,'quantity':q} for i,q in lines]}
+  check('two public offers project the same authoritative five units',shared_qty()=='5' and all(x['stockQty']==5 for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  check('aggregated demand cannot oversell one stock identity',call(url,'/orders','POST',shared_body(2,[(first,3),(alias,3)]),token(a[1]))[0]==409 and shared_qty()=='5' and shared_revs()=='1,1')
+  st,both=call(url,'/orders','POST',shared_body(3,[(first,2),(alias,2)]),token(a[1]))
+  check('aggregate successful reservation decrements once and invalidates both offer revisions',st==200 and both['totalMinor']==600 and shared_qty()=='1' and shared_revs()=='2,2' and sql(f"SELECT count(DISTINCT stock_id) FROM commerce.order_items WHERE order_id={both['id']}")=='1')
+  check('shared order records one aggregate durable obligation and reserve movement',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='held:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='reserve' AND available_before=5 AND available_after=1 AND quantity=4")=='1')
+  check('shared creation replay returns original receipt after stock and source revision change',share(d[1])==(200,receipt) and shared_qty()=='1' and share(d[1],{**share_input,'requestId':'b3200000-0000-4000-8000-000000000002'})[0]==409)
+  stock_path=f'/stores/{pub_id}/items/{first}/stock'
+  alias_path=f'/stores/{pub_id}/items/{alias}/stock'
+  sd_status,sd=get(stock_path,d[1]); alias_status,alias_sd=get(alias_path,d[1])
+  check('scoped stock detail exposes one shared identity and exact held aggregate',sd_status==alias_status==200 and sd['stockId']==alias_sd['stockId'] and sd['skuId']==alias_sd['skuId'] and sd['itemId']==first and alias_sd['itemId']==alias and sd['availableQty']==1 and sd['heldQty']=='4' and sd['recentReservations'][0]['state']=='held' and sd['recentMovements'][0]['kind']=='reserve')
+  check('stock detail excludes customer identity and is denied outside owned scope',set(sd['recentReservations'][0])=={'orderId','quantity','unit','state','origin','recordedAt','resolvedAt'} and get(stock_path,a[1])[0]==404 and get(stock_path,c[1])[0]==403 and get(stock_path,op[1])[0]==404 and call(url,stock_path)[0]==401 and get(f'/stores/{created["id"]}/items/{first}/stock',d[1])[0]==404 and get(f'/stores/{pub_id}/items/999999/stock',d[1])[0]==404)
+  check('stock detail keeps raw inventory private',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','SELECT') AND NOT has_table_privilege('scope_runtime','inventory.movements','SELECT') AND NOT has_table_privilege('scope_runtime','inventory.reservations','SELECT')")=='t')
+  check('stale alias editor cannot overwrite reserved quantity',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'1'},token(d[1]))[0]==409 and shared_qty()=='1')
+  cancel_shared=lambda:call(url,f"/orders/{both['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
+  check('aggregate release and retry restore stock exactly once',cancel_shared()[0]==200 and cancel_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='3,3')
+  check('shared order records exactly one release movement and resolved obligation',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='released:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='release' AND available_before=1 AND available_after=5 AND quantity=4")=='1')
+  st,after_release=get(stock_path,d[1])
+  check('scoped stock detail reads released obligation and movement',st==200 and after_release['availableQty']==5 and after_release['heldQty']=='0' and after_release['recentReservations'][0]['state']=='released' and after_release['recentMovements'][0]['kind']=='release')
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   aliases=list(pool.map(lambda p:call(url,'/orders','POST',p[1],token(p[0])),[(a[1],shared_body(4,[(first,4)])),(b[1],shared_body(5,[(alias,4)]))]))
+  check('different customers competing through different offers cannot oversell shared stock',sorted(x[0] for x in aliases)==[200,409] and shared_qty()=='1' and shared_revs()=='4,4')
+  shared_winner=next(x[1] for x in aliases if x[0]==200)
+  reject_shared=lambda:call(url,f"/stores/{pub_id}/orders/{shared_winner['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
+  check('merchant rejection restores captured shared stock once',reject_shared()[0]==200 and reject_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='5,5')
+  check('rejection records one terminal release',sql(f"SELECT state FROM inventory.reservations WHERE order_id={shared_winner['id']}")=='released' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={shared_winner['id']} AND kind='release'")=='1')
+  check('shared unit cannot be relabeled through an individual offer',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'box','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))[0]==409 and shared_qty()=='5')
+  st,renamed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
+  check('shared name edits invalidate both offer revisions',st==200 and shared_revs()=='6,6' and all(x['title']=='Shared name edited' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  # Recounts are real owner commands; only recent history is returned.
+  for i in range(22):
+   st,recount=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':6 if i%2==0 else 5,'available':True,'revision':str(6+i)},token(d[1]))
+   if st!=200:raise RuntimeError('shared history fixture recount failed')
+  st,bounded_history=get(stock_path,d[1])
+  check('stock history read is bounded with explicit truncation',st==200 and bounded_history['moreMovements'] and len(bounded_history['recentMovements'])==20 and bounded_history['recentMovements'][0]['availableAfter']==5 and int(bounded_history['recentMovements'][0]['id'])>int(bounded_history['recentMovements'][-1]['id']))
+  # The receipt survives mutable offer price edits and retains original input.
+  st,changed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':201,'currency':'YER','stockQty':5,'available':True,'revision':'28'},token(d[1]))
+  check('shared receipt survives subsequent offer price changes',st==200 and changed['priceMinor']==201 and share(d[1])==(200,receipt))
+  check('runtime cannot directly alter shared offer intent evidence',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.shared_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
+  # Hide fixture offers from later UI journeys without changing stock or history.
+  sql(f"UPDATE catalog.store_items SET available=false WHERE id IN ({first},{alias})")
+  stage='historical order terms readback'
+  # Synthetic missing-evidence fixture only in the disposable runtime database.
+  # Genuine upgrade preservation is verified separately in locked-migrate.
+  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
+  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',2) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
+  st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
+  check('historical readback fixture order created',st==200)
+  legacy_id=unbound['id']
+  check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
+  check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
+  check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
+  check('historical readback fixture completed',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
+  sql(f"DELETE FROM finance.order_commission_terms WHERE order_id={legacy_id}")
+  check('legacy held obligation returned to Operator with explicit null',any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('legacy hold cannot be reinterpreted or silently settled',call(url,f'/operator/orders/{legacy_id}/settle','POST',None,token(op[1]))[0]==409 and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held')
+  check('synthetic zero rate explicitly configured',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':0},token(op[1]))[0]==200)
+  st,zero=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000096','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
+  check('zero rate order created and captured',st==200 and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={zero['id']}")=='0')
+  zero_id=zero['id']
+  check('zero rate order held',call(url,f'/orders/{zero_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000095'},token(a[1]))[0]==200)
+  for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
+   check('zero rate order '+action,call(url,f'/stores/{pub_id}/orders/{zero_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
+  check('zero and unknown remain distinct in the actual queue',any(u['orderId']==zero_id and u['commissionBps']==0 for u in get('/operator/orders/unsettled',op[1])[1]) and any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('restore synthetic preview rate before zero settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--order-terms'],input=json.dumps([url,op[2:],legacy_id,zero_id]),text=True,timeout=90,check=True)
+   check('actual Operator unknown and zero rate UI journey',True)
+  else:
+   check('zero rate settles through policy endpoint',call(url,f'/operator/orders/{zero_id}/settle','POST',None,token(op[1]))[0]==200)
+  check('zero settlement commits exact rate and unknown hold stays intact',sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={zero_id}")=='0' and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held' and get(f'/orders/{zero_id}',a[1])[1]['paymentStatus']=='settled')
+  check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
+  stage='versioned synthetic agreement order consumer'
+  # Owner-only fixture in the disposable database; no runtime approval endpoint.
+  sql(f"""WITH k AS (SELECT id,currency,catalog.initialize_private_sku({pub_id},title) AS sku_id
+          FROM (VALUES (8201,'YER','Synthetic agreement item'),(8202,'USD','Synthetic expired agreement item')) f(id,currency,title)),
+       s AS (SELECT *,inventory.initialize_available(sku_id,'piece',1) AS stock_id FROM k)
+       INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency)
+       SELECT id,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,currency FROM s;
+       INSERT INTO finance.store_agreement_versions
+       (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+       VALUES ('82010000-0000-4000-8000-000000000001',{pub_id},'YER',400,'order_total','platform','wallet','truncate_minor',
+               tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview'),
+              ('82010000-0000-4000-8000-000000000002',{pub_id},'USD',200,'order_total','platform','wallet','truncate_minor',
+               tstzrange(now()-interval '2 hours',now()-interval '1 hour','[)'),'synthetic_preview');
+       """)
+  agreement_id='82010000-0000-4000-8000-000000000001'
+  expired_id='82010000-0000-4000-8000-000000000002'
+  agreement_path=f'/stores/{pub_id}/agreement-versions'
+  consent_path=f'{agreement_path}/{agreement_id}/consent'
+  check('merchant sees own synthetic versions with exact terms and no approval',get(agreement_path,d[1])[0]==200 and any(v['versionId']==agreement_id and v['commissionBps']==400 and v['scope']=='synthetic_preview' and not v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]))
+  check('other scoped merchant cannot read or consent agreement',get(agreement_path,a[1])==(200,[]) and call(url,consent_path,'POST',None,token(a[1]))[0]==404)
+  check('operator cannot consent on behalf of merchant',call(url,consent_path,'POST',None,token(op[1]))[0]==404)
+  check('unauthenticated agreement read denied',call(url,agreement_path)[0]==401)
+  check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
+  check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   check('actual Merchant private and shared creation replay after lost reply and remount',True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
+   check('actual Merchant browser confirms immutable synthetic agreement',True)
+   check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
+   check('actual Merchant shared offer form creates inactive offer on the same stock',True)
+  st,consent=call(url,consent_path,'POST',None,token(d[1]))
+  check('consent creates or reads back one durable receipt',st==200 and consent['versionId']==agreement_id and call(url,consent_path,'POST',None,token(d[1]))==(200,consent) and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id='"+agreement_id+"'")=='1')
+  check('consent never creates review or activation',any(v['versionId']==agreement_id and v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]) and sql("SELECT count(*) FROM finance.agreement_reviews")=='0' and sql("SELECT count(*) FROM finance.agreement_activations")=='0')
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
+  check('revoked Store grant immediately denies inventory detail',get(stock_path,d[1])[0]==404)
+  check('revoked Store grant denies prior shared offer receipt replay',share(d[1])[0]==404)
+  check('revoked Store grant denies private creation receipt and replay',get(receipt_path,d[1])[0]==404 and create_item(d[1])[0]==404)
+  check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
+  sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
+  check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))
+  # Review and activation remain owner-only fixtures, not actual operator authority.
+  sql("""INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref)
+       SELECT id,6,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='82010000-0000-4000-8000-000000000002';
+       INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
+       SELECT version_id,person_id,5,gen_random_uuid() FROM finance.agreement_consents;
+       INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+       SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions;""")
+  check('fixture credit for versioned order',call(url,'/operator/wallets/credit','POST',{'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
+  version_req={'requestId':'82010000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':8201,'quantity':1}]}
+  st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
+  check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')
+  vid=version_order['id']
+  check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
+  expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
+  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
+  check('versioned order holds funds',call(url,f'/orders/{vid}/pay','POST',{'requestId':'82010000-0000-4000-8000-000000000006'},token(a[1]))[0]==200)
+  for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
+   check('versioned order '+action,call(url,f'/stores/{pub_id}/orders/{vid}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
+  check('versioned rate visible in unsettled consumer',any(u['orderId']==vid and u['commissionBps']==400 for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('mutable preview rate cannot settle versioned order',call(url,f'/stores/{pub_id}/orders/{vid}/settle','POST',{'commissionBps':500},token(d[1]))[0]==409)
+  st,receipt=call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))
+  check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
+  check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
+  check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')
+  check('reservation quantities and dispositions reconcile to exact order lines and effects',sql("WITH demand AS (SELECT oi.order_id,oi.stock_id,sum(oi.quantity)::integer AS quantity,CASE WHEN o.status IN ('pending','accepted','ready') THEN 'held' WHEN o.status IN ('cancelled','rejected') THEN 'released' ELSE 'consumed' END AS state FROM commerce.order_items oi JOIN commerce.orders o ON o.id=oi.order_id GROUP BY oi.order_id,oi.stock_id,o.status) SELECT NOT EXISTS(SELECT FROM demand d FULL JOIN inventory.reservations r USING(order_id,stock_id) WHERE d.quantity IS DISTINCT FROM r.quantity OR d.state IS DISTINCT FROM r.state) AND NOT EXISTS(SELECT FROM inventory.reservations r WHERE (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind='reserve')<>1 OR (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind IN ('release','consume'))<>CASE WHEN r.state='held' THEN 0 ELSE 1 END)")=='t')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)
-   sql(f"INSERT INTO scope_probe.people VALUES(4); INSERT INTO scope_probe.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+   sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=120,check=True)
    check('browser journey isolated from persistent preview',True)
   for state in ('pending','suspended'):
@@ -666,7 +905,7 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
-  stage='grant revocation';sql('UPDATE scope_probe.grants SET revoked_at=now() WHERE person_id=1')
+  stage='grant revocation';sql('UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1')
   check('revoked owner cannot edit draft',save(dict(current,revision='4'))[0]==404)
   check('replay cannot restore revoked access',create(a[1])[0]==409)
   check('revocation immediate list',get('/stores',a[1])==(200,[]))
@@ -689,7 +928,7 @@ try:
    ui.mkdir(parents=True);be.mkdir();gw.mkdir()
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
    for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
-   shutil.copytree(APP/'app',ui/'app');shutil.copytree(APP/'src',ui/'src')
+   shutil.copytree(APP/'src',ui/'src')
    for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))
    import struct,zlib
@@ -698,7 +937,7 @@ try:
    png=b'\x89PNG\r\n\x1a\n'+pngchunk(b'IHDR',struct.pack('>IIBBBBB',2,2,8,2,0,0,0))+pngchunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77\x11\x88\x77'*2))+pngchunk(b'IEND',b'')
    (ui/'assets/qualification.png').write_bytes(png)
    (ui/'src/lazy-probe.ts').write_text('export const text="BTHWANI_LAZY_MODULE_1701";\n')
-   (ui/'app/qualification-detail.tsx').write_text('import {useState} from "react";\nimport {Image,Button,Text,View} from "react-native";\nexport default function Detail(){const [message,setMessage]=useState("");return <View><Image source={require("../assets/qualification.png")} style={{width:32,height:32}}/><Button title="Load" onPress={()=>import("../src/lazy-probe").then(m=>setMessage(m.text))}/><Text>{message}</Text></View>}\n')
+   (ui/'src/app/qualification-detail.tsx').write_text('import {useState} from "react";\nimport {Image,Button,Text,View} from "react-native";\nexport default function Detail(){const [message,setMessage]=useState("");return <View><Image source={require("../../assets/qualification.png")} style={{width:32,height:32}}/><Button title="Load" onPress={()=>import("../lazy-probe").then(m=>setMessage(m.text))}/><Text>{message}</Text></View>}\n')
 
    for n in ('go.mod','go.sum','sqlc.yaml'):shutil.copy2(P/n,be/n)
    for n in ('internal','cmd','contracts','database'):shutil.copytree(P/n,be/n)
@@ -713,7 +952,7 @@ try:
    shutil.copy2(ROOT/'infra/dev/gateway/main.go',gw/'main.go')
    res=sp.run([str(go),'build','-o',str(gw/'gateway'),'main.go'],cwd=gw,env=env,capture_output=True,text=True,timeout=90)
    check('stdlib development gateway builds',res.returncode==0)
-   src=be/'cmd/api/main.go';original=src.read_text()
+   src=be/'internal/transport/httpapi/response.go';original=src.read_text()
    needle='w.Header().Set("Cache-Control", "no-store")'
    def revision(v):return original.replace(needle,needle+'\n\tw.Header().Set("X-Probe-Revision", "'+v+'")',1)
    src.write_text(revision('initial'))
@@ -736,7 +975,7 @@ clean_on_exit = true
 [proxy]
 enabled = false
 """)
-   benv={**env,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{ap}','PROBE_BROWSER_ORIGIN':url}
+   benv={**env,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{ap}','BTHWANI_API_BROWSER_ORIGIN':url}
    genv={**env,'DEV_QUALIFICATION':'1','DEV_ORIGIN':url,'DEV_API':f'http://127.0.0.1:{ap}','DEV_METRO':f'http://127.0.0.1:{mp}'}
    stop_api(proc);proc=None
    children=[]
@@ -814,18 +1053,33 @@ enabled = false
     helper=root/'hmr-client.mjs'
     helper.write_text("""const url=new URL(process.argv[2]);const hot=new URL(url);hot.protocol='ws:';hot.pathname='/hot';
 const ws=new WebSocket(hot);ws.onopen=()=>{console.log('OPEN');ws.send(JSON.stringify({type:'register-entrypoints',entryPoints:[url.href]}))};
-ws.onmessage=e=>{const s=String(e.data);const m=JSON.parse(s);console.log(m.type+' '+(s.includes('BTHWANI_LIVE_UI_ONE')?'ONE':'')+' '+(s.includes('BTHWANI_LIVE_UI_TWO')?'TWO':''))};
+ws.onmessage=e=>{const s=String(e.data);const m=JSON.parse(s);console.log(m.type+' '+(s.includes('BTHWANI_LIVE_UI_ONE')?'ONE':'')+' '+(s.includes('BTHWANI_LIVE_UI_TWO')?'TWO':'')+' '+(s.includes('BTHWANI_SHARED_UI_EDIT_1701')?'SHARED':''))};
 ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.log('ERROR');process.exit(1)};setTimeout(()=>ws.close(),90000);
 """)
     hmr=spawn([pathlib.Path(os.environ['BTHWANI_NODE']),helper,bundle],root,env,'hmr')
     hlog=root/'hmr.log';wait(lambda:'bundle-registered' in hlog.read_text())
     check('HMR registered through gateway',hmr.poll() is None)
-    uisrc=ui/'app/index.tsx';uisource=uisrc.read_text();heading='بثواني للأعمال'
+    uisrc=ui/'src/features/dashboard/MerchantWorkspace.tsx';uisource=uisrc.read_text();heading='بثواني للأعمال'
     assert uisource.count(heading)==1
     t0=time.monotonic();uisrc.write_text(uisource.replace(heading,heading+' BTHWANI_LIVE_UI_ONE'))
     wait(lambda:'update ONE' in hlog.read_text())
     check('actual UI edit delivered via HMR and HTTP',b'BTHWANI_LIVE_UI_ONE' in raw(bundle)[1])
     print('UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    # Edit the real shared component owner, rather than a copied app-local module.
+    sharedsrc=edit/'packages/ui-expo/src/features/enrollment/EnrollmentPanel.tsx'
+    sharedsource=sharedsrc.read_text()
+    sharedneedle='طلب الانضمام قيد المراجعة.'
+    assert sharedsource.count(sharedneedle)==1
+    assert b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1]
+    t0=time.monotonic()
+    sharedsrc.write_text(sharedsource.replace(sharedneedle,sharedneedle+' BTHWANI_SHARED_UI_EDIT_1701'))
+    wait(lambda:any(line.startswith('update ') and 'SHARED' in line.split() for line in hlog.read_text().splitlines()))
+    check('shared workspace source edit reaches Merchant through the existing HMR connection',
+          b'BTHWANI_SHARED_UI_EDIT_1701' in raw(bundle)[1] and metro.poll() is None and hmr.poll() is None and hlog.read_text().count('OPEN')==1)
+    print('Shared UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    sharedsrc.write_text(sharedsource)
+    wait(lambda:b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
+    check('shared workspace source restoration keeps API and preview ready',observed()==(200,'initial',expected) and metro.poll() is None)
     t0=time.monotonic();src.write_text(revision('edited'))
     wait(lambda:observed()==(200,'edited',expected))
     check('Go reload without gateway/Metro restart',all(p.poll() is None for p in (hmr,metro,gateway)))
@@ -850,7 +1104,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     uisrc.write_text(uisource);wait(lambda:raw(bundle)[0]==200 and b'BTHWANI_LIVE_UI_TWO' not in raw(bundle)[1])
     check('UI correction keeps API and identity working',observed()==(200,'corrected',expected) and browser_call(b2,'/stores')==(200,expected))
     print('UI failure and correction seconds',round(time.monotonic()-t0,3),flush=True)
-    check('original backend UI and lock unchanged',original==(P/'cmd/api/main.go').read_text() and uisource==(APP/'app/index.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
+    check('original backend UI and lock unchanged',original==(P/'internal/transport/httpapi/response.go').read_text() and uisource==(APP/'src/features/dashboard/MerchantWorkspace.tsx').read_text() and sharedsource==(ROOT/'packages/ui-expo/src/features/enrollment/EnrollmentPanel.tsx').read_text() and lock==digest(ROOT/'pnpm-lock.yaml'))
    except Exception:
     for n in ('metro','air','gateway','hmr'):
      p=root/(n+'.log')
@@ -868,7 +1122,7 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
      return probe.connect_ex(('127.0.0.1',ap))!=0
    wait(api_stopped)
    check('integrated processes stopped',all(c.poll() is not None for _,c in children) and api_stopped())
-   proc=sp.Popen([str(P/'probe-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'PROBE_SYNTHETIC_LOCAL':'1','PROBE_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','PROBE_IDENTITY_URL':kurl,'PROBE_LISTEN':f'127.0.0.1:{bp}','PROBE_BROWSER_ORIGIN':'','PROBE_WEB_ROOT':str(APP/'dist-web')})
+   proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
    wait(lambda:get('/stores')[0]==401)
    check('original backend resumed with same data',get('/stores',b[1])==(200,expected))
   verify_remaining()

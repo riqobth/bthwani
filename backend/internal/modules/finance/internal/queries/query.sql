@@ -1,0 +1,65 @@
+-- name: CreditCustomerWallet :one
+SELECT finance.credit_customer_wallet(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_person)::bigint,
+ sqlc.arg(request_key)::uuid, sqlc.arg(credit_amount)::bigint, sqlc.arg(curr)::text)::bigint AS entry_id;
+
+-- name: HoldOrderPayment :one
+SELECT finance.hold_order_payment(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::bigint AS entry_id;
+
+-- name: ReleaseOrderHold :one
+SELECT finance.release_order_hold(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
+
+-- name: SettleCompletedOrder :one
+SELECT finance.settle_completed_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint, sqlc.arg(commission_bps)::integer)::bigint AS entry_id;
+
+-- name: GetLedgerEntrySummary :one
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries WHERE entry_id = $1;
+
+-- name: ListCustomerWallets :many
+SELECT account_id, currency, balance_minor
+FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency;
+
+-- name: ListMerchantWallets :many
+SELECT merchant_id, account_id, currency, balance_minor
+FROM finance.merchant_wallets WHERE provider_subject = $1 ORDER BY currency;
+
+-- name: ListOperatorLedgerAccounts :many
+SELECT id, owner_type, owner_id, account_kind, currency, balance_minor
+FROM finance.operator_accounts
+ORDER BY id;
+
+-- name: ListOperatorLedgerEntries :many
+SELECT entry_id, reference_type, reference_id, currency, amount_minor
+FROM finance.entry_summaries
+ORDER BY entry_id DESC
+LIMIT 100;
+
+-- name: ListOperatorStoreCommissions :many
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+ORDER BY store_id;
+
+-- name: GetOperatorStoreCommission :one
+SELECT store_id, store_name, commission_bps
+FROM finance.operator_store_commissions
+WHERE store_id = $1;
+
+-- name: SetStoreCommission :one
+SELECT finance.set_store_commission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(bps)::integer)::bigint AS store_id;
+
+-- name: ListUnsettledOrders :many
+SELECT order_id, store_id, currency, total_minor, commission_bps
+FROM finance.operator_unsettled_orders
+ORDER BY order_id;
+
+-- name: SettleOrderByPolicy :one
+SELECT finance.settle_order_by_policy(sqlc.arg(operator_subject)::uuid, sqlc.arg(target_order)::bigint)::bigint AS entry_id;
+
+-- name: ListMerchantAgreementVersions :one
+SELECT finance.list_merchant_agreement_versions(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS versions;
+
+-- name: ConsentMerchantAgreementVersion :one
+SELECT finance.consent_merchant_agreement_version(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_version)::uuid)::uuid AS evidence_ref;

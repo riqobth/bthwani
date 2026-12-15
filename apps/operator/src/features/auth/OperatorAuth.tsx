@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Form, Input, Space, Typography } from 'antd';
-import { ServiceError, type productClient } from '../../../../../packages/api-client/src';
+import { ServiceError, type productClient } from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 

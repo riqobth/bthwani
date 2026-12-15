@@ -18,9 +18,9 @@ func TestLocalOrigin(t *testing.T) {
 func TestSyntheticLocalConfig(t *testing.T) {
 	valid := func() map[string]string {
 		return map[string]string{
-			"PROBE_SYNTHETIC_LOCAL": "1",
-			"PROBE_IDENTITY_URL":    "http://127.0.0.1:12345",
-			"PROBE_RUNTIME_DSN":     "postgres://scope_runtime:fixture@127.0.0.1:23456/stores?sslmode=disable",
+			"BTHWANI_API_SYNTHETIC_LOCAL": "1",
+			"BTHWANI_API_IDENTITY_URL":    "http://127.0.0.1:12345",
+			"BTHWANI_API_RUNTIME_DSN":     "postgres://scope_runtime:fixture@127.0.0.1:23456/stores?sslmode=disable",
 		}
 	}
 	m := valid()
@@ -29,15 +29,15 @@ func TestSyntheticLocalConfig(t *testing.T) {
 		t.Fatal("valid synthetic config rejected")
 	}
 	for _, tc := range []struct{ key, value string }{
-		{"PROBE_SYNTHETIC_LOCAL", ""}, {"PROBE_SYNTHETIC_LOCAL", "true"},
-		{"PROBE_IDENTITY_URL", "http://external.invalid:123"},
-		{"PROBE_BROWSER_ORIGIN", "http://external.invalid:123"},
-		{"PROBE_LISTEN", "0.0.0.0:123"}, {"PROBE_LISTEN", "127.0.0.1:65536"},
-		{"PROBE_RUNTIME_DSN", ""}, {"PROBE_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:5432/stores?sslmode=disable"},
-		{"PROBE_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:23456/other?sslmode=disable"},
-		{"PROBE_RUNTIME_DSN", "postgres://postgres:fixture@127.0.0.1:23456/stores?sslmode=disable"},
-		{"PROBE_RUNTIME_DSN", "postgres://scope_runtime:fixture@external.invalid:23456/stores?sslmode=disable"},
-		{"PROBE_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:23456,external.invalid:23456/stores?sslmode=disable"},
+		{"BTHWANI_API_SYNTHETIC_LOCAL", ""}, {"BTHWANI_API_SYNTHETIC_LOCAL", "true"},
+		{"BTHWANI_API_IDENTITY_URL", "http://external.invalid:123"},
+		{"BTHWANI_API_BROWSER_ORIGIN", "http://external.invalid:123"},
+		{"BTHWANI_API_LISTEN", "0.0.0.0:123"}, {"BTHWANI_API_LISTEN", "127.0.0.1:65536"},
+		{"BTHWANI_API_RUNTIME_DSN", ""}, {"BTHWANI_API_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:5432/stores?sslmode=disable"},
+		{"BTHWANI_API_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:23456/other?sslmode=disable"},
+		{"BTHWANI_API_RUNTIME_DSN", "postgres://postgres:fixture@127.0.0.1:23456/stores?sslmode=disable"},
+		{"BTHWANI_API_RUNTIME_DSN", "postgres://scope_runtime:fixture@external.invalid:23456/stores?sslmode=disable"},
+		{"BTHWANI_API_RUNTIME_DSN", "postgres://scope_runtime:fixture@127.0.0.1:23456,external.invalid:23456/stores?sslmode=disable"},
 	} {
 		m := valid()
 		m[tc.key] = tc.value
@@ -46,10 +46,10 @@ func TestSyntheticLocalConfig(t *testing.T) {
 		}
 	}
 	m = valid()
-	m["PROBE_BROWSER_ORIGIN"] = "http://127.0.0.1:5678"
-	m["PROBE_LISTEN"] = "127.0.0.1:5679"
+	m["BTHWANI_API_BROWSER_ORIGIN"] = "http://127.0.0.1:5678"
+	m["BTHWANI_API_LISTEN"] = "127.0.0.1:5679"
 	c, err = loadLocalConfig(func(k string) string { return m[k] })
-	if err != nil || c.browserOrigin != m["PROBE_BROWSER_ORIGIN"] || c.listen != m["PROBE_LISTEN"] {
+	if err != nil || c.browserOrigin != m["BTHWANI_API_BROWSER_ORIGIN"] || c.listen != m["BTHWANI_API_LISTEN"] {
 		t.Fatal("explicit local origin not retained")
 	}
 }

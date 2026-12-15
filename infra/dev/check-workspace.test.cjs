@@ -1,0 +1,38 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {imports,importViolation,cycles,rawColors,dependencyPath}=require('./check-workspace.cjs');
+const app={name:'@bthwani/customer',kind:'apps',dir:'/repo/apps/customer',manifest:{dependencies:{'@bthwani/api-client':'workspace:*'}}};
+const api={name:'@bthwani/api-client',kind:'packages',dir:'/repo/packages/api-client',manifest:{exports:{'.':'./src/index.ts'}}};
+const merchant={name:'@bthwani/merchant',kind:'apps',dir:'/repo/apps/merchant',manifest:{}};
+const units=new Map([app,api,merchant].map(u=>[u.name,u]));
+const file=path.join(app.dir,'src/a.ts');
+test('native parser covers static, re-export, literal dynamic and type imports',()=>{
+ assert.deepEqual(imports(file,"import type {A} from 'a'; export {B} from 'b'; import('c'); type T=import('d').T; const x=require('e');"),['a','b','c','d','e']);
+});
+test('owner-local and declared public imports remain allowed',()=>{
+ assert.equal(importViolation(app,file,'./local',units),undefined);
+ assert.equal(importViolation(app,file,'@bthwani/api-client',units),undefined);
+});
+test('reject relative cross-owner, private, app, missing and undeclared imports',()=>{
+ for(const spec of ['../../../packages/api-client/src','@bthwani/api-client/src/index','@bthwani/merchant','@bthwani/missing','openapi-fetch'])assert.ok(importViolation(app,file,spec,units),spec);
+});
+test('reject cycles across workspace packages',()=>{
+ const a={...api,manifest:{dependencies:{'@bthwani/ui':'workspace:*'}}};
+ const b={name:'@bthwani/ui',manifest:{dependencies:{[a.name]:'workspace:*'}}};
+ assert.equal(cycles(new Map([[a.name,a],[b.name,b]])).length,1);
+});
+
+test('detect literal UI colors without treating IDs, anchors or semantic tokens as colors',()=>{
+ assert.deepEqual(rawColors('a.tsx', '<Box bg="#12634F" color={colors.actionPrimary} style={{borderBottom:"1px solid #e5ece8",backgroundColor:"white"}} id="#123456" />'),['bg=#12634F','borderBottom=1px solid #e5ece8','backgroundColor=white']);
+});
+
+test('detect transitive platform coupling and terminate on cycles',()=>{
+ const make=(name,dependencies)=>({name,manifest:{dependencies}});
+ const operator=make('@bthwani/operator',{'@bthwani/bridge':'workspace:*'});
+ const bridge=make('@bthwani/bridge',{'@bthwani/ui-expo':'workspace:*'});
+ const ui=make('@bthwani/ui-expo',{'@bthwani/bridge':'workspace:*'});
+ const graph=new Map([operator,bridge,ui].map(u=>[u.name,u]));
+ assert.deepEqual(dependencyPath(graph,operator.name,ui.name),[operator.name,bridge.name,ui.name]);
+ assert.equal(dependencyPath(graph,operator.name,'@bthwani/api-client'),undefined);
+});

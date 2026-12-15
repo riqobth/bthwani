@@ -9,7 +9,7 @@ import (
 )
 
 func TestStoreCaptainBoundaryGuards(t *testing.T) {
-	a := api{identityURL: "http://127.0.0.1:1", client: &http.Client{}}
+	a := newAPI(nil, "http://127.0.0.1:1", &http.Client{})
 
 	w := httptest.NewRecorder()
 	a.ListStoreCaptains(w, httptest.NewRequest(http.MethodGet, "/stores/1/captains", nil), 1)

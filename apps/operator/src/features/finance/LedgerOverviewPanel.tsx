@@ -9,7 +9,7 @@ import {
   type StoreCommission,
   type UnsettledOrder,
   type productClient,
-} from '../../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -54,7 +54,7 @@ export function LedgerOverviewPanel({
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [storeIdInput, setStoreIdInput] = useState<number | null>(null);
-  const [bpsInput, setBpsInput] = useState<number | null>(500);
+  const [bpsInput, setBpsInput] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -212,7 +212,7 @@ export function LedgerOverviewPanel({
     { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
     { title: 'المبلغ', dataIndex: 'totalMinor', key: 'totalMinor' },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
-    { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
+    { title: 'عمولة الطلب (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 180, render: (rate: number | null) => rate === null ? 'تحتاج مطابقة الشروط' : rate },
     {
       title: 'الإجراء',
       key: 'actions',
@@ -221,7 +221,7 @@ export function LedgerOverviewPanel({
           type="primary"
           size="small"
           loading={busyKey === `settle-${record.orderId}`}
-          disabled={busyKey !== null}
+          disabled={busyKey !== null || record.commissionBps === null}
           onClick={() => void handleSettleOrder(record.orderId)}
         >
           تسوية الطلب
@@ -238,7 +238,7 @@ export function LedgerOverviewPanel({
           تحديث الدفتر
         </Button>
       </div>
-      <Card size="small" title="طلبات مكتملة بانتظار التسوية">
+      <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
         <Table<UnsettledOrder>
           rowKey="orderId"
           columns={unsettledColumns}
@@ -251,8 +251,9 @@ export function LedgerOverviewPanel({
           }}
         />
       </Card>
-      <Card size="small" title="اتفاقيات العمولة للمتاجر">
+      <Card size="small" title="إعدادات العمولة التجريبية للمتاجر">
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
           <Form layout="inline" onFinish={() => void handleSaveCommission()} style={{ rowGap: 12 }}>
             <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
               <InputNumber

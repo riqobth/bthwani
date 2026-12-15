@@ -12,7 +12,6 @@ REQUIRED = (
     "AGENTS.md", "README.md", "SECURITY.md",
     "docs/PRODUCT.md", "docs/ARCHITECTURE.md", "docs/DEVELOPMENT.md",
 )
-LINK = re.compile(r"\]\(([^)]+)\)")
 TICKS = re.compile(r"`+")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]")
@@ -39,6 +38,21 @@ def outside_code(line):
             yield line[start:left]
             start = spans[left]
     yield line[start:]
+
+
+def inline_links(segment):
+    """Recognize simple inline targets without repeated suffix searches."""
+    start = 0
+    while True:
+        left = segment.find("](", start)
+        if left < 0:
+            return
+        right = segment.find(")", left + 2)
+        if right < 0:
+            return
+        if right > left + 2:
+            yield segment[left + 2:right].strip()
+        start = right + 1
 
 
 def scan(text):
@@ -75,8 +89,7 @@ def scan(text):
         elif line.strip() and not re.fullmatch(r"\s*([-*_])(?:\s*\1){2,}\s*", line):
             has_body = True
         for segment in outside_code(line):
-            for match in LINK.finditer(segment):
-                links.append((lineno, match[1].strip()))
+            links.extend((lineno, target) for target in inline_links(segment))
     return anchors, links, has_body, fence_start
 
 

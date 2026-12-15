@@ -1,3 +1,4 @@
+import { colors } from '@bthwani/design-tokens';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Layout, Space, Spin, Tabs, Typography } from 'antd';
 import {
@@ -5,7 +6,7 @@ import {
   type Session,
   type StoreSubmission,
   productClient,
-} from '../../../../packages/api-client/src';
+} from '@bthwani/api-client';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { CaptainAdmissionPanel } from '../features/captains/CaptainAdmissionPanel';
 import { LedgerOverviewPanel } from '../features/finance/LedgerOverviewPanel';
@@ -122,11 +123,11 @@ export function App() {
   }
 
   return (
-    <Layout style={{ minHeight: '100vh', background: '#f4f7f5' }}>
+    <Layout style={{ minHeight: '100vh', background: colors.surfaceOperator }}>
       <Layout.Header
         style={{
-          background: '#ffffff',
-          borderBottom: '1px solid #e5ece8',
+          background: colors.surfaceRaised,
+          borderBottom: `1px solid ${colors.borderSubtle}`,
           paddingInline: 24,
           height: 'auto',
           lineHeight: 'normal',
@@ -138,7 +139,7 @@ export function App() {
           gap: 12,
         }}
       >
-        <Typography.Title level={4} style={{ margin: 0, color: '#12634F' }}>
+        <Typography.Title level={4} style={{ margin: 0, color: colors.textAccent }}>
           لوحة المشغل — بثواني
         </Typography.Title>
         <Space wrap>

@@ -1,0 +1,201 @@
+package httpapi
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"mime"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// Request syntax helpers shared by the HTTP adapters. Domain-specific bounds
+// and authorization remain with their respective owners.
+
+func DecodeObjectFields(body io.Reader, limit int, names ...string) (map[string]any, bool) {
+	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
+	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
+		return nil, false
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+		return nil, false
+	}
+	fields := make(map[string]any, len(names))
+	for dec.More() {
+		key, err := dec.Token()
+		k, valid := key.(string)
+		if err != nil || !valid || !slices.Contains(names, k) {
+			return nil, false
+		}
+		if _, exists := fields[k]; exists {
+			return nil, false
+		}
+		var val any
+		if dec.Decode(&val) != nil || val == nil {
+			return nil, false
+		}
+		fields[k] = val
+	}
+	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, false
+	}
+	return fields, len(fields) == len(names)
+}
+
+func isCanonicalDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	if len(s) > 1 && s[0] == '0' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func ParseStrictInt64(v any, minVal, maxVal int64) (int64, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	raw := n.String()
+	if !isCanonicalDigits(raw) {
+		return 0, false
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || parsed < minVal || parsed > maxVal {
+		return 0, false
+	}
+	return parsed, true
+}
+
+func ParseStrictInt32(v any, minVal, maxVal int32) (int32, bool) {
+	n, ok := v.(json.Number)
+	if !ok {
+		return 0, false
+	}
+	raw := n.String()
+	if !isCanonicalDigits(raw) {
+		return 0, false
+	}
+	parsed, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || parsed < int64(minVal) || parsed > int64(maxVal) {
+		return 0, false
+	}
+	return int32(parsed), true
+}
+
+func ValidCurrencyCodeSyntax(s string) bool {
+	if len(s) != 3 {
+		return false
+	}
+	for i := 0; i < 3; i++ {
+		if s[i] < 'A' || s[i] > 'Z' {
+			return false
+		}
+	}
+	return true
+}
+
+func ValidSafeID(id int64) bool {
+	return id >= 1 && id <= 9007199254740991
+}
+
+func ValidJSONContentType(r *http.Request) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && media == "application/json" && len(r.Header.Values("Content-Type")) == 1
+}
+
+func DecodeStringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
+	fields, ok := DecodeAllowedStringFields(body, limit, names...)
+	return fields, ok && len(fields) == len(names)
+}
+
+func DecodeAllowedStringFields(body io.Reader, limit int, names ...string) (map[string]string, bool) {
+	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
+	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
+		return nil, false
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+		return nil, false
+	}
+	fields := map[string]string{}
+	for dec.More() {
+		key, err := dec.Token()
+		k, valid := key.(string)
+		if err != nil || !valid || !slices.Contains(names, k) {
+			return nil, false
+		}
+
+		if _, exists := fields[k]; exists {
+			return nil, false
+		}
+		var value *string
+		if dec.Decode(&value) != nil || value == nil {
+			return nil, false
+		}
+		fields[k] = *value
+	}
+	if token, err := dec.Token(); err != nil || token != json.Delim('}') {
+		return nil, false
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, false
+	}
+	return fields, true
+}
+
+func ValidTextField(value string, limit int) bool {
+	return value == strings.TrimSpace(value) && utf8.RuneCountInString(value) <= limit &&
+		strings.IndexFunc(value, unicode.IsControl) < 0 && !strings.ContainsRune(value, utf8.RuneError)
+}
+
+func DecodeRevisionAction[T interface {
+	~string
+	Valid() bool
+}](body io.Reader) (T, int64, bool) {
+	f, ok := DecodeStringFields(body, 4096, "action", "revision")
+	if !ok {
+		return "", 0, false
+	}
+	return ParseRevisionAction[T](f)
+}
+
+func ParseRevisionAction[T interface {
+	~string
+	Valid() bool
+}](f map[string]string) (T, int64, bool) {
+	action := T(f["action"])
+	rev, err := strconv.ParseInt(f["revision"], 10, 64)
+	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] || !action.Valid() {
+		return "", 0, false
+	}
+	return action, rev, true
+}
+
+func DecodeSetCaptainStateInput(body io.Reader) (SetCaptainStateInput, bool) {
+	var out SetCaptainStateInput
+	fields, ok := DecodeObjectFields(body, 1024, "active")
+	if !ok {
+		return out, false
+	}
+	active, okA := fields["active"].(bool)
+	if !okA {
+		return out, false
+	}
+	return SetCaptainStateInput{Active: active}, true
+}

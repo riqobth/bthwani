@@ -1,0 +1,53 @@
+-- name: ListAccessibleStores :many
+SELECT s.id, s.name FROM merchants.stores s
+JOIN merchants.store_owners o ON o.store_id = s.id
+JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
+JOIN identity.store_access_grants g ON g.store_id = s.id
+WHERE g.person_id = $1 AND g.revoked_at IS NULL ORDER BY s.id;
+-- name: GetAccessibleStore :one
+SELECT s.id, s.name FROM merchants.stores s
+JOIN merchants.store_owners o ON o.store_id = s.id
+JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
+JOIN identity.store_access_grants g ON g.store_id = s.id
+WHERE g.person_id = $1 AND s.id = $2 AND g.revoked_at IS NULL;
+
+-- name: CreateStoreDraft :one
+SELECT merchants.create_draft(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(display_name)::text)::bigint AS store_id;
+
+-- name: OwnerDraft :one
+SELECT name, city, address, activity, stage, revision
+FROM merchants.owner_drafts WHERE provider_subject=$1 AND id=$2;
+
+-- name: SaveDraft :one
+SELECT merchants.save_draft(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(display_name)::text, sqlc.arg(city)::text,
+ sqlc.arg(address)::text, sqlc.arg(activity)::text, sqlc.arg(stage)::text)::bigint AS revision;
+
+-- name: ListStoreSubmissions :many
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.submitted_stores ORDER BY id;
+
+-- name: GetReviewableStore :one
+SELECT id, name, city, address, activity, stage, revision, review_note
+FROM operators.reviewable_stores WHERE id = $1;
+
+-- name: ReviewSubmission :one
+SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(target)::bigint,
+ sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
+
+-- name: ListPublishedStores :many
+SELECT id, name, city, address, activity
+FROM merchants.published_stores ORDER BY id;
+
+-- name: GetPublishedStore :one
+SELECT id, name, city, address, activity
+FROM merchants.published_stores WHERE id = $1;
+
+-- name: IsStoreOwner :one
+SELECT EXISTS(
+    SELECT 1 FROM merchants.store_owners o
+    JOIN merchants.merchants m ON m.id = o.merchant_id AND m.state = 'active'
+    JOIN identity.identity_links l ON l.person_id = m.person_id
+    JOIN identity.store_access_grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
+    WHERE l.provider_subject = $1 AND o.store_id = $2
+)::boolean AS owned;

@@ -1454,7 +1454,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Create a private product/SKU/offer with initial available stock, or replay the exact recorded request. Returns current item projection; original recorded input is available through the creation receipt. Historical requests without recorded input retain legacy exact-current-input matching; no historical receipt is inferred."
       }
     },
     "/stores/{id}/items/{itemId}": {
@@ -1954,7 +1955,7 @@
             }
           },
           "409": {
-            "description": "Insufficient stock, unavailable item, or conflicting requestId",
+            "description": "Insufficient stock, unavailable item, conflicting requestId, or missing eligible agreement terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -3095,7 +3096,7 @@
             }
           },
           "409": {
-            "description": "Insufficient wallet balance or invalid order status",
+            "description": "Insufficient wallet balance, invalid order status, or missing historical order terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -3436,7 +3437,7 @@
             }
           },
           "409": {
-            "description": "Order not completed or no active escrow hold",
+            "description": "Order not completed, no active escrow hold, conflicting order or committed settlement rate, or unknown historical terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -4000,7 +4001,7 @@
             }
           }
         },
-        "description": "Change only the signed-in active Captain\u2019s availability for new tasks."
+        "description": "Change only the signed-in active Captain’s availability for new tasks."
       }
     },
     "/operator/merchants": {
@@ -5232,7 +5233,7 @@
         "operationId": "ListUnsettledOrders",
         "responses": {
           "200": {
-            "description": "Completed orders with held escrow awaiting settlement",
+            "description": "Completed orders with held escrow awaiting settlement, including orders requiring historical terms reconciliation",
             "content": {
               "application/json": {
                 "schema": {
@@ -5335,7 +5336,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Order settled under configured store commission policy",
+            "description": "Order settled using its captured terms, or original receipt replayed without reevaluating committed terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -5435,7 +5436,7 @@
             }
           },
           "409": {
-            "description": "Order cannot be settled in its current state",
+            "description": "Order cannot be settled in its current state or has unknown historical order or settlement terms",
             "content": {
               "application/json": {
                 "schema": {
@@ -5475,6 +5476,1139 @@
             }
           }
         }
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "GetMe",
+        "responses": {
+          "200": {
+            "description": "Local person identity and role status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountProfile"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Authenticated identity has not registered a local person yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/register": {
+      "post": {
+        "operationId": "RegisterPerson",
+        "responses": {
+          "200": {
+            "description": "Local person identity registered or returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountProfile"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/merchant-application": {
+      "post": {
+        "operationId": "ApplyMerchant",
+        "responses": {
+          "200": {
+            "description": "Merchant application recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountProfile"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local person not registered or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/captain-application": {
+      "post": {
+        "operationId": "ApplyCaptain",
+        "responses": {
+          "200": {
+            "description": "Captain application recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountProfile"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Local person not registered or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/agreement-versions": {
+      "get": {
+        "operationId": "ListMerchantAgreementVersions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Synthetic agreement versions for currently owned and granted Store; empty when none accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MerchantAgreementVersion"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/agreement-versions/{versionId}/consent": {
+      "post": {
+        "operationId": "ConsentMerchantAgreementVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Explicit synthetic consent receipt, or original receipt on identical authorized replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementConsentReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store or agreement version absent or not accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Expired version or conflicting consent actor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/items/{itemId}/stock": {
+      "get": {
+        "operationId": "GetStoreItemStock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Scoped inventory snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockDetail"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. Legacy baseline is not physical inventory history. No customer personal data. More flags indicate truncated history."
+      }
+    },
+    "/stores/{id}/items/{itemId}/shared-offers": {
+      "post": {
+        "operationId": "CreateSharedStoreOffer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "description": "Opaque identity context for matching in-memory requests after focus changes. Never authorizes access.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "name": "X-Merchant-Context",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSharedOfferInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Immutable shared offer creation receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedOfferReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping or invalid browser origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Source revision changed or request already used for different input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Create one offer from an existing owned Store SKU/stock using an exact source revision. No new product, SKU, stock or balance. Replay the same request with identical input to receive the immutable creation receipt even after later edits; conflicting reuse is rejected."
+      }
+    },
+    "/stores/{id}/item-creations/{requestId}": {
+      "get": {
+        "operationId": "GetStoreItemCreationReceipt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Original private catalogue creation receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogItemCreationReceipt"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Receipt absent or Store not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Read immutable original inputs and created item association for a recorded private SKU creation by its request UUID. Existing offers without recorded creation input have no receipt; current fields are not reconstructed as history. Current Store access is required."
       }
     }
   },
@@ -5533,7 +6667,7 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "requestId": {
             "type": "string",
@@ -5559,25 +6693,25 @@
             "maxLength": 100,
             "minLength": 1,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -5618,22 +6752,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -5650,7 +6784,7 @@
           "reviewNote": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -5677,7 +6811,7 @@
           "note": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -5751,13 +6885,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -5804,13 +6938,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -5849,13 +6983,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -6630,7 +7764,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "commissionBps": {
             "type": "integer",
@@ -6690,9 +7824,520 @@
           },
           "commissionBps": {
             "type": "integer",
+            "nullable": true,
+            "description": "Order-time preview rate; null requires historical terms reconciliation",
             "format": "int32",
             "minimum": 0,
             "maximum": 5000
+          }
+        }
+      },
+      "AccountProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "personId",
+          "merchantState",
+          "captainState",
+          "isOperator"
+        ],
+        "properties": {
+          "personId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "merchantState": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "active",
+              "suspended"
+            ]
+          },
+          "captainState": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "active",
+              "inactive"
+            ]
+          },
+          "isOperator": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MerchantAgreementVersion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId",
+          "storeId",
+          "currency",
+          "commissionBps",
+          "commissionBasis",
+          "collector",
+          "paymentMode",
+          "rounding",
+          "effectiveFrom",
+          "effectiveUntil",
+          "scope",
+          "consented",
+          "reviewed",
+          "scheduled"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "commissionBps": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 5000
+          },
+          "commissionBasis": {
+            "type": "string",
+            "enum": [
+              "order_total"
+            ]
+          },
+          "collector": {
+            "type": "string",
+            "enum": [
+              "platform"
+            ]
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "wallet"
+            ]
+          },
+          "rounding": {
+            "type": "string",
+            "enum": [
+              "truncate_minor"
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveUntil": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "synthetic_preview"
+            ]
+          },
+          "consented": {
+            "type": "boolean"
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "scheduled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AgreementConsentReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "versionId",
+          "evidenceRef"
+        ],
+        "properties": {
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidenceRef": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "StockReservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "quantity",
+          "unit",
+          "state",
+          "origin",
+          "recordedAt",
+          "resolvedAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "held",
+              "released",
+              "consumed"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "legacy_snapshot",
+              "native"
+            ]
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "StockMovement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "orderId",
+          "kind",
+          "origin",
+          "previousUnit",
+          "unit",
+          "availableBefore",
+          "availableAfter",
+          "quantity",
+          "recordedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "recount",
+              "unit_recount",
+              "reserve",
+              "release",
+              "consume"
+            ]
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "legacy_baseline",
+              "native"
+            ]
+          },
+          "previousUnit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$",
+            "nullable": true
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+          },
+          "availableBefore": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "nullable": true
+          },
+          "availableAfter": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StockDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "itemId",
+          "stockId",
+          "skuId",
+          "unit",
+          "availableQty",
+          "heldQty",
+          "recentReservations",
+          "moreReservations",
+          "recentMovements",
+          "moreMovements"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "skuId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+          },
+          "availableQty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "heldQty": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
+          },
+          "recentReservations": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/StockReservation"
+            }
+          },
+          "moreReservations": {
+            "type": "boolean"
+          },
+          "recentMovements": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/StockMovement"
+            }
+          },
+          "moreMovements": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateSharedOfferInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "sourceRevision",
+          "priceMinor",
+          "currency",
+          "available"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SharedOfferReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "sourceItemId",
+          "itemId",
+          "requestId",
+          "sourceRevision",
+          "priceMinor",
+          "currency",
+          "available"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "sourceItemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "available": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CatalogItemCreationReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "itemId",
+          "requestId",
+          "title",
+          "unit",
+          "priceMinor",
+          "currency",
+          "stockQty",
+          "available"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+          },
+          "priceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "stockQty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "available": {
+            "type": "boolean"
           }
         }
       }

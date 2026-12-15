@@ -22,6 +22,9 @@ printf '%s\n' '=== locked dependency install ==='
 lock="$(sha256sum pnpm-lock.yaml)"
 CI=1 "$BTHWANI_PNPM" install --offline --frozen-lockfile --ignore-scripts --strict-peer-dependencies --store-dir "$BTHWANI_CACHE/pnpm-store"
 test "$lock" = "$(sha256sum pnpm-lock.yaml)"
+"$BTHWANI_NODE" infra/dev/check-workspace.cjs
+"$BTHWANI_NODE" --test infra/dev/check-workspace.test.cjs
+"$BTHWANI_NODE" --test tests/journeys/_shared/browser-launch.test.cjs
 printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 (
  cd backend
@@ -31,11 +34,11 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  "$BTHWANI_SQLC" generate
  "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
- "$BTHWANI_GO" build -mod=readonly -o probe-api ./cmd/api
+ "$BTHWANI_GO" build -mod=readonly -o bthwani-api ./cmd/api
 )
 "$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
 (cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
-sh apps/merchant/test/verify-client.sh
+sh tests/journeys/merchant-store-access/qualification/verify-client.sh
 for role in customer captain; do
  (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
   CI=1 node_modules/.bin/expo export --platform web --output-dir dist)
@@ -44,6 +47,14 @@ done
  CI=1 node_modules/.bin/vite build)
 printf '%s\n' '=== actual Web export ==='
 (cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
+printf '%s\n' '=== native bundle verification checks ==='
+python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
+python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
+case "${BTHWANI_NATIVE_BUNDLES:-0}" in
+ 1) python3 -B tests/journeys/merchant-store-access/qualification/verify_native_bundles.py ;;
+ 0) printf '%s\n' 'NOT RUN optional native target exports (BTHWANI_NATIVE_BUNDLES unset or 0)' ;;
+ *) printf '%s\n' 'BTHWANI_NATIVE_BUNDLES must be 0 or 1' >&2; exit 2 ;;
+esac
 printf '%s\n' '=== native locked migration executor ==='
 (
  cd tools/locked-migrate

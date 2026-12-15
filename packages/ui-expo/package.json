@@ -6,9 +6,16 @@
     "react": "19.3.0",
     "react-native": "0.88.2",
     "tamagui": "3.3.3",
-    "@tamagui/config": "3.3.3"
+    "@tamagui/config": "3.3.3",
+    "@bthwani/api-client": "workspace:*",
+    "@bthwani/design-tokens": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.3"
+  },
+  "exports": {
+    "./theme": "./src/theme/config.ts",
+    "./enrollment": "./src/features/enrollment/index.ts",
+    "./delivery-board": "./src/features/delivery-board/index.ts"
   }
 }

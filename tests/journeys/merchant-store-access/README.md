@@ -54,9 +54,16 @@ is rejected. Run up after lock or manifest changes. Stop and restart after
 changing gateway, identity or launcher configuration. The preview reserves
 loopback ports 60279 through 60283 and uses synthetic data exclusively.
 
-Set `BTHWANI_BROWSER=1` for `./dev` with a qualified external Playwright 1.66.0
-module on NODE_PATH and its Chromium headless shell available. This opt-in
-check uses a separate synthetic Merchant in the disposable database. It
+Set `BTHWANI_BROWSER=1` for `./dev` with the root lockfile-pinned
+Playwright development dependency and a qualified sandboxed browser available. The default
+uses the matching Chromium headless shell; on a host with a qualified official
+Google Chrome installation, set `BTHWANI_BROWSER_CHANNEL=chrome`. Every Web
+journey requires the Chromium sandbox and must fail rather than use an unsafe
+fallback. Product CI enables the Merchant, delivery and onboarding browser flags
+with the runner-provided Chrome and fails if the browser is unavailable. Browser
+journeys live under their owning directories in `tests/journeys`; the shared
+launcher is in `_shared`. The integrated fixture still coordinates cross-domain
+state and cleanup. Local opt-in checks use separate synthetic accounts in the disposable database. The Store access journey
 verifies readback before simulating response loss, retry across focus changes,
 profile editing, submission, withdrawal and cross-tab logout.
 
@@ -72,6 +79,12 @@ Run from the repository root with explicit qualified inputs:
 - BTHWANI_AIR: qualified Air executable (digest checked)
 - BTHWANI_CACHE: prepared gomod, gobuild, pnpm-store, npm-cache, npm-data
 - BTHWANI_POSTMAN: optional qualified CLI 1.83.0 executable (otherwise explicitly NOT RUN)
+  The local collection owns the expected request names and named assertions.
+  A successful run must include every saved case and assertion exactly once,
+  with matching execution totals and no failures. The verifier checks the
+  pinned CLI output; equal aggregate counts alone cannot establish acceptance.
+  Run without account credentials, cloud reporting or persistent fixture reports.
+  The CLI's authenticated report-export mode is not required.
 
 Execute ./dev. The runner uses an isolated source snapshot, readonly
 offline builds, synthetic data, loopback addresses and pinned local
@@ -79,6 +92,14 @@ PostgreSQL and Kratos images. It checks regeneration, actual runtime,
 session and Store boundaries, Web export, Metro and Go changes, and cleans
 owned resources. It never deploys. Tool acquisition and a cold independent
 bootstrap are not yet qualified.
+Set `BTHWANI_NATIVE_BUNDLES=1 ./dev` when native target compatibility is
+affected. This uses the same clean source snapshot and installed Expo/Metro
+to export Android and iOS for Customer, Merchant and Captain offline, with
+synthetic loopback endpoints, no dotenv loading, and temporary artifacts.
+It validates each target's metadata and native Hermes bundle, reporting size
+and SHA256. This is not a signed APK/IPA build, device journey, signing or
+distribution acceptance. Without the flag the exports are explicitly NOT RUN.
+
 The existing lab is not an authoritative source or a required code input.
 
 First relocated product candidate: 110 runtime checks, 40 Postman assertions,
@@ -165,3 +186,8 @@ the Playwright environment described above and set `BTHWANI_DELIVERY_BROWSER=1`
 when running `./dev`. It uses separate browser contexts for the two real Web
 exports against disposable Kratos and PostgreSQL services. It drops a committed
 checkout reply, retries, pays, cancels and verifies stock and wallet recovery.
+
+
+### Isolated local preview data
+
+Keep editing the primary checkout. When pending schema changes cannot be applied to saved local data, stop its owned preview and use `./dev live up captain --profile preview --delivery-demo` (or the desired role). Profiles share the same loopback ports and source tree, so only one preview may run at once. Each profile has its own synthetic database, identity configuration and state. The optional private `active-profile` file inside the checkout's original local state directory selects the default for ordinary `./dev live` commands; `--profile default` explicitly selects the original data. Mark a retained, inactive data profile with a private `preserved` file inside its state directory to prevent `live up` from starting or migrating it, even when its ports are free. Keep the marker until an explicitly authorized and qualified recovery or upgrade; status and stop remain available. Do not start the original data with an incompatible or unaccepted schema. Stop a profile without removing its volumes, and preserve backup/recovery material before switching. No additional Git checkout is required.

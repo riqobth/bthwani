@@ -48,9 +48,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/captain/availability", ap)
 	mux.Handle("/merchant/", ap)
 	mux.Handle("/operator/", ap)
+	mux.Handle("/me", ap)
+	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
 	mux.Handle("GET /self-service/login/browser", ap)
 	mux.Handle("POST /self-service/login", ap)
+	mux.Handle("GET /self-service/registration/browser", ap)
+	mux.Handle("POST /self-service/registration", ap)
 	mux.Handle("GET /self-service/logout/browser", ap)
 	mux.Handle("GET /self-service/logout", ap)
 	render := func(w http.ResponseWriter, r *http.Request) {
