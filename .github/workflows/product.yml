@@ -29,6 +29,7 @@ on:
       - '.postman/resources.yaml'
       - 'infra/dev/**'
       - dev
+      - biome.json
       - package.json
       - nx.json
       - pnpm-*.yaml
@@ -48,8 +49,91 @@ env:
   CI: '1'
   EXPO_NO_TELEMETRY: '1'
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run_backend: ${{ steps.set.outputs.run_backend }}
+      run_database: ${{ steps.set.outputs.run_database }}
+      run_frontend: ${{ steps.set.outputs.run_frontend }}
+      run_runtime: ${{ steps.set.outputs.run_runtime }}
+      run_postman: ${{ steps.set.outputs.run_postman }}
+      run_browser: ${{ steps.set.outputs.run_browser }}
+      run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
+      run_full: ${{ steps.set.outputs.run_full }}
+      pr_base: ${{ steps.set.outputs.pr_base }}
+    steps:
+      - name: Checkout repository for PR diff scope
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Determine affected verification scopes
+        id: set
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_SCOPE: ${{ inputs.scope || 'full' }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || '' }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          emit() {
+            {
+              echo "run_backend=$1"
+              echo "run_database=$2"
+              echo "run_frontend=$3"
+              echo "run_runtime=$4"
+              echo "run_postman=$5"
+              echo "run_browser=$6"
+              echo "run_typecheck_only=$7"
+              echo "run_full=$8"
+              echo "pr_base=$9"
+            } >> "$GITHUB_OUTPUT"
+          }
+          if [ "$EVENT_NAME" = 'push' ] || { [ "$EVENT_NAME" = 'workflow_dispatch' ] && [ "$INPUT_SCOPE" = 'full' ]; }; then
+            emit true true true true true true false true ""
+            exit 0
+          fi
+          if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
+            rb=false; rd=false; rf=false; rr=false; rp=false; rbr=false; rt=false
+            case "$INPUT_SCOPE" in
+              backend) rb=true ;;
+              database) rd=true ;;
+              frontend) rf=true ;;
+              typecheck) rt=true ;;
+              postman) rr=true; rp=true ;;
+              browser) rr=true; rbr=true ;;
+              integration) rr=true; rp=true; rbr=true ;;
+            esac
+            emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" "$rt" false ""
+            exit 0
+          fi
+
+          FILES="$(git diff --name-only "$PR_BASE...$HEAD_SHA")"
+          SHARED_RE='^(package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)'
+          if printf '%s\n' "$FILES" | grep -Eq "$SHARED_RE"; then
+            emit true true true true true true false true "$PR_BASE"
+            exit 0
+          fi
+          rb=false; rd=false; rf=false; rr=false
+          printf '%s\n' "$FILES" | grep -Eq '^(backend/|tools/)' && rb=true
+          printf '%s\n' "$FILES" | grep -Eq '^(backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$|backend/go\.(mod|sum)$)' && rd=true
+          printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|biome\.json$)' && rf=true
+          printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|backend/|tools/locked-migrate/)' && rr=true
+          if [ "$rb" = false ] && [ "$rd" = false ] && [ "$rf" = false ] && [ "$rr" = false ]; then
+            emit true true true true true true false true "$PR_BASE"
+            exit 0
+          fi
+          rp=false; rbr=false; rfull=false
+          { [ "$rb" = true ] || [ "$rd" = true ]; } && rp=true
+          { [ "$rf" = true ] || [ "$rr" = true ]; } && rbr=true
+          # Backend-only PRs run Postman contract verification without rebuilding non-Merchant browser bundles.
+          if [ "$rf" = false ] && [ "$rb" = true ]; then rbr=false; fi
+          if [ "$rb" = true ] && [ "$rd" = true ] && [ "$rf" = true ] && [ "$rr" = true ]; then rfull=true; fi
+          emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$rfull" "$PR_BASE"
   backend:
-    if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'backend'
+    needs: [scope]
+    if: needs.scope.outputs.run_backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -118,7 +202,8 @@ jobs:
           # Native job reruns reuse or replace reports only within this exact run/ref.
           overwrite: true
   database:
-    if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'database'
+    needs: [scope]
+    if: needs.scope.outputs.run_database == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -147,7 +232,8 @@ jobs:
           # Native job reruns reuse or replace reports only within this exact run/ref.
           overwrite: true
   frontend-runtime:
-    if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend' || inputs.scope == 'typecheck' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
+    needs: [scope]
+    if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true' || needs.scope.outputs.run_typecheck_only == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -181,15 +267,18 @@ jobs:
       - &install-client
         name: Install locked client dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
-      - name: Check shared client, theme and workspace behavior
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend'
+      - name: Check shared client, theme, workspace and selective Biome lint
+        if: needs.scope.outputs.run_frontend == 'true'
         run: |
           mkdir -p coverage
           node infra/dev/check-workspace.cjs
-          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
+          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs infra/dev/check-fast.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
           BTHWANI_COVERAGE_DIR="$PWD/coverage" sh tests/journeys/merchant-store-access/qualification/verify-client.sh
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
+            pnpm exec biome lint --changed --since="${{ needs.scope.outputs.pr_base }}" --no-errors-on-unmatched
+          fi
       - name: Build API and migration executor for disposable runtime
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
+        if: needs.scope.outputs.run_runtime == 'true'
         run: |
           mkdir -p coverage
           (cd backend && go mod download && go mod verify &&
@@ -198,7 +287,7 @@ jobs:
             go build -mod=readonly -o locked-migrate .)
           (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
       - name: Run focused TypeScript checks without Web exports
-        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'typecheck'
+        if: needs.scope.outputs.run_typecheck_only == 'true'
         env:
           NX_DAEMON: 'false'
           NX_NO_CLOUD: 'true'
@@ -206,13 +295,13 @@ jobs:
           NX_TUI: 'false'
         run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
       - name: Check selected application types and build native Web exports through Nx
-        if: github.event_name != 'workflow_dispatch' || inputs.scope != 'typecheck'
+        if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true'
         env:
           NX_DAEMON: 'false'
           NX_NO_CLOUD: 'true'
           NX_NO_CLOUD_TELEMETRY: 'true'
           NX_TUI: 'false'
-          RUN_MERCHANT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'postman' }}
+          RUN_MERCHANT_ONLY: ${{ needs.scope.outputs.run_frontend != 'true' && needs.scope.outputs.run_browser != 'true' }}
         run: |
           if [ "$RUN_MERCHANT_ONLY" = true ]; then
             pnpm exec nx run @bthwani/merchant:build:web --skip-nx-cache --outputStyle=static
@@ -222,7 +311,7 @@ jobs:
       - name: Verify locked dependency inputs unchanged
         run: git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
       - name: Qualify pinned Postman CLI without account credentials
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman'
+        if: needs.scope.outputs.run_postman == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/postman"
           curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz -o "$RUNNER_TEMP/postman.tgz"
@@ -231,10 +320,10 @@ jobs:
           echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
           test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
       - name: Exercise real disposable PostgreSQL, Kratos and selected journeys
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
+        if: needs.scope.outputs.run_runtime == 'true'
         env:
-          RUN_BROWSER: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'browser' }}
-          RUN_POSTMAN: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman' }}
+          RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
+          RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
         run: |
@@ -268,7 +357,7 @@ jobs:
           # Require executed API entrypoint statements, not just a profile header.
           awk '$1 ~ /\/cmd\/api\/main\.go:/ && $3 > 0 { found=1 } END { exit !found }' coverage/go-runtime.out
       - name: Preserve redacted Postman assertion evidence
-        if: always() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman')
+        if: always() && needs.scope.outputs.run_postman == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ${{ github.run_attempt == 1 && 'postman-contract-evidence' || format('postman-contract-evidence-attempt-{0}', github.run_attempt) }}
@@ -276,7 +365,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Preserve runtime coverage
-        if: github.event_name != 'workflow_dispatch' || inputs.scope != 'typecheck'
+        if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: coverage-runtime
@@ -292,19 +381,25 @@ jobs:
   product:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
     if: always() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [backend, database, frontend-runtime]
+    needs: [scope, backend, database, frontend-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - name: Require successful full product checks
+      - name: Require successful applicable product checks
         env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
           RUNTIME_RESULT: ${{ needs.frontend-runtime.result }}
+          RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
+          RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
+          RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
+          RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
         run: |
-          for result in "$BACKEND_RESULT" "$DATABASE_RESULT" "$RUNTIME_RESULT"; do
-            test "$result" = success
-          done
+          test "$SCOPE_RESULT" = success
+          if [ "$RUN_BACKEND" = true ]; then test "$BACKEND_RESULT" = success; else test "$BACKEND_RESULT" = skipped; fi
+          if [ "$RUN_DATABASE" = true ]; then test "$DATABASE_RESULT" = success; else test "$DATABASE_RESULT" = skipped; fi
+          if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_RESULT" = success; else test "$RUNTIME_RESULT" = skipped; fi
       - *checkout
       - name: Collect coverage from this workflow run
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -312,14 +407,30 @@ jobs:
           pattern: coverage-*
           path: coverage
           merge-multiple: true
-      - name: Verify coverage reports
+      - name: Verify coverage reports for executed scopes
+        env:
+          RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
+          RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
+          RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
+          RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
+          RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
         run: |
-          for report in go-unit.out go-runtime.out gateway.out go-migrate.out client.lcov theme.lcov node.lcov browser.lcov python.xml; do
-            test -s "coverage/$report"
-          done
-          grep -q '^SF:.*\.ts$' coverage/client.lcov
-          python3 -B tools/ci_coverage_origin.py verify backend
-          python3 -B tools/ci_coverage_origin.py verify database
+          if [ "$RUN_BACKEND" = true ]; then
+            for report in go-unit.out gateway.out python.xml; do test -s "coverage/$report"; done
+            python3 -B tools/ci_coverage_origin.py verify backend
+          fi
+          if [ "$RUN_DATABASE" = true ]; then
+            test -s coverage/go-migrate.out
+            python3 -B tools/ci_coverage_origin.py verify database
+          fi
+          if [ "$RUN_FRONTEND" = true ]; then
+            for report in client.lcov theme.lcov node.lcov; do test -s "coverage/$report"; done
+            grep -q '^SF:.*\.ts$' coverage/client.lcov
+          fi
+          if [ "$RUN_RUNTIME" = true ]; then
+            test -s coverage/go-runtime.out
+            if [ "$RUN_BROWSER" = true ]; then test -s coverage/browser.lcov; fi
+          fi
       - *node-toolchain
       - *pnpm-store
       - *pnpm-cache

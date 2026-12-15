@@ -1,0 +1,421 @@
+const { execFileSync, spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const ROOT_BUILD_FILES = new Set([
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'nx.json',
+]);
+const LINTABLE_EXT = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|css)$/i;
+const LINT_EXCLUDED = [
+  /^(?:.*\/)?(?:dist|dist-web|coverage)\//,
+  /^packages\/api-client\/src\/generated\//,
+  /^pnpm-lock\.yaml$/,
+  /^infra\/dev\/migrations\.sha256$/,
+];
+const SAFE_NON_CODE = [
+  /^(?:\.coderabbit\.yaml|README\.md|THIRD_PARTY_NOTICES\.md|sonar-project\.properties|biome\.json)$/,
+  /^\.github\//,
+  /^postman\//,
+  /^tests\/journeys\//,
+];
+
+function parseArgs(argv) {
+  const opts = {
+    base: null,
+    fetch: false,
+    lintOnly: false,
+    typecheckOnly: false,
+    dryRun: false,
+  };
+  for (const arg of argv) {
+    if (arg === '--lint-only') opts.lintOnly = true;
+    else if (arg === '--typecheck-only') opts.typecheckOnly = true;
+    else if (arg === '--dry-run') opts.dryRun = true;
+    else if (arg === '--fetch') opts.fetch = true;
+    else if (arg.startsWith('--base=')) opts.base = arg.slice('--base='.length);
+  }
+  return opts;
+}
+
+function resolveBin(name, envVar, candidates, exists = fs.existsSync) {
+  const fromEnv = envVar ? process.env[envVar] : '';
+  if (fromEnv && path.isAbsolute(fromEnv) && exists(fromEnv)) return fromEnv;
+  for (const candidate of candidates) {
+    if (exists(candidate)) return candidate;
+  }
+  return name;
+}
+
+const GIT_BIN = resolveBin('git', 'BTHWANI_GIT', [
+  '/usr/bin/git',
+  '/bin/git',
+  '/usr/local/bin/git',
+]);
+const GO_BIN = resolveBin('go', 'BTHWANI_GO', [
+  '/usr/local/go/bin/go',
+  '/usr/bin/go',
+  '/usr/local/bin/go',
+]);
+const lexCompare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+function hasGitRef(ref) {
+  return (
+    spawnSync(GIT_BIN, ['rev-parse', '--verify', '--quiet', ref], {
+      cwd: ROOT,
+      stdio: 'ignore',
+    }).status === 0
+  );
+}
+
+/** Prefer origin/main so impact checks do not rely on a stale local main. */
+function resolveBase(hasRef = hasGitRef, explicitBase = null) {
+  if (explicitBase) return explicitBase;
+  if (hasRef('origin/main')) return 'origin/main';
+  if (hasRef('main')) return 'main';
+  return 'HEAD';
+}
+
+function isLintable(file) {
+  return (
+    LINTABLE_EXT.test(file) && !LINT_EXCLUDED.some((re) => re.test(file))
+  );
+}
+
+function isSafeNonCode(file) {
+  return SAFE_NON_CODE.some((re) => re.test(file));
+}
+
+function parseGoList(stdout, backendDir) {
+  if (!stdout) return null;
+  return stdout
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((line) => {
+      const [importPath, absDir, depsRaw] = line.split('|');
+      const rel = path.relative(backendDir, absDir).replace(/\\/g, '/');
+      return {
+        importPath,
+        dir: rel || '.',
+        deps: depsRaw ? depsRaw.split(',') : [],
+      };
+    });
+}
+
+/** Resolve direct and indirect Go consumer packages from `go list` metadata. */
+function resolveGoPackages(backendGoFiles, packageDeps) {
+  if (!packageDeps || !packageDeps.length) return ['./...'];
+  const changedDirs = new Set();
+  for (const file of backendGoFiles) {
+    if (!/^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(file)) {
+      return ['./...'];
+    }
+    changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
+  }
+  const directImports = new Set(
+    packageDeps
+      .filter((pkg) => changedDirs.has(pkg.dir))
+      .map((pkg) => pkg.importPath),
+  );
+  if (!directImports.size) return ['./...'];
+
+  const affectedDirs = new Set();
+  for (const pkg of packageDeps) {
+    const isDirect = directImports.has(pkg.importPath);
+    const isConsumer = pkg.deps.some((dep) => directImports.has(dep));
+    if (isDirect || isConsumer) {
+      affectedDirs.add(pkg.dir === '.' ? '.' : `./${pkg.dir}`);
+    }
+  }
+  return affectedDirs.size ? [...affectedDirs].sort(lexCompare) : ['./...'];
+}
+
+/** Compute only the checks justified by changed files, consumers, and safe fallbacks. */
+function planChecks(files, options = {}) {
+  const base = options.base || 'main';
+  const existingFiles = options.existingFiles || null;
+  const lintFiles = files.filter(
+    (file) => isLintable(file) && (!existingFiles || existingFiles.has(file)),
+  );
+
+  if (options.lintOnly) {
+    return lintFiles.length
+      ? [
+          {
+            id: 'biome',
+            label: 'Biome lint',
+            cmd: 'pnpm',
+            args: [
+              'exec',
+              'biome',
+              'lint',
+              '--no-errors-on-unmatched',
+              ...lintFiles,
+            ],
+          },
+        ]
+      : [];
+  }
+
+  if (options.typecheckOnly) {
+    return [
+      {
+        id: 'typecheck',
+        label: 'Nx affected typecheck',
+        cmd: 'pnpm',
+        args: ['exec', 'nx', 'affected', '-t', 'typecheck', `--base=${base}`],
+      },
+    ];
+  }
+
+  const docsFile = (file) =>
+    /^(?:docs|tools)\//.test(file) ||
+    file === 'AGENTS.md' ||
+    file === 'SECURITY.md';
+  const workspaceFile = (file) =>
+    ROOT_BUILD_FILES.has(file) ||
+    /^(?:apps|packages)\//.test(file) ||
+    /^infra\/dev\/check-workspace/.test(file);
+  const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
+  const clientFile = (file) =>
+    ROOT_BUILD_FILES.has(file) ||
+    /^(?:packages\/(?:api-client|design-tokens|brand|ui-expo)\/|apps\/operator\/src\/ui\/|apps\/merchant\/src\/features\/(?:catalog|stores|auth)\/|apps\/customer\/src\/features\/discovery\/)/.test(
+      file,
+    ) ||
+    file ===
+      'tests/journeys/merchant-store-access/qualification/verify-client.sh';
+  const jsWorkspaceFile = (file) =>
+    ROOT_BUILD_FILES.has(file) ||
+    /^(?:apps|packages)\//.test(file) ||
+    file === 'backend/contracts/http/openapi.json';
+  const backendGoFile = (file) =>
+    /^backend\/.*\.go$/.test(file) ||
+    file === 'backend/go.mod' ||
+    file === 'backend/go.sum' ||
+    /^backend\/database\/(?:queries|migrations)\//.test(file) ||
+    file === 'backend/contracts/http/openapi.json';
+
+  const unknownChanged = files.some(
+    (file) =>
+      !docsFile(file) &&
+      !workspaceFile(file) &&
+      !fastSelfFile(file) &&
+      !clientFile(file) &&
+      !jsWorkspaceFile(file) &&
+      !backendGoFile(file) &&
+      !isSafeNonCode(file),
+  );
+
+  const steps = [];
+  if (lintFiles.length) {
+    steps.push({
+      id: 'biome',
+      label: 'Biome lint',
+      cmd: 'pnpm',
+      args: ['exec', 'biome', 'lint', '--no-errors-on-unmatched', ...lintFiles],
+    });
+  }
+  if (unknownChanged || files.some(docsFile)) {
+    steps.push({
+      id: 'docs',
+      label: 'Docs & tools checks',
+      cmd: 'pnpm',
+      args: ['check:docs'],
+    });
+  }
+  if (unknownChanged || files.some(workspaceFile)) {
+    steps.push({
+      id: 'workspace',
+      label: 'Workspace guard',
+      cmd: 'pnpm',
+      args: ['check:workspace'],
+    });
+  }
+  if (files.some(fastSelfFile)) {
+    steps.push({
+      id: 'check-fast-test',
+      label: 'Fast checker unit tests',
+      cmd: 'node',
+      args: ['--test', 'infra/dev/check-fast.test.cjs'],
+    });
+  }
+  if (unknownChanged || files.some(clientFile)) {
+    steps.push({
+      id: 'client',
+      label: 'Client & theme tests',
+      cmd: 'pnpm',
+      args: ['test:client'],
+    });
+  }
+  if (unknownChanged || files.some(jsWorkspaceFile)) {
+    steps.push({
+      id: 'typecheck',
+      label: 'Nx affected typecheck',
+      cmd: 'pnpm',
+      args: ['exec', 'nx', 'affected', '-t', 'typecheck', `--base=${base}`],
+    });
+  }
+
+  const backendGoFiles = files.filter(backendGoFile);
+  if (backendGoFiles.length) {
+    const pkgs = resolveGoPackages(backendGoFiles, options.goPackageDeps);
+    steps.push({
+      id: 'go-test',
+      label:
+        pkgs.length === 1 && pkgs[0] === './...'
+          ? 'Go backend tests'
+          : `Go affected tests (${pkgs.length} packages)`,
+      cmd: 'go',
+      args: ['test', ...pkgs],
+      cwd: 'backend',
+    });
+  }
+  return steps;
+}
+
+/** Run Biome first for fast feedback, then independent checks with bounded concurrency. */
+async function runSteps(steps, runner, concurrency = 3) {
+  if (!steps.length) return { ok: true, results: [] };
+  const results = [];
+  const runOne = async (step) => {
+    const start = Date.now();
+    const res = await runner(step);
+    const ms = Date.now() - start;
+    const ok = res.status === 0;
+    results.push({ id: step.id, label: step.label, ok, ms, output: res.output });
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${step.label} (${ms}ms)`);
+    if (!ok && res.output) console.error(res.output.trimEnd());
+    return ok;
+  };
+
+  let remaining = steps;
+  if (steps[0].id === 'biome') {
+    const ok = await runOne(steps[0]);
+    if (!ok) return { ok: false, results };
+    remaining = steps.slice(1);
+  }
+
+  let index = 0;
+  let allOk = true;
+  const workerCount = Math.min(concurrency, remaining.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (index < remaining.length) {
+        const current = remaining[index++];
+        if (!(await runOne(current))) allOk = false;
+      }
+    }),
+  );
+  return { ok: allOk, results };
+}
+
+function spawnStep(step) {
+  return new Promise((resolve) => {
+    const cwd = step.cwd ? path.join(ROOT, step.cwd) : ROOT;
+    const child = spawn(step.cmd, step.args, { cwd });
+    let output = '';
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      output += chunk;
+    });
+    child.on('close', (code) => resolve({ status: code ?? 1, output }));
+    child.on('error', (err) => resolve({ status: 1, output: err.message }));
+  });
+}
+
+function loadGoPackageDeps() {
+  const backendDir = path.join(ROOT, 'backend');
+  const res = spawnSync(
+    GO_BIN,
+    ['list', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
+    { cwd: backendDir, encoding: 'utf8', timeout: 15000 },
+  );
+  return res.status === 0 ? parseGoList(res.stdout, backendDir) : null;
+}
+
+function collectChangedFiles(base) {
+  const seen = new Set();
+  for (const args of [
+    ['diff', '--name-only', `${base}...HEAD`],
+    ['diff', '--name-only', '--cached'],
+    ['diff', '--name-only'],
+    ['ls-files', '--others', '--exclude-standard'],
+  ]) {
+    const out = execFileSync(GIT_BIN, args, { cwd: ROOT, encoding: 'utf8' });
+    for (const line of out.split(/\r?\n/)) {
+      const clean = line.trim().replace(/\\/g, '/');
+      if (clean) seen.add(clean);
+    }
+  }
+  return [...seen].sort(lexCompare);
+}
+
+async function main(argv = process.argv.slice(2)) {
+  const opts = parseArgs(argv);
+  if (opts.fetch) {
+    spawnSync(GIT_BIN, ['fetch', '--quiet', 'origin', 'main'], {
+      cwd: ROOT,
+      stdio: 'ignore',
+    });
+  }
+  const base = resolveBase(hasGitRef, opts.base);
+  const files = collectChangedFiles(base);
+  const existingFiles = new Set(
+    files.filter((file) => fs.existsSync(path.join(ROOT, file))),
+  );
+  const needsGoDeps =
+    !opts.lintOnly &&
+    !opts.typecheckOnly &&
+    files.some((f) => /^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(f));
+  const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
+  const steps = planChecks(files, {
+    ...opts,
+    base,
+    existingFiles,
+    goPackageDeps,
+  });
+
+  if (!steps.length) {
+    console.log('check:fast: no affected checks for current changes');
+    return 0;
+  }
+  if (opts.dryRun) {
+    for (const step of steps) {
+      console.log(`> ${step.label}: ${step.cmd} ${step.args.join(' ')}`);
+    }
+    return 0;
+  }
+  const { ok } = await runSteps(steps, spawnStep);
+  return ok ? 0 : 1;
+}
+
+module.exports = {
+  parseArgs,
+  resolveBin,
+  hasGitRef,
+  resolveBase,
+  isLintable,
+  parseGoList,
+  resolveGoPackages,
+  planChecks,
+  runSteps,
+  spawnStep,
+  collectChangedFiles,
+  main,
+};
+if (require.main === module) {
+  main().then(
+    (code) => {
+      if (code) process.exitCode = code;
+    },
+    (err) => {
+      console.error(err);
+      process.exitCode = 1;
+    },
+  );
+}
