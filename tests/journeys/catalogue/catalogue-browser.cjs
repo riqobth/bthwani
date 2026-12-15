@@ -4,7 +4,7 @@ const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 let stage='login';
 async function verify(){
- const [url,email,password,storeName,storeId,unitHistoryId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,email,password,storeName,storeId,unitHistoryId,captainId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
@@ -139,6 +139,33 @@ async function verify(){
   await historyRow.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
   await historyRow.getByText(text,{exact:true}).waitFor({state:'detached'});
   console.log('PASS actual Merchant stock history preserves both historical units on readback and refresh');
+  if(captainId!==undefined){
+   stage='exact captain membership';
+   const writes=[];
+   const target='/stores/'+storeId+'/captains/'+captainId;
+   page.on('request',request=>{
+    const pathname=new URL(request.url()).pathname;
+    if(request.method()==='PUT'&&pathname.startsWith('/stores/'+storeId+'/captains/'))writes.push({pathname,body:request.postDataJSON()});
+   });
+   const input=page.getByLabel('رقم الكابتن',{exact:true});
+   const add=page.getByRole('button',{name:'إضافة كابتن للمتجر',exact:true});
+   for(const invalid of [String(captainId)+'.0','0','2e1','0x14','9007199254740992']){
+    await input.fill(invalid);
+    await add.click();
+    await page.getByText('أدخل رقم كابتن صحيحًا.',{exact:true}).waitFor();
+    assert.equal(await input.inputValue(),invalid);
+    assert.deepEqual(writes,[]);
+   }
+   const saved=page.waitForResponse(r=>r.url()===url+target&&r.request().method()==='PUT');
+   await input.fill(String(captainId).replace(/[0-9]/g,d=>String.fromCharCode(0x660+Number(d))));
+   await add.click();
+   const response=await saved;
+   assert.equal(response.status(),200);
+   assert.deepEqual(await response.json(),{personId:captainId,active:true,captainActive:true});
+   await page.getByText('كابتن رقم '+captainId+' — نشط على المتجر',{exact:true}).waitFor();
+   assert.deepEqual(writes,[{pathname:target,body:{active:true}}]);
+   console.log('PASS actual Merchant rejects nonexact captain identifiers and links the exact Arabic ID');
+  }
 
  }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }
