@@ -27,6 +27,7 @@ on:
       - 'infra/dev/**'
       - dev
       - package.json
+      - nx.json
       - pnpm-*.yaml
       - .github/workflows/product.yml
       - sonar-project.properties
@@ -187,24 +188,19 @@ jobs:
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
           (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
-      - name: Check Merchant types and Web export
+      - name: Check selected application types and build native Web exports through Nx
+        env:
+          NX_DAEMON: 'false'
+          NX_NO_CLOUD: 'true'
+          NX_NO_CLOUD_TELEMETRY: 'true'
+          NX_TUI: 'false'
+          RUN_MERCHANT_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.scope == 'postman' }}
         run: |
-          cd apps/merchant
-          node_modules/.bin/tsc --noEmit -p tsconfig.json
-          node_modules/.bin/expo export --platform web --source-maps external --output-dir dist-web
-      - name: Check Customer and Captain types and Web exports
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend' || inputs.scope == 'integration' || inputs.scope == 'browser'
-        run: |
-          for role in customer captain; do
-            (cd "apps/$role" && node_modules/.bin/tsc --noEmit -p tsconfig.json &&
-              node_modules/.bin/expo export --platform web --source-maps external --output-dir dist)
-          done
-      - name: Check Operator types and Vite build
-        if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend' || inputs.scope == 'integration' || inputs.scope == 'browser'
-        run: |
-          cd apps/operator
-          node_modules/.bin/tsc --noEmit -p tsconfig.json
-          node_modules/.bin/vite build --sourcemap
+          if [ "$RUN_MERCHANT_ONLY" = true ]; then
+            pnpm exec nx run @bthwani/merchant:build:web --skip-nx-cache --outputStyle=static
+          else
+            pnpm exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
+          fi
       - name: Verify locked dependency inputs unchanged
         run: git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
       - name: Qualify pinned Postman CLI without account credentials

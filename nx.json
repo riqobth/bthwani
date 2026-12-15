@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "neverConnectToCloud": true,
+  "analytics": false,
+  "parallel": 2,
+  "namedInputs": {
+    "default": [
+      "{projectRoot}/**/*",
+      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
+      "{workspaceRoot}/pnpm-workspace.yaml",
+      "{workspaceRoot}/nx.json",
+      "{workspaceRoot}/backend/contracts/http/openapi.json"
+    ]
+  },
+  "targetDefaults": {
+    "typecheck": {
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        {
+          "runtime": "node --version"
+        },
+        {
+          "runtime": "node -p 'process.platform + process.arch'"
+        },
+        {
+          "runtime": "pnpm --version"
+        }
+      ],
+      "outputs": []
+    },
+    "build:web": {
+      "cache": false,
+      "dependsOn": [
+        "typecheck"
+      ]
+    }
+  }
+}

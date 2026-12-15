@@ -6,3 +6,6 @@ minimumReleaseAgeExclude:
   - vite@8.4.3
 pmOnFail: error
 strictPeerDependencies: true
+# Restrict the patched matcher to Nx; preserve Expo resolution.
+overrides:
+  "nx>minimatch": 11.0.10

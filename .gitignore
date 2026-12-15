@@ -27,3 +27,6 @@ __pycache__/
 
 # Sonar local analysis metadata
 .scannerwork/
+
+# Nx local task results and graph metadata
+.nx/
