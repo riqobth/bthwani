@@ -34,26 +34,31 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
   void read().catch(()=>{if(active)setError(true)});
   return ()=>{active=false};
  },[api,shop,refresh]);
- function reserve(body:Checkout){
+ function reserve(body:Checkout,reconcile=false){
   if(!scope)return;
   commit(async(client,session)=>{
    setPending({scope,body});
-   try{
-    const saved=await client.checkout(session,body);
-    setPending(undefined);setCart({});router.replace('/');
-    setRefresh(n=>n+1);
-    return 'تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
-   }catch(e){
-    if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
-     setPending(undefined);setRefresh(n=>n+1);
+   // Reconcile a possibly committed attempt through a read before any replay.
+   // A read failure retains the pending identity, including denial/conflict.
+   const existing=reconcile?await client.checkoutReceipt(session,body):null;
+   let saved=existing;
+   if(!saved){
+    try{saved=await client.checkout(session,body)}
+    catch(e){
+     if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
+      setPending(undefined);setRefresh(n=>n+1);
+     }
+     throw e;
     }
-    throw e;
    }
+   setPending(undefined);setCart({});router.replace('/');
+   setRefresh(n=>n+1);
+   return 'تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
   },'تغيّر العرض أو المخزون. راجع المنتجات والأسعار مجددًا.');
  }
  if(retry)return <YStack gap="2">
   <Paragraph text="right">راجع طلباتك أو استعلم عن نتيجة الحجز بنفس رقم المحاولة.</Paragraph>
-  <Button disabled={busy} onPress={()=>reserve(retry)}>متابعة الحجز السابق</Button>
+  <Button disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>
  </YStack>;
  const offers=detail?.offers??[];
  const selected=offers.filter(i=>cart[i.id]);

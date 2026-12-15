@@ -327,6 +327,13 @@ try:
         if result[0]:print("No-payment migration diagnostic",result[2][-2000:],flush=True)
         check("v35 preserves every prior order stock receipt and financial effect",result[0]==0 and version()=="35" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_free.items()))
         check("v35 existing positive orders preserve payment classification",sql("SELECT NOT EXISTS(SELECT FROM commerce.customer_orders WHERE total_minor>0 AND payment_status='not_required') AND has_function_privilege('scope_runtime','finance.hold_order_payment(uuid,bigint,uuid)','EXECUTE')")=="t")
+        before_readback={table:sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t") for table in before_free}
+        before_finance=financial_state()
+        result=finish(start(migrations,36))
+        if result[0]:print("Order request readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v36 adds only owner readback without rewriting orders, stock or money",result[0]==0 and version()=="36" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_readback.items()))
+        check("v36 owner lookup preserves historical request identity and rejects unrelated subject",sql("SELECT EXISTS(SELECT FROM commerce.orders o JOIN identity.identity_links l ON l.person_id=o.customer_person_id) AND NOT EXISTS(SELECT FROM commerce.orders o JOIN identity.identity_links l ON l.person_id=o.customer_person_id WHERE commerce.customer_order_request(l.provider_subject,o.request_id)<>o.id) AND NOT EXISTS(SELECT FROM commerce.orders o WHERE commerce.customer_order_request('00000000-0000-0000-0000-000000000000',o.request_id)<>0)")=="t")
+        check("v36 readback grant does not permit base-table access",sql("SELECT has_function_privilege('scope_runtime','commerce.customer_order_request(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

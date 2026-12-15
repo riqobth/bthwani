@@ -336,6 +336,39 @@ test('reviewed checkout binds the actor and checks the reservation and hold rece
  }finally{global.fetch=originalFetch}
 });
 
+test('checkout receipt reconciles the exact original command without a write',async()=>{
+ const body={requestId:'c1111111-1111-4111-8111-111111111111',storeId:7,items:[{itemId:2,quantity:2,expected:{title:'Bread',unit:'loaf',priceMinor:300,currency:'YER'}}]};
+ const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const order={id:8,storeId:7,revision:'2',status:'cancelled',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[line]};
+ const receipt={requestId:body.requestId,order};
+ const scope='a'.repeat(64);
+ let result=receipt,status=200,calls=0;
+ try{
+  global.fetch=async request=>{
+   if(new URL(request.url).pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(request.method,'GET');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   assert.equal(new URL(request.url).pathname,'/orders/requests/'+body.requestId);
+   calls++;
+   return Response.json(result,{status});
+  };
+  const api=client('browser');
+  await assert.rejects(api.checkoutReceipt(browser,body),rejected(400));
+  await api.list(browser);
+  await assert.rejects(api.checkoutReceipt(browser,{...body,requestId:'bad'}),rejected(400));
+  assert.equal(calls,0);
+  assert.deepEqual(await api.checkoutReceipt(browser,body),order);
+  status=404;assert.equal(await api.checkoutReceipt(browser,body),null);
+  for(const code of [401,403,409,503]){
+   status=code;await assert.rejects(api.checkoutReceipt(browser,body),rejected(code));
+  }
+  status=200;
+  for(result of [{...receipt,requestId:'other'},{...receipt,extra:true},{...receipt,order:{...order,storeId:9}},{...receipt,order:{...order,items:[{...line,unit:'kg'}]}},null]){
+   await assert.rejects(api.checkoutReceipt(browser,body),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('Captain availability checks window bounds and revision acknowledgement',async()=>{
  const window={remainingSeconds:0,revision:'8'};
  try{

@@ -5,6 +5,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -21,6 +23,10 @@ func TestOrderBoundaryGuards(t *testing.T) {
 
 	w = httptest.NewRecorder()
 	a.GetCustomerOrder(w, httptest.NewRequest(http.MethodGet, "/orders/1", nil), 1)
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+
+	w = httptest.NewRecorder()
+	a.GetCustomerOrderRequest(w, httptest.NewRequest(http.MethodGet, "/orders/requests/00000000-0000-0000-0000-000000000000", nil), uuid.Nil)
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()

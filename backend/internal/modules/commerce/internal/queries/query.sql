@@ -10,6 +10,9 @@ FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id;
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2;
 
+-- name: GetCustomerOrderRequestID :one
+SELECT commerce.customer_order_request(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid)::bigint AS order_id;
+
 -- name: ListCustomerOrderItems :many
 SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
 FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id;

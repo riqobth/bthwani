@@ -16,6 +16,16 @@ export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
 
+function reviewedOrder(value:unknown,body:Checkout):Order{
+ const order=customerOrder(value);
+ if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
+  const item=body.items.find(i=>i.itemId===line.itemId);
+  return !item?.expected||item.quantity!==line.quantity||item.expected.currency!==order.currency||
+   item.expected.title!==line.title||item.expected.unit!==line.unit||item.expected.priceMinor!==line.unitPriceMinor;
+ }))throw new ServiceError(503);
+ return order;
+}
+
 export function productClient(apiUrl:string,identityUrl:string,mode:Session['mode']){
  apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
  if(mode==='browser'&&(apiUrl!==identityUrl||(typeof window!=='undefined'&&window.location.origin!==apiUrl)))throw new ServiceError(400);
@@ -237,13 +247,17 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!contexts.has(s)||!body.items.length||body.items.some(i=>!i.expected))throw new ServiceError(400);
    const r=await api.POST('/orders',{signal,headers:writeHeaders(s),body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const order=customerOrder(r.data);
-   if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
-    const item=body.items.find(i=>i.itemId===line.itemId);
-    return !item?.expected||item.quantity!==line.quantity||item.expected.currency!==order.currency||
-     item.expected.title!==line.title||item.expected.unit!==line.unit||item.expected.priceMinor!==line.unitPriceMinor;
-   }))throw new ServiceError(503);
-   return order;
+   return reviewedOrder(r.data,body);
+  }),
+  checkoutReceipt:(s:Session,body:Checkout)=>bounded(async signal=>{
+   if(!contexts.has(s)||!isNonNilUuid(body.requestId)||!body.items.length||body.items.some(i=>!i.expected))throw new ServiceError(400);
+   const r=await api.GET('/orders/requests/{requestId}',{signal,headers:writeHeaders(s),params:{path:{requestId:body.requestId}}});
+   // Absence is not proof of noncommit. Only the exact original command may be replayed.
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const receipt:unknown=r.data;
+   if(!record(receipt)||Object.keys(receipt).length!==2||receipt.requestId!==body.requestId)throw new ServiceError(503);
+   return reviewedOrder(receipt.order,body);
   }),
   wallet:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/wallet',{signal,headers:writeHeaders(s)});

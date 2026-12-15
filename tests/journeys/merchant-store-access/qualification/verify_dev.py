@@ -875,6 +875,13 @@ try:
   st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
   check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')
   vid=version_order['id']
+  request_readback=f"/orders/requests/{version_req['requestId']}"
+  initial_receipt={'requestId':version_req['requestId'],'order':version_order}
+  readback_state=(sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM inventory.movements"),sql("SELECT count(*) FROM finance.journal_entries"))
+  check('committed request readback restores original order without write',get(request_readback,a[1])==(200,initial_receipt) and get(request_readback,a[1])==(200,initial_receipt))
+  check('request readback hides foreign and unknown order identities',get(request_readback,b[1])[0]==404 and get('/orders/requests/82010000-0000-4000-8000-000000000005',a[1])[0]==404 and call(url,request_readback)[0]==401)
+  check('request readback rejects malformed and nil identities',get('/orders/requests/not-a-uuid',a[1])[0]==400 and get('/orders/requests/00000000-0000-0000-0000-000000000000',a[1])[0]==400)
+  check('request readback has no order inventory or financial side effects',readback_state==(sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM inventory.movements"),sql("SELECT count(*) FROM finance.journal_entries")))
   check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
   expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
   check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
@@ -885,6 +892,8 @@ try:
   check('mutable preview rate cannot settle versioned order',call(url,f'/stores/{pub_id}/orders/{vid}/settle','POST',{'commissionBps':500},token(d[1]))[0]==409)
   st,receipt=call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))
   check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
+  st,settled_order=get(f'/orders/{vid}',a[1])
+  check('request readback returns current settled order with unchanged original intent',st==200 and settled_order['paymentStatus']=='settled' and settled_order['items']==version_order['items'] and get(request_readback,a[1])==(200,{'requestId':version_req['requestId'],'order':settled_order}))
   if postman:
    stage='Postman product contract readback'
    # Expected balances come from the independent journal in the isolated fixture.
@@ -892,7 +901,7 @@ try:
    merchant_balance=int(sql("SELECT coalesce(sum(p.amount_minor),0) FROM finance.accounts a JOIN finance.postings p ON p.account_id=a.id JOIN merchants.merchants m ON m.id=a.owner_id WHERE a.owner_type='merchant' AND m.person_id=6 AND a.account_kind='available' AND a.currency='YER'"))
    postman_reports.append(run_collection(postman,ROOT/'postman/collections/product-contract',P/'contracts/http/openapi.json',
      {'baseUrl':url,'tokenA':a[1],'tokenMerchant':d[1],'tokenOperator':op[1],'tokenCaptain':other[1],
-      'storeId':pub_id,'versionOrderId':vid,'deliveryOrderId':delivery_id,'legacyOrderId':legacy_id,
+      'storeId':pub_id,'versionOrderId':vid,'versionRequestId':version_req['requestId'],'deliveryOrderId':delivery_id,'legacyOrderId':legacy_id,
       'agreementId':agreement_id,'customerBalance':customer_balance,'merchantBalance':merchant_balance,
       'settlementEntryId':receipt['entryId']},check))
    check('Postman replay retains exactly one committed settlement',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='1')

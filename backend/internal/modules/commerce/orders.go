@@ -305,6 +305,40 @@ func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id in
 	httpapi.WriteJSON(w, 200, order)
 }
 
+// GetCustomerOrderRequest is a read-only reconciliation of a prior checkout.
+func (a Commerce) GetCustomerOrderRequest(w http.ResponseWriter, r *http.Request, requestId uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if requestId == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	id, err := a.queries.GetCustomerOrderRequestID(r.Context(), commercequeries.GetCustomerOrderRequestIDParams{
+		Subject: subj, RequestKey: pgtype.UUID{Bytes: requestId, Valid: true},
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if id == 0 {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	order, err := a.loadCustomerOrder(r.Context(), subj, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, httpapi.CheckoutReceipt{RequestId: requestId, Order: order})
+}
+
 func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
