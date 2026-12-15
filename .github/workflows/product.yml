@@ -196,7 +196,7 @@ jobs:
           NX_NO_CLOUD_TELEMETRY: 'true'
           NX_CLOUD_ULTRACACHE_MODE: 'off'
           NX_TUI: 'false'
-          NX_CLOUD_ACCESS_TOKEN: ${{ github.ref == 'refs/heads/main' && github.ref_protected && secrets.NXCLOUD || '' }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ github.ref == 'refs/heads/main' && github.ref_protected && secrets.NX || '' }}
         run: |
           # Use the provisioned read-only CI token on protected main.
           # Other refs and missing credentials use the local runner without Nx Cloud.
