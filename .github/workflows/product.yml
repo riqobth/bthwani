@@ -184,10 +184,30 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
         run: |
           mkdir -p coverage
-          (cd backend && go mod download && go mod verify &&
-            go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
-          (cd tools/locked-migrate && go mod download && go mod verify &&
-            go build -mod=readonly -o locked-migrate .)
+          # Resolve the pinned toolchain once before independent module builds.
+          go version
+          build_api() {
+            (cd backend && go mod download && go mod verify &&
+              go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
+          }
+          build_migrate() {
+            (cd tools/locked-migrate && go mod download && go mod verify &&
+              go build -mod=readonly -o locked-migrate .)
+          }
+          cpus=$(nproc)
+          if [ "$cpus" -gt 1 ]; then
+            # Bound combined compiler parallelism; the API is the larger build.
+            (export GOMAXPROCS=$((cpus - 1)); build_api) & api_pid=$!
+            (export GOMAXPROCS=1; build_migrate) & migrate_pid=$!
+            api_status=0
+            migrate_status=0
+            wait "$api_pid" || api_status=$?
+            wait "$migrate_pid" || migrate_status=$?
+            test "$api_status" -eq 0 && test "$migrate_status" -eq 0 || exit 1
+          else
+            build_api
+            build_migrate
+          fi
           (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
       - name: Run focused TypeScript checks without Web exports
         if: github.event_name == 'workflow_dispatch' && inputs.scope == 'typecheck'
