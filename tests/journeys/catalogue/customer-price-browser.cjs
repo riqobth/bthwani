@@ -5,7 +5,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 
 async function verify(){
- const [url,[email,password],storeId,paidId,freeId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,[email,password],storeId,paidId,freeId,packId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps','customer','dist');
  let stage='launch';
@@ -102,6 +102,33 @@ async function verify(){
   await mixedCard.getByText(/الإجمالي\s*\u2066150 YER\u2069/).waitFor();
   await mixedCard.getByText('الدفع بالمحفظة',{exact:true}).waitFor();
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
+  if(packId!==undefined&&packId!==null){
+   stage='buy exact fixed measurement packs';
+   await page.goto(url+'/?shop='+storeId);
+   const pack=page.getByTestId('market-offer-'+packId);
+   await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
+   for(let n=0;n<3;n++)await add(pack).click();
+   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await confirm.click();
+   const result=await response;assert.equal(result.status(),200);
+   const order=await result.json();
+   assert.deepEqual(order.items,[{itemId:packId,title:'Synthetic fixed mass pack',unit:'عبوة 250 غ',unitPriceMinor:300,quantity:3,lineTotalMinor:900}]);
+   assert.equal(order.totalMinor,900);assert.equal(order.paymentStatus,'unpaid');
+   const card=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+   await card.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+   const publicItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
+   assert.equal(publicItems.find(i=>i.id===packId).stockQty,5);
+   const cancelResponse=page.waitForResponse(r=>r.url()===url+'/orders/'+order.id+'/cancel'&&r.request().method()==='POST');
+   await card.getByText('إلغاء الطلب',{exact:true}).click();
+   await card.getByText('تأكيد الإلغاء',{exact:true}).click();
+   const cancelled=await cancelResponse;assert.equal(cancelled.status(),200);
+   assert.deepEqual((await cancelled.json()).items,order.items);
+   await card.getByText('ملغى',{exact:true}).waitFor();
+   const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
+   assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
+  }
  }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
  finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

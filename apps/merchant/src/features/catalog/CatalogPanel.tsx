@@ -1,5 +1,6 @@
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
+import { FixedPackForm } from './FixedPackForm';
 import { StockDetailPanel } from './StockDetailPanel';
 import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
 import { useState,useRef } from 'react';
@@ -31,12 +32,13 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  const [price,setPrice]=useState(privateAttempt?String(privateAttempt.priceMinor):'');
  const [currency,setCurrency]=useState(privateAttempt?.currency??'YER');
  const [stock,setStock]=useState(privateAttempt?String(privateAttempt.stockQty):'1');
+ const [packForm,setPackForm]=useState(false);
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
 
  const parsedPrice=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
  const parsedStock=parseIntegerInput(stock,0,2147483647);
- const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(
+ const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(!packForm&&
   typeof globalThis.crypto?.randomUUID==='function'&&title.trim().length>0&&unit.trim().length>0&&
   /^[A-Z]{3}$/.test(currency.trim())&&parsedPrice!==null&&parsedStock!==null));
  const formLocked=busy||submitting||creationBlocked||!!pending;
@@ -118,6 +120,9 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
    <YStack gap="2">
     <Paragraph text="right">إضافة صنف جديد</Paragraph>
     <Input text="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
+    {!pending&&!packForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
+    {!pending&&packForm?<FixedPackForm busy={formLocked} currency={currency.trim()} onClose={()=>setPackForm(false)}
+     onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setStock(String(pack.stockQty));setPackForm(false)}}/>:null}
     <Input text="right" aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
     <Input text="right" direction="ltr" aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
     <Input text="right" direction="ltr" aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
