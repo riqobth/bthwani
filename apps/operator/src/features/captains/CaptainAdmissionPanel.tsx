@@ -4,7 +4,7 @@ import {
   Button,
   Card,
   Form,
-  InputNumber,
+  Input,
   Space,
   Switch,
   Table,
@@ -15,6 +15,7 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   type CaptainAccount,
   ServiceError,
+  parseIntegerInput,
   type Session,
   type productClient,
 } from '@bthwani/api-client';
@@ -37,7 +38,7 @@ export function CaptainAdmissionPanel({
   const [rows, setRows] = useState<CaptainAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [personId, setPersonId] = useState<number | null>(null);
+  const [personInput, setPersonInput] = useState('');
   const [activeInput, setActiveInput] = useState(true);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -101,7 +102,8 @@ export function CaptainAdmissionPanel({
   }
 
   async function handleFormSubmit() {
-    if (personId === null || !Number.isSafeInteger(personId) || personId < 1) {
+    const personId = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
+    if (personId === null) {
       setNotice({ type: 'error', text: 'أدخل رقم شخص صحيحًا.' });
       return;
     }
@@ -143,13 +145,12 @@ export function CaptainAdmissionPanel({
       <Card size="small" title="قبول أو تحديث كابتن">
         <Form layout="inline" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
-            <InputNumber
+            <Input
               id="captain-person-id"
-              min={1}
-              max={9007199254740991}
-              precision={0}
-              value={personId}
-              onChange={(val) => setPersonId(typeof val === 'number' ? val : null)}
+              inputMode="numeric"
+              dir="ltr"
+              value={personInput}
+              onChange={event => setPersonInput(event.target.value)}
               disabled={busyKey !== null}
             />
           </Form.Item>

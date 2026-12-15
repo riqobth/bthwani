@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, InputNumber, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
   ServiceError,
+  parseIntegerInput,
   type Session,
   type StoreCommission,
   type UnsettledOrder,
@@ -53,8 +54,8 @@ export function LedgerOverviewPanel({
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [storeIdInput, setStoreIdInput] = useState<number | null>(null);
-  const [bpsInput, setBpsInput] = useState<number | null>(null);
+  const [storeIdInput, setStoreIdInput] = useState('');
+  const [bpsInput, setBpsInput] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -112,22 +113,16 @@ export function LedgerOverviewPanel({
 
   async function handleSaveCommission() {
     if (busyKey !== null) return;
-    if (
-      storeIdInput === null ||
-      !Number.isSafeInteger(storeIdInput) ||
-      storeIdInput < 1 ||
-      bpsInput === null ||
-      !Number.isInteger(bpsInput) ||
-      bpsInput < 0 ||
-      bpsInput > 5000
-    ) {
+    const storeId = parseIntegerInput(storeIdInput, 1, Number.MAX_SAFE_INTEGER);
+    const commissionBps = parseIntegerInput(bpsInput, 0, 5000);
+    if (storeId === null || commissionBps === null) {
       setNotice({ type: 'error', text: 'أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.' });
       return;
     }
     setBusyKey('commission');
     setNotice(null);
     try {
-      const saved = await client.setStoreCommission(session, storeIdInput, { commissionBps: bpsInput });
+      const saved = await client.setStoreCommission(session, storeId, { commissionBps });
       await loadLedger();
       setNotice({
         type: 'success',
@@ -256,24 +251,22 @@ export function LedgerOverviewPanel({
           <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
           <Form layout="inline" onFinish={() => void handleSaveCommission()} style={{ rowGap: 12 }}>
             <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
-              <InputNumber
+              <Input
                 id="commission-store-id"
-                min={1}
-                max={9007199254740991}
-                precision={0}
+                inputMode="numeric"
+                dir="ltr"
                 value={storeIdInput}
-                onChange={(val) => setStoreIdInput(typeof val === 'number' ? val : null)}
+                onChange={event => setStoreIdInput(event.target.value)}
                 disabled={busyKey !== null}
               />
             </Form.Item>
             <Form.Item label="نسبة العمولة (bps)" htmlFor="commission-bps" required>
-              <InputNumber
+              <Input
                 id="commission-bps"
-                min={0}
-                max={5000}
-                precision={0}
+                inputMode="numeric"
+                dir="ltr"
                 value={bpsInput}
-                onChange={(val) => setBpsInput(typeof val === 'number' ? val : null)}
+                onChange={event => setBpsInput(event.target.value)}
                 disabled={busyKey !== null}
               />
             </Form.Item>

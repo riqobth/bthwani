@@ -116,9 +116,31 @@ async function verify() {
   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
 
+  const admissionWrites = [];
+  page.on('request', request => {
+   const pathname = new URL(request.url()).pathname;
+   if (request.method() === 'PUT' && /^\/operator\/(merchants|captains)\/[^/]+$/.test(pathname)) admissionWrites.push(pathname);
+  });
+  async function exactAdmission(kind, buttonName) {
+   const input = page.locator('#'+kind+'-person-id');
+   const save = page.getByRole('button', {name:buttonName});
+   const before = [...admissionWrites];
+   for (const invalid of [String(candidatePersonId)+'.1','0','1e3','9007199254740992','']) {
+    await input.fill(invalid);
+    await save.click();
+    await page.getByText('أدخل رقم شخص صحيحًا.',{exact:true}).waitFor();
+    assert.equal(await input.inputValue(),invalid);
+    assert.deepEqual(admissionWrites,before);
+   }
+   const target='/operator/'+(kind==='merchant'?'merchants':'captains')+'/'+candidatePersonId;
+   await input.fill(String(candidatePersonId).replace(/[0-9]/g,digit=>String.fromCharCode(0x660+Number(digit))));
+   const response=page.waitForResponse(r=>r.url()===url+target&&r.request().method()==='PUT');
+   await save.click();
+   assert.equal((await response).status(),200);
+   assert.deepEqual(admissionWrites,[...before,target]);
+  }
   await page.getByRole('tab', { name: 'إدارة التجار' }).click();
-  await page.locator('#merchant-person-id').fill(String(candidatePersonId));
-  await page.getByRole('button', { name: 'حفظ حالة التاجر' }).click();
+  await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
   await merchantRow.getByRole('button', { name: 'إيقاف' }).click();
@@ -127,8 +149,7 @@ async function verify() {
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
   await page.getByRole('tab', { name: 'إدارة الكباتن' }).click();
-  await page.locator('#captain-person-id').fill(String(candidatePersonId));
-  await page.getByRole('button', { name: 'حفظ حالة الكابتن' }).click();
+  await exactAdmission('captain','حفظ حالة الكابتن');
   await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const captainRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
   await captainRow.getByRole('button', { name: 'إيقاف' }).click();
@@ -141,10 +162,35 @@ async function verify() {
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
   await page.getByText('إعدادات العمولة التجريبية للمتاجر', { exact: true }).waitFor();
   await page.getByText('طلبات مكتملة بانتظار التسوية', { exact: true }).waitFor();
-  await page.locator('#commission-store-id').fill(String(pubStoreId));
-  await page.locator('#commission-bps').fill('500');
-  await page.getByRole('button', { name: 'حفظ العمولة' }).click();
-  await page.getByText(`تم حفظ عمولة المتجر رقم ${pubStoreId} (500 نقطة أساس).`, { exact: true }).waitFor();
+  const commissionWrites = [];
+  page.on('request', request => {
+   if (request.method() === 'PUT' && /\/operator\/stores\/[^/]+\/commission$/.test(new URL(request.url()).pathname)) {
+    commissionWrites.push({ path: new URL(request.url()).pathname, body: request.postDataJSON() });
+   }
+  });
+  const commissionStore = page.locator('#commission-store-id');
+  const commissionRate = page.locator('#commission-bps');
+  const saveCommission = page.getByRole('button', { name: 'حفظ العمولة' });
+  const invalidCommission = page.getByText('أدخل رقم متجر صحيحًا ونسبة عمولة بين 0 و5000 نقطة أساس.', { exact: true });
+  for (const [store, rate] of [[String(pubStoreId),'500.5'],[String(pubStoreId),'5001'],[String(pubStoreId),'1e3'],[String(pubStoreId),''],[String(pubStoreId)+'.1','500'],['9007199254740992','500'],['0','500']]) {
+   await commissionStore.fill(store);
+   await commissionRate.fill(rate);
+   await saveCommission.click();
+   await invalidCommission.waitFor();
+   assert.equal(await commissionStore.inputValue(),store);
+   assert.equal(await commissionRate.inputValue(),rate);
+   assert.deepEqual(commissionWrites,[]);
+  }
+  await commissionStore.fill(String(pubStoreId));
+  for (const [input,rate] of [['٠',0],['٥٠٠',500]]) {
+   await commissionRate.fill(input);
+   const saved = page.waitForResponse(response => response.url() === url+'/operator/stores/'+pubStoreId+'/commission' && response.request().method() === 'PUT');
+   await saveCommission.click();
+   assert.equal((await saved).status(),200);
+   await page.getByText(`تم حفظ عمولة المتجر رقم ${pubStoreId} (${rate} نقطة أساس).`, { exact: true }).waitFor();
+  }
+  assert.deepEqual(commissionWrites,[0,500].map(commissionBps=>({path:'/operator/stores/'+pubStoreId+'/commission',body:{commissionBps}})));
+  console.log('PASS Operator rejects nonexact commission inputs and preserves explicit zero and Arabic digits');
 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();

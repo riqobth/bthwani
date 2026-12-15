@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
-import type { StoreCaptain } from '@bthwani/api-client';
+import { parseIntegerInput, type StoreCaptain } from '@bthwani/api-client';
 
 type Props = {
  captains: StoreCaptain[];
@@ -13,8 +13,8 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
  const [inputError, setInputError] = useState('');
 
  async function handleAdd() {
-  const parsed = Number(personInput.trim());
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+  const parsed = parseIntegerInput(personInput, 1, Number.MAX_SAFE_INTEGER);
+  if (parsed === null) {
    setInputError('أدخل رقم كابتن صحيحًا.');
    return;
   }
