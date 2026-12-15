@@ -19,7 +19,7 @@ func validCatalogFields(fields map[string]any) (title, unit, currency string, pr
 	u, okU := fields["unit"].(string)
 	c, okC := fields["currency"].(string)
 	avail, okA := fields["available"].(bool)
-	price, okP := httpapi.ParseStrictInt64(fields["priceMinor"], 1, 9007199254740991)
+	price, okP := httpapi.ParseStrictInt64(fields["priceMinor"], 0, 9007199254740991)
 	stock, okS := httpapi.ParseStrictInt32(fields["stockQty"], 0, math.MaxInt32)
 	if !okT || !okU || !okC || !okA || !okP || !okS {
 		return "", "", "", 0, 0, false, false

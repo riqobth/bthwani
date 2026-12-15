@@ -884,10 +884,10 @@ export interface components {
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
             /**
-             * @description Customer responses only. Derived from posted journal entries.
+             * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
              * @enum {string}
              */
-            paymentStatus?: "unpaid" | "held" | "released" | "settled";
+            paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled";
         };
         OrderCancelInput: {
             revision: string;

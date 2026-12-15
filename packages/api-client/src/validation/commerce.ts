@@ -1,11 +1,11 @@
 import { ServiceError } from '../service-error';
 import type { Order,OrderLineItem } from '../contracts';
-import { record,storeId,trimmedText } from './primitives';
+import { record,storeId,nonnegativeMinor,trimmedText } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 function parseOrderLineItem(value:unknown):OrderLineItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
-  !storeId(value.itemId)||!storeId(value.unitPriceMinor)||!storeId(value.lineTotalMinor)||
+  !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);
  return {
   itemId:value.itemId,
@@ -24,13 +24,15 @@ export function parseOrder(value:unknown):Order{
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const payment=value.paymentStatus;
- if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled'].includes(payment)))throw new ServiceError(503);
+ if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required'].includes(payment)))throw new ServiceError(503);
  if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)||
-  !storeId(value.id)||!storeId(value.storeId)||!storeId(value.totalMinor)||
+  !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision)||
   !Array.isArray(value.items))throw new ServiceError(503);
+ if(payment!==undefined&&((payment==='not_required')!==(value.totalMinor===0)))throw new ServiceError(503);
+ if(value.totalMinor===0&&delivery!==undefined)throw new ServiceError(503);
  return {
   id:value.id,
   storeId:value.storeId,

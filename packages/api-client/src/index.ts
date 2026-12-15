@@ -2,7 +2,7 @@ import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
 import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
-import { record,storeId,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
+import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
@@ -157,7 +157,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return detail;
   }),
   createSharedOffer:(s:Session,id:number,itemId:number,body:CreateSharedOfferInput)=>bounded(async signal=>{
-   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(body.requestId)||!storeId(body.priceMinor)||
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(body.requestId)||!nonnegativeMinor(body.priceMinor)||
     typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency)||
     typeof body.sourceRevision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.sourceRevision)||
     typeof body.available!=='boolean')throw new ServiceError(400);

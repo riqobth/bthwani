@@ -80,7 +80,7 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
     {!offers.length?<Paragraph text="right">لا توجد منتجات متاحة حاليًا.</Paragraph>:null}
     {offers.map(i=>{
      const qty=cart[i.id]??0;
-     return <YStack key={i.id} p="4" rounded={18} bg={colors.surfaceRaised} gap="2">
+     return <YStack key={i.id} testID={'market-offer-'+i.id} p="4" rounded={18} bg={colors.surfaceRaised} gap="2">
       <H4 text="right">{i.title}</H4>
       <Paragraph text="right">{i.priceMinor} {i.currency} / {i.unit} · المتاح {i.stockQty}</Paragraph>
       <XStack items="center" gap="3">
@@ -94,7 +94,7 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
      <H4 text="right">سلة المتجر</H4>
      {selected.map(i=><Paragraph key={i.id} text="right">{i.title} × {cart[i.id]} {i.unit}</Paragraph>)}
      <Paragraph text="right">{Number.isSafeInteger(total)?'الإجمالي '+total+' '+currency:'خفّض الكمية لتقليل الإجمالي'}</Paragraph>
-     <Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>
+     {total===0?<Paragraph text="right">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Paragraph>:<Paragraph text="right">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Paragraph>}
      {scope?<Button disabled={busy||!Number.isSafeInteger(total)} bg={colors.actionPrimary} color={colors.textOnAction}
       onPress={()=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:selected.map(({id,title,unit,priceMinor,currency})=>({
        itemId:id,quantity:cart[id]!,expected:{title,unit,priceMinor,currency}

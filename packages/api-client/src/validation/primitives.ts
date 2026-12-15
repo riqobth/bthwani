@@ -3,6 +3,8 @@ import { ServiceError } from '../service-error';
 export function record(v:unknown):v is Record<string,unknown>{return typeof v==='object'&&v!==null}
 // Generated types describe the wire contract, but cannot validate untrusted JSON.
 export function storeId(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=1}
+// An explicitly provided atomic amount may be zero; identifiers may not.
+export function nonnegativeMinor(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0}
 export function validDraftText(value:string){
  return !/[\x00-\x1f\x7f-\x9f\uFFFD]/.test(value);
 }

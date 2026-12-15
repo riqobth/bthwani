@@ -650,7 +650,7 @@ test('shared offer contract accepts only exact scoped immutable receipt',async()
    fixture(invalid);await assert.rejects(client('native').createSharedOffer(native,7,8,body),rejected(503));
   }
   fixture({code:'conflict'},409);await assert.rejects(client('native').createSharedOffer(native,7,8,body),rejected(409));
-  requests=fixture(receipt);await assert.rejects(client('native').createSharedOffer(native,7,8,{...body,priceMinor:0}),rejected(400));assert.equal(requests.length,0);
+  requests=fixture(receipt);await assert.rejects(client('native').createSharedOffer(native,7,8,{...body,priceMinor:-1}),rejected(400));assert.equal(requests.length,0);
  }finally{global.fetch=originalFetch}
 });
 
@@ -672,5 +672,50 @@ test('private item replay after edit accepts current projection only with exact 
    assert.equal(new URL(requests[1].url).pathname,'/stores/7/item-creations/'+body.requestId);
   }
   fixture(receipt);assert.deepEqual(await client('native').itemCreationReceipt(native,7,body),receipt);
+ }finally{global.fetch=originalFetch}
+});
+
+
+test('explicit zero price is preserved and absent or invalid prices are rejected',async()=>{
+ const item={id:11,storeId:7,title:'Free',unit:'piece',priceMinor:0,currency:'YER',stockQty:3,available:true,revision:'1'};
+ const body={requestId:'b3400000-0000-4000-8000-000000000001',title:item.title,unit:item.unit,priceMinor:0,currency:item.currency,stockQty:3,available:true};
+ const share={requestId:'b3400000-0000-4000-8000-000000000002',sourceRevision:'1',priceMinor:0,currency:'YER',available:false};
+ const receipt={storeId:7,sourceItemId:11,itemId:12,...share};
+ try{
+  fixture([item]);assert.deepEqual(await client('native').items(native,7),[item]);
+  fixture(item);assert.deepEqual(await client('browser').createItem(browser,7,body),item);
+  fixture(receipt);assert.deepEqual(await client('native').createSharedOffer(native,7,11,share),receipt);
+  for(const priceMinor of [undefined,null,-1,0.5,Number.MAX_SAFE_INTEGER+1,'0']){
+   const requests=fixture(item);
+   await assert.rejects(client('browser').createItem(browser,7,{...body,priceMinor}),rejected(400));
+   await assert.rejects(client('native').createSharedOffer(native,7,11,{...share,priceMinor}),rejected(400));
+   assert.equal(requests.length,0);
+   fixture([{...item,priceMinor}]);await assert.rejects(client('native').items(native,7),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('reviewed mixed and free pickup orders preserve exact prices and payment semantics',async()=>{
+ const paid={itemId:2,title:'Bread',unit:'piece',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const free={itemId:3,title:'Free',unit:'piece',unitPriceMinor:0,quantity:2,lineTotalMinor:0};
+ const order={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[paid,free]};
+ const body={requestId:'b3400000-0000-4000-8000-000000000003',storeId:7,items:[paid,free].map(line=>({itemId:line.itemId,quantity:line.quantity,expected:{title:line.title,unit:line.unit,priceMinor:line.unitPriceMinor,currency:'YER'}}))};
+ let result=[];
+ try{
+  global.fetch=async()=>Response.json(result,{headers:{'X-Merchant-Context':'a'.repeat(64)}});
+  const api=client('browser');await api.list(browser);
+  result=order;assert.deepEqual(await api.checkout(browser,body),order);
+  for(const bad of [{...free,lineTotalMinor:1},{...free,unitPriceMinor:null},{...free,lineTotalMinor:-1},{...free,unitPriceMinor:undefined}]){
+   result={...order,items:[paid,bad]};await assert.rejects(api.checkout(browser,body),rejected(503));
+  }
+  const freeBody={...body,items:[body.items[1]]};
+  const freeOrder={...order,totalMinor:0,items:[free],paymentStatus:'not_required'};
+  result=freeOrder;assert.deepEqual(await api.checkout(browser,freeBody),freeOrder);
+  for(const bad of ['unpaid','held','settled','released']){
+   result={...freeOrder,paymentStatus:bad};await assert.rejects(api.checkout(browser,freeBody),rejected(503));
+  }
+  result={...order,paymentStatus:'not_required'};await assert.rejects(api.checkout(browser,body),rejected(503));
+  result={...freeOrder,status:'ready',deliveryStatus:'offered'};await assert.rejects(api.checkout(browser,freeBody),rejected(503));
+  await assert.rejects(api.pay(browser,freeOrder,body.requestId),rejected(400));
  }finally{global.fetch=originalFetch}
 });

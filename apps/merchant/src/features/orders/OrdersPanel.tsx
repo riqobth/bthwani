@@ -39,6 +39,7 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
       <Paragraph text="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Paragraph>
+      {order.totalMinor===0?<Paragraph text="right">لا يتطلب دفعًا · الاستلام من المتجر</Paragraph>:null}
       {order.deliveryStatus ? (
        <Paragraph text="right">{deliveryLabel[order.deliveryStatus]}</Paragraph>
       ) : null}
