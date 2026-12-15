@@ -334,6 +334,12 @@ try:
         check("v36 adds only owner readback without rewriting orders, stock or money",result[0]==0 and version()=="36" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_readback.items()))
         check("v36 owner lookup preserves historical request identity and rejects unrelated subject",sql("SELECT EXISTS(SELECT FROM commerce.orders o JOIN identity.identity_links l ON l.person_id=o.customer_person_id) AND NOT EXISTS(SELECT FROM commerce.orders o JOIN identity.identity_links l ON l.person_id=o.customer_person_id WHERE commerce.customer_order_request(l.provider_subject,o.request_id)<>o.id) AND NOT EXISTS(SELECT FROM commerce.orders o WHERE commerce.customer_order_request('00000000-0000-0000-0000-000000000000',o.request_id)<>0)")=="t")
         check("v36 readback grant does not permit base-table access",sql("SELECT has_function_privilege('scope_runtime','commerce.customer_order_request(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        before_attempts={table:sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t") for table in before_readback}
+        before_finance=financial_state()
+        result=finish(start(migrations,37))
+        if result[0]:print("Durable attempt migration diagnostic",result[2][-2000:],flush=True)
+        check("v37 preserves historical orders stock and money without fabricating attempts",result[0]==0 and version()=="37" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_attempts.items()) and sql("SELECT count(*) FROM commerce.checkout_attempts")=="0")
+        check("v37 grants only scoped attempt functions, not base table",sql("SELECT has_function_privilege('scope_runtime','commerce.save_checkout_attempt(uuid,uuid,jsonb)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.active_checkout_attempt(uuid)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.close_checkout_attempt(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -369,6 +369,42 @@ test('checkout receipt reconciles the exact original command without a write',as
  }finally{global.fetch=originalFetch}
 });
 
+test('durable reviewed attempt is owner-bound, immutable, canonical and explicitly closed',async()=>{
+ const expected={title:'Bread',unit:'loaf',priceMinor:0,currency:'YER'};
+ const id='c1111111-1111-4111-8111-111111111111';
+ const body={requestId:id,storeId:7,items:[{itemId:1,quantity:1,expected},{itemId:2,quantity:2,expected}]};
+ const scope='a'.repeat(64);
+ let status=200,result=body,requests=[];
+ try{
+  global.fetch=async request=>{
+   if(new URL(request.url).pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   const p=new URL(request.url).pathname;
+   requests.push({method:request.method,p,body:request.method==='PUT'?await request.json():null});
+   return Response.json(result,{status});
+  };
+  const api=client('browser');
+  await assert.rejects(api.activeCheckoutAttempt(browser),rejected(400));
+  await api.list(browser);
+  assert.deepEqual(await api.saveCheckoutAttempt(browser,{...body,items:[...body.items].reverse()}),body);
+  assert.deepEqual(requests[0],{method:'PUT',p:'/orders/checkout-attempt',body});
+  assert.deepEqual(await api.activeCheckoutAttempt(browser),body);
+  status=404;assert.equal(await api.activeCheckoutAttempt(browser),null);
+  status=503;await assert.rejects(api.activeCheckoutAttempt(browser),rejected(503));
+  status=200;
+  const prior=requests.length;
+  for(const bad of [{...body,items:[]},{...body,items:[body.items[0],body.items[0]]},{...body,items:[{...body.items[0],quantity:0}]},{...body,items:[{...body.items[0],expected:{...expected,priceMinor:9007199254740991},quantity:2}]},{...body,items:[{...body.items[0],expected:undefined}]}]){
+   await assert.rejects(api.saveCheckoutAttempt(browser,bad),rejected(400));
+  }
+  assert.equal(requests.length,prior);
+  result={...body,storeId:8};await assert.rejects(api.saveCheckoutAttempt(browser,body),rejected(503));
+  result={...body,items:[{...body.items[0],quantity:1.1}]};await assert.rejects(api.activeCheckoutAttempt(browser),rejected(503));
+  result={requestId:id};await api.closeCheckoutAttempt(browser,id);
+  assert.deepEqual(requests.at(-1),{method:'POST',p:'/orders/checkout-attempt/'+id+'/close',body:null});
+  result={requestId:'other'};await assert.rejects(api.closeCheckoutAttempt(browser,id),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
 test('Captain availability checks window bounds and revision acknowledgement',async()=>{
  const window={remainingSeconds:0,revision:'8'};
  try{

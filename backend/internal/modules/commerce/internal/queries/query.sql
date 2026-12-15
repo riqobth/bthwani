@@ -36,3 +36,15 @@ FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AN
 -- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_order)::bigint, sqlc.arg(expected)::bigint, sqlc.arg(action)::text)::bigint AS revision;
+
+-- name: SaveCheckoutAttempt :one
+SELECT commerce.save_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: ActiveCheckoutAttempt :one
+SELECT commerce.active_checkout_attempt(sqlc.arg(subject)::uuid)::jsonb AS attempt;
+
+-- name: GuardCheckoutAttempt :one
+SELECT commerce.guard_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: CloseCheckoutAttempt :one
+SELECT commerce.close_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid)::bigint AS result;

@@ -3,13 +3,12 @@ import { useEffect, useState } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, H4, Input, Paragraph, Spinner, XStack, YStack } from 'tamagui';
-import { ServiceError, type Checkout, type Offer, type PublishedStore } from '@bthwani/api-client';
+import { type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:Attempt|undefined;setPending:(attempt:Attempt|undefined)=>void};
+type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null};
 type Cart=Record<number,number>;
-export type Attempt={scope:string;body:Checkout};
-export function Market({api,scope,busy,commit,pending,setPending}:Props){
+export function Market({api,scope,busy,commit,pending}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [stores,setStores]=useState<PublishedStore[]>();
  const [detail,setDetail]=useState<{store:PublishedStore;offers:Offer[]}>();
@@ -17,7 +16,9 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
  const [error,setError]=useState(false);
  const [refresh,setRefresh]=useState(0);
  const [cart,setCart]=useState<Cart>({});
- const retry=scope&&pending?.scope===scope?pending.body:undefined;
+ const retry=scope?pending:null;
+ const [confirmClose,setConfirmClose]=useState(false);
+ useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
  useEffect(()=>{
   let active=true;
   setDetail(undefined);setStores(undefined);setError(false);setCart({});
@@ -34,31 +35,38 @@ export function Market({api,scope,busy,commit,pending,setPending}:Props){
   void read().catch(()=>{if(active)setError(true)});
   return ()=>{active=false};
  },[api,shop,refresh]);
- function reserve(body:Checkout,reconcile=false){
+ function reserve(body:ReviewedCheckout,reconcile=false){
   if(!scope)return;
   commit(async(client,session)=>{
-   setPending({scope,body});
-   // Reconcile a possibly committed attempt through a read before any replay.
-   // A read failure retains the pending identity, including denial/conflict.
-   const existing=reconcile?await client.checkoutReceipt(session,body):null;
-   let saved=existing;
-   if(!saved){
-    try{saved=await client.checkout(session,body)}
-    catch(e){
-     if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
-      setPending(undefined);setRefresh(n=>n+1);
-     }
-     throw e;
-    }
-   }
-   setPending(undefined);setCart({});router.replace('/');
+   // Persist before sending a reservation. No automatic write on restart.
+   const reviewed=reconcile?body:await client.saveCheckoutAttempt(session,body);
+   const existing=reconcile?await client.checkoutReceipt(session,reviewed):null;
+   const saved=existing??await client.checkout(session,reviewed);
+   // Closing only after authoritative success preserves unknown outcomes.
+   await client.closeCheckoutAttempt(session,reviewed.requestId);
+   setCart({});router.replace('/');
    setRefresh(n=>n+1);
    return 'تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
-  },'تغيّر العرض أو المخزون. راجع المنتجات والأسعار مجددًا.');
+  },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
- if(retry)return <YStack gap="2">
-  <Paragraph text="right">راجع طلباتك أو استعلم عن نتيجة الحجز بنفس رقم المحاولة.</Paragraph>
-  <Button disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>
+ if(retry)return <YStack gap="3" p="4" rounded={18} bg={colors.surfaceRaised}>
+  <H4 text="right">محاولة شراء محفوظة</H4>
+  <Paragraph text="right">راجع المنتجات المحفوظة. سنستعلم عن النتيجة قبل إعادة الحجز.</Paragraph>
+  {retry.items.map(i=><YStack key={i.itemId} gap="1">
+   <Paragraph text="right" fontWeight="700">{i.expected.title}</Paragraph>
+   <Paragraph text="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Paragraph>
+  </YStack>)}
+  <Paragraph text="right">الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Paragraph>
+  <Button bg={colors.actionPrimary} color={colors.textOnAction} disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>
+  {confirmClose?<YStack gap="2">
+   <Paragraph text="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Paragraph>
+   <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
+    await client.closeCheckoutAttempt(session,retry.requestId);
+    setConfirmClose(false);setCart({});setRefresh(n=>n+1);router.replace('/');
+    return 'تم إنهاء المحاولة. راجع طلباتك.';
+   },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
+   <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
+  </YStack>:<Button disabled={busy} onPress={()=>setConfirmClose(true)}>إنهاء المحاولة السابقة</Button>}
  </YStack>;
  const offers=detail?.offers??[];
  const selected=offers.filter(i=>cart[i.id]);

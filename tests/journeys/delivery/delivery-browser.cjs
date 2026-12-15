@@ -116,6 +116,38 @@ async function verify() {
   assert.equal(submissions,1);
   assert.equal(committed,undefined);
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  // A complete page reload loses all React memory. The next action must use
+  // the server-owned attempt, not automatically repeat a command.
+  await buyer.reload();
+  await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  assert.equal(submissions,1);
+  await buyer.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
+  const savedPanel=buyer.getByText('محاولة شراء محفوظة',{exact:true}).locator('..');
+  await savedPanel.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+  // The same page signs out, signs into another linked Person, and signs
+  // back into its owner. No in-memory state may grant the other Person access.
+  const signIn=async ([email,password])=>{
+   await buyer.getByLabel('البريد الإلكتروني').fill(email);
+   await buyer.getByLabel('كلمة المرور').fill(password);
+   await buyer.getByText('دخول',{exact:true}).click();
+   await buyer.getByText('طلباتي',{exact:true}).waitFor();
+  };
+  await click('تسجيل الخروج');
+  await buyer.getByText('دخول',{exact:true}).waitFor();
+  await savedPanel.waitFor({state:'detached'});
+  await signIn(captain);
+  assert.equal(await buyer.getByText('متابعة الحجز السابق',{exact:true}).count(),0);
+  assert.equal(submissions,1);
+  await click('تسجيل الخروج');
+  await buyer.getByText('دخول',{exact:true}).waitFor();
+  await signIn(customer);
+  await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  assert.equal(submissions,1);
+  console.log('PASS Customer account switch hides durable attempt and relogin restores original review');
+  if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+   await buyer.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'checkout-attempt.png')});
+  }
   const receiptPath=url+'/orders/requests/'+intent.requestId;
   const observeReceipt=()=>buyer.waitForResponse(r=>r.url()===receiptPath&&r.request().method()==='GET');
   const absent=observeReceipt();
@@ -125,6 +157,9 @@ async function verify() {
   await secondFailure;
   assert.ok(committed,'the second exact command must have committed before its reply was lost');
   assert.equal(submissions,2);
+  await buyer.reload();
+  await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  assert.equal(submissions,2);
   const receiptResponse=observeReceipt();
   await click('متابعة الحجز السابق');
   const receipt=await receiptResponse;
@@ -133,7 +168,7 @@ async function verify() {
   const recoveredOrder=buyer.getByText('طلب رقم '+committed.id,{exact:true}).locator('..');
   await recoveredOrder.getByText('غير مدفوع',{exact:true}).waitFor();
   assert.equal(submissions,2);
-  console.log('PASS Customer reconciles absent and committed lost replies using one exact intent and no extra write');
+  console.log('PASS Customer restarts after absent and committed lost replies using one durable reviewed intent and no extra write');
   await recoveredOrder.getByText('الدفع بالمحفظة',{exact:true}).click();
   await click('تأكيد حجز 450 YER');
   await buyer.getByText('الرصيد المتاح 0 YER',{exact:true}).waitFor();

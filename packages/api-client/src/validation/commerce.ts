@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
-import type { Order,OrderLineItem } from '../contracts';
-import { record,storeId,nonnegativeMinor,trimmedText } from './primitives';
+import type { Order,OrderLineItem,ReviewedCheckout } from '../contracts';
+import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 function parseOrderLineItem(value:unknown):OrderLineItem{
@@ -57,4 +57,19 @@ export function parseOrders(value:unknown,parse=parseOrder):Order[]{
  const rows=value.map(parse);
  if(new Set(rows.map(o=>o.id)).size!==rows.length)throw new ServiceError(503);
  return rows;
+}
+
+export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
+  !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
+ const items:ReviewedCheckout['items']=value.items.map((i:unknown)=>{
+  if(!record(i)||Array.isArray(i)||Object.keys(i).length!==3||!storeId(i.itemId)||
+   typeof i.quantity!=='number'||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>10000||
+   !record(i.expected)||Array.isArray(i.expected)||Object.keys(i.expected).length!==4||
+   !nonnegativeMinor(i.expected.priceMinor)||typeof i.expected.currency!=='string'||!/^[A-Z]{3}$/.test(i.expected.currency))throw new ServiceError(status);
+  return {itemId:i.itemId,quantity:i.quantity,expected:{title:trimmedText(i.expected.title,120,status),unit:trimmedText(i.expected.unit,40,status),priceMinor:i.expected.priceMinor,currency:i.expected.currency}};
+ });
+ if(new Set(items.map(i=>i.itemId)).size!==items.length||items.some(i=>i.expected.currency!==items[0]!.expected.currency)||
+  !Number.isSafeInteger(items.reduce((total,i)=>total+i.quantity*i.expected.priceMinor,0)))throw new ServiceError(status);
+ return {requestId:value.requestId.toLowerCase(),storeId:value.storeId,items:items.sort((a,b)=>a.itemId-b.itemId)};
 }

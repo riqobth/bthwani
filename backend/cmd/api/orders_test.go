@@ -30,6 +30,16 @@ func TestOrderBoundaryGuards(t *testing.T) {
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
+	a.GetCheckoutAttempt(w, httptest.NewRequest(http.MethodGet, "/orders/checkout-attempt", nil))
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+	w = httptest.NewRecorder()
+	a.SaveCheckoutAttempt(w, httptest.NewRequest(http.MethodPut, "/orders/checkout-attempt", nil))
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+	w = httptest.NewRecorder()
+	a.CloseCheckoutAttempt(w, httptest.NewRequest(http.MethodPost, "/orders/checkout-attempt/00000000-0000-0000-0000-000000000000/close", nil), uuid.Nil)
+	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+
+	w = httptest.NewRecorder()
 	a.CancelCustomerOrder(w, httptest.NewRequest(http.MethodPost, "/orders/1/cancel", nil), 1)
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
