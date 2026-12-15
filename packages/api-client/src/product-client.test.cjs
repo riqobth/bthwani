@@ -695,7 +695,7 @@ test('explicit zero price is preserved and absent or invalid prices are rejected
  }finally{global.fetch=originalFetch}
 });
 
-test('reviewed mixed order reads exact zero line without admitting zero-total wallet orders',async()=>{
+test('reviewed mixed and free pickup orders preserve exact prices and payment semantics',async()=>{
  const paid={itemId:2,title:'Bread',unit:'piece',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
  const free={itemId:3,title:'Free',unit:'piece',unitPriceMinor:0,quantity:2,lineTotalMinor:0};
  const order={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[paid,free]};
@@ -708,6 +708,14 @@ test('reviewed mixed order reads exact zero line without admitting zero-total wa
   for(const bad of [{...free,lineTotalMinor:1},{...free,unitPriceMinor:null},{...free,lineTotalMinor:-1},{...free,unitPriceMinor:undefined}]){
    result={...order,items:[paid,bad]};await assert.rejects(api.checkout(browser,body),rejected(503));
   }
-  result={...order,totalMinor:0,items:[free]};await assert.rejects(api.checkout(browser,{...body,items:[body.items[1]]}),rejected(503));
+  const freeBody={...body,items:[body.items[1]]};
+  const freeOrder={...order,totalMinor:0,items:[free],paymentStatus:'not_required'};
+  result=freeOrder;assert.deepEqual(await api.checkout(browser,freeBody),freeOrder);
+  for(const bad of ['unpaid','held','settled','released']){
+   result={...freeOrder,paymentStatus:bad};await assert.rejects(api.checkout(browser,freeBody),rejected(503));
+  }
+  result={...order,paymentStatus:'not_required'};await assert.rejects(api.checkout(browser,body),rejected(503));
+  result={...freeOrder,status:'ready',deliveryStatus:'offered'};await assert.rejects(api.checkout(browser,freeBody),rejected(503));
+  await assert.rejects(api.pay(browser,freeOrder,body.requestId),rejected(400));
  }finally{global.fetch=originalFetch}
 });

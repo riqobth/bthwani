@@ -36,8 +36,22 @@ async function verify(){
   const confirm=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
   await add(free).click();
   await page.getByText('الإجمالي 0 YER',{exact:true}).waitFor();
-  await page.getByText('الطلبات المجانية بالكامل غير متاحة حاليًا. أضف منتجًا مدفوعًا لإتمام الطلب.',{exact:true}).waitFor();
-  assert.ok(await confirm.isDisabled());
+  await page.getByText('هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.',{exact:true}).waitFor();
+  assert.ok(await confirm.isEnabled());
+  const freeResponse=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+  await confirm.click();
+  const freeResult=await freeResponse;assert.equal(freeResult.status(),200);
+  const freeOrder=await freeResult.json();assert.equal(freeOrder.totalMinor,0);assert.equal(freeOrder.paymentStatus,'not_required');
+  await page.getByText('تم تسجيل الطلب رقم '+freeOrder.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
+  const freeCard=page.getByText('طلب رقم '+freeOrder.id,{exact:true}).locator('..');
+  await freeCard.getByText('لا يتطلب دفعًا · الاستلام من المتجر',{exact:true}).waitFor();
+  assert.equal(await freeCard.getByText('الدفع بالمحفظة',{exact:true}).count(),0);
+  await freeCard.getByText('إلغاء الطلب',{exact:true}).click();
+  await freeCard.getByText('تأكيد الإلغاء',{exact:true}).click();
+  await page.getByText('تم إلغاء الطلب رقم '+freeOrder.id,{exact:true}).waitFor();
+  await page.goto(url+'/?shop='+storeId);
+  await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
+  await add(free).click();
   await add(paid).click();
   await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
@@ -51,7 +65,7 @@ async function verify(){
   assert.equal(order.totalMinor,150);
   assert.equal(order.paymentStatus,'unpaid');
   await page.getByText('تم تسجيل الطلب رقم '+order.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
-  console.log('PASS actual Customer zero-only guard and mixed checkout');
+  console.log('PASS actual Customer free pickup cancellation and mixed checkout');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Customer price browser',e.name,e.message.split('\n')[0]);process.exitCode=1});

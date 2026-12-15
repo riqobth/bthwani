@@ -906,7 +906,17 @@ try:
   def zero_state():
    return (get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1],get('/wallet',a[1])[1],sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM finance.journal_entries"))
   before_zero=zero_state()
-  check('all-free checkout remains blocked without reservation or financial effects',call(url,'/orders','POST',zero_order(12,[(free_id,1)]),token(a[1]))[0]==409 and zero_state()==before_zero)
+  free_order_req=zero_order(12,[(free_id,1)])
+  before_ledger=sql("SELECT count(*) FROM finance.journal_entries")
+  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+   attempts=list(pool.map(lambda _:call(url,'/orders','POST',free_order_req,token(a[1])),range(3)))
+  check('concurrent free checkout reserves only once and requires no payment',all(x==attempts[0] and x[0]==200 for x in attempts) and attempts[0][1]['totalMinor']==0 and attempts[0][1]['paymentStatus']=='not_required')
+  fid=attempts[0][1]['id']
+  check('free order preserves terms and exact reservation without any ledger effect',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={fid}")=='held:1' and sql(f"SELECT count(*) FROM finance.order_commission_terms WHERE order_id={fid}")=='1' and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
+  check('free order refuses wallet payment and foreign cancellation',call(url,f'/orders/{fid}/pay','POST',{'requestId':'b3500000-0000-4000-8000-000000000001'},token(a[1]))[0]==409 and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(b[1]))[0]==404 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
+  status,free_cancel=call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))
+  check('free cancellation restores stock once without refund or journal',status==200 and free_cancel['paymentStatus']=='not_required' and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,free_cancel) and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
+  before_zero=zero_state()
   check('mixed shared demand still cannot oversell',call(url,'/orders','POST',zero_order(13,[(free_id,3),(paid_id,3)]),token(a[1]))[0]==409 and zero_state()==before_zero)
   mixed_req=zero_order(14,[(paid_id,1),(free_id,2)])
   status,mixed=call(url,'/orders','POST',mixed_req,token(a[1]))
@@ -923,10 +933,21 @@ try:
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id]),text=True,timeout=90,check=True)
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
-   check('actual Customer browser blocks free-only and creates one exact mixed order',len(created_browser)==1 and created_browser[0]['totalMinor']==150 and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in created_browser[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
-   browser_order=created_browser[0]
+   browser_free=[o for o in created_browser if o['totalMinor']==0]
+   browser_mixed=[o for o in created_browser if o['totalMinor']==150]
+   check('actual Customer browser creates free pickup and mixed order',len(created_browser)==2 and len(browser_free)==len(browser_mixed)==1 and browser_free[0]['status']=='cancelled' and browser_free[0]['paymentStatus']=='not_required' and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   browser_order=browser_mixed[0]
    status,released=call(url,f"/orders/{browser_order['id']}/cancel",'POST',{'revision':browser_order['revision']},token(a[1]))
    check('mixed browser order cancellation restores shared stock without payment',status==200 and released['status']=='cancelled' and get('/wallet',a[1])[1]==wallet_before and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
+  before_ledger=sql("SELECT count(*) FROM finance.journal_entries")
+  status,free_complete=call(url,'/orders','POST',zero_order(17,[(free_id,1)]),token(a[1]))
+  check('free pickup order created',status==200 and free_complete['paymentStatus']=='not_required')
+  done_id=free_complete['id']
+  for action,revision in [('accept',1),('mark_ready',2)]:
+   check('free pickup '+action,call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
+  check('free pickup does not authorize unqualified delivery',call(url,f'/orders/{done_id}/delivery','POST',{'action':'request','revision':'3'},token(a[1]))[0]==409)
+  check('merchant completes free pickup',call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200 and get(f'/orders/{done_id}',a[1])[1]['paymentStatus']=='not_required' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={done_id}")=='consumed:1')
+  check('completed free pickup is not a settlement obligation',all(o['orderId']!=done_id for o in get('/operator/orders/unsettled',op[1])[1]) and call(url,f'/operator/orders/{done_id}/settle','POST',None,token(op[1]))[0]==409 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')

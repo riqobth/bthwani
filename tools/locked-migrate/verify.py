@@ -321,6 +321,12 @@ try:
         zero_alias=sql("SELECT "+zero_shared)
         check("v34 zero shared price preserves one stock and original intent",int(zero_alias)>0 and sql("SELECT "+zero_shared)==zero_alias and sql("SELECT price_minor FROM catalog.shared_offer_intents WHERE offer_id="+zero_alias)=="0" and sql("SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ("+zero_offer+","+zero_alias+")")=="1")
         check("v34 shared command still rejects missing and negative price",sql("SELECT "+zero_shared.replace(",1,0,'USD'",",1,NULL,'USD'")+"=-1 AND "+zero_shared.replace(",1,0,'USD'",",1,-1,'USD'")+"=-1")=="t")
+        before_free={table:sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t") for table in before_zero}
+        before_finance=financial_state()
+        result=finish(start(migrations,35))
+        if result[0]:print("No-payment migration diagnostic",result[2][-2000:],flush=True)
+        check("v35 preserves every prior order stock receipt and financial effect",result[0]==0 and version()=="35" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_free.items()))
+        check("v35 existing positive orders preserve payment classification",sql("SELECT NOT EXISTS(SELECT FROM commerce.customer_orders WHERE total_minor>0 AND payment_status='not_required') AND has_function_privilege('scope_runtime','finance.hold_order_payment(uuid,bigint,uuid)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -7212,7 +7212,7 @@
           "totalMinor": {
             "type": "integer",
             "format": "int64",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
           "revision": {
@@ -7232,11 +7232,12 @@
             "type": "string",
             "enum": [
               "unpaid",
+              "not_required",
               "held",
               "released",
               "settled"
             ],
-            "description": "Customer responses only. Derived from posted journal entries."
+            "description": "Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries."
           }
         }
       },
