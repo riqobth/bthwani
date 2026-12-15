@@ -196,10 +196,10 @@ jobs:
           NX_NO_CLOUD_TELEMETRY: 'true'
           NX_CLOUD_ULTRACACHE_MODE: 'off'
           NX_TUI: 'false'
-          NX_CLOUD_ACCESS_TOKEN: ${{ secrets.NX_CLOUD_READ_ONLY_TOKEN }}
+          NX_CLOUD_ACCESS_TOKEN: ${{ github.ref == 'refs/heads/main' && github.ref_protected && secrets.NX_TOKEN || '' }}
         run: |
-          # The repository secret must be read-only. Missing credentials do
-          # not stop local task execution or enable anonymous cache access.
+          # The write-capable token is used only for manual checks on protected main.
+          # Other refs and missing credentials use the local runner without Nx Cloud.
           if [ -z "$NX_CLOUD_ACCESS_TOKEN" ]; then
             export NX_NO_CLOUD=true
           fi
