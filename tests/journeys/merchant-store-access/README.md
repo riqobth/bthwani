@@ -78,7 +78,11 @@ Run from the repository root with explicit qualified inputs:
 - BTHWANI_TS_OPENAPI: openapi-typescript 7.13.0 executable
 - BTHWANI_AIR: qualified Air executable (digest checked)
 - BTHWANI_CACHE: prepared gomod, gobuild, pnpm-store, npm-cache, npm-data
-- BTHWANI_POSTMAN: optional qualified CLI 1.83.0 executable (otherwise explicitly NOT RUN)
+- BTHWANI_POSTMAN: optional qualified CLI 1.83.0 executable (otherwise explicitly NOT RUN) locally; Product CI requires it.
+  Saved collections live in root postman/collections; the original OpenAPI is backend/contracts/http/openapi.json.
+  The runner reconciles each saved method/path/status with OpenAPI and verifies all named assertions.
+  Set BTHWANI_POSTMAN_EVIDENCE_DIR to save redacted assertion evidence outside the working tree.
+  CI attaches this evidence to the exact tested revision; no Postman cloud reporting or fixture credentials.
   The local collection owns the expected request names and named assertions.
   A successful run must include every saved case and assertion exactly once,
   with matching execution totals and no failures. The verifier checks the

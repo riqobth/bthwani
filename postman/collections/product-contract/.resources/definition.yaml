@@ -1,0 +1,17 @@
+$kind: collection
+name: BTHWANI synthetic product contract
+description: Functional readback and committed settlement replay in the existing disposable fixture. Canonical contract is backend/contracts/http/openapi.json.
+variables:
+  baseUrl: ""
+  tokenA: ""
+  tokenMerchant: ""
+  tokenOperator: ""
+  tokenCaptain: ""
+  storeId: ""
+  versionOrderId: ""
+  deliveryOrderId: ""
+  legacyOrderId: ""
+  agreementId: ""
+  customerBalance: ""
+  merchantBalance: ""
+  settlementEntryId: ""

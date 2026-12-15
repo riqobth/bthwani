@@ -8,6 +8,8 @@ on:
       - 'packages/**'
       - 'tools/locked-migrate/**'
       - 'tests/journeys/**'
+      - 'postman/collections/**'
+      - '.postman/resources.yaml'
       - 'infra/dev/**'
       - dev
       - package.json
@@ -78,6 +80,14 @@ jobs:
           echo '133ed4b21ceff582cc5286c0254d2af2c892fbd9244f0a092d8d0834d8798268  bin/pnpm' | sha256sum -c -
           chmod +x bin/pnpm
           echo "$PWD/bin" >> "$GITHUB_PATH"
+      - name: Qualify pinned Postman CLI without account credentials
+        run: |
+          mkdir -p "$RUNNER_TEMP/postman"
+          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@postman/pm-bin-linux-x64/-/pm-bin-linux-x64-1.83.0.tgz -o "$RUNNER_TEMP/postman.tgz"
+          test "$(openssl dgst -sha512 -binary "$RUNNER_TEMP/postman.tgz" | base64 -w0)" = 'lLUpw5Z0DYYXWchjJtwdjUZJ9ALYCQkFg5NzzRZ8QmkUVMB8zNA39XRJTfFNIwp80XFNPoGDnC9+xtV0UHdo7w=='
+          tar -xzf "$RUNNER_TEMP/postman.tgz" -C "$RUNNER_TEMP/postman" --strip-components=1
+          echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
+          test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
       - name: Check Merchant types, client behavior and Web export
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
@@ -111,11 +121,24 @@ jobs:
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+          export BTHWANI_POSTMAN="$RUNNER_TEMP/postman/bin/postman"
+          export BTHWANI_POSTMAN_EVIDENCE_DIR="$RUNNER_TEMP/bthwani-postman-evidence"
+          export BTHWANI_POSTMAN_PR_HEAD="${{ github.event.pull_request.head.sha || '' }}"
           mkdir -p coverage/go-runtime
           GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/merchant-store-contract.json"
+          test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/product-contract.json"
           go tool covdata textfmt -i=coverage/go-runtime -o=coverage/go-runtime.out
           test -s coverage/go-runtime.out
           grep -q '^mode: atomic$' coverage/go-runtime.out
+      - name: Preserve redacted Postman assertion evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: postman-contract-evidence
+          path: ${{ runner.temp }}/bthwani-postman-evidence/*.json
+          if-no-files-found: warn
+          retention-days: 30
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Verify coverage reports

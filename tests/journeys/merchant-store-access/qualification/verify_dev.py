@@ -1,6 +1,6 @@
 import sys, select
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
-from postman_evidence import expected_cases, verify_evidence
+from postman_evidence import run_collection
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
@@ -230,30 +230,14 @@ try:
   check('B cross-store denied',get('/stores/10',b[1])[0]==404)
   check('unknown store same status',get('/stores/999',a[1])[0]==404)
   check('malformed store id denied',get('/stores/abc',a[1])[0]==400)
-  # Separate Postman runner: actual API/identity fixture, no cloud or persistent tokens.
-  if os.environ.get('BTHWANI_POSTMAN'):
+  # Same saved collections are executed locally and in CI against disposable services.
+  postman=os.environ.get('BTHWANI_POSTMAN')
+  postman_reports=[]
+  if postman:
    stage='Postman Store contract'
-   postman=pathlib.Path(os.environ['BTHWANI_POSTMAN']).resolve()
-   collection=TEST.parent/'postman/collections/merchant-store-contract'
-   assert postman.is_file() and collection.is_dir()
-   with tempfile.TemporaryDirectory(prefix='postman-fixture-') as tpm:
-    home=pathlib.Path(tpm)
-    data=home/'rows.json'
-    data.write_text(json.dumps([{'baseUrl':url,'tokenA':a[1],'tokenB':b[1],'tokenUnmapped':c[1]}]))
-    data.chmod(0o600)
-    penv={**os.environ,'HOME':str(home),'XDG_CONFIG_HOME':str(home/'config'),'XDG_CACHE_HOME':str(home/'cache'),'XDG_DATA_HOME':str(home/'data')}
-    # No account credentials, no result dispatch, no persistent report.
-    for key in list(penv):
-     if key.startswith('POSTMAN_'):del penv[key]
-    cli=sp.run([str(postman),'--version'],env=penv,capture_output=True,text=True,timeout=15)
-    check('qualified Postman CLI version',cli.returncode==0 and cli.stdout.strip()=='1.83.0')
-    lint=sp.run([str(postman),'collection','lint',str(collection)],env=penv,capture_output=True,text=True,timeout=30)
-    check('Postman collection lint clean',lint.returncode==0 and 'Errors: 0 | Warnings: 0' in lint.stdout)
-    result=sp.run([str(postman),'collection','run',str(collection),'--iteration-data',str(data),'--no-report-events'],env=penv,capture_output=True,text=True,timeout=90)
-    check('Postman contract run succeeds',result.returncode==0)
-    cases, assertions=verify_evidence(result.stdout,expected_cases(collection))
-    check('Postman all saved named request cases and assertions passed',True)
-    print(f'Postman summary: {cases} request cases, {assertions} assertions, 0 failures',flush=True)
+   postman=pathlib.Path(postman).resolve()
+   postman_reports.append(run_collection(postman,ROOT/'postman/collections/merchant-store-contract',P/'contracts/http/openapi.json',
+     {'baseUrl':url,'tokenA':a[1],'tokenB':b[1],'tokenUnmapped':c[1]},check))
   else:
    print('NOT RUN optional Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
   stage='privileges'
@@ -887,6 +871,19 @@ try:
   check('mutable preview rate cannot settle versioned order',call(url,f'/stores/{pub_id}/orders/{vid}/settle','POST',{'commissionBps':500},token(d[1]))[0]==409)
   st,receipt=call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))
   check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
+  if postman:
+   stage='Postman product contract readback'
+   # Expected balances come from the independent journal in the isolated fixture.
+   customer_balance=int(sql("SELECT coalesce(sum(p.amount_minor),0) FROM finance.accounts a JOIN finance.postings p ON p.account_id=a.id WHERE a.owner_type='customer' AND a.owner_id=1 AND a.account_kind='available' AND a.currency='YER'"))
+   merchant_balance=int(sql("SELECT coalesce(sum(p.amount_minor),0) FROM finance.accounts a JOIN finance.postings p ON p.account_id=a.id JOIN merchants.merchants m ON m.id=a.owner_id WHERE a.owner_type='merchant' AND m.person_id=6 AND a.account_kind='available' AND a.currency='YER'"))
+   postman_reports.append(run_collection(postman,ROOT/'postman/collections/product-contract',P/'contracts/http/openapi.json',
+     {'baseUrl':url,'tokenA':a[1],'tokenMerchant':d[1],'tokenOperator':op[1],'tokenCaptain':other[1],
+      'storeId':pub_id,'versionOrderId':vid,'deliveryOrderId':delivery_id,'legacyOrderId':legacy_id,
+      'agreementId':agreement_id,'customerBalance':customer_balance,'merchantBalance':merchant_balance,
+      'settlementEntryId':receipt['entryId']},check))
+   check('Postman replay retains exactly one committed settlement',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='1')
+   covered=set().union(*(r['coveredOperations'] for r in postman_reports))
+   print(f'Postman aggregate: {sum(r["requests"] for r in postman_reports)} requests, {sum(r["assertions"] for r in postman_reports)} assertions; {len(covered)}/{postman_reports[0]["operationCount"]} OpenAPI operations',flush=True)
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')
   check('reservation quantities and dispositions reconcile to exact order lines and effects',sql("WITH demand AS (SELECT oi.order_id,oi.stock_id,sum(oi.quantity)::integer AS quantity,CASE WHEN o.status IN ('pending','accepted','ready') THEN 'held' WHEN o.status IN ('cancelled','rejected') THEN 'released' ELSE 'consumed' END AS state FROM commerce.order_items oi JOIN commerce.orders o ON o.id=oi.order_id GROUP BY oi.order_id,oi.stock_id,o.status) SELECT NOT EXISTS(SELECT FROM demand d FULL JOIN inventory.reservations r USING(order_id,stock_id) WHERE d.quantity IS DISTINCT FROM r.quantity OR d.state IS DISTINCT FROM r.state) AND NOT EXISTS(SELECT FROM inventory.reservations r WHERE (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind='reserve')<>1 OR (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind IN ('release','consume'))<>CASE WHEN r.state='held' THEN 0 ELSE 1 END)")=='t')
