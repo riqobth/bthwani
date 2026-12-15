@@ -449,9 +449,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
-     {items?<CatalogPanel key={selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
-     {profile?<AgreementPanel key={selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
+     {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </YStack>:<>

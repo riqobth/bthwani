@@ -25,9 +25,21 @@ async function verify(){
    await page.getByText('المتاح: '+detail.availableQty+' · المحجوز: '+detail.heldQty+' · '+detail.unit,{exact:true}).waitFor();
    await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor();
   stage='close stock';
-   await page.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
-   await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor({state:'detached'});
-   assert.equal(await page.getByText('أحدث حركات المخزون',{exact:true}).count(),0,'stock panel removed after close');
+   const heading=page.getByText('الكتالوج والأسعار',{exact:true});
+   const row=page.getByTestId('catalog-offer-'+stockItemId);
+   const panel=page.getByText('أحدث حركات المخزون',{exact:true});
+   for(let cycle=0;cycle<3;cycle++){
+    if(cycle>0){
+     await row.getByRole('button',{name:'عرض المخزون — '+stockTitle,exact:true}).click();
+     await panel.waitFor();
+    }
+    assert.equal(await heading.count(),1,'one catalogue before close');
+    assert.equal(await row.count(),1,'one stock offer before close');
+    await page.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
+    await panel.waitFor({state:'detached'});
+    assert.equal(await heading.count(),1,'one catalogue after close');
+    assert.equal(await row.count(),1,'one stock offer after close');
+   }
   stage='open shared form';
    const create=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/items/'+stockItemId+'/shared-offers')&&r.request().method()==='POST');
    await page.getByRole('button',{name:'إنشاء عرض مشترك — '+stockTitle,exact:true}).click();
