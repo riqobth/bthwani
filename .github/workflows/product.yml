@@ -12,6 +12,7 @@ on:
           - backend
           - database
           - frontend
+          - typecheck
           - postman
           - browser
           - integration
@@ -138,7 +139,7 @@ jobs:
           # Native job reruns reuse or replace reports only within this exact run/ref.
           overwrite: true
   frontend-runtime:
-    if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
+    if: github.event_name != 'workflow_dispatch' || inputs.scope == 'full' || inputs.scope == 'frontend' || inputs.scope == 'typecheck' || inputs.scope == 'integration' || inputs.scope == 'postman' || inputs.scope == 'browser'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -188,7 +189,16 @@ jobs:
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
           (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
+      - name: Run focused TypeScript checks without Web exports
+        if: github.event_name == 'workflow_dispatch' && inputs.scope == 'typecheck'
+        env:
+          NX_DAEMON: 'false'
+          NX_NO_CLOUD: 'true'
+          NX_NO_CLOUD_TELEMETRY: 'true'
+          NX_TUI: 'false'
+        run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
       - name: Check selected application types and build native Web exports through Nx
+        if: github.event_name != 'workflow_dispatch' || inputs.scope != 'typecheck'
         env:
           NX_DAEMON: 'false'
           NX_NO_CLOUD: 'true'
@@ -258,6 +268,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
       - name: Preserve runtime coverage
+        if: github.event_name != 'workflow_dispatch' || inputs.scope != 'typecheck'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: coverage-runtime
