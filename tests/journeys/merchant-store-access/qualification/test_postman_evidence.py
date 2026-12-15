@@ -60,7 +60,8 @@ Root two
         product = case_operations(root / "postman/collections/product-contract", operations)
         self.assertEqual(product["Captain task board"]["operationId"], "ListCaptainTasks")
         self.assertEqual(product["Committed settlement replay"]["operationId"], "SettleOrderByPolicy")
-        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 15)
+        self.assertEqual(product["Customer checkout receipt"]["operationId"], "GetCustomerOrderRequest")
+        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 16)
 
     def test_contract_rejects_drift(self):
         operations = {"List": ("GET", "/stores", {"200": {}})}

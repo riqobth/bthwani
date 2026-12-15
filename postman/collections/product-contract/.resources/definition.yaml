@@ -9,6 +9,7 @@ variables:
   tokenCaptain: ""
   storeId: ""
   versionOrderId: ""
+  versionRequestId: ""
   deliveryOrderId: ""
   legacyOrderId: ""
   agreementId: ""

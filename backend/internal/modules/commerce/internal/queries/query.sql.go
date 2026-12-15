@@ -92,6 +92,22 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 	return i, err
 }
 
+const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
+SELECT commerce.customer_order_request($1::uuid, $2::uuid)::bigint AS order_id
+`
+
+type GetCustomerOrderRequestIDParams struct {
+	Subject    pgtype.UUID
+	RequestKey pgtype.UUID
+}
+
+func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomerOrderRequestIDParams) (int64, error) {
+	row := q.db.QueryRow(ctx, getCustomerOrderRequestID, arg.Subject, arg.RequestKey)
+	var order_id int64
+	err := row.Scan(&order_id)
+	return order_id, err
+}
+
 const getStoreOrder = `-- name: GetStoreOrder :one
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
