@@ -8,6 +8,8 @@ export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
 export type Commit = (write:(api:Client,session:Session)=>Promise<string>,conflict:string)=>void;
 
+const retryMessage='تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.';
+
 function connect(){
  try{
   if(Platform.OS==='web'){
@@ -57,12 +59,13 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    isCurrent:()=>current===generation.current,
    account:setAccount,
    rows:setRows,
-   failure:e=>{
+   recovered:()=>setMessage(value=>value===retryMessage?'':value),
+   failure:(e,retrying)=>{
     setRows(null);setAccount(undefined);
     if(e instanceof ServiceError&&e.status===401){
      setSession(null);setMessage('');return;
     }
-    setMessage('تعذّر تحديث البيانات. أعد المحاولة.');
+    setMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
    },
   });
   return ()=>{stop();generation.current++};

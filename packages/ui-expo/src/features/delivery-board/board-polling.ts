@@ -1,4 +1,4 @@
-import type { productClient,Session } from '@bthwani/api-client';
+import { ServiceError,type productClient,type Session } from '@bthwani/api-client';
 import { readAccount,type AccountState,type EnrollmentRole } from '../enrollment/account-enrollment';
 
 type Client=ReturnType<typeof productClient>;
@@ -7,14 +7,24 @@ type Observer<T>={
  isCurrent:()=>boolean;
  account:(profile:AccountState)=>void;
  rows:(items:T[]|null)=>void;
- failure:(error:unknown)=>void;
+ failure:(error:unknown,retrying:boolean)=>void;
+ recovered:()=>void;
 };
+
+const interval=12000;
+const maxDelay=60000;
+// Retry only transient reads, never a denied identity or a write.
+function transient(error:unknown):boolean{
+ return error instanceof ServiceError?[502,503,504].includes(error.status):error instanceof TypeError;
+}
 
 // Owns the sequential read cycle, not session admission or write authority.
 // Both a stopped cycle and an invalidated generation ignore late completions.
 export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
  load:(client:Client,session:Session)=>Promise<T[]>,observer:Observer<T>):()=>void{
  let stopped=false;
+ let retryDelay=interval;
+ let recovering=false;
  let timer:ReturnType<typeof setTimeout>|undefined;
  const current=()=>!stopped&&observer.isCurrent();
  async function read(){
@@ -31,10 +41,21 @@ export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
     observer.rows(items);
    }
   }catch(e){
-   if(current())observer.failure(e);
+   if(!current())return;
+   const retrying=transient(e);
+   observer.failure(e,retrying);
+   if(retrying&&current()){
+    recovering=true;
+    timer=setTimeout(()=>void read(),retryDelay);
+    retryDelay=Math.min(maxDelay,retryDelay*2);
+   }
    return;
   }
-  if(current())timer=setTimeout(()=>void read(),12000);
+  if(!current())return;
+  if(recovering)observer.recovered();
+  recovering=false;
+  retryDelay=interval;
+  if(current())timer=setTimeout(()=>void read(),interval);
  }
  void read();
  return ()=>{stopped=true;clearTimeout(timer)};

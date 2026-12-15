@@ -8,6 +8,7 @@ async function verify(){
  const [url,[email,password],storeId,paidId,freeId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps','customer','dist');
+ let stage='launch';
  const coverage=new BrowserCoverage();
  const browser=await launchBrowser();
  try{
@@ -23,38 +24,49 @@ async function verify(){
    return route.continue();
   });
   await coverage.start(page,'customer',url);
+  stage='open direct store';
   await page.goto(url+'/?shop='+storeId);
+  stage='sign in';
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByText('دخول',{exact:true}).click();
   const free=page.getByTestId('market-offer-'+freeId);
   const paid=page.getByTestId('market-offer-'+paidId);
+  stage='verify zero and paid offers';
   await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
   await paid.getByText('150 YER / piece · المتاح 5',{exact:true}).waitFor();
   await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
   const add=(row)=>row.getByRole('button',{name:/^إضافة /});
   const confirm=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
+  stage='select free offer';
   await add(free).click();
   await page.getByText('الإجمالي 0 YER',{exact:true}).waitFor();
   await page.getByText('هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
+  stage='submit free order';
   const freeResponse=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
   await confirm.click();
   const freeResult=await freeResponse;assert.equal(freeResult.status(),200);
   const freeOrder=await freeResult.json();assert.equal(freeOrder.totalMinor,0);assert.equal(freeOrder.paymentStatus,'not_required');
   await page.getByText('تم تسجيل الطلب رقم '+freeOrder.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
+  stage='read free order';
   const freeCard=page.getByText('طلب رقم '+freeOrder.id,{exact:true}).locator('..');
   await freeCard.getByText('لا يتطلب دفعًا · الاستلام من المتجر',{exact:true}).waitFor();
   assert.equal(await freeCard.getByText('الدفع بالمحفظة',{exact:true}).count(),0);
+  stage='cancel free order';
   await freeCard.getByText('إلغاء الطلب',{exact:true}).click();
   await freeCard.getByText('تأكيد الإلغاء',{exact:true}).click();
+  stage='confirm cancellation';
   await page.getByText('تم إلغاء الطلب رقم '+freeOrder.id,{exact:true}).waitFor();
+  stage='reopen store after cancellation';
   await page.goto(url+'/?shop='+storeId);
   await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
   await add(free).click();
+  stage='select mixed offers';
   await add(paid).click();
   await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
+  stage='submit mixed order';
   const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
   await confirm.click();
   const result=await response;
@@ -64,8 +76,16 @@ async function verify(){
   const order=await result.json();
   assert.equal(order.totalMinor,150);
   assert.equal(order.paymentStatus,'unpaid');
-  await page.getByText('تم تسجيل الطلب رقم '+order.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
+  // Checkout returns to the marketplace and may remount the screen. A
+  // transient alert is not the durable confirmation of the committed order.
+  stage='read authoritative mixed order';
+  const mixedCard=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+  await mixedCard.getByText('غير مدفوع',{exact:true}).waitFor();
+  await mixedCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+  await mixedCard.getByText(/الإجمالي\s*\u2066150 YER\u2069/).waitFor();
+  await mixedCard.getByText('الدفع بالمحفظة',{exact:true}).waitFor();
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
- }finally{try{await coverage.finishAll()}finally{await browser.close()}}
+ }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
+ finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Customer price browser',e.name,e.message.split('\n')[0]);process.exitCode=1});
