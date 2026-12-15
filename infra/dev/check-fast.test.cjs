@@ -1,8 +1,61 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveBase, planChecks } = require('./check-fast.cjs');
+const path = require('node:path');
+const {
+  parseArgs,
+  hasGitRef,
+  resolveBase,
+  parseGoList,
+  resolveGoPackages,
+  planChecks,
+  runSteps,
+  spawnStep,
+  collectChangedFiles,
+  main,
+} = require('./check-fast.cjs');
 
-test('resolveBase prefers origin/main over local main', () => {
+const SAMPLE_GO_DEPS = [
+  {
+    importPath: 'bthwani/internal/modules/orders',
+    dir: 'internal/modules/orders',
+    deps: ['context'],
+  },
+  {
+    importPath: 'bthwani/internal/modules/fulfillment',
+    dir: 'internal/modules/fulfillment',
+    deps: ['bthwani/internal/modules/orders'],
+  },
+  {
+    importPath: 'bthwani/cmd/api',
+    dir: 'cmd/api',
+    deps: ['bthwani/internal/modules/fulfillment'],
+  },
+];
+
+test('parseArgs parses flags and explicit base', () => {
+  assert.deepEqual(
+    parseArgs(['--lint-only', '--fetch', '--base=origin/main', '--dry-run']),
+    {
+      base: 'origin/main',
+      fetch: true,
+      lintOnly: true,
+      typecheckOnly: false,
+      dryRun: true,
+    },
+  );
+  assert.deepEqual(parseArgs(['--typecheck-only']), {
+    base: null,
+    fetch: false,
+    lintOnly: false,
+    typecheckOnly: true,
+    dryRun: false,
+  });
+});
+
+test('hasGitRef and resolveBase resolve git references cleanly', () => {
+  assert.equal(hasGitRef('HEAD'), true);
+  assert.equal(hasGitRef('refs/does-not-exist-check-fast'), false);
+  assert.equal(resolveBase(() => false, 'custom/ref'), 'custom/ref');
   assert.equal(
     resolveBase((ref) => ref === 'origin/main' || ref === 'main'),
     'origin/main',
@@ -14,6 +67,38 @@ test('resolveBase prefers origin/main over local main', () => {
   assert.equal(
     resolveBase(() => false),
     'HEAD',
+  );
+});
+
+test('parseGoList and resolveGoPackages include direct and indirect Go consumers', () => {
+  const backendDir = path.resolve(__dirname, '../../backend');
+  const parsed = parseGoList(
+    `bthwani|${backendDir}|fmt\nbthwani/internal/modules/orders|${path.join(backendDir, 'internal/modules/orders')}|context\n`,
+    backendDir,
+  );
+  assert.deepEqual(parsed, [
+    { importPath: 'bthwani', dir: '.', deps: ['fmt'] },
+    {
+      importPath: 'bthwani/internal/modules/orders',
+      dir: 'internal/modules/orders',
+      deps: ['context'],
+    },
+  ]);
+  assert.equal(parseGoList('', backendDir), null);
+  assert.deepEqual(
+    resolveGoPackages(
+      ['backend/internal/modules/orders/service.go'],
+      SAMPLE_GO_DEPS,
+    ),
+    ['./internal/modules/fulfillment', './internal/modules/orders'],
+  );
+  assert.deepEqual(
+    resolveGoPackages(['backend/internal/transport/server.go'], SAMPLE_GO_DEPS),
+    ['./...'],
+  );
+  assert.deepEqual(
+    resolveGoPackages(['backend/internal/modules/orders/service.go'], null),
+    ['./...'],
   );
 });
 
@@ -45,34 +130,47 @@ test('shared design-tokens change runs biome, workspace, client tests, and affec
   );
 });
 
-test('single Go module change runs only targeted module go test', () => {
+test('single Go module change resolves direct and indirect consumer Go packages', () => {
   const steps = planChecks(['backend/internal/modules/orders/service.go'], {
     base: 'origin/main',
+    goPackageDeps: SAMPLE_GO_DEPS,
   });
   assert.deepEqual(
     steps.map((s) => ({ id: s.id, args: s.args, cwd: s.cwd })),
     [
       {
         id: 'go-test',
-        args: ['test', './internal/modules/orders/...'],
+        args: [
+          'test',
+          './internal/modules/fulfillment',
+          './internal/modules/orders',
+        ],
         cwd: 'backend',
       },
     ],
   );
 });
 
-test('shared backend change broadens to full go test ./...', () => {
-  const steps = planChecks(['backend/internal/transport/server.go'], {
-    base: 'origin/main',
-  });
+test('unknown file changes broaden safely to workspace, docs, client, and typecheck', () => {
+  const steps = planChecks(['unknown-config.toml'], { base: 'origin/main' });
   assert.deepEqual(
-    steps.map((s) => ({ id: s.id, args: s.args, cwd: s.cwd })),
-    [{ id: 'go-test', args: ['test', './...'], cwd: 'backend' }],
+    steps.map((s) => s.id),
+    ['docs', 'workspace', 'client', 'typecheck'],
   );
 });
 
-test('lint-only filters out generated, lock, and build outputs', () => {
-  const steps = planChecks(
+test('known metadata files stay selective without unknown broadening', () => {
+  const steps = planChecks(['.coderabbit.yaml', 'biome.json'], {
+    base: 'origin/main',
+  });
+  assert.deepEqual(
+    steps.map((s) => s.id),
+    ['biome'],
+  );
+});
+
+test('lint-only and typecheck-only flags filter cleanly', () => {
+  const lintSteps = planChecks(
     [
       'packages/api-client/src/generated/api.generated.ts',
       'pnpm-lock.yaml',
@@ -81,16 +179,76 @@ test('lint-only filters out generated, lock, and build outputs', () => {
     ],
     { base: 'origin/main', lintOnly: true },
   );
-  assert.equal(steps.length, 1);
-  assert.deepEqual(steps[0].args, [
+  assert.equal(lintSteps.length, 1);
+  assert.deepEqual(lintSteps[0].args, [
     'exec',
     'biome',
     'lint',
     '--no-errors-on-unmatched',
     'apps/operator/src/app/App.tsx',
   ]);
+  const tcSteps = planChecks([], { base: 'origin/main', typecheckOnly: true });
+  assert.deepEqual(tcSteps[0].args, [
+    'exec',
+    'nx',
+    'affected',
+    '-t',
+    'typecheck',
+    '--base=origin/main',
+  ]);
+  assert.deepEqual(planChecks([], { base: 'origin/main' }), []);
 });
 
-test('empty change list plans zero checks', () => {
-  assert.deepEqual(planChecks([], { base: 'origin/main' }), []);
+test('runSteps, spawnStep, collectChangedFiles, and dry-run main execute cleanly', async () => {
+  const order = [];
+  const okRun = await runSteps(
+    [
+      { id: 'biome', label: 'Biome lint' },
+      { id: 'docs', label: 'Docs' },
+      { id: 'workspace', label: 'Workspace' },
+    ],
+    async (step) => {
+      order.push(step.id);
+      return { status: 0, output: '' };
+    },
+    2,
+  );
+  assert.equal(okRun.ok, true);
+  assert.equal(order[0], 'biome');
+  assert.deepEqual(order.slice(1).sort(), ['docs', 'workspace']);
+
+  const failBiome = await runSteps(
+    [
+      { id: 'biome', label: 'Biome lint' },
+      { id: 'docs', label: 'Docs' },
+    ],
+    async (step) => ({
+      status: step.id === 'biome' ? 1 : 0,
+      output: 'lint error',
+    }),
+  );
+  assert.equal(failBiome.ok, false);
+  assert.equal(failBiome.results.length, 1);
+
+  const failWorker = await runSteps(
+    [{ id: 'docs', label: 'Docs' }],
+    async () => ({ status: 2, output: 'docs failed' }),
+  );
+  assert.equal(failWorker.ok, false);
+  assert.equal((await runSteps([], async () => ({ status: 0 }))).ok, true);
+
+  const okSpawn = await spawnStep({
+    cmd: process.execPath,
+    args: ['-e', 'console.log("hi"); console.error("err")'],
+  });
+  assert.equal(okSpawn.status, 0);
+  assert.match(okSpawn.output, /hi/);
+  const errSpawn = await spawnStep({
+    cmd: 'nonexistent-bthwani-bin-xyz',
+    args: [],
+  });
+  assert.notEqual(errSpawn.status, 0);
+
+  assert.ok(Array.isArray(collectChangedFiles('HEAD')));
+  assert.equal(await main(['--dry-run', '--base=HEAD']), 0);
 });
