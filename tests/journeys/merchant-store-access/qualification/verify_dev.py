@@ -730,10 +730,18 @@ try:
   st,both=call(url,'/orders','POST',shared_body(3,[(first,2),(alias,2)]),token(a[1]))
   check('aggregate successful reservation decrements once and invalidates both offer revisions',st==200 and both['totalMinor']==600 and shared_qty()=='1' and shared_revs()=='2,2' and sql(f"SELECT count(DISTINCT stock_id) FROM commerce.order_items WHERE order_id={both['id']}")=='1')
   check('shared order records one aggregate durable obligation and reserve movement',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='held:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='reserve' AND available_before=5 AND available_after=1 AND quantity=4")=='1')
+  stock_path=f'/stores/{pub_id}/items/{first}/stock'
+  alias_path=f'/stores/{pub_id}/items/{alias}/stock'
+  sd_status,sd=get(stock_path,d[1]); alias_status,alias_sd=get(alias_path,d[1])
+  check('scoped stock detail exposes one shared identity and exact held aggregate',sd_status==alias_status==200 and sd['stockId']==alias_sd['stockId'] and sd['skuId']==alias_sd['skuId'] and sd['itemId']==first and alias_sd['itemId']==alias and sd['availableQty']==1 and sd['heldQty']=='4' and sd['recentReservations'][0]['state']=='held' and sd['recentMovements'][0]['kind']=='reserve')
+  check('stock detail excludes customer identity and is denied outside owned scope',set(sd['recentReservations'][0])=={'orderId','quantity','unit','state','origin','recordedAt','resolvedAt'} and get(stock_path,a[1])[0]==404 and get(stock_path,c[1])[0]==403 and get(stock_path,op[1])[0]==404 and call(url,stock_path)[0]==401 and get(f'/stores/{created["id"]}/items/{first}/stock',d[1])[0]==404 and get(f'/stores/{pub_id}/items/999999/stock',d[1])[0]==404)
+  check('stock detail keeps raw inventory private',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','SELECT') AND NOT has_table_privilege('scope_runtime','inventory.movements','SELECT') AND NOT has_table_privilege('scope_runtime','inventory.reservations','SELECT')")=='t')
   check('stale alias editor cannot overwrite reserved quantity',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'1'},token(d[1]))[0]==409 and shared_qty()=='1')
   cancel_shared=lambda:call(url,f"/orders/{both['id']}/cancel",'POST',{'revision':'1'},token(a[1]))
   check('aggregate release and retry restore stock exactly once',cancel_shared()[0]==200 and cancel_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='3,3')
   check('shared order records exactly one release movement and resolved obligation',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={both['id']}")=='released:4' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={both['id']} AND kind='release' AND available_before=1 AND available_after=5 AND quantity=4")=='1')
+  st,after_release=get(stock_path,d[1])
+  check('scoped stock detail reads released obligation and movement',st==200 and after_release['availableQty']==5 and after_release['heldQty']=='0' and after_release['recentReservations'][0]['state']=='released' and after_release['recentMovements'][0]['kind']=='release')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    aliases=list(pool.map(lambda p:call(url,'/orders','POST',p[1],token(p[0])),[(a[1],shared_body(4,[(first,4)])),(b[1],shared_body(5,[(alias,4)]))]))
   check('different customers competing through different offers cannot oversell shared stock',sorted(x[0] for x in aliases)==[200,409] and shared_qty()=='1' and shared_revs()=='4,4')
@@ -744,6 +752,12 @@ try:
   check('shared unit cannot be relabeled through an individual offer',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'box','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))[0]==409 and shared_qty()=='5')
   st,renamed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
   check('shared name edits invalidate both offer revisions',st==200 and shared_revs()=='6,6' and all(x['title']=='Shared name edited' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  # Recounts are real owner commands; only recent history is returned.
+  for i in range(22):
+   st,recount=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':6 if i%2==0 else 5,'available':True,'revision':str(6+i)},token(d[1]))
+   if st!=200:raise RuntimeError('shared history fixture recount failed')
+  st,bounded_history=get(stock_path,d[1])
+  check('stock history read is bounded with explicit truncation',st==200 and bounded_history['moreMovements'] and len(bounded_history['recentMovements'])==20 and bounded_history['recentMovements'][0]['availableAfter']==5 and int(bounded_history['recentMovements'][0]['id'])>int(bounded_history['recentMovements'][-1]['id']))
   # Hide fixture offers from later UI journeys without changing stock or history.
   sql(f"UPDATE catalog.store_items SET available=false WHERE id IN ({first},{alias})")
   stage='historical order terms readback'
@@ -802,12 +816,14 @@ try:
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)
+   check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
   st,consent=call(url,consent_path,'POST',None,token(d[1]))
   check('consent creates or reads back one durable receipt',st==200 and consent['versionId']==agreement_id and call(url,consent_path,'POST',None,token(d[1]))==(200,consent) and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id='"+agreement_id+"'")=='1')
   check('consent never creates review or activation',any(v['versionId']==agreement_id and v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]) and sql("SELECT count(*) FROM finance.agreement_reviews")=='0' and sql("SELECT count(*) FROM finance.agreement_activations")=='0')
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
+  check('revoked Store grant immediately denies inventory detail',get(stock_path,d[1])[0]==404)
   check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
   check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))

@@ -5,6 +5,7 @@ import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,UpdateCatalog
 import { record,storeId,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
+import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
 import { parseOrder,customerOrder,parseOrders } from './validation/commerce';
@@ -134,6 +135,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const rows=parseCatalogItems(r.data);
    if(rows.some(item=>item.storeId!==id))throw new ServiceError(503);
    return rows;
+  }),
+  stockDetail:(s:Session,id:number,itemId:number)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock',{signal,headers:headers(s),params:{path:{id,itemId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const detail=parseStockDetail(r.data);
+   if(detail.storeId!==id||detail.itemId!==itemId)throw new ServiceError(503);
+   return detail;
   }),
   createItem:(s:Session,id:number,body:CreateCatalogItemInput)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);

@@ -270,6 +270,14 @@ try:
         movement_snapshot=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")
         repeat=finish(start(migrations,30))
         check("v30 repeated migration does not recreate opening balances or obligations",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1] and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==movement_snapshot)
+        before_stock=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")
+        before_reservations=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,stock_id) FROM inventory.reservations x")
+        before_movements=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")
+        result=finish(start(migrations,31))
+        if result[0]:print("Inventory readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v31 adds read authority without changing any stock or obligation evidence",result[0]==0 and version()=="31" and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.stock x")==before_stock and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,stock_id) FROM inventory.reservations x")==before_reservations and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM inventory.movements x")==before_movements and financial_state()==before_finance)
+        check("v31 authorized stock readback preserves legacy origin and scope",sql("SELECT (inventory.owner_stock_detail(lpad('8102',32,'0')::uuid,8101,"+stock_offer+")->>'availableQty')='5' AND (inventory.owner_stock_detail(lpad('8102',32,'0')::uuid,8101,"+stock_offer+")->>'heldQty')='0' AND inventory.owner_stock_detail(lpad('8101',32,'0')::uuid,8101,"+stock_offer+") IS NULL")=="t")
+        check("v31 runtime has only scoped inventory read operation",sql("SELECT has_function_privilege('scope_runtime','inventory.owner_stock_detail(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.stock','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.reservations','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.movements','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

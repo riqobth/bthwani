@@ -87,6 +87,23 @@ func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (Get
 	return i, err
 }
 
+const getOwnerStockDetail = `-- name: GetOwnerStockDetail :one
+SELECT inventory.owner_stock_detail($1::uuid,$2::bigint,$3::bigint)::jsonb AS detail
+`
+
+type GetOwnerStockDetailParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+}
+
+func (q *Queries) GetOwnerStockDetail(ctx context.Context, arg GetOwnerStockDetailParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerStockDetail, arg.Subject, arg.TargetStore, arg.TargetItem)
+	var detail []byte
+	err := row.Scan(&detail)
+	return detail, err
+}
+
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id

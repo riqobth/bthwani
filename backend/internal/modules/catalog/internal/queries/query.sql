@@ -22,3 +22,6 @@ SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigi
 -- name: ListPublicStoreItems :many
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty
 FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
+
+-- name: GetOwnerStockDetail :one
+SELECT inventory.owner_stock_detail(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS detail;

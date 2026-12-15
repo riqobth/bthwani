@@ -679,6 +679,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current available count, exact held quantity and latest 20 recorded reservations and movements for an owned offer stock identity. Legacy baseline is not physical inventory history. No customer personal data. More flags indicate truncated history. */
+        get: operations["GetStoreItemStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1035,6 +1052,58 @@ export interface components {
             versionId: string;
             /** Format: uuid */
             evidenceRef: string;
+        };
+        StockReservation: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+            /** @enum {string} */
+            state: "held" | "released" | "consumed";
+            /** @enum {string} */
+            origin: "legacy_snapshot" | "native";
+            /** Format: date-time */
+            recordedAt: string;
+            /** Format: date-time */
+            resolvedAt: string | null;
+        };
+        StockMovement: {
+            id: string;
+            /** Format: int64 */
+            orderId: number | null;
+            /** @enum {string} */
+            kind: "opening" | "recount" | "unit_recount" | "reserve" | "release" | "consume";
+            /** @enum {string} */
+            origin: "legacy_baseline" | "native";
+            previousUnit: string | null;
+            unit: string;
+            /** Format: int32 */
+            availableBefore: number | null;
+            /** Format: int32 */
+            availableAfter: number;
+            /** Format: int32 */
+            quantity: number | null;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        StockDetail: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            skuId: string;
+            unit: string;
+            /** Format: int32 */
+            availableQty: number;
+            heldQty: string;
+            recentReservations: components["schemas"]["StockReservation"][];
+            moreReservations: boolean;
+            recentMovements: components["schemas"]["StockMovement"][];
+            moreMovements: boolean;
         };
     };
     responses: never;
@@ -4249,6 +4318,80 @@ export interface operations {
             };
             /** @description Expired version or conflicting consent actor */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreItemStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped inventory snapshot */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockDetail"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

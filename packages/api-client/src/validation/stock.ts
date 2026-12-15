@@ -1,0 +1,41 @@
+import type { StockDetail } from '../contracts';
+import { ServiceError } from '../service-error';
+import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
+
+const qty=(v:unknown):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=0&&v<=2147483647;
+const positive=(v:unknown)=>qty(v)&&v>0;
+const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+const digit=(v:unknown)=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v);
+const unit=(v:unknown)=>trimmedText(v,40,503);
+function fail():never{throw new ServiceError(503)}
+export function parseStockDetail(value:unknown):StockDetail{
+ if(!record(value)||Object.keys(value).length!==11||!storeId(value.storeId)||!storeId(value.itemId)||
+  !isNonNilUuid(value.stockId)||!isNonNilUuid(value.skuId)||!qty(value.availableQty)||!digit(value.heldQty)||
+  typeof value.moreReservations!=='boolean'||typeof value.moreMovements!=='boolean'||
+  !Array.isArray(value.recentReservations)||value.recentReservations.length>20||
+  !Array.isArray(value.recentMovements)||value.recentMovements.length>20)fail();
+ unit(value.unit);
+ const orders=new Set<number>(), movements=new Set<string>();
+ for(const row of value.recentReservations){
+  if(!record(row)||Object.keys(row).length!==7||!storeId(row.orderId)||orders.has(row.orderId)||
+   !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed'].includes(row.state))||
+   (typeof row.origin!=='string'||!['legacy_snapshot','native'].includes(row.origin))||!date(row.recordedAt)||
+   !(row.resolvedAt===null||date(row.resolvedAt))||row.state==='held'&&row.resolvedAt!==null||
+   row.origin==='native'&&row.state!=='held'&&row.resolvedAt===null)fail();
+  unit(row.unit);orders.add(row.orderId);
+ }
+ for(const row of value.recentMovements){
+  if(!record(row)||Object.keys(row).length!==10||typeof row.id!=='string'||!(/^[1-9][0-9]*$/).test(row.id)||movements.has(row.id)||
+   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume'].includes(row.kind))||
+   (typeof row.origin!=='string'||!['legacy_baseline','native'].includes(row.origin))||!qty(row.availableAfter)||
+   !(row.availableBefore===null||qty(row.availableBefore))||!(row.quantity===null||positive(row.quantity))||!date(row.recordedAt))fail();
+  unit(row.unit);if(row.previousUnit!==null)unit(row.previousUnit);
+  const opening=row.kind==='opening',orderEffect=['reserve','release','consume'].includes(String(row.kind));
+  if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
+   orderEffect!==(row.orderId!==null)||orderEffect!==(row.quantity!==null)||
+   row.origin==='legacy_baseline'&&!opening)fail();
+  movements.add(row.id);
+ }
+ // Each field and bounded row validated above before the generated wire type is used.
+ return value as unknown as StockDetail;
+}

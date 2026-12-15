@@ -33,3 +33,4 @@ export type AccountProfile=components['schemas']['AccountProfile'];
 export type MerchantAgreementVersion=components['schemas']['MerchantAgreementVersion'];
 export type AgreementConsentReceipt=components['schemas']['AgreementConsentReceipt'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
+export type StockDetail=components['schemas']['StockDetail'];

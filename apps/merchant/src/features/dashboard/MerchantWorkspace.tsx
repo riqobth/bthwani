@@ -1,7 +1,7 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
-import { productClient as merchantClient,ServiceError,type CatalogItem,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -84,6 +84,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
+ const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
  const [orders,setOrders]=useState<Order[]|null>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
@@ -160,7 +161,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -199,7 +200,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
@@ -253,9 +254,17 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    return false;
   }finally{setBusy(false)}
  }
+ async function loadStock(itemId:number){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setStockDetail(null);
+  try{setStockDetail(await client.stockDetail(session,selected.id,itemId))}
+  catch(e){setError(explain(e))}
+  finally{setBusy(false)}
+ }
  async function refreshOrders(){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
   try{
    setOrders(await client.storeOrders(session,selected.id));
   }catch(e){
@@ -265,6 +274,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
   try{
    const saved=await client.transitionStoreOrder(session,selected.id,orderId,input);
    setOrders(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
@@ -278,6 +288,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function createCatalogItem(input:CreateCatalogItemInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
   try{
    const created=await client.createItem(session,selected.id,input);
    setItems(rows=>rows?[...rows.filter(r=>r.id!==created.id),created]:[created]);
@@ -291,9 +302,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  setStockDetail(null);
   try{
-   const saved=await client.updateItem(session,selected.id,itemId,input);
-   setItems(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
+   await client.updateItem(session,selected.id,itemId,input);
+   setItems(await client.items(session,selected.id));
    setNotice('تم تحديث المنتج.');
   }catch(e){
    if(e instanceof ServiceError&&e.status===409){
@@ -381,7 +393,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
      {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
-     {items?<CatalogPanel items={items} busy={busy} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel items={items} busy={busy} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}

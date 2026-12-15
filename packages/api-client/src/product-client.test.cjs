@@ -616,3 +616,24 @@ test('self-service registration and account profile endpoints enforce contracts'
   assert.equal(regCalls[1].init.redirect,'manual');
  }finally{global.fetch=originalFetch}
 });
+
+test('scoped inventory readback validates association, bounded evidence and denial',async()=>{
+ const uid='b2900000-0000-4000-8000-000000000001';
+ const movement={id:'1',orderId:null,kind:'opening',origin:'legacy_baseline',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:5,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
+ const reservation={orderId:9,quantity:2,unit:'piece',state:'held',origin:'legacy_snapshot',recordedAt:'2026-01-01T00:00:00Z',resolvedAt:null};
+ const detail={storeId:7,itemId:8,stockId:uid,skuId:'b2900000-0000-4000-8000-000000000002',unit:'piece',availableQty:5,heldQty:'2',recentReservations:[reservation],moreReservations:false,recentMovements:[movement],moreMovements:false};
+ try{
+  let requests=fixture(detail);
+  assert.deepEqual(await client('native').stockDetail(native,7,8),detail);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock');
+  assert.equal(requests[0].headers.get('X-Session-Token'),native.token);
+  for(const invalid of [{...detail,storeId:6},{...detail,itemId:6},{...detail,heldQty:2},{...detail,stockId:'not-a-uuid'},
+   {...detail,recentMovements:Array(21).fill(movement)},{...detail,recentMovements:[movement,movement]},
+   {...detail,recentReservations:[{...reservation,state:['held']}]},{...detail,recentReservations:[{...reservation,customerName:'private'}]},
+   {...detail,recentMovements:[{...movement,availableBefore:0}]}]){
+   fixture(invalid);await assert.rejects(client('native').stockDetail(native,7,8),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(client('native').stockDetail(native,7,8),rejected(404));
+  requests=fixture(detail);await assert.rejects(client('native').stockDetail(native,7,0),rejected(400));assert.equal(requests.length,0);
+ }finally{global.fetch=originalFetch}
+});
