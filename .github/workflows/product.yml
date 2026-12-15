@@ -189,21 +189,14 @@ jobs:
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
           (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
-      - name: Run focused TypeScript checks with optional shared cache
+      - name: Run focused TypeScript checks without Web exports
         if: github.event_name == 'workflow_dispatch' && inputs.scope == 'typecheck'
         env:
           NX_DAEMON: 'false'
+          NX_NO_CLOUD: 'true'
           NX_NO_CLOUD_TELEMETRY: 'true'
-          NX_CLOUD_ULTRACACHE_MODE: 'off'
           NX_TUI: 'false'
-          NX_CLOUD_ACCESS_TOKEN: ${{ github.ref == 'refs/heads/main' && github.ref_protected && secrets.NX || '' }}
-        run: |
-          # Use the provisioned read-only CI token on protected main.
-          # Other refs and missing credentials use the local runner without Nx Cloud.
-          if [ -z "$NX_CLOUD_ACCESS_TOKEN" ]; then
-            export NX_NO_CLOUD=true
-          fi
-          pnpm exec nx run-many -t typecheck --parallel=2 --outputStyle=static
+        run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
       - name: Check selected application types and build native Web exports through Nx
         if: github.event_name != 'workflow_dispatch' || inputs.scope != 'typecheck'
         env:

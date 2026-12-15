@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
+  "neverConnectToCloud": true,
   "analytics": false,
   "parallel": 2,
   "namedInputs": {
@@ -36,6 +37,5 @@
         "typecheck"
       ]
     }
-  },
-  "nxCloudId": "6b215609b0a99c8934c9d779"
+  }
 }
