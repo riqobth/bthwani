@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   parseArgs,
+  resolveBin,
   hasGitRef,
   resolveBase,
   parseGoList,
@@ -50,6 +51,17 @@ test('parseArgs parses flags and explicit base', () => {
     typecheckOnly: true,
     dryRun: false,
   });
+});
+
+test('resolveBin resolves absolute candidate paths and falls back cleanly', () => {
+  assert.equal(
+    resolveBin('git', null, ['/nope/git', '/usr/bin/git'], (p) => p === '/usr/bin/git'),
+    '/usr/bin/git',
+  );
+  assert.equal(
+    resolveBin('git', null, ['/nope/git'], () => false),
+    'git',
+  );
 });
 
 test('hasGitRef and resolveBase resolve git references cleanly', () => {

@@ -41,9 +41,30 @@ function parseArgs(argv) {
   return opts;
 }
 
+function resolveBin(name, envVar, candidates, exists = fs.existsSync) {
+  const fromEnv = envVar ? process.env[envVar] : '';
+  if (fromEnv && path.isAbsolute(fromEnv) && exists(fromEnv)) return fromEnv;
+  for (const candidate of candidates) {
+    if (exists(candidate)) return candidate;
+  }
+  return name;
+}
+
+const GIT_BIN = resolveBin('git', 'BTHWANI_GIT', [
+  '/usr/bin/git',
+  '/bin/git',
+  '/usr/local/bin/git',
+]);
+const GO_BIN = resolveBin('go', 'BTHWANI_GO', [
+  '/usr/local/go/bin/go',
+  '/usr/bin/go',
+  '/usr/local/bin/go',
+]);
+const lexCompare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 function hasGitRef(ref) {
   return (
-    spawnSync('git', ['rev-parse', '--verify', '--quiet', ref], {
+    spawnSync(GIT_BIN, ['rev-parse', '--verify', '--quiet', ref], {
       cwd: ROOT,
       stdio: 'ignore',
     }).status === 0
@@ -109,7 +130,7 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
       affectedDirs.add(pkg.dir === '.' ? '.' : `./${pkg.dir}`);
     }
   }
-  return affectedDirs.size ? [...affectedDirs].sort() : ['./...'];
+  return affectedDirs.size ? [...affectedDirs].sort(lexCompare) : ['./...'];
 }
 
 /** Compute only the checks justified by changed files, consumers, and safe fallbacks. */
@@ -310,7 +331,7 @@ function spawnStep(step) {
 function loadGoPackageDeps() {
   const backendDir = path.join(ROOT, 'backend');
   const res = spawnSync(
-    'go',
+    GO_BIN,
     ['list', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
     { cwd: backendDir, encoding: 'utf8', timeout: 15000 },
   );
@@ -325,19 +346,19 @@ function collectChangedFiles(base) {
     ['diff', '--name-only'],
     ['ls-files', '--others', '--exclude-standard'],
   ]) {
-    const out = execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' });
+    const out = execFileSync(GIT_BIN, args, { cwd: ROOT, encoding: 'utf8' });
     for (const line of out.split(/\r?\n/)) {
       const clean = line.trim().replace(/\\/g, '/');
       if (clean) seen.add(clean);
     }
   }
-  return [...seen].sort();
+  return [...seen].sort(lexCompare);
 }
 
 async function main(argv = process.argv.slice(2)) {
   const opts = parseArgs(argv);
   if (opts.fetch) {
-    spawnSync('git', ['fetch', '--quiet', 'origin', 'main'], {
+    spawnSync(GIT_BIN, ['fetch', '--quiet', 'origin', 'main'], {
       cwd: ROOT,
       stdio: 'ignore',
     });
@@ -375,6 +396,7 @@ async function main(argv = process.argv.slice(2)) {
 
 module.exports = {
   parseArgs,
+  resolveBin,
   hasGitRef,
   resolveBase,
   isLintable,
