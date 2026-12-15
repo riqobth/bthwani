@@ -71,9 +71,9 @@ async function verify() {
    if(++walletReads===1)return route.fulfill({status:503,contentType:'application/json',body:'{}'});
    return route.continue();
   };
+  // Observe the existing poll; restarting it could discard the injected failure.
+  const failedWallet=buyer.waitForResponse(r=>r.url()===walletURL&&r.status()===503,{timeout:30000});
   await buyer.route(walletURL,recoverWallet);
-  const failedWallet=buyer.waitForResponse(r=>r.url()===walletURL&&r.status()===503);
-  await buyer.getByText('تحديث الآن',{exact:true}).click();
   await failedWallet;
   const unavailable=buyer.getByText('تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.',{exact:true});
   await unavailable.waitFor();
