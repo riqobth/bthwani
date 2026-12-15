@@ -129,7 +129,12 @@ async function verify(){
   await historyRow.getByRole('button',{name:'عرض المخزون — Explicit unit recount fixture',exact:true}).click();
   const text='جرد بوحدة جديدة · السابق: 7 piece · الحالي: 2 box';
   await historyRow.getByText(text,{exact:true}).waitFor();
+  const refresh=page.waitForResponse(r=>r.url()===itemsURL+'/'+unitHistoryId+'/stock'&&r.request().method()==='GET');
   await historyRow.getByRole('button',{name:'تحديث تفاصيل المخزون',exact:true}).click();
+  const refreshed=await refresh;
+  assert.equal(refreshed.status(),200);
+  const refreshedStock=await refreshed.json();
+  assert.ok(refreshedStock.recentMovements.some(m=>m.kind==='unit_recount'&&m.previousUnit==='piece'&&m.availableBefore===7&&m.unit==='box'&&m.availableAfter===2));
   await historyRow.getByText(text,{exact:true}).waitFor();
   await historyRow.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
   await historyRow.getByText(text,{exact:true}).waitFor({state:'detached'});
