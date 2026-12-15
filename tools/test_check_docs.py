@@ -96,6 +96,21 @@ class DocumentationChecks(unittest.TestCase):
     def test_short_fence_cannot_close_longer_block(self):
         self.assertEqual(checker.scan("~~~~md\n~~~\nBody.")[3], 1)
 
+    def test_simple_links_preserve_supported_matching(self):
+        import itertools
+        import re
+        reference = re.compile(r"\]\(([^)]+)\)")
+        for length in range(7):
+            for parts in itertools.product(("]", "(", ")", "a", " "), repeat=length):
+                line = "".join(parts)
+                self.assertEqual(list(checker.inline_links(line)),
+                                 [m[1].strip() for m in reference.finditer(line)])
+
+    def test_many_unterminated_link_openers(self):
+        line = "Body " + "](" * 100000
+        self.assertEqual(list(checker.inline_links(line)), [])
+        self.assertEqual(list(checker.inline_links("](valid.md)" + line)), ["valid.md"])
+
     def test_external_links_outside_scope(self):
         self.append("[external](https://example.invalid/missing)\n")
         self.assertEqual(checker.check(self.root), [])
