@@ -47,7 +47,8 @@ jobs:
           python3 -m zipfile -e "$RUNNER_TEMP/coverage.whl" "$RUNNER_TEMP/coverage-python"
           export PYTHONPATH="$RUNNER_TEMP/coverage-python"
           export COVERAGE_FILE="$PWD/coverage/.coverage"
-          python3 -B -m coverage run --branch --source=infra/dev -m unittest discover -s infra/dev -p 'test_*.py'
+          python3 -B -m coverage run --branch --source=infra/dev,tools -m unittest discover -s infra/dev -p 'test_*.py'
+          python3 -B -m coverage run --append --branch --source=infra/dev,tools -m unittest discover -s tools -p 'test_*.py'
           python3 -B -m coverage xml -o coverage/python.xml
           python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
           python3 -B infra/dev/sql_sources.py backend
@@ -67,8 +68,11 @@ jobs:
         run: |
           go mod download
           go mod verify
-          go build -mod=readonly -o locked-migrate .
-          python3 -B verify.py
+          go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o locked-migrate .
+          mkdir -p ../../coverage/go-migrate
+          GOCOVERDIR="$PWD/../../coverage/go-migrate" python3 -B verify.py
+          go tool covdata textfmt -i=../../coverage/go-migrate -o=../../coverage/go-migrate.out
+          grep -q '^mode: atomic$' ../../coverage/go-migrate.out
       - name: Verify native Node and pnpm binaries
         working-directory: ${{ runner.temp }}
         run: |
@@ -144,7 +148,7 @@ jobs:
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Verify coverage reports
         run: |
-          for report in go-unit.out go-runtime.out gateway.out client.lcov theme.lcov node.lcov python.xml; do
+          for report in go-unit.out go-runtime.out gateway.out go-migrate.out client.lcov theme.lcov node.lcov python.xml; do
             test -s "coverage/$report"
           done
           grep -q '^SF:.*\.ts$' coverage/client.lcov
