@@ -394,7 +394,8 @@ try:
    item_results=list(pool.map(create_item,[d[1]]*4))
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
-  check('single durable catalog item created',sql("SELECT count(*) FROM catalog.store_items")=='1' and item1['revision']=='1' and item1['stockQty']==10)
+  check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
+  check('runtime has no direct inventory mutation or private stock operation',sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(bigint,integer)','EXECUTE')")=='t')
   check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
   check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
   hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
@@ -709,7 +710,7 @@ try:
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
   check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
-  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency,stock_qty) VALUES (8101,{pub_id},gen_random_uuid(),'Synthetic legacy fixture','piece',100,'YER',2)")
+  sql(f"INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency) VALUES (8101,{pub_id},gen_random_uuid(),'Synthetic legacy fixture','piece',100,'YER'); INSERT INTO inventory.stock VALUES (8101,2)")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
@@ -738,9 +739,10 @@ try:
   check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   stage='versioned synthetic agreement order consumer'
   # Owner-only fixture in the disposable database; no runtime approval endpoint.
-  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency,stock_qty)
-       VALUES (8201,{pub_id},gen_random_uuid(),'Synthetic agreement item','piece',100,'YER',1),
-              (8202,{pub_id},gen_random_uuid(),'Synthetic expired agreement item','piece',100,'USD',1);
+  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency)
+       VALUES (8201,{pub_id},gen_random_uuid(),'Synthetic agreement item','piece',100,'YER'),
+              (8202,{pub_id},gen_random_uuid(),'Synthetic expired agreement item','piece',100,'USD');
+       INSERT INTO inventory.stock VALUES (8201,1),(8202,1);
        INSERT INTO finance.store_agreement_versions
        (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
        VALUES ('82010000-0000-4000-8000-000000000001',{pub_id},'YER',400,'order_total','platform','wallet','truncate_minor',
@@ -782,7 +784,7 @@ try:
   vid=version_order['id']
   check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
   expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
-  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT stock_qty FROM catalog.store_items WHERE id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
+  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT available_qty FROM inventory.stock WHERE offer_id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
   check('versioned order holds funds',call(url,f'/orders/{vid}/pay','POST',{'requestId':'82010000-0000-4000-8000-000000000006'},token(a[1]))[0]==200)
   for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
    check('versioned order '+action,call(url,f'/stores/{pub_id}/orders/{vid}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)

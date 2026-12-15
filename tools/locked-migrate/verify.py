@@ -196,6 +196,28 @@ try:
         c1,c2=finish(consent1),finish(consent2)
         check("concurrent identical consent returns one durable receipt",c1[0]==c2[0]==0 and c1[1].strip()==c2[1].strip() and len(c1[1].strip())==36 and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id=lpad('8303',32,'0')::uuid")=="1")
         check("consent does not grant review or activation",sql("SELECT count(*) FROM finance.agreement_reviews WHERE version_id=lpad('8303',32,'0')::uuid")=="0" and sql("SELECT count(*) FROM finance.agreement_activations WHERE version_id=lpad('8303',32,'0')::uuid")=="0")
+        # Upgrade an actual nonempty v26 database, including prior order/ledger
+        # obligations. Quantity is carried forward exactly; no historical stock is invented.
+        old_offers=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM catalog.store_items x")
+        old_orders=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")
+        old_lines=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")
+        old_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
+        old_finance=financial_state()
+        result=finish(start(migrations,27))
+        if result[0]: print("Inventory migration diagnostic",result[2][-2000:],flush=True)
+        check("v27 moves the available quantity and preserves every offer field",result[0]==0 and version()=="27" and sql("SELECT jsonb_agg(to_jsonb(i)||jsonb_build_object('stock_qty',s.available_qty) ORDER BY i.id) FROM catalog.store_items i JOIN inventory.stock s ON s.offer_id=i.id")==old_offers)
+        check("v27 preserves existing orders, snapshots, captured terms and ledger",sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==old_orders and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id,item_id) FROM commerce.order_items x")==old_lines and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")==old_terms and financial_state()==old_finance)
+        check("stock authority has no duplicate writable catalogue quantity",sql("SELECT NOT EXISTS(SELECT FROM information_schema.columns WHERE table_schema='catalog' AND table_name='store_items' AND column_name='stock_qty') AND (SELECT count(*) FROM inventory.stock)=(SELECT count(*) FROM catalog.store_items)")=="t")
+        check("runtime cannot mutate authoritative inventory or call its private operations",sql("SELECT NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','inventory.initialize_available(bigint,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.set_available(bigint,integer)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.adjust_available(bigint,integer)','EXECUTE')")=="t")
+        # The pre-upgrade pending order must release the same stock once.
+        pending_upgrade=sql("SELECT id FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005' AND status='pending'")
+        assert pending_upgrade.isdigit()
+        quantity_before=int(sql("SELECT available_qty FROM inventory.stock WHERE offer_id=8101"))
+        revision_before=int(sql("SELECT revision FROM catalog.store_items WHERE id=8101"))
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+pending_upgrade+",1)=2; ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+pending_upgrade+",1)=2; END $$; COMMIT;")
+        check("pre-upgrade pending order releases authoritative stock once on retry",sql("SELECT status FROM commerce.orders WHERE id="+pending_upgrade)=="cancelled" and int(sql("SELECT available_qty FROM inventory.stock WHERE offer_id=8101"))==quantity_before+1 and int(sql("SELECT revision FROM catalog.store_items WHERE id=8101"))==revision_before+1 and financial_state()==old_finance)
+        repeat=finish(start(migrations,27))
+        check("v27 repeated migration is a no-op",repeat[0]==0 and "MIGRATION_APPLIED_COUNT 0" in repeat[1])
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
