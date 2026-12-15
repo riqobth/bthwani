@@ -1,5 +1,6 @@
 import sys, select
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
+from postman_evidence import expected_cases, verify_evidence
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
@@ -249,11 +250,10 @@ try:
     lint=sp.run([str(postman),'collection','lint',str(collection)],env=penv,capture_output=True,text=True,timeout=30)
     check('Postman collection lint clean',lint.returncode==0 and 'Errors: 0 | Warnings: 0' in lint.stdout)
     result=sp.run([str(postman),'collection','run',str(collection),'--iteration-data',str(data),'--no-report-events'],env=penv,capture_output=True,text=True,timeout=90)
-    # Require the exact aggregate assertion count and zero failures.
-    lines=[line for line in result.stdout.splitlines() if re.fullmatch(r'\|\s*assertions\s*\|\s*40\s*\|\s*0\s*\|',line.strip())]
     check('Postman contract run succeeds',result.returncode==0)
-    check('Postman reports exactly 40 assertions and zero failures',len(lines)==1)
-    print('Postman summary:',lines[0],flush=True)
+    cases, assertions=verify_evidence(result.stdout,expected_cases(collection))
+    check('Postman all saved named request cases and assertions passed',True)
+    print(f'Postman summary: {cases} request cases, {assertions} assertions, 0 failures',flush=True)
   else:
    print('NOT RUN optional Postman contract checks (BTHWANI_POSTMAN unset)',flush=True)
   stage='privileges'

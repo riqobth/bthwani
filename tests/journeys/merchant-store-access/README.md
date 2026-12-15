@@ -79,6 +79,12 @@ Run from the repository root with explicit qualified inputs:
 - BTHWANI_AIR: qualified Air executable (digest checked)
 - BTHWANI_CACHE: prepared gomod, gobuild, pnpm-store, npm-cache, npm-data
 - BTHWANI_POSTMAN: optional qualified CLI 1.83.0 executable (otherwise explicitly NOT RUN)
+  The local collection owns the expected request names and named assertions.
+  A successful run must include every saved case and assertion exactly once,
+  with matching execution totals and no failures. The verifier checks the
+  pinned CLI output; equal aggregate counts alone cannot establish acceptance.
+  Run without account credentials, cloud reporting or persistent fixture reports.
+  The CLI's authenticated report-export mode is not required.
 
 Execute ./dev. The runner uses an isolated source snapshot, readonly
 offline builds, synthetic data, loopback addresses and pinned local
