@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from uuid import UUID
 
-from build import check_schema
+from build import check_schema, schema_status
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -340,6 +340,7 @@ with (base_state / "lifecycle.lock").open("w") as lock:
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")
+        print(schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied"), flush=True)
         for name in names:
             print(name, "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable")
         run(*compose, "ps")

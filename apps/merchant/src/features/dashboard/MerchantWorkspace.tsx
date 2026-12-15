@@ -285,18 +285,22 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    else setError(explain(e));
   }finally{setBusy(false)}
  }
- async function createCatalogItem(input:CreateCatalogItemInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setNotice('');
-  setStockDetail(null);
+ async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
+  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
    const created=await client.createItem(session,selected.id,input);
    setItems(rows=>rows?[...rows.filter(r=>r.id!==created.id),created]:[created]);
    setNotice('تمت إضافة المنتج.');
+   return 'confirmed';
   }catch(e){
-   if(e instanceof ServiceError&&e.status===409)setError('تعارض في الطلب. حدّث القائمة.');
-   else if(e instanceof ServiceError&&e.status===400)setError('تحقق من بيانات المنتج.');
-   else setError(explain(e));
+   if(e instanceof ServiceError&&e.status===400){setError('تحقق من بيانات المنتج.');return 'rejected'}
+   if(e instanceof ServiceError&&e.status===409){
+    setError('تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.');
+    try{setItems(await client.items(session,selected.id))}catch{}
+    return 'unknown';
+   }
+   setError(explain(e));return 'unknown';
   }finally{setBusy(false)}
  }
  async function createSharedOffer(itemId:number,input:CreateSharedOfferInput):Promise<'confirmed'|'rejected'|'unknown'>{

@@ -7,7 +7,7 @@ on:
       - 'apps/**'
       - 'packages/**'
       - 'tools/locked-migrate/**'
-      - 'tests/journeys/merchant-store-access/**'
+      - 'tests/journeys/**'
       - 'infra/dev/**'
       - dev
       - package.json

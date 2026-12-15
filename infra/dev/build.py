@@ -22,6 +22,24 @@ def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")
     return source
 
 
+def schema_status(base, manifest, applied):
+    """Report recorded compatibility without performing migrations or claiming DB health."""
+    try:
+        schema = check_schema(base, manifest)
+        if not applied.exists():
+            return "schema activation not recorded; qualify migrations before ./dev live up"
+        recorded = applied.read_bytes()
+        if recorded == schema:
+            return "schema manifest matches recorded activation"
+        if schema.startswith(recorded):
+            return "schema activation pending; qualify new migrations before ./dev live up"
+        return "applied migration history differs; restore original applied files"
+    except SystemExit as error:
+        return "schema validation blocked: " + str(error)
+    except (OSError, ValueError, UnicodeError):
+        return "schema manifest or activation record unreadable; inspect local inputs"
+
+
 def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:

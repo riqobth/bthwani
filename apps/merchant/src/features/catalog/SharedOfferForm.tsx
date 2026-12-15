@@ -1,3 +1,4 @@
+import { parseCatalogInteger } from './catalog-input';
 import { useState } from 'react';
 import { Button, Input, Paragraph, YStack } from 'tamagui';
 import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
@@ -6,11 +7,11 @@ export function SharedOfferForm({item,busy,onCreate,onClose}:{item:CatalogItem;b
  const [price,setPrice]=useState(String(item.priceMinor));
  const [pending,setPending]=useState<CreateSharedOfferInput|null>(null);
  const [submitting,setSubmitting]=useState(false);
- const amount=Number(price);
- const valid=price.trim()!==''&&Number.isSafeInteger(amount)&&amount>=1&&typeof globalThis.crypto?.randomUUID==='function';
+ const amount=parseCatalogInteger(price,1,Number.MAX_SAFE_INTEGER);
+ const valid=amount!==null&&typeof globalThis.crypto?.randomUUID==='function';
  async function submit(){
   if(busy||submitting||(!pending&&!valid))return;
-  const intent=pending??{requestId:globalThis.crypto.randomUUID(),sourceRevision:item.revision,priceMinor:amount,currency:item.currency,available:false};
+  const intent=pending??{requestId:globalThis.crypto.randomUUID(),sourceRevision:item.revision,priceMinor:amount!,currency:item.currency,available:false};
   setPending(intent);setSubmitting(true);
   try{
    const outcome=await onCreate(item.id,intent);
