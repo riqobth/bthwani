@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Button,H3,Input,Paragraph,YStack } from 'tamagui';
+import { Button,SectionTitle,Field,Body,Stack } from '@bthwani/ui-expo/components';
 import type { Store } from '@bthwani/api-client';
 import { searchStores } from './store-search';
 
@@ -16,15 +16,15 @@ type Props={
 
 export function StoreList({stores,query,wide,busy,error,onQueryChange,onClearQuery,onSelect}:Props){
  const visibleStores=useMemo(()=>searchStores(stores,query),[stores,query]);
- return <YStack gap="3" {...(wide?{flex:1}:{})}>
-    <H3 text="right">متاجري</H3>
-    {stores.length===0&&!busy&&!error?<Paragraph text="right">لا توجد متاجر مصرح بها.</Paragraph>:null}
-    {stores.length>0?<YStack gap="2">
-     <Input text="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
+ return <Stack gap="3" {...(wide?{flex:1}:{})}>
+    <SectionTitle align="right">متاجري</SectionTitle>
+    {stores.length===0&&!busy&&!error?<Body align="right">لا توجد متاجر مصرح بها.</Body>:null}
+    {stores.length>0?<Stack gap="2">
+     <Field align="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
      {query?<Button disabled={busy} onPress={onClearQuery}>مسح البحث</Button>:null}
-     <Paragraph text="right">عرض {visibleStores.length} من {stores.length} متجر</Paragraph>
-     {visibleStores.length===0?<Paragraph text="right">لا توجد نتائج مطابقة للبحث.</Paragraph>:null}
-    </YStack>:null}
+     <Body align="right">عرض {visibleStores.length} من {stores.length} متجر</Body>
+     {visibleStores.length===0?<Body align="right">لا توجد نتائج مطابقة للبحث.</Body>:null}
+    </Stack>:null}
     {visibleStores.map(store=><Button key={store.id} disabled={busy} onPress={()=>onSelect(store.id)}>{store.name}</Button>)}
-    </YStack>;
+    </Stack>;
 }

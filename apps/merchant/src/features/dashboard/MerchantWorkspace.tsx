@@ -1,6 +1,6 @@
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
-import { Button,H2,H3,Input,Paragraph,YStack,Spinner } from 'tamagui';
+import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
 import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
@@ -428,63 +428,63 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
- return <YStack flex={1} bg="background" direction="rtl">
+ return <Stack flex={1} background="background" direction="rtl">
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
- <YStack w="100%" maxW={session?1000:920} self="center" p={wide?'6':'4'} gap="5"
-  flexDirection={wide&&!session?'row':'column'} items={wide&&!session?'center':'stretch'}>
- <YStack gap="2" {...(wide&&!session?{flex:1}:{})}>
-  <H2 text="right">بثواني للأعمال</H2>
-  <Paragraph text="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Paragraph>
- </YStack>
- <YStack gap="4" p={wide?'5':'4'} borderWidth={1} borderColor="border-color" rounded="5"
+ <Stack width="100%" maxWidth={session?1000:920} alignSelf="center" padding={wide?'6':'4'} gap="5"
+  flexDirection={wide&&!session?'row':'column'} alignItems={wide&&!session?'center':'stretch'}>
+ <Stack gap="2" {...(wide&&!session?{flex:1}:{})}>
+  <Title align="right">بثواني للأعمال</Title>
+  <Body align="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Body>
+ </Stack>
+ <Stack gap="4" padding={wide?'5':'4'} borderWidth={1} borderColor="border-color" radius="5"
   {...(wide&&!session?{flex:1}:{})}>
-  {!client?<Paragraph text="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Paragraph>:
-   restoreState==='checking'?<Paragraph text="right">جارٍ التحقق من الجلسة.</Paragraph>:
-   restoreState==='unavailable'?<YStack gap="3">
-    <Paragraph text="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Paragraph>
+  {!client?<Body align="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
+   restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:
+   restoreState==='unavailable'?<Stack gap="3">
+    <Body align="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
     <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
-   </YStack>:
+   </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
-    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<YStack gap="4">
-    <YStack flexDirection="row" gap="2">
+    setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="4">
+    <Stack flexDirection="row" gap="2">
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
-    </YStack>
+    </Stack>
     {!logoutPending?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null}
-    {!logoutPending&&wallets.length>0?<Paragraph text="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Paragraph>:null}
-    {!logoutPending&&account?<YStack gap="5" flexDirection={wide?'row':'column'}>
-    <YStack gap="3" {...(wide?{flex:1}:{})}>
-    {selected?<YStack gap="2">
-     <Paragraph text="right">معرف المتجر: {selected.id}</Paragraph>
+    {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
+    {!logoutPending&&account?<Stack gap="5" flexDirection={wide?'row':'column'}>
+    <Stack gap="3" {...(wide?{flex:1}:{})}>
+    {selected?<Stack gap="2">
+     <Body align="right">معرف المتجر: {selected.id}</Body>
      {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
       const scope=client?.context(session);
       if(scope)rememberEdit({scope,id:selected.id,profile:next});
       setProfile(next);setNotice('');
      }} save={saveProfile}/>:
-      <><H3 text="right">{selected.name}</H3><Paragraph text="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Paragraph></>}
-     {notice?<Paragraph text="right" accessibilityRole="alert">{notice}</Paragraph>:null}
+      <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
+     {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
-    </YStack>:<>
-    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<YStack gap="2">
-     <Paragraph text="right">مسودة متجر جديد غير منشور</Paragraph>
-     <Input text="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+    </Stack>:<>
+    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<Stack gap="2">
+     <Body align="right">مسودة متجر جديد غير منشور</Body>
+     <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
      <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
-    </YStack>:account.merchantState==='active'?<Paragraph text="right">إنشاء المسودات غير متاح على هذا الجهاز.</Paragraph>:null}
+    </Stack>:account.merchantState==='active'?<Body align="right">إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
     </>}
-    </YStack>
+    </Stack>
     <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
      onQueryChange={value=>{setQuery(value);clearSelection()}}
      onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
-    </YStack>:null}
-   </YStack>}
-   {busy?<Spinner aria-label="جارٍ التحميل"/>:null}
-   {error?<Paragraph accessibilityRole="alert" text="right">{error}</Paragraph>:null}
- </YStack>
- </YStack>
+    </Stack>:null}
+   </Stack>}
+   {busy?<Loading aria-label="جارٍ التحميل"/>:null}
+   {error?<Body accessibilityRole="alert" align="right">{error}</Body>:null}
+ </Stack>
+ </Stack>
  </ScrollView>
- </YStack>
+ </Stack>
 }

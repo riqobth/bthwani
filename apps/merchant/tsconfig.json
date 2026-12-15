@@ -7,7 +7,6 @@
   },
   "include": [
     "src/**/*.tsx",
-    "src/**/*.ts",
-    "tamagui.config.ts"
+    "src/**/*.ts"
   ]
 }

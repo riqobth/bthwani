@@ -1,5 +1,5 @@
 import { Market } from '../discovery/Market';
-import { H4, Paragraph, YStack } from 'tamagui';
+import { ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import { type Order, type WalletBalance, type ReviewedCheckout } from '@bthwani/api-client';
 import { DeliveryBoard } from '@bthwani/ui-expo/delivery-board';
 
@@ -13,11 +13,11 @@ export default function Customer(){
    const [orders,wallet,attempt]=await Promise.all([client.customerOrders(session),client.wallet(session),client.activeCheckoutAttempt(session)]);
    return [{orders,wallet,attempt}];
   }}
-  render={(rows,send,busy,commit)=>rows.map(({orders,wallet})=><YStack key="account" gap="3">
-   <H4 text="right">طلباتي</H4>
-   {wallet.map(w=><Paragraph key={w.accountId} text="right">الرصيد المتاح {w.balanceMinor} {w.currency}</Paragraph>)}
-   {!orders.length?<Paragraph text="right">لا توجد طلبات بعد.</Paragraph>:null}
+  render={(rows,send,busy,commit)=>rows.map(({orders,wallet})=><Stack key="account" gap="3">
+   <ItemTitle align="right">طلباتي</ItemTitle>
+   {wallet.map(w=><Body key={w.accountId} align="right">الرصيد المتاح {w.balanceMinor} {w.currency}</Body>)}
+   {!orders.length?<Body align="right">لا توجد طلبات بعد.</Body>:null}
    {orders.slice().reverse().map(order=>
     <CustomerOrder key={order.id+':'+order.revision+':'+order.paymentStatus} order={order} send={send} busy={busy} commit={commit}/>)}
-  </YStack>)}/>;
+  </Stack>)}/>;
 }

@@ -146,7 +146,7 @@ function check() {
  }
 
  const shared=units.get('@bthwani/ui-expo');
- if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native','tamagui']){
+ if(shared)for(const role of roles.filter(r=>r!=='operator'))for(const lib of ['react','react-native']){
   const app=units.get('@bthwani/'+role);if(!app)continue;
   try{
    const resolve=u=>fs.realpathSync(createRequire(path.join(u.dir,'package.json')).resolve(lib));

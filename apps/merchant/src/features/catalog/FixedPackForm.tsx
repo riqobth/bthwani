@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Button, H4, Input, Paragraph, XStack, YStack} from 'tamagui';
+import {Button, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
 import {fixedPack,type FixedPack,type PackKind} from './fixed-pack';
 
 const errors={
@@ -21,25 +21,25 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   if(next===kind)return;
   setKind(next);setSize('');setAvailable('');setRate('');
  }
- return <YStack gap="2" borderTopWidth={1} borderColor="border-color" p="2">
-  <H4 text="right">عبوات ثابتة القياس</H4>
-  <Paragraph text="right">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Paragraph>
-  <XStack gap="2" flexWrap="wrap">
-   <Button flex={1} theme={kind==='mass'?'accent':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
-   <Button flex={1} theme={kind==='volume'?'accent':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
-  </XStack>
-  <Paragraph text="right">مقدار العبوة ({base})</Paragraph>
-  <Input aria-label="مقدار العبوة" value={size} onChangeText={setSize} direction="ltr" text="right" keyboardType="numeric" disabled={busy}/>
-  <Paragraph text="right">إجمالي المقدار المتاح ({base})</Paragraph>
-  <Input aria-label="إجمالي المقدار المتاح" value={available} onChangeText={setAvailable} direction="ltr" text="right" keyboardType="numeric" disabled={busy}/>
-  <Paragraph text="right">السعر لكل {standard} بالوحدة الصغرى ({currency})</Paragraph>
-  <Input aria-label="سعر المقدار المرجعي" value={rate} onChangeText={setRate} direction="ltr" text="right" keyboardType="numeric" disabled={busy}/>
-  {result.ok?<YStack gap="1">
-   <Paragraph fontWeight="700" text="right">{result.pack.unit}</Paragraph>
-   <Paragraph text="right">عدد العبوات: {result.pack.stockQty}</Paragraph>
-   <Paragraph text="right">سعر العبوة: {result.pack.priceMinor} {currency}</Paragraph>
-  </YStack>:touched?<Paragraph role="alert" text="right">{errors[result.reason]}</Paragraph>:null}
-  <Button theme="accent" disabled={busy||!result.ok} onPress={()=>{if(result.ok)onApply(result.pack)}}>اعتماد بيانات العبوة</Button>
+ return <Stack gap="2" borderTopWidth={1} borderColor="border-color" padding="2">
+  <ItemTitle align="right">عبوات ثابتة القياس</ItemTitle>
+  <Body align="right">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
+  <Row gap="2" flexWrap="wrap">
+   <Button flex={1} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
+   <Button flex={1} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
+  </Row>
+  <Body align="right">مقدار العبوة ({base})</Body>
+  <Field aria-label="مقدار العبوة" value={size} onChangeText={setSize} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>
+  <Body align="right">إجمالي المقدار المتاح ({base})</Body>
+  <Field aria-label="إجمالي المقدار المتاح" value={available} onChangeText={setAvailable} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>
+  <Body align="right">السعر لكل {standard} بالوحدة الصغرى ({currency})</Body>
+  <Field aria-label="سعر المقدار المرجعي" value={rate} onChangeText={setRate} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>
+  {result.ok?<Stack gap="1">
+   <Body fontWeight="700" align="right">{result.pack.unit}</Body>
+   <Body align="right">عدد العبوات: {result.pack.stockQty}</Body>
+   <Body align="right">سعر العبوة: {result.pack.priceMinor} {currency}</Body>
+  </Stack>:touched?<Body role="alert" align="right">{errors[result.reason]}</Body>:null}
+  <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{if(result.ok)onApply(result.pack)}}>اعتماد بيانات العبوة</Button>
   <Button disabled={busy} onPress={onClose}>إغلاق حساب العبوات</Button>
- </YStack>;
+ </Stack>;
 }

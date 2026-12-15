@@ -25,5 +25,5 @@ run_tests() {
 export BTHWANI_CLIENT_TEST_OUTPUT="$out"
 run_tests client packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/customer/src/features/discovery/cart.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs
 
-# Exercise the installed theme library and canonical design source, not a mock.
+# Verify contrast and canonical product-owned theme semantics.
 run_tests theme packages/ui-expo/src/theme/config.test.cjs

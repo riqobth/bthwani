@@ -1074,7 +1074,7 @@ try:
    ui=edit/'apps/merchant';be=edit/'backend'
    ui.mkdir(parents=True);be.mkdir();gw.mkdir()
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
-   for n in ('app.json','package.json','tsconfig.json','tamagui.config.ts'):shutil.copy2(APP/n,ui/n)
+   for n in ('app.json','package.json','tsconfig.json'):shutil.copy2(APP/n,ui/n)
    shutil.copytree(APP/'src',ui/'src')
    for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))

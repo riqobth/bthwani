@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, H3, Input, Paragraph, YStack } from 'tamagui';
+import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import { parseIntegerInput, type StoreCaptain } from '@bthwani/api-client';
 
 type Props = {
@@ -26,12 +26,12 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
  }
 
  return (
-  <YStack gap="3">
-   <H3 text="right">كباتن المتجر</H3>
-   <YStack gap="2" p="3" borderWidth={1} borderColor="border-color" rounded="4">
-    <Paragraph text="right">ربط كابتن مقبول بالمتجر</Paragraph>
-    <Input
-     text="right"
+  <Stack gap="3">
+   <SectionTitle align="right">كباتن المتجر</SectionTitle>
+   <Stack gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+    <Body align="right">ربط كابتن مقبول بالمتجر</Body>
+    <Field
+     align="right"
      direction="ltr"
      aria-label="رقم الكابتن"
      placeholder="رقم الشخص للكابتن"
@@ -44,24 +44,24 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
      disabled={busy}
     />
     {inputError ? (
-     <Paragraph text="right" accessibilityRole="alert">
+     <Body align="right" accessibilityRole="alert">
       {inputError}
-     </Paragraph>
+     </Body>
     ) : null}
-    <Button theme="accent" disabled={busy || !personInput.trim()} onPress={() => void handleAdd()}>
+    <Button variant="primary" disabled={busy || !personInput.trim()} onPress={() => void handleAdd()}>
      إضافة كابتن للمتجر
     </Button>
-   </YStack>
+   </Stack>
    {captains.length === 0 ? (
-    <Paragraph text="right">لا يوجد كباتن مرتبطون بهذا المتجر بعد.</Paragraph>
+    <Body align="right">لا يوجد كباتن مرتبطون بهذا المتجر بعد.</Body>
    ) : (
     captains.map(captain => (
-     <YStack key={captain.personId} gap="2" p="3" borderWidth={1} borderColor="border-color" rounded="4">
-      <Paragraph text="right">
+     <Stack key={captain.personId} gap="2" padding="3" borderWidth={1} borderColor="border-color" radius="4">
+      <Body align="right">
        كابتن رقم {captain.personId} — {captain.active ? 'نشط على المتجر' : 'موقوف على المتجر'}
-      </Paragraph>
+      </Body>
       {!captain.captainActive ? (
-       <Paragraph text="right">حساب الكابتن موقوف من الإدارة.</Paragraph>
+       <Body align="right">حساب الكابتن موقوف من الإدارة.</Body>
       ) : null}
       <Button
        disabled={busy || (!captain.active && !captain.captainActive)}
@@ -69,9 +69,9 @@ export function CaptainsPanel({ captains, busy, onSetCaptain }: Props) {
       >
        {captain.active ? 'إيقاف الكابتن' : 'تفعيل الكابتن'}
       </Button>
-     </YStack>
+     </Stack>
     ))
    )}
-  </YStack>
+  </Stack>
  );
 }

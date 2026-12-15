@@ -149,12 +149,12 @@ async function verify(){
   const save=aliasRow.getByRole('button',{name:'حفظ تعديل العرض',exact:true});
   for(const invalid of ['','1.5','1e2','9007199254740992']){
    await price.fill(invalid);
-   assert.ok(await save.isDisabled());
+   assert.ok(await save.isDisabled(), 'invalid price must disable save: '+JSON.stringify(invalid));
   }
   await price.fill('١٢٥');
   for(const invalid of ['','2.5','2147483648']){
    await quantity.fill(invalid);
-   assert.ok(await save.isDisabled());
+   assert.ok(await save.isDisabled(), 'invalid quantity must disable save: '+JSON.stringify(invalid));
   }
   await quantity.fill('٣');
   assert.equal(editRequests.length,0);
@@ -167,7 +167,7 @@ async function verify(){
   const retry=aliasRow.getByRole('button',{name:'إعادة تأكيد حفظ العرض',exact:true});
   await retry.waitFor();
   await aliasRow.getByText('لم تتأكد نتيجة الحفظ.',{exact:false}).waitFor();
-  assert.ok(await price.isDisabled());
+  assert.ok(await price.isDisabled(), 'unknown offer result must disable editing the original price');
   assert.deepEqual(editRequests[0],{title,unit:'piece',priceMinor:125,currency:initialAlias.currency,stockQty:3,available:false,revision:initialAlias.revision});
   await retry.click();
   await aliasRow.getByText('تحرير العرض',{exact:true}).waitFor({state:'detached'});

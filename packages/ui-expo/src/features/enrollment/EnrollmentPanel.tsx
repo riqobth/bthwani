@@ -1,4 +1,4 @@
-import { Button, Paragraph, YStack } from 'tamagui';
+import { Button, Body, Stack } from '../../components';
 import { enrollmentAction,type AccountState,type EnrollmentAction,type EnrollmentRole } from './account-enrollment';
 
 export function EnrollmentPanel({account,role,busy,onEnroll}:{account:AccountState;role:EnrollmentRole;busy:boolean;onEnroll:(action:EnrollmentAction)=>void}){
@@ -11,8 +11,8 @@ export function EnrollmentPanel({account,role,busy,onEnroll}:{account:AccountSta
   state==='suspended'||state==='inactive'?'الدور غير نشط. تواصل مع المشغل لمراجعة حالته.':
   role==='merchant'?'يمكنك إرسال طلب الانضمام كتاجر.':
   'يمكنك إرسال طلب الانضمام ككابتن.';
- return <YStack gap="3" p="4" borderWidth={1} borderColor="border-color" rounded="4">
-  <Paragraph text="right">{message}</Paragraph>
+ return <Stack gap="3" padding="4" borderWidth={1} borderColor="border-color" radius="4">
+  <Body align="right">{message}</Body>
   {action?<Button disabled={busy} onPress={()=>onEnroll(action)}>{action==='register'?'إكمال إنشاء الحساب':role==='merchant'?'إرسال طلب الانضمام كتاجر':'إرسال طلب الانضمام ككابتن'}</Button>:null}
- </YStack>;
+ </Stack>;
 }
