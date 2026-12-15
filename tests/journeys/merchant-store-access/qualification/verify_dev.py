@@ -883,6 +883,22 @@ try:
   abandon_path=attempt_path+'/'+abandoned['requestId']+'/close'
   check('no active attempt before reviewed preparation',get(attempt_path,a[1])[0]==404)
   check('reviewed preparation requires a linked actor and reviewed lines',call(url,attempt_path,'PUT',abandoned)[0]==401 and call(url,attempt_path,'PUT',{**abandoned,'items':[{'itemId':8201,'quantity':1}]},token(a[1]))[0]==400)
+  # Competing reviewed saves from the same actor must converge to exactly
+  # one active identity; retries of the winner must remain exact.
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   outcomes=list(pool.map(lambda body:call(url,attempt_path,'PUT',body,token(a[1])),[abandoned,version_req]))
+  check('concurrent distinct preparations admit exactly one identity',sorted(x[0] for x in outcomes)==[200,409])
+  winner=next(x[1] for x in outcomes if x[0]==200)
+  winner_close=attempt_path+'/'+winner['requestId']+'/close'
+  with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+   same=list(pool.map(lambda _:call(url,attempt_path,'PUT',winner,token(a[1])),range(3)))
+  check('concurrent exact preparation retries preserve one active command',all(x==(200,winner) for x in same) and get(attempt_path,a[1])==(200,winner) and attempt_effects()==before_attempt)
+  # A winning command cannot be reused once abandoned. Keep the subsequent
+  # fixture identities fresh independently of which concurrent command won.
+  check('close concurrent preparation winner without effects',call(url,winner_close,'POST',None,token(a[1]))==(200,{'requestId':winner['requestId']}) and attempt_effects()==before_attempt)
+  abandoned={**abandoned,'requestId':'82010000-0000-4000-8000-000000000011'}
+  abandon_path=attempt_path+'/'+abandoned['requestId']+'/close'
+  version_req={**version_req,'requestId':'82010000-0000-4000-8000-000000000012'}
   check('durable preparation stores and replays exact reviewed intent',call(url,attempt_path,'PUT',abandoned,token(a[1]))==(200,abandoned) and call(url,attempt_path,'PUT',abandoned,token(a[1]))==(200,abandoned) and get(attempt_path,a[1])==(200,abandoned))
   check('active preparation isolated from other actors',get(attempt_path,b[1])[0]==404 and call(url,abandon_path,'POST',None,token(b[1]))[0]==404 and call(url,attempt_path,'PUT',abandoned,token(b[1]))[0]==409)
   check('active preparation rejects changed review or replacement identity',call(url,attempt_path,'PUT',{**abandoned,'items':[{**abandoned['items'][0],'quantity':2}]},token(a[1]))[0]==409 and call(url,attempt_path,'PUT',version_req,token(a[1]))[0]==409 and call(url,'/orders','POST',version_req,token(a[1]))[0]==409)
@@ -949,6 +965,24 @@ try:
    return {'requestId':f'b3400000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':item,'quantity':qty,'expected':{k:public[item][k] for k in ('title','unit','priceMinor','currency')}} for item,qty in lines]}
   def zero_state():
    return (get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1],get('/wallet',a[1])[1],sql("SELECT count(*) FROM commerce.orders"),sql("SELECT count(*) FROM finance.journal_entries"))
+  # Closure races the original order command on the same Person lock.
+  # Either commit first (one reservation) or close first (no order/effects).
+  race_req=zero_order(18,[(free_id,1)])
+  race_close=attempt_path+'/'+race_req['requestId']+'/close'
+  before_race=zero_state()
+  check('prepare free command for closure race',call(url,attempt_path,'PUT',race_req,token(a[1]))==(200,race_req))
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   closing=pool.submit(call,url,race_close,'POST',None,token(a[1]))
+   ordering=pool.submit(call,url,'/orders','POST',race_req,token(a[1]))
+   closed,ordered=closing.result(),ordering.result()
+  check('concurrent closure and order agree on original identity',closed==(200,{'requestId':race_req['requestId']}) and ordered[0] in (200,409) and get(attempt_path,a[1])[0]==404)
+  race_receipt='/orders/requests/'+race_req['requestId']
+  if ordered[0]==200:
+   rid=ordered[1]['id']
+   check('commit wins closure race with exactly one reservation and no finance effect',get(race_receipt,a[1])==(200,{'requestId':race_req['requestId'],'order':ordered[1]}) and call(url,'/orders','POST',race_req,token(a[1]))==ordered and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={rid}")=='held:1' and int(zero_state()[2])==int(before_race[2])+1 and zero_state()[3]==before_race[3])
+   check('cancel committed race fixture',call(url,f'/orders/{rid}/cancel','POST',{'revision':'1'},token(a[1]))[0]==200 and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
+  else:
+   check('closure wins race without order stock or money effect',get(race_receipt,a[1])[0]==404 and call(url,'/orders','POST',race_req,token(a[1]))[0]==409 and zero_state()==before_race)
   before_zero=zero_state()
   free_order_req=zero_order(12,[(free_id,1)])
   before_ledger=sql("SELECT count(*) FROM finance.journal_entries")
