@@ -29,6 +29,34 @@ async function verify() {
    return page;
   }
 
+  if (process.argv[2] === '--order-terms') {
+   const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
+   const page = await openOperatorApp(operatorCreds);
+   await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
+   const queue = page.getByRole('region', { name: 'طلبات مكتملة بانتظار التسوية', exact: true });
+   const rowFor = id => queue.locator('tbody tr').filter({
+    has: page.locator('td:first-child').filter({ hasText: new RegExp('^' + id + '$') }),
+   });
+   const unknown = rowFor(legacyId);
+   const zero = rowFor(zeroId);
+   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
+   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
+   await zero.waitFor();
+   assert.equal((await zero.locator('td').nth(4).innerText()).trim(), '0');
+   assert.ok(await zero.getByRole('button', { name: 'تسوية الطلب' }).isEnabled());
+   const requests = [];
+   page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/settle')) requests.push(new URL(request.url()).pathname);
+   });
+   await zero.getByRole('button', { name: 'تسوية الطلب' }).click();
+   await zero.waitFor({ state: 'detached' });
+   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
+   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
+   assert.deepEqual(requests, ['/operator/orders/' + zeroId + '/settle']);
+   console.log('PASS actual Operator renders unknown terms and settles known zero without mutation of unknown order');
+   return;
+  }
+
   const deniedPage = await openOperatorApp(nonOperatorCreds);
   await deniedPage.getByText('الحساب غير مخول للوصول إلى لوحة المشغل أو موقوف.', { exact: true }).waitFor();
   await deniedPage.getByRole('button', { name: 'تسجيل الخروج' }).click();
@@ -98,7 +126,7 @@ async function verify() {
   await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
   await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
-  await page.getByText('اتفاقيات العمولة للمتاجر', { exact: true }).waitFor();
+  await page.getByText('إعدادات العمولة التجريبية للمتاجر', { exact: true }).waitFor();
   await page.getByText('طلبات مكتملة بانتظار التسوية', { exact: true }).waitFor();
   await page.locator('#commission-store-id').fill(String(pubStoreId));
   await page.locator('#commission-bps').fill('500');

@@ -54,7 +54,7 @@ export function LedgerOverviewPanel({
   const [loading, setLoading] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [storeIdInput, setStoreIdInput] = useState<number | null>(null);
-  const [bpsInput, setBpsInput] = useState<number | null>(500);
+  const [bpsInput, setBpsInput] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
@@ -238,7 +238,7 @@ export function LedgerOverviewPanel({
           تحديث الدفتر
         </Button>
       </div>
-      <Card size="small" title="طلبات مكتملة بانتظار التسوية">
+      <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
         <Table<UnsettledOrder>
           rowKey="orderId"
           columns={unsettledColumns}
@@ -251,8 +251,9 @@ export function LedgerOverviewPanel({
           }}
         />
       </Card>
-      <Card size="small" title="اتفاقيات العمولة للمتاجر">
+      <Card size="small" title="إعدادات العمولة التجريبية للمتاجر">
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
           <Form layout="inline" onFinish={() => void handleSaveCommission()} style={{ rowGap: 12 }}>
             <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
               <InputNumber
