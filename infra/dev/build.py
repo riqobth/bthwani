@@ -40,6 +40,24 @@ def schema_status(base, manifest, applied):
         return "schema manifest or activation record unreadable; inspect local inputs"
 
 
+def publish_generated(src, dst):
+    """Atomically publish changed generated source without broadening access."""
+    content = src.read_bytes()
+    if dst.exists() and dst.read_bytes() == content:
+        return
+    temporary = None
+    try:
+        # The generator and its consumers run as the same development user.
+        # NamedTemporaryFile creates an owner-only file in the destination filesystem.
+        with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:
+            temporary = Path(f.name)
+            f.write(content)
+        os.replace(temporary, dst)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
 def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
@@ -67,11 +85,7 @@ def generate():
             raise SystemExit("SQL generation did not cover the original sources")
         outputs.update({stage / p: p for p in generated})
         for src, dst in outputs.items():
-            if not dst.exists() or dst.read_bytes() != src.read_bytes():
-                with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:
-                    f.write(src.read_bytes())
-                os.chmod(f.name, 0o644)
-                os.replace(f.name, dst)
+            publish_generated(src, dst)
 
 
 if __name__ == "__main__":
