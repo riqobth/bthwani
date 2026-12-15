@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
@@ -6,10 +7,12 @@ async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
   const [url,email,password] = JSON.parse(readFileSync(0,'utf8'));
   assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
+  const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
   try {
     const context = await browser.newContext();
     const page = await context.newPage();
+    await coverage.start(page, 'merchant', url);
     await page.goto(url);
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور').fill(password);
@@ -71,6 +74,7 @@ async function verify() {
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
     await page.getByText('تعديل المسودة',{exact:true}).waitFor();
     const other = await page.context().newPage();
+    await coverage.start(other, 'merchant', url);
     await other.goto(url);
     await other.getByText('تسجيل الخروج', { exact: true }).click();
     await other.getByLabel('البريد الإلكتروني').waitFor();
@@ -80,7 +84,7 @@ async function verify() {
     assert.equal(await page.getByText(renamed,{exact:true}).count(), 0);
     console.log('PASS browser draft retry, edit, submit, withdraw, durable read and cross-tab logout on focus');
   } finally {
-    await browser.close();
+    try { await coverage.finishAll(); } finally { await browser.close(); }
   }
 }
 verify().catch(error => {

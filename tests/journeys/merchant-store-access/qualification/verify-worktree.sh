@@ -10,6 +10,13 @@ export GOTOOLCHAIN=local GOPROXY=off
 export GOMODCACHE="$BTHWANI_CACHE/gomod" GOCACHE="$BTHWANI_CACHE/gobuild"
 export XDG_CACHE_HOME="$BTHWANI_CACHE/npm-cache" XDG_DATA_HOME="$BTHWANI_CACHE/npm-data"
 export EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
+expo_maps=
+vite_maps=
+if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
+ expo_maps='--source-maps external'
+ vite_maps='--sourcemap'
+ export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
+fi
 case "$("$BTHWANI_GO" version)" in "go version go1.27.5 "*) ;; *) exit 2;; esac
 test "$("$BTHWANI_NODE" --version)" = v24.24.0
 test "$("$BTHWANI_PNPM" --version)" = 12.27.0
@@ -24,7 +31,7 @@ CI=1 "$BTHWANI_PNPM" install --offline --frozen-lockfile --ignore-scripts --stri
 test "$lock" = "$(sha256sum pnpm-lock.yaml)"
 "$BTHWANI_NODE" infra/dev/check-workspace.cjs
 "$BTHWANI_NODE" --test infra/dev/check-workspace.test.cjs
-"$BTHWANI_NODE" --test tests/journeys/_shared/browser-launch.test.cjs
+"$BTHWANI_NODE" --test tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
 "$BTHWANI_GO" test -count=1 infra/dev/gateway/main.go infra/dev/gateway/main_test.go
 printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 (
@@ -42,12 +49,12 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
 sh tests/journeys/merchant-store-access/qualification/verify-client.sh
 for role in customer captain; do
  (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
-  CI=1 node_modules/.bin/expo export --platform web --output-dir dist)
+  CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist)
 done
 (cd apps/operator; node_modules/.bin/tsc --noEmit -p tsconfig.json
- CI=1 node_modules/.bin/vite build)
+ CI=1 node_modules/.bin/vite build $vite_maps)
 printf '%s\n' '=== actual Web export ==='
-(cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web --output-dir dist-web)
+(cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist-web)
 printf '%s\n' '=== native bundle verification checks ==='
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
@@ -64,7 +71,13 @@ printf '%s\n' '=== native locked migration executor ==='
 )
 export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
 printf '%s\n' '=== integrated real runtime verification ==='
+if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
+ "$BTHWANI_NODE" tests/journeys/_shared/browser-coverage.cjs --prepare
+fi
 python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py
+if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
+ "$BTHWANI_NODE" tests/journeys/_shared/browser-coverage.cjs "$BTHWANI_BROWSER_COVERAGE_DIR/browser.lcov"
+fi
 test "$lock" = "$(sha256sum pnpm-lock.yaml)"
 if [ -n "$(printenv BTHWANI_LIVE_WORKSPACE || true)" ]; then
  printf '%s\n' 'PASS one-command live session closed'

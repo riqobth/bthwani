@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
@@ -7,6 +8,7 @@ async function verify() {
  const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId, pubStoreId] = JSON.parse(readFileSync(0, 'utf8'));
  assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
+ const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
  try {
   async function openOperatorApp([email, password]) {
@@ -21,6 +23,7 @@ async function verify() {
     }
     return route.continue();
    });
+   await coverage.start(page, 'operator', url);
    await page.goto(url);
    assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
    await page.getByLabel('البريد الإلكتروني').fill(email);
@@ -61,6 +64,7 @@ async function verify() {
   await deniedPage.getByText('الحساب غير مخول للوصول إلى لوحة المشغل أو موقوف.', { exact: true }).waitFor();
   await deniedPage.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await deniedPage.getByRole('button', { name: 'دخول' }).waitFor();
+  await coverage.finish(deniedPage);
   await deniedPage.close();
 
   const page = await openOperatorApp(operatorCreds);
@@ -146,7 +150,7 @@ async function verify() {
   await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
   await page.getByRole('button', { name: 'دخول' }).waitFor();
  } finally {
-  await browser.close();
+  try { await coverage.finishAll(); } finally { await browser.close(); }
  }
 }
 

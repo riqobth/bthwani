@@ -1,3 +1,4 @@
+const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
@@ -6,10 +7,12 @@ let stage='login';
 async function verify(){
  const [url,email,password,storeName,versionId,stockItemId,stockTitle]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
  try{
   const context=await browser.newContext({viewport:{width:430,height:850}});
   const page=await context.newPage();
+  await coverage.start(page, 'merchant', url);
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -81,6 +84,6 @@ async function verify(){
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
   await page.getByText('تم تسجيل الموافقة · لم تراجع · غير مفعلة',{exact:true}).waitFor();
   console.log('PASS Merchant agreement consent confirmation and durable readback without activation');
- }finally{await browser.close()}
+ }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }
 verify().catch(error=>{console.error(stage,error.name,error.message.split('\n')[0],typeof error.actual==='number'||typeof error.actual==='boolean'?String(error.actual):'',typeof error.expected==='number'||typeof error.expected==='boolean'?String(error.expected):'');process.exitCode=1});
