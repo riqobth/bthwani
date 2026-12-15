@@ -62,6 +62,29 @@ async function verify() {
   await buyer.getByText('تأكيد استلام الطلب',{exact:true}).click();
   await buyer.getByText('تم التسليم',{exact:true}).waitFor();
   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+  // A real read cycle loses its wallet response once, hides prior private
+  // rows, then revalidates identity and recovers without a manual retry.
+  let walletReads=0;
+  const walletURL=url+'/wallet';
+  const recoverWallet=async route=>{
+   assert.equal(route.request().method(),'GET');
+   if(++walletReads===1)return route.fulfill({status:503,contentType:'application/json',body:'{}'});
+   return route.continue();
+  };
+  await buyer.route(walletURL,recoverWallet);
+  const failedWallet=buyer.waitForResponse(r=>r.url()===walletURL&&r.status()===503);
+  await buyer.getByText('تحديث الآن',{exact:true}).click();
+  await failedWallet;
+  const unavailable=buyer.getByText('تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.',{exact:true});
+  await unavailable.waitFor();
+  await buyer.getByText('تم التسليم',{exact:true}).waitFor({state:'detached'});
+  const recoveredWallet=await buyer.waitForResponse(r=>r.url()===walletURL&&r.status()===200,{timeout:30000});
+  assert.equal(recoveredWallet.request().method(),'GET');
+  await buyer.getByText('تم التسليم',{exact:true}).waitFor();
+  await unavailable.waitFor({state:'detached'});
+  assert.equal(walletReads,2);
+  await buyer.unroute(walletURL,recoverWallet);
+  console.log('PASS Customer read-only outage recovery hides private rows and restores authoritative state');
   const click=text=>buyer.getByText(text,{exact:true}).first().click();
   await click('تصفّح المتجر');
   await buyer.waitForURL(/shop=[0-9]+/);

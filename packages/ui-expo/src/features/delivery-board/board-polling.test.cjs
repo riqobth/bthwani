@@ -21,7 +21,7 @@ function fixture(profile=active){
   if(profile===null)throw new ServiceError(404);
   return profile;
  }};
- const observer={isCurrent:()=>valid,account:p=>events.push(['account',p]),rows:r=>events.push(['rows',r]),failure:e=>events.push(['failure',e])};
+ const observer={isCurrent:()=>valid,account:p=>events.push(['account',p]),rows:r=>events.push(['rows',r]),failure:(e,retrying)=>events.push(['failure',e,retrying]),recovered:()=>events.push('recovered')};
  const load=async(c,s)=>{assert.equal(c,api);assert.equal(s,session);events.push('load');return ['row']};
  return {api,observer,events,load,invalidate:()=>{valid=false}};
 }
@@ -75,12 +75,56 @@ test('invalidated row completion and late failure never publish',async t=>{
   stop();
  }
 });
-test('denial and outage stop polling without automatic retries',async t=>{
+test('denial and nontransient errors stop polling without retries',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- for(const status of [401,403,503]){
-  const error=new ServiceError(status),f=fixture(error),stop=start(t,f);
-  await flush();assert.deepEqual(f.events,['profile',['failure',error]]);
-  t.mock.timers.tick(24000);await flush();assert.equal(f.events.length,2);
+ for(const error of [new ServiceError(401),new ServiceError(403),new ServiceError(400),new Error('invalid data')]){
+  const f=fixture(error),stop=start(t,f);
+  await flush();assert.deepEqual(f.events,['profile',['failure',error,false]]);
+  t.mock.timers.tick(120000);await flush();assert.equal(f.events.length,2);
   stop();
  }
+});
+test('transient read outage backs off, rechecks identity, recovers and resets interval',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const f=fixture(),errors=[new ServiceError(503),new TypeError('network'),new ServiceError(502),new ServiceError(504),new ServiceError(503)];
+ let attempts=0;
+ const stop=start(t,f,'customer',async()=>{
+  attempts++;
+  if(errors.length)throw errors.shift();
+  return ['restored'];
+ });
+ await flush();
+ assert.equal(attempts,1);
+ assert.equal(f.events.at(-1)[0],'failure');
+ assert.equal(f.events.at(-1)[2],true);
+ for(const [index,delay] of [12000,24000,48000,60000,60000].entries()){
+  t.mock.timers.tick(delay-1);await flush();assert.equal(attempts,index+1);
+  t.mock.timers.tick(1);await flush();assert.equal(attempts,index+2);
+ }
+ assert.deepEqual(f.events.slice(-2),[['rows',['restored']],'recovered']);
+ assert.equal(f.events.filter(e=>e==='profile').length,6);
+ t.mock.timers.tick(11999);await flush();assert.equal(attempts,6);
+ t.mock.timers.tick(1);await flush();assert.equal(attempts,7);
+ assert.equal(f.events.filter(e=>e==='recovered').length,1);
+ stop();
+});
+test('retry cannot outlive an invalidated scope or stopped cycle',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const cancel of ['stop','invalidate']){
+  const f=fixture(new ServiceError(503)),stop=start(t,f);
+  await flush();assert.equal(f.events.length,2);
+  if(cancel==='stop')stop();else f.invalidate();
+  t.mock.timers.tick(120000);await flush();assert.equal(f.events.length,2);
+  stop();
+ }
+});
+test('a denial after a transient error terminates recovery without publishing rows',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const f=fixture(),unavailable=new ServiceError(503),denied=new ServiceError(403);
+ let calls=0;
+ f.api.me=async()=>{throw ++calls===1?unavailable:denied};
+ start(t,f);
+ await flush();assert.deepEqual(f.events,[['failure',unavailable,true]]);
+ t.mock.timers.tick(12000);await flush();assert.deepEqual(f.events,[['failure',unavailable,true],['failure',denied,false]]);
+ t.mock.timers.tick(120000);await flush();assert.equal(calls,2);
 });
