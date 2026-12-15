@@ -2,8 +2,8 @@
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
 import {useEffect,useRef,useState} from 'react';
-import Animated,{cancelAnimation,ReduceMotion,useAnimatedStyle,useReducedMotion,useSharedValue,withSequence,withTiming} from 'react-native-reanimated';
-import {motion} from '@bthwani/design-tokens';
+import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
+import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {Offer,PublishedStore} from '@bthwani/api-client';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
@@ -26,7 +26,7 @@ export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
     <ItemTitle>{store.name}</ItemTitle>
     <Body color="muted">{store.city} · {store.activity}</Body>
    </Stack>
-   {Object.keys(carts[store.id]??{}).length?<Body color="accent" emphasis="strong">سلة محفوظة أثناء التصفح: {Object.keys(carts[store.id]??{}).length} أصناف</Body>:null}
+   {Object.keys(carts[store.id]??{}).length?<Body color="onHighlight" background="highlight" radius="small" padding="sm" emphasis="strong">سلة محفوظة أثناء التصفح: {Object.keys(carts[store.id]??{}).length} أصناف</Body>:null}
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
   </Stack>)}
  </Stack>;
@@ -48,8 +48,10 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
   <Stack gap="xs">
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
     <Button compact variant="tonal" aria-label={'إضافة '+item.title} disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
-    <Field aria-label={'كمية '+item.title} align="center" direction="ltr" keyboardType="numeric" flex={1}
-     value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
+    <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
+     <Field aria-label={'كمية '+item.title} align="center" direction="ltr" keyboardType="numeric"
+      value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
+    </View>
     <Button compact variant="tonal" aria-label={'إنقاص '+item.title} disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>
    </Row>
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
@@ -65,19 +67,42 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}){
- const scale=useSharedValue(1);
- const reduced=useReducedMotion();
- const previous=useRef(total);
- const style=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
+function useSystemReducedMotion(){
+ // Default to no motion until native preference is known.
+ const [reduced,setReduced]=useState(true);
  useEffect(()=>{
-  if(previous.current===total)return;
+  if(Platform.OS==='web'){
+   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+   const sync=()=>setReduced(media.matches);
+   sync();media.addEventListener('change',sync);
+   return ()=>media.removeEventListener('change',sync);
+  }
+  let alive=true;
+  let eventSeen=false;
+  const subscription=AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{eventSeen=true;if(alive)setReduced(value)});
+  void AccessibilityInfo.isReduceMotionEnabled().then(value=>{if(alive&&!eventSeen)setReduced(value)}).catch(()=>{});
+  return ()=>{alive=false;subscription.remove()};
+ },[]);
+ return reduced;
+}
+function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}){
+ const [scale]=useState(()=>new Animated.Value(1));
+ const reduced=useSystemReducedMotion();
+ const previous=useRef(total);
+ useEffect(()=>{
+  const changed=previous.current!==total;
   previous.current=total;
-  cancelAnimation(scale);
-  scale.value=reduced?1:withSequence(ReduceMotion.System,withTiming(1.03,{duration:motion.fast}),withTiming(1,{duration:motion.standard}));
-  return ()=>cancelAnimation(scale);
+  scale.stopAnimation();scale.setValue(1);
+  if(reduced||!changed)return;
+  const config={useNativeDriver:Platform.OS!=='web'};
+  const pulse=Animated.sequence([
+   Animated.timing(scale,{...config,toValue:motion.feedbackScale,duration:motion.fast}),
+   Animated.timing(scale,{...config,toValue:1,duration:motion.standard}),
+  ]);
+  pulse.start();
+  return ()=>pulse.stop();
  },[total,reduced,scale]);
- return <Animated.View style={style}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
+ return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
 }
 
 function CartReview({review,busy,locked,signedIn,onRemove,onClear,onCheckout}:{

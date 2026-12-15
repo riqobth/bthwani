@@ -1,32 +1,40 @@
 // Semantic theme contract: all renderers consume the same roles.
-// Neutral surfaces and dark scheme adapted from the inspected Enatega design system;
-// light status pairs from Delivery Plus. Existing BTHWANI brand is a candidate,
-// not a final identity or a dependency on either reference renderer.
+// Replacement identity candidate: historical Captain Waypoint light/dark
+// slate surfaces and blue ramp, historical Customer blue-300/800, Delivery
+// Plus parcel gold as a restrained supporting accent. The rejected green
+// brand is not retained as a selectable scheme. Status roles remain distinct.
+// See the owning #29 reference and acceptance record; no upstream branding assets.
 const primitive = {
   white: '#FFFFFF',
-  ink: '#18181B',
-  inkSecondary: '#52525B',
-  paper: '#F7F7F8',
-  darkCanvas: '#000000',
-  darkSurface: '#18181B',
-  darkRaised: '#27272A',
-  darkText: '#FAFAFA',
-  darkMuted: '#D4D4D8',
-  brand: '#12634F',
-  brandDeep: '#113D36',
-  brandLight: '#96E7BD',
-  brandTint: '#D8EEE5',
+  ink: '#101828',
+  inkSecondary: '#46536A',
+  paper: '#F7F8FA',
+  darkCanvas: '#0B1017',
+  darkSurface: '#121927',
+  darkRaised: '#1A2333',
+  darkText: '#F2F5F9',
+  darkMuted: '#A8B3C4',
+  brand: '#2E63D9',
+  brandDeep: '#101828',
+  brandLight: '#93C5FD',
+  brandTint: '#EFF6FF',
+  brandPressed: '#1E40AF',
+  supportingGold: '#F2C97E',
+  supportingGoldSoft: '#FCF3E3',
+  supportingGoldInk: '#4A300A',
 } as const;
 
 const brand = {
   brand: primitive.brandDeep,
-  brandHighlight: primitive.brandLight,
+  brandHighlight: primitive.supportingGold,
   onBrand: primitive.white,
-  onBrandMuted: primitive.brandTint,
+  onBrandMuted: primitive.darkMuted,
 } as const;
 
 const light = {
   ...brand,
+  highlight: primitive.supportingGoldSoft,
+  onHighlight: primitive.supportingGoldInk,
   canvas: primitive.paper,
   surface: primitive.white,
   elevated: primitive.white,
@@ -35,14 +43,14 @@ const light = {
   muted: primitive.inkSecondary,
   accent: primitive.brand,
   action: primitive.brand,
-  actionPressed: primitive.brandDeep,
+  actionPressed: primitive.brandPressed,
   onAction: primitive.white,
   control: primitive.paper,
-  border: '#D9D9D9',
-  controlBorder: '#71717A',
+  border: '#E2E8F0',
+  controlBorder: '#667085',
   focus: primitive.brand,
   focusOnAction: primitive.white,
-  disabled: '#E7E7EA',
+  disabled: '#ECEFF3',
   disabledText: primitive.inkSecondary,
   success: '#126B34',
   successSurface: '#E8F6EC',
@@ -53,14 +61,16 @@ const light = {
   info: '#174CA8',
   infoSurface: '#EAF1FD',
   overlay: 'rgba(0,0,0,0.46)',
-  skeleton: '#E7E7EA',
-  skeletonHighlight: '#F4F4F5',
+  skeleton: '#ECEFF3',
+  skeletonHighlight: '#F1F4F8',
 } as const;
 
 type ColorRoles = { readonly [K in keyof typeof light]: string };
 
 const dark = {
   ...brand,
+  highlight: primitive.supportingGold,
+  onHighlight: primitive.supportingGoldInk,
   canvas: primitive.darkCanvas,
   surface: primitive.darkSurface,
   elevated: primitive.darkRaised,
@@ -72,8 +82,8 @@ const dark = {
   actionPressed: primitive.brandTint,
   onAction: primitive.brandDeep,
   control: primitive.darkRaised,
-  border: '#52525B',
-  controlBorder: '#A1A1AA',
+  border: '#243044',
+  controlBorder: '#A8B3C4',
   focus: primitive.brandLight,
   focusOnAction: primitive.brandDeep,
   disabled: primitive.darkRaised,
@@ -87,8 +97,8 @@ const dark = {
   info: '#38BDF8',
   infoSurface: primitive.darkRaised,
   overlay: 'rgba(0,0,0,0.72)',
-  skeleton: '#202024',
-  skeletonHighlight: '#2B2B30',
+  skeleton: '#1A2333',
+  skeletonHighlight: '#243044',
 } as const satisfies ColorRoles;
 
 export const themes = { light, dark } as const;

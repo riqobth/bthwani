@@ -182,6 +182,12 @@ async function verify(){
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'horizontal overflow at '+width);
     const box=await quantity.boundingBox();
     assert.ok(box&&box.height>=44&&box.width>=44,'quantity touch target at '+width);
+    const cardBounds=await pack.boundingBox();
+    for(const name of ['إضافة Synthetic fixed mass pack','إنقاص Synthetic fixed mass pack']){
+     const buttonBounds=await pack.getByRole('button',{name,exact:true}).boundingBox();
+     assert.ok(buttonBounds&&buttonBounds.width>=44&&buttonBounds.height>=44,'quantity button touch target');
+     assert.ok(buttonBounds.x>=cardBounds.x&&buttonBounds.x+buttonBounds.width<=cardBounds.x+cardBounds.width+1,'quantity button contained within card at '+width);
+    }
     assert.equal(await quantity.inputValue(),'٣');
     if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
      await pack.scrollIntoViewIfNeeded();

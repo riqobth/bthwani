@@ -19,6 +19,8 @@ test('one theme contract and no public primitive palette',async()=>{
   for(const [role,value] of Object.entries(t))assert.match(value,role==='overlay'?/^rgba\(/:/^#[0-9A-Fa-f]{6}$/);
  }
  assert.notEqual(themes.light.action,themes.dark.action);
+ assert.notEqual(themes.light.action,themes.light.success);
+ assert.notEqual(themes.dark.action,themes.dark.success);
  assert.notEqual(themes.light.canvas,themes.dark.canvas);
 });
 
@@ -28,7 +30,7 @@ test('semantic foreground/background pairs and actual control boundaries',async(
   for(const [fg,bg] of [
    ['text','canvas'],['text','surface'],['text','tint'],['text','control'],['text','elevated'],
    ['muted','surface'],['muted','canvas'],['muted','tint'],['disabledText','disabled'],
-   ['onAction','action'],['onAction','actionPressed'],['onBrand','brand'],['onBrandMuted','brand'],
+   ['onAction','action'],['onAction','actionPressed'],['onBrand','brand'],['onBrandMuted','brand'],['onHighlight','highlight'],
    ['brandHighlight','brand'],['accent','surface'],['accent','tint'],['accent','control'],
    ['success','successSurface'],['warning','warningSurface'],['danger','dangerSurface'],['info','infoSurface'],
    ['warning','surface'],['danger','surface'],['warning','canvas'],

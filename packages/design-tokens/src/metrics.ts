@@ -22,7 +22,7 @@ export const layout = {
 } as const;
 export const controlMetrics = {
   minHeight: layout.mobile.controlHeight, minWidth: layout.mobile.touchTarget,
-  compactHeight: layout.mobile.touchTarget, radius: radii.control, borderWidth: 2,
+  compactHeight: layout.mobile.touchTarget, quantityInputMinWidth: layout.mobile.touchTarget, radius: radii.control, borderWidth: 2,
   paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
 } as const;
-export const motion = { fast: 100, standard: 200, slow: 300 } as const;
+export const motion = { fast: 100, standard: 200, slow: 300, feedbackScale: 1.03 } as const;
