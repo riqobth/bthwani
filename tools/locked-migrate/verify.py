@@ -136,6 +136,43 @@ try:
         check("unbound new financial effects blocked and known settlement replay preserved",financial_state()==original_finance)
         sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT commerce.cancel_customer_order(lpad('8101',32,'0')::uuid,"+pending+",1)=2; END $$; COMMIT;")
         check("legacy unbound order cancellation remains available",sql("SELECT status FROM commerce.orders WHERE id="+pending)=="cancelled" and financial_state()==original_finance)
+        sql("BEGIN; SET LOCAL ROLE scope_runtime; DO $$ BEGIN ASSERT commerce.create_order(lpad('8101',32,'0')::uuid,8101,'82010000-0000-4000-8000-000000000005',ARRAY[8101]::bigint[],ARRAY[1])>0; END $$; COMMIT;")
+        check("v24 order carries captured preview terms before upgrade",sql("SELECT count(*) FROM finance.order_commission_terms")=="1")
+        prior_orders=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")
+        prior_terms=sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY order_id) FROM finance.order_commission_terms x")
+        prior_finance=financial_state()
+        result=finish(start(migrations,25))
+        check("v25 preserves prior obligations without synthetic agreement activation",result[0]==0 and version()=="25" and financial_state()==prior_finance and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==prior_orders and sql("SELECT jsonb_agg(to_jsonb(x)-'agreement_version_id' ORDER BY order_id) FROM finance.order_commission_terms x")==prior_terms and sql("SELECT count(*) FROM finance.store_agreement_versions")=="0")
+        with (SOURCE.parent/"tests/versioned_commission_terms.sql").open() as fixture:
+            agreement=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("versioned agreement selection, consent and review prerequisites, interval exclusion, rollback and real settlement",agreement.returncode==0)
+        check("agreement fixture rolled back with prior ledger and obligations intact",financial_state()==prior_finance and sql("SELECT jsonb_agg(to_jsonb(x) ORDER BY id) FROM commerce.orders x")==prior_orders and sql("SELECT count(*) FROM finance.store_agreement_versions")=="0")
+        # Two reviewed synthetic versions contend for the same Store/currency interval.
+        # Neither actor receives real agreement authority.
+        sql("""INSERT INTO finance.store_agreement_versions
+            (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+            SELECT lpad(i::text,32,'0')::uuid,8101,'YER',i-8300,'order_total','platform','wallet','truncate_minor',
+              tstzrange('2030-01-01 00:00:00+00','2030-02-01 00:00:00+00','[)'),'synthetic_preview'
+            FROM generate_series(8301,8302) i;
+            INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref)
+              SELECT id,8102,gen_random_uuid() FROM finance.store_agreement_versions;
+            INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
+              SELECT version_id,person_id,8103,gen_random_uuid() FROM finance.agreement_consents;""")
+        def activate_fixture(i, pause=False):
+            query=("BEGIN; INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref) "
+                   "SELECT id,store_id,currency,effective,8103,gen_random_uuid() FROM finance.store_agreement_versions WHERE id=lpad('"+str(i)+"',32,'0')::uuid; "
+                   + ("SELECT pg_sleep(4); " if pause else "")+"COMMIT;")
+            proc=sp.Popen(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","VERBOSITY=verbose","-U","postgres","-d","stores","-c",query],
+                          stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            children.append(proc)
+            return proc
+        activation1=activate_fixture(8301,True)
+        wait(lambda:sleeping()=="1")
+        activation2=activate_fixture(8302)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND state='active' AND wait_event_type='Lock' AND query LIKE '%INSERT INTO finance.agreement_activations%'")=="1")
+        check("concurrent agreement activation waits on the same interval",activation1.poll() is None and activation2.poll() is None)
+        a1,a2=finish(activation1),finish(activation2)
+        check("concurrent overlapping activation commits exactly one version",a1[0]==0 and a2[0]!=0 and "23P01" in a2[2] and sql("SELECT count(*) FROM finance.agreement_activations")=="1")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -736,6 +736,39 @@ try:
    check('zero rate settles through policy endpoint',call(url,f'/operator/orders/{zero_id}/settle','POST',None,token(op[1]))[0]==200)
   check('zero settlement commits exact rate and unknown hold stays intact',sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={zero_id}")=='0' and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held' and get(f'/orders/{zero_id}',a[1])[1]['paymentStatus']=='settled')
   check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
+  stage='versioned synthetic agreement order consumer'
+  # Owner-only fixture in the disposable database; no runtime approval endpoint.
+  sql(f"""INSERT INTO catalog.store_items (id,store_id,request_id,title,unit,price_minor,currency,stock_qty)
+       VALUES (8201,{pub_id},gen_random_uuid(),'Synthetic agreement item','piece',100,'YER',1),
+              (8202,{pub_id},gen_random_uuid(),'Synthetic expired agreement item','piece',100,'USD',1);
+       INSERT INTO finance.store_agreement_versions
+       (id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+       VALUES ('82010000-0000-4000-8000-000000000001',{pub_id},'YER',400,'order_total','platform','wallet','truncate_minor',
+               tstzrange(now()-interval '1 hour',now()+interval '1 hour','[)'),'synthetic_preview'),
+              ('82010000-0000-4000-8000-000000000002',{pub_id},'USD',200,'order_total','platform','wallet','truncate_minor',
+               tstzrange(now()-interval '2 hours',now()-interval '1 hour','[)'),'synthetic_preview');
+       INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref)
+       SELECT id,6,gen_random_uuid() FROM finance.store_agreement_versions;
+       INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
+       SELECT version_id,person_id,5,gen_random_uuid() FROM finance.agreement_consents;
+       INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+       SELECT id,store_id,currency,effective,5,gen_random_uuid() FROM finance.store_agreement_versions;""")
+  check('fixture credit for versioned order',call(url,'/operator/wallets/credit','POST',{'requestId':'82010000-0000-4000-8000-000000000003','personId':1,'amountMinor':100,'currency':'YER'},token(op[1]))[0]==200)
+  version_req={'requestId':'82010000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':8201,'quantity':1}]}
+  st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
+  check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')
+  vid=version_order['id']
+  check('versioned order replays original identity and terms',call(url,'/orders','POST',version_req,token(a[1]))==(200,version_order))
+  expired_req={'requestId':'82010000-0000-4000-8000-000000000005','storeId':pub_id,'items':[{'itemId':8202,'quantity':1}]}
+  check('HTTP expired agreement rejects order without reservation or fallback',call(url,'/orders','POST',expired_req,token(a[1]))[0]==409 and sql("SELECT stock_qty FROM catalog.store_items WHERE id=8202")=='1' and sql("SELECT count(*) FROM commerce.orders WHERE request_id='82010000-0000-4000-8000-000000000005'")=='0')
+  check('versioned order holds funds',call(url,f'/orders/{vid}/pay','POST',{'requestId':'82010000-0000-4000-8000-000000000006'},token(a[1]))[0]==200)
+  for action,revision in [('accept',1),('mark_ready',2),('complete',3)]:
+   check('versioned order '+action,call(url,f'/stores/{pub_id}/orders/{vid}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
+  check('versioned rate visible in unsettled consumer',any(u['orderId']==vid and u['commissionBps']==400 for u in get('/operator/orders/unsettled',op[1])[1]))
+  check('mutable preview rate cannot settle versioned order',call(url,f'/stores/{pub_id}/orders/{vid}/settle','POST',{'commissionBps':500},token(d[1]))[0]==409)
+  st,receipt=call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))
+  check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
+  check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   if os.environ.get('BTHWANI_BROWSER')=='1':
    stage='disposable browser journey'
    guest=register(4)

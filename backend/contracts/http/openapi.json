@@ -1954,7 +1954,7 @@
             }
           },
           "409": {
-            "description": "Insufficient stock, unavailable item, or conflicting requestId",
+            "description": "Insufficient stock, unavailable item, conflicting requestId, or missing eligible agreement terms",
             "content": {
               "application/json": {
                 "schema": {

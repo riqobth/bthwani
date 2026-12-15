@@ -2001,7 +2001,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Insufficient stock, unavailable item, or conflicting requestId */
+            /** @description Insufficient stock, unavailable item, conflicting requestId, or missing eligible agreement terms */
             409: {
                 headers: {
                     "Cache-Control"?: "no-store";
