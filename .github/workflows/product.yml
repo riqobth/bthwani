@@ -93,6 +93,8 @@ jobs:
           GOCOVERDIR="$PWD/../../coverage/go-migrate" python3 -B verify.py
           go tool covdata textfmt -i=../../coverage/go-migrate -o=../../coverage/go-migrate.out
           grep -q '^mode: atomic$' ../../coverage/go-migrate.out
+          # Runtime API coverage must not be populated by the migrator.
+          go build -mod=readonly -o locked-migrate .
       - name: Verify native Node and pnpm binaries
         working-directory: ${{ runner.temp }}
         run: |
@@ -156,6 +158,8 @@ jobs:
           go tool covdata textfmt -i=coverage/go-runtime -o=coverage/go-runtime.out
           test -s coverage/go-runtime.out
           grep -q '^mode: atomic$' coverage/go-runtime.out
+          # Require executed API entrypoint statements, not just a profile header.
+          awk '$1 ~ /\/cmd\/api\/main\.go:/ && $3 > 0 { found=1 } END { exit !found }' coverage/go-runtime.out
       - name: Preserve redacted Postman assertion evidence
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
