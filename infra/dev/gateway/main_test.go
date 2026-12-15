@@ -106,3 +106,54 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 		t.Fatalf("vite cross-origin expected 403 got %d", w.Code)
 	}
 }
+
+// A stopped development service must report its own failure without making
+// the other service unavailable or allowing browsers to cache the failure.
+func TestGatewayUnavailableService(t *testing.T) {
+	public := endpoint("http://127.0.0.1:60279")
+	for _, tc := range []struct {
+		name    string
+		stopAPI bool
+	}{
+		{"api unavailable", true},
+		{"ui unavailable", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusNoContent)
+			}))
+			defer api.Close()
+			ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusOK)
+			}))
+			defer ui.Close()
+			handler := buildHandler(public, endpoint(api.URL), endpoint(ui.URL), "metro", "", false)
+			request := func(target string, expected int) {
+				t.Helper()
+				r := httptest.NewRequest(http.MethodGet, target, nil)
+				r.Host = public.Host
+				w := httptest.NewRecorder()
+				handler.ServeHTTP(w, r)
+				if w.Code != expected {
+					t.Fatalf("%s: got %d, want %d", target, w.Code, expected)
+				}
+				if expected == http.StatusServiceUnavailable {
+					if w.Header().Get("Cache-Control") != "no-store" || w.Body.String() != "development service unavailable\n" {
+						t.Fatal("unavailable service must return a non-cacheable, generic failure")
+					}
+				}
+			}
+			request("/stores", http.StatusNoContent)
+			request("/", http.StatusOK)
+			if tc.stopAPI {
+				api.Close()
+				request("/stores", http.StatusServiceUnavailable)
+				request("/", http.StatusOK)
+			} else {
+				ui.Close()
+				request("/", http.StatusServiceUnavailable)
+				request("/stores", http.StatusNoContent)
+			}
+		})
+	}
+}
