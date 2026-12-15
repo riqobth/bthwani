@@ -1,4 +1,4 @@
-const { launchBrowser } = require('./browser-launch.cjs');
+const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 

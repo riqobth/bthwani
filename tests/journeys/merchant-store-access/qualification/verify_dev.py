@@ -4,6 +4,9 @@ ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
 P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
+JOURNEYS=ROOT/'tests/journeys'
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -397,7 +400,7 @@ try:
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
   if sys.argv[1:]==['--catalogue-browser-only']:
    stage='focused catalogue creation remount journey'
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
    check('focused catalogue creation remount journey',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -594,7 +597,7 @@ try:
   check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
   check('other customer cannot renew',delivery(b,'request',6)[0]==404)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
    check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']=='7')
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    renewals=list(pool.map(lambda _:delivery(a,'request',6),range(2)))
@@ -679,13 +682,13 @@ try:
 
   if os.environ.get('BTHWANI_ONBOARDING_BROWSER')=='1':
    stage='sandboxed onboarding browser journey'
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'onboarding/onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
    check('onboarding browser journey isolated from persistent preview',True)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    orders_before=len(get('/orders',a[1])[1])
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
    check('one browser order after lost reply and full release',len(get('/orders',a[1])[1])==orders_before+1 and get('/orders',a[1])[1][-1]['paymentStatus']=='released' and get('/wallet',a[1])[1][0]['balanceMinor']==450 and get(f'/public/stores/{pub_id}/items')[1]==stock_before)
    check('Customer and Captain browser handoff',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
    op_ret_req={'name':'متجر مراجعة الإعادة','requestId':'e1234567-1111-4111-8111-111111111111'}
@@ -698,7 +701,7 @@ try:
    check('merchant D creates draft for operator publish browser test',st==200)
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
@@ -815,7 +818,7 @@ try:
   check('zero and unknown remain distinct in the actual queue',any(u['orderId']==zero_id and u['commissionBps']==0 for u in get('/operator/orders/unsettled',op[1])[1]) and any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
   check('restore synthetic preview rate before zero settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'operator-browser.cjs','--order-terms'],input=json.dumps([url,op[2:],legacy_id,zero_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--order-terms'],input=json.dumps([url,op[2:],legacy_id,zero_id]),text=True,timeout=90,check=True)
    check('actual Operator unknown and zero rate UI journey',True)
   else:
    check('zero rate settles through policy endpoint',call(url,f'/operator/orders/{zero_id}/settle','POST',None,token(op[1]))[0]==200)
@@ -846,9 +849,9 @@ try:
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id]),text=True,timeout=90,check=True)
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)
    check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
    check('actual Merchant shared offer form creates inactive offer on the same stock',True)

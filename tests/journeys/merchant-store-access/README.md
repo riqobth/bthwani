@@ -54,12 +54,16 @@ is rejected. Run up after lock or manifest changes. Stop and restart after
 changing gateway, identity or launcher configuration. The preview reserves
 loopback ports 60279 through 60283 and uses synthetic data exclusively.
 
-Set `BTHWANI_BROWSER=1` for `./dev` with a qualified external Playwright 1.66.0
-module on NODE_PATH and a qualified sandboxed browser available. The default
+Set `BTHWANI_BROWSER=1` for `./dev` with the root lockfile-pinned
+Playwright development dependency and a qualified sandboxed browser available. The default
 uses the matching Chromium headless shell; on a host with a qualified official
 Google Chrome installation, set `BTHWANI_BROWSER_CHANNEL=chrome`. Every Web
 journey requires the Chromium sandbox and must fail rather than use an unsafe
-fallback. This opt-in check uses a separate synthetic Merchant in the disposable database. It
+fallback. Product CI enables the Merchant, delivery and onboarding browser flags
+with the runner-provided Chrome and fails if the browser is unavailable. Browser
+journeys live under their owning directories in `tests/journeys`; the shared
+launcher is in `_shared`. The integrated fixture still coordinates cross-domain
+state and cleanup. Local opt-in checks use separate synthetic accounts in the disposable database. The Store access journey
 verifies readback before simulating response loss, retry across focus changes,
 profile editing, submission, withdrawal and cross-tab logout.
 

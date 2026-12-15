@@ -71,7 +71,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
           node infra/dev/check-workspace.cjs
-          node --test infra/dev/check-workspace.test.cjs
+          node --test infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs
           sh tests/journeys/merchant-store-access/qualification/verify-client.sh
           git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
           cd apps/merchant
@@ -88,8 +88,16 @@ jobs:
           cd apps/operator
           node_modules/.bin/tsc --noEmit -p tsconfig.json
           node_modules/.bin/vite build
-      - name: Exercise Merchant against real PostgreSQL and Kratos
+      - name: Exercise real PostgreSQL, Kratos and sandboxed Web journeys
+        env:
+          BTHWANI_BROWSER: '1'
+          BTHWANI_DELIVERY_BROWSER: '1'
+          BTHWANI_ONBOARDING_BROWSER: '1'
+          BTHWANI_BROWSER_CHANNEL: chrome
         run: |
+          google-chrome --version
+          node -p "require('playwright/package.json').version"
+          export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
           python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only

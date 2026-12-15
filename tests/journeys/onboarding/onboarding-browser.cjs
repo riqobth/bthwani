@@ -1,4 +1,4 @@
-const { launchBrowser } = require('./browser-launch.cjs');
+const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync }=require('node:fs');
 const assert=require('node:assert/strict');
 
@@ -6,7 +6,7 @@ async function verify(){
  const [url,email,password]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
- const {colors}=await import('../../../../packages/design-tokens/src/index.ts');
+ const {colors}=await import('../../../packages/design-tokens/src/index.ts');
  const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
  const expected=rgb(colors.actionPrimary),expectedText=rgb(colors.textOnAction);
  async function verifyAction(page){
