@@ -76,7 +76,14 @@ async function verify(){
   const order=await result.json();
   assert.equal(order.totalMinor,150);
   assert.equal(order.paymentStatus,'unpaid');
-  await page.getByText('تم تسجيل الطلب رقم '+order.id+' • راجع تفاصيله في طلباتي.',{exact:true}).waitFor();
+  // Checkout returns to the marketplace and may remount the screen. A
+  // transient alert is not the durable confirmation of the committed order.
+  stage='read authoritative mixed order';
+  const mixedCard=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+  await mixedCard.getByText('غير مدفوع',{exact:true}).waitFor();
+  await mixedCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+  await mixedCard.getByText(/الإجمالي\s*\u2066150 YER\u2069/).waitFor();
+  await mixedCard.getByText('الدفع بالمحفظة',{exact:true}).waitFor();
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
  }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
  finally{try{await coverage.finishAll()}finally{await browser.close()}}
