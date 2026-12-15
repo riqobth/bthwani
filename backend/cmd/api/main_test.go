@@ -212,6 +212,7 @@ func TestServeUntilStopped(t *testing.T) {
 				}
 			}
 			await(entered, "request")
+			stoppedAt := time.Now()
 			cancel()
 			await(draining, "shutdown")
 			if tc.finish {
@@ -227,8 +228,19 @@ func TestServeUntilStopped(t *testing.T) {
 				if tc.finish && (got.err != nil || got.body != "completed") {
 					t.Fatalf("drained response: %+v", got)
 				}
-				if !tc.finish && got.err == nil {
-					t.Fatal("request outlived the drain deadline")
+				if !tc.finish {
+					if got.err == nil {
+						t.Fatal("request outlived the drain deadline")
+					}
+					if e, ok := got.err.(net.Error); ok && e.Timeout() {
+						t.Fatalf("client timeout rather than server drain: %v", got.err)
+					}
+					// Allow scheduling delay, but reject early closure and a
+					// substantially longer (e.g. fixed two-second) deadline.
+					elapsed := time.Since(stoppedAt)
+					if elapsed < tc.timeout || elapsed > tc.timeout+time.Second {
+						t.Fatalf("drain duration %v outside [%v, %v]", elapsed, tc.timeout, tc.timeout+time.Second)
+					}
 				}
 			case <-time.After(3 * time.Second):
 				t.Fatal("client did not finish")
