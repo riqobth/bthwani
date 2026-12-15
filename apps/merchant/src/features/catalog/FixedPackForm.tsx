@@ -25,8 +25,8 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   <ItemTitle align="right">عبوات ثابتة القياس</ItemTitle>
   <Body align="right">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
   <Row gap="sm" flexWrap="wrap">
-   <Button flex={1} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
-   <Button flex={1} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
+   <Button flex={1} selected={kind==='mass'} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
+   <Button flex={1} selected={kind==='volume'} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
   </Row>
   <Body align="right">مقدار العبوة ({base})</Body>
   <Field aria-label="مقدار العبوة" value={size} onChangeText={setSize} direction="ltr" align="right" keyboardType="numeric" disabled={busy}/>

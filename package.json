@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.27.0",
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@jridgewell/trace-mapping": "0.3.31",
     "monocart-coverage-reports": "3.3.1",
     "nx": "24.1.1",
