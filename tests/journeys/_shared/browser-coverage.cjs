@@ -65,6 +65,11 @@ class BrowserCoverage {
     const scope = this.pages.get(page);
     assert.ok(scope, 'browser coverage was not started');
     const entries = await page.coverage.stopJSCoverage();
+    const prefix = scope.role === 'operator' ? '/assets/' : '/_expo/static/js/web/';
+    if (!entries.some(entry => entry.url && entry.url.startsWith(scope.origin + prefix))) {
+      this.pages.delete(page);
+      return;
+    }
     const records = captureEntries(entries, this.root, scope.role, scope.origin);
     fs.writeFileSync(path.join(this.dir, randomUUID() + '.json'), JSON.stringify(records), { flag: 'wx', mode: 0o600 });
     this.pages.delete(page);
