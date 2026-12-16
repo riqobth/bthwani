@@ -17,6 +17,7 @@ import urllib.request
 from uuid import UUID
 
 from build import check_schema, schema_status
+from lifecycle import service_start_action
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -100,7 +101,13 @@ def active(name):
 
 
 def start(name, cwd, command, extra):
-    if not active(name):
+    action = service_start_action(active(name), ready(*services[name]))
+    if action == "restart":
+        # An owned supervisor can remain active after its child failed to build.
+        # Once schema and dependency preflights have passed, replace that stale
+        # process instead of reporting a misleading readiness timeout.
+        run("systemctl", "--user", "stop", unit(name))
+    if action != "reuse":
         with socket.socket() as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             sock.bind(("127.0.0.1", services[name][0]))
