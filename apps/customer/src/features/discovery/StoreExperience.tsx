@@ -8,7 +8,7 @@ import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-ex
 import type {Offer,PublishedStore} from '@bthwani/api-client';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
-const weekdays=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
 function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  const [expanded,setExpanded]=useState(false);
@@ -19,7 +19,7 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
    {hours.every(day=>day.length===0)?<Body>لم تُحدَّد فترات عمل.</Body>:null}
    {hours.map((day,index)=>day.length>0?<Stack key={weekdays[index]} gap="xs" padding="xs" borderTopWidth={1} borderColor="border">
     <Body emphasis="strong">{weekdays[index]}</Body>
-    {day.map(({opensAt,closesAt})=>{
+    {[...day].sort((a,b)=>a.opensAt.localeCompare(b.opensAt,'en')).map(({opensAt,closesAt})=>{
      const endsTomorrow=closesAt==='24:00'||closesAt<opensAt;
      const closingTime=closesAt==='24:00'?'00:00':closesAt;
      const period=opensAt==='00:00'&&closesAt==='24:00'?'طوال اليوم':`من ${opensAt} إلى ${closingTime}${endsTomorrow?' من اليوم التالي':''}`;

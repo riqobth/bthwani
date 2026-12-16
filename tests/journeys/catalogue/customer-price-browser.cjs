@@ -326,7 +326,7 @@ async function verify(){
    await scheduledCard.getByText('تأكيد الإلغاء',{exact:true}).click();
    assert.equal((await scheduleCancellation).status(),200);
    stage='show split and overnight Store hours and keep disabled hours hidden';
-   const splitHours=[[{opensAt:'09:00',closesAt:'12:00'},{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]];
+   const splitHours=[[{opensAt:'22:00',closesAt:'02:00'},{opensAt:'09:00',closesAt:'12:00'}],[],[],[],[],[],[{opensAt:'00:00',closesAt:'24:00'}]];
    const splitSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:splitHours});
    assert.equal(splitSchedule.status,200);
    latestAvail=await splitSchedule.json();
@@ -339,7 +339,10 @@ async function verify(){
    const sunday=page.getByText('الأحد',{exact:true}).locator('..');
    await sunday.getByText('من 09:00 إلى 12:00',{exact:true}).waitFor();
    await sunday.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true}).waitFor();
-   assert.equal(await page.getByText('الإثنين',{exact:true}).count(),0);
+   const periods=await sunday.innerText();
+   assert.ok(periods.indexOf('09:00')<periods.indexOf('22:00'));
+   await page.getByText('السبت',{exact:true}).locator('..').getByText('طوال اليوم',{exact:true}).waitFor();
+   assert.equal(await page.getByText('الاثنين',{exact:true}).count(),0);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
     await storeHours.scrollIntoViewIfNeeded();

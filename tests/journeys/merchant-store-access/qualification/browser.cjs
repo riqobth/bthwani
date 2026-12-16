@@ -94,14 +94,33 @@ async function verify() {
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
     await page.getByText('تعديل المسودة',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
+    const availabilityURL = `${url}/stores/${committed.id}/availability`;
+    const pickupToggle = page.getByRole('button',{name:'الاستلام من المتجر',exact:true});
+    const draftPickupChange = async () => {
+      assert.equal(await pickupToggle.getAttribute('aria-pressed'),'true');
+      await pickupToggle.click();
+      assert.equal(await pickupToggle.getAttribute('aria-pressed'),'false');
+    };
+    const verifyMethods = async (expectedDelivery=true) => {
+      const response = await page.request.get(availabilityURL);
+      assert.equal(response.status(),200);
+      const saved = await response.json();
+      assert.equal(saved.pickupEnabled,true);
+      assert.equal(saved.deliveryEnabled,expectedDelivery);
+    };
+    await draftPickupChange();
     await page.getByLabel('سبب الإيقاف المؤقت (اختياري)').fill('جرد سريع');
     await page.getByText('إيقاف استقبال الطلبات مؤقتًا',{exact:true}).click();
     await page.getByText('تم إيقاف استقبال الطلبات مؤقتًا.',{exact:true}).waitFor();
     await page.getByText('استقبال الطلبات متوقف مؤقتًا',{exact:true}).waitFor();
     await page.getByText('السبب الحالي: جرد سريع',{exact:true}).waitFor();
+    await verifyMethods();
+    await draftPickupChange();
     await page.getByText('فتح استقبال الطلبات',{exact:true}).click();
     await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
+    await verifyMethods();
+    await draftPickupChange();
     await page.getByRole('button',{name:'تطبيق ساعات العمل',exact:true}).click();
     const sunday = page.getByTestId('weekly-hours-day-0');
     await sunday.getByRole('button',{name:'إضافة فترة',exact:true}).click();
@@ -111,13 +130,17 @@ async function verify() {
     await page.getByRole('button',{name:'حفظ ساعات العمل',exact:true}).click();
     const scheduleResponse = await scheduleSave;
     assert.equal(scheduleResponse.status(),200);
+    const adenNow = new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Aden',weekday:'short',hour:'2-digit',hourCycle:'h23'});
+    const {weekday,hour} = Object.fromEntries(adenNow.formatToParts(new Date()).map(part=>[part.type,part.value]));
+    const scheduleOpen = (weekday==='Sun' && Number(hour)>=22) || (weekday==='Mon' && Number(hour)<2);
+    assert.equal(scheduleResponse.request().postDataJSON().pickupEnabled,true);
     assert.deepEqual(await scheduleResponse.json(),{
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
-      scheduleEnabled:true,openNow:false,timeZone:'Asia/Aden',
+      scheduleEnabled:true,openNow:scheduleOpen,timeZone:'Asia/Aden',
       weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],revision:'4',
     });
     await page.getByText('تم حفظ ساعات العمل الأسبوعية.',{exact:true}).waitFor();
-    await page.getByText('الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();
+    await page.getByText(scheduleOpen?'الجدول مفتوح الآن حسب توقيت عدن.':'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();
     await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).waitFor();
     console.log('PASS Merchant weekly hours editor saves strict overnight Aden schedule');
     const adenDate = await page.evaluate(() => {
@@ -128,11 +151,14 @@ async function verify() {
     });
     await page.getByLabel('تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD',{exact:true}).fill(adenDate);
     await page.getByRole('button',{name:'إضافة تاريخ',exact:true}).click();
+    await draftPickupChange();
     const closureSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
     const closureResponse = await closureSave;
     assert.equal(closureResponse.status(),200);
     const closureAvailability = await closureResponse.json();
+    assert.equal(closureAvailability.pickupEnabled,true);
+    await verifyMethods();
     assert.deepEqual(closureAvailability.closedDates,[adenDate]);
     assert.equal(closureAvailability.revision,'5');
     await page.getByText('تم حفظ تواريخ الإغلاق الاستثنائية.',{exact:true}).waitFor();
@@ -151,9 +177,11 @@ async function verify() {
     await page.getByText('يجب تفعيل طريقة خدمة واحدة على الأقل.',{exact:true}).waitFor();
     await page.getByText('حفظ طرق الخدمة',{exact:true}).click();
     await page.getByText('تم تحديث طرق الخدمة المتاحة.',{exact:true}).waitFor();
+    await verifyMethods(false);
     await page.getByText('التوصيل',{exact:true}).click();
     await page.getByText('حفظ طرق الخدمة',{exact:true}).click();
     await page.getByText('تم تحديث طرق الخدمة المتاحة.',{exact:true}).waitFor();
+    await verifyMethods();
     const other = await page.context().newPage();
     await coverage.start(other, 'merchant', url);
     await other.goto(url);

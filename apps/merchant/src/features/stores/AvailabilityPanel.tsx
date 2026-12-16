@@ -26,6 +26,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const [closedDateInput, setClosedDateInput] = useState('');
  const [methodWarning, setMethodWarning] = useState('');
 
+ const savedMethods = { pickupEnabled: availability.pickupEnabled, deliveryEnabled: availability.deliveryEnabled };
  const methodsChanged =
   pickupEnabled !== availability.pickupEnabled ||
   deliveryEnabled !== availability.deliveryEnabled;
@@ -109,8 +110,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
        onSave({
         acceptingOrders: false,
         pauseReason: reason.trim(),
-        pickupEnabled,
-        deliveryEnabled,
+        ...savedMethods,
         revision: availability.revision,
        })
       }
@@ -135,8 +135,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
        onSave({
         acceptingOrders: true,
         pauseReason: '',
-        pickupEnabled,
-        deliveryEnabled,
+        ...savedMethods,
         revision: availability.revision,
        })
       }
@@ -195,7 +194,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
    <Stack gap="md" borderTopWidth={1} borderColor="border" padding="sm" testID="weekly-hours-settings">
     <Stack gap="xs">
      <SectionTitle align="right">ساعات العمل الأسبوعية</SectionTitle>
-     <Body align="right" color="muted">تعتمد الساعات على توقيت عدن. اترك اليوم بلا فترات ليبقى مغلقًا، ويمكن أن تمتد الفترة إلى اليوم التالي.</Body>
+     <Body align="right" color="muted">تُحتسب الفترات بتوقيت عدن. أضِف كل فترة ضمن يوم بدايتها حتى إن امتدت إلى اليوم التالي.</Body>
      <Body align="right" color={scheduleEnabled ? 'accent' : 'muted'}>
       {scheduleEnabled ? 'الجدول مفعّل ويحدد استقبال الطلبات الجديدة.' : 'الجدول غير مفعّل؛ الساعات المحفوظة لا توقف استقبال الطلبات.'}
      </Body>
@@ -237,7 +236,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
         إضافة فترة
        </Button>
       </Row>
-      {!periods.length ? <Body align="right" color="muted">مغلق</Body> : null}
+      {!periods.length ? <Body align="right" color="muted">لا تبدأ فترات في هذا اليوم.</Body> : null}
       {periods.map((period, index) => (
        <Stack key={period.key} gap="xs">
         <Row alignItems="center" gap="xs" flexWrap="wrap">
@@ -280,8 +279,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
      onPress={() => onSave({
       acceptingOrders: availability.acceptingOrders,
       pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
-      pickupEnabled,
-      deliveryEnabled,
+      ...savedMethods,
       scheduleEnabled,
       weeklyHours: configuredHours,
       revision: availability.revision,
@@ -326,8 +324,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
      onPress={() => onSave({
       acceptingOrders: availability.acceptingOrders,
       pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
-      pickupEnabled,
-      deliveryEnabled,
+      ...savedMethods,
       closedDates,
       revision: availability.revision,
      })}
