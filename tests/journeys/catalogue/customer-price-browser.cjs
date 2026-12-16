@@ -229,11 +229,11 @@ async function verify(){
    assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
    stage='verify paused store discovery and checkout guard';
    const authHeaders={'X-Session-Token':merchantToken,'Content-Type':'application/json'};
-   const availRes=await page.request.get(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
-   assert.equal(availRes.status(),200);
+   const availRes=await fetch(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
+   assert.equal(availRes.status,200,'GET availability status '+availRes.status);
    const currentAvail=await availRes.json();
-   const pauseRes=await page.request.put(url+'/stores/'+storeId+'/availability',{headers:authHeaders,data:{acceptingOrders:false,pauseReason:'استراحة الغداء',revision:currentAvail.revision}});
-   assert.equal(pauseRes.status(),200);
+   const pauseRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:false,pauseReason:'استراحة الغداء',revision:currentAvail.revision})});
+   assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
    const pausedAvail=await pauseRes.json();
    try{
     await page.goto(url);
@@ -246,8 +246,8 @@ async function verify(){
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
    }finally{
-    const reopenRes=await page.request.put(url+'/stores/'+storeId+'/availability',{headers:authHeaders,data:{acceptingOrders:true,pauseReason:'',revision:pausedAvail.revision}});
-    assert.equal(reopenRes.status(),200);
+    const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',revision:pausedAvail.revision})});
+    assert.equal(reopenRes.status,200,'PUT reopen status '+reopenRes.status);
    }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
   }
