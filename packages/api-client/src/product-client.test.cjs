@@ -70,6 +70,8 @@ test('geography response readers reject malformed rows and keep empty arrays',as
   assert.equal((await api.operatorServiceAreas(browser))[0].cityId,3);
   fixture([{cityId:3,countryCode:'YE',cityName:'صنعاء',cityActive:true,cityRevision:'1',serviceAreaId:null,serviceAreaName:null,serviceAreaActive:null,serviceAreaRevision:null,internal:'leak'}]);api=client('browser');
   await assert.rejects(api.operatorServiceAreas(browser),rejected(503));
+  fixture([{cityId:3,countryCode:'YE',cityName:'',cityActive:true,cityRevision:'1',serviceAreaId:null,serviceAreaName:null,serviceAreaActive:null,serviceAreaRevision:null}]);api=client('browser');
+  await assert.rejects(api.operatorServiceAreas(browser),rejected(503));
   fixture([{cityId:3,countryCode:'YE',cityName:'صنعاء',serviceAreaId:7,serviceAreaName:'حي تجريبي'}]);api=client('browser');
   assert.equal((await api.listActiveServiceAreas())[0].serviceAreaId,7);
  }finally{global.fetch=originalFetch}

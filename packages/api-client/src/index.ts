@@ -30,27 +30,31 @@ function reviewedOrder(value:unknown,body:Checkout):Order{
 function exactRecord(value:unknown,keys:string[]):value is Record<string,unknown>{
  return record(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 }
+function boundedText(value:unknown,max:number):value is string{
+ return typeof value==='string'&&value.length>0&&Array.from(value).length<=max&&
+  !/^\p{White_Space}|\p{White_Space}$/u.test(value)&&validDraftText(value);
+}
 const revisionPattern=/^[1-9][0-9]{0,18}$/;
 function parseCity(value:unknown,id?:number):City{
  if(!exactRecord(value,['id','countryCode','name','active','revision'])||!Number.isSafeInteger(value.id)||Number(value.id)<1||
   (id!==undefined&&value.id!==id)||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
-  typeof value.name!=='string'||!validDraftText(value.name)||typeof value.active!=='boolean'||typeof value.revision!=='string'||!revisionPattern.test(value.revision))throw new ServiceError(503);
+  !boundedText(value.name,100)||typeof value.active!=='boolean'||typeof value.revision!=='string'||!revisionPattern.test(value.revision))throw new ServiceError(503);
  return value as unknown as City;
 }
 function parseOperatorArea(value:unknown):OperatorServiceArea{
  if(!exactRecord(value,['cityId','countryCode','cityName','cityActive','cityRevision','serviceAreaId','serviceAreaName','serviceAreaActive','serviceAreaRevision'])||
   !Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
-  typeof value.cityName!=='string'||!validDraftText(value.cityName)||typeof value.cityActive!=='boolean'||typeof value.cityRevision!=='string'||!revisionPattern.test(value.cityRevision)||
+  !boundedText(value.cityName,100)||typeof value.cityActive!=='boolean'||typeof value.cityRevision!=='string'||!revisionPattern.test(value.cityRevision)||
   (value.serviceAreaId!==null&&(!Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1))||
-  (value.serviceAreaName!==null&&(typeof value.serviceAreaName!=='string'||!validDraftText(value.serviceAreaName)))||
+  (value.serviceAreaName!==null&&!boundedText(value.serviceAreaName,100))||
   (value.serviceAreaActive!==null&&typeof value.serviceAreaActive!=='boolean')||
   (value.serviceAreaRevision!==null&&(typeof value.serviceAreaRevision!=='string'||!revisionPattern.test(value.serviceAreaRevision))))throw new ServiceError(503);
  return value as unknown as OperatorServiceArea;
 }
 function parseActiveArea(value:unknown):ActiveServiceArea{
  if(!exactRecord(value,['cityId','countryCode','cityName','serviceAreaId','serviceAreaName'])||!Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||
-  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||typeof value.cityName!=='string'||!validDraftText(value.cityName)||
-  !Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1||typeof value.serviceAreaName!=='string'||!validDraftText(value.serviceAreaName))throw new ServiceError(503);
+  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||!boundedText(value.cityName,100)||
+  !Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1||!boundedText(value.serviceAreaName,100))throw new ServiceError(503);
  return value as unknown as ActiveServiceArea;
 }
 
@@ -437,26 +441,26 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return r.data.map(parseOperatorArea);
   }),
   createCity:(s:Session,body:CreateCityInput)=>bounded(async signal=>{
-   if(typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode))throw new ServiceError(400);
+   if(!boundedText(body.name,100)||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode))throw new ServiceError(400);
    const r=await api.POST('/operator/cities',{signal,headers:headers(s),body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseCity(r.data);if(saved.name!==body.name||saved.countryCode!==body.countryCode)throw new ServiceError(503);return saved;
   }),
   updateCity:(s:Session,id:number,body:UpdateCityInput)=>bounded(async signal=>{
-   if(!storeId(id)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode)||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   if(!storeId(id)||!boundedText(body.name,100)||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode)||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
    const r=await api.PUT('/operator/cities/{id}',{signal,headers:headers(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v=parseCity(r.data,id);if(v.name!==body.name||v.countryCode!==body.countryCode||v.active!==body.active||v.revision===body.revision)throw new ServiceError(503);return v;
   }),
   createServiceArea:(s:Session,cityId:number,body:CreateServiceAreaInput)=>bounded(async signal=>{
-   if(!storeId(cityId)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100)throw new ServiceError(400);
+   if(!storeId(cityId)||!boundedText(body.name,100))throw new ServiceError(400);
    const r=await api.POST('/operator/cities/{cityId}/service-areas',{signal,headers:headers(s),params:{path:{cityId}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v=r.data;if(!exactRecord(v,['id','cityId','name','active','revision'])||!Number.isSafeInteger(v.id)||v.id<1||v.cityId!==cityId||v.name!==body.name||v.active!==true||typeof v.revision!=='string'||!revisionPattern.test(v.revision))throw new ServiceError(503);
    return v as unknown as ServiceArea;
   }),
   updateServiceArea:(s:Session,id:number,body:UpdateServiceAreaInput)=>bounded(async signal=>{
-   if(!storeId(id)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   if(!storeId(id)||!boundedText(body.name,100)||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
    const r=await api.PUT('/operator/service-areas/{id}',{signal,headers:headers(s),params:{path:{id}},body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const v=r.data;if(!exactRecord(v,['id','cityId','name','active','revision'])||v.id!==id||!Number.isSafeInteger(v.cityId)||Number(v.cityId)<1||v.name!==body.name||v.active!==body.active||typeof v.revision!=='string'||!revisionPattern.test(v.revision)||v.revision===body.revision)throw new ServiceError(503);
