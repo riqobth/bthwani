@@ -1221,6 +1221,13 @@ try:
   wallet_before=get('/wallet',a[1])[1]
   status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
   check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
+  held_order=get(f'/orders/{mid}',a[1])
+  held_wallet=get('/wallet',a[1])
+  held_stock=get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])
+  check('HTTP cancellation rejects a null revision and preserves the paid order, wallet and stock',
+        call(url,f'/orders/{mid}/cancel','POST',{'revision':None},token(a[1]))[0]==400
+        and get(f'/orders/{mid}',a[1])==held_order and get('/wallet',a[1])==held_wallet
+        and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])==held_stock)
   status,cancelled=call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':

@@ -26,6 +26,8 @@ DECLARE
     pick_order bigint;
     blocked_delivery bigint;
     rev bigint;
+    stock_before_null integer;
+    balance_before_null bigint;
     attempt_key uuid := '89030000-0000-4000-8000-000000000016';
     base_intent jsonb;
     delivery_intent jsonb;
@@ -102,6 +104,17 @@ BEGIN
     ASSERT fulfillment.act(cust,blocked_delivery,3,'request',NULL) = -1, 'no Captain is available';
     ASSERT commerce.cancel_customer_order(merch,blocked_delivery,3) = 0, 'unrelated actor cannot cancel';
     ASSERT commerce.cancel_customer_order(cust,blocked_delivery,2) = -1, 'stale revision cannot release anything';
+    SELECT stock_qty INTO STRICT stock_before_null FROM catalog.owner_items WHERE provider_subject=merch AND id=paid_item;
+    SELECT balance_minor INTO STRICT balance_before_null FROM finance.customer_wallets WHERE provider_subject=cust AND currency='YER';
+    ASSERT commerce.cancel_customer_order(cust,blocked_delivery,NULL) IS NOT DISTINCT FROM -1::bigint,
+        'missing cancellation revision must be rejected';
+    ASSERT (SELECT status='ready' AND revision=3 AND payment_status='held'
+            FROM commerce.customer_orders WHERE provider_subject=cust AND id=blocked_delivery),
+        'missing revision leaves the order and payment hold untouched';
+    ASSERT (SELECT stock_qty=stock_before_null FROM catalog.owner_items WHERE provider_subject=merch AND id=paid_item),
+        'missing revision leaves reserved stock untouched';
+    ASSERT (SELECT balance_minor=balance_before_null FROM finance.customer_wallets WHERE provider_subject=cust AND currency='YER'),
+        'missing revision leaves the wallet untouched';
     ASSERT commerce.cancel_customer_order(cust,blocked_delivery,3) = 4, 'ready delivery can release the original hold before assignment';
     ASSERT commerce.cancel_customer_order(cust,blocked_delivery,3) = 4, 'release replay has no duplicate effect';
     ASSERT (SELECT status='cancelled' AND payment_status='released' AND handover_method='delivery'
