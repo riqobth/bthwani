@@ -7,6 +7,8 @@ import shutil
 import sys
 import tempfile
 import unittest
+import runpy
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -142,6 +144,7 @@ class LivePreflightTests(unittest.TestCase):
 printf 'docker %s\\n' "$*" >> "$LIVE_TEST_LOG"
 case "$*" in
  *'ps --status running --services') printf 'db\\nidentity\\n'; exit 0 ;;
+ *' ps') exit 0 ;;
  *) exit 99 ;;
 esac
 """)
@@ -215,3 +218,35 @@ esac
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cannot execute BTHWANI_NODE", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
+
+    def test_active_unready_service_is_stopped_before_relaunch(self):
+        base, migration, manifest, log = self.prepare_running_fixture("captain")
+        with patch.dict(os.environ, self.env), patch.object(sys, "path", [
+            str(self.root / "infra/dev"), *sys.path
+        ]), patch.object(sys, "argv", ["live.py", "status", "api", "--profile", "fixture"]):
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(self.root)
+                namespace = runpy.run_path(str(ROOT / "infra/dev/live.py"))
+            finally:
+                os.chdir(previous_cwd)
+
+        state = base.with_name(base.name + "-fixture")
+        state.mkdir(parents=True, exist_ok=True)
+        calls = []
+        namespace["start"].__globals__.update({
+            "state": state,
+            "services": {**namespace["services"], "api": (0, "/", 200)},
+            "active": lambda name: True,
+            "ready": lambda *endpoint: False,
+            "unit": lambda name: "fixture-api.service",
+            "run": lambda *args, **kwargs: calls.append((args, kwargs)),
+            "wait": lambda *endpoint: calls.append(("wait", endpoint)),
+        })
+        namespace["start"]("api", self.root, ["api-command"], {})
+
+        self.assertEqual(calls[0][0], ("systemctl", "--user", "stop", "fixture-api.service"))
+        self.assertEqual(calls[1][0][:5], (
+            "systemd-run", "--user", "--collect", "--unit", "fixture-api.service"
+        ))
+        self.assertEqual(calls[2], ("wait", (0, "/", 200)))
