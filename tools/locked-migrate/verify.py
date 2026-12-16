@@ -402,9 +402,17 @@ try:
         if result[0]:print("Order handover and service area migration diagnostic",result[2][-2000:],flush=True)
         check("v45 preserves historical orders with null handover metadata, stock and ledger",result[0]==0 and version()=="45" and before_handover_orders==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) - 'handover_method' - 'delivery_service_area_id' - 'delivery_city_name' - 'delivery_service_area_name' - 'delivery_address' - 'recipient_name' ORDER BY id),'[]'::jsonb) FROM commerce.orders x") and sql("SELECT count(*) FROM commerce.orders WHERE handover_method IS NOT NULL OR delivery_service_area_id IS NOT NULL")=="0" and before_handover_stock==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM inventory.stock x") and before_handover_finance==financial_state())
         check("v45 grants 9-arg create_order with defaults and enforces delivery-field check constraint",sql("SELECT has_function_privilege('scope_runtime','commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)','EXECUTE') AND NOT EXISTS(SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) acl WHERE p.oid='commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)'::regprocedure AND acl.grantee=0 AND acl.privilege_type='EXECUTE') AND (SELECT pronargdefaults=4 FROM pg_proc WHERE oid='commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)'::regprocedure) AND EXISTS(SELECT FROM pg_constraint WHERE conname='orders_handover_delivery_fields_check')")=="t")
+        def committed_order_state():
+            return (sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM commerce.orders x"),
+                    sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM inventory.stock x"),
+                    financial_state())
+        before_policy=committed_order_state()
+        result=finish(start(migrations,46))
+        if result[0]:print("Committed handover migration diagnostic",result[2][-2000:],flush=True)
+        check("v46 changes only transition policy and preserves all retained orders stock and ledger",result[0]==0 and version()=="46" and before_policy==committed_order_state())
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("order handover method, delivery service-area eligibility, snapshots and transitions use real PostgreSQL",handover.returncode==0)
+        check("real PostgreSQL preserves committed paid handover across Store availability changes and denies new ineligible reservations",handover.returncode==0)
         check("synthetic order handover fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2

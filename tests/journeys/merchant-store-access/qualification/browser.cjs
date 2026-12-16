@@ -90,6 +90,16 @@ async function verify() {
       const card = page.getByText(new RegExp('طلب #'+pickup.orderId+' —')).locator('..');
       const complete = card.getByRole('button', {name:'إكمال الطلب',exact:true});
       assert.equal(await complete.count(), 0);
+      const committed = page.getByText(new RegExp('طلب #'+pickup.committedOrderId+' —')).locator('..');
+      const completeCommitted = committed.getByRole('button', {name:'إكمال الطلب',exact:true});
+      const completionResponse = page.waitForResponse(r => r.url() === url+'/stores/'+pickup.storeId+'/orders/'+pickup.committedOrderId+'/transition' && r.request().method() === 'POST');
+      await completeCommitted.click();
+      const completion = await completionResponse;
+      assert.equal(completion.status(), 200);
+      const completedOrder = await completion.json();
+      assert.equal(completedOrder.status, 'completed');
+      assert.equal(completedOrder.handoverMethod, 'pickup');
+      console.log('PASS Merchant completes committed pickup while new pickup is disabled');
       // A different session re-enables pickup while this order is visible.
       const {acceptingOrders,pauseReason,deliveryEnabled,revision} = pickup.methods;
       const restored = await fetch(url+'/stores/'+pickup.storeId+'/availability', {

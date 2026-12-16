@@ -907,14 +907,20 @@ try:
   stage='historical order terms readback'
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
-  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
-  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',2) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
+  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
+  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',3) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
   check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
   check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
   check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
+  st,committed_pickup=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000094','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}],'handoverMethod':'pickup'},token(a[1]))
+  check('explicit pickup fixture reserved',st==200 and committed_pickup['handoverMethod']=='pickup')
+  committed_id=committed_pickup['id']
+  check('explicit pickup payment held',call(url,f'/orders/{committed_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000093'},token(a[1]))[0]==200)
+  for action,revision in [('accept',1),('mark_ready',2)]:
+   check('explicit pickup order '+action,call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   def set_pickup(enabled):
    st,current=get(avail_path,d[1])
    writable={k:current[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
@@ -926,10 +932,14 @@ try:
   before_pickup=get(f'/orders/{legacy_id}',a[1])
   check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   pickup={'name':pub_store['name'],'orderId':legacy_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
+   pickup={'name':pub_store['name'],'orderId':legacy_id,'committedOrderId':committed_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
   else:
+   check('committed pickup completes while new pickup is disabled',call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
    set_pickup(True)
+  st,picked=get(f'/orders/{committed_id}',a[1])
+  check('committed pickup completion survives Store availability change with original hold',st==200 and picked['status']=='completed' and picked['handoverMethod']=='pickup' and picked['paymentStatus']=='held')
+  check('committed pickup settles through original policy',call(url,f'/operator/orders/{committed_id}/settle','POST',None,token(op[1]))[0]==200)
   check('historical readback fixture completed',complete_legacy()[0]==200)
   set_pickup(False)
   check('pickup completion retry survives method change',complete_legacy()[0]==200)

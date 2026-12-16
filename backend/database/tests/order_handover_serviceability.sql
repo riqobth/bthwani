@@ -88,9 +88,20 @@ BEGIN
     ASSERT commerce.transition_store_order(merch,target_store,del_order,3,'complete') = -1;
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,1,'accept') = 2;
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,2,'mark_ready') = 3;
+    ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = -1, 'delivery still requires an eligible Captain';
     ASSERT fulfillment.set_store_captain(merch,target_store,8904,true) = 8904;
-    ASSERT fulfillment.act(cust,pick_order,3,'request',NULL) = -1;
-    ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4;
+    ASSERT fulfillment.act(cust,pick_order,3,'request',NULL) = -1, 'pickup cannot become delivery';
+
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',false,true);
+    ASSERT rev > 0;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000014',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -6, 'disabled pickup blocks new reservations';
+    ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4, 'committed paid pickup survives a later availability change';
+    ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4, 'committed pickup completion safely replays';
+
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',true,false);
+    ASSERT rev > 0;
+    ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed paid delivery survives a later availability change';
+    ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed delivery request safely replays';
 END;
 $$;
 RESET ROLE;

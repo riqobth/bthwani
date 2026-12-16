@@ -93,7 +93,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ?
         <Body align="right" color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
-        order.totalMinor > 0 && pickupEnabled === false ?
+        order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
         <Body align="right" color="warning">الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.</Body> :
         <Button
          variant="primary"

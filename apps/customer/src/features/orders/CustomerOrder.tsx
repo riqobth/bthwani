@@ -12,7 +12,7 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- const canRequestDelivery=store?.deliveryEnabled!==false&&order.handoverMethod!=='pickup';
+ const canRequestDelivery=order.handoverMethod==='delivery'||(order.handoverMethod==null&&store?.deliveryEnabled!==false);
  return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
@@ -40,7 +40,7 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
   </Stack>:null}
   {order.status==='ready'&&!stage&&order.paymentStatus==='held'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
-  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
+  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{order.handoverMethod==='delivery'||store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
