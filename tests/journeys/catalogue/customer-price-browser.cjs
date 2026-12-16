@@ -227,6 +227,28 @@ async function verify(){
    await card.getByText('ملغى',{exact:true}).waitFor();
    const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
    assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   stage='verify paused store discovery and checkout guard';
+   const authHeaders={'X-Session-Token':merchantToken,'Content-Type':'application/json'};
+   const availRes=await page.request.get(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
+   assert.equal(availRes.status(),200);
+   const currentAvail=await availRes.json();
+   const pauseRes=await page.request.put(url+'/stores/'+storeId+'/availability',{headers:authHeaders,data:{acceptingOrders:false,pauseReason:'استراحة الغداء',revision:currentAvail.revision}});
+   assert.equal(pauseRes.status(),200);
+   const pausedAvail=await pauseRes.json();
+   try{
+    await page.goto(url);
+    await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
+    await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await page.getByText('تصفّح المتجر',{exact:true}).first().click();
+    await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
+    await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await add(free).click();
+    await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
+    assert.ok(await confirm.isDisabled());
+   }finally{
+    const reopenRes=await page.request.put(url+'/stores/'+storeId+'/availability',{headers:authHeaders,data:{acceptingOrders:true,pauseReason:'',revision:pausedAvail.revision}});
+    assert.equal(reopenRes.status(),200);
+   }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
   }
  }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
