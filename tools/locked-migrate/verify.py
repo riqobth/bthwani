@@ -340,6 +340,12 @@ try:
         if result[0]:print("Durable attempt migration diagnostic",result[2][-2000:],flush=True)
         check("v37 preserves historical orders stock and money without fabricating attempts",result[0]==0 and version()=="37" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_attempts.items()) and sql("SELECT count(*) FROM commerce.checkout_attempts")=="0")
         check("v37 grants only scoped attempt functions, not base table",sql("SELECT has_function_privilege('scope_runtime','commerce.save_checkout_attempt(uuid,uuid,jsonb)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.active_checkout_attempt(uuid)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.close_checkout_attempt(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        before_availability={table:sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t") for table in before_attempts}
+        before_finance=financial_state()
+        result=finish(start(migrations,38))
+        if result[0]:print("Store availability migration diagnostic",result[2][-2000:],flush=True)
+        check("v38 preserves historical orders stock and money and backfills open store availability",result[0]==0 and version()=="38" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_availability.items()) and sql("SELECT count(*) FROM merchants.stores s LEFT JOIN merchants.store_availability a ON a.store_id=s.id WHERE a.store_id IS NULL OR NOT a.accepting_orders OR a.pause_reason<>'' OR a.revision<>1")=="0")
+        check("v38 grants only scoped availability view and function, not base table",sql("SELECT has_table_privilege('scope_runtime','merchants.owner_availability','SELECT') AND has_function_privilege('scope_runtime','merchants.set_store_availability(uuid,bigint,bigint,boolean,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','merchants.store_availability','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
