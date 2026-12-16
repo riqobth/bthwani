@@ -283,7 +283,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   activeCheckoutAttempt:(s:Session)=>bounded(async signal=>{
    if(!contexts.has(s))throw new ServiceError(400);
-   const r=await api.GET('/orders/checkout-attempt',{signal,headers:writeHeaders(s)});
+   const r=await api.GET('/orders/checkout-attempt',{signal,headers:writeHeaders(s),params:{query:{includeHandover:true}}});
    if(r.response.status===404)return null;
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseReviewedCheckout(r.data);

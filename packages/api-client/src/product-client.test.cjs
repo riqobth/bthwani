@@ -408,7 +408,9 @@ test('durable reviewed attempt is owner-bound, immutable, canonical and explicit
   global.fetch=async request=>{
    if(new URL(request.url).pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
    assert.equal(request.headers.get('X-Merchant-Context'),scope);
-   const p=new URL(request.url).pathname;
+   const target=new URL(request.url);
+   const p=target.pathname;
+   if(request.method==='GET'&&p==='/orders/checkout-attempt')assert.equal(target.searchParams.get('includeHandover'),'true');
    requests.push({method:request.method,p,body:request.method==='PUT'?await request.json():null});
    return Response.json(result,{status});
   };

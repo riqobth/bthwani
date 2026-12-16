@@ -12,11 +12,16 @@ import (
 )
 
 const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt($1::uuid, true)::jsonb AS attempt
+SELECT commerce.active_checkout_attempt($1::uuid, $2::boolean)::jsonb AS attempt
 `
 
-func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, activeCheckoutAttempt, subject)
+type ActiveCheckoutAttemptParams struct {
+	Subject         pgtype.UUID
+	IncludeHandover bool
+}
+
+func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, arg ActiveCheckoutAttemptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, activeCheckoutAttempt, arg.Subject, arg.IncludeHandover)
 	var attempt []byte
 	err := row.Scan(&attempt)
 	return attempt, err

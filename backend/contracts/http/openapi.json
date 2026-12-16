@@ -2625,9 +2625,20 @@
     "/orders/checkout-attempt": {
       "get": {
         "operationId": "GetCheckoutAttempt",
+        "parameters": [
+          {
+            "name": "includeHandover",
+            "in": "query",
+            "description": "Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Active reviewed checkout intent",
+            "description": "Active reviewed checkout intent in the requested representation",
             "content": {
               "application/json": {
                 "schema": {

@@ -2872,14 +2872,17 @@ export interface operations {
     };
     GetCheckoutAttempt: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
+                includeHandover?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Active reviewed checkout intent */
+            /** @description Active reviewed checkout intent in the requested representation */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

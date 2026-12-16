@@ -51,7 +51,7 @@ SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_
 SELECT commerce.save_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
 
 -- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt(sqlc.arg(subject)::uuid, true)::jsonb AS attempt;
+SELECT commerce.active_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(include_handover)::boolean)::jsonb AS attempt;
 
 -- name: GuardCheckoutAttempt :one
 SELECT commerce.guard_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;

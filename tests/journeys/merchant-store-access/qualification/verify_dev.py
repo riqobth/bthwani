@@ -1086,15 +1086,24 @@ try:
   check('preparation and denied replacement have no stock order or financial effect',attempt_effects()==before_attempt)
   check('explicit abandonment is idempotent and fences delayed reservation',call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',abandoned,token(a[1]))[0]==409 and attempt_effects()==before_attempt)
   check('closed identity cannot be prepared again',call(url,attempt_path,'PUT',abandoned,token(a[1]))[0]==409)
+  stage='checkout attempt HTTP compatibility'
+  legacy_review={**version_req,'requestId':'82010000-0000-4000-8000-000000000013'}
+  exact_review={**legacy_review,'handoverMethod':'delivery','deliveryDestination':{
+      'serviceAreaId':geo_area_a['id'],'address':'Synthetic rollback street','recipientName':'Synthetic Customer'}}
+  rollback_close=attempt_path+'/'+exact_review['requestId']+'/close'
+  effects_before_rollback=attempt_effects()
+  check('durable save persists exact delivery review',call(url,attempt_path,'PUT',exact_review,token(a[1]))==(200,exact_review))
+  check('current API defaults to the exact legacy attempt representation',
+        get(attempt_path,a[1])==(200,legacy_review) and get(attempt_path+'?includeHandover=false',a[1])==(200,legacy_review))
+  check('explicit opt-in returns original handover only to the linked owner',
+        get(attempt_path+'?includeHandover=true',a[1])==(200,exact_review)
+        and get(attempt_path+'?includeHandover=true',b[1])[0]==404
+        and get(attempt_path+'?includeHandover=invalid',a[1])[0]==400)
+  check('legacy projection cannot reserve an order or change amounts',
+        call(url,'/orders','POST',legacy_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
   rollback_api=os.environ.get('BTHWANI_ROLLBACK_API')
   if rollback_api:
    stage='checkout recovery on rollback binary'
-   legacy_review={**version_req,'requestId':'82010000-0000-4000-8000-000000000013'}
-   exact_review={**legacy_review,'handoverMethod':'delivery','deliveryDestination':{
-       'serviceAreaId':geo_area_a['id'],'address':'Synthetic rollback street','recipientName':'Synthetic Customer'}}
-   rollback_close=attempt_path+'/'+exact_review['requestId']+'/close'
-   effects_before_rollback=attempt_effects()
-   check('current binary persists and reads exact delivery review',call(url,attempt_path,'PUT',exact_review,token(a[1]))==(200,exact_review) and get(attempt_path,a[1])==(200,exact_review))
    with socket.socket() as sock:
     sock.bind(('127.0.0.1',0))
     rollback_port=sock.getsockname()[1]
@@ -1115,6 +1124,10 @@ try:
           get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',exact_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
    finally:
     stop_api(rollback_proc)
+  else:
+   check('owner can explicitly close the projected attempt without creating an order',
+         call(url,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']})
+         and get(attempt_path+'?includeHandover=true',a[1])[0]==404 and attempt_effects()==effects_before_rollback)
   check('new reviewed preparation preserves original request',call(url,attempt_path,'PUT',version_req,token(a[1]))==(200,version_req))
   st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
   check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')

@@ -75,12 +75,15 @@ func (a Commerce) SaveCheckoutAttempt(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request) {
+func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, params httpapi.GetCheckoutAttemptParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
-	raw, err := a.queries.ActiveCheckoutAttempt(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	raw, err := a.queries.ActiveCheckoutAttempt(r.Context(), commercequeries.ActiveCheckoutAttemptParams{
+		Subject:         pgtype.UUID{Bytes: subject, Valid: true},
+		IncludeHandover: params.IncludeHandover != nil && *params.IncludeHandover,
+	})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
