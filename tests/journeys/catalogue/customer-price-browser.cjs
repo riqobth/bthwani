@@ -264,6 +264,12 @@ async function verify(){
    assert.equal(await scheduleSearch.inputValue(),String(storeId));
    await page.getByText('تصفّح المتجر',{exact:true}).first().click();
    await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).waitFor();
+   const storeHours=page.getByRole('button',{name:'ساعات العمل الأسبوعية',exact:true});
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'false');
+   await storeHours.focus();
+   await storeHours.press('Enter');
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'true');
+   await page.getByText('لم تُحدَّد فترات عمل.',{exact:true}).waitFor();
    await add(free).click();
    assert.ok(await confirm.isDisabled());
    stage='verify saved open hours permit checkout and schedule off preserves the hours';
@@ -319,6 +325,29 @@ async function verify(){
    const scheduleCancellation=page.waitForResponse(r=>r.url()===url+'/orders/'+scheduledOrder.id+'/cancel'&&r.request().method()==='POST');
    await scheduledCard.getByText('تأكيد الإلغاء',{exact:true}).click();
    assert.equal((await scheduleCancellation).status(),200);
+   stage='show split and overnight Store hours and keep disabled hours hidden';
+   const splitHours=[[{opensAt:'09:00',closesAt:'12:00'},{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]];
+   const splitSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:splitHours});
+   assert.equal(splitSchedule.status,200);
+   latestAvail=await splitSchedule.json();
+   await page.goto(`${url}/?shop=${storeId}`);
+   await storeHours.waitFor();
+   const overnight=page.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true});
+   assert.equal(await overnight.count(),0);
+   await storeHours.click();
+   await page.getByText('بتوقيت عدن · تُعرض كل فترة ضمن يوم بدايتها.',{exact:true}).waitFor();
+   const sunday=page.getByText('الأحد',{exact:true}).locator('..');
+   await sunday.getByText('من 09:00 إلى 12:00',{exact:true}).waitFor();
+   await sunday.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true}).waitFor();
+   assert.equal(await page.getByText('الإثنين',{exact:true}).count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await storeHours.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-hours.png')});
+   }
+   await storeHours.press('Space');
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'false');
+   assert.equal(await overnight.count(),0);
    const disabledSchedule=await saveAvailability({scheduleEnabled:false,weeklyHours:allDayHours});
    assert.equal(disabledSchedule.status,200,'PUT disabled schedule status '+disabledSchedule.status);
    latestAvail=await disabledSchedule.json();
@@ -336,6 +365,7 @@ async function verify(){
     await page.getByText('توصيل',{exact:true}).first().waitFor();
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
+    assert.equal(await storeHours.count(),0);
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
     await page.getByText('توصيل',{exact:true}).first().waitFor();

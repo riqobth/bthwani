@@ -8,6 +8,28 @@ import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-ex
 import type {Offer,PublishedStore} from '@bthwani/api-client';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
+const weekdays=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+
+function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
+ const [expanded,setExpanded]=useState(false);
+ return <Stack gap="xs">
+  <Button variant="ghost" expanded={expanded} onPress={()=>setExpanded(value=>!value)}>ساعات العمل الأسبوعية</Button>
+  {expanded?<Stack gap="sm" padding="sm">
+   <Body color="muted">بتوقيت عدن · تُعرض كل فترة ضمن يوم بدايتها.</Body>
+   {hours.every(day=>day.length===0)?<Body>لم تُحدَّد فترات عمل.</Body>:null}
+   {hours.map((day,index)=>day.length>0?<Stack key={weekdays[index]} gap="xs" padding="xs" borderTopWidth={1} borderColor="border">
+    <Body emphasis="strong">{weekdays[index]}</Body>
+    {day.map(({opensAt,closesAt})=>{
+     const endsTomorrow=closesAt==='24:00'||closesAt<opensAt;
+     const closingTime=closesAt==='24:00'?'00:00':closesAt;
+     const period=opensAt==='00:00'&&closesAt==='24:00'?'طوال اليوم':`من ${opensAt} إلى ${closingTime}${endsTomorrow?' من اليوم التالي':''}`;
+     return <Body key={`${opensAt}-${closesAt}`}>{period}</Body>;
+    })}
+   </Stack>:null)}
+  </Stack>:null}
+ </Stack>;
+}
+
 export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
  stores:PublishedStore[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
@@ -168,13 +190,13 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
     {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
     {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
    </Row>
+   {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر خارج ساعات العمل المحددة حاليًا</Body>
-   <Body align="right" color="muted">ساعات العمل حسب توقيت عدن</Body>
   </Stack>:null}
   {!offers.length?<Stack background="surface" radius="card" padding="xl"><Body align="center">لا توجد منتجات متاحة حاليًا.</Body></Stack>:<Stack gap="md">
    <ItemTitle>المنتجات المتاحة</ItemTitle>

@@ -43,10 +43,10 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
   default:return {fill:pressed?t.control:t.surface,text:t.text,border:t.controlBorder,focus:t.focus};
  }
 }
-type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;variant?:Variant;compact?:boolean;flex?:number;'aria-label'?:string};
-export function Button({children,onPress,disabled=false,selected,variant='secondary',compact=false,flex,'aria-label':label}:ButtonProps){
+type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;expanded?:boolean;variant?:Variant;compact?:boolean;flex?:number;'aria-label'?:string};
+export function Button({children,onPress,disabled=false,selected,expanded,variant='secondary',compact=false,flex,'aria-label':label}:ButtonProps){
  const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
- return <Pressable {...dir()} {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
+ return <Pressable {...dir()} {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} aria-expanded={expanded} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
   onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
   style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
    minHeight:compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
