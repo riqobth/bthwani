@@ -212,7 +212,12 @@ jobs:
       - *checkout
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
         run: |
+          # Pinned public fixture images do not need the runner's registry credentials.
+          install -d -m 700 "$DOCKER_CONFIG"
+          printf '{}\n' > "$DOCKER_CONFIG/config.json"
           go mod download
           go mod verify
           go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o locked-migrate .
@@ -328,7 +333,11 @@ jobs:
           RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
+          DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
         run: |
+          # Keep the public-image pulls independent of inherited registry login state.
+          install -d -m 700 "$DOCKER_CONFIG"
+          printf '{}\n' > "$DOCKER_CONFIG/config.json"
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
