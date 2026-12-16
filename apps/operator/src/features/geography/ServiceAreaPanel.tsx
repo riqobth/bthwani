@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { ServiceError, type OperatorServiceArea, type Session } from '@bthwani/api-client';
+import type { productClient } from '@bthwani/api-client';
+
+const Body = Typography.Text;
+
+type Props = { client: ReturnType<typeof productClient>; session: Session; onUnauthorized: () => void; onForbidden: () => void };
+
+export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const [rows, setRows] = useState<OperatorServiceArea[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cityForm] = Form.useForm<{ name: string; countryCode: string }>();
+  const [areaForm] = Form.useForm<{ cityId: number; name: string }>();
+  const cities = useMemo(() => [...new Map(rows.map((r) => [r.cityId, { value: r.cityId, label: `${r.cityName} (${r.countryCode})`, active: r.cityActive }])).values()], [rows]);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setRows(await client.operatorServiceAreas(session)); }
+    catch (e) {
+      if (e instanceof ServiceError && e.status === 401) { onUnauthorized(); return; }
+      if (e instanceof ServiceError && e.status === 403) { onForbidden(); return; }
+      setError('تعذر تحميل المدن ومناطق الخدمة.');
+    } finally { setLoading(false); }
+  }, [client, session, onUnauthorized, onForbidden]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function submitCity(value: { name: string; countryCode: string }) {
+    setSaving(true); setError(null);
+    try { await client.createCity(session, { name: value.name.trim(), countryCode: value.countryCode }); cityForm.resetFields(); await load(); }
+    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'المدينة موجودة مسبقًا أو تغيرت بياناتها.' : 'تعذر حفظ المدينة. تحقق من الاسم ورمز الدولة.'); }
+    finally { setSaving(false); }
+  }
+
+  async function submitArea(value: { cityId: number; name: string }) {
+    setSaving(true); setError(null);
+    try { await client.createServiceArea(session, value.cityId, { name: value.name.trim() }); areaForm.resetFields(['name']); await load(); }
+    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'منطقة بهذا الاسم موجودة مسبقًا.' : 'تعذر حفظ منطقة الخدمة.'); }
+    finally { setSaving(false); }
+  }
+
+  async function toggleArea(row: OperatorServiceArea) {
+    if (!row.serviceAreaId || row.serviceAreaName == null || row.serviceAreaActive == null || row.serviceAreaRevision == null) return;
+    setSaving(true); setError(null);
+    try { await client.updateServiceArea(session, row.serviceAreaId, { name: row.serviceAreaName, active: !row.serviceAreaActive, revision: row.serviceAreaRevision }); await load(); }
+    catch (e) { if (e instanceof ServiceError && e.status === 401) onUnauthorized(); else if (e instanceof ServiceError && e.status === 403) onForbidden(); else setError(e instanceof ServiceError && e.status === 409 ? 'تغير السجل. حدّث القائمة ثم أعد المحاولة.' : 'تعذر تحديث منطقة الخدمة.'); }
+    finally { setSaving(false); }
+  }
+
+  async function toggleCity(row: OperatorServiceArea) {
+    setSaving(true); setError(null);
+    try {
+      await client.updateCity(session, row.cityId, { name: row.cityName, countryCode: row.countryCode, active: !row.cityActive, revision: row.cityRevision });
+      await load();
+    } catch (e) {
+      if (e instanceof ServiceError && e.status === 401) onUnauthorized();
+      else if (e instanceof ServiceError && e.status === 403) onForbidden();
+      else setError(e instanceof ServiceError && e.status === 409 ? 'تغير سجل المدينة أو يوجد اسم مكرر. حدّث القائمة ثم أعد المحاولة.' : 'تعذر تحديث المدينة.');
+    } finally { setSaving(false); }
+  }
+
+  const columns: ColumnsType<OperatorServiceArea> = [
+    { title: 'الدولة', dataIndex: 'countryCode', width: 100 },
+    { title: 'المدينة', dataIndex: 'cityName', render: (name: string, row) => <Space><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{rows.find((candidate) => candidate.cityId === row.cityId)?.serviceAreaId === row.serviceAreaId ? <Button size="small" loading={saving} onClick={() => void toggleCity(row)}>{row.cityActive ? 'إيقاف المدينة' : 'تفعيل المدينة'}</Button> : null}</Space> },
+    { title: 'منطقة الخدمة', dataIndex: 'serviceAreaName', render: (name: string | null, row) => name == null ? <Body type="secondary">لا توجد مناطق بعد</Body> : <Space><Body>{name}</Body><Tag color={row.serviceAreaActive ? 'success' : 'default'}>{row.serviceAreaActive ? 'نشطة' : 'موقوفة'}</Tag></Space> },
+    { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? <Button size="small" disabled={!row.cityActive} loading={saving} onClick={() => void toggleArea(row)}>{row.serviceAreaActive ? 'إيقاف' : 'تفعيل'}</Button> : null },
+  ];
+
+  return <Space direction="vertical" size="large" style={{ width: '100%' }}>
+    <Alert type="info" showIcon message="إدارة المدن ومناطق الخدمة" description="المناطق هنا أسماء تشغيلية يضيفها المشغل. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية، ولا يربط المتاجر أو عناوين العملاء بعد." />
+    {error ? <Alert type="error" showIcon message={error} /> : null}
+    <Card title="إضافة مدينة موثقة تشغيليًا">
+      <Form form={cityForm} layout="inline" onFinish={(v) => void submitCity(v)}>
+        <Form.Item name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المدينة" placeholder="اسم المدينة" /></Form.Item>
+        <Form.Item name="countryCode" rules={[{ required: true, pattern: /^[A-Z]{2}$/, message: 'استخدم رمز دولة من حرفين كبيرين' }]}><Input aria-label="رمز الدولة" placeholder="رمز الدولة مثل YE" maxLength={2} style={{ width: 150 }} /></Form.Item>
+        <Button type="primary" htmlType="submit" loading={saving}>إضافة المدينة</Button>
+      </Form>
+    </Card>
+    <Card title="إضافة منطقة مُسماة">
+      <Form form={areaForm} layout="inline" onFinish={(v) => void submitArea(v)}>
+        <Form.Item name="cityId" rules={[{ required: true }]}><Select aria-label="المدينة" placeholder="اختر مدينة نشطة" showSearch optionFilterProp="label" virtual={false} options={cities.filter((c) => c.active)} style={{ minWidth: 240 }} /></Form.Item>
+        <Form.Item name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المنطقة" placeholder="اسم المنطقة" /></Form.Item>
+        <Button type="primary" htmlType="submit" loading={saving} disabled={!cities.some((c) => c.active)}>إضافة المنطقة</Button>
+      </Form>
+    </Card>
+    <Table rowKey={(row) => `${row.cityId}:${row.serviceAreaId ?? 'city'}`} columns={columns} dataSource={rows} loading={loading} pagination={{ pageSize: 10 }} locale={{ emptyText: 'لا توجد مدن. أضف مدينة بعد التحقق من مصدرها.' }} />
+    <Button onClick={() => void load()} loading={loading}>تحديث القائمة</Button>
+  </Space>;
+}

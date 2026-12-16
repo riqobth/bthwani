@@ -751,6 +751,7 @@ try:
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--geography'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=90,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)

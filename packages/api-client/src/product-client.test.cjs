@@ -47,6 +47,33 @@ test('list enforces runtime contract in both session modes',async t=>{
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('geography mutations validate inputs before sending and bind exact operator identity',async t=>{
+ try{
+  const requests=fixture({id:12,countryCode:'YE',name:'مدينة تجريبية',active:true,revision:'1'});
+  const api=client('browser');
+  await assert.rejects(api.createCity(browser,{name:' مدينة ',countryCode:'ye'}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.createCity(browser,{name:'مدينة تجريبية',countryCode:'YE'}),{id:12,countryCode:'YE',name:'مدينة تجريبية',active:true,revision:'1'});
+  assert.equal(requests.length,1);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/cities');
+  assert.deepEqual(await requests[0].json(),{name:'مدينة تجريبية',countryCode:'YE'});
+  assert.equal(requests[0].credentials,'same-origin');
+  assert.equal(requests[0].headers.get('X-Session-Token'),null);
+ }finally{global.fetch=originalFetch}
+});
+
+test('geography response readers reject malformed rows and keep empty arrays',async()=>{
+ try{
+  fixture([]);let api=client('browser');assert.deepEqual(await api.operatorServiceAreas(browser),[]);
+  fixture([{cityId:3,countryCode:'YE',cityName:'صنعاء',cityActive:true,cityRevision:'1',serviceAreaId:null,serviceAreaName:null,serviceAreaActive:null,serviceAreaRevision:null}]);api=client('browser');
+  assert.equal((await api.operatorServiceAreas(browser))[0].cityId,3);
+  fixture([{cityId:3,countryCode:'YE',cityName:'صنعاء',cityActive:true,cityRevision:'1',serviceAreaId:null,serviceAreaName:null,serviceAreaActive:null,serviceAreaRevision:null,internal:'leak'}]);api=client('browser');
+  await assert.rejects(api.operatorServiceAreas(browser),rejected(503));
+  fixture([{cityId:3,countryCode:'YE',cityName:'صنعاء',serviceAreaId:7,serviceAreaName:'حي تجريبي'}]);api=client('browser');
+  assert.equal((await api.listActiveServiceAreas())[0].serviceAreaId,7);
+ }finally{global.fetch=originalFetch}
+});
 test('detail validates identifier and response association',async t=>{
  try{
   await t.test('matching valid Store',async()=>{fixture(valid);assert.deepEqual(await client('native').detail(native,7),valid)});

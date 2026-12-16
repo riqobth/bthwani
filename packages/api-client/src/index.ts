@@ -1,7 +1,7 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
+import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session,City,CreateCityInput,UpdateCityInput,CreateServiceAreaInput,UpdateServiceAreaInput,ActiveServiceArea,OperatorServiceArea,ServiceArea } from './contracts';
 import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin,optionalTrimmedText } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
@@ -25,6 +25,33 @@ function reviewedOrder(value:unknown,body:Checkout):Order{
    item.expected.title!==line.title||item.expected.unit!==line.unit||item.expected.priceMinor!==line.unitPriceMinor;
  }))throw new ServiceError(503);
  return order;
+}
+
+function exactRecord(value:unknown,keys:string[]):value is Record<string,unknown>{
+ return record(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+}
+const revisionPattern=/^[1-9][0-9]{0,18}$/;
+function parseCity(value:unknown,id?:number):City{
+ if(!exactRecord(value,['id','countryCode','name','active','revision'])||!Number.isSafeInteger(value.id)||Number(value.id)<1||
+  (id!==undefined&&value.id!==id)||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
+  typeof value.name!=='string'||!validDraftText(value.name)||typeof value.active!=='boolean'||typeof value.revision!=='string'||!revisionPattern.test(value.revision))throw new ServiceError(503);
+ return value as unknown as City;
+}
+function parseOperatorArea(value:unknown):OperatorServiceArea{
+ if(!exactRecord(value,['cityId','countryCode','cityName','cityActive','cityRevision','serviceAreaId','serviceAreaName','serviceAreaActive','serviceAreaRevision'])||
+  !Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
+  typeof value.cityName!=='string'||!validDraftText(value.cityName)||typeof value.cityActive!=='boolean'||typeof value.cityRevision!=='string'||!revisionPattern.test(value.cityRevision)||
+  (value.serviceAreaId!==null&&(!Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1))||
+  (value.serviceAreaName!==null&&(typeof value.serviceAreaName!=='string'||!validDraftText(value.serviceAreaName)))||
+  (value.serviceAreaActive!==null&&typeof value.serviceAreaActive!=='boolean')||
+  (value.serviceAreaRevision!==null&&(typeof value.serviceAreaRevision!=='string'||!revisionPattern.test(value.serviceAreaRevision))))throw new ServiceError(503);
+ return value as unknown as OperatorServiceArea;
+}
+function parseActiveArea(value:unknown):ActiveServiceArea{
+ if(!exactRecord(value,['cityId','countryCode','cityName','serviceAreaId','serviceAreaName'])||!Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||
+  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||typeof value.cityName!=='string'||!validDraftText(value.cityName)||
+  !Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1||typeof value.serviceAreaName!=='string'||!validDraftText(value.serviceAreaName))throw new ServiceError(503);
+ return value as unknown as ActiveServiceArea;
 }
 
 function sameWeeklyHours(left:WeeklyHours,right:WeeklyHours):boolean{
@@ -396,6 +423,44 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/operator/store-submissions',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseStoreSubmissions(r.data);
+  }),
+  listActiveServiceAreas:()=>bounded(async signal=>{
+   const r=await api.GET('/public/service-areas',{signal});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data))throw new ServiceError(503);
+   return r.data.map(parseActiveArea);
+  }),
+  operatorServiceAreas:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/service-areas',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data))throw new ServiceError(503);
+   return r.data.map(parseOperatorArea);
+  }),
+  createCity:(s:Session,body:CreateCityInput)=>bounded(async signal=>{
+   if(typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode))throw new ServiceError(400);
+   const r=await api.POST('/operator/cities',{signal,headers:headers(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseCity(r.data);if(saved.name!==body.name||saved.countryCode!==body.countryCode)throw new ServiceError(503);return saved;
+  }),
+  updateCity:(s:Session,id:number,body:UpdateCityInput)=>bounded(async signal=>{
+   if(!storeId(id)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.countryCode!=='string'||!/^[A-Z]{2}$/.test(body.countryCode)||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   const r=await api.PUT('/operator/cities/{id}',{signal,headers:headers(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v=parseCity(r.data,id);if(v.name!==body.name||v.countryCode!==body.countryCode||v.active!==body.active||v.revision===body.revision)throw new ServiceError(503);return v;
+  }),
+  createServiceArea:(s:Session,cityId:number,body:CreateServiceAreaInput)=>bounded(async signal=>{
+   if(!storeId(cityId)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100)throw new ServiceError(400);
+   const r=await api.POST('/operator/cities/{cityId}/service-areas',{signal,headers:headers(s),params:{path:{cityId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v=r.data;if(!exactRecord(v,['id','cityId','name','active','revision'])||!Number.isSafeInteger(v.id)||v.id<1||v.cityId!==cityId||v.name!==body.name||v.active!==true||typeof v.revision!=='string'||!revisionPattern.test(v.revision))throw new ServiceError(503);
+   return v as unknown as ServiceArea;
+  }),
+  updateServiceArea:(s:Session,id:number,body:UpdateServiceAreaInput)=>bounded(async signal=>{
+   if(!storeId(id)||typeof body.name!=='string'||!validDraftText(body.name)||body.name.length>100||typeof body.active!=='boolean'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   const r=await api.PUT('/operator/service-areas/{id}',{signal,headers:headers(s),params:{path:{id}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const v=r.data;if(!exactRecord(v,['id','cityId','name','active','revision'])||v.id!==id||!Number.isSafeInteger(v.cityId)||Number(v.cityId)<1||v.name!==body.name||v.active!==body.active||typeof v.revision!=='string'||!revisionPattern.test(v.revision)||v.revision===body.revision)throw new ServiceError(503);
+   return v as unknown as ServiceArea;
   }),
   decideStoreSubmission:(s:Session,id:number,body:StoreReviewDecision)=>bounded(async signal=>{
    if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='return_to_draft')||
