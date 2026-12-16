@@ -814,7 +814,23 @@ try:
   check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
   check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
   check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
-  check('historical readback fixture completed',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
+  def set_pickup(enabled):
+   st,current=get(avail_path,d[1])
+   check('merchant changes pickup eligibility',st==200 and call(url,avail_path,'PUT',{**current,'pickupEnabled':enabled},token(d[1]))==(200,{**current,'pickupEnabled':enabled,'revision':str(int(current['revision'])+1)}))
+  def complete_legacy():
+   return call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))
+  set_pickup(False)
+  before_pickup=get(f'/orders/{legacy_id}',a[1])
+  check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   pickup={'name':pub_store['name'],'orderId':legacy_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
+  else:
+   set_pickup(True)
+  check('historical readback fixture completed',complete_legacy()[0]==200)
+  set_pickup(False)
+  check('pickup completion retry survives method change',complete_legacy()[0]==200)
+  set_pickup(True)
   sql(f"DELETE FROM finance.order_commission_terms WHERE order_id={legacy_id}")
   check('legacy held obligation returned to Operator with explicit null',any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
   check('legacy hold cannot be reinterpreted or silently settled',call(url,f'/operator/orders/{legacy_id}/settle','POST',None,token(op[1]))[0]==409 and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held')
@@ -998,13 +1014,18 @@ try:
    check('cancel committed race fixture',call(url,f'/orders/{rid}/cancel','POST',{'revision':'1'},token(a[1]))[0]==200 and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
   else:
    check('closure wins race without order stock or money effect',get(race_receipt,a[1])[0]==404 and call(url,'/orders','POST',race_req,token(a[1]))[0]==409 and zero_state()==before_race)
+  set_pickup(False)
   before_zero=zero_state()
   free_order_req=zero_order(12,[(free_id,1)])
+  check('delivery-only refuses free checkout without reservations or financial effects',call(url,'/orders','POST',free_order_req,token(a[1]))[0]==409 and zero_state()==before_zero)
+  set_pickup(True)
   before_ledger=sql("SELECT count(*) FROM finance.journal_entries")
   with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
    attempts=list(pool.map(lambda _:call(url,'/orders','POST',free_order_req,token(a[1])),range(3)))
   check('concurrent free checkout reserves only once and requires no payment',all(x==attempts[0] and x[0]==200 for x in attempts) and attempts[0][1]['totalMinor']==0 and attempts[0][1]['paymentStatus']=='not_required')
   fid=attempts[0][1]['id']
+  set_pickup(False)
+  check('committed free pickup replays after pickup disabled',call(url,'/orders','POST',free_order_req,token(a[1]))==attempts[0])
   check('free order preserves terms and exact reservation without any ledger effect',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={fid}")=='held:1' and sql(f"SELECT count(*) FROM finance.order_commission_terms WHERE order_id={fid}")=='1' and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   check('free order refuses wallet payment and foreign cancellation',call(url,f'/orders/{fid}/pay','POST',{'requestId':'b3500000-0000-4000-8000-000000000001'},token(a[1]))[0]==409 and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(b[1]))[0]==404 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   status,free_cancel=call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))
@@ -1013,7 +1034,8 @@ try:
   check('mixed shared demand still cannot oversell',call(url,'/orders','POST',zero_order(13,[(free_id,3),(paid_id,3)]),token(a[1]))[0]==409 and zero_state()==before_zero)
   mixed_req=zero_order(14,[(paid_id,1),(free_id,2)])
   status,mixed=call(url,'/orders','POST',mixed_req,token(a[1]))
-  check('mixed checkout succeeds',status==200)
+  check('delivery-only mixed checkout succeeds',status==200)
+  set_pickup(True)
   mid=mixed['id']
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
   check('synthetic credit for exact mixed-order payment',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
@@ -1046,7 +1068,9 @@ try:
   for action,revision in [('accept',1),('mark_ready',2)]:
    check('free pickup '+action,call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('free pickup does not authorize unqualified delivery',call(url,f'/orders/{done_id}/delivery','POST',{'action':'request','revision':'3'},token(a[1]))[0]==409)
+  set_pickup(False)
   check('merchant completes free pickup',call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200 and get(f'/orders/{done_id}',a[1])[1]['paymentStatus']=='not_required' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={done_id}")=='consumed:1')
+  set_pickup(True)
   check('completed free pickup is not a settlement obligation',all(o['orderId']!=done_id for o in get('/operator/orders/unsettled',op[1])[1]) and call(url,f'/operator/orders/{done_id}/settle','POST',None,token(op[1]))[0]==409 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

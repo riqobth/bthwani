@@ -352,6 +352,8 @@ try:
         if result[0]:print("Store service methods migration diagnostic",result[2][-2000:],flush=True)
         check("v39 preserves historical orders stock and money and enables pickup and delivery defaults",result[0]==0 and version()=="39" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_methods.items()) and sql("SELECT count(*) FROM merchants.store_availability WHERE NOT pickup_enabled OR NOT delivery_enabled")=="0")
         check("v39 grants updated 7-arg set_store_availability and enforces at least one method",sql("SELECT has_function_privilege('scope_runtime','merchants.set_store_availability(uuid,bigint,bigint,boolean,text,boolean,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','merchants.store_availability','SELECT,INSERT,UPDATE,DELETE') AND EXISTS(SELECT FROM pg_constraint WHERE conname='store_availability_service_method_check')")=="t")
+        result=finish(start(migrations,40))
+        check("v40 pickup guards preserve orders stock and money",result[0]==0 and version()=="40" and financial_state()==before_finance and all(sql("SELECT COALESCE(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb) FROM "+table+" t")==value for table,value in before_methods.items()))
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

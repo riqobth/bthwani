@@ -19,13 +19,13 @@ export default function Customer(){
   market={(api,scope,busy,commit,rows,draftOwner,canEditDraft)=><Market pending={scope?rows?.[0]?.attempt??null:null} api={api} scope={scope} busy={busy} commit={commit} owner={draftOwner} canEditDraft={canEditDraft} drafts={drafts} setDrafts={setDrafts}/>}
   load={loadCustomer}
   render={(rows,send,busy,commit)=>rows.map(({orders,wallet,stores})=>{
-   const deliveryByStore=new Map(stores.map(s=>[s.id,s.deliveryEnabled]));
+   const storesById=new Map(stores.map(s=>[s.id,s]));
    return <Stack key="account" gap="md">
     <ItemTitle align="right">طلباتي</ItemTitle>
     {wallet.map(w=><Body key={w.accountId} align="right">الرصيد المتاح {w.balanceMinor} {w.currency}</Body>)}
     {!orders.length?<Body align="right">لا توجد طلبات بعد.</Body>:null}
     {orders.slice().reverse().map(order=>
-     <CustomerOrder key={order.id+':'+order.revision+':'+order.paymentStatus} order={order} deliveryEnabled={deliveryByStore.get(order.storeId)} send={send} busy={busy} commit={commit}/>)}
+     <CustomerOrder key={order.id+':'+order.revision+':'+order.paymentStatus} order={order} store={storesById.get(order.storeId)} send={send} busy={busy} commit={commit}/>)}
    </Stack>;
   })}/>;
 }

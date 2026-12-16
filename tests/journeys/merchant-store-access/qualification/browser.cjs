@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
-  const [url,email,password] = JSON.parse(readFileSync(0,'utf8'));
+  const [url,email,password,pickup] = JSON.parse(readFileSync(0,'utf8'));
   assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
@@ -17,6 +17,25 @@ async function verify() {
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور').fill(password);
     await page.getByText('دخول', { exact: true }).click();
+    if (pickup) {
+      await page.getByText(pickup.name, {exact:true}).first().click();
+      const warning = page.getByText('الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.', {exact:true});
+      await warning.first().waitFor();
+      const card = page.getByText(new RegExp('طلب #'+pickup.orderId+' —')).locator('..');
+      const complete = card.getByRole('button', {name:'إكمال الطلب',exact:true});
+      assert.equal(await complete.count(), 0);
+      // A different session re-enables pickup while this order is visible.
+      const restored = await fetch(url+'/stores/'+pickup.storeId+'/availability', {
+        method:'PUT', headers:{'X-Session-Token':pickup.token,'Content-Type':'application/json'},
+        body:JSON.stringify({...pickup.methods,pickupEnabled:true}),
+      });
+      assert.equal(restored.status, 200);
+      await page.getByText('تحديث الطلبات والتوصيل', {exact:true}).click();
+      await complete.waitFor();
+      assert.equal(await warning.count(), 0);
+      console.log('PASS Merchant order refresh restores pickup after an external method change');
+      return;
+    }
     const name = 'مسودة اختبار ' + Date.now();
     const requests = [];
     let committed;
