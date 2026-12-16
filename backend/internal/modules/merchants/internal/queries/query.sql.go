@@ -48,8 +48,31 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 	return i, err
 }
 
+const getOwnerAvailability = `-- name: GetOwnerAvailability :one
+SELECT accepting_orders, pause_reason, revision
+FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
+`
+
+type GetOwnerAvailabilityParams struct {
+	ProviderSubject pgtype.UUID
+	StoreID         int64
+}
+
+type GetOwnerAvailabilityRow struct {
+	AcceptingOrders bool
+	PauseReason     string
+	Revision        int64
+}
+
+func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabilityParams) (GetOwnerAvailabilityRow, error) {
+	row := q.db.QueryRow(ctx, getOwnerAvailability, arg.ProviderSubject, arg.StoreID)
+	var i GetOwnerAvailabilityRow
+	err := row.Scan(&i.AcceptingOrders, &i.PauseReason, &i.Revision)
+	return i, err
+}
+
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT id, name, city, address, activity
+SELECT id, name, city, address, activity, accepting_orders, pause_reason
 FROM merchants.published_stores WHERE id = $1
 `
 
@@ -62,6 +85,8 @@ func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (MerchantsPub
 		&i.City,
 		&i.Address,
 		&i.Activity,
+		&i.AcceptingOrders,
+		&i.PauseReason,
 	)
 	return i, err
 }
@@ -138,7 +163,7 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 }
 
 const listPublishedStores = `-- name: ListPublishedStores :many
-SELECT id, name, city, address, activity
+SELECT id, name, city, address, activity, accepting_orders, pause_reason
 FROM merchants.published_stores ORDER BY id
 `
 
@@ -157,6 +182,8 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]MerchantsPublished
 			&i.City,
 			&i.Address,
 			&i.Activity,
+			&i.AcceptingOrders,
+			&i.PauseReason,
 		); err != nil {
 			return nil, err
 		}
@@ -288,6 +315,32 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 		arg.Address,
 		arg.Activity,
 		arg.Stage,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const setStoreAvailability = `-- name: SetStoreAvailability :one
+SELECT merchants.set_store_availability($1::uuid, $2::bigint,
+ $3::bigint, $4::boolean, $5::text)::bigint AS revision
+`
+
+type SetStoreAvailabilityParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Expected  int64
+	Accepting bool
+	Reason    string
+}
+
+func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabilityParams) (int64, error) {
+	row := q.db.QueryRow(ctx, setStoreAvailability,
+		arg.Subject,
+		arg.Target,
+		arg.Expected,
+		arg.Accepting,
+		arg.Reason,
 	)
 	var revision int64
 	err := row.Scan(&revision)

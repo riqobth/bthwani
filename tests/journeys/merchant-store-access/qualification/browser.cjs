@@ -73,6 +73,15 @@ async function verify() {
     assert.ok(await page.getByLabel('المدينة').isDisabled());
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
     await page.getByText('تعديل المسودة',{exact:true}).waitFor();
+    await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
+    await page.getByLabel('سبب الإيقاف المؤقت (اختياري)').fill('جرد سريع');
+    await page.getByText('إيقاف استقبال الطلبات مؤقتًا',{exact:true}).click();
+    await page.getByText('تم إيقاف استقبال الطلبات مؤقتًا.',{exact:true}).waitFor();
+    await page.getByText('استقبال الطلبات متوقف مؤقتًا',{exact:true}).waitFor();
+    await page.getByText('السبب الحالي: جرد سريع',{exact:true}).waitFor();
+    await page.getByText('فتح استقبال الطلبات',{exact:true}).click();
+    await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
+    await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
     const other = await page.context().newPage();
     await coverage.start(other, 'merchant', url);
     await other.goto(url);

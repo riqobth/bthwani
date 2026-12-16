@@ -128,11 +128,13 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 	out := make([]httpapi.PublishedStore, 0, len(rows))
 	for _, v := range rows {
 		out = append(out, httpapi.PublishedStore{
-			Id:       v.ID,
-			Name:     v.Name,
-			City:     v.City,
-			Address:  v.Address,
-			Activity: v.Activity,
+			Id:              v.ID,
+			Name:            v.Name,
+			City:            v.City,
+			Address:         v.Address,
+			Activity:        v.Activity,
+			AcceptingOrders: v.AcceptingOrders,
+			PauseReason:     v.PauseReason,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -153,10 +155,12 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
-		Id:       v.ID,
-		Name:     v.Name,
-		City:     v.City,
-		Address:  v.Address,
-		Activity: v.Activity,
+		Id:              v.ID,
+		Name:            v.Name,
+		City:            v.City,
+		Address:         v.Address,
+		Activity:        v.Activity,
+		AcceptingOrders: v.AcceptingOrders,
+		PauseReason:     v.PauseReason,
 	})
 }

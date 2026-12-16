@@ -814,3 +814,43 @@ test('reviewed mixed and free pickup orders preserve exact prices and payment se
   await assert.rejects(api.pay(browser,freeOrder,body.requestId),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('store operating availability and published store eligibility enforce contracts',async()=>{
+ const pubOpen={id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:''};
+ const pubPaused={...pubOpen,id:8,acceptingOrders:false,pauseReason:'جرد المخزون'};
+ const availOpen={acceptingOrders:true,pauseReason:'',revision:'1'};
+ const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',revision:'2'};
+ try{
+  fixture([pubOpen,pubPaused]);
+  assert.deepEqual(await client('browser').marketplace(),[pubOpen,pubPaused]);
+  for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}]]){
+   fixture(bad);
+   await assert.rejects(client('browser').marketplace(),rejected(503));
+  }
+
+  fixture(availOpen);
+  assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
+  for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1}]){
+   fixture(bad);
+   await assert.rejects(client('native').storeAvailability(native,7),rejected(503));
+  }
+
+  const badReqs=fixture([]);
+  await assert.rejects(client('native').setStoreAvailability(native,0,{acceptingOrders:false,pauseReason:'جرد',revision:'1'}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'جرد',revision:'1'}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:' جرد',revision:'1'}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',revision:'0'}),rejected(400));
+  assert.equal(badReqs.length,0);
+
+  const reqs=fixture(availPaused);
+  assert.deepEqual(await client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد المخزون',revision:'1'}),availPaused);
+  assert.equal(reqs[0].method,'PUT');
+  assert.deepEqual(await reqs[0].json(),{acceptingOrders:false,pauseReason:'جرد المخزون',revision:'1'});
+
+  fixture({...availPaused,revision:'1'});
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد المخزون',revision:'1'}),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد المخزون',revision:'1'}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+

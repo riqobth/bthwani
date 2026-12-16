@@ -5,11 +5,13 @@
 package queries
 
 type MerchantsPublishedStore struct {
-	ID       int64
-	Name     string
-	City     string
-	Address  string
-	Activity string
+	ID              int64
+	Name            string
+	City            string
+	Address         string
+	Activity        string
+	AcceptingOrders bool
+	PauseReason     string
 }
 
 type MerchantsStore struct {

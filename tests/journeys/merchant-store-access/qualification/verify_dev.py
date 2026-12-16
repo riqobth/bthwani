@@ -368,7 +368,7 @@ try:
   pub_win=next(r[1] for r in pub_results if r[0]==200)
   check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة'}
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':''}
   check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,d_profile=get(pub_profile_path,d[1])
   check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
@@ -505,6 +505,15 @@ try:
   check('customer wallet debited once on hold',get('/wallet',a[1])[1][0]['balanceMinor']==550)
   check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
+  avail_path=f'/stores/{pub_id}/availability'
+  check('default store availability is open and scoped',get(avail_path,d[1])==(200,{'acceptingOrders':True,'pauseReason':'','revision':'1'}) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
+  check('invalid store availability payload rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(c[1]))[0]==403)
+  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'1'},token(d[1]))
+  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'2'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'1'},token(d[1]))[0]==409)
+  paused_pub={**expected_pub,'acceptingOrders':False,'pauseReason':'جرد مؤقت'}
+  check('paused store remains visible on public discovery with pause reason',get('/public/stores')==(200,[paused_pub]) and get(f'/public/stores/{pub_id}')==(200,paused_pub))
+  stock_before_paused=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
+  check('new order against paused store refused without reserving stock while replay still succeeds',call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222299','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_paused and call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==200)
   st,o4_acc=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))
   st,o4_ready=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'mark_ready','revision':'2'},token(d[1]))
   st,o4_done=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'complete','revision':'3'},token(d[1]))
@@ -519,6 +528,8 @@ try:
   check('conflicting same-rounded settlement retry rejected',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':501},token(d[1]))[0]==409 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
+  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'2'},token(d[1]))
+  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={'acceptingOrders':True,'pauseReason':'','revision':'3'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')

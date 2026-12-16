@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { Store,DraftProfile,PublishedStore,StoreSubmission } from '../contracts';
+import type { Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission } from '../contracts';
 import { record,storeId,validDraftText,trimmedText,optionalTrimmedText } from './primitives';
 
 export function parseStore(v:unknown):Store{
@@ -49,7 +49,17 @@ export function parseStoreSubmissions(value:unknown):StoreSubmission[]{
  return rows;
 }
 export function parsePublished(value:unknown):PublishedStore{
- if(!record(value)||Object.keys(value).length!==5||!storeId(value.id))throw new ServiceError(503);
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||!storeId(value.id)||typeof value.acceptingOrders!=='boolean')throw new ServiceError(503);
+ const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
+ if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
  return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
-  activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503)};
+  activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
+  acceptingOrders:value.acceptingOrders,pauseReason};
+}
+export function parseStoreAvailability(value:unknown):StoreAvailability{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||typeof value.acceptingOrders!=='boolean'||
+  typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision))throw new ServiceError(503);
+ const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
+ if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
+ return {acceptingOrders:value.acceptingOrders,pauseReason,revision:value.revision};
 }
