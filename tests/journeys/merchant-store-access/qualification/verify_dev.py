@@ -969,7 +969,7 @@ try:
   before_pickup=get(f'/orders/{legacy_id}',a[1])
   check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   pickup={'name':pub_store['name'],'orderId':legacy_id,'committedOrderId':committed_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
+   pickup={'name':pub_store['name'],'orderId':legacy_id,'committedOrderId':committed_id,'customer':a[2:],'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
   else:
    check('committed pickup completes while new pickup is disabled',call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)

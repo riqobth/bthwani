@@ -12,6 +12,28 @@ async function verify() {
   const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
   try {
+    async function openCustomer(custEmail, custPassword) {
+      const custContext = await browser.newContext();
+      const custPage = await custContext.newPage();
+      const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
+      await custPage.route(url + '/**', route => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
+        if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
+          const file = path.resolve(custRoot, '.' + pathname);
+          assert.ok(file.startsWith(custRoot + path.sep));
+          return route.fulfill({ path: file });
+        }
+        return route.continue();
+      });
+      await coverage.start(custPage, 'customer', url);
+      await custPage.goto(url);
+      await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
+      await custPage.getByLabel('كلمة المرور').fill(custPassword);
+      await custPage.getByText('دخول', { exact: true }).click();
+      await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
+      return custPage;
+    }
     if (process.argv[2] === '--service-areas') {
       const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword, merchantToken] = args;
       const merchContext = await browser.newContext();
@@ -60,25 +82,7 @@ async function verify() {
       await page.getByText('تم حفظ مناطق التوصيل المخدومة.', {exact:true}).waitFor();
       console.log('PASS Merchant can remove an unavailable selected service area and save the remaining selection');
 
-      const custContext = await browser.newContext();
-      const custPage = await custContext.newPage();
-      const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
-      await custPage.route(url + '/**', route => {
-        const pathname = new URL(route.request().url()).pathname;
-        if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
-        if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
-          const file = path.resolve(custRoot, '.' + pathname);
-          assert.ok(file.startsWith(custRoot + path.sep));
-          return route.fulfill({ path: file });
-        }
-        return route.continue();
-      });
-      await coverage.start(custPage, 'customer', url);
-      await custPage.goto(url);
-      await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
-      await custPage.getByLabel('كلمة المرور').fill(custPassword);
-      await custPage.getByText('دخول', { exact: true }).click();
-      await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
+      const custPage = await openCustomer(custEmail, custPassword);
       const areaFilter = custPage.getByRole('button', { name: areaLabel, exact: true });
       await areaFilter.waitFor();
       await areaFilter.click();
@@ -147,6 +151,15 @@ async function verify() {
     await page.getByLabel('كلمة المرور').fill(password);
     await page.getByText('دخول', { exact: true }).click();
     if (pickup) {
+      const custPage = await openCustomer(pickup.customer[0], pickup.customer[1]);
+      const pickupCard = custPage.getByText('طلب رقم '+pickup.committedOrderId,{exact:true}).locator('..');
+      await pickupCard.getByText('طريقة التسليم: الاستلام من المتجر',{exact:true}).waitFor();
+      await pickupCard.getByText('جاهز للاستلام',{exact:true}).waitFor();
+      assert.equal(await pickupCard.getByText('التوصيل غير متاح حاليًا لهذا المتجر',{exact:true}).count(),0,
+        'a committed pickup must not display a Store delivery warning');
+      assert.equal(await pickupCard.getByRole('button',{name:'طلب توصيل بعد الدفع',exact:true}).count(),0,
+        'a committed pickup must not allow changing to delivery');
+      console.log('PASS Customer sees only the committed pickup method without delivery controls');
       await page.getByText(pickup.name, {exact:true}).first().click();
       const warning = page.getByText('الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.', {exact:true});
       await warning.first().waitFor();

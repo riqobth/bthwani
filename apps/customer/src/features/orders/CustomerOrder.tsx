@@ -39,7 +39,7 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
    }}>{confirm==='pay'?'تأكيد حجز '+order.totalMinor+' '+order.currency:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
+  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{order.handoverMethod==='delivery'||store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
   {stage==='picked_up'?<>
