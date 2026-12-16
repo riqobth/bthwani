@@ -1,0 +1,26 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { searchPublishedStores } = require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+ 'apps/customer/src/features/discovery/store-search.js'));
+
+const rows = Object.freeze([
+ Object.freeze({ id: 7, name: 'أفران الـيمن', city: 'صَنْعَاء', activity: 'مخبز', acceptingOrders: false }),
+ Object.freeze({ id: 17, name: 'Aden Market', city: 'عدن', activity: 'بقالة', acceptingOrders: true }),
+ Object.freeze({ id: 42, name: 'بقالة اليمن', city: 'صنعاء', activity: 'بقالة', acceptingOrders: true }),
+]);
+
+test('all terms must match the same published store across name, city or activity', () => {
+ assert.deepEqual(searchPublishedStores(rows, '  صنعاء   افران مخبز  '), [rows[0]]);
+ assert.deepEqual(searchPublishedStores(rows, 'اليَمَن صنعاء'), [rows[0], rows[2]]);
+ assert.deepEqual(searchPublishedStores(rows, 'market عَدَن'), [rows[1]]);
+ assert.deepEqual(searchPublishedStores(rows, 'صنعاء MARKET'), []);
+ assert.equal(rows[0].name, 'أفران الـيمن');
+});
+
+test('store numbers match exactly and never add unpublished results', () => {
+ for (const query of ['7', '٧', '۷']) assert.deepEqual(searchPublishedStores(rows, query), [rows[0]]);
+ for (const query of ['1', '7e0', '٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٢', 'ـَ']) assert.deepEqual(searchPublishedStores(rows, query), []);
+ assert.deepEqual(searchPublishedStores([], '٧'), []);
+ assert.strictEqual(searchPublishedStores(rows, '  '), rows);
+});

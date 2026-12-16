@@ -15,7 +15,7 @@ export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
  return <Stack gap="lg">
   <Stack gap="xs">
    <SectionTitle>اكتشف المتاجر</SectionTitle>
-   <Field aria-label="البحث في المتاجر" placeholder="ابحث بالاسم أو المدينة أو النشاط" value={query} onChangeText={onQuery}/>
+   <Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/>
   </Stack>
   {!stores.length?<Stack background="surface" radius="card" padding="xxl" gap="sm">
    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>

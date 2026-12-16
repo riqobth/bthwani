@@ -138,6 +138,15 @@ async function verify(){
    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
    const savedCart=page.getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
    await savedCart.waitFor();
+   stage='find saved cart by Store name, activity, city and exact Arabic number';
+   const search=page.getByLabel('البحث في المتاجر');
+   await search.fill('صَنعاء   بقالة للنشر');
+   await savedCart.waitFor();
+   await search.fill('صنعاء نشاط غير موجود');
+   await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+   assert.equal(await savedCart.count(),0);
+   await search.fill(String(storeId).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]));
+   await savedCart.waitFor();
    stage='review fixed-pack after authoritative Merchant price change';
    // A real authorized Merchant update while the Customer browses away.
    const merchantContext=await browser.newContext();
