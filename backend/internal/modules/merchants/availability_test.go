@@ -11,38 +11,67 @@ import (
 )
 
 func TestDecodeSetStoreAvailability(t *testing.T) {
-	validPause := `{"acceptingOrders":false,"pauseReason":"جرد المخزون","revision":"1"}`
+	validPause := `{"acceptingOrders":false,"pauseReason":"جرد المخزون","pickupEnabled":true,"deliveryEnabled":false,"revision":"1"}`
 	got, rev, ok := decodeSetStoreAvailability(strings.NewReader(validPause))
-	if !ok || rev != 1 || got.AcceptingOrders || got.PauseReason != "جرد المخزون" || got.Revision != "1" {
+	if !ok || rev != 1 || got.AcceptingOrders || got.PauseReason != "جرد المخزون" || !got.PickupEnabled || got.DeliveryEnabled || got.Revision != "1" {
 		t.Fatalf("unexpected pause decode result: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
 
-	validOpen := `{"acceptingOrders":true,"pauseReason":"","revision":"2"}`
+	validOpen := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":false,"deliveryEnabled":true,"revision":"2"}`
 	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(validOpen))
-	if !ok || rev != 2 || !got.AcceptingOrders || got.PauseReason != "" {
+	if !ok || rev != 2 || !got.AcceptingOrders || got.PauseReason != "" || got.PickupEnabled || !got.DeliveryEnabled {
 		t.Fatalf("unexpected open decode result: ok=%v rev=%d got=%+v", ok, rev, got)
+	}
+	weekly := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]}`
+	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(weekly))
+	if !ok || rev != 3 || got.ScheduleEnabled == nil || !*got.ScheduleEnabled || got.WeeklyHours == nil || len(*got.WeeklyHours) != 7 {
+		t.Fatalf("unexpected weekly hours decode: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
 
 	cases := []struct {
 		name string
 		body string
 	}{
-		{"reason when accepting", `{"acceptingOrders":true,"pauseReason":"مغلق","revision":"1"}`},
-		{"leading space in reason", `{"acceptingOrders":false,"pauseReason":" مغلق","revision":"1"}`},
-		{"trailing space in reason", `{"acceptingOrders":false,"pauseReason":"مغلق ","revision":"1"}`},
-		{"control char in reason", `{"acceptingOrders":false,"pauseReason":"مغلق\nالآن","revision":"1"}`},
-		{"too long reason", `{"acceptingOrders":false,"pauseReason":"` + strings.Repeat("أ", 201) + `","revision":"1"}`},
-		{"non-boolean acceptingOrders", `{"acceptingOrders":"false","pauseReason":"","revision":"1"}`},
-		{"zero revision", `{"acceptingOrders":false,"pauseReason":"","revision":"0"}`},
-		{"leading zero revision", `{"acceptingOrders":false,"pauseReason":"","revision":"01"}`},
-		{"numeric revision", `{"acceptingOrders":false,"pauseReason":"","revision":1}`},
-		{"extra field", `{"acceptingOrders":false,"pauseReason":"","revision":"1","extra":1}`},
-		{"missing field", `{"acceptingOrders":false,"revision":"1"}`},
+		{"both service methods disabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":false,"deliveryEnabled":false,"revision":"1"}`},
+		{"non-boolean pickupEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":"true","deliveryEnabled":true,"revision":"1"}`},
+		{"non-boolean deliveryEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":1,"revision":"1"}`},
+		{"missing service methods", `{"acceptingOrders":true,"pauseReason":"","revision":"1"}`},
+		{"reason when accepting", `{"acceptingOrders":true,"pauseReason":"مغلق","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"leading space in reason", `{"acceptingOrders":false,"pauseReason":" مغلق","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"trailing space in reason", `{"acceptingOrders":false,"pauseReason":"مغلق ","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"control char in reason", `{"acceptingOrders":false,"pauseReason":"مغلق\nالآن","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"too long reason", `{"acceptingOrders":false,"pauseReason":"` + strings.Repeat("أ", 201) + `","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"non-boolean acceptingOrders", `{"acceptingOrders":"false","pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"zero revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"0"}`},
+		{"leading zero revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"01"}`},
+		{"numeric revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":1}`},
+		{"extra field", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","extra":1}`},
+		{"missing field", `{"acceptingOrders":false,"pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"schedule enabled without hours", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true}`},
+		{"hours without schedule state", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","weeklyHours":[[],[],[],[],[],[],[]]}`},
+		{"overlapping weekly intervals", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"09:00","closesAt":"12:00"},{"opensAt":"11:00","closesAt":"13:00"}],[],[],[],[],[],[]]}`},
+		{"unrecognized weekly time", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"9:00","closesAt":"17:00"}],[],[],[],[],[],[]]}`},
 	}
 	for _, tc := range cases {
 		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(tc.body)); ok {
 			t.Errorf("%s: expected decode failure, got ok=true", tc.name)
 		}
+	}
+}
+
+func TestWeeklyHoursOvernightAndBounds(t *testing.T) {
+	if !validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "22:00", ClosesAt: "02:00"}}, {{OpensAt: "02:00", ClosesAt: "24:00"}}, {}, {}, {}, {}, {}}) {
+		t.Fatal("adjacent overnight and next-day periods should be valid")
+	}
+	if validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "22:00", ClosesAt: "02:00"}}, {{OpensAt: "01:00", ClosesAt: "03:00"}}, {}, {}, {}, {}, {}}) {
+		t.Fatal("overnight overlap should be rejected")
+	}
+	if validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "00:00", ClosesAt: "00:00"}}, {}, {}, {}, {}, {}, {}}) {
+		t.Fatal("equal opening and closing times should be rejected")
+	}
+	tooMany := httpapi.WeeklyHours{make([]httpapi.WeeklyHoursPeriod, 9), {}, {}, {}, {}, {}, {}}
+	if validWeeklyHours(tooMany) {
+		t.Fatal("more than eight daily periods should be rejected")
 	}
 }
 
@@ -112,7 +141,7 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	}
 
 	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","revision":"1"}`))
+	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
 	unlinked.SetStoreAvailability(w, req, 1)
 	if w.Code != http.StatusForbidden {

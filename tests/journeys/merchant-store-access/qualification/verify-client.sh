@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../../../.."
 out="$(mktemp -d "$PWD/packages/api-client/.client-test-XXXXXX")"
 trap 'rm -r "$out"' EXIT HUP INT TERM
-apps/merchant/node_modules/.bin/tsc --ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap --outDir "$out" packages/api-client/src/index.ts apps/merchant/src/features/catalog/catalog-attempt.ts apps/merchant/src/features/catalog/fixed-pack.ts apps/customer/src/features/discovery/cart.ts apps/merchant/src/features/stores/store-search.ts apps/merchant/src/features/auth/browser-session.ts packages/ui-expo/src/features/enrollment/account-enrollment.ts packages/ui-expo/src/features/delivery-board/board-polling.ts
+apps/merchant/node_modules/.bin/tsc --ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap --outDir "$out" packages/api-client/src/index.ts apps/merchant/src/features/catalog/catalog-attempt.ts apps/merchant/src/features/catalog/fixed-pack.ts apps/customer/src/features/discovery/cart.ts apps/customer/src/features/discovery/store-search.ts apps/merchant/src/features/stores/store-search.ts apps/merchant/src/features/auth/browser-session.ts packages/ui-expo/src/features/enrollment/account-enrollment.ts packages/ui-expo/src/features/delivery-board/board-polling.ts
 # Resolve compiled consumers against the same emitted API client instance.
 # A private package scope prevents Node self-reference to the source package.
 printf '%s\n' '{"private":true,"type":"commonjs"}' > "$out/package.json"
@@ -23,7 +23,7 @@ run_tests() {
     fi
 }
 export BTHWANI_CLIENT_TEST_OUTPUT="$out"
-run_tests client packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/customer/src/features/discovery/cart.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs
+run_tests client packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/customer/src/features/discovery/cart.test.cjs apps/customer/src/features/discovery/store-search.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs
 
 # Verify contrast and canonical product-owned theme semantics.
 run_tests theme packages/brand/src/fonts.test.cjs packages/design-tokens/src/tokens.test.cjs apps/operator/src/ui/theme.test.cjs

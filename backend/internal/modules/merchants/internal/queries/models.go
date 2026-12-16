@@ -12,6 +12,12 @@ type MerchantsPublishedStore struct {
 	Activity        string
 	AcceptingOrders bool
 	PauseReason     string
+	PickupEnabled   bool
+	DeliveryEnabled bool
+	ScheduleEnabled bool
+	OpenNow         bool
+	TimeZone        string
+	WeeklyHours     []byte
 }
 
 type MerchantsStore struct {

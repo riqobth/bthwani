@@ -15,7 +15,7 @@ export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
  return <Stack gap="lg">
   <Stack gap="xs">
    <SectionTitle>اكتشف المتاجر</SectionTitle>
-   <Field aria-label="البحث في المتاجر" placeholder="ابحث بالاسم أو المدينة أو النشاط" value={query} onChangeText={onQuery}/>
+   <Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/>
   </Stack>
   {!stores.length?<Stack background="surface" radius="card" padding="xxl" gap="sm">
    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
@@ -26,9 +26,16 @@ export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
     <ItemTitle>{store.name}</ItemTitle>
     <Body color="muted">{store.city} · {store.activity}</Body>
    </Stack>
+   <Row gap="xs" flexWrap="wrap">
+    {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
+    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+   </Row>
    {!store.acceptingOrders?<Stack background="warningSurface" radius="small" padding="sm" gap="xs">
     <Body color="warning" emphasis="strong">مغلق مؤقتًا</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
+   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="small" padding="sm" gap="xs">
+    <Body color="warning" emphasis="strong">خارج ساعات العمل المحددة</Body>
+    <Body color="muted">ساعات المتجر حسب توقيت عدن</Body>
    </Stack>:null}
    {Object.keys(carts[store.id]??{}).length?<Body color="onHighlight" background="highlight" radius="small" padding="sm" emphasis="strong">سلة محفوظة أثناء التصفح: {Object.keys(carts[store.id]??{}).length} أصناف</Body>:null}
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
@@ -109,11 +116,14 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
 }
 
-function CartReview({review,busy,locked,signedIn,acceptingOrders,onRemove,onClear,onCheckout}:{
- review:Review;busy:boolean;locked:boolean;signedIn:boolean;acceptingOrders:boolean;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:()=>void;
+function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onCheckout}:{
+ review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:()=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  if(!review.lines.length)return null;
+ const canOrder=store.acceptingOrders&&(!store.scheduleEnabled||store.openNow);
+ const requiresPickup=review.valid&&review.total===0;
+ const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
@@ -131,9 +141,11 @@ function CartReview({review,busy,locked,signedIn,acceptingOrders,onRemove,onClea
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
-   {!acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:null}
-   {review.valid&&review.total===0?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Body>}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!acceptingOrders} onPress={onCheckout}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
+    store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
+   {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
+    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Body>}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked} onPress={onCheckout}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
@@ -152,10 +164,17 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
   <Stack radius="panel" background="surface" padding="xl" gap="xs">
    <SectionTitle>{store.name}</SectionTitle>
    <Body color="muted">{store.city} · {store.address}</Body>
+   <Row gap="xs" flexWrap="wrap">
+    {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
+    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+   </Row>
   </Stack>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
+  </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
+   <Body role="alert" color="warning" emphasis="strong">المتجر خارج ساعات العمل المحددة حاليًا</Body>
+   <Body align="right" color="muted">ساعات العمل حسب توقيت عدن</Body>
   </Stack>:null}
   {!offers.length?<Stack background="surface" radius="card" padding="xl"><Body align="center">لا توجد منتجات متاحة حاليًا.</Body></Stack>:<Stack gap="md">
    <ItemTitle>المنتجات المتاحة</ItemTitle>
@@ -163,6 +182,6 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
     busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
     onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
   </Stack>}
-  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} acceptingOrders={store.acceptingOrders} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
+  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} store={store} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
  </Stack>;
 }

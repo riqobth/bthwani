@@ -17,6 +17,16 @@ func TestRequestSyntaxAtTransportOwner(t *testing.T) {
 	if fields, ok := DecodeObjectFields(strings.NewReader(`{"a":1}`), 100, "a"); !ok || fields["a"] != json.Number("1") {
 		t.Fatal("valid exact object rejected")
 	}
+	for _, raw := range []string{`{"a":1}`, `{"a":1,"b":true}`} {
+		if _, ok := DecodeObjectFieldsWithOptional(strings.NewReader(raw), 100, []string{"a"}, []string{"b"}); !ok {
+			t.Errorf("valid optional object rejected: %s", raw)
+		}
+	}
+	for _, raw := range []string{`{"b":true}`, `{"a":1,"extra":2}`, `{"a":1,"a":2}`} {
+		if _, ok := DecodeObjectFieldsWithOptional(strings.NewReader(raw), 100, []string{"a"}, []string{"b"}); ok {
+			t.Errorf("invalid optional object accepted: %s", raw)
+		}
+	}
 	for _, raw := range []string{"01", "1.0", "1e0", "-1", "9007199254740992"} {
 		if _, ok := ParseStrictInt64(json.Number(raw), 0, 9007199254740991); ok {
 			t.Errorf("invalid integer accepted: %s", raw)

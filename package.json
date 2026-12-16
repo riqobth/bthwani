@@ -19,6 +19,7 @@
     "check:workspace": "node infra/dev/check-workspace.cjs && node --test infra/dev/check-workspace.test.cjs",
     "check:docs": "python3 -B tools/check-docs.py && python3 -B -m unittest discover -s tools -p 'test_*.py'",
     "test:client": "sh tests/journeys/merchant-store-access/qualification/verify-client.sh",
+    "check:live": "node infra/dev/check-fast.cjs --base=HEAD",
     "check:fast": "node infra/dev/check-fast.cjs"
   },
   "devDependencies": {

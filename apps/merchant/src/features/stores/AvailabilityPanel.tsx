@@ -1,6 +1,13 @@
-import { useState } from 'react';
-import { Body, Button, Field, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import type { SetStoreAvailabilityInput, StoreAvailability } from '@bthwani/api-client';
+import { useRef, useState } from 'react';
+import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { isValidWeeklyHours, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
+
+type EditablePeriod = WeeklyHoursPeriod & { key: number };
+type EditableWeeklyHours = EditablePeriod[][];
+
+function toWeeklyHours(hours: EditableWeeklyHours): WeeklyHours {
+ return hours.map(day => day.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })));
+}
 
 type Props = {
  availability: StoreAvailability;
@@ -9,15 +16,71 @@ type Props = {
 };
 
 export function AvailabilityPanel({ availability, busy, onSave }: Props) {
+ const nextPeriodKey = useRef(0);
  const [reason, setReason] = useState(availability.pauseReason);
+ const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
+ const [deliveryEnabled, setDeliveryEnabled] = useState(availability.deliveryEnabled);
+ const [scheduleEnabled, setScheduleEnabled] = useState(availability.scheduleEnabled);
+ const [weeklyHours, setWeeklyHours] = useState<EditableWeeklyHours>(() => availability.weeklyHours.map(day => day.map(period => ({ ...period, key: nextPeriodKey.current++ }))));
+ const [methodWarning, setMethodWarning] = useState('');
+
+ const methodsChanged =
+  pickupEnabled !== availability.pickupEnabled ||
+  deliveryEnabled !== availability.deliveryEnabled;
+ const configuredHours = toWeeklyHours(weeklyHours);
+ const hoursChanged = scheduleEnabled !== availability.scheduleEnabled ||
+  JSON.stringify(configuredHours) !== JSON.stringify(availability.weeklyHours);
+ const hoursValid = isValidWeeklyHours(configuredHours);
+ const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+ function updatePeriod(day: number, index: number, field: 'opensAt' | 'closesAt', value: string) {
+  setWeeklyHours(current => current.map((periods, dayIndex) => dayIndex === day
+   ? periods.map((period, periodIndex) => periodIndex === index ? { ...period, [field]: value } : period)
+   : periods));
+ }
+
+ function addPeriod(day: number) {
+  const key = nextPeriodKey.current++;
+  setWeeklyHours(current => current.map((periods, dayIndex) => dayIndex === day && periods.length < 8
+   ? [...periods, { opensAt: '', closesAt: '', key }]
+   : periods));
+ }
+
+ function removePeriod(day: number, index: number) {
+  setWeeklyHours(current => current.map((periods, dayIndex) => dayIndex === day
+   ? periods.filter((_, periodIndex) => periodIndex !== index)
+   : periods));
+ }
+
+ function togglePickup() {
+  const next = !pickupEnabled;
+  if (!next && !deliveryEnabled) {
+   setMethodWarning('يجب تفعيل طريقة خدمة واحدة على الأقل.');
+   return;
+  }
+  setMethodWarning('');
+  setPickupEnabled(next);
+ }
+
+ function toggleDelivery() {
+  const next = !deliveryEnabled;
+  if (!pickupEnabled && !next) {
+   setMethodWarning('يجب تفعيل طريقة خدمة واحدة على الأقل.');
+   return;
+  }
+  setMethodWarning('');
+  setDeliveryEnabled(next);
+ }
 
  return (
   <Stack gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
    <SectionTitle align="right">حالة استقبال الطلبات</SectionTitle>
    {availability.acceptingOrders ? (
     <>
-     <Body align="right" color="success" emphasis="strong">
-      المتجر يستقبل الطلبات حاليًا
+     <Body align="right" color={availability.scheduleEnabled && !availability.openNow ? 'warning' : 'success'} emphasis="strong">
+      {availability.scheduleEnabled && !availability.openNow
+       ? 'الاستقبال اليدوي مفتوح، لكن جدول العمل مغلق الآن.'
+       : 'المتجر يستقبل الطلبات حاليًا'}
      </Body>
      <Field
       align="right"
@@ -35,6 +98,8 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
        onSave({
         acceptingOrders: false,
         pauseReason: reason.trim(),
+        pickupEnabled,
+        deliveryEnabled,
         revision: availability.revision,
        })
       }
@@ -59,6 +124,8 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
        onSave({
         acceptingOrders: true,
         pauseReason: '',
+        pickupEnabled,
+        deliveryEnabled,
         revision: availability.revision,
        })
       }
@@ -67,6 +134,151 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
      </Button>
     </>
    )}
+   <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
+    <Body align="right" emphasis="strong">
+     طرق الخدمة المتاحة
+    </Body>
+    <Row gap="sm" flexWrap="wrap">
+     <Button
+      flex={1}
+      compact
+      selected={pickupEnabled}
+      variant={pickupEnabled ? 'tonal' : 'secondary'}
+      disabled={busy}
+      onPress={togglePickup}
+     >
+      الاستلام من المتجر
+     </Button>
+     <Button
+      flex={1}
+      compact
+      selected={deliveryEnabled}
+      variant={deliveryEnabled ? 'tonal' : 'secondary'}
+      disabled={busy}
+      onPress={toggleDelivery}
+     >
+      التوصيل
+     </Button>
+    </Row>
+    {methodWarning ? (
+     <Body align="right" role="alert" color="warning">
+      {methodWarning}
+     </Body>
+    ) : null}
+    <Button
+     variant="secondary"
+     disabled={busy || !methodsChanged}
+     onPress={() =>
+      onSave({
+       acceptingOrders: availability.acceptingOrders,
+       pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
+       pickupEnabled,
+       deliveryEnabled,
+       revision: availability.revision,
+      })
+     }
+    >
+     حفظ طرق الخدمة
+    </Button>
+   </Stack>
+   <Stack gap="md" borderTopWidth={1} borderColor="border" padding="sm" testID="weekly-hours-settings">
+    <Stack gap="xs">
+     <SectionTitle align="right">ساعات العمل الأسبوعية</SectionTitle>
+     <Body align="right" color="muted">تعتمد الساعات على توقيت عدن. اترك اليوم بلا فترات ليبقى مغلقًا، ويمكن أن تمتد الفترة إلى اليوم التالي.</Body>
+     <Body align="right" color={scheduleEnabled ? 'accent' : 'muted'}>
+      {scheduleEnabled ? 'الجدول مفعّل ويحدد استقبال الطلبات الجديدة.' : 'الجدول غير مفعّل؛ الساعات المحفوظة لا توقف استقبال الطلبات.'}
+     </Body>
+     {availability.scheduleEnabled ? (
+      <Body align="right" role="status" color={availability.openNow ? 'success' : 'warning'}>
+       {availability.openNow ? 'الجدول مفتوح الآن حسب توقيت عدن.' : 'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.'}
+      </Body>
+     ) : null}
+    </Stack>
+    <Row gap="sm" flexWrap="wrap">
+     <Button
+      compact
+      selected={scheduleEnabled}
+      variant={scheduleEnabled ? 'tonal' : 'secondary'}
+      disabled={busy}
+      onPress={() => setScheduleEnabled(true)}
+     >
+      تطبيق ساعات العمل
+     </Button>
+     <Button
+      compact
+      selected={!scheduleEnabled}
+      variant={!scheduleEnabled ? 'tonal' : 'secondary'}
+      disabled={busy}
+      onPress={() => setScheduleEnabled(false)}
+     >
+      من دون جدول أسبوعي
+     </Button>
+    </Row>
+    {scheduleEnabled && weeklyHours.every(day => day.length === 0) ? (
+     <Body align="right" role="status" color="warning">لا توجد فترات محفوظة؛ سيبقى المتجر مغلقًا أمام الطلبات الجديدة طوال الأسبوع.</Body>
+    ) : null}
+    {dayNames.map((dayName, day) => {
+     const periods = weeklyHours[day] ?? [];
+     return <Stack key={dayName} gap="sm" padding="sm" radius="control" background="surface" borderWidth={1} borderColor="border" testID={`weekly-hours-day-${day}`}>
+      <Row alignItems="center" gap="sm">
+       <Body align="right" emphasis="strong">{dayName}</Body>
+       <Button compact variant="ghost" disabled={busy || periods.length >= 8} onPress={() => addPeriod(day)}>
+        إضافة فترة
+       </Button>
+      </Row>
+      {!periods.length ? <Body align="right" color="muted">مغلق</Body> : null}
+      {periods.map((period, index) => (
+       <Stack key={period.key} gap="xs">
+        <Row alignItems="center" gap="xs" flexWrap="wrap">
+         <Field
+          flex={1}
+          direction="ltr"
+          align="center"
+          aria-label={`${dayName} الفترة ${index + 1} وقت الفتح`}
+          placeholder="09:00"
+          maxLength={5}
+          value={period.opensAt}
+          disabled={busy}
+          onChangeText={value => updatePeriod(day, index, 'opensAt', value)}
+         />
+         <Body color="muted">إلى</Body>
+         <Field
+          flex={1}
+          direction="ltr"
+          align="center"
+          aria-label={`${dayName} الفترة ${index + 1} وقت الإغلاق`}
+          placeholder="17:00 أو 24:00"
+          maxLength={5}
+          value={period.closesAt}
+          disabled={busy}
+          onChangeText={value => updatePeriod(day, index, 'closesAt', value)}
+         />
+         <Button compact variant="danger" disabled={busy} onPress={() => removePeriod(day, index)}>
+          حذف
+         </Button>
+        </Row>
+        {period.closesAt === '24:00' ? <Body align="right" color="muted">24:00 تعني نهاية هذا اليوم.</Body> : null}
+       </Stack>
+      ))}
+     </Stack>;
+    })}
+    {!hoursValid ? <Body align="right" role="alert" color="danger">أدخل أوقاتًا بصيغة HH:MM، واجعل الفترات غير متداخلة حتى عند امتدادها إلى اليوم التالي.</Body> : null}
+    <Button
+     variant="primary"
+     disabled={busy || !hoursChanged || !hoursValid}
+     onPress={() => onSave({
+      acceptingOrders: availability.acceptingOrders,
+      pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
+      pickupEnabled,
+      deliveryEnabled,
+      scheduleEnabled,
+      weeklyHours: configuredHours,
+      revision: availability.revision,
+     })}
+    >
+     حفظ ساعات العمل
+    </Button>
+   </Stack>
   </Stack>
  );
 }

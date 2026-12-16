@@ -3,6 +3,7 @@ import type { Order, OrderTransitionInput } from '@bthwani/api-client';
 
 type Props = {
  orders: Order[];
+ pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
@@ -18,7 +19,7 @@ const statusLabel: Record<Order['status'], string> = {
 };
 
 const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
- expired: 'انتهت مهلة العرض. بانتظار اختيار العميل للتوصيل أو الاستلام.',
+ expired: 'انتهت مهلة العرض. بانتظار اختيار العميل.',
  offered: 'بانتظار قبول كابتن من المتجر',
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
@@ -26,7 +27,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
+export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition }: Props) {
  return (
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
@@ -88,6 +89,8 @@ export function OrdersPanel({ orders, busy, onRefresh, onTransition }: Props) {
         </>
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
+        order.totalMinor > 0 && pickupEnabled === false ?
+        <Body align="right" color="warning">الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.</Body> :
         <Button
          variant="primary"
          disabled={busy}

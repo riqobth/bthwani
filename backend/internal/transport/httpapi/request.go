@@ -17,6 +17,16 @@ import (
 // and authorization remain with their respective owners.
 
 func DecodeObjectFields(body io.Reader, limit int, names ...string) (map[string]any, bool) {
+	return decodeObjectFields(body, limit, names, nil, true)
+}
+
+// DecodeObjectFieldsWithOptional accepts every required field and any subset
+// of the listed optional fields while retaining the same strict JSON checks.
+func DecodeObjectFieldsWithOptional(body io.Reader, limit int, required, optional []string) (map[string]any, bool) {
+	return decodeObjectFields(body, limit, required, optional, false)
+}
+
+func decodeObjectFields(body io.Reader, limit int, required, optional []string, exact bool) (map[string]any, bool) {
 	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
 	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
 		return nil, false
@@ -26,11 +36,12 @@ func DecodeObjectFields(body io.Reader, limit int, names ...string) (map[string]
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 		return nil, false
 	}
-	fields := make(map[string]any, len(names))
+	fields := make(map[string]any, len(required)+len(optional))
+	allowed := append(append([]string(nil), required...), optional...)
 	for dec.More() {
 		key, err := dec.Token()
 		k, valid := key.(string)
-		if err != nil || !valid || !slices.Contains(names, k) {
+		if err != nil || !valid || !slices.Contains(allowed, k) {
 			return nil, false
 		}
 		if _, exists := fields[k]; exists {
@@ -48,7 +59,15 @@ func DecodeObjectFields(body io.Reader, limit int, names ...string) (map[string]
 	if _, err := dec.Token(); err != io.EOF {
 		return nil, false
 	}
-	return fields, len(fields) == len(names)
+	for _, name := range required {
+		if _, ok := fields[name]; !ok {
+			return nil, false
+		}
+	}
+	if exact && len(fields) != len(required) {
+		return nil, false
+	}
+	return fields, true
 }
 
 func isCanonicalDigits(s string) bool {

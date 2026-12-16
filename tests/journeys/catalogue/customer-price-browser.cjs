@@ -138,6 +138,15 @@ async function verify(){
    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
    const savedCart=page.getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
    await savedCart.waitFor();
+   stage='find saved cart by Store name, activity, city and exact Arabic number';
+   const search=page.getByLabel('البحث في المتاجر');
+   await search.fill('صَنعاء   بقالة للنشر');
+   await savedCart.waitFor();
+   await search.fill('صنعاء نشاط غير موجود');
+   await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+   assert.equal(await savedCart.count(),0);
+   await search.fill(String(storeId).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]));
+   await savedCart.waitFor();
    stage='review fixed-pack after authoritative Merchant price change';
    // A real authorized Merchant update while the Customer browses away.
    const merchantContext=await browser.newContext();
@@ -232,21 +241,86 @@ async function verify(){
    const availRes=await fetch(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
    assert.equal(availRes.status,200,'GET availability status '+availRes.status);
    const currentAvail=await availRes.json();
-   const pauseRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:false,pauseReason:'استراحة الغداء',revision:currentAvail.revision})});
+   let latestAvail=currentAvail;
+   const saveAvailability=async(changes)=>fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({
+    acceptingOrders:latestAvail.acceptingOrders,pauseReason:latestAvail.pauseReason,
+    pickupEnabled:latestAvail.pickupEnabled,deliveryEnabled:latestAvail.deliveryEnabled,
+    revision:latestAvail.revision,...changes,
+   })});
+   stage='verify scheduled closure is visible and blocks Customer checkout';
+   const closedSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:[[],[],[],[],[],[],[]]});
+   assert.equal(closedSchedule.status,200,'PUT closed schedule status '+closedSchedule.status);
+   latestAvail=await closedSchedule.json();
+   assert.equal(latestAvail.openNow,false);
+   await page.goto(url);
+   await page.getByText('خارج ساعات العمل المحددة',{exact:true}).first().waitFor();
+   await page.getByText('تصفّح المتجر',{exact:true}).first().click();
+   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).waitFor();
+   await add(free).click();
+   assert.ok(await confirm.isDisabled());
+   stage='verify saved open hours permit checkout and schedule off preserves the hours';
+   const allDayHours=Array.from({length:7},()=>[{opensAt:'00:00',closesAt:'24:00'}]);
+   const openSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:allDayHours});
+   assert.equal(openSchedule.status,200,'PUT open schedule status '+openSchedule.status);
+   latestAvail=await openSchedule.json();
+   assert.equal(latestAvail.openNow,true);
+   await page.goto(url+'/?shop='+storeId);
+   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count().then(count=>assert.equal(count,0));
+   await add(free).click();
+   assert.ok(await confirm.isEnabled());
+   const scheduledCheckout=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await confirm.click();
+   const scheduledResult=await scheduledCheckout;
+   assert.equal(scheduledResult.status(),200);
+   const scheduledOrder=await scheduledResult.json();
+   const scheduledCard=page.getByText('طلب رقم '+scheduledOrder.id,{exact:true}).locator('..');
+   await scheduledCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+   await scheduledCard.getByText('إلغاء الطلب',{exact:true}).click();
+   const scheduleCancellation=page.waitForResponse(r=>r.url()===url+'/orders/'+scheduledOrder.id+'/cancel'&&r.request().method()==='POST');
+   await scheduledCard.getByText('تأكيد الإلغاء',{exact:true}).click();
+   assert.equal((await scheduleCancellation).status(),200);
+   const disabledSchedule=await saveAvailability({scheduleEnabled:false,weeklyHours:allDayHours});
+   assert.equal(disabledSchedule.status,200,'PUT disabled schedule status '+disabledSchedule.status);
+   latestAvail=await disabledSchedule.json();
+   assert.equal(latestAvail.scheduleEnabled,false);
+   assert.deepEqual(latestAvail.weeklyHours,allDayHours);
+   stage='verify paused store discovery and checkout guard';
+   const pauseRes=await saveAvailability({acceptingOrders:false,pauseReason:'استراحة الغداء'});
    assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
-   const pausedAvail=await pauseRes.json();
+   latestAvail=await pauseRes.json();
    try{
     await page.goto(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByText('توصيل',{exact:true}).first().waitFor();
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByText('توصيل',{exact:true}).first().waitFor();
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
+    stage='reopen store before testing delivery-only eligibility';
+    const reopened=await saveAvailability({acceptingOrders:true,pauseReason:''});
+    assert.equal(reopened.status,200,'PUT reopen orders status '+reopened.status);
+    latestAvail=await reopened.json();
+    assert.equal(latestAvail.scheduleEnabled,false);
+    assert.deepEqual(latestAvail.weeklyHours,allDayHours);
+    stage='delivery-only store blocks free pickup but accepts a mixed cart';
+    const deliveryOnly=await saveAvailability({pickupEnabled:false,deliveryEnabled:true});
+    assert.equal(deliveryOnly.status,200);
+    latestAvail=await deliveryOnly.json();
+    await page.goto(url+'/?shop='+storeId);
+    await add(free).click();
+    await page.getByText('الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.',{exact:true}).waitFor();
+    assert.ok(await confirm.isDisabled());
+    await add(paid).click();
+    await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
+    assert.ok(await confirm.isEnabled());
    }finally{
-    const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',revision:pausedAvail.revision})});
+    const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',pickupEnabled:currentAvail.pickupEnabled,deliveryEnabled:currentAvail.deliveryEnabled,revision:latestAvail.revision})});
     assert.equal(reopenRes.status,200,'PUT reopen status '+reopenRes.status);
    }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');

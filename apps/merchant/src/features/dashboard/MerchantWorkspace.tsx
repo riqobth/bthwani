@@ -290,7 +290,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setBusy(true);setError('');setNotice('');
   setStockDetail(null);
   try{
-   setOrders(await client.storeOrders(session,selected.id));
+   const [rows,methods]=await Promise.all([
+    client.storeOrders(session,selected.id),
+    client.storeAvailability(session,selected.id),
+   ]);
+   setAvailability(methods);
+   setOrders(rows);
   }catch(e){
    setOrders([]);setError(explain(e));
   }finally{setBusy(false)}
@@ -409,16 +414,18 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function saveAvailability(input:SetStoreAvailabilityInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  const wasAccepting=availability?.acceptingOrders;
   try{
    const saved=await client.setStoreAvailability(session,selected.id,input);
    setAvailability(saved);
-   setNotice(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.');
+   setNotice(input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
+    saved.acceptingOrders!==wasAccepting?(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.'):'تم تحديث طرق الخدمة المتاحة.');
   }catch(e){
    if(e instanceof ServiceError&&e.status===409){
     setError('تغيّرت حالة استقبال الطلبات. نعرض النسخة الحالية.');
     try{setAvailability(await client.storeAvailability(session,selected.id))}catch{}
    }else if(e instanceof ServiceError&&e.status===400){
-    setError('تحقق من سبب الإيقاف المؤقت.');
+    setError('تحقق من سبب الإيقاف المؤقت وطرق الخدمة.');
    }else{
     setError(explain(e));
    }
@@ -490,7 +497,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} busy={busy} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
-     {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {orders?<OrdersPanel orders={orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>

@@ -303,6 +303,7 @@ try:
   check('concurrent creation returns one Store',all(r==results[0] and r[0]==200 for r in results))
   created=results[0][1]
   check('single durable draft',sql("SELECT count(*) FROM merchants.store_drafts")=='1' and created['name']==draft['name'])
+  check('unpublished owner Store keeps disabled schedule open without exposing schedule data publicly',get(f"/stores/{created['id']}/availability",a[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':[[],[],[],[],[],[],[]],'revision':'1'}))
   check('browser replay after unknown outcome',browser_call(b1,'/stores','POST',draft)==(200,created))
   check('changed request conflicts',create(a[1],{**draft,'name':'another'})[0]==409)
   check('other Merchant cannot replay',create(b[1])[0]==409)
@@ -368,8 +369,21 @@ try:
   pub_win=next(r[1] for r in pub_results if r[0]==200)
   check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':''}
+  empty_hours=[[],[],[],[],[],[],[]]
+  all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours}
   check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
+  boundary_results=sql(f"""BEGIN;
+    UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};
+    WITH sunday AS (SELECT date_trunc('week',DATE '2026-12-21'::timestamp)-interval '1 day' AS local_date),
+    instants AS (SELECT n,local_date+time_offset AS local_time FROM sunday CROSS JOIN (VALUES
+      (1,interval '21 hours 59 minutes'),(2,interval '22 hours'),
+      (3,interval '1 day 1 hour 59 minutes'),(4,interval '1 day 2 hours')
+    ) AS t(n,time_offset))
+    SELECT string_agg(merchants.store_schedule_open({pub_id},local_time AT TIME ZONE 'Asia/Aden')::text,',' ORDER BY n) FROM instants;
+    ROLLBACK;""")
+  check('weekly schedule uses Sunday rollover and inclusive-open exclusive-close Aden boundaries','false,true,true,false' in boundary_results.splitlines())
   st,d_profile=get(pub_profile_path,d[1])
   check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
   stage='store catalog and offers'
@@ -506,10 +520,26 @@ try:
   check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
   avail_path=f'/stores/{pub_id}/availability'
-  check('default store availability is open and scoped',get(avail_path,d[1])==(200,{'acceptingOrders':True,'pauseReason':'','revision':'1'}) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
-  check('invalid store availability payload rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(c[1]))[0]==403)
-  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'1'},token(d[1]))
-  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'2'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'1'},token(d[1]))[0]==409)
+  default_availability={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'revision':'1'}
+  check('default store availability is open and scoped with no invented hours',get(avail_path,d[1])==(200,default_availability) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
+  check('invalid store availability and weekly hours payloads rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':False,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','weeklyHours':empty_hours},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':[[{'opensAt':'22:00','closesAt':'02:00'}],[{'opensAt':'01:59','closesAt':'03:00'}],[],[],[],[],[]]},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(c[1]))[0]==403)
+  stock_before_schedule=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
+  st,closed_availability=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':empty_hours},token(d[1]))
+  closed_public={**expected_pub,'scheduleEnabled':True,'openNow':False}
+  check('merchant can explicitly close every day and Customer discovery reflects Aden hours',st==200 and closed_availability=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':True,'openNow':False,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'revision':'2'} and get(f'/public/stores/{pub_id}')==(200,closed_public))
+  blocked_schedule=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  replay_during_schedule=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('closed weekly hours block only new checkout without reserving stock while prior request replays',blocked_schedule[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule and replay_during_schedule[0]==200 and replay_during_schedule[1]['id']==o4['id'])
+  st,opened_availability=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'2','scheduleEnabled':True,'weeklyHours':all_day_hours},token(d[1]))
+  check('all-day weekly intervals reopen checkout at the exact Aden timezone',st==200 and opened_availability['openNow'] is True and opened_availability['weeklyHours']==all_day_hours and opened_availability['revision']=='3' and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
+  st,scheduled_order=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030302','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  st,cancelled_scheduled_order=call(url,f"/orders/{scheduled_order['id']}/cancel",'POST',{'revision':'1'},token(a[1])) if st==200 else (0,None)
+  check('open weekly hours allow checkout and cancellation restores stock',scheduled_order['status']=='pending' and st==200 and cancelled_scheduled_order['status']=='cancelled' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule)
+  st,disabled_schedule=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','scheduleEnabled':False,'weeklyHours':all_day_hours},token(d[1]))
+  expected_pub={**expected_pub,'weeklyHours':all_day_hours}
+  check('disabling the weekly schedule preserves the merchant hours without changing manual order state',st==200 and disabled_schedule=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':all_day_hours,'revision':'4'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'4'},token(d[1]))
+  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={**default_availability,'acceptingOrders':False,'pauseReason':'جرد مؤقت','weeklyHours':all_day_hours,'revision':'5'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'4'},token(d[1]))[0]==409)
   paused_pub={**expected_pub,'acceptingOrders':False,'pauseReason':'جرد مؤقت'}
   check('paused store remains visible on public discovery with pause reason',get('/public/stores')==(200,[paused_pub]) and get(f'/public/stores/{pub_id}')==(200,paused_pub))
   stock_before_paused=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
@@ -528,8 +558,8 @@ try:
   check('conflicting same-rounded settlement retry rejected',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':501},token(d[1]))[0]==409 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
-  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'2'},token(d[1]))
-  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={'acceptingOrders':True,'pauseReason':'','revision':'3'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'5'},token(d[1]))
+  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={**default_availability,'weeklyHours':all_day_hours,'revision':'6'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
@@ -584,6 +614,10 @@ try:
   check('retry does not extend availability',set_window(cap1,1,duration)==(200,{'revision':'2'}) and expiry()==original and 0<get(availability,cap1[1])[1]['remainingSeconds']<=60*duration)
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
+  st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'6'},token(d[1]))
+  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'7'} and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
+  st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'7'},token(d[1]))
+  check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'8'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
   status,offers=get('/orders/deliveries',cap1[1])
@@ -810,7 +844,25 @@ try:
   check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
   check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
   check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
-  check('historical readback fixture completed',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
+  def set_pickup(enabled):
+   st,current=get(avail_path,d[1])
+   writable={k:current[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+   expected={**current,'pickupEnabled':enabled,'revision':str(int(current['revision'])+1)}
+   check('merchant changes pickup eligibility and preserves omitted schedule',st==200 and call(url,avail_path,'PUT',{**writable,'pickupEnabled':enabled},token(d[1]))==(200,expected))
+  def complete_legacy():
+   return call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))
+  set_pickup(False)
+  before_pickup=get(f'/orders/{legacy_id}',a[1])
+  check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   pickup={'name':pub_store['name'],'orderId':legacy_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
+  else:
+   set_pickup(True)
+  check('historical readback fixture completed',complete_legacy()[0]==200)
+  set_pickup(False)
+  check('pickup completion retry survives method change',complete_legacy()[0]==200)
+  set_pickup(True)
   sql(f"DELETE FROM finance.order_commission_terms WHERE order_id={legacy_id}")
   check('legacy held obligation returned to Operator with explicit null',any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
   check('legacy hold cannot be reinterpreted or silently settled',call(url,f'/operator/orders/{legacy_id}/settle','POST',None,token(op[1]))[0]==409 and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held')
@@ -994,13 +1046,18 @@ try:
    check('cancel committed race fixture',call(url,f'/orders/{rid}/cancel','POST',{'revision':'1'},token(a[1]))[0]==200 and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)
   else:
    check('closure wins race without order stock or money effect',get(race_receipt,a[1])[0]==404 and call(url,'/orders','POST',race_req,token(a[1]))[0]==409 and zero_state()==before_race)
+  set_pickup(False)
   before_zero=zero_state()
   free_order_req=zero_order(12,[(free_id,1)])
+  check('delivery-only refuses free checkout without reservations or financial effects',call(url,'/orders','POST',free_order_req,token(a[1]))[0]==409 and zero_state()==before_zero)
+  set_pickup(True)
   before_ledger=sql("SELECT count(*) FROM finance.journal_entries")
   with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
    attempts=list(pool.map(lambda _:call(url,'/orders','POST',free_order_req,token(a[1])),range(3)))
   check('concurrent free checkout reserves only once and requires no payment',all(x==attempts[0] and x[0]==200 for x in attempts) and attempts[0][1]['totalMinor']==0 and attempts[0][1]['paymentStatus']=='not_required')
   fid=attempts[0][1]['id']
+  set_pickup(False)
+  check('committed free pickup replays after pickup disabled',call(url,'/orders','POST',free_order_req,token(a[1]))==attempts[0])
   check('free order preserves terms and exact reservation without any ledger effect',sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={fid}")=='held:1' and sql(f"SELECT count(*) FROM finance.order_commission_terms WHERE order_id={fid}")=='1' and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   check('free order refuses wallet payment and foreign cancellation',call(url,f'/orders/{fid}/pay','POST',{'requestId':'b3500000-0000-4000-8000-000000000001'},token(a[1]))[0]==409 and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(b[1]))[0]==404 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   status,free_cancel=call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))
@@ -1009,7 +1066,8 @@ try:
   check('mixed shared demand still cannot oversell',call(url,'/orders','POST',zero_order(13,[(free_id,3),(paid_id,3)]),token(a[1]))[0]==409 and zero_state()==before_zero)
   mixed_req=zero_order(14,[(paid_id,1),(free_id,2)])
   status,mixed=call(url,'/orders','POST',mixed_req,token(a[1]))
-  check('mixed checkout succeeds',status==200)
+  check('delivery-only mixed checkout succeeds',status==200)
+  set_pickup(True)
   mid=mixed['id']
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
   check('synthetic credit for exact mixed-order payment',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000015','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
@@ -1028,7 +1086,7 @@ try:
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
-   check('actual Customer browser creates free pickup and mixed order',len(created_browser)==2+int(pack_id is not None) and len(browser_free)==len(browser_mixed)==1 and browser_free[0]['status']=='cancelled' and browser_free[0]['paymentStatus']=='not_required' and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
     check('fixed pack browser order preserves original measured label and exact reservation release',len(pack_orders)==1 and pack_orders[0]['status']=='cancelled' and pack_orders[0]['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={pack_orders[0]['id']}")=='released:3' and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
@@ -1042,7 +1100,9 @@ try:
   for action,revision in [('accept',1),('mark_ready',2)]:
    check('free pickup '+action,call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('free pickup does not authorize unqualified delivery',call(url,f'/orders/{done_id}/delivery','POST',{'action':'request','revision':'3'},token(a[1]))[0]==409)
+  set_pickup(False)
   check('merchant completes free pickup',call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200 and get(f'/orders/{done_id}',a[1])[1]['paymentStatus']=='not_required' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={done_id}")=='consumed:1')
+  set_pickup(True)
   check('completed free pickup is not a settlement obligation',all(o['orderId']!=done_id for o in get('/operator/orders/unsettled',op[1])[1]) and call(url,f'/operator/orders/{done_id}/settle','POST',None,token(op[1]))[0]==409 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

@@ -180,6 +180,11 @@ Sign in to reserve stock. The app submits the reviewed title, unit, currency
 and unit price on each line. Any mismatch rolls back the reservation. Legacy
 requests without any expected offers retain server pricing. Confirm wallet
 payment separately. The delivery demo funds only the original order.
+A zero-total order requires pickup at checkout and retains that pickup if the
+Store changes methods later. For positive totals, including mixed carts, the
+Store must allow pickup at walk-in completion or delivery at dispatch request.
+A method change does not revoke an active dispatch or invalidate a retry of
+a committed command. Refresh Merchant orders to reload service methods.
 Cancellation while pending releases an existing hold and restores stock.
 A lost checkout reply can be retried with the same request ID in memory.
 After restarting the app, check order history before creating another order.

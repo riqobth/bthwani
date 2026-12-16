@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Stack } from '@bthwani/ui-expo/components';
 import { type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
 import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
+import { searchPublishedStores } from './store-search';
 import { MarketplaceResults,StoreExperience } from './StoreExperience';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
@@ -28,7 +29,9 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  }
  const retry=scope?pending:null;
  const [confirmClose,setConfirmClose]=useState(false);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout must revoke the previous confirmation.
  useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly retries the same route after a failed read or checkout.
  useEffect(()=>{
   let active=true;
   setDetail(undefined);setStores(undefined);setError(false);
@@ -90,7 +93,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    return editLine(prev,item,String(next));
   });
  }
- const matches=stores?.filter(s=>[s.name,s.city,s.activity].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
+ const matches=stores&&searchPublishedStores(stores,query);
  return <Stack gap="lg">
   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>كل المتاجر</Button>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
