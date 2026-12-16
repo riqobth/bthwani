@@ -35,7 +35,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const closuresChanged = JSON.stringify(closedDates) !== JSON.stringify(availability.closedDates);
  const hoursValid = isValidWeeklyHours(configuredHours);
  const canAddClosure = !closedDates.includes(closedDateInput) &&
-  isValidScheduleClosureDates([...closedDates, closedDateInput].sort());
+  isValidScheduleClosureDates([...closedDates, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
  const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
  function updatePeriod(day: number, index: number, field: 'opensAt' | 'closesAt', value: string) {
@@ -59,7 +59,7 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
 
  function addClosureDate() {
   if (!canAddClosure) return;
-  setClosedDates(current => [...current, closedDateInput].sort());
+  setClosedDates(current => [...current, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
   setClosedDateInput('');
  }
 

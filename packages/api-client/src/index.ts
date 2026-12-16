@@ -356,13 +356,13 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   setStoreAvailability:(s:Session,id:number,body:SetStoreAvailabilityInput):Promise<StoreAvailability>=>bounded(async signal=>{
    const hasWeeklySettings=body.scheduleEnabled!==undefined||body.weeklyHours!==undefined;
    const hasClosureSettings=body.closedDates!==undefined;
-   const closedDates=hasClosureSettings?[...body.closedDates!].sort():undefined;
    if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
     typeof body.pickupEnabled!=='boolean'||typeof body.deliveryEnabled!=='boolean'||
     (!body.pickupEnabled&&!body.deliveryEnabled)||
     (hasWeeklySettings&&(typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)))||
     (hasClosureSettings&&!isValidScheduleClosureDates(body.closedDates))||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   const closedDates=body.closedDates?.slice().sort((left,right)=>left.localeCompare(right,'en'));
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
    const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{
