@@ -7502,6 +7502,7 @@
     "/public/service-areas": {
       "get": {
         "operationId": "ListActiveServiceAreas",
+        "security": [],
         "responses": {
           "200": {
             "description": "Active operator-authored cities and service areas",
@@ -8072,6 +8073,26 @@
           },
           "403": {
             "description": "Actor is not an active operator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Parent city absent or inactive",
             "content": {
               "application/json": {
                 "schema": {

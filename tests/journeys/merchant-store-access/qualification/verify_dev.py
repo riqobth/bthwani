@@ -758,9 +758,23 @@ try:
    check('operator browser published store',store_projection(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
+  stage='atomic geography mutation readback'
+  readback_failure_city={'name':'Synthetic rollback geography city','countryCode':'YE'}
+  sql("REVOKE SELECT ON geography.operator_service_areas FROM scope_runtime")
+  try:
+   rejected_city=call(url,'/operator/cities','POST',readback_failure_city,token(op[1]))
+  finally:
+   sql("GRANT SELECT ON geography.operator_service_areas TO scope_runtime")
+  check('geography write rolls back if transaction readback is unavailable',
+        rejected_city[0]==503 and sql("SELECT count(*) FROM geography.cities WHERE name='Synthetic rollback geography city'")=='0')
+
   stage='store service area assignment and discovery'
   st,geo_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن جغرافيا'},token(op[1]))
   check('operator creates city for store service area checks',st==200)
+  check('geography reports an unknown parent city as absent',
+        call(url,'/operator/cities/9007199254740991/service-areas','POST',{'name':'Synthetic missing parent'},token(op[1]))[0]==404)
+  check('geography rejects a maximal stale revision without integer overflow',
+        call(url,f"/operator/cities/{geo_city['id']}",'PUT',{'name':geo_city['name'],'countryCode':geo_city['countryCode'],'active':True,'revision':'9223372036854775807'},token(op[1]))[0]==409)
   st,geo_area_b=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المنصورة جغرافيا'},token(op[1]))
   st2,geo_area_a=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المعلا جغرافيا'},token(op[1]))
   st3,geo_area_c=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'كريتر غير مخدوم'},token(op[1]))

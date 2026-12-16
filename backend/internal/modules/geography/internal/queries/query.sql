@@ -26,3 +26,11 @@ SELECT geography.create_service_area(sqlc.arg(operator_subject)::uuid,
 SELECT geography.update_service_area(sqlc.arg(operator_subject)::uuid,
     sqlc.arg(service_area_id)::bigint, sqlc.arg(expected_revision)::bigint,
     sqlc.arg(name)::text, sqlc.arg(active)::boolean)::bigint AS revision;
+
+-- name: ReadOperatorCity :one
+SELECT city_id, country_code, city_name, city_active, city_revision
+FROM geography.operator_service_areas WHERE city_id=sqlc.arg(city_id)::bigint LIMIT 1;
+
+-- name: ReadOperatorServiceArea :one
+SELECT service_area_id, city_id, service_area_name, service_area_active, service_area_revision
+FROM geography.operator_service_areas WHERE service_area_id=sqlc.arg(service_area_id)::bigint;

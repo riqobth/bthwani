@@ -1,6 +1,7 @@
 package geography
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -73,27 +74,14 @@ func (a Geography) CreateCity(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	id, err := a.queries.CreateCity(r.Context(), queries.CreateCityParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CountryCode: country, Name: name})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if id < 0 {
-		writeMutationError(w, id)
-		return
-	}
-	rows, err := a.queries.ListOperatorServiceAreas(r.Context())
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	for _, row := range rows {
-		if row.CityID == id {
-			httpapi.WriteJSON(w, 200, httpapi.City{Id: id, CountryCode: row.CountryCode, Name: row.CityName, Active: row.CityActive, Revision: strconv.FormatInt(row.CityRevision, 10)})
-			return
+	mutateGeography(a, w, r, func(ctx context.Context, q *queries.Queries) (httpapi.City, int64, error) {
+		id, err := q.CreateCity(ctx, queries.CreateCityParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CountryCode: country, Name: name})
+		if err != nil || id <= 0 {
+			return httpapi.City{}, id, err
 		}
-	}
-	httpapi.WriteError(w, 503)
+		row, err := q.ReadOperatorCity(ctx, id)
+		return httpapi.City{Id: row.CityID, CountryCode: row.CountryCode, Name: row.CityName, Active: row.CityActive, Revision: strconv.FormatInt(row.CityRevision, 10)}, id, err
+	})
 }
 
 func (a Geography) UpdateCity(w http.ResponseWriter, r *http.Request, id int64) {
@@ -118,27 +106,14 @@ func (a Geography) UpdateCity(w http.ResponseWriter, r *http.Request, id int64) 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	next, err := a.queries.UpdateCity(r.Context(), queries.UpdateCityParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CityID: id, ExpectedRevision: revision, CountryCode: country, Name: name, Active: active})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if next < 0 {
-		writeMutationError(w, next)
-		return
-	}
-	rows, err := a.queries.ListOperatorServiceAreas(r.Context())
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	for _, row := range rows {
-		if row.CityID == id {
-			httpapi.WriteJSON(w, 200, httpapi.City{Id: id, CountryCode: row.CountryCode, Name: row.CityName, Active: row.CityActive, Revision: strconv.FormatInt(row.CityRevision, 10)})
-			return
+	mutateGeography(a, w, r, func(ctx context.Context, q *queries.Queries) (httpapi.City, int64, error) {
+		next, err := q.UpdateCity(ctx, queries.UpdateCityParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CityID: id, ExpectedRevision: revision, CountryCode: country, Name: name, Active: active})
+		if err != nil || next <= 0 {
+			return httpapi.City{}, next, err
 		}
-	}
-	httpapi.WriteError(w, 404)
+		row, err := q.ReadOperatorCity(ctx, id)
+		return httpapi.City{Id: row.CityID, CountryCode: row.CountryCode, Name: row.CityName, Active: row.CityActive, Revision: strconv.FormatInt(row.CityRevision, 10)}, next, err
+	})
 }
 
 func (a Geography) CreateServiceArea(w http.ResponseWriter, r *http.Request, cityId int64) {
@@ -160,27 +135,14 @@ func (a Geography) CreateServiceArea(w http.ResponseWriter, r *http.Request, cit
 		httpapi.WriteError(w, 400)
 		return
 	}
-	id, err := a.queries.CreateServiceArea(r.Context(), queries.CreateServiceAreaParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CityID: cityId, Name: name})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if id < 0 {
-		writeMutationError(w, id)
-		return
-	}
-	rows, err := a.queries.ListOperatorServiceAreas(r.Context())
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	for _, row := range rows {
-		if row.ServiceAreaID.Valid && row.ServiceAreaID.Int64 == id {
-			httpapi.WriteJSON(w, 200, toServiceArea(row))
-			return
+	mutateGeography(a, w, r, func(ctx context.Context, q *queries.Queries) (httpapi.ServiceArea, int64, error) {
+		id, err := q.CreateServiceArea(ctx, queries.CreateServiceAreaParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, CityID: cityId, Name: name})
+		if err != nil || id <= 0 {
+			return httpapi.ServiceArea{}, id, err
 		}
-	}
-	httpapi.WriteError(w, 503)
+		row, err := q.ReadOperatorServiceArea(ctx, id)
+		return httpapi.ServiceArea{Id: row.ServiceAreaID.Int64, CityId: row.CityID, Name: row.ServiceAreaName.String, Active: row.ServiceAreaActive.Bool, Revision: strconv.FormatInt(row.ServiceAreaRevision.Int64, 10)}, id, err
+	})
 }
 
 func (a Geography) UpdateServiceArea(w http.ResponseWriter, r *http.Request, id int64) {
@@ -204,31 +166,40 @@ func (a Geography) UpdateServiceArea(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 400)
 		return
 	}
-	next, err := a.queries.UpdateServiceArea(r.Context(), queries.UpdateServiceAreaParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, ServiceAreaID: id, ExpectedRevision: revision, Name: name, Active: active})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if next < 0 {
-		writeMutationError(w, next)
-		return
-	}
-	rows, err := a.queries.ListOperatorServiceAreas(r.Context())
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	for _, row := range rows {
-		if row.ServiceAreaID.Valid && row.ServiceAreaID.Int64 == id {
-			httpapi.WriteJSON(w, 200, toServiceArea(row))
-			return
+	mutateGeography(a, w, r, func(ctx context.Context, q *queries.Queries) (httpapi.ServiceArea, int64, error) {
+		next, err := q.UpdateServiceArea(ctx, queries.UpdateServiceAreaParams{OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, ServiceAreaID: id, ExpectedRevision: revision, Name: name, Active: active})
+		if err != nil || next <= 0 {
+			return httpapi.ServiceArea{}, next, err
 		}
-	}
-	httpapi.WriteError(w, 404)
+		row, err := q.ReadOperatorServiceArea(ctx, id)
+		return httpapi.ServiceArea{Id: row.ServiceAreaID.Int64, CityId: row.CityID, Name: row.ServiceAreaName.String, Active: row.ServiceAreaActive.Bool, Revision: strconv.FormatInt(row.ServiceAreaRevision.Int64, 10)}, next, err
+	})
 }
 
-func toServiceArea(v queries.GeographyOperatorServiceArea) httpapi.ServiceArea {
-	return httpapi.ServiceArea{Id: v.ServiceAreaID.Int64, CityId: v.CityID, Name: v.ServiceAreaName.String, Active: v.ServiceAreaActive.Bool, Revision: strconv.FormatInt(v.ServiceAreaRevision.Int64, 10)}
+// Keep the mutation and its exact readback under the same row locks.
+// The only successful response follows a successful transaction commit.
+func mutateGeography[T any](a Geography, w http.ResponseWriter, r *http.Request, fn func(context.Context, *queries.Queries) (T, int64, error)) {
+	ctx := r.Context()
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	defer tx.Rollback(ctx)
+	body, code, err := fn(ctx, a.queries.WithTx(tx))
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if code <= 0 {
+		writeMutationError(w, code)
+		return
+	}
+	if err := tx.Commit(ctx); err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, body)
 }
 
 func writeMutationError(w http.ResponseWriter, code int64) {

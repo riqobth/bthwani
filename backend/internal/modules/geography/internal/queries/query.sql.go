@@ -116,6 +116,58 @@ func (q *Queries) ListOperatorServiceAreas(ctx context.Context) ([]GeographyOper
 	return items, nil
 }
 
+const readOperatorCity = `-- name: ReadOperatorCity :one
+SELECT city_id, country_code, city_name, city_active, city_revision
+FROM geography.operator_service_areas WHERE city_id=$1::bigint LIMIT 1
+`
+
+type ReadOperatorCityRow struct {
+	CityID       int64
+	CountryCode  string
+	CityName     string
+	CityActive   bool
+	CityRevision int64
+}
+
+func (q *Queries) ReadOperatorCity(ctx context.Context, cityID int64) (ReadOperatorCityRow, error) {
+	row := q.db.QueryRow(ctx, readOperatorCity, cityID)
+	var i ReadOperatorCityRow
+	err := row.Scan(
+		&i.CityID,
+		&i.CountryCode,
+		&i.CityName,
+		&i.CityActive,
+		&i.CityRevision,
+	)
+	return i, err
+}
+
+const readOperatorServiceArea = `-- name: ReadOperatorServiceArea :one
+SELECT service_area_id, city_id, service_area_name, service_area_active, service_area_revision
+FROM geography.operator_service_areas WHERE service_area_id=$1::bigint
+`
+
+type ReadOperatorServiceAreaRow struct {
+	ServiceAreaID       pgtype.Int8
+	CityID              int64
+	ServiceAreaName     pgtype.Text
+	ServiceAreaActive   pgtype.Bool
+	ServiceAreaRevision pgtype.Int8
+}
+
+func (q *Queries) ReadOperatorServiceArea(ctx context.Context, serviceAreaID int64) (ReadOperatorServiceAreaRow, error) {
+	row := q.db.QueryRow(ctx, readOperatorServiceArea, serviceAreaID)
+	var i ReadOperatorServiceAreaRow
+	err := row.Scan(
+		&i.ServiceAreaID,
+		&i.CityID,
+		&i.ServiceAreaName,
+		&i.ServiceAreaActive,
+		&i.ServiceAreaRevision,
+	)
+	return i, err
+}
+
 const updateCity = `-- name: UpdateCity :one
 SELECT geography.update_city($1::uuid, $2::bigint,
     $3::bigint, $4::text,

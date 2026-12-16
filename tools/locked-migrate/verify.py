@@ -419,6 +419,9 @@ try:
         result=finish(start(migrations,48))
         if result[0]:print("Attempt rollback projection diagnostic",result[2][-2000:],flush=True)
         check("v48 preserves retained attempt rows and keeps their base table private",result[0]==0 and version()=="48" and sql(attempt_snapshot)==before_rollback and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,49))
+        if result[0]:print("Geography replay diagnostic",result[2][-2000:],flush=True)
+        check("v49 preserves retained orders stock ledger and attempts",result[0]==0 and version()=="49" and sql(attempt_snapshot)==before_rollback and before_policy==committed_order_state())
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)
