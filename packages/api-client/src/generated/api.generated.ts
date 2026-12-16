@@ -3104,7 +3104,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Order cancelled, stock restored and any wallet hold released atomically */
+            /** @description Order cancelled, stock restored and any wallet hold released atomically. A ready explicit delivery can be cancelled before an active offer or Captain assignment. Withdraw an active offer first. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";

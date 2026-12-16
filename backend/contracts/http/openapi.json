@@ -3053,7 +3053,7 @@
         },
         "responses": {
           "200": {
-            "description": "Order cancelled, stock restored and any wallet hold released atomically",
+            "description": "Order cancelled, stock restored and any wallet hold released atomically. A ready explicit delivery can be cancelled before an active offer or Captain assignment. Withdraw an active offer first.",
             "content": {
               "application/json": {
                 "schema": {

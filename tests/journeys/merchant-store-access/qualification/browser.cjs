@@ -13,7 +13,7 @@ async function verify() {
   const browser = await launchBrowser();
   try {
     if (process.argv[2] === '--service-areas') {
-      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword] = args;
+      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword, merchantToken] = args;
       const merchContext = await browser.newContext();
       const page = await merchContext.newPage();
       await coverage.start(page, 'merchant', url);
@@ -74,6 +74,30 @@ async function verify() {
       assert.equal(createdOrder.deliveryDestination?.recipientName, 'سالم المتصفح');
       await custPage.getByText(`توصيل إلى: ${areaLabel} · سالم المتصفح · شارع المعلا 7`, { exact: true }).waitFor();
       console.log('PASS Merchant assigns Store service areas and Customer filters, views, and checks out with delivery destination');
+      const orderCard = custPage.getByText('طلب رقم '+createdOrder.id,{exact:true}).locator('..');
+      await orderCard.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).click();
+      const holdResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/pay' && r.request().method()==='POST');
+      await orderCard.getByRole('button',{name:/^تأكيد حجز /}).click();
+      assert.equal((await holdResponse).status(),200);
+      for (const [action,revision] of [['accept','1'],['mark_ready','2']]) {
+        const result = await fetch(url+'/stores/'+storeId+'/orders/'+createdOrder.id+'/transition', {
+          method:'POST', headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
+          body:JSON.stringify({action,revision}),
+        });
+        assert.equal(result.status,200);
+      }
+      await orderCard.getByText('جاهز للاستلام',{exact:true}).waitFor();
+      await orderCard.getByRole('button',{name:'إلغاء الطلب',exact:true}).click();
+      const releaseResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/cancel' && r.request().method()==='POST');
+      await orderCard.getByRole('button',{name:'تأكيد الإلغاء',exact:true}).click();
+      const cancelled = await releaseResponse;
+      assert.equal(cancelled.status(),200);
+      const release = await cancelled.json();
+      assert.equal(release.status,'cancelled');
+      assert.equal(release.paymentStatus,'released');
+      assert.deepEqual(release.deliveryDestination,createdOrder.deliveryDestination);
+      await orderCard.getByText('أُعيد المبلغ إلى المحفظة',{exact:true}).waitFor();
+      console.log('PASS Customer cancels a ready delivery before assignment and sees the original funds released');
       return;
     }
     const context = await browser.newContext();

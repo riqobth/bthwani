@@ -410,9 +410,12 @@ try:
         result=finish(start(migrations,46))
         if result[0]:print("Committed handover migration diagnostic",result[2][-2000:],flush=True)
         check("v46 changes only transition policy and preserves all retained orders stock and ledger",result[0]==0 and version()=="46" and before_policy==committed_order_state())
+        result=finish(start(migrations,47))
+        if result[0]:print("Unassigned delivery release migration diagnostic",result[2][-2000:],flush=True)
+        check("v47 preserves retained orders stock ledger and private cancellation boundary",result[0]==0 and version()=="47" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("real PostgreSQL preserves committed paid handover across Store availability changes and denies new ineligible reservations",handover.returncode==0)
+        check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)
         check("synthetic order handover fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2

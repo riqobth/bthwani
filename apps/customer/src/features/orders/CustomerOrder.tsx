@@ -12,6 +12,7 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
+ const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod==='delivery'&&(!stage||stage==='expired'));
  const canRequestDelivery=order.handoverMethod==='delivery'||(order.handoverMethod==null&&store?.deliveryEnabled!==false);
  return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
@@ -23,7 +24,7 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
-  {order.status==='pending'?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
+  {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
   {confirm?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
     setConfirm(undefined);

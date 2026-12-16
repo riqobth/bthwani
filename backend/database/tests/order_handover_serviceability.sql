@@ -24,6 +24,7 @@ DECLARE
     free_item bigint;
     del_order bigint;
     pick_order bigint;
+    blocked_delivery bigint;
     rev bigint;
 BEGIN
     city_id := geography.create_city(op,'YE','عدن للتسليم');
@@ -62,6 +63,9 @@ BEGIN
     ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'عنوان آخر','أحمد علي') = -1;
     ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -1;
 
+    blocked_delivery := commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000015',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع المعلا','مستلم تجريبي');
+    ASSERT blocked_delivery > 0;
+
     -- Operator renaming or deactivating the area preserves the order's historical snapshot.
     ASSERT geography.update_service_area(op,area_assigned,3,'خورمكسر المحدّث',false) = 4;
     ASSERT geography.update_city(op,city_id,1,'YE','عدن المحدّثة',false) = 2;
@@ -89,6 +93,16 @@ BEGIN
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,1,'accept') = 2;
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,2,'mark_ready') = 3;
     ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = -1, 'delivery still requires an eligible Captain';
+    ASSERT finance.hold_order_payment(cust,blocked_delivery,'89030000-0000-4000-8000-000000000023') > 0;
+    ASSERT commerce.transition_store_order(merch,target_store,blocked_delivery,1,'accept') = 2;
+    ASSERT commerce.transition_store_order(merch,target_store,blocked_delivery,2,'mark_ready') = 3;
+    ASSERT fulfillment.act(cust,blocked_delivery,3,'request',NULL) = -1, 'no Captain is available';
+    ASSERT commerce.cancel_customer_order(merch,blocked_delivery,3) = 0, 'unrelated actor cannot cancel';
+    ASSERT commerce.cancel_customer_order(cust,blocked_delivery,2) = -1, 'stale revision cannot release anything';
+    ASSERT commerce.cancel_customer_order(cust,blocked_delivery,3) = 4, 'ready delivery can release the original hold before assignment';
+    ASSERT commerce.cancel_customer_order(cust,blocked_delivery,3) = 4, 'release replay has no duplicate effect';
+    ASSERT (SELECT status='cancelled' AND payment_status='released' AND handover_method='delivery'
+            FROM commerce.customer_orders WHERE provider_subject=cust AND id=blocked_delivery);
     ASSERT fulfillment.set_store_captain(merch,target_store,8904,true) = 8904;
     ASSERT fulfillment.act(cust,pick_order,3,'request',NULL) = -1, 'pickup cannot become delivery';
 
@@ -102,7 +116,19 @@ BEGIN
     ASSERT rev > 0;
     ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed paid delivery survives a later availability change';
     ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed delivery request safely replays';
+    ASSERT commerce.cancel_customer_order(cust,del_order,4) = -1, 'an active offer must be withdrawn first';
+    ASSERT fulfillment.act('89040000-0000-4000-8000-000000000001',del_order,4,'claim',NULL) = 5;
+    ASSERT commerce.cancel_customer_order(cust,del_order,5) = -1, 'an assigned Captain blocks cancellation';
+    ASSERT (SELECT status='ready' AND payment_status='held' FROM commerce.customer_orders WHERE provider_subject=cust AND id=del_order);
 END;
 $$;
 RESET ROLE;
+DO $$
+DECLARE cancelled_id bigint;
+BEGIN
+    SELECT id INTO STRICT cancelled_id FROM commerce.orders WHERE request_id='89030000-0000-4000-8000-000000000015';
+    ASSERT (SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_release' AND reference_id=cancelled_id)=1;
+    ASSERT (SELECT count(*) FROM inventory.reservations WHERE order_id=cancelled_id AND state='released')=1;
+END;
+$$;
 ROLLBACK;

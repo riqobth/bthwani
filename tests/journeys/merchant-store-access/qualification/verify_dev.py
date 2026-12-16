@@ -827,13 +827,14 @@ try:
   check('explicit empty serviceAreaIds clears assigned store areas',st==200 and cleared_avail['serviceAreas']==[] and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==[])
   if os.environ.get('BTHWANI_BROWSER')=='1':
    orders_before_geo_browser=len(get('/orders',a[1])[1])
-   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--service-areas'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,geo_area_a['serviceAreaId'] if 'serviceAreaId' in geo_area_a else geo_area_a['id'],f"{geo_city['name']} — {geo_area_a['name']}",a[2],a[3]]),text=True,timeout=120,check=True)
+   wallet_before_geo_browser=get('/wallet',a[1])[1]
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--service-areas'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,geo_area_a['serviceAreaId'] if 'serviceAreaId' in geo_area_a else geo_area_a['id'],f"{geo_city['name']} — {geo_area_a['name']}",a[2],a[3],d[1]]),text=True,timeout=120,check=True)
    after_browser_avail=get(avail_path,d[1])[1]
    cust_orders_after=get('/orders',a[1])[1]
    check('browser delivery checkout created order with snapshot and service areas assigned',after_browser_avail['serviceAreas']==expected_areas[:1] and len(cust_orders_after)==orders_before_geo_browser+1 and cust_orders_after[-1].get('handoverMethod')=='delivery' and cust_orders_after[-1].get('deliveryDestination',{}).get('recipientName')=='سالم المتصفح')
-   st_cancel,_=call(url,f"/orders/{cust_orders_after[-1]['id']}/cancel",'POST',{'revision':cust_orders_after[-1]['revision']},token(a[1]))
+   check('browser cancellation releases the original wallet hold and preserves the delivery snapshot',cust_orders_after[-1]['status']=='cancelled' and cust_orders_after[-1]['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before_geo_browser)
    st,cleared_browser=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':after_browser_avail['revision']},token(d[1]))
-   check('store service areas and browser test order reset cleanly',st_cancel==200 and st==200 and cleared_browser['serviceAreas']==[] and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+   check('store service areas and browser test order reset cleanly',st==200 and cleared_browser['serviceAreas']==[] and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
   check('cleanup test service areas and city',
    call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':False,'revision':geo_area_a['revision']},token(op[1]))[0]==200 and
    call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':False,'revision':geo_area_b['revision']},token(op[1]))[0]==200 and
