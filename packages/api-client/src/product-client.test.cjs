@@ -966,5 +966,3 @@ test('checkout and orders enforce handover method and delivery destination snaps
   await assert.rejects(api.customerOrders(browser),rejected(503));
  }finally{global.fetch=originalFetch}
 });
-
-
