@@ -23,9 +23,22 @@ async function verify(){
    }
    return route.continue();
   });
-  await coverage.start(page,'customer',url);
+  // Capture each document before navigation discards its JavaScript context.
+  const navigate=async target=>{
+   await coverage.finishAll();
+   await coverage.start(page,'customer',url);
+   await page.goto(target);
+  };
+  stage='reject invalid direct Store and recover from marketplace read failure';
+  await navigate(`${url}/?shop=0`);
+  await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
+  await page.route(`${url}/public/stores`,route=>route.abort(),{times:1});
+  await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+  await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
+  await page.getByLabel('البحث في المتاجر').waitFor();
   stage='open direct store';
-  await page.goto(url+'/?shop='+storeId);
+  await navigate(url+'/?shop='+storeId);
   stage='sign in';
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -76,7 +89,7 @@ async function verify(){
   assert.equal(cancelledDetail.status(),200);
   assert.deepEqual(await cancelledDetail.json(),cancelledOrder);
   stage='reopen store after cancellation';
-  await page.goto(url+'/?shop='+storeId);
+  await navigate(url+'/?shop='+storeId);
   await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
   await add(free).click();
   stage='select mixed offers';
@@ -104,7 +117,7 @@ async function verify(){
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
   if(packId!==undefined&&packId!==null){
    stage='buy exact fixed measurement packs';
-   await page.goto(url+'/?shop='+storeId);
+   await navigate(url+'/?shop='+storeId);
    const pack=page.getByTestId('market-offer-'+packId);
    await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
    stage='verify fixed-pack quantity input';
@@ -252,12 +265,15 @@ async function verify(){
    assert.equal(closedSchedule.status,200,'PUT closed schedule status '+closedSchedule.status);
    latestAvail=await closedSchedule.json();
    assert.equal(latestAvail.openNow,false);
-   await page.goto(url);
+   await navigate(url);
    const scheduleSearch=page.getByLabel('البحث في المتاجر');
    await scheduleSearch.fill(String(storeId));
    await page.getByText('خارج ساعات العمل المحددة',{exact:true}).first().waitFor();
    const acceptsNow=page.getByRole('button',{name:'يستقبل الطلبات الآن',exact:true});
    const offersPickup=page.getByRole('button',{name:'يدعم الاستلام',exact:true});
+   await offersPickup.click();
+   await offersPickup.click();
+   assert.equal(await offersPickup.getAttribute('aria-pressed'),'false');
    await offersPickup.click();
    await acceptsNow.press('Enter');
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
@@ -339,7 +355,7 @@ async function verify(){
    const splitSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:splitHours});
    assert.equal(splitSchedule.status,200);
    latestAvail=await splitSchedule.json();
-   await page.goto(`${url}/?shop=${storeId}`);
+   await navigate(`${url}/?shop=${storeId}`);
    await storeHours.waitFor();
    const overnight=page.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true});
    assert.equal(await overnight.count(),0);
@@ -370,7 +386,7 @@ async function verify(){
    assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
    latestAvail=await pauseRes.json();
    try{
-    await page.goto(url);
+    await navigate(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
