@@ -29,7 +29,20 @@ function captureEntries(entries, root, role, origin) {
     if (!relative.startsWith(prefix)) continue;
     const file = bundlePath(root, role, relative);
     const source = fs.readFileSync(file, 'utf8');
-    assert.ok(entry.source === source, 'executed browser bundle differs from the built artifact');
+    if (entry.source !== source) {
+      const executed = typeof entry.source === 'string' ? entry.source : null;
+      let offset = 0;
+      if (executed !== null) {
+        while (offset < executed.length && offset < source.length && executed[offset] === source[offset]) offset++;
+      }
+      assert.fail([
+        `executed browser bundle differs from the built artifact: ${role}/${relative} url=${entry.url}`,
+        `sourceType=${typeof entry.source}`,
+        `executed=${executed === null ? 'unavailable' : `${hash(executed)} (${executed.length} bytes)`}`,
+        `built=${hash(source)} (${source.length} bytes)`,
+        executed === null ? '' : `firstDifference=${offset}`,
+      ].join(' '));
+    }
     const map = fs.readFileSync(file + '.map');
     records.push({ role, relative, bundleHash: hash(source), mapHash: hash(map), functions: entry.functions });
   }
@@ -57,7 +70,9 @@ class BrowserCoverage {
     assert.ok(!this.pages.has(page));
     assert.ok(roles.includes(role));
     assert.match(origin, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
-    await page.coverage.startJSCoverage({ resetOnNavigation: false });
+    // Journeys capture each document before navigating. Resetting at the
+    // navigation boundary prevents stale script IDs from an unloaded document.
+    await page.coverage.startJSCoverage({ resetOnNavigation: true });
     this.pages.set(page, { role, origin });
   }
   async finish(page) {

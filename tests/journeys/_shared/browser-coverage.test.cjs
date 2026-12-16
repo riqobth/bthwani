@@ -31,6 +31,7 @@ test('capture and conversion require exact browser bundle, map and original cont
   const records = captureEntries([f.entry], f.root, f.role, f.origin);
   assert.equal(records.length, 1);
   assert.throws(() => captureEntries([{...f.entry, source: f.source + ' '}], f.root, f.role, f.origin), /differs/);
+  assert.throws(() => captureEntries([{url: f.entry.url, functions: f.entry.functions}], f.root, f.role, f.origin), /sourceType=undefined.*executed=unavailable/);
   assert.throws(() => captureEntries([{...f.entry, url: 'https://other.invalid/assets/app.js'}], f.root, f.role, f.origin), /no mapped/);
   assert.throws(() => captureEntries([], f.root, f.role, f.origin), /no mapped/);
   const tracked = new Set([f.original]);
