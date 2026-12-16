@@ -12,8 +12,8 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod==='delivery'&&(!stage||stage==='expired'));
- const canRequestDelivery=order.handoverMethod==='delivery'||(order.handoverMethod==null&&store?.deliveryEnabled!==false);
+ const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
+ const canRequestDelivery=order.handoverMethod==='delivery';
  return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
@@ -39,8 +39,8 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
    }}>{confirm==='pay'?'تأكيد حجز '+order.totalMinor+' '+order.currency:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
-  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
+  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{order.handoverMethod==='delivery'||store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>

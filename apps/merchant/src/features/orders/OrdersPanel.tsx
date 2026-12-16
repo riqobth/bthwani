@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import type { Order, OrderTransitionInput } from '@bthwani/api-client';
 
@@ -28,6 +29,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 };
 
 export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition }: Props) {
+ const [confirmedReturn,setConfirmedReturn]=useState<{id:number;revision:string}>();
  return (
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
@@ -90,11 +92,23 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
          </Button>
         </>
        ) : null}
+       {order.deliveryStatus === 'authorized' ? (
+        confirmedReturn?.id===order.id&&confirmedReturn.revision===order.revision ?
+        <Stack gap="sm">
+         <Body align="right">ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.</Body>
+         <Button disabled={busy} onPress={()=>{
+          setConfirmedReturn(undefined);
+          onTransition(order.id,{action:'reoffer',revision:order.revision});
+         }}>أؤكد أن الشحنة في المتجر</Button>
+         <Button disabled={busy} onPress={()=>setConfirmedReturn(undefined)}>رجوع</Button>
+        </Stack> :
+        <Button disabled={busy} onPress={()=>setConfirmedReturn({id:order.id,revision:order.revision})}>إلغاء إذن الاستلام</Button>
+       ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ?
         <Body align="right" color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
         order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
-        <Body align="right" color="warning">الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.</Body> :
+        <Body align="right" color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
         <Button
          variant="primary"
          disabled={busy}

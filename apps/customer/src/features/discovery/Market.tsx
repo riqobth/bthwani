@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
-import type { ActiveServiceArea, ReviewedCheckout, Offer, PublishedStore } from '@bthwani/api-client';
+import { ServiceError, type ActiveServiceArea, type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
 import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 import { MarketplaceResults,StoreExperience } from './StoreExperience';
@@ -34,8 +34,14 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  }
  const retry=scope?pending:null;
  const [confirmClose,setConfirmClose]=useState(false);
- // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout must revoke the previous confirmation.
+ const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
+ const recoveryBlocked=blockedReview?.scope===scope&&blockedReview?.requestId===retry?.requestId;
+ // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout revokes a previous close confirmation.
  useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
+ // A failed write temporarily clears verified order rows. Preserve the
+ // in-memory recovery decision through that refresh, never across owners.
+ // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of this in-memory recovery state.
+ useEffect(()=>setBlockedReview(undefined),[owner]);
  useEffect(()=>{
   let active=true;
   setRead(undefined);
@@ -59,7 +65,16 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    // Persist before sending a reservation. No automatic write on restart.
    const reviewed=reconcile?body:await client.saveCheckoutAttempt(session,body);
    const existing=reconcile?await client.checkoutReceipt(session,reviewed):null;
-   const saved=existing??await client.checkout(session,reviewed);
+   let saved=existing;
+   if(!saved){
+    try { saved=await client.checkout(session,reviewed); }
+    catch(error){
+     if(reconcile&&error instanceof ServiceError&&error.status===409){
+      setBlockedReview({scope,requestId:reviewed.requestId});
+     }
+     throw error;
+    }
+   }
    // Closing only after authoritative success preserves unknown outcomes.
    await client.closeCheckoutAttempt(session,reviewed.requestId);
    updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
@@ -77,7 +92,8 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
   <Body align="right">الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Body>
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body align="right">توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
    retry.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
-  <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>
+  {recoveryBlocked?<Body align="right" color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
+   <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>}
   {confirmClose?<Stack gap="sm">
    <Body align="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{

@@ -11,29 +11,29 @@ async function verify() {
   assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
+  async function openCustomer(custEmail, custPassword) {
+    const custContext = await browser.newContext();
+    const custPage = await custContext.newPage();
+    const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
+    await custPage.route(url + '/**', route => {
+      const pathname = new URL(route.request().url()).pathname;
+      if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
+      if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
+        const file = path.resolve(custRoot, '.' + pathname);
+        assert.ok(file.startsWith(custRoot + path.sep));
+        return route.fulfill({ path: file });
+      }
+      return route.continue();
+    });
+    await coverage.start(custPage, 'customer', url);
+    await custPage.goto(url);
+    await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
+    await custPage.getByLabel('كلمة المرور').fill(custPassword);
+    await custPage.getByText('دخول', { exact: true }).click();
+    await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
+    return custPage;
+  }
   try {
-    async function openCustomer(custEmail, custPassword) {
-      const custContext = await browser.newContext();
-      const custPage = await custContext.newPage();
-      const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
-      await custPage.route(url + '/**', route => {
-        const pathname = new URL(route.request().url()).pathname;
-        if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
-        if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
-          const file = path.resolve(custRoot, '.' + pathname);
-          assert.ok(file.startsWith(custRoot + path.sep));
-          return route.fulfill({ path: file });
-        }
-        return route.continue();
-      });
-      await coverage.start(custPage, 'customer', url);
-      await custPage.goto(url);
-      await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
-      await custPage.getByLabel('كلمة المرور').fill(custPassword);
-      await custPage.getByText('دخول', { exact: true }).click();
-      await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
-      return custPage;
-    }
     if (process.argv[2] === '--service-areas') {
       const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword, merchantToken] = args;
       const merchContext = await browser.newContext();
@@ -161,7 +161,7 @@ async function verify() {
         'a committed pickup must not allow changing to delivery');
       console.log('PASS Customer sees only the committed pickup method without delivery controls');
       await page.getByText(pickup.name, {exact:true}).first().click();
-      const warning = page.getByText('الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.', {exact:true});
+      const warning = page.getByText('الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.', {exact:true});
       await warning.first().waitFor();
       const card = page.getByText(new RegExp('طلب #'+pickup.orderId+' —')).locator('..');
       const complete = card.getByRole('button', {name:'إكمال الطلب',exact:true});

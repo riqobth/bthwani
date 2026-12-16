@@ -9,6 +9,8 @@ DECLARE
     shop bigint;
     item bigint;
     purchase bigint;
+    city_id bigint;
+    area_id bigint;
 BEGIN
     IF EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=buyer AND person_id=7101)
        AND EXISTS (SELECT FROM identity.identity_links WHERE provider_subject=courier AND person_id=7102)
@@ -27,7 +29,14 @@ BEGIN
     INSERT INTO fulfillment.captains (person_id,active) VALUES (7102,true);
     INSERT INTO fulfillment.memberships VALUES (7102,shop,true);
     item := catalog.create_item(merchant,shop,gen_random_uuid(),'خبز بر','رغيف',300,'YER',10,true);
-    purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2]);
+    city_id := geography.create_city(reviewer,'YE','مدينة تجربة التوصيل');
+    area_id := geography.create_service_area(reviewer,city_id,'منطقة تجربة التوصيل');
+    IF city_id <= 0 OR area_id <= 0 OR
+       merchants.set_store_availability(merchant,shop,1,true,'',true,true,next_service_area_ids=>ARRAY[area_id]) <> 2 THEN
+        RAISE EXCEPTION 'Demo destination approval failed';
+    END IF;
+    purchase := commerce.create_order(buyer,shop,gen_random_uuid(),ARRAY[item],ARRAY[2],
+        'delivery',area_id,'شارع التوصيل التجريبي','مستلم تجريبي');
     IF purchase <= 0 OR finance.credit_customer_wallet(reviewer,7101,gen_random_uuid(),600,'YER') <= 0 THEN
         RAISE EXCEPTION 'Demo order creation failed';
     END IF;

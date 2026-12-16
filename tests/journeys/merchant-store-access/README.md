@@ -128,7 +128,7 @@ every step. Refresh the order or task list after an uncertain response.
 An immediate retry by the same actor returns the recorded revision.
 
 1. The ordering Customer requests delivery of a ready order with a wallet
-   hold via POST `/orders/{id}/delivery` with `action=request`. An unclaimed
+   hold and an immutable delivery destination reviewed at checkout via POST `/orders/{id}/delivery` with `action=request`. An unclaimed
    offer can be withdrawn with `withdraw` for Store pickup. In this synthetic
    preview each new offer lasts five minutes. Once expired it disappears
    from the Captain board. Both order views show `expired` until the Customer
@@ -138,7 +138,12 @@ An immediate retry by the same actor returns the recorded revision.
 2. An active affiliated Captain with current availability finds the offer
    via GET `/orders/deliveries` and sends `claim` to the delivery endpoint.
 3. The Merchant refreshes Store orders and chooses `authorize` or
-   `reoffer` on the Store transition endpoint. Authorization ends reassignment.
+   `reoffer` on the Store transition endpoint. Before recorded pickup, the
+   Merchant may explicitly confirm the package is still in the Store and
+   revoke authorization. The exact order revision serializes this with
+   pickup. The Store can reoffer an addressed order; an unaddressed historic
+   assignment is withdrawn instead so the Customer can cancel. Recorded
+   custody never permits reassignment.
 4. The assigned Captain confirms `pickup`. At handover the Captain shows the
    eight-character code from their task. The ordering Customer enters it in
    `handoffCode` with `receive`. A mismatch delays another attempt by three
@@ -200,3 +205,16 @@ checkout reply, retries, pays, cancels and verifies stock and wallet recovery.
 ### Isolated local preview data
 
 Keep editing the primary checkout. When pending schema changes cannot be applied to saved local data, stop its owned preview and use `./dev live up captain --profile preview --delivery-demo` (or the desired role). Profiles share the same loopback ports and source tree, so only one preview may run at once. Each profile has its own synthetic database, identity configuration and state. The optional private `active-profile` file inside the checkout's original local state directory selects the default for ordinary `./dev live` commands; `--profile default` explicitly selects the original data. Mark a retained, inactive data profile with a private `preserved` file inside its state directory to prevent `live up` from starting or migrating it, even when its ports are free. Keep the marker until an explicitly authorized and qualified recovery or upgrade; status and stop remain available. Do not start the original data with an incompatible or unaccepted schema. Stop a profile without removing its volumes, and preserve backup/recovery material before switching. No additional Git checkout is required.
+
+### Recovery when the checkout backend is rolled back
+
+Keep the checkout UI that supports explicit recovery available when rolling
+back the API. Do not serve the pre-handover UI as the recovery surface for
+customers with saved delivery reviews: that shipped client cannot explain
+an incomplete legacy projection. The maintained client checks for a
+committed receipt first. On a definitive conflict it retains the saved
+attempt and offers explicit closure and a new review; it does not silently
+drop the destination, reserve different terms, close, cancel, or release
+an existing order. Verify the old-binary read/close path and the maintained
+browser recovery flow before choosing a rollback pairing. This is not
+approval to activate a deployment.

@@ -425,6 +425,9 @@ try:
         result=finish(start(migrations,50))
         if result[0]:print("Cancellation revision migration diagnostic",result[2][-2000:],flush=True)
         check("v50 preserves retained orders stock ledger and cancellation access",result[0]==0 and version()=="50" and before_policy==committed_order_state() and sql("SELECT has_function_privilege('scope_runtime','commerce.cancel_customer_order(uuid,bigint,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,51))
+        if result[0]:print("Delivery destination and custody recovery migration diagnostic",result[2][-2000:],flush=True)
+        check("v51 preserves retained order inventory and ledger without granting private transition access",result[0]==0 and version()=="51" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)

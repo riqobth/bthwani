@@ -25,6 +25,8 @@ DECLARE
     del_order bigint;
     pick_order bigint;
     blocked_delivery bigint;
+    unaddressed_order bigint;
+    courier uuid := '89040000-0000-4000-8000-000000000001';
     rev bigint;
     stock_before_null integer;
     balance_before_null bigint;
@@ -120,6 +122,19 @@ BEGIN
     ASSERT (SELECT status='cancelled' AND payment_status='released' AND handover_method='delivery'
             FROM commerce.customer_orders WHERE provider_subject=cust AND id=blocked_delivery);
     ASSERT fulfillment.set_store_captain(merch,target_store,8904,true) = 8904;
+    unaddressed_order := commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000026',ARRAY[paid_item]::bigint[],ARRAY[1]);
+    ASSERT unaddressed_order > 0;
+    ASSERT finance.hold_order_payment(cust,unaddressed_order,'89030000-0000-4000-8000-000000000027') > 0;
+    ASSERT commerce.transition_store_order(merch,target_store,unaddressed_order,1,'accept') = 2;
+    ASSERT commerce.transition_store_order(merch,target_store,unaddressed_order,2,'mark_ready') = 3;
+    ASSERT fulfillment.act(cust,unaddressed_order,3,'request',NULL) = -1, 'new unaddressed order cannot create a delivery offer';
+    ASSERT (SELECT status='ready' AND revision=3 AND payment_status='held' AND delivery_status=''
+            FROM commerce.customer_orders WHERE provider_subject=cust AND id=unaddressed_order);
+    ASSERT commerce.cancel_customer_order(cust,unaddressed_order,3) = 4, 'unaddressed ready order can return its paid hold';
+    ASSERT commerce.cancel_customer_order(cust,unaddressed_order,3) = 4;
+    ASSERT (SELECT status='cancelled' AND payment_status='released'
+            FROM commerce.customer_orders WHERE provider_subject=cust AND id=unaddressed_order);
+
     ASSERT fulfillment.act(cust,pick_order,3,'request',NULL) = -1, 'pickup cannot become delivery';
 
     rev := merchants.set_store_availability(merch,target_store,rev,true,'',false,true);
@@ -151,6 +166,18 @@ BEGIN
     ASSERT fulfillment.act('89040000-0000-4000-8000-000000000001',del_order,4,'claim',NULL) = 5;
     ASSERT commerce.cancel_customer_order(cust,del_order,5) = -1, 'an assigned Captain blocks cancellation';
     ASSERT (SELECT status='ready' AND payment_status='held' FROM commerce.customer_orders WHERE provider_subject=cust AND id=del_order);
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,5,'authorize') = 6;
+    ASSERT commerce.transition_store_order(cust,target_store,del_order,6,'reoffer') = 0, 'only Store may revoke pre-custody authorization';
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,6,'reoffer') = 7, 'Store can revoke pre-custody authorization and reoffer';
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,6,'reoffer') = 7, 'revocation retry has no additional effect';
+    ASSERT fulfillment.act(courier,del_order,6,'pickup',NULL) = 0, 'superseded authorization cannot transfer custody';
+    ASSERT fulfillment.act(courier,del_order,7,'claim',NULL) = 8;
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,8,'authorize') = 9;
+    ASSERT fulfillment.act(courier,del_order,9,'pickup',NULL) = 10;
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,10,'reoffer') = -1, 'recorded custody cannot be revoked';
+    ASSERT (SELECT status='ready' AND payment_status='held' AND delivery_status='picked_up'
+            FROM commerce.customer_orders WHERE provider_subject=cust AND id=del_order);
+
 END;
 $$;
 RESET ROLE;

@@ -593,8 +593,16 @@ try:
     INSERT INTO identity.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
     INSERT INTO fulfillment.captains (person_id,active,available_until) VALUES (7,true,NULL),(8,true,now()-interval '1 minute');
     INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
-  st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
-  check('delivery order created',st==200 and shipment['totalMinor']==450)
+  # Seed an isolated service area without changing the availability revision
+  # studied by the preceding and following Store fixtures.
+  route_city=sql(f"SELECT geography.create_city('{op[0]}','YE','Synthetic carrier journey')")
+  route_area=sql(f"SELECT geography.create_service_area('{op[0]}',{route_city},'Synthetic dispatch zone')")
+  sql(f"INSERT INTO merchants.store_service_areas(store_id,service_area_id) VALUES ({pub_id},{route_area})")
+  st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888',
+    'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery',
+    'deliveryDestination':{'serviceAreaId':int(route_area),'address':'Synthetic carrier street','recipientName':'Synthetic Customer'}},token(a[1]))
+  check('delivery order created with immutable destination',st==200 and shipment['totalMinor']==450 and shipment['handoverMethod']=='delivery')
+  sql(f"DELETE FROM merchants.store_service_areas WHERE store_id={pub_id} AND service_area_id={route_area}; UPDATE geography.service_areas SET active=false WHERE id={route_area}; UPDATE geography.cities SET active=false WHERE id={route_city}")
   delivery_id=shipment['id']
   def delivery(who,action,rev,code=None):
    body={'action':action,'revision':str(rev)}
@@ -626,7 +634,7 @@ try:
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
   st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'8'},token(d[1]))
-  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'9'} and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
+  check('pickup-only store blocks new delivery checkout while preserving withdrawal replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'9'} and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888889','items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery','deliveryDestination':{'serviceAreaId':int(route_area),'address':'Synthetic carrier street','recipientName':'Synthetic Customer'}},token(a[1]))[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
   st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'9'},token(d[1]))
   check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'10'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
@@ -666,9 +674,9 @@ try:
   check('reoffer before custody',merchant_step('reoffer',8)[1]['deliveryStatus']=='offered' and delivery(other,'claim',9)==(200,{'revision':'10'}))
   check('stop retains accepted assignment',set_window(other,2 if winner==0 else 4,0)[0]==200 and get('/orders/deliveries',other[1])[1][0]['stage']=='assigned')
   check('merchant authorizes pickup',merchant_step('authorize',10)[1]['deliveryStatus']=='authorized')
-  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and merchant_step('reoffer',11)[0]==409 and settle_delivery()[0]==409)
+  check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',11)[0]==404 and delivery(other,'pickup',11)==(200,{'revision':'12'}))
-  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409)
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409 and merchant_step('reoffer',12)[0]==409)
   proof=get('/orders/deliveries',other[1])[1][0]['handoffCode']
   check('handoff proof scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
   wrong='00000000' if proof!='00000000' else '11111111'
