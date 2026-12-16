@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -91,9 +92,46 @@ func weeklyHoursFromJSON(raw []byte) (httpapi.WeeklyHours, bool) {
 	return hours, true
 }
 
+func validScheduleClosureDates(dates []string) bool {
+	if len(dates) > 366 {
+		return false
+	}
+	for i, value := range dates {
+		parsed, err := time.Parse(time.DateOnly, value)
+		if err != nil || parsed.Year() < 1 || parsed.Format(time.DateOnly) != value || (i > 0 && dates[i-1] >= value) {
+			return false
+		}
+	}
+	return true
+}
+
+func decodeScheduleClosureDates(value any) ([]string, bool) {
+	entries, ok := value.([]any)
+	if !ok || len(entries) > 366 {
+		return nil, false
+	}
+	dates := make([]string, len(entries))
+	for i, entry := range entries {
+		date, ok := entry.(string)
+		if !ok {
+			return nil, false
+		}
+		dates[i] = date
+	}
+	sort.Strings(dates)
+	if !validScheduleClosureDates(dates) {
+		return nil, false
+	}
+	return dates, true
+}
+
 func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow) (httpapi.StoreAvailability, bool) {
 	hours, ok := weeklyHoursFromJSON(row.WeeklyHours)
 	if !ok || row.TimeZone != "Asia/Aden" {
+		return httpapi.StoreAvailability{}, false
+	}
+	var closedDates []string
+	if json.Unmarshal([]byte(row.ClosedDates), &closedDates) != nil || closedDates == nil || !validScheduleClosureDates(closedDates) {
 		return httpapi.StoreAvailability{}, false
 	}
 	return httpapi.StoreAvailability{
@@ -105,15 +143,16 @@ func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow) (htt
 		OpenNow:         row.OpenNow,
 		TimeZone:        httpapi.StoreAvailabilityTimeZone(row.TimeZone),
 		WeeklyHours:     hours,
+		ClosedDates:     httpapi.StoreScheduleClosureDates(closedDates),
 		Revision:        strconv.FormatInt(row.Revision, 10),
 	}, true
 }
 
 func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInput, int64, bool) {
 	var out httpapi.SetStoreAvailabilityInput
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 4096,
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 8192,
 		[]string{"acceptingOrders", "pauseReason", "pickupEnabled", "deliveryEnabled", "revision"},
-		[]string{"scheduleEnabled", "weeklyHours"})
+		[]string{"scheduleEnabled", "weeklyHours", "closedDates"})
 	if !ok {
 		return out, 0, false
 	}
@@ -124,6 +163,7 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 	revStr, okR := fields["revision"].(string)
 	weeklyRaw, hasHours := fields["weeklyHours"]
 	scheduleValue, hasSchedule := fields["scheduleEnabled"]
+	closedDatesRaw, hasClosedDates := fields["closedDates"]
 	revision, err := strconv.ParseInt(revStr, 10, 64)
 	if !okA || !okP || !okPick || !okDel || !okR || err != nil || revision < 1 ||
 		strconv.FormatInt(revision, 10) != revStr || (!pickup && !delivery) ||
@@ -139,6 +179,14 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		out.ScheduleEnabled = &enabled
 		out.WeeklyHours = weekly
 	}
+	if hasClosedDates {
+		closedDates, valid := decodeScheduleClosureDates(closedDatesRaw)
+		if !valid {
+			return out, 0, false
+		}
+		typedDates := httpapi.StoreScheduleClosureDates(closedDates)
+		out.ClosedDates = &typedDates
+	}
 	return httpapi.SetStoreAvailabilityInput{
 		AcceptingOrders: accepting,
 		PauseReason:     reason,
@@ -147,6 +195,7 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		Revision:        revStr,
 		ScheduleEnabled: out.ScheduleEnabled,
 		WeeklyHours:     out.WeeklyHours,
+		ClosedDates:     out.ClosedDates,
 	}, revision, true
 }
 
@@ -202,10 +251,19 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 	subj := pgtype.UUID{Bytes: subject, Valid: true}
 	scheduleEnabled := pgtype.Bool{}
 	var weeklyHours []byte
+	var closedDates []byte
 	if input.ScheduleEnabled != nil {
 		scheduleEnabled = pgtype.Bool{Bool: *input.ScheduleEnabled, Valid: true}
 		var err error
 		weeklyHours, err = json.Marshal(input.WeeklyHours)
+		if err != nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+	}
+	if input.ClosedDates != nil {
+		var err error
+		closedDates, err = json.Marshal(input.ClosedDates)
 		if err != nil {
 			httpapi.WriteError(w, 400)
 			return
@@ -221,6 +279,7 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 		Delivery:  input.DeliveryEnabled,
 		ScheduleEnabled: scheduleEnabled,
 		WeeklyHours:     weeklyHours,
+		ClosedDates:     closedDates,
 	})
 	switch {
 	case err != nil:

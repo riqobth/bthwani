@@ -114,12 +114,38 @@ async function verify() {
     assert.deepEqual(await scheduleResponse.json(),{
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
       scheduleEnabled:true,openNow:false,timeZone:'Asia/Aden',
-      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],revision:'4',
+      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],revision:'4',
     });
     await page.getByText('تم حفظ ساعات العمل الأسبوعية.',{exact:true}).waitFor();
     await page.getByText('الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();
     await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).waitFor();
     console.log('PASS Merchant weekly hours editor saves strict overnight Aden schedule');
+    const adenDate = await page.evaluate(() => {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+        timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit',
+      }).formatToParts(new Date()).map(part => [part.type,part.value]));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    });
+    await page.getByLabel('تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD',{exact:true}).fill(adenDate);
+    await page.getByRole('button',{name:'إضافة تاريخ',exact:true}).click();
+    const closureSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
+    const closureResponse = await closureSave;
+    assert.equal(closureResponse.status(),200);
+    const closureAvailability = await closureResponse.json();
+    assert.deepEqual(closureAvailability.closedDates,[adenDate]);
+    assert.equal(closureAvailability.revision,'5');
+    await page.getByText('تم حفظ تواريخ الإغلاق الاستثنائية.',{exact:true}).waitFor();
+    await page.getByTestId(`schedule-closure-${adenDate}`).waitFor();
+    await page.getByTestId(`schedule-closure-${adenDate}`).getByRole('button',{name:'حذف',exact:true}).click();
+    const closureRemoval = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
+    const removalResponse = await closureRemoval;
+    assert.equal(removalResponse.status(),200);
+    const removalAvailability = await removalResponse.json();
+    assert.deepEqual(removalAvailability.closedDates,[]);
+    assert.equal(removalAvailability.revision,'6');
+    console.log('PASS Merchant adds and removes exact Asia/Aden schedule closure dates');
     await page.getByText('التوصيل',{exact:true}).click();
     await page.getByText('الاستلام من المتجر',{exact:true}).click();
     await page.getByText('يجب تفعيل طريقة خدمة واحدة على الأقل.',{exact:true}).waitFor();

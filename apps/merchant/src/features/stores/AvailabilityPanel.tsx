@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { isValidWeeklyHours, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
+import { isValidScheduleClosureDates, isValidWeeklyHours, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -22,6 +22,8 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const [deliveryEnabled, setDeliveryEnabled] = useState(availability.deliveryEnabled);
  const [scheduleEnabled, setScheduleEnabled] = useState(availability.scheduleEnabled);
  const [weeklyHours, setWeeklyHours] = useState<EditableWeeklyHours>(() => availability.weeklyHours.map(day => day.map(period => ({ ...period, key: nextPeriodKey.current++ }))));
+ const [closedDates, setClosedDates] = useState<string[]>(availability.closedDates);
+ const [closedDateInput, setClosedDateInput] = useState('');
  const [methodWarning, setMethodWarning] = useState('');
 
  const methodsChanged =
@@ -30,7 +32,10 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const configuredHours = toWeeklyHours(weeklyHours);
  const hoursChanged = scheduleEnabled !== availability.scheduleEnabled ||
   JSON.stringify(configuredHours) !== JSON.stringify(availability.weeklyHours);
+ const closuresChanged = JSON.stringify(closedDates) !== JSON.stringify(availability.closedDates);
  const hoursValid = isValidWeeklyHours(configuredHours);
+ const canAddClosure = !closedDates.includes(closedDateInput) &&
+  isValidScheduleClosureDates([...closedDates, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
  const dayNames = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
  function updatePeriod(day: number, index: number, field: 'opensAt' | 'closesAt', value: string) {
@@ -50,6 +55,12 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
   setWeeklyHours(current => current.map((periods, dayIndex) => dayIndex === day
    ? periods.filter((_, periodIndex) => periodIndex !== index)
    : periods));
+ }
+
+ function addClosureDate() {
+  if (!canAddClosure) return;
+  setClosedDates(current => [...current, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
+  setClosedDateInput('');
  }
 
  function togglePickup() {
@@ -277,6 +288,51 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
      })}
     >
      حفظ ساعات العمل
+    </Button>
+   </Stack>
+   <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="schedule-closure-settings">
+    <SectionTitle align="right">إغلاقات استثنائية</SectionTitle>
+    <Body align="right" color="muted">أضف التواريخ التي سيغلق فيها المتجر. تُحتسب حسب تقويم عدن وتتجاوز الجدول الأسبوعي عند تفعيله.</Body>
+    <Row gap="sm" flexWrap="wrap">
+     <Field
+      flex={1}
+      direction="ltr"
+      align="center"
+      aria-label="تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD"
+      placeholder="YYYY-MM-DD"
+      maxLength={10}
+      value={closedDateInput}
+      disabled={busy}
+      onChangeText={setClosedDateInput}
+     />
+     <Button compact variant="secondary" disabled={busy || !canAddClosure} onPress={addClosureDate}>
+      إضافة تاريخ
+     </Button>
+    </Row>
+    {closedDateInput && !canAddClosure ? (
+     <Body align="right" role="alert" color="danger">أدخل تاريخًا صحيحًا غير مكرر بصيغة YYYY-MM-DD.</Body>
+    ) : null}
+    {closedDates.length ? closedDates.map(date => (
+     <Row key={date} alignItems="center" gap="sm" testID={`schedule-closure-${date}`}>
+      <Body direction="ltr" align="left">{date}</Body>
+      <Button compact variant="danger" disabled={busy} onPress={() => setClosedDates(current => current.filter(value => value !== date))}>
+       حذف
+      </Button>
+     </Row>
+    )) : <Body align="right" color="muted">لا توجد تواريخ إغلاق استثنائية محفوظة.</Body>}
+    <Button
+     variant="primary"
+     disabled={busy || !closuresChanged || !isValidScheduleClosureDates(closedDates)}
+     onPress={() => onSave({
+      acceptingOrders: availability.acceptingOrders,
+      pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
+      pickupEnabled,
+      deliveryEnabled,
+      closedDates,
+      revision: availability.revision,
+     })}
+    >
+     حفظ تواريخ الإغلاق
     </Button>
    </Stack>
   </Stack>

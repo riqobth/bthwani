@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission,WeeklyHours } from '../contracts';
+import type { Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission,StoreScheduleClosureDates,WeeklyHours } from '../contracts';
 import { record,storeId,validDraftText,trimmedText,optionalTrimmedText } from './primitives';
 
 export function parseStore(v:unknown):Store{
@@ -94,6 +94,18 @@ export function parseWeeklyHours(value:unknown):WeeklyHours{
  return value;
 }
 
+export function isValidScheduleClosureDates(value:unknown):value is StoreScheduleClosureDates{
+ if(!Array.isArray(value)||value.length>366)return false;
+ const seen=new Set<string>();
+ for(const date of value){
+  if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date)||Number(date.slice(0,4))<1||seen.has(date))return false;
+  const parsed=new Date(`${date}T00:00:00Z`);
+  if(Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==date)return false;
+  seen.add(date);
+ }
+ return true;
+}
+
 export function parsePublished(value:unknown):PublishedStore{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==13||!storeId(value.id)||
   typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
@@ -110,7 +122,7 @@ export function parsePublished(value:unknown):PublishedStore{
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours};
 }
 export function parseStoreAvailability(value:unknown):StoreAvailability{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||typeof value.acceptingOrders!=='boolean'||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==10||typeof value.acceptingOrders!=='boolean'||
   typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||
   typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||value.timeZone!=='Asia/Aden'||
@@ -119,8 +131,9 @@ export function parseStoreAvailability(value:unknown):StoreAvailability{
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
  const weeklyHours=parseWeeklyHours(value.weeklyHours);
+ if(!isValidScheduleClosureDates(value.closedDates))throw new ServiceError(503);
  if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  return {acceptingOrders:value.acceptingOrders,pauseReason,pickupEnabled:value.pickupEnabled,
   deliveryEnabled:value.deliveryEnabled,scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,
-  timeZone:'Asia/Aden',weeklyHours,revision:value.revision};
+  timeZone:'Asia/Aden',weeklyHours,closedDates:value.closedDates,revision:value.revision};
 }

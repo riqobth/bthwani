@@ -44,14 +44,15 @@ SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup
 FROM merchants.published_stores WHERE id = $1;
 
 -- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2;
 
 -- name: SetStoreAvailability :one
 SELECT merchants.set_store_availability(sqlc.arg(subject)::uuid, sqlc.arg(target)::bigint,
  sqlc.arg(expected)::bigint, sqlc.arg(accepting)::boolean, sqlc.arg(reason)::text,
  sqlc.arg(pickup)::boolean, sqlc.arg(delivery)::boolean,
- sqlc.narg(schedule_enabled)::boolean, sqlc.narg(weekly_hours)::jsonb)::bigint AS revision;
+ sqlc.narg(schedule_enabled)::boolean, sqlc.narg(weekly_hours)::jsonb,
+ sqlc.narg(closed_dates)::jsonb)::bigint AS revision;
 
 -- name: IsStoreOwner :one
 SELECT EXISTS(
