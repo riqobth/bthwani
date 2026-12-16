@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission } from '../contracts';
+import type { Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission,WeeklyHours } from '../contracts';
 import { record,storeId,validDraftText,trimmedText,optionalTrimmedText } from './primitives';
 
 export function parseStore(v:unknown):Store{
@@ -48,24 +48,79 @@ export function parseStoreSubmissions(value:unknown):StoreSubmission[]{
  if(new Set(rows.map(s=>s.id)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
+
+function clockMinutes(value: string) {
+ const hours=Number(value.slice(0,2));
+ const minutes=Number(value.slice(3,5));
+ return hours*60+minutes;
+}
+
+export function isValidWeeklyHours(value: unknown): value is WeeklyHours {
+ if(!Array.isArray(value)||value.length!==7)return false;
+ const segments: {start:number;end:number}[][]=Array.from({length:7},()=>[]);
+ for(let day=0;day<7;day++){
+  const periods=value[day];
+  if(!Array.isArray(periods)||periods.length>8)return false;
+  for(const period of periods){
+   if(!record(period)||Array.isArray(period)||Object.keys(period).length!==2||
+    typeof period.opensAt!=='string'||typeof period.closesAt!=='string'||
+    !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(period.opensAt)||
+    !/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$/.test(period.closesAt))return false;
+   const start=clockMinutes(period.opensAt);
+   const end=period.closesAt==='24:00'?1440:clockMinutes(period.closesAt);
+   if(start===end)return false;
+   const currentDay=segments[day];
+   if(!currentDay)return false;
+   if(start<end)currentDay.push({start,end});
+   else{
+    currentDay.push({start,end:1440});
+    if(end>0)segments[(day+1)%7]?.push({start:0,end});
+   }
+  }
+ }
+ return segments.every(day=>{
+  day.sort((a,b)=>a.start-b.start);
+  for(let index=1;index<day.length;index++){
+   const previous=day[index-1];
+   const current=day[index];
+   if(previous&&current&&previous.end>current.start)return false;
+  }
+  return true;
+ });
+}
+
+export function parseWeeklyHours(value:unknown):WeeklyHours{
+ if(!isValidWeeklyHours(value))throw new ServiceError(503);
+ return value;
+}
+
 export function parsePublished(value:unknown):PublishedStore{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||!storeId(value.id)||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==13||!storeId(value.id)||
   typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
-  (!value.pickupEnabled&&!value.deliveryEnabled))throw new ServiceError(503);
+  (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
+  value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
+ const weeklyHours=parseWeeklyHours(value.weeklyHours);
+ if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  return {id:value.id,name:trimmedText(value.name,100,503),address:trimmedText(value.address,240,503),
   activity:trimmedText(value.activity,80,503),city:trimmedText(value.city,80,503),
   acceptingOrders:value.acceptingOrders,pauseReason,
-  pickupEnabled:value.pickupEnabled,deliveryEnabled:value.deliveryEnabled};
+  pickupEnabled:value.pickupEnabled,deliveryEnabled:value.deliveryEnabled,
+  scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours};
 }
 export function parseStoreAvailability(value:unknown):StoreAvailability{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||typeof value.acceptingOrders!=='boolean'||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||typeof value.acceptingOrders!=='boolean'||
   typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||
+  typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||value.timeZone!=='Asia/Aden'||
+  (!value.scheduleEnabled&&!value.openNow)||
   typeof value.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(value.revision))throw new ServiceError(503);
  const pauseReason=optionalTrimmedText(value.pauseReason,200,false,503);
  if(value.acceptingOrders&&pauseReason!=='')throw new ServiceError(503);
+ const weeklyHours=parseWeeklyHours(value.weeklyHours);
+ if(value.scheduleEnabled&&value.openNow&&weeklyHours.every(day=>day.length===0))throw new ServiceError(503);
  return {acceptingOrders:value.acceptingOrders,pauseReason,pickupEnabled:value.pickupEnabled,
-  deliveryEnabled:value.deliveryEnabled,revision:value.revision};
+  deliveryEnabled:value.deliveryEnabled,scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,
+  timeZone:'Asia/Aden',weeklyHours,revision:value.revision};
 }

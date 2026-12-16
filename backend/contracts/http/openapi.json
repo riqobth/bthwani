@@ -7677,7 +7677,11 @@
           "acceptingOrders",
           "pauseReason",
           "pickupEnabled",
-          "deliveryEnabled"
+          "deliveryEnabled",
+          "scheduleEnabled",
+          "openNow",
+          "timeZone",
+          "weeklyHours"
         ],
         "properties": {
           "id": {
@@ -7719,6 +7723,22 @@
           },
           "deliveryEnabled": {
             "type": "boolean"
+          },
+          "scheduleEnabled": {
+            "type": "boolean"
+          },
+          "openNow": {
+            "type": "boolean",
+            "description": "True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled."
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "Asia/Aden"
+            ]
+          },
+          "weeklyHours": {
+            "$ref": "#/components/schemas/WeeklyHours"
           }
         }
       },
@@ -7730,7 +7750,11 @@
           "pauseReason",
           "pickupEnabled",
           "deliveryEnabled",
-          "revision"
+          "revision",
+          "scheduleEnabled",
+          "openNow",
+          "timeZone",
+          "weeklyHours"
         ],
         "properties": {
           "acceptingOrders": {
@@ -7750,6 +7774,22 @@
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "scheduleEnabled": {
+            "type": "boolean"
+          },
+          "openNow": {
+            "type": "boolean",
+            "description": "True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled."
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "Asia/Aden"
+            ]
+          },
+          "weeklyHours": {
+            "$ref": "#/components/schemas/WeeklyHours"
           }
         }
       },
@@ -7781,6 +7821,14 @@
           "revision": {
             "type": "string",
             "pattern": "^[1-9][0-9]{0,18}$"
+          },
+          "scheduleEnabled": {
+            "type": "boolean",
+            "description": "Set together with weeklyHours; omitted by older clients to preserve the saved schedule."
+          },
+          "weeklyHours": {
+            "$ref": "#/components/schemas/WeeklyHours",
+            "description": "Set together with scheduleEnabled; omitted by older clients to preserve the saved schedule."
           }
         }
       },
@@ -9354,6 +9402,37 @@
           "requestId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "WeeklyHoursPeriod": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "opensAt",
+          "closesAt"
+        ],
+        "properties": {
+          "opensAt": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+          },
+          "closesAt": {
+            "type": "string",
+            "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$|^24:00$"
+          }
+        }
+      },
+      "WeeklyHours": {
+        "type": "array",
+        "minItems": 7,
+        "maxItems": 7,
+        "description": "Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight.",
+        "items": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "$ref": "#/components/schemas/WeeklyHoursPeriod"
           }
         }
       }

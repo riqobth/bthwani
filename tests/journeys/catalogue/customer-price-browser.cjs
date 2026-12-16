@@ -241,9 +241,53 @@ async function verify(){
    const availRes=await fetch(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
    assert.equal(availRes.status,200,'GET availability status '+availRes.status);
    const currentAvail=await availRes.json();
-   const pauseRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:false,pauseReason:'استراحة الغداء',pickupEnabled:currentAvail.pickupEnabled,deliveryEnabled:currentAvail.deliveryEnabled,revision:currentAvail.revision})});
+   let latestAvail=currentAvail;
+   const saveAvailability=async(changes)=>fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({
+    acceptingOrders:latestAvail.acceptingOrders,pauseReason:latestAvail.pauseReason,
+    pickupEnabled:latestAvail.pickupEnabled,deliveryEnabled:latestAvail.deliveryEnabled,
+    revision:latestAvail.revision,...changes,
+   })});
+   stage='verify scheduled closure is visible and blocks Customer checkout';
+   const closedSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:[[],[],[],[],[],[],[]]});
+   assert.equal(closedSchedule.status,200,'PUT closed schedule status '+closedSchedule.status);
+   latestAvail=await closedSchedule.json();
+   assert.equal(latestAvail.openNow,false);
+   await page.goto(url);
+   await page.getByText('خارج ساعات العمل المحددة',{exact:true}).first().waitFor();
+   await page.getByText('تصفّح المتجر',{exact:true}).first().click();
+   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).waitFor();
+   await add(free).click();
+   assert.ok(await confirm.isDisabled());
+   stage='verify saved open hours permit checkout and schedule off preserves the hours';
+   const allDayHours=Array.from({length:7},()=>[{opensAt:'00:00',closesAt:'24:00'}]);
+   const openSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:allDayHours});
+   assert.equal(openSchedule.status,200,'PUT open schedule status '+openSchedule.status);
+   latestAvail=await openSchedule.json();
+   assert.equal(latestAvail.openNow,true);
+   await page.goto(url+'/?shop='+storeId);
+   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count().then(count=>assert.equal(count,0));
+   await add(free).click();
+   assert.ok(await confirm.isEnabled());
+   const scheduledCheckout=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await confirm.click();
+   const scheduledResult=await scheduledCheckout;
+   assert.equal(scheduledResult.status(),200);
+   const scheduledOrder=await scheduledResult.json();
+   const scheduledCard=page.getByText('طلب رقم '+scheduledOrder.id,{exact:true}).locator('..');
+   await scheduledCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
+   await scheduledCard.getByText('إلغاء الطلب',{exact:true}).click();
+   const scheduleCancellation=page.waitForResponse(r=>r.url()===url+'/orders/'+scheduledOrder.id+'/cancel'&&r.request().method()==='POST');
+   await scheduledCard.getByText('تأكيد الإلغاء',{exact:true}).click();
+   assert.equal((await scheduleCancellation).status(),200);
+   const disabledSchedule=await saveAvailability({scheduleEnabled:false,weeklyHours:allDayHours});
+   assert.equal(disabledSchedule.status,200,'PUT disabled schedule status '+disabledSchedule.status);
+   latestAvail=await disabledSchedule.json();
+   assert.equal(latestAvail.scheduleEnabled,false);
+   assert.deepEqual(latestAvail.weeklyHours,allDayHours);
+   stage='verify paused store discovery and checkout guard';
+   const pauseRes=await saveAvailability({acceptingOrders:false,pauseReason:'استراحة الغداء'});
    assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
-   let latestAvail=await pauseRes.json();
+   latestAvail=await pauseRes.json();
    try{
     await page.goto(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
@@ -258,8 +302,14 @@ async function verify(){
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
+    stage='reopen store before testing delivery-only eligibility';
+    const reopened=await saveAvailability({acceptingOrders:true,pauseReason:''});
+    assert.equal(reopened.status,200,'PUT reopen orders status '+reopened.status);
+    latestAvail=await reopened.json();
+    assert.equal(latestAvail.scheduleEnabled,false);
+    assert.deepEqual(latestAvail.weeklyHours,allDayHours);
     stage='delivery-only store blocks free pickup but accepts a mixed cart';
-    const deliveryOnly=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({...currentAvail,pickupEnabled:false,deliveryEnabled:true,revision:latestAvail.revision})});
+    const deliveryOnly=await saveAvailability({pickupEnabled:false,deliveryEnabled:true});
     assert.equal(deliveryOnly.status,200);
     latestAvail=await deliveryOnly.json();
     await page.goto(url+'/?shop='+storeId);

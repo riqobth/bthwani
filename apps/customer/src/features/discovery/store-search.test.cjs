@@ -20,7 +20,7 @@ test('all terms must match the same published store across name, city or activit
 
 test('store numbers match exactly and never add unpublished results', () => {
  for (const query of ['7', '٧', '۷']) assert.deepEqual(searchPublishedStores(rows, query), [rows[0]]);
- for (const query of ['1', '7e0', '٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٢', 'ـَ']) assert.deepEqual(searchPublishedStores(rows, query), []);
+ for (const query of ['1', '7e0', '٩٠٠٧١٩٩٢٥٤٧٤٠٩٩٢', 'ـَ', 'ـً']) assert.deepEqual(searchPublishedStores(rows, query), []);
  assert.deepEqual(searchPublishedStores([], '٧'), []);
  assert.strictEqual(searchPublishedStores(rows, '  '), rows);
 });

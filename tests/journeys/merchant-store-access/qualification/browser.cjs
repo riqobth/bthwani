@@ -25,9 +25,10 @@ async function verify() {
       const complete = card.getByRole('button', {name:'إكمال الطلب',exact:true});
       assert.equal(await complete.count(), 0);
       // A different session re-enables pickup while this order is visible.
+      const {acceptingOrders,pauseReason,deliveryEnabled,revision} = pickup.methods;
       const restored = await fetch(url+'/stores/'+pickup.storeId+'/availability', {
         method:'PUT', headers:{'X-Session-Token':pickup.token,'Content-Type':'application/json'},
-        body:JSON.stringify({...pickup.methods,pickupEnabled:true}),
+        body:JSON.stringify({acceptingOrders,pauseReason,pickupEnabled:true,deliveryEnabled,revision}),
       });
       assert.equal(restored.status, 200);
       await page.getByText('تحديث الطلبات والتوصيل', {exact:true}).click();
@@ -101,6 +102,24 @@ async function verify() {
     await page.getByText('فتح استقبال الطلبات',{exact:true}).click();
     await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'تطبيق ساعات العمل',exact:true}).click();
+    const sunday = page.getByTestId('weekly-hours-day-0');
+    await sunday.getByRole('button',{name:'إضافة فترة',exact:true}).click();
+    await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).fill('22:00');
+    await page.getByLabel('الأحد الفترة 1 وقت الإغلاق',{exact:true}).fill('02:00');
+    const scheduleSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    await page.getByRole('button',{name:'حفظ ساعات العمل',exact:true}).click();
+    const scheduleResponse = await scheduleSave;
+    assert.equal(scheduleResponse.status(),200);
+    assert.deepEqual(await scheduleResponse.json(),{
+      acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
+      scheduleEnabled:true,openNow:false,timeZone:'Asia/Aden',
+      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],revision:'4',
+    });
+    await page.getByText('تم حفظ ساعات العمل الأسبوعية.',{exact:true}).waitFor();
+    await page.getByText('الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();
+    await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).waitFor();
+    console.log('PASS Merchant weekly hours editor saves strict overnight Aden schedule');
     await page.getByText('التوصيل',{exact:true}).click();
     await page.getByText('الاستلام من المتجر',{exact:true}).click();
     await page.getByText('يجب تفعيل طريقة خدمة واحدة على الأقل.',{exact:true}).waitFor();

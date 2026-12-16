@@ -127,6 +127,11 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]httpapi.PublishedStore, 0, len(rows))
 	for _, v := range rows {
+		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
+		if !ok || v.TimeZone != "Asia/Aden" {
+			httpapi.WriteError(w, 503)
+			return
+		}
 		out = append(out, httpapi.PublishedStore{
 			Id:              v.ID,
 			Name:            v.Name,
@@ -137,6 +142,10 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 			PauseReason:     v.PauseReason,
 			PickupEnabled:   v.PickupEnabled,
 			DeliveryEnabled: v.DeliveryEnabled,
+			ScheduleEnabled: v.ScheduleEnabled,
+			OpenNow:         v.OpenNow,
+			TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
+			WeeklyHours:     hours,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -156,6 +165,11 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 503)
 		return
 	}
+	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
+	if !ok || v.TimeZone != "Asia/Aden" {
+		httpapi.WriteError(w, 503)
+		return
+	}
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
 		Id:              v.ID,
 		Name:            v.Name,
@@ -166,5 +180,9 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		PauseReason:     v.PauseReason,
 		PickupEnabled:   v.PickupEnabled,
 		DeliveryEnabled: v.DeliveryEnabled,
+		ScheduleEnabled: v.ScheduleEnabled,
+		OpenNow:         v.OpenNow,
+		TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
+		WeeklyHours:     hours,
 	})
 }

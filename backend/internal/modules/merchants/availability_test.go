@@ -22,6 +22,11 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 	if !ok || rev != 2 || !got.AcceptingOrders || got.PauseReason != "" || got.PickupEnabled || !got.DeliveryEnabled {
 		t.Fatalf("unexpected open decode result: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
+	weekly := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"22:00","closesAt":"02:00"}],[],[],[],[],[],[]]}`
+	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(weekly))
+	if !ok || rev != 3 || got.ScheduleEnabled == nil || !*got.ScheduleEnabled || got.WeeklyHours == nil || len(*got.WeeklyHours) != 7 {
+		t.Fatalf("unexpected weekly hours decode: ok=%v rev=%d got=%+v", ok, rev, got)
+	}
 
 	cases := []struct {
 		name string
@@ -42,11 +47,31 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 		{"numeric revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":1}`},
 		{"extra field", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","extra":1}`},
 		{"missing field", `{"acceptingOrders":false,"pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"schedule enabled without hours", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true}`},
+		{"hours without schedule state", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","weeklyHours":[[],[],[],[],[],[],[]]}`},
+		{"overlapping weekly intervals", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"09:00","closesAt":"12:00"},{"opensAt":"11:00","closesAt":"13:00"}],[],[],[],[],[],[]]}`},
+		{"unrecognized weekly time", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"9:00","closesAt":"17:00"}],[],[],[],[],[],[]]}`},
 	}
 	for _, tc := range cases {
 		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(tc.body)); ok {
 			t.Errorf("%s: expected decode failure, got ok=true", tc.name)
 		}
+	}
+}
+
+func TestWeeklyHoursOvernightAndBounds(t *testing.T) {
+	if !validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "22:00", ClosesAt: "02:00"}}, {{OpensAt: "02:00", ClosesAt: "24:00"}}, {}, {}, {}, {}, {}}) {
+		t.Fatal("adjacent overnight and next-day periods should be valid")
+	}
+	if validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "22:00", ClosesAt: "02:00"}}, {{OpensAt: "01:00", ClosesAt: "03:00"}}, {}, {}, {}, {}, {}}) {
+		t.Fatal("overnight overlap should be rejected")
+	}
+	if validWeeklyHours(httpapi.WeeklyHours{{{OpensAt: "00:00", ClosesAt: "00:00"}}, {}, {}, {}, {}, {}, {}}) {
+		t.Fatal("equal opening and closing times should be rejected")
+	}
+	tooMany := httpapi.WeeklyHours{make([]httpapi.WeeklyHoursPeriod, 9), {}, {}, {}, {}, {}, {}}
+	if validWeeklyHours(tooMany) {
+		t.Fatal("more than eight daily periods should be rejected")
 	}
 }
 

@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {productClient:merchantClient,ServiceError}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const {productClient:merchantClient,ServiceError,isValidWeeklyHours}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 const native={mode:'native',token:'synthetic-session'};
 const browser={mode:'browser'};
 const valid={id:7,name:'Synthetic Store'};
@@ -816,21 +816,22 @@ test('reviewed mixed and free pickup orders preserve exact prices and payment se
 });
 
 test('store operating availability and published store eligibility enforce contracts',async()=>{
- const pubOpen={id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true};
+ const week=[[],[],[],[],[],[],[]];
+ const pubOpen={id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week};
  const pubPaused={...pubOpen,id:8,acceptingOrders:false,pauseReason:'جرد المخزون',deliveryEnabled:false};
- const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1'};
- const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,revision:'2'};
+ const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,revision:'1'};
+ const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,revision:'2'};
  try{
   fixture([pubOpen,pubPaused]);
   assert.deepEqual(await client('browser').marketplace(),[pubOpen,pubPaused]);
-  for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}]]){
+  for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}]]){
    fixture(bad);
    await assert.rejects(client('browser').marketplace(),rejected(503));
   }
 
   fixture(availOpen);
   assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
-  for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1}]){
+  for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1},{...availOpen,scheduleEnabled:false,openNow:false},{...availOpen,scheduleEnabled:true,openNow:true}]){
    fixture(bad);
    await assert.rejects(client('native').storeAvailability(native,7),rejected(503));
   }
@@ -841,12 +842,28 @@ test('store operating availability and published store eligibility enforce contr
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:false,deliveryEnabled:false,revision:'1'}),rejected(400));
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:' جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1'}),rejected(400));
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'0'}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1',scheduleEnabled:true}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1',scheduleEnabled:true,weeklyHours:[[{opensAt:'09:00',closesAt:'09:00'}],[],[],[],[],[],[]]}),rejected(400));
   assert.equal(badReqs.length,0);
 
   const reqs=fixture(availPaused);
   assert.deepEqual(await client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,revision:'1'}),availPaused);
   assert.equal(reqs[0].method,'PUT');
   assert.deepEqual(await reqs[0].json(),{acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,revision:'1'});
+
+  const scheduledHours=[[{opensAt:'22:00',closesAt:'02:00'}],[{opensAt:'02:00',closesAt:'04:00'}],[],[],[],[],[]];
+  assert.equal(isValidWeeklyHours(scheduledHours),true);
+  assert.equal(isValidWeeklyHours([[{opensAt:'22:00',closesAt:'02:00'}],[{opensAt:'01:59',closesAt:'04:00'}],[],[],[],[],[]]),false);
+  assert.equal(isValidWeeklyHours([[{opensAt:'09:00',closesAt:'12:00'},{opensAt:'12:00',closesAt:'24:00'}],[],[],[],[],[],[]]),true);
+  assert.equal(isValidWeeklyHours([[{opensAt:'09:00',closesAt:'12:00'},{opensAt:'11:59',closesAt:'13:00'}],[],[],[],[],[],[]]),false);
+  assert.equal(isValidWeeklyHours([[{opensAt:'00:00',closesAt:'24:00'}],[],[],[],[],[],[]]),true);
+  assert.equal(isValidWeeklyHours([[{opensAt:'24:00',closesAt:'24:00'}],[],[],[],[],[],[]]),false);
+  assert.equal(isValidWeeklyHours([[{opensAt:'09:00',closesAt:'10:00',extra:true}],[],[],[],[],[],[]]),false);
+  assert.equal(isValidWeeklyHours([[...Array.from({length:9},()=>({opensAt:'09:00',closesAt:'10:00'}))],[],[],[],[],[],[]]),false);
+
+  const scheduleReq=fixture({...availOpen,scheduleEnabled:true,openNow:false,weeklyHours:scheduledHours,revision:'2'});
+  assert.deepEqual(await client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',scheduleEnabled:true,weeklyHours:scheduledHours}),{...availOpen,scheduleEnabled:true,openNow:false,weeklyHours:scheduledHours,revision:'2'});
+  assert.deepEqual(await scheduleReq[0].json(),{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',scheduleEnabled:true,weeklyHours:scheduledHours});
 
   fixture({...availPaused,revision:'1'});
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,revision:'1'}),rejected(503));

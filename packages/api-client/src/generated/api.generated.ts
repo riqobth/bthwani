@@ -864,6 +864,12 @@ export interface components {
             pauseReason: string;
             pickupEnabled: boolean;
             deliveryEnabled: boolean;
+            scheduleEnabled: boolean;
+            /** @description True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled. */
+            openNow: boolean;
+            /** @enum {string} */
+            timeZone: "Asia/Aden";
+            weeklyHours: components["schemas"]["WeeklyHours"];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -871,6 +877,12 @@ export interface components {
             pickupEnabled: boolean;
             deliveryEnabled: boolean;
             revision: string;
+            scheduleEnabled: boolean;
+            /** @description True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled. */
+            openNow: boolean;
+            /** @enum {string} */
+            timeZone: "Asia/Aden";
+            weeklyHours: components["schemas"]["WeeklyHours"];
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -878,6 +890,10 @@ export interface components {
             pickupEnabled: boolean;
             deliveryEnabled: boolean;
             revision: string;
+            /** @description Set together with weeklyHours; omitted by older clients to preserve the saved schedule. */
+            scheduleEnabled?: boolean;
+            /** @description Set together with scheduleEnabled; omitted by older clients to preserve the saved schedule. */
+            weeklyHours?: components["schemas"]["WeeklyHours"];
         };
         CatalogItem: {
             /** Format: int64 */
@@ -1289,6 +1305,12 @@ export interface components {
             /** Format: uuid */
             requestId: string;
         };
+        WeeklyHoursPeriod: {
+            opensAt: string;
+            closesAt: string;
+        };
+        /** @description Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight. */
+        WeeklyHours: components["schemas"]["WeeklyHoursPeriod"][][];
     };
     responses: never;
     parameters: never;

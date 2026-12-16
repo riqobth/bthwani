@@ -432,6 +432,21 @@ func (e OrderTransitionInputAction) Valid() bool {
 	}
 }
 
+// Defines values for PublishedStoreTimeZone.
+const (
+	PublishedStoreTimeZoneAsiaAden PublishedStoreTimeZone = "Asia/Aden"
+)
+
+// Valid indicates whether the value is a known member of the PublishedStoreTimeZone enum.
+func (e PublishedStoreTimeZone) Valid() bool {
+	switch e {
+	case PublishedStoreTimeZoneAsiaAden:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetMerchantStateInputState.
 const (
 	SetMerchantStateInputStateActive    SetMerchantStateInputState = "active"
@@ -534,6 +549,21 @@ func (e StockReservationState) Valid() bool {
 	case StockReservationStateHeld:
 		return true
 	case StockReservationStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StoreAvailabilityTimeZone.
+const (
+	StoreAvailabilityTimeZoneAsiaAden StoreAvailabilityTimeZone = "Asia/Aden"
+)
+
+// Valid indicates whether the value is a known member of the StoreAvailabilityTimeZone enum.
+func (e StoreAvailabilityTimeZone) Valid() bool {
+	switch e {
+	case StoreAvailabilityTimeZoneAsiaAden:
 		return true
 	default:
 		return false
@@ -913,9 +943,20 @@ type PublishedStore struct {
 	DeliveryEnabled bool   `json:"deliveryEnabled"`
 	Id              int64  `json:"id"`
 	Name            string `json:"name"`
-	PauseReason     string `json:"pauseReason"`
-	PickupEnabled   bool   `json:"pickupEnabled"`
+
+	// OpenNow True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled.
+	OpenNow         bool                   `json:"openNow"`
+	PauseReason     string                 `json:"pauseReason"`
+	PickupEnabled   bool                   `json:"pickupEnabled"`
+	ScheduleEnabled bool                   `json:"scheduleEnabled"`
+	TimeZone        PublishedStoreTimeZone `json:"timeZone"`
+
+	// WeeklyHours Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight.
+	WeeklyHours WeeklyHours `json:"weeklyHours"`
 }
+
+// PublishedStoreTimeZone defines model for PublishedStore.TimeZone.
+type PublishedStoreTimeZone string
 
 // ReviewedCheckoutInput defines model for ReviewedCheckoutInput.
 type ReviewedCheckoutInput struct {
@@ -952,6 +993,12 @@ type SetStoreAvailabilityInput struct {
 	PauseReason     string `json:"pauseReason"`
 	PickupEnabled   bool   `json:"pickupEnabled"`
 	Revision        string `json:"revision"`
+
+	// ScheduleEnabled Set together with weeklyHours; omitted by older clients to preserve the saved schedule.
+	ScheduleEnabled *bool `json:"scheduleEnabled,omitempty"`
+
+	// WeeklyHours Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight.
+	WeeklyHours *WeeklyHours `json:"weeklyHours,omitempty"`
 }
 
 // SetStoreCaptainInput defines model for SetStoreCaptainInput.
@@ -1036,12 +1083,23 @@ type Store struct {
 
 // StoreAvailability defines model for StoreAvailability.
 type StoreAvailability struct {
-	AcceptingOrders bool   `json:"acceptingOrders"`
-	DeliveryEnabled bool   `json:"deliveryEnabled"`
-	PauseReason     string `json:"pauseReason"`
-	PickupEnabled   bool   `json:"pickupEnabled"`
-	Revision        string `json:"revision"`
+	AcceptingOrders bool `json:"acceptingOrders"`
+	DeliveryEnabled bool `json:"deliveryEnabled"`
+
+	// OpenNow True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled.
+	OpenNow         bool                      `json:"openNow"`
+	PauseReason     string                    `json:"pauseReason"`
+	PickupEnabled   bool                      `json:"pickupEnabled"`
+	Revision        string                    `json:"revision"`
+	ScheduleEnabled bool                      `json:"scheduleEnabled"`
+	TimeZone        StoreAvailabilityTimeZone `json:"timeZone"`
+
+	// WeeklyHours Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight.
+	WeeklyHours WeeklyHours `json:"weeklyHours"`
 }
+
+// StoreAvailabilityTimeZone defines model for StoreAvailability.TimeZone.
+type StoreAvailabilityTimeZone string
 
 // StoreCaptain defines model for StoreCaptain.
 type StoreCaptain struct {
@@ -1117,6 +1175,15 @@ type WalletBalance struct {
 	AccountId    int64  `json:"accountId"`
 	BalanceMinor int64  `json:"balanceMinor"`
 	Currency     string `json:"currency"`
+}
+
+// WeeklyHours Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight.
+type WeeklyHours = [][]WeeklyHoursPeriod
+
+// WeeklyHoursPeriod defines model for WeeklyHoursPeriod.
+type WeeklyHoursPeriod struct {
+	ClosesAt string `json:"closesAt"`
+	OpensAt  string `json:"opensAt"`
 }
 
 // CreateStoreDraftParams defines parameters for CreateStoreDraft.
@@ -2938,143 +3005,149 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
