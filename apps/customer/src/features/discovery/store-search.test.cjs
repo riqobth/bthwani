@@ -26,10 +26,11 @@ test('store numbers match exactly and never add unpublished results', () => {
 });
 
 test('service and order status constrain text and exact Store matches independently', () => {
+ const area={cityId:1,countryCode:'YE',cityName:'عدن',serviceAreaId:5,serviceAreaName:'المعلا'};
  const stores = [
-  {...rows[0], pickupEnabled:true, deliveryEnabled:false, scheduleEnabled:false, openNow:true},
-  {...rows[1], pickupEnabled:false, deliveryEnabled:true, scheduleEnabled:true, openNow:false},
-  {...rows[2], pickupEnabled:true, deliveryEnabled:true, scheduleEnabled:true, openNow:true},
+  {...rows[0], pickupEnabled:true, deliveryEnabled:false, scheduleEnabled:false, openNow:true, serviceAreas:[]},
+  {...rows[1], pickupEnabled:false, deliveryEnabled:true, scheduleEnabled:true, openNow:false, serviceAreas:[area]},
+  {...rows[2], pickupEnabled:true, deliveryEnabled:true, scheduleEnabled:true, openNow:true, serviceAreas:[]},
  ];
  assert.deepEqual(searchPublishedStores(stores,'',{method:'pickup'}),[stores[0],stores[2]]);
  assert.deepEqual(searchPublishedStores(stores,'عدن',{method:'delivery'}),[stores[1]]);
@@ -39,4 +40,7 @@ test('service and order status constrain text and exact Store matches independen
  assert.deepEqual(searchPublishedStores(stores,'صنعاء',{method:'pickup',acceptingNow:true}),[stores[2]]);
  assert.deepEqual(searchPublishedStores(stores,'',{acceptingNow:true}),[stores[2]]);
  assert.deepEqual(searchPublishedStores(stores,'ـ',{method:'delivery'}),[]);
+ assert.deepEqual(searchPublishedStores(stores,'',{serviceAreaId:5}),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'المعلا'),[stores[1]]);
+ assert.deepEqual(searchPublishedStores(stores,'',{serviceAreaId:5,method:'pickup'}),[]);
 });

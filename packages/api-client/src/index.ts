@@ -1,9 +1,9 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session,City,CreateCityInput,UpdateCityInput,CreateServiceAreaInput,UpdateServiceAreaInput,ActiveServiceArea,OperatorServiceArea,ServiceArea } from './contracts';
+import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session,City,CreateCityInput,UpdateCityInput,CreateServiceAreaInput,UpdateServiceAreaInput,OperatorServiceArea,ServiceArea } from './contracts';
 import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin,optionalTrimmedText } from './validation/primitives';
-import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates } from './validation/stores';
+import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates,isValidServiceAreaIds,parseActiveServiceArea } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
@@ -15,7 +15,7 @@ export type * from './contracts';
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
-export { isValidScheduleClosureDates,isValidWeeklyHours } from './validation/stores';
+export { isValidScheduleClosureDates,isValidServiceAreaIds,isValidWeeklyHours } from './validation/stores';
 
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
@@ -50,12 +50,6 @@ function parseOperatorArea(value:unknown):OperatorServiceArea{
   (value.serviceAreaActive!==null&&typeof value.serviceAreaActive!=='boolean')||
   (value.serviceAreaRevision!==null&&(typeof value.serviceAreaRevision!=='string'||!revisionPattern.test(value.serviceAreaRevision))))throw new ServiceError(503);
  return value as unknown as OperatorServiceArea;
-}
-function parseActiveArea(value:unknown):ActiveServiceArea{
- if(!exactRecord(value,['cityId','countryCode','cityName','serviceAreaId','serviceAreaName'])||!Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||
-  typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||!boundedText(value.cityName,100)||
-  !Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1||!boundedText(value.serviceAreaName,100))throw new ServiceError(503);
- return value as unknown as ActiveServiceArea;
 }
 
 function sameWeeklyHours(left:WeeklyHours,right:WeeklyHours):boolean{
@@ -387,13 +381,16 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   setStoreAvailability:(s:Session,id:number,body:SetStoreAvailabilityInput):Promise<StoreAvailability>=>bounded(async signal=>{
    const hasWeeklySettings=body.scheduleEnabled!==undefined||body.weeklyHours!==undefined;
    const hasClosureSettings=body.closedDates!==undefined;
+   const hasServiceAreas=body.serviceAreaIds!==undefined;
    if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
     typeof body.pickupEnabled!=='boolean'||typeof body.deliveryEnabled!=='boolean'||
     (!body.pickupEnabled&&!body.deliveryEnabled)||
     (hasWeeklySettings&&(typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)))||
     (hasClosureSettings&&!isValidScheduleClosureDates(body.closedDates))||
+    (hasServiceAreas&&!isValidServiceAreaIds(body.serviceAreaIds))||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
    const closedDates=body.closedDates?.slice().sort((left,right)=>left.localeCompare(right,'en'));
+   const serviceAreaIds=body.serviceAreaIds?.slice().sort((left,right)=>left-right);
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
    const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{
@@ -401,6 +398,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
     pickupEnabled:body.pickupEnabled,deliveryEnabled:body.deliveryEnabled,revision:body.revision,
     ...(hasWeeklySettings?{scheduleEnabled:body.scheduleEnabled,weeklyHours:body.weeklyHours}:{}),
     ...(hasClosureSettings?{closedDates}:{}),
+    ...(hasServiceAreas?{serviceAreaIds}:{}),
    }});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseStoreAvailability(r.data);
@@ -408,6 +406,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
     saved.pickupEnabled!==body.pickupEnabled||saved.deliveryEnabled!==body.deliveryEnabled||
     (hasWeeklySettings&&(saved.scheduleEnabled!==body.scheduleEnabled||!body.weeklyHours||!sameWeeklyHours(saved.weeklyHours,body.weeklyHours)))||
     (hasClosureSettings&&JSON.stringify(saved.closedDates)!==JSON.stringify(closedDates))||
+    (hasServiceAreas&&JSON.stringify(saved.serviceAreas.map(area=>area.serviceAreaId).sort((left,right)=>left-right))!==JSON.stringify(serviceAreaIds))||
     saved.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
    return saved;
   }),
@@ -432,7 +431,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/public/service-areas',{signal});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data))throw new ServiceError(503);
-   return r.data.map(parseActiveArea);
+   return r.data.map(parseActiveServiceArea);
   }),
   operatorServiceAreas:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/service-areas',{signal,headers:headers(s)});

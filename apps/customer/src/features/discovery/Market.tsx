@@ -2,7 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
-import type { ReviewedCheckout, Offer, PublishedStore } from '@bthwani/api-client';
+import type { ActiveServiceArea, ReviewedCheckout, Offer, PublishedStore } from '@bthwani/api-client';
 import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 import { MarketplaceResults,StoreExperience } from './StoreExperience';
@@ -14,6 +14,7 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,setDrafts}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [read,setRead]=useState<StoreRead>();
+ const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [query,setQuery]=useState('');
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
@@ -47,6 +48,9 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    return api.shop(Number(shop));
   }
   void load().then(show,()=>show(null));
+  if(shop===undefined){
+   void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
+  }
   return ()=>{active=false};
  },[api,shop,refresh]);
  function reserve(body:ReviewedCheckout,reconcile=false){
@@ -106,7 +110,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':'تعذّر عرض المتجر.'}</Body>
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults stores={matches} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/>:
    detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
     busy={busy} locked={!draftReady} signedIn={!!scope} onChange={change}

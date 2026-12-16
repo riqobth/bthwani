@@ -383,6 +383,18 @@ try:
             geography=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("operator geography create, update, replay, conflicts, deactivation and grants use real PostgreSQL",geography.returncode==0)
         check("synthetic geography fixture rolls back and catalog stays empty",sql("SELECT count(*) FROM geography.cities") == "0" and sql("SELECT count(*) FROM geography.service_areas") == "0")
+        before_store_areas_avail=sql("SELECT COALESCE(jsonb_agg(jsonb_build_array(store_id,accepting_orders,pause_reason,revision,updated_at,pickup_enabled,delivery_enabled,schedule_enabled,weekly_hours) ORDER BY store_id),'[]'::jsonb) FROM merchants.store_availability")
+        before_store_areas_orders=sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM commerce.orders x")
+        before_store_areas_stock=sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM inventory.stock x")
+        before_store_areas_finance=financial_state()
+        result=finish(start(migrations,44))
+        if result[0]:print("Store service areas migration diagnostic",result[2][-2000:],flush=True)
+        check("v44 preserves availability, orders, stock and ledger without inferred store service areas",result[0]==0 and version()=="44" and before_store_areas_avail==sql("SELECT COALESCE(jsonb_agg(jsonb_build_array(store_id,accepting_orders,pause_reason,revision,updated_at,pickup_enabled,delivery_enabled,schedule_enabled,weekly_hours) ORDER BY store_id),'[]'::jsonb) FROM merchants.store_availability") and before_store_areas_orders==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM commerce.orders x") and before_store_areas_stock==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM inventory.stock x") and before_store_areas_finance==financial_state() and sql("SELECT count(*) FROM merchants.store_service_areas")=="0")
+        check("v44 grants 11-arg set_store_availability and keeps store_service_areas scoped",sql("SELECT has_function_privilege('scope_runtime','merchants.set_store_availability(uuid,bigint,bigint,boolean,text,boolean,boolean,boolean,jsonb,jsonb,bigint[])','EXECUTE') AND NOT has_function_privilege('scope_runtime','merchants.valid_service_area_ids(bigint[])','EXECUTE') AND has_table_privilege('scope_runtime','merchants.owner_availability','SELECT') AND has_table_privilege('scope_runtime','merchants.published_stores','SELECT') AND NOT has_table_privilege('scope_runtime','merchants.store_service_areas','SELECT,INSERT,UPDATE,DELETE') AND (SELECT pronargdefaults=4 FROM pg_proc WHERE oid='merchants.set_store_availability(uuid,bigint,bigint,boolean,text,boolean,boolean,boolean,jsonb,jsonb,bigint[])'::regprocedure)")=="t")
+        with (SOURCE.parent/"tests/store_service_areas.sql").open() as fixture:
+            store_areas=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("store service area assignment, deactivation visibility, replay preservation and clearing use real PostgreSQL",store_areas.returncode==0)
+        check("synthetic store service area fixture rolls back cleanly",sql("SELECT count(*) FROM merchants.store_service_areas")=="0" and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

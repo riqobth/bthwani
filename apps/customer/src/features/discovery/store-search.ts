@@ -8,7 +8,7 @@ function searchText(value: string) {
   .replace(/[أإآٱ]/g, 'ا');
 }
 
-export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean };
+export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number };
 
 export function acceptsOrders(store: PublishedStore) {
  return store.acceptingOrders && (!store.scheduleEnabled || store.openNow);
@@ -16,16 +16,18 @@ export function acceptsOrders(store: PublishedStore) {
 
 export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
  const text = query.trim();
- if (!text && !filters.method && !filters.acceptingNow) return stores;
+ if (!text && !filters.method && !filters.acceptingNow && filters.serviceAreaId === undefined) return stores;
  const terms = searchText(text).split(/\s+/).filter(Boolean);
  if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
  return stores.filter(store => {
+  const areas = store.serviceAreas ?? [];
   if (filters.acceptingNow && !acceptsOrders(store)) return false;
   if (filters.method === 'pickup' && !store.pickupEnabled) return false;
   if (filters.method === 'delivery' && !store.deliveryEnabled) return false;
+  if (filters.serviceAreaId !== undefined && !areas.some(area => area.serviceAreaId === filters.serviceAreaId)) return false;
   if (!text || store.id === id) return true;
-  const fields = [store.name, store.city, store.activity].map(searchText);
+  const fields = [store.name, store.city, store.activity, ...areas.flatMap(area => [area.cityName, area.serviceAreaName])].map(searchText);
   return terms.every(term => fields.some(field => field.includes(term)));
  });
 }

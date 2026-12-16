@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { isValidScheduleClosureDates, isValidWeeklyHours, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
+import { isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -11,11 +11,12 @@ function toWeeklyHours(hours: EditableWeeklyHours): WeeklyHours {
 
 type Props = {
  availability: StoreAvailability;
+ activeServiceAreas: ActiveServiceArea[];
  busy: boolean;
  onSave: (input: SetStoreAvailabilityInput) => void;
 };
 
-export function AvailabilityPanel({ availability, busy, onSave }: Props) {
+export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSave }: Props) {
  const nextPeriodKey = useRef(0);
  const [reason, setReason] = useState(availability.pauseReason);
  const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
@@ -24,6 +25,9 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const [weeklyHours, setWeeklyHours] = useState<EditableWeeklyHours>(() => availability.weeklyHours.map(day => day.map(period => ({ ...period, key: nextPeriodKey.current++ }))));
  const [closedDates, setClosedDates] = useState<string[]>(availability.closedDates);
  const [closedDateInput, setClosedDateInput] = useState('');
+ const [selectedAreaIds, setSelectedAreaIds] = useState<number[]>(() =>
+  availability.serviceAreas.map(area => area.serviceAreaId).sort((left, right) => left - right),
+ );
  const [methodWarning, setMethodWarning] = useState('');
 
  const savedMethods = { pickupEnabled: availability.pickupEnabled, deliveryEnabled: availability.deliveryEnabled };
@@ -34,6 +38,9 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
  const hoursChanged = scheduleEnabled !== availability.scheduleEnabled ||
   JSON.stringify(configuredHours) !== JSON.stringify(availability.weeklyHours);
  const closuresChanged = JSON.stringify(closedDates) !== JSON.stringify(availability.closedDates);
+ const savedAreaIds = availability.serviceAreas.map(area => area.serviceAreaId).sort((left, right) => left - right);
+ const sortedSelectedAreaIds = [...selectedAreaIds].sort((left, right) => left - right);
+ const areasChanged = JSON.stringify(sortedSelectedAreaIds) !== JSON.stringify(savedAreaIds);
  const hoursValid = isValidWeeklyHours(configuredHours);
  const canAddClosure = !closedDates.includes(closedDateInput) &&
   isValidScheduleClosureDates([...closedDates, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
@@ -82,6 +89,12 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
   }
   setMethodWarning('');
   setDeliveryEnabled(next);
+ }
+
+ function toggleServiceArea(areaId: number) {
+  setSelectedAreaIds(current => current.includes(areaId)
+   ? current.filter(id => id !== areaId)
+   : [...current, areaId].sort((left, right) => left - right));
  }
 
  return (
@@ -330,6 +343,44 @@ export function AvailabilityPanel({ availability, busy, onSave }: Props) {
      })}
     >
      حفظ تواريخ الإغلاق
+    </Button>
+   </Stack>
+   <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="service-areas-settings">
+    <SectionTitle align="right">مناطق التوصيل المخدومة</SectionTitle>
+    <Body align="right" color="muted">تحديد المناطق يعلن نطاق التوصيل المستهدف للمتجر، ولا يُنشئ حدودًا جغرافية أو تفويضًا تلقائيًا للتوصيل.</Body>
+    {!activeServiceAreas.length ? (
+     <Body align="right" color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
+    ) : (
+     <Row gap="sm" flexWrap="wrap">
+      {activeServiceAreas.map(area => {
+       const selected = selectedAreaIds.includes(area.serviceAreaId);
+       return (
+        <Button
+         key={area.serviceAreaId}
+         compact
+         selected={selected}
+         variant={selected ? 'tonal' : 'secondary'}
+         disabled={busy}
+         onPress={() => toggleServiceArea(area.serviceAreaId)}
+        >
+         {`${area.cityName} — ${area.serviceAreaName}`}
+        </Button>
+       );
+      })}
+     </Row>
+    )}
+    <Button
+     variant="primary"
+     disabled={busy || !areasChanged}
+     onPress={() => onSave({
+      acceptingOrders: availability.acceptingOrders,
+      pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
+      ...savedMethods,
+      serviceAreaIds: sortedSelectedAreaIds,
+      revision: availability.revision,
+     })}
+    >
+     حفظ مناطق التوصيل
     </Button>
    </Stack>
   </Stack>

@@ -966,6 +966,7 @@ export interface components {
             /** @enum {string} */
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
+            serviceAreas: components["schemas"]["ActiveServiceArea"][];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -980,6 +981,7 @@ export interface components {
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
+            serviceAreas: components["schemas"]["ActiveServiceArea"][];
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -993,6 +995,8 @@ export interface components {
             weeklyHours?: components["schemas"]["WeeklyHours"];
             /** @description Replace all Merchant-authored one-date closures. When omitted, saved closure dates are preserved. */
             closedDates?: components["schemas"]["StoreScheduleClosureDates"];
+            /** @description Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved. */
+            serviceAreaIds?: components["schemas"]["ServiceAreaIdList"];
         };
         CatalogItem: {
             /** Format: int64 */
@@ -1412,6 +1416,8 @@ export interface components {
         WeeklyHours: components["schemas"]["WeeklyHoursPeriod"][][];
         /** @description Merchant-authored Store closure dates in the Asia/Aden calendar. No dates are inferred. */
         StoreScheduleClosureDates: string[];
+        /** @description Unique active service-area identifiers declared by a Store. */
+        ServiceAreaIdList: number[];
         /** @description Create a city only from verified operating geography. No cities are preloaded. */
         CreateCityInput: {
             countryCode: string;

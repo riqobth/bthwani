@@ -1,15 +1,63 @@
 const { BrowserCoverage } = require('../../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
-  const [url,email,password,pickup] = JSON.parse(readFileSync(0,'utf8'));
+  const args = JSON.parse(readFileSync(0,'utf8'));
+  const [url,email,password,pickup] = args;
   assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
   try {
+    if (process.argv[2] === '--service-areas') {
+      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel] = args;
+      const merchContext = await browser.newContext();
+      const page = await merchContext.newPage();
+      await coverage.start(page, 'merchant', url);
+      await page.goto(url);
+      await page.getByLabel('البريد الإلكتروني').fill(merchEmail);
+      await page.getByLabel('كلمة المرور').fill(merchPassword);
+      await page.getByText('دخول', { exact: true }).click();
+      await page.getByText(storeName, { exact: true }).first().click();
+      const panel = page.getByTestId('service-areas-settings');
+      await panel.waitFor();
+      await panel.getByRole('button', { name: areaLabel, exact: true }).click();
+      const saveReq = page.waitForResponse(r => r.url() === `${url}/stores/${storeId}/availability` && r.request().method() === 'PUT');
+      await panel.getByRole('button', { name: 'حفظ مناطق التوصيل', exact: true }).click();
+      const saveResp = await saveReq;
+      assert.equal(saveResp.status(), 200);
+      const savedAvail = await saveResp.json();
+      assert.ok(savedAvail.serviceAreas.some(a => a.serviceAreaId === areaId));
+      await page.getByText('تم حفظ مناطق التوصيل المخدومة.', { exact: true }).waitFor();
+
+      const custContext = await browser.newContext();
+      const custPage = await custContext.newPage();
+      const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
+      await custPage.route(url + '/**', route => {
+        const pathname = new URL(route.request().url()).pathname;
+        if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
+        if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
+          const file = path.resolve(custRoot, '.' + pathname);
+          assert.ok(file.startsWith(custRoot + path.sep));
+          return route.fulfill({ path: file });
+        }
+        return route.continue();
+      });
+      await coverage.start(custPage, 'customer', url);
+      await custPage.goto(url);
+      const areaFilter = custPage.getByRole('button', { name: areaLabel, exact: true });
+      await areaFilter.waitFor();
+      await areaFilter.click();
+      await custPage.getByText(`${areaLabel} (1)`, { exact: true }).waitFor();
+      await custPage.getByText(storeName, { exact: true }).waitFor();
+      await custPage.getByRole('button', { name: 'تصفّح المتجر', exact: true }).first().click();
+      await custPage.getByText(`مناطق التوصيل: ${areaLabel}`, { exact: true }).waitFor();
+      console.log('PASS Merchant assigns Store service areas and Customer filters and views them');
+      return;
+    }
     const context = await browser.newContext();
     const page = await context.newPage();
     await coverage.start(page, 'merchant', url);
@@ -137,7 +185,7 @@ async function verify() {
     assert.deepEqual(await scheduleResponse.json(),{
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
       scheduleEnabled:true,openNow:scheduleOpen,timeZone:'Asia/Aden',
-      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],revision:'4',
+      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],serviceAreas:[],revision:'4',
     });
     await page.getByText('تم حفظ ساعات العمل الأسبوعية.',{exact:true}).waitFor();
     await page.getByText(scheduleOpen?'الجدول مفتوح الآن حسب توقيت عدن.':'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();

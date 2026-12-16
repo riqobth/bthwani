@@ -128,7 +128,8 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 	out := make([]httpapi.PublishedStore, 0, len(rows))
 	for _, v := range rows {
 		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-		if !ok || v.TimeZone != "Asia/Aden" {
+		serviceAreas, areasOK := serviceAreasFromJSON([]byte(v.ServiceAreas))
+		if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
 			httpapi.WriteError(w, 503)
 			return
 		}
@@ -146,6 +147,7 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 			OpenNow:         v.OpenNow,
 			TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
 			WeeklyHours:     hours,
+			ServiceAreas:    serviceAreas,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -166,7 +168,8 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-	if !ok || v.TimeZone != "Asia/Aden" {
+	serviceAreas, areasOK := serviceAreasFromJSON([]byte(v.ServiceAreas))
+	if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
 		httpapi.WriteError(w, 503)
 		return
 	}
@@ -184,5 +187,6 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		OpenNow:         v.OpenNow,
 		TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
 		WeeklyHours:     hours,
+		ServiceAreas:    serviceAreas,
 	})
 }
