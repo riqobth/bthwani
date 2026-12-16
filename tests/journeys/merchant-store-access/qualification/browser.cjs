@@ -32,6 +32,33 @@ async function verify() {
       const savedAvail = await saveResp.json();
       assert.ok(savedAvail.serviceAreas.some(a => a.serviceAreaId === areaId));
       await page.getByText('تم حفظ مناطق التوصيل المخدومة.', { exact: true }).waitFor();
+      // Reproduce an unavailable selected area without bypassing the real save.
+      await page.route(url + '/public/service-areas', async route => {
+        const result = await route.fetch();
+        const rows = (await result.json()).filter(area => area.serviceAreaId !== areaId);
+        await route.fulfill({response:result,json:rows});
+      });
+      await page.reload();
+      await page.getByText(storeName, {exact:true}).first().click();
+      const removeMissing = panel.getByRole('button',{name:'إزالة المنطقة رقم '+areaId,exact:true});
+      await removeMissing.waitFor();
+      const saveAreas = panel.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true});
+      assert.equal(await saveAreas.isEnabled(),false);
+      await removeMissing.click();
+      const clearResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
+      await saveAreas.click();
+      const cleared = await clearResponse;
+      assert.equal(cleared.status(),200);
+      assert.deepEqual((await cleared.json()).serviceAreas,[]);
+      await page.unroute(url + '/public/service-areas');
+      await page.reload();
+      await page.getByText(storeName, {exact:true}).first().click();
+      await panel.getByRole('button',{name:areaLabel,exact:true}).click();
+      const restoreResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
+      await saveAreas.click();
+      assert.equal((await restoreResponse).status(),200);
+      await page.getByText('تم حفظ مناطق التوصيل المخدومة.', {exact:true}).waitFor();
+      console.log('PASS Merchant can remove an unavailable selected service area and save the remaining selection');
 
       const custContext = await browser.newContext();
       const custPage = await custContext.newPage();
@@ -56,6 +83,18 @@ async function verify() {
       await areaFilter.waitFor();
       await areaFilter.click();
       await custPage.getByText(`${areaLabel} (1)`, { exact: true }).waitFor();
+      await custPage.route(url + '/public/service-areas',async route=>{
+        const result=await route.fetch();
+        const rows=(await result.json()).filter(area=>area.serviceAreaId!==areaId);
+        await route.fulfill({response:result,json:rows});
+      });
+      await custPage.getByRole('button',{name:'تحديث المتاجر',exact:true}).click();
+      await custPage.getByText('منطقة الخدمة المختارة غير ظاهرة حاليًا',{exact:false}).waitFor();
+      await custPage.getByRole('button',{name:'إلغاء التصفية',exact:true}).click();
+      await custPage.unroute(url + '/public/service-areas');
+      await custPage.getByRole('button',{name:'تحديث المتاجر',exact:true}).click();
+      await areaFilter.waitFor();
+      console.log('PASS Customer can clear a selected area missing from the refreshed catalogue');
       await custPage.getByText(storeName, { exact: true }).waitFor();
       await custPage.getByRole('button', { name: 'تصفّح المتجر', exact: true }).first().click();
       await custPage.getByText(`مناطق التوصيل: ${areaLabel}`, { exact: true }).waitFor();

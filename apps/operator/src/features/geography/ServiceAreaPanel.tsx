@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ServiceError, type OperatorServiceArea, type Session } from '@bthwani/api-client';
@@ -17,16 +17,31 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
   const [areaForm] = Form.useForm<{ cityId: number; name: string }>();
   const cities = useMemo(() => [...new Map(rows.map((r) => [r.cityId, { value: r.cityId, label: `${r.cityName} (${r.countryCode})`, active: r.cityActive }])).values()], [rows]);
 
+  // A delayed list must never replace a newer mutation readback, including
+  // its error/loading state. Session replacement also invalidates old work.
+  const readScope = useRef<{ client: Props['client']; session: Session; sequence: number } | null>(null);
   const load = useCallback(async () => {
+    const scope = readScope.current;
+    if (!scope || scope.client !== client || scope.session !== session) return;
+    const sequence = ++scope.sequence;
+    const stillCurrent = () => readScope.current === scope && scope.sequence === sequence;
     setLoading(true); setError(null);
-    try { setRows(await client.operatorServiceAreas(session)); }
-    catch (e) {
+    try {
+      const next = await client.operatorServiceAreas(session);
+      if (stillCurrent()) setRows(next);
+    } catch (e) {
+      if (!stillCurrent()) return;
       if (e instanceof ServiceError && e.status === 401) { onUnauthorized(); return; }
       if (e instanceof ServiceError && e.status === 403) { onForbidden(); return; }
       setError('تعذر تحميل المدن ومناطق الخدمة.');
-    } finally { setLoading(false); }
+    } finally { if (stillCurrent()) setLoading(false); }
   }, [client, session, onUnauthorized, onForbidden]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    const scope = { client, session, sequence: 0 };
+    readScope.current = scope;
+    void load();
+    return () => { if (readScope.current === scope) readScope.current = null; };
+  }, [client, session, load]);
 
   async function submitCity(value: { name: string; countryCode: string }) {
     setSaving(true); setError(null);

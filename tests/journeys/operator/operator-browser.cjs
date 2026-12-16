@@ -47,7 +47,9 @@ async function verify() {
 
   if (process.argv[2] === '--geography') {
    const page = await openOperatorApp(operatorCreds);
+   const initialGeoRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
    await page.getByRole('tab', { name: 'المدن ومناطق الخدمة' }).click();
+   await (await initialGeoRead).finished();
    const geographyPanel = page.getByRole('tabpanel', { name: 'المدن ومناطق الخدمة' });
    await page.getByText('الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية', { exact: false }).waitFor();
    const stamp = Date.now();
@@ -57,6 +59,18 @@ async function verify() {
    page.on('request', request => {
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/operator/cities') cityWrite = request.postDataJSON();
    });
+   let deliverOlder;
+   const olderReply = new Promise(resolve => { deliverOlder = resolve; });
+   let capturedOlder;
+   const olderCaptured = new Promise(resolve => { capturedOlder = resolve; });
+   await page.route(url + '/operator/service-areas', async route => {
+    const snapshot = await route.fetch();
+    capturedOlder();
+    await olderReply;
+    await route.fulfill({response:snapshot});
+   }, {times:1});
+   await geographyPanel.getByRole('button', {name:'تحديث القائمة'}).click();
+   await olderCaptured;
    const cityResponse = page.waitForResponse(response => response.url() === url + '/operator/cities' && response.request().method() === 'POST');
    await page.getByLabel('اسم المدينة').fill(cityName);
    await page.getByLabel('رمز الدولة').fill('YE');
@@ -69,6 +83,12 @@ async function verify() {
    assert.equal(city.active, true);
 
    await page.getByRole('combobox', { name: 'المدينة' }).fill(cityName);
+   await page.getByRole('option', { name: `${cityName} (YE)` }).waitFor();
+   const oldRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
+   deliverOlder();
+   await (await oldRead).finished();
+   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+   assert.equal(await page.getByRole('option', { name: `${cityName} (YE)` }).count(),1,'stale geography GET must not replace the post-create results');
    await page.getByRole('option', { name: `${cityName} (YE)` }).click();
    const areaResponse = page.waitForResponse(response => response.url() === url + `/operator/cities/${city.id}/service-areas` && response.request().method() === 'POST');
    await page.getByLabel('اسم المنطقة').fill(areaName);

@@ -106,8 +106,10 @@ export function isValidScheduleClosureDates(value:unknown):value is StoreSchedul
  return true;
 }
 
+export const MAX_STORE_SERVICE_AREAS=200;
+
 export function isValidServiceAreaIds(value:unknown):value is number[]{
- if(!Array.isArray(value)||value.length>200)return false;
+ if(!Array.isArray(value)||value.length>MAX_STORE_SERVICE_AREAS)return false;
  const seen=new Set<number>();
  for(const id of value){
   if(!storeId(id)||seen.has(id))return false;

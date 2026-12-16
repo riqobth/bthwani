@@ -38,7 +38,7 @@ export function MarketplaceResults({stores,serviceAreas,carts,query,busy,filters
 }){
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
  const selectedArea=serviceAreas.find(area=>area.serviceAreaId===filters.serviceAreaId);
- const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:'';
+ const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?'منطقة الخدمة المختارة غير ظاهرة حاليًا':'';
  const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel].filter(Boolean).join(' · ');
  return <Stack gap="lg">
   <Stack gap="xs">

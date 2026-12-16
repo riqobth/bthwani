@@ -15,7 +15,7 @@ export type * from './contracts';
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
-export { isValidScheduleClosureDates,isValidServiceAreaIds,isValidWeeklyHours } from './validation/stores';
+export { MAX_STORE_SERVICE_AREAS,isValidScheduleClosureDates,isValidServiceAreaIds,isValidWeeklyHours } from './validation/stores';
 
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);

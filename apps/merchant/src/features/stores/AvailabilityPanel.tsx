@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
-import { isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
+import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
 
 type EditablePeriod = WeeklyHoursPeriod & { key: number };
 type EditableWeeklyHours = EditablePeriod[][];
@@ -41,6 +41,9 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
  const savedAreaIds = availability.serviceAreas.map(area => area.serviceAreaId).sort((left, right) => left - right);
  const sortedSelectedAreaIds = [...selectedAreaIds].sort((left, right) => left - right);
  const areasChanged = JSON.stringify(sortedSelectedAreaIds) !== JSON.stringify(savedAreaIds);
+ const activeAreaIds = new Set(activeServiceAreas.map(area => area.serviceAreaId));
+ const unavailableSelections = selectedAreaIds.filter(id => !activeAreaIds.has(id));
+ const areaLimitReached = selectedAreaIds.length >= MAX_STORE_SERVICE_AREAS;
  const hoursValid = isValidWeeklyHours(configuredHours);
  const canAddClosure = !closedDates.includes(closedDateInput) &&
   isValidScheduleClosureDates([...closedDates, closedDateInput].sort((left, right) => left.localeCompare(right, 'en')));
@@ -94,7 +97,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
  function toggleServiceArea(areaId: number) {
   setSelectedAreaIds(current => current.includes(areaId)
    ? current.filter(id => id !== areaId)
-   : [...current, areaId].sort((left, right) => left - right));
+   : current.length >= MAX_STORE_SERVICE_AREAS ? current : [...current, areaId].sort((left, right) => left - right));
  }
 
  return (
@@ -348,6 +351,11 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="service-areas-settings">
     <SectionTitle align="right">مناطق التوصيل المخدومة</SectionTitle>
     <Body align="right" color="muted">تحديد المناطق يعلن نطاق التوصيل المستهدف للمتجر، ولا يُنشئ حدودًا جغرافية أو تفويضًا تلقائيًا للتوصيل.</Body>
+    {unavailableSelections.length > 0 ? <Stack gap="xs">
+     <Body align="right" color="warning">بعض المناطق المختارة غير ظاهرة في القائمة الحالية. أزلها قبل حفظ التعديلات.</Body>
+     {unavailableSelections.map(id => <Button key={id} disabled={busy} variant="ghost" onPress={() => toggleServiceArea(id)}>إزالة المنطقة رقم {id}</Button>)}
+    </Stack> : null}
+    {areaLimitReached ? <Body align="right" color="warning">الحد الأقصى {MAX_STORE_SERVICE_AREAS} منطقة. أزل إحدى المناطق لإضافة غيرها.</Body> : null}
     {!activeServiceAreas.length ? (
      <Body align="right" color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
     ) : (
@@ -360,7 +368,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
          compact
          selected={selected}
          variant={selected ? 'tonal' : 'secondary'}
-         disabled={busy}
+         disabled={busy || (!selected && areaLimitReached)}
          onPress={() => toggleServiceArea(area.serviceAreaId)}
         >
          {`${area.cityName} — ${area.serviceAreaName}`}
@@ -371,7 +379,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
     )}
     <Button
      variant="primary"
-     disabled={busy || !areasChanged}
+     disabled={busy || !areasChanged || unavailableSelections.length > 0}
      onPress={() => onSave({
       acceptingOrders: availability.acceptingOrders,
       pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
