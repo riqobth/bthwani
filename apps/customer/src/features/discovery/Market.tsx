@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
 import type { ReviewedCheckout, Offer, PublishedStore } from '@bthwani/api-client';
 import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
-import { searchPublishedStores } from './store-search';
+import { searchPublishedStores,type StoreFilters } from './store-search';
 import { MarketplaceResults,StoreExperience } from './StoreExperience';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
@@ -15,6 +15,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [read,setRead]=useState<StoreRead>();
  const [query,setQuery]=useState('');
+ const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
@@ -93,7 +94,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    return editLine(prev,item,String(next));
   });
  }
- const matches=stores&&searchPublishedStores(stores,query);
+ const matches=stores&&searchPublishedStores(stores,query,filters);
  const loading=data===undefined;
  return <Stack gap="lg">
   <Row gap="sm" flexWrap="wrap">
@@ -106,7 +107,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':'تعذّر عرض المتجر.'}</Body>
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults stores={matches} carts={storesForScope} query={query} busy={busy}
-    onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/>:
+    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/>:
    detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
     busy={busy} locked={!draftReady} signedIn={!!scope} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}
