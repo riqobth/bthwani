@@ -418,7 +418,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer to return to Store pickup. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
         post: operations["TransitionDelivery"];
         delete?: never;
         options?: never;
@@ -799,6 +799,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/service-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListActiveServiceAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/service-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorServiceAreas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/cities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateCity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/cities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCity"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/cities/{cityId}/service-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateServiceArea"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/service-areas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateServiceArea"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -870,6 +966,7 @@ export interface components {
             /** @enum {string} */
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
+            serviceAreas?: components["schemas"]["ActiveServiceArea"][];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -884,6 +981,7 @@ export interface components {
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
+            serviceAreas?: components["schemas"]["ActiveServiceArea"][];
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -897,6 +995,8 @@ export interface components {
             weeklyHours?: components["schemas"]["WeeklyHours"];
             /** @description Replace all Merchant-authored one-date closures. When omitted, saved closure dates are preserved. */
             closedDates?: components["schemas"]["StoreScheduleClosureDates"];
+            /** @description Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved. */
+            serviceAreaIds?: components["schemas"]["ServiceAreaIdList"];
         };
         CatalogItem: {
             /** Format: int64 */
@@ -956,12 +1056,30 @@ export interface components {
             quantity: number;
             expected?: components["schemas"]["ExpectedOffer"];
         };
+        /** @enum {string} */
+        HandoverMethod: "pickup" | "delivery";
+        DeliveryDestinationInput: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+        };
+        OrderDeliveryDestination: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            cityName: string;
+            serviceAreaName: string;
+            address: string;
+            recipientName: string;
+        };
         CreateOrderInput: {
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
             storeId: number;
             items: components["schemas"]["OrderItemInput"][];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -988,6 +1106,8 @@ export interface components {
             revision: string;
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
              * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
              * @enum {string}
@@ -1303,6 +1423,8 @@ export interface components {
             /** Format: int64 */
             storeId: number;
             items: components["schemas"]["ReviewedCheckoutItem"][];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -1316,6 +1438,69 @@ export interface components {
         WeeklyHours: components["schemas"]["WeeklyHoursPeriod"][][];
         /** @description Merchant-authored Store closure dates in the Asia/Aden calendar. No dates are inferred. */
         StoreScheduleClosureDates: string[];
+        /** @description Unique active service-area identifiers declared by a Store. */
+        ServiceAreaIdList: number[];
+        /** @description Create a city only from verified operating geography. No cities are preloaded. */
+        CreateCityInput: {
+            countryCode: string;
+            name: string;
+        };
+        /** @description Optimistic revisioned city edit. Deactivate to preserve historical identity. */
+        UpdateCityInput: {
+            countryCode: string;
+            name: string;
+            active: boolean;
+            revision: string;
+        };
+        /** @description Add a named service area under an active city. No geographic boundaries or coverage are implied by the name. */
+        CreateServiceAreaInput: {
+            name: string;
+        };
+        /** @description Optimistic revisioned service-area edit. Deactivate to preserve historical identity. */
+        UpdateServiceAreaInput: {
+            name: string;
+            active: boolean;
+            revision: string;
+        };
+        City: {
+            /** Format: int64 */
+            id: number;
+            countryCode: string;
+            name: string;
+            active: boolean;
+            revision: string;
+        };
+        ServiceArea: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            cityId: number;
+            name: string;
+            active: boolean;
+            revision: string;
+        };
+        OperatorServiceArea: {
+            /** Format: int64 */
+            cityId: number;
+            countryCode: string;
+            cityName: string;
+            cityActive: boolean;
+            cityRevision: string;
+            /** Format: int64 */
+            serviceAreaId: number | null;
+            serviceAreaName: string | null;
+            serviceAreaActive: boolean | null;
+            serviceAreaRevision: string | null;
+        };
+        ActiveServiceArea: {
+            /** Format: int64 */
+            cityId: number;
+            countryCode: string;
+            cityName: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            serviceAreaName: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1704,7 +1889,10 @@ export interface operations {
     };
     GetStoreAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -1777,7 +1965,10 @@ export interface operations {
     };
     SetStoreAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -2002,7 +2193,10 @@ export interface operations {
     };
     ListPublishedStores: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2033,7 +2227,10 @@ export interface operations {
     };
     GetPublishedStore: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -2675,14 +2872,17 @@ export interface operations {
     };
     GetCheckoutAttempt: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
+                includeHandover?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Active reviewed checkout intent */
+            /** @description Active reviewed checkout intent in the requested representation */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2907,7 +3107,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Order cancelled, stock restored and any wallet hold released atomically */
+            /** @description Order cancelled, stock restored and any wallet hold released atomically. A ready explicit delivery can be cancelled before an active offer or Captain assignment. Withdraw an active offer first. */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -5229,6 +5429,444 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListActiveServiceAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active operator-authored cities and service areas */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveServiceArea"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorServiceAreas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All service areas and cities, including inactive records */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorServiceArea"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCityInput"];
+            };
+        };
+        responses: {
+            /** @description City created */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["City"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate name or stale revision */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpdateCity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCityInput"];
+            };
+        };
+        responses: {
+            /** @description City updated */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["City"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description City or service area not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate name or stale revision */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    CreateServiceArea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateServiceAreaInput"];
+            };
+        };
+        responses: {
+            /** @description Service area created */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceArea"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Parent city absent or inactive */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate name or stale revision */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    UpdateServiceArea: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateServiceAreaInput"];
+            };
+        };
+        responses: {
+            /** @description Service area updated */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceArea"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description City or service area not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Duplicate name or stale revision */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";

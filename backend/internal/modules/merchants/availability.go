@@ -125,13 +125,69 @@ func decodeScheduleClosureDates(value any) ([]string, bool) {
 	return dates, true
 }
 
-func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow) (httpapi.StoreAvailability, bool) {
+func decodeServiceAreaIDs(value any) ([]int64, bool) {
+	entries, ok := value.([]any)
+	if !ok || len(entries) > 200 {
+		return nil, false
+	}
+	seen := make(map[int64]struct{}, len(entries))
+	ids := make([]int64, 0, len(entries))
+	for _, entry := range entries {
+		id, ok := httpapi.ParseStrictInt64(entry, 1, 9007199254740991)
+		if !ok {
+			return nil, false
+		}
+		if _, dup := seen[id]; dup {
+			return nil, false
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	return ids, true
+}
+
+func serviceAreasFromJSON(raw []byte) ([]httpapi.ActiveServiceArea, bool) {
+	var areas []httpapi.ActiveServiceArea
+	if json.Unmarshal(raw, &areas) != nil || areas == nil {
+		return nil, false
+	}
+	for _, area := range areas {
+		if !httpapi.ValidSafeID(area.CityId) || !httpapi.ValidSafeID(area.ServiceAreaId) ||
+			len(area.CountryCode) != 2 || area.CountryCode[0] < 'A' || area.CountryCode[0] > 'Z' ||
+			area.CountryCode[1] < 'A' || area.CountryCode[1] > 'Z' ||
+			area.CityName == "" || !httpapi.ValidTextField(area.CityName, 100) ||
+			area.ServiceAreaName == "" || !httpapi.ValidTextField(area.ServiceAreaName, 100) {
+			return nil, false
+		}
+	}
+	return areas, true
+}
+
+// Omit the additive projection unless the caller opted in. Keep an explicit
+// empty array for callers that asked for it; absence means a legacy response.
+func serviceAreasProjection(raw string, include *bool) (*[]httpapi.ActiveServiceArea, bool) {
+	if include == nil || !*include {
+		return nil, true
+	}
+	areas, ok := serviceAreasFromJSON([]byte(raw))
+	if !ok {
+		return nil, false
+	}
+	return &areas, true
+}
+
+func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow, include *bool) (httpapi.StoreAvailability, bool) {
 	hours, ok := weeklyHoursFromJSON(row.WeeklyHours)
 	if !ok || row.TimeZone != "Asia/Aden" {
 		return httpapi.StoreAvailability{}, false
 	}
 	var closedDates []string
 	if json.Unmarshal([]byte(row.ClosedDates), &closedDates) != nil || closedDates == nil || !validScheduleClosureDates(closedDates) {
+		return httpapi.StoreAvailability{}, false
+	}
+	serviceAreas, ok := serviceAreasProjection(row.ServiceAreas, include)
+	if !ok {
 		return httpapi.StoreAvailability{}, false
 	}
 	return httpapi.StoreAvailability{
@@ -144,15 +200,16 @@ func storeAvailabilityFromRow(row merchantsqueries.GetOwnerAvailabilityRow) (htt
 		TimeZone:        httpapi.StoreAvailabilityTimeZone(row.TimeZone),
 		WeeklyHours:     hours,
 		ClosedDates:     httpapi.StoreScheduleClosureDates(closedDates),
+		ServiceAreas:    serviceAreas,
 		Revision:        strconv.FormatInt(row.Revision, 10),
 	}, true
 }
 
 func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInput, int64, bool) {
 	var out httpapi.SetStoreAvailabilityInput
-	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 8192,
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 16384,
 		[]string{"acceptingOrders", "pauseReason", "pickupEnabled", "deliveryEnabled", "revision"},
-		[]string{"scheduleEnabled", "weeklyHours", "closedDates"})
+		[]string{"scheduleEnabled", "weeklyHours", "closedDates", "serviceAreaIds"})
 	if !ok {
 		return out, 0, false
 	}
@@ -164,6 +221,7 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 	weeklyRaw, hasHours := fields["weeklyHours"]
 	scheduleValue, hasSchedule := fields["scheduleEnabled"]
 	closedDatesRaw, hasClosedDates := fields["closedDates"]
+	serviceAreaIDsRaw, hasServiceAreaIDs := fields["serviceAreaIds"]
 	revision, err := strconv.ParseInt(revStr, 10, 64)
 	if !okA || !okP || !okPick || !okDel || !okR || err != nil || revision < 1 ||
 		strconv.FormatInt(revision, 10) != revStr || (!pickup && !delivery) ||
@@ -187,6 +245,14 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		typedDates := httpapi.StoreScheduleClosureDates(closedDates)
 		out.ClosedDates = &typedDates
 	}
+	if hasServiceAreaIDs {
+		areaIDs, valid := decodeServiceAreaIDs(serviceAreaIDsRaw)
+		if !valid {
+			return out, 0, false
+		}
+		typedIDs := httpapi.ServiceAreaIdList(areaIDs)
+		out.ServiceAreaIds = &typedIDs
+	}
 	return httpapi.SetStoreAvailabilityInput{
 		AcceptingOrders: accepting,
 		PauseReason:     reason,
@@ -196,10 +262,11 @@ func decodeSetStoreAvailability(body io.Reader) (httpapi.SetStoreAvailabilityInp
 		ScheduleEnabled: out.ScheduleEnabled,
 		WeeklyHours:     out.WeeklyHours,
 		ClosedDates:     out.ClosedDates,
+		ServiceAreaIds:  out.ServiceAreaIds,
 	}, revision, true
 }
 
-func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetStoreAvailabilityParams) {
 	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
@@ -223,7 +290,7 @@ func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 503)
 		return
 	}
-	response, ok := storeAvailabilityFromRow(row)
+	response, ok := storeAvailabilityFromRow(row, params.IncludeServiceAreas)
 	if !ok {
 		httpapi.WriteError(w, 503)
 		return
@@ -231,7 +298,7 @@ func (a Merchants) GetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 	httpapi.WriteJSON(w, 200, response)
 }
 
-func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, id int64, params httpapi.SetStoreAvailabilityParams) {
 	subject, ok := a.requireSubject(w, r)
 	if !ok {
 		return
@@ -269,17 +336,26 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 	}
+	var serviceAreaIDs []int64
+	if input.ServiceAreaIds != nil {
+		if *input.ServiceAreaIds == nil {
+			serviceAreaIDs = []int64{}
+		} else {
+			serviceAreaIDs = *input.ServiceAreaIds
+		}
+	}
 	next, err := a.queries.SetStoreAvailability(r.Context(), merchantsqueries.SetStoreAvailabilityParams{
-		Subject:   subj,
-		Target:    id,
-		Expected:  expected,
-		Accepting: input.AcceptingOrders,
-		Reason:    input.PauseReason,
-		Pickup:    input.PickupEnabled,
-		Delivery:  input.DeliveryEnabled,
+		Subject:         subj,
+		Target:          id,
+		Expected:        expected,
+		Accepting:       input.AcceptingOrders,
+		Reason:          input.PauseReason,
+		Pickup:          input.PickupEnabled,
+		Delivery:        input.DeliveryEnabled,
 		ScheduleEnabled: scheduleEnabled,
 		WeeklyHours:     weeklyHours,
 		ClosedDates:     closedDates,
+		ServiceAreaIds:  serviceAreaIDs,
 	})
 	switch {
 	case err != nil:
@@ -305,7 +381,7 @@ func (a Merchants) SetStoreAvailability(w http.ResponseWriter, r *http.Request, 
 			httpapi.WriteError(w, 503)
 			return
 		}
-		response, ok := storeAvailabilityFromRow(row)
+		response, ok := storeAvailabilityFromRow(row, params.IncludeServiceAreas)
 		if !ok {
 			httpapi.WriteError(w, 503)
 			return

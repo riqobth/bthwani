@@ -8,6 +8,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
+	"github.com/riqobth/bthwani/backend/internal/modules/geography"
 	"github.com/riqobth/bthwani/backend/internal/modules/identity"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -21,6 +22,7 @@ type api struct {
 	*commerce.Commerce
 	*finance.Finance
 	*fulfillment.Fulfillment
+	*geography.Geography
 }
 
 var _ httpapi.ServerInterface = api{}
@@ -33,5 +35,6 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, m.OwnsStore),
+		Geography:   geography.New(db, i.RequireOperator),
 	}
 }

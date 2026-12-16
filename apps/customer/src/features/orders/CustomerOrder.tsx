@@ -12,16 +12,19 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- const canRequestDelivery=store?.deliveryEnabled!==false;
+ const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
+ const canRequestDelivery=order.handoverMethod==='delivery';
  return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
+  {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+   order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
   {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
   <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
-  {order.status==='pending'?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
+  {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
   {confirm?<Stack gap="sm">
    <Button disabled={busy} variant="primary" onPress={()=>{
     setConfirm(undefined);
@@ -36,9 +39,9 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
    }}>{confirm==='pay'?'تأكيد حجز '+order.totalMinor+' '+order.currency:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
-  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">التوصيل غير متاح حاليًا لهذا المتجر</Body>):null}
-  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
+  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>{order.handoverMethod==='delivery'||store?.pickupEnabled===false?'سحب طلب التوصيل':'العودة للاستلام من المتجر'}</Button>:null}
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"

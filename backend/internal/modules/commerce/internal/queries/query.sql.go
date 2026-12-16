@@ -12,11 +12,16 @@ import (
 )
 
 const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt($1::uuid)::jsonb AS attempt
+SELECT commerce.active_checkout_attempt($1::uuid, $2::boolean)::jsonb AS attempt
 `
 
-func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
-	row := q.db.QueryRow(ctx, activeCheckoutAttempt, subject)
+type ActiveCheckoutAttemptParams struct {
+	Subject         pgtype.UUID
+	IncludeHandover bool
+}
+
+func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, arg ActiveCheckoutAttemptParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, activeCheckoutAttempt, arg.Subject, arg.IncludeHandover)
 	var attempt []byte
 	err := row.Scan(&attempt)
 	return attempt, err
@@ -58,15 +63,21 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 
 const createOrder = `-- name: CreateOrder :one
 SELECT commerce.create_order($1::uuid, $2::bigint,
- $3::uuid, $4::bigint[], $5::integer[])::bigint AS order_id
+ $3::uuid, $4::bigint[], $5::integer[],
+ $6::text, $7::bigint,
+ $8::text, $9::text)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	RequestKey  pgtype.UUID
-	ItemIds     []int64
-	Quantities  []int32
+	Subject         pgtype.UUID
+	TargetStore     int64
+	RequestKey      pgtype.UUID
+	ItemIds         []int64
+	Quantities      []int32
+	HandoverMethod  pgtype.Text
+	ServiceAreaID   pgtype.Int8
+	DeliveryAddress pgtype.Text
+	RecipientName   pgtype.Text
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -76,6 +87,10 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.RequestKey,
 		arg.ItemIds,
 		arg.Quantities,
+		arg.HandoverMethod,
+		arg.ServiceAreaID,
+		arg.DeliveryAddress,
+		arg.RecipientName,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)
@@ -83,7 +98,9 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 }
 
 const getCustomerOrder = `-- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
+       handover_method, delivery_service_area_id, delivery_city_name,
+       delivery_service_area_name, delivery_address, recipient_name
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2
 `
 
@@ -93,14 +110,20 @@ type GetCustomerOrderParams struct {
 }
 
 type GetCustomerOrderRow struct {
-	ID             int64
-	StoreID        int64
-	Status         string
-	Currency       string
-	TotalMinor     int64
-	Revision       int64
-	DeliveryStatus string
-	PaymentStatus  string
+	ID                      int64
+	StoreID                 int64
+	Status                  string
+	Currency                string
+	TotalMinor              int64
+	Revision                int64
+	DeliveryStatus          string
+	PaymentStatus           string
+	HandoverMethod          pgtype.Text
+	DeliveryServiceAreaID   pgtype.Int8
+	DeliveryCityName        pgtype.Text
+	DeliveryServiceAreaName pgtype.Text
+	DeliveryAddress         pgtype.Text
+	RecipientName           pgtype.Text
 }
 
 func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderParams) (GetCustomerOrderRow, error) {
@@ -115,6 +138,12 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 		&i.Revision,
 		&i.DeliveryStatus,
 		&i.PaymentStatus,
+		&i.HandoverMethod,
+		&i.DeliveryServiceAreaID,
+		&i.DeliveryCityName,
+		&i.DeliveryServiceAreaName,
+		&i.DeliveryAddress,
+		&i.RecipientName,
 	)
 	return i, err
 }
@@ -136,7 +165,9 @@ func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomer
 }
 
 const getStoreOrder = `-- name: GetStoreOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
+       handover_method, delivery_service_area_id, delivery_city_name,
+       delivery_service_area_name, delivery_address, recipient_name
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
 `
 
@@ -147,13 +178,19 @@ type GetStoreOrderParams struct {
 }
 
 type GetStoreOrderRow struct {
-	ID             int64
-	StoreID        int64
-	Status         string
-	Currency       string
-	TotalMinor     int64
-	Revision       int64
-	DeliveryStatus string
+	ID                      int64
+	StoreID                 int64
+	Status                  string
+	Currency                string
+	TotalMinor              int64
+	Revision                int64
+	DeliveryStatus          string
+	HandoverMethod          pgtype.Text
+	DeliveryServiceAreaID   pgtype.Int8
+	DeliveryCityName        pgtype.Text
+	DeliveryServiceAreaName pgtype.Text
+	DeliveryAddress         pgtype.Text
+	RecipientName           pgtype.Text
 }
 
 func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (GetStoreOrderRow, error) {
@@ -167,6 +204,12 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.TotalMinor,
 		&i.Revision,
 		&i.DeliveryStatus,
+		&i.HandoverMethod,
+		&i.DeliveryServiceAreaID,
+		&i.DeliveryCityName,
+		&i.DeliveryServiceAreaName,
+		&i.DeliveryAddress,
+		&i.RecipientName,
 	)
 	return i, err
 }
@@ -237,19 +280,27 @@ func (q *Queries) ListCustomerOrderItems(ctx context.Context, arg ListCustomerOr
 }
 
 const listCustomerOrders = `-- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
+       handover_method, delivery_service_area_id, delivery_city_name,
+       delivery_service_area_name, delivery_address, recipient_name
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id
 `
 
 type ListCustomerOrdersRow struct {
-	ID             int64
-	StoreID        int64
-	Status         string
-	Currency       string
-	TotalMinor     int64
-	Revision       int64
-	DeliveryStatus string
-	PaymentStatus  string
+	ID                      int64
+	StoreID                 int64
+	Status                  string
+	Currency                string
+	TotalMinor              int64
+	Revision                int64
+	DeliveryStatus          string
+	PaymentStatus           string
+	HandoverMethod          pgtype.Text
+	DeliveryServiceAreaID   pgtype.Int8
+	DeliveryCityName        pgtype.Text
+	DeliveryServiceAreaName pgtype.Text
+	DeliveryAddress         pgtype.Text
+	RecipientName           pgtype.Text
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerOrdersRow, error) {
@@ -270,6 +321,12 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.Revision,
 			&i.DeliveryStatus,
 			&i.PaymentStatus,
+			&i.HandoverMethod,
+			&i.DeliveryServiceAreaID,
+			&i.DeliveryCityName,
+			&i.DeliveryServiceAreaName,
+			&i.DeliveryAddress,
+			&i.RecipientName,
 		); err != nil {
 			return nil, err
 		}
@@ -331,7 +388,9 @@ func (q *Queries) ListStoreOrderItems(ctx context.Context, arg ListStoreOrderIte
 }
 
 const listStoreOrders = `-- name: ListStoreOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status
+SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
+       handover_method, delivery_service_area_id, delivery_city_name,
+       delivery_service_area_name, delivery_address, recipient_name
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
 `
 
@@ -341,13 +400,19 @@ type ListStoreOrdersParams struct {
 }
 
 type ListStoreOrdersRow struct {
-	ID             int64
-	StoreID        int64
-	Status         string
-	Currency       string
-	TotalMinor     int64
-	Revision       int64
-	DeliveryStatus string
+	ID                      int64
+	StoreID                 int64
+	Status                  string
+	Currency                string
+	TotalMinor              int64
+	Revision                int64
+	DeliveryStatus          string
+	HandoverMethod          pgtype.Text
+	DeliveryServiceAreaID   pgtype.Int8
+	DeliveryCityName        pgtype.Text
+	DeliveryServiceAreaName pgtype.Text
+	DeliveryAddress         pgtype.Text
+	RecipientName           pgtype.Text
 }
 
 func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams) ([]ListStoreOrdersRow, error) {
@@ -367,6 +432,12 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 			&i.TotalMinor,
 			&i.Revision,
 			&i.DeliveryStatus,
+			&i.HandoverMethod,
+			&i.DeliveryServiceAreaID,
+			&i.DeliveryCityName,
+			&i.DeliveryServiceAreaName,
+			&i.DeliveryAddress,
+			&i.RecipientName,
 		); err != nil {
 			return nil, err
 		}

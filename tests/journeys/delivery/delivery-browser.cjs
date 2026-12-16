@@ -157,6 +157,23 @@ async function verify() {
   }
   const receiptPath=url+'/orders/requests/'+intent.requestId;
   const observeReceipt=()=>buyer.waitForResponse(r=>r.url()===receiptPath&&r.request().method()==='GET');
+  const rejectedResume=async route=>{
+   if(route.request().method()!=='POST')return route.fallback();
+   assert.deepEqual(route.request().postDataJSON(),intent);
+   return route.fulfill({status:409,json:{code:'conflict'}});
+  };
+  await buyer.route(url+'/orders',rejectedResume);
+  const absentBeforeConflict=observeReceipt();
+  await click('متابعة الحجز السابق');
+  assert.equal((await absentBeforeConflict).status(),404);
+  await buyer.getByText('لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.',{exact:true}).waitFor();
+  assert.equal(await savedPanel.getByText('متابعة الحجز السابق',{exact:true}).count(),0);
+  await savedPanel.getByText('إنهاء المحاولة السابقة',{exact:true}).waitFor();
+  assert.equal(submissions,1);
+  await buyer.unroute(url+'/orders',rejectedResume);
+  await buyer.reload();
+  await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
+  console.log('PASS conflicting checkout retry offers explicit recovery without closing the attempt');
   const absent=observeReceipt();
   const secondFailure=lostReply();
   await click('متابعة الحجز السابق');

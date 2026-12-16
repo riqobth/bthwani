@@ -3,6 +3,7 @@ package merchants
 import (
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -32,6 +33,16 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 	if !ok || rev != 4 || got.ClosedDates == nil || len(*got.ClosedDates) != 2 || (*got.ClosedDates)[0] != "2026-12-30" || (*got.ClosedDates)[1] != "2027-01-02" {
 		t.Fatalf("unexpected closure dates decode: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
+	areas := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"5","serviceAreaIds":[9,3]}`
+	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(areas))
+	if !ok || rev != 5 || got.ServiceAreaIds == nil || len(*got.ServiceAreaIds) != 2 || (*got.ServiceAreaIds)[0] != 3 || (*got.ServiceAreaIds)[1] != 9 {
+		t.Fatalf("unexpected service area IDs decode: ok=%v rev=%d got=%+v", ok, rev, got)
+	}
+	clearedAreas := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"6","serviceAreaIds":[]}`
+	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(clearedAreas))
+	if !ok || rev != 6 || got.ServiceAreaIds == nil || *got.ServiceAreaIds == nil || len(*got.ServiceAreaIds) != 0 {
+		t.Fatalf("unexpected empty service area IDs decode: ok=%v rev=%d got=%+v", ok, rev, got)
+	}
 
 	cases := []struct {
 		name string
@@ -59,6 +70,17 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 		{"impossible closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":["2027-02-29"]}`},
 		{"duplicate closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":["2027-02-28","2027-02-28"]}`},
 		{"non-string closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":[20270228]}`},
+		{"duplicate service area ID", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","serviceAreaIds":[1,1]}`},
+		{"zero service area ID", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","serviceAreaIds":[0]}`},
+		{"float service area ID", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","serviceAreaIds":[1.5]}`},
+		{"string service area ID", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","serviceAreaIds":["1"]}`},
+		{"oversized service area IDs", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","serviceAreaIds":[` + func() string {
+			parts := make([]string, 201)
+			for i := range parts {
+				parts[i] = strconv.Itoa(i + 1)
+			}
+			return strings.Join(parts, ",")
+		}() + `]}`},
 	}
 	for _, tc := range cases {
 		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(tc.body)); ok {
@@ -112,12 +134,12 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 		},
 	}
 	w := httptest.NewRecorder()
-	unauth.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1)
+	unauth.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1, httpapi.GetStoreAvailabilityParams{})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("GetStoreAvailability unauthenticated status = %d, want 401", w.Code)
 	}
 	w = httptest.NewRecorder()
-	unauth.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", nil), 1)
+	unauth.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", nil), 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("SetStoreAvailability unauthenticated status = %d, want 401", w.Code)
 	}
@@ -134,21 +156,21 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 
 	for _, badID := range []int64{0, 9007199254740992} {
 		w = httptest.NewRecorder()
-		unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/0/availability", nil), badID)
+		unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/0/availability", nil), badID, httpapi.GetStoreAvailabilityParams{})
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("GetStoreAvailability badID %d status = %d, want 400", badID, w.Code)
 		}
 		w = httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPut, "/stores/0/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"","revision":"1"}`))
 		req.Header.Set("Content-Type", "application/json")
-		unlinked.SetStoreAvailability(w, req, badID)
+		unlinked.SetStoreAvailability(w, req, badID, httpapi.SetStoreAvailabilityParams{})
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("SetStoreAvailability badID %d status = %d, want 400", badID, w.Code)
 		}
 	}
 
 	w = httptest.NewRecorder()
-	unlinked.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{}`)), 1)
+	unlinked.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{}`)), 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("SetStoreAvailability missing content-type status = %d, want 400", w.Code)
 	}
@@ -156,13 +178,13 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	w = httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":true,"pauseReason":"bad","revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
-	unlinked.SetStoreAvailability(w, req, 1)
+	unlinked.SetStoreAvailability(w, req, 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("SetStoreAvailability invalid body status = %d, want 400", w.Code)
 	}
 
 	w = httptest.NewRecorder()
-	unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1)
+	unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1, httpapi.GetStoreAvailabilityParams{})
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("GetStoreAvailability unlinked status = %d, want 403", w.Code)
 	}
@@ -170,8 +192,30 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
-	unlinked.SetStoreAvailability(w, req, 1)
+	unlinked.SetStoreAvailability(w, req, 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("SetStoreAvailability unlinked status = %d, want 403", w.Code)
+	}
+}
+
+func TestServiceAreasFromJSON(t *testing.T) {
+	areas, ok := serviceAreasFromJSON([]byte(`[{"cityId":1,"countryCode":"YE","cityName":"عدن","serviceAreaId":2,"serviceAreaName":"المعلا"}]`))
+	if !ok || len(areas) != 1 || areas[0].ServiceAreaId != 2 || areas[0].ServiceAreaName != "المعلا" {
+		t.Fatalf("expected valid serviceAreasFromJSON, got ok=%v areas=%+v", ok, areas)
+	}
+	empty, ok := serviceAreasFromJSON([]byte(`[]`))
+	if !ok || empty == nil || len(empty) != 0 {
+		t.Fatalf("expected empty non-nil serviceAreasFromJSON, got ok=%v empty=%+v", ok, empty)
+	}
+	for _, bad := range []string{
+		`null`,
+		`[{"cityId":0,"countryCode":"YE","cityName":"عدن","serviceAreaId":2,"serviceAreaName":"المعلا"}]`,
+		`[{"cityId":1,"countryCode":"ye","cityName":"عدن","serviceAreaId":2,"serviceAreaName":"المعلا"}]`,
+		`[{"cityId":1,"countryCode":"YE","cityName":" عدن","serviceAreaId":2,"serviceAreaName":"المعلا"}]`,
+		`[{"cityId":1,"countryCode":"YE","cityName":"عدن","serviceAreaId":2,"serviceAreaName":""}]`,
+	} {
+		if _, ok := serviceAreasFromJSON([]byte(bad)); ok {
+			t.Errorf("expected serviceAreasFromJSON rejection for %s", bad)
+		}
 	}
 }

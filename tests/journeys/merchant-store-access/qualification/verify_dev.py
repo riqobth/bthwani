@@ -191,6 +191,7 @@ try:
    raise RuntimeError('unexpected API startup address')
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
+  def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
   stage='actual web export serving'
   class ExportHTML(html.parser.HTMLParser):
    def __init__(self): super().__init__(); self.assets=[]
@@ -303,7 +304,7 @@ try:
   check('concurrent creation returns one Store',all(r==results[0] and r[0]==200 for r in results))
   created=results[0][1]
   check('single durable draft',sql("SELECT count(*) FROM merchants.store_drafts")=='1' and created['name']==draft['name'])
-  check('unpublished owner Store keeps disabled schedule open without exposing schedule data publicly',get(f"/stores/{created['id']}/availability",a[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':[[],[],[],[],[],[],[]],'closedDates':[],'revision':'1'}))
+  check('unpublished owner Store keeps disabled schedule open without exposing schedule data publicly',store_projection(f"/stores/{created['id']}/availability",a[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':[[],[],[],[],[],[],[]],'closedDates':[],'serviceAreas':[],'revision':'1'}))
   check('browser replay after unknown outcome',browser_call(b1,'/stores','POST',draft)==(200,created))
   check('changed request conflicts',create(a[1],{**draft,'name':'another'})[0]==409)
   check('other Merchant cannot replay',create(b[1])[0]==409)
@@ -349,7 +350,7 @@ try:
   check('merchant D submits complete store',st==200 and pub_submitted['stage']=='submitted' and pub_submitted['revision']=='2')
   check('non-operators denied submission queue',get('/operator/store-submissions',a[1])[0]==403 and get('/operator/store-submissions',c[1])[0]==403)
   check('non-operators denied review decision',call(url,f'/operator/store-submissions/{pub_id}/decision','POST',{'decision':'publish','revision':'2','note':''},token(a[1]))[0]==403 and call(url,f'/operator/store-submissions/{pub_id}/decision','POST',{'decision':'publish','revision':'2','note':''},token(c[1]))[0]==403)
-  check('submitted store absent from public discovery',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404)
+  check('submitted store absent from public discovery',store_projection('/public/stores')==(200,[]) and store_projection(f'/public/stores/{pub_id}')[0]==404)
   st,subs=get('/operator/store-submissions',op[1])
   check('operator sees submitted store in queue',st==200 and any(s['id']==pub_id and s['stage']=='submitted' and s['revision']=='2' for s in subs))
   def decide(decision,revision,note='',t=op[1]):
@@ -357,7 +358,7 @@ try:
   check('return_to_draft requires non-empty note',decide('return_to_draft','2','')[0]==400 and decide('return_to_draft','2','   ')[0]==400)
   st,returned=decide('return_to_draft','2','يرجى توضيح رقم المبنى')
   check('operator returns submission to draft with note',st==200 and returned['stage']=='draft' and returned['revision']=='3' and returned['reviewNote']=='يرجى توضيح رقم المبنى')
-  check('returned store absent from submission queue and public discovery',get('/operator/store-submissions',op[1])==(200,[]) and get('/public/stores')==(200,[]))
+  check('returned store absent from submission queue and public discovery',get('/operator/store-submissions',op[1])==(200,[]) and store_projection('/public/stores')==(200,[]))
   st,resub=call(url,pub_profile_path,'PUT',dict(pub_draft,address='شارع الزبيري مبنى 5',revision='3',stage='submitted'),token(d[1]))
   check('merchant D edits and resubmits returned draft',st==200 and resub['stage']=='submitted' and resub['revision']=='4')
   sql("UPDATE operators.operators SET state='suspended' WHERE id=201")
@@ -371,8 +372,8 @@ try:
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
   empty_hours=[[],[],[],[],[],[],[]]
   all_day_hours=[[{'opensAt':'00:00','closesAt':'24:00'}] for _ in range(7)]
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours}
-  check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'serviceAreas':[]}
+  check('published store visible via public discovery without auth',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
   boundary_schedule=json.dumps([[{'opensAt':'22:00','closesAt':'02:00'}],[],[],[],[],[],[]])
   boundary_results=sql(f"""BEGIN;
     UPDATE merchants.store_availability SET schedule_enabled=true,weekly_hours='{boundary_schedule}'::jsonb WHERE store_id={pub_id};
@@ -449,9 +450,9 @@ try:
   expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
   check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
-  check('suspended merchant hides published store and catalog immediately',get('/public/stores')==(200,[]) and get(f'/public/stores/{pub_id}')[0]==404 and get(f'/public/stores/{pub_id}/items')[0]==404)
+  check('suspended merchant hides published store and catalog immediately',store_projection('/public/stores')==(200,[]) and store_projection(f'/public/stores/{pub_id}')[0]==404 and get(f'/public/stores/{pub_id}/items')[0]==404)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=106")
-  check('reactivated merchant restores published store and catalog',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub) and get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
+  check('reactivated merchant restores published store and catalog',store_projection('/public/stores')==(200,[expected_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub) and get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   stage='orders and atomic stock reservation'
   check('runtime cannot write orders directly',sql("SELECT NOT has_table_privilege('scope_runtime','commerce.orders','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','commerce.order_items','INSERT,UPDATE,DELETE')")=='t')
   ord_req={'requestId':'c1111111-1111-4111-8111-111111111111','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':2}]}
@@ -519,38 +520,39 @@ try:
   check('customer wallet debited once on hold',get('/wallet',a[1])[1][0]['balanceMinor']==550)
   check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
-  avail_path=f'/stores/{pub_id}/availability'
-  default_availability={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'revision':'1'}
+  legacy_avail_path=f'/stores/{pub_id}/availability'
+  avail_path=legacy_avail_path+'?includeServiceAreas=true'
+  default_availability={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'serviceAreas':[],'revision':'1'}
   check('default store availability is open and scoped with no invented hours',get(avail_path,d[1])==(200,default_availability) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
   check('invalid store availability and weekly hours payloads rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':False,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','weeklyHours':empty_hours},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':[[{'opensAt':'22:00','closesAt':'02:00'}],[{'opensAt':'01:59','closesAt':'03:00'}],[],[],[],[],[]]},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(c[1]))[0]==403)
   stock_before_schedule=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   st,closed_availability=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':empty_hours},token(d[1]))
   closed_public={**expected_pub,'scheduleEnabled':True,'openNow':False}
-  check('merchant can explicitly close every day and Customer discovery reflects Aden hours',st==200 and closed_availability=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':True,'openNow':False,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'revision':'2'} and get(f'/public/stores/{pub_id}')==(200,closed_public))
+  check('merchant can explicitly close every day and Customer discovery reflects Aden hours',st==200 and closed_availability=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':True,'openNow':False,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'serviceAreas':[],'revision':'2'} and store_projection(f'/public/stores/{pub_id}')==(200,closed_public))
   blocked_schedule=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   replay_during_schedule=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('closed weekly hours block only new checkout without reserving stock while prior request replays',blocked_schedule[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule and replay_during_schedule[0]==200 and replay_during_schedule[1]['id']==o4['id'])
   st,opened_availability=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'2','scheduleEnabled':True,'weeklyHours':all_day_hours},token(d[1]))
-  check('all-day weekly intervals reopen checkout at the exact Aden timezone',st==200 and opened_availability['openNow'] is True and opened_availability['weeklyHours']==all_day_hours and opened_availability['revision']=='3' and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
+  check('all-day weekly intervals reopen checkout at the exact Aden timezone',st==200 and opened_availability['openNow'] is True and opened_availability['weeklyHours']==all_day_hours and opened_availability['revision']=='3' and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
   st,scheduled_order=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030302','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   st,cancelled_scheduled_order=call(url,f"/orders/{scheduled_order['id']}/cancel",'POST',{'revision':'1'},token(a[1])) if st==200 else (0,None)
   check('open weekly hours allow checkout and cancellation restores stock',scheduled_order['status']=='pending' and st==200 and cancelled_scheduled_order['status']=='cancelled' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule)
   aden_today=sql("SELECT (now() AT TIME ZONE 'Asia/Aden')::date::text")
   st,closed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','closedDates':[aden_today]},token(d[1]))
-  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours}))
+  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours}))
   exception_stock=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   blocked_exception=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   replay_during_exception=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('date closure blocks only new checkout without reserving stock while committed request replay remains valid',blocked_exception[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==exception_stock and replay_during_exception[0]==200 and replay_during_exception[1]['id']==o4['id'])
   st,removed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'4','closedDates':[]},token(d[1]))
-  check('removing date closure restores weekly eligibility',st==200 and removed_exception['closedDates']==[] and removed_exception['openNow'] is True and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
+  check('removing date closure restores weekly eligibility',st==200 and removed_exception['closedDates']==[] and removed_exception['openNow'] is True and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
   st,disabled_schedule=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'5','scheduleEnabled':False,'weeklyHours':all_day_hours},token(d[1]))
   expected_pub={**expected_pub,'weeklyHours':all_day_hours}
-  check('disabling the weekly schedule preserves the merchant hours without changing manual order state',st==200 and disabled_schedule=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':all_day_hours,'closedDates':[],'revision':'6'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  check('disabling the weekly schedule preserves the merchant hours without changing manual order state',st==200 and disabled_schedule=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':all_day_hours,'closedDates':[],'serviceAreas':[],'revision':'6'} and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'6'},token(d[1]))
   check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={**default_availability,'acceptingOrders':False,'pauseReason':'جرد مؤقت','weeklyHours':all_day_hours,'revision':'7'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'6'},token(d[1]))[0]==409)
   paused_pub={**expected_pub,'acceptingOrders':False,'pauseReason':'جرد مؤقت'}
-  check('paused store remains visible on public discovery with pause reason',get('/public/stores')==(200,[paused_pub]) and get(f'/public/stores/{pub_id}')==(200,paused_pub))
+  check('paused store remains visible on public discovery with pause reason',store_projection('/public/stores')==(200,[paused_pub]) and store_projection(f'/public/stores/{pub_id}')==(200,paused_pub))
   stock_before_paused=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   check('new order against paused store refused without reserving stock while replay still succeeds',call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222299','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_paused and call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))[0]==200)
   st,o4_acc=call(url,f"/stores/{pub_id}/orders/{o4['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))
@@ -568,7 +570,7 @@ try:
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
   st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'7'},token(d[1]))
-  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={**default_availability,'weeklyHours':all_day_hours,'revision':'8'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={**default_availability,'weeklyHours':all_day_hours,'revision':'8'} and store_projection(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
@@ -591,8 +593,16 @@ try:
     INSERT INTO identity.identity_links VALUES ('{cap1[0]}',7),('{cap2[0]}',8);
     INSERT INTO fulfillment.captains (person_id,active,available_until) VALUES (7,true,NULL),(8,true,now()-interval '1 minute');
     INSERT INTO fulfillment.memberships VALUES (7,{pub_id},true),(8,{pub_id},true)""")
-  st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888','items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
-  check('delivery order created',st==200 and shipment['totalMinor']==450)
+  # Seed an isolated service area without changing the availability revision
+  # studied by the preceding and following Store fixtures.
+  route_city=sql(f"SELECT geography.create_city('{op[0]}','YE','Synthetic carrier journey')")
+  route_area=sql(f"SELECT geography.create_service_area('{op[0]}',{route_city},'Synthetic dispatch zone')")
+  sql(f"INSERT INTO merchants.store_service_areas(store_id,service_area_id) VALUES ({pub_id},{route_area})")
+  st,shipment=call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888888',
+    'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery',
+    'deliveryDestination':{'serviceAreaId':int(route_area),'address':'Synthetic carrier street','recipientName':'Synthetic Customer'}},token(a[1]))
+  check('delivery order created with immutable destination',st==200 and shipment['totalMinor']==450 and shipment['handoverMethod']=='delivery')
+  sql(f"DELETE FROM merchants.store_service_areas WHERE store_id={pub_id} AND service_area_id={route_area}; UPDATE geography.service_areas SET active=false WHERE id={route_area}; UPDATE geography.cities SET active=false WHERE id={route_city}")
   delivery_id=shipment['id']
   def delivery(who,action,rev,code=None):
    body={'action':action,'revision':str(rev)}
@@ -624,7 +634,7 @@ try:
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
   st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'8'},token(d[1]))
-  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'9'} and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
+  check('pickup-only store blocks new delivery checkout while preserving withdrawal replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'9'} and store_projection(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and call(url,'/orders','POST',{**ord_req,'requestId':'d8888888-8888-4888-8888-888888888889','items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery','deliveryDestination':{'serviceAreaId':int(route_area),'address':'Synthetic carrier street','recipientName':'Synthetic Customer'}},token(a[1]))[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
   st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'9'},token(d[1]))
   check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'10'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
@@ -664,9 +674,9 @@ try:
   check('reoffer before custody',merchant_step('reoffer',8)[1]['deliveryStatus']=='offered' and delivery(other,'claim',9)==(200,{'revision':'10'}))
   check('stop retains accepted assignment',set_window(other,2 if winner==0 else 4,0)[0]==200 and get('/orders/deliveries',other[1])[1][0]['stage']=='assigned')
   check('merchant authorizes pickup',merchant_step('authorize',10)[1]['deliveryStatus']=='authorized')
-  check('no premature receipt, reassignment or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and merchant_step('reoffer',11)[0]==409 and settle_delivery()[0]==409)
+  check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',11)[0]==404 and delivery(other,'pickup',11)==(200,{'revision':'12'}))
-  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409)
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409 and merchant_step('reoffer',12)[0]==409)
   proof=get('/orders/deliveries',other[1])[1][0]['handoffCode']
   check('handoff proof scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
   wrong='00000000' if proof!='00000000' else '11111111'
@@ -751,10 +761,107 @@ try:
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
-   check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and get(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
-   check('operator browser published store',get(f"/public/stores/{op_pub_store['id']}")[0]==200)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--geography'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=90,check=True)
+   check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and store_projection(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
+   check('operator browser published store',store_projection(f"/public/stores/{op_pub_store['id']}")[0]==200)
    check('operator browser wallet credit once after lost reply',get('/wallet',a[1])[1][0]['balanceMinor']==700)
    check('operator browser admitted merchant and captain',any(m['personId']==21 and m['state']=='active' for m in get('/operator/merchants',op[1])[1]) and any(c['personId']==21 and c['active'] is True for c in get('/operator/captains',op[1])[1]))
+  stage='atomic geography mutation readback'
+  readback_failure_city={'name':'Synthetic rollback geography city','countryCode':'YE'}
+  sql("REVOKE SELECT ON geography.operator_service_areas FROM scope_runtime")
+  try:
+   rejected_city=call(url,'/operator/cities','POST',readback_failure_city,token(op[1]))
+  finally:
+   sql("GRANT SELECT ON geography.operator_service_areas TO scope_runtime")
+  check('geography write rolls back if transaction readback is unavailable',
+        rejected_city[0]==503 and sql("SELECT count(*) FROM geography.cities WHERE name='Synthetic rollback geography city'")=='0')
+
+  stage='store service area assignment and discovery'
+  st,geo_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن جغرافيا'},token(op[1]))
+  check('operator creates city for store service area checks',st==200)
+  check('geography reports an unknown parent city as absent',
+        call(url,'/operator/cities/9007199254740991/service-areas','POST',{'name':'Synthetic missing parent'},token(op[1]))[0]==404)
+  check('geography rejects a maximal stale revision without integer overflow',
+        call(url,f"/operator/cities/{geo_city['id']}",'PUT',{'name':geo_city['name'],'countryCode':geo_city['countryCode'],'active':True,'revision':'9223372036854775807'},token(op[1]))[0]==409)
+  st,geo_area_b=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المنصورة جغرافيا'},token(op[1]))
+  st2,geo_area_a=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المعلا جغرافيا'},token(op[1]))
+  st3,geo_area_c=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'كريتر غير مخدوم'},token(op[1]))
+  check('operator creates service areas for store checks',st==200 and st2==200 and st3==200)
+  avail_cur=get(avail_path,d[1])[1]
+  base_avail={'acceptingOrders':avail_cur['acceptingOrders'],'pauseReason':avail_cur['pauseReason'],'pickupEnabled':avail_cur['pickupEnabled'],'deliveryEnabled':avail_cur['deliveryEnabled'],'revision':avail_cur['revision']}
+  check('invalid or duplicate serviceAreaIds rejected with 400',call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[0]},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[geo_area_a['id'],geo_area_a['id']]},token(d[1]))[0]==400)
+  check('missing serviceAreaIds rejected with 409',call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[999999]},token(d[1]))[0]==409)
+  st,_=call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':False,'revision':geo_area_b['revision']},token(op[1]))
+  check('inactive serviceAreaIds rejected with 409',st==200 and call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[geo_area_a['id'],geo_area_b['id']]},token(d[1]))[0]==409)
+  st,geo_area_b=call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':True,'revision':'2'},token(op[1]))
+  check('operator reactivates service area',st==200)
+  st,assigned_avail=call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[geo_area_b['id'],geo_area_a['id']]},token(d[1]))
+  expected_areas=[
+   {'cityId':geo_city['id'],'countryCode':'YE','cityName':geo_city['name'],'serviceAreaId':geo_area_a['id'],'serviceAreaName':geo_area_a['name']},
+   {'cityId':geo_city['id'],'countryCode':'YE','cityName':geo_city['name'],'serviceAreaId':geo_area_b['id'],'serviceAreaName':geo_area_b['name']},
+  ]
+  check('merchant assigns active service areas reflected on owner and public store views',st==200 and assigned_avail['serviceAreas']==expected_areas and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==expected_areas)
+  legacy_market=get('/public/stores')
+  legacy_detail=get(f'/public/stores/{pub_id}')
+  legacy_owner=get(legacy_avail_path,d[1])
+  modern_market=store_projection('/public/stores')
+  modern_detail=store_projection(f'/public/stores/{pub_id}')
+  def without_service_areas(record):
+   return {k:v for k,v in record.items() if k!='serviceAreas'}
+  check('legacy public list and direct Store keep the exact old shape with assigned areas',
+        modern_market[0]==200 and modern_detail[0]==200 and
+        any(v['id']==pub_id and v['serviceAreas']==expected_areas for v in modern_market[1]) and
+        legacy_market==(200,[without_service_areas(v) for v in modern_market[1]]) and
+        legacy_detail==(200,without_service_areas(modern_detail[1])) and len(legacy_detail[1])==13)
+  check('legacy owner availability keeps the exact old shape',
+        legacy_owner==(200,{k:v for k,v in assigned_avail.items() if k!='serviceAreas'}) and len(legacy_owner[1])==10)
+  legacy_write={k:assigned_avail[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+  st,legacy_saved=call(url,legacy_avail_path,'PUT',legacy_write,token(d[1]))
+  check('legacy availability write omits the new field and preserves nonempty assignments',
+        st==200 and legacy_saved=={**legacy_owner[1],'revision':str(int(assigned_avail['revision'])+1)} and
+        get(avail_path,d[1])[1]['serviceAreas']==expected_areas)
+  assigned_avail=get(avail_path,d[1])[1]
+  st,kept_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'تحديث جغرافي','pickupEnabled':True,'deliveryEnabled':True,'revision':assigned_avail['revision']},token(d[1]))
+  check('omitting serviceAreaIds preserves assigned areas',st==200 and kept_avail['serviceAreas']==expected_areas)
+  st,kept_open=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':kept_avail['revision']},token(d[1]))
+  check('reopening store preserves assigned areas',st==200 and kept_open['serviceAreas']==expected_areas)
+  stock_before_geo=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
+  del_dest={'serviceAreaId':geo_area_a['id'],'address':'شارع المعلا مبنى 12','recipientName':'سالم محمد'}
+  del_payload={'requestId':'d4500000-0000-4000-8000-000000000001','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery','deliveryDestination':del_dest}
+  check('delivery order to unassigned service area refused without reserving stock',call(url,'/orders','POST',{**del_payload,'requestId':'d4500000-0000-4000-8000-000000000002','deliveryDestination':{**del_dest,'serviceAreaId':geo_area_c['id']}},token(a[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  st,del_order=call(url,'/orders','POST',del_payload,token(a[1]))
+  expected_del_snap={'serviceAreaId':geo_area_a['id'],'cityName':geo_city['name'],'serviceAreaName':geo_area_a['name'],'address':'شارع المعلا مبنى 12','recipientName':'سالم محمد'}
+  check('delivery order captures service-area snapshot on customer and store views',st==200 and del_order.get('handoverMethod')=='delivery' and del_order.get('deliveryDestination')==expected_del_snap and any(o['id']==del_order['id'] and o.get('deliveryDestination')==expected_del_snap for o in get(f'/stores/{pub_id}/orders',d[1])[1]))
+  check('delivery order replay requires identical handover and destination',call(url,'/orders','POST',del_payload,token(a[1]))==(200,del_order) and call(url,'/orders','POST',{**del_payload,'deliveryDestination':{**del_dest,'address':'عنوان مختلف'}},token(a[1]))[0]==409 and call(url,'/orders','POST',{**del_payload,'handoverMethod':'pickup','deliveryDestination':None},token(a[1]))[0]==400)
+  st,_=call(url,f"/orders/{del_order['id']}/cancel",'POST',{'revision':del_order['revision']},token(a[1]))
+  check('cancelling delivery order restores stock cleanly',st==200 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  st,no_pick_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':True,'revision':kept_open['revision']},token(d[1]))
+  check('pickup order refused when store disables pickup',st==200 and call(url,'/orders','POST',{'requestId':'d4500000-0000-4000-8000-000000000003','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'pickup'},token(a[1]))[0]==409)
+  st,pick_restored=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':no_pick_avail['revision']},token(d[1]))
+  st2,pick_order=call(url,'/orders','POST',{'requestId':'d4500000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'pickup'},token(a[1]))
+  st3,_=call(url,f"/orders/{pick_order['id']}/cancel",'POST',{'revision':pick_order['revision']},token(a[1])) if st2==200 else (0,None)
+  check('pickup order succeeds when pickup enabled and cancels cleanly',st==200 and st2==200 and pick_order.get('handoverMethod')=='pickup' and st3==200 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  st,geo_area_a=call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':False,'revision':geo_area_a['revision']},token(op[1]))
+  check('operator deactivation hides area from public store immediately and blocks new delivery orders while preserving snapshot',st==200 and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==[expected_areas[1]] and call(url,'/orders','POST',{**del_payload,'requestId':'d4500000-0000-4000-8000-000000000005'},token(a[1]))[0]==409 and get(f"/orders/{del_order['id']}",a[1])[1].get('deliveryDestination')==expected_del_snap)
+  st,geo_area_a=call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':True,'revision':geo_area_a['revision']},token(op[1]))
+  check('operator reactivation restores area on public store',st==200 and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==expected_areas)
+  st,cleared_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':pick_restored['revision']},token(d[1]))
+  check('explicit empty serviceAreaIds clears assigned store areas',st==200 and cleared_avail['serviceAreas']==[] and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==[])
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   orders_before_geo_browser=len(get('/orders',a[1])[1])
+   wallet_before_geo_browser=get('/wallet',a[1])[1]
+   sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--service-areas'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,geo_area_a['serviceAreaId'] if 'serviceAreaId' in geo_area_a else geo_area_a['id'],f"{geo_city['name']} — {geo_area_a['name']}",a[2],a[3],d[1]]),text=True,timeout=120,check=True)
+   after_browser_avail=get(avail_path,d[1])[1]
+   cust_orders_after=get('/orders',a[1])[1]
+   check('browser delivery checkout created order with snapshot and service areas assigned',after_browser_avail['serviceAreas']==expected_areas[:1] and len(cust_orders_after)==orders_before_geo_browser+1 and cust_orders_after[-1].get('handoverMethod')=='delivery' and cust_orders_after[-1].get('deliveryDestination',{}).get('recipientName')=='سالم المتصفح')
+   check('browser cancellation releases the original wallet hold and preserves the delivery snapshot',cust_orders_after[-1]['status']=='cancelled' and cust_orders_after[-1]['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before_geo_browser)
+   st,cleared_browser=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':after_browser_avail['revision']},token(d[1]))
+   check('store service areas and browser test order reset cleanly',st==200 and cleared_browser['serviceAreas']==[] and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  check('cleanup test service areas and city',
+   call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':False,'revision':geo_area_a['revision']},token(op[1]))[0]==200 and
+   call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':False,'revision':geo_area_b['revision']},token(op[1]))[0]==200 and
+   call(url,f"/operator/service-areas/{geo_area_c['id']}",'PUT',{'name':geo_area_c['name'],'active':False,'revision':geo_area_c['revision']},token(op[1]))[0]==200 and
+   call(url,f"/operator/cities/{geo_city['id']}",'PUT',{'name':geo_city['name'],'countryCode':'YE','active':False,'revision':geo_city['revision']},token(op[1]))[0]==200)
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
   check('delivery completion consumes its reservation exactly once',sql(f"SELECT state FROM inventory.reservations WHERE order_id={delivery_id}")=='consumed' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={delivery_id} AND kind='consume' AND available_before=available_after")=='1')
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
@@ -845,14 +952,20 @@ try:
   stage='historical order terms readback'
   # Synthetic missing-evidence fixture only in the disposable runtime database.
   # Genuine upgrade preservation is verified separately in locked-migrate.
-  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':200,'currency':'YER'},token(op[1]))[0]==200)
-  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',2) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
+  check('historical readback fixture funding',call(url,'/operator/wallets/credit','POST',{'requestId':'81010000-0000-4000-8000-000000000097','personId':1,'amountMinor':300,'currency':'YER'},token(op[1]))[0]==200)
+  sql(f"WITH k AS (SELECT catalog.initialize_private_sku({pub_id},'Synthetic legacy fixture') AS id), s AS (SELECT id AS sku_id,inventory.initialize_available(id,'piece',3) AS stock_id FROM k) INSERT INTO catalog.store_items (id,store_id,request_id,sku_id,stock_id,unit,price_minor,currency) SELECT 8101,{pub_id},gen_random_uuid(),sku_id,stock_id,'piece',100,'YER' FROM s")
   st,unbound=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000099','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}]},token(a[1]))
   check('historical readback fixture order created',st==200)
   legacy_id=unbound['id']
   check('historical readback fixture held',call(url,f'/orders/{legacy_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000098'},token(a[1]))[0]==200)
   check('historical readback fixture accepted',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'accept','revision':'1'},token(d[1]))[0]==200)
   check('historical readback fixture ready',call(url,f'/stores/{pub_id}/orders/{legacy_id}/transition','POST',{'action':'mark_ready','revision':'2'},token(d[1]))[0]==200)
+  st,committed_pickup=call(url,'/orders','POST',{'requestId':'81010000-0000-4000-8000-000000000094','storeId':pub_id,'items':[{'itemId':8101,'quantity':1}],'handoverMethod':'pickup'},token(a[1]))
+  check('explicit pickup fixture reserved',st==200 and committed_pickup['handoverMethod']=='pickup')
+  committed_id=committed_pickup['id']
+  check('explicit pickup payment held',call(url,f'/orders/{committed_id}/pay','POST',{'requestId':'81010000-0000-4000-8000-000000000093'},token(a[1]))[0]==200)
+  for action,revision in [('accept',1),('mark_ready',2)]:
+   check('explicit pickup order '+action,call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   def set_pickup(enabled):
    st,current=get(avail_path,d[1])
    writable={k:current[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
@@ -864,10 +977,14 @@ try:
   before_pickup=get(f'/orders/{legacy_id}',a[1])
   check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   pickup={'name':pub_store['name'],'orderId':legacy_id,'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
+   pickup={'name':pub_store['name'],'orderId':legacy_id,'committedOrderId':committed_id,'customer':a[2:],'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
   else:
+   check('committed pickup completes while new pickup is disabled',call(url,f'/stores/{pub_id}/orders/{committed_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200)
    set_pickup(True)
+  st,picked=get(f'/orders/{committed_id}',a[1])
+  check('committed pickup completion survives Store availability change with original hold',st==200 and picked['status']=='completed' and picked['handoverMethod']=='pickup' and picked['paymentStatus']=='held')
+  check('committed pickup settles through original policy',call(url,f'/operator/orders/{committed_id}/settle','POST',None,token(op[1]))[0]==200)
   check('historical readback fixture completed',complete_legacy()[0]==200)
   set_pickup(False)
   check('pickup completion retry survives method change',complete_legacy()[0]==200)
@@ -977,6 +1094,48 @@ try:
   check('preparation and denied replacement have no stock order or financial effect',attempt_effects()==before_attempt)
   check('explicit abandonment is idempotent and fences delayed reservation',call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',abandoned,token(a[1]))[0]==409 and attempt_effects()==before_attempt)
   check('closed identity cannot be prepared again',call(url,attempt_path,'PUT',abandoned,token(a[1]))[0]==409)
+  stage='checkout attempt HTTP compatibility'
+  legacy_review={**version_req,'requestId':'82010000-0000-4000-8000-000000000013'}
+  exact_review={**legacy_review,'handoverMethod':'delivery','deliveryDestination':{
+      'serviceAreaId':geo_area_a['id'],'address':'Synthetic rollback street','recipientName':'Synthetic Customer'}}
+  rollback_close=attempt_path+'/'+exact_review['requestId']+'/close'
+  effects_before_rollback=attempt_effects()
+  check('durable save persists exact delivery review',call(url,attempt_path,'PUT',exact_review,token(a[1]))==(200,exact_review))
+  check('current API defaults to the exact legacy attempt representation',
+        get(attempt_path,a[1])==(200,legacy_review) and get(attempt_path+'?includeHandover=false',a[1])==(200,legacy_review))
+  check('explicit opt-in returns original handover only to the linked owner',
+        get(attempt_path+'?includeHandover=true',a[1])==(200,exact_review)
+        and get(attempt_path+'?includeHandover=true',b[1])[0]==404
+        and get(attempt_path+'?includeHandover=invalid',a[1])[0]==400)
+  check('legacy projection cannot reserve an order or change amounts',
+        call(url,'/orders','POST',legacy_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
+  rollback_api=os.environ.get('BTHWANI_ROLLBACK_API')
+  if rollback_api:
+   stage='checkout recovery on rollback binary'
+   with socket.socket() as sock:
+    sock.bind(('127.0.0.1',0))
+    rollback_port=sock.getsockname()[1]
+   rollback_origin=f'http://127.0.0.1:{rollback_port}'
+   rollback_proc=sp.Popen([rollback_api],stdout=sp.PIPE,stderr=sp.DEVNULL,env={**os.environ,
+       'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable',
+       'BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{rollback_port}',
+       'BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
+   try:
+    if not select.select([rollback_proc.stdout],[],[],15)[0] or os.read(rollback_proc.stdout.fileno(),256)!=(rollback_origin+'\n').encode():
+     raise RuntimeError('rollback API startup not verified')
+    check('rollback binary decodes only the owner legacy attempt shape',call(rollback_origin,attempt_path,headers=token(a[1]))==(200,legacy_review) and call(rollback_origin,attempt_path,headers=token(b[1]))[0]==404)
+    check('rollback binary cannot reserve a projection missing reviewed delivery terms',call(rollback_origin,'/orders','POST',legacy_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
+    check('rollback binary closes the original owned attempt idempotently without side effects',
+          call(rollback_origin,rollback_close,'POST',None,token(b[1]))[0]==404 and
+          call(rollback_origin,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']}) and
+          call(rollback_origin,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']}) and
+          get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',exact_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
+   finally:
+    stop_api(rollback_proc)
+  else:
+   check('owner can explicitly close the projected attempt without creating an order',
+         call(url,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']})
+         and get(attempt_path+'?includeHandover=true',a[1])[0]==404 and attempt_effects()==effects_before_rollback)
   check('new reviewed preparation preserves original request',call(url,attempt_path,'PUT',version_req,token(a[1]))==(200,version_req))
   st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
   check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')
@@ -1083,6 +1242,13 @@ try:
   wallet_before=get('/wallet',a[1])[1]
   status,hold=call(url,f'/orders/{mid}/pay','POST',{'requestId':'b3400000-0000-4000-8000-000000000016'},token(a[1]))
   check('mixed order holds positive total only',status==200 and hold['amountMinor']==150 and get('/wallet',a[1])[1][0]['balanceMinor']==wallet_before[0]['balanceMinor']-150)
+  held_order=get(f'/orders/{mid}',a[1])
+  held_wallet=get('/wallet',a[1])
+  held_stock=get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])
+  check('HTTP cancellation rejects a null revision and preserves the paid order, wallet and stock',
+        call(url,f'/orders/{mid}/cancel','POST',{'revision':None},token(a[1]))[0]==400
+        and get(f'/orders/{mid}',a[1])==held_order and get('/wallet',a[1])==held_wallet
+        and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])==held_stock)
   status,cancelled=call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':

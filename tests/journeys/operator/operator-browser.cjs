@@ -14,7 +14,7 @@ async function verify() {
  const {themes}=await import('../../../packages/design-tokens/src/index.ts');
  const rgb=hex=>'rgb('+hex.slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')';
  try {
-  async function openOperatorApp([email, password]) {
+  const openOperatorApp = async ([email, password]) => {
    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
    await page.route(url + '/**', (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -43,6 +43,119 @@ async function verify() {
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button', { name: 'دخول' }).click();
    return page;
+  };
+
+  if (process.argv[2] === '--geography') {
+   const page = await openOperatorApp(operatorCreds);
+   const initialGeoRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
+   await page.getByRole('tab', { name: 'المدن ومناطق الخدمة' }).click();
+   await (await initialGeoRead).finished();
+   const geographyPanel = page.getByRole('tabpanel', { name: 'المدن ومناطق الخدمة' });
+   await page.getByText('الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية', { exact: false }).waitFor();
+   const stamp = Date.now();
+   const cityName = `اختبار مدينة ${stamp}`;
+   const areaName = `اختبار منطقة ${stamp}`;
+   let cityWrite;
+   page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/operator/cities') cityWrite = request.postDataJSON();
+   });
+   let deliverOlder;
+   const olderReply = new Promise(resolve => { deliverOlder = resolve; });
+   let capturedOlder;
+   const olderCaptured = new Promise(resolve => { capturedOlder = resolve; });
+   await page.route(url + '/operator/service-areas', async route => {
+    const snapshot = await route.fetch();
+    capturedOlder();
+    await olderReply;
+    await route.fulfill({response:snapshot});
+   }, {times:1});
+   await geographyPanel.getByRole('button', {name:'تحديث القائمة'}).click();
+   await olderCaptured;
+   const cityResponse = page.waitForResponse(response => response.url() === url + '/operator/cities' && response.request().method() === 'POST');
+   await page.getByLabel('اسم المدينة').fill(cityName);
+   await page.getByLabel('رمز الدولة').fill('YE');
+   await page.getByRole('button', { name: 'إضافة المدينة' }).click();
+   const createdCity = await cityResponse;
+   assert.equal(createdCity.status(), 200);
+   const city = await createdCity.json();
+   assert.deepEqual(cityWrite, { name: cityName, countryCode: 'YE' });
+   assert.equal(city.name, cityName);
+   assert.equal(city.active, true);
+
+   await page.getByRole('combobox', { name: 'المدينة' }).fill(cityName);
+   await page.getByRole('option', { name: `${cityName} (YE)` }).waitFor();
+   const oldRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
+   deliverOlder();
+   await (await oldRead).finished();
+   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+   assert.equal(await page.getByRole('option', { name: `${cityName} (YE)` }).count(),1,'stale geography GET must not replace the post-create results');
+   await page.getByRole('option', { name: `${cityName} (YE)` }).click();
+   const areaResponse = page.waitForResponse(response => response.url() === url + `/operator/cities/${city.id}/service-areas` && response.request().method() === 'POST');
+   await page.getByLabel('اسم المنطقة').fill(areaName);
+   await page.getByRole('button', { name: 'إضافة المنطقة' }).click();
+   const createdArea = await areaResponse;
+   assert.equal(createdArea.status(), 200);
+   const area = await createdArea.json();
+   assert.equal(area.cityId, city.id);
+   assert.equal(area.name, areaName);
+   const areaRow = page.locator('tr').filter({ hasText: cityName }).filter({ hasText: areaName });
+   for (let pageNumber = 0; pageNumber < 10 && !(await areaRow.isVisible()); pageNumber++) {
+    const nextPage = page.locator('.ant-pagination-next');
+    if (await nextPage.getAttribute('aria-disabled') === 'true') break;
+    await nextPage.click();
+   }
+   await areaRow.waitFor();
+
+   const [areaOffResponse] = await Promise.all([
+    page.waitForResponse(response => response.url() === url + `/operator/service-areas/${area.id}` && response.request().method() === 'PUT'),
+    areaRow.getByRole('button', { name: 'إيقاف', exact: true }).click(),
+   ]);
+   assert.equal(areaOffResponse.status(), 200);
+   await areaRow.getByRole('button', { name: 'تفعيل', exact: true }).waitFor();
+   await areaRow.getByRole('button', { name: 'تفعيل', exact: true }).click();
+   await areaRow.getByRole('button', { name: 'إيقاف', exact: true }).waitFor();
+   const publicAreas = await page.evaluate(async () => {
+    const response = await fetch('/public/service-areas');
+    return { status: response.status, rows: await response.json() };
+   });
+   assert.equal(publicAreas.status, 200);
+   assert.ok(publicAreas.rows.some(row => row.serviceAreaId === area.id && row.cityId === city.id));
+
+   const [updatedCity] = await Promise.all([
+    page.waitForResponse(response => response.url() === url + `/operator/cities/${city.id}` && response.request().method() === 'PUT'),
+    areaRow.getByRole('button', { name: 'إيقاف المدينة' }).click(),
+   ]);
+   assert.equal(updatedCity.status(), 200);
+   assert.equal((await updatedCity.json()).active, false);
+   await geographyPanel.getByRole('button', { name: 'تحديث القائمة' }).click();
+   await page.locator('tr').filter({ hasText: cityName }).getByText('موقوفة', { exact: true }).waitFor();
+   const cleanup = await page.evaluate(async () => {
+    const list = await fetch('/operator/service-areas');
+    if (!list.ok) return { status: list.status };
+    const rows = await list.json();
+    const requests = [];
+    for (const row of rows) {
+     if (row.cityName.startsWith('اختبار مدينة ') && row.serviceAreaId && row.serviceAreaName?.startsWith('اختبار منطقة ') && row.serviceAreaActive) {
+      requests.push(fetch(`/operator/service-areas/${row.serviceAreaId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: row.serviceAreaName, active: false, revision: row.serviceAreaRevision }) }));
+     }
+    }
+    const areas = await Promise.all(requests);
+    if (areas.some(response => !response.ok)) return { status: areas.find(response => !response.ok).status };
+    const cities = [...new Map(rows.filter(row => row.cityName.startsWith('اختبار مدينة ') && row.cityActive).map(row => [row.cityId, row])).values()];
+    for (const row of cities) {
+     const response = await fetch(`/operator/cities/${row.cityId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: row.cityName, countryCode: row.countryCode, active: false, revision: row.cityRevision }) });
+     if (!response.ok) return { status: response.status };
+    }
+    const active = await fetch('/public/service-areas');
+    const publicRows = await active.json();
+    return { status: active.status, noSyntheticActiveRows: !publicRows.some(row => row.cityName.startsWith('اختبار مدينة ')) };
+   });
+   assert.equal(cleanup.status, 200);
+   assert.equal(cleanup.noSyntheticActiveRows, true);
+   console.log('PASS Operator creates managed geography, revisions serviceability names, publishes active areas and safely deactivates test records');
+   await coverage.finish(page);
+   await page.close();
+   return;
   }
 
   if (process.argv[2] === '--order-terms') {
@@ -134,7 +247,7 @@ async function verify() {
    const pathname = new URL(request.url()).pathname;
    if (request.method() === 'PUT' && /^\/operator\/(merchants|captains)\/[^/]+$/.test(pathname)) admissionWrites.push(pathname);
   });
-  async function exactAdmission(kind, buttonName) {
+  const exactAdmission = async (kind, buttonName) => {
    const input = page.locator('#'+kind+'-person-id');
    const save = page.getByRole('button', {name:buttonName});
    const before = [...admissionWrites];
@@ -151,7 +264,7 @@ async function verify() {
    await save.click();
    assert.equal((await response).status(),200);
    assert.deepEqual(admissionWrites,[...before,target]);
-  }
+  };
   await page.getByRole('tab', { name: 'إدارة التجار' }).click();
   await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();

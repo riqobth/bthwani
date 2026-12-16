@@ -2,7 +2,7 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -89,6 +89,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
+ const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
  const [orders,setOrders]=useState<Order[]|null>(null);
@@ -117,6 +118,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   retain(scope&&draft?{scope,draft}:null);
   setLocalPending(draft);
  }
+ async function loadActiveServiceAreas(api:NonNullable<typeof client>){
+  try{setActiveServiceAreas(await api.listActiveServiceAreas())}catch{}
+ }
  async function restoreWork(s:Session,rows:Store[]){
   const scope=client?.context(s);
   if(catalogueRef.current&&!canRestoreCatalogAttempt(catalogueRef.current,scope,rows))rememberCatalogue(null);
@@ -135,6 +139,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     }
     setSelected(store);
     try{setAvailability(await client.storeAvailability(s,store.id))}catch{}
+    await loadActiveServiceAreas(client);
    }
   }
   if(!unresolved)return;
@@ -233,6 +238,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    try{
     setProfile(await client.profile(session,id));
     setAvailability(await client.storeAvailability(session,id));
+    await loadActiveServiceAreas(client);
     setItems(await client.items(session,id));
     setOrders(await client.storeOrders(session,id));
     setCaptains(await client.storeCaptains(session,id));
@@ -296,6 +302,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    ]);
    setAvailability(methods);
    setOrders(rows);
+   await loadActiveServiceAreas(client);
   }catch(e){
    setOrders([]);setError(explain(e));
   }finally{setBusy(false)}
@@ -418,12 +425,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{
    const saved=await client.setStoreAvailability(session,selected.id,input);
    setAvailability(saved);
-   setNotice(input.closedDates!==undefined?'تم حفظ تواريخ الإغلاق الاستثنائية.':input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
+   setNotice(input.serviceAreaIds!==undefined?'تم حفظ مناطق التوصيل المخدومة.':input.closedDates!==undefined?'تم حفظ تواريخ الإغلاق الاستثنائية.':input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
     saved.acceptingOrders!==wasAccepting?(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.'):'تم تحديث طرق الخدمة المتاحة.');
   }catch(e){
    if(e instanceof ServiceError&&e.status===409){
-    setError('تغيّرت حالة استقبال الطلبات. نعرض النسخة الحالية.');
+    setError('تغيّرت حالة استقبال الطلبات أو مناطق الخدمة المتاحة. نعرض النسخة الحالية.');
     try{setAvailability(await client.storeAvailability(session,selected.id))}catch{}
+    await loadActiveServiceAreas(client);
    }else if(e instanceof ServiceError&&e.status===400){
     setError('تحقق من سبب الإيقاف المؤقت وطرق الخدمة.');
    }else{
@@ -443,7 +451,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -495,7 +503,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
-     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} busy={busy} onSave={saveAvailability}/>:null}
+     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}

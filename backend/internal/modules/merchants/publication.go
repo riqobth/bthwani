@@ -119,7 +119,7 @@ func (a Merchants) DecideStoreSubmission(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
+func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, params httpapi.ListPublishedStoresParams) {
 	rows, err := a.queries.ListPublishedStores(r.Context())
 	if err != nil {
 		httpapi.WriteError(w, 503)
@@ -128,7 +128,8 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 	out := make([]httpapi.PublishedStore, 0, len(rows))
 	for _, v := range rows {
 		hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-		if !ok || v.TimeZone != "Asia/Aden" {
+		serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
+		if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
 			httpapi.WriteError(w, 503)
 			return
 		}
@@ -146,12 +147,13 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 			OpenNow:         v.OpenNow,
 			TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
 			WeeklyHours:     hours,
+			ServiceAreas:    serviceAreas,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetPublishedStoreParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -166,7 +168,8 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	hours, ok := weeklyHoursFromJSON(v.WeeklyHours)
-	if !ok || v.TimeZone != "Asia/Aden" {
+	serviceAreas, areasOK := serviceAreasProjection(v.ServiceAreas, params.IncludeServiceAreas)
+	if !ok || !areasOK || v.TimeZone != "Asia/Aden" {
 		httpapi.WriteError(w, 503)
 		return
 	}
@@ -184,5 +187,6 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		OpenNow:         v.OpenNow,
 		TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
 		WeeklyHours:     hours,
+		ServiceAreas:    serviceAreas,
 	})
 }

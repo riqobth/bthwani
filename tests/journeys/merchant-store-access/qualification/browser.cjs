@@ -1,15 +1,148 @@
 const { BrowserCoverage } = require('../../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
-  const [url,email,password,pickup] = JSON.parse(readFileSync(0,'utf8'));
+  const args = JSON.parse(readFileSync(0,'utf8'));
+  const [url,email,password,pickup] = args;
   assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
   const coverage = new BrowserCoverage();
   const browser = await launchBrowser();
+  async function openCustomer(custEmail, custPassword) {
+    const custContext = await browser.newContext();
+    const custPage = await custContext.newPage();
+    const custRoot = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'customer', 'dist');
+    await custPage.route(url + '/**', route => {
+      const pathname = new URL(route.request().url()).pathname;
+      if (pathname === '/') return route.fulfill({ path: path.join(custRoot, 'index.html') });
+      if (pathname.startsWith('/_expo/') || pathname.startsWith('/assets/')) {
+        const file = path.resolve(custRoot, '.' + pathname);
+        assert.ok(file.startsWith(custRoot + path.sep));
+        return route.fulfill({ path: file });
+      }
+      return route.continue();
+    });
+    await coverage.start(custPage, 'customer', url);
+    await custPage.goto(url);
+    await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
+    await custPage.getByLabel('كلمة المرور').fill(custPassword);
+    await custPage.getByText('دخول', { exact: true }).click();
+    await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
+    return custPage;
+  }
   try {
+    if (process.argv[2] === '--service-areas') {
+      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword, merchantToken] = args;
+      const merchContext = await browser.newContext();
+      const page = await merchContext.newPage();
+      await coverage.start(page, 'merchant', url);
+      await page.goto(url);
+      await page.getByLabel('البريد الإلكتروني').fill(merchEmail);
+      await page.getByLabel('كلمة المرور').fill(merchPassword);
+      await page.getByText('دخول', { exact: true }).click();
+      await page.getByText(storeName, { exact: true }).first().click();
+      const panel = page.getByTestId('service-areas-settings');
+      await panel.waitFor();
+      await panel.getByRole('button', { name: areaLabel, exact: true }).click();
+      const saveReq = page.waitForResponse(r => r.url() === `${url}/stores/${storeId}/availability?includeServiceAreas=true` && r.request().method() === 'PUT');
+      await panel.getByRole('button', { name: 'حفظ مناطق التوصيل', exact: true }).click();
+      const saveResp = await saveReq;
+      assert.equal(saveResp.status(), 200);
+      const savedAvail = await saveResp.json();
+      assert.ok(savedAvail.serviceAreas.some(a => a.serviceAreaId === areaId));
+      await page.getByText('تم حفظ مناطق التوصيل المخدومة.', { exact: true }).waitFor();
+      // Reproduce an unavailable selected area without bypassing the real save.
+      await page.route(url + '/public/service-areas', async route => {
+        const result = await route.fetch();
+        const rows = (await result.json()).filter(area => area.serviceAreaId !== areaId);
+        await route.fulfill({response:result,json:rows});
+      });
+      await page.reload();
+      await page.getByText(storeName, {exact:true}).first().click();
+      const removeMissing = panel.getByRole('button',{name:'إزالة المنطقة رقم '+areaId,exact:true});
+      await removeMissing.waitFor();
+      const saveAreas = panel.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true});
+      assert.equal(await saveAreas.isEnabled(),false);
+      await removeMissing.click();
+      const clearResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
+      await saveAreas.click();
+      const cleared = await clearResponse;
+      assert.equal(cleared.status(),200);
+      assert.deepEqual((await cleared.json()).serviceAreas,[]);
+      await page.unroute(url + '/public/service-areas');
+      await page.reload();
+      await page.getByText(storeName, {exact:true}).first().click();
+      await panel.getByRole('button',{name:areaLabel,exact:true}).click();
+      const restoreResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
+      await saveAreas.click();
+      assert.equal((await restoreResponse).status(),200);
+      await page.getByText('تم حفظ مناطق التوصيل المخدومة.', {exact:true}).waitFor();
+      console.log('PASS Merchant can remove an unavailable selected service area and save the remaining selection');
+
+      const custPage = await openCustomer(custEmail, custPassword);
+      const areaFilter = custPage.getByRole('button', { name: areaLabel, exact: true });
+      await areaFilter.waitFor();
+      await areaFilter.click();
+      await custPage.getByText(`${areaLabel} (1)`, { exact: true }).waitFor();
+      await custPage.route(url + '/public/service-areas',async route=>{
+        const result=await route.fetch();
+        const rows=(await result.json()).filter(area=>area.serviceAreaId!==areaId);
+        await route.fulfill({response:result,json:rows});
+      });
+      await custPage.getByRole('button',{name:'تحديث المتاجر',exact:true}).click();
+      await custPage.getByText('منطقة الخدمة المختارة غير ظاهرة حاليًا',{exact:false}).waitFor();
+      await custPage.getByRole('button',{name:'إلغاء التصفية',exact:true}).click();
+      await custPage.unroute(url + '/public/service-areas');
+      await custPage.getByRole('button',{name:'تحديث المتاجر',exact:true}).click();
+      await areaFilter.waitFor();
+      console.log('PASS Customer can clear a selected area missing from the refreshed catalogue');
+      await custPage.getByText(storeName, { exact: true }).waitFor();
+      await custPage.getByRole('button', { name: 'تصفّح المتجر', exact: true }).first().click();
+      await custPage.getByText(`مناطق التوصيل: ${areaLabel}`, { exact: true }).waitFor();
+      await custPage.getByRole('button', { name: /^إضافة / }).first().click();
+      const handoverChoice = custPage.getByTestId('checkout-handover-choice');
+      await handoverChoice.waitFor();
+      await handoverChoice.getByRole('button', { name: 'توصيل', exact: true }).click();
+      await custPage.getByLabel('اسم المستلم').fill('سالم المتصفح');
+      await custPage.getByLabel('عنوان التوصيل').fill('شارع المعلا 7');
+      const orderRespPromise = custPage.waitForResponse(r => r.url() === `${url}/orders` && r.request().method() === 'POST');
+      await custPage.getByRole('button', { name: 'تأكيد الطلب', exact: true }).click();
+      const orderResp = await orderRespPromise;
+      assert.equal(orderResp.status(), 200);
+      const createdOrder = await orderResp.json();
+      assert.equal(createdOrder.handoverMethod, 'delivery');
+      assert.equal(createdOrder.deliveryDestination?.recipientName, 'سالم المتصفح');
+      await custPage.getByText(`توصيل إلى: ${areaLabel} · سالم المتصفح · شارع المعلا 7`, { exact: true }).waitFor();
+      console.log('PASS Merchant assigns Store service areas and Customer filters, views, and checks out with delivery destination');
+      const orderCard = custPage.getByText('طلب رقم '+createdOrder.id,{exact:true}).locator('..');
+      await orderCard.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).click();
+      const holdResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/pay' && r.request().method()==='POST');
+      await orderCard.getByRole('button',{name:/^تأكيد حجز /}).click();
+      assert.equal((await holdResponse).status(),200);
+      for (const [action,revision] of [['accept','1'],['mark_ready','2']]) {
+        const result = await fetch(url+'/stores/'+storeId+'/orders/'+createdOrder.id+'/transition', {
+          method:'POST', headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
+          body:JSON.stringify({action,revision}),
+        });
+        assert.equal(result.status,200);
+      }
+      await orderCard.getByText('جاهز للاستلام',{exact:true}).waitFor();
+      await orderCard.getByRole('button',{name:'إلغاء الطلب',exact:true}).click();
+      const releaseResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/cancel' && r.request().method()==='POST');
+      await orderCard.getByRole('button',{name:'تأكيد الإلغاء',exact:true}).click();
+      const cancelled = await releaseResponse;
+      assert.equal(cancelled.status(),200);
+      const release = await cancelled.json();
+      assert.equal(release.status,'cancelled');
+      assert.equal(release.paymentStatus,'released');
+      assert.deepEqual(release.deliveryDestination,createdOrder.deliveryDestination);
+      await orderCard.getByText('أُعيد المبلغ إلى المحفظة',{exact:true}).waitFor();
+      console.log('PASS Customer cancels a ready delivery before assignment and sees the original funds released');
+      return;
+    }
     const context = await browser.newContext();
     const page = await context.newPage();
     await coverage.start(page, 'merchant', url);
@@ -18,12 +151,31 @@ async function verify() {
     await page.getByLabel('كلمة المرور').fill(password);
     await page.getByText('دخول', { exact: true }).click();
     if (pickup) {
+      const custPage = await openCustomer(pickup.customer[0], pickup.customer[1]);
+      const pickupCard = custPage.getByText('طلب رقم '+pickup.committedOrderId,{exact:true}).locator('..');
+      await pickupCard.getByText('طريقة التسليم: الاستلام من المتجر',{exact:true}).waitFor();
+      await pickupCard.getByText('جاهز للاستلام',{exact:true}).waitFor();
+      assert.equal(await pickupCard.getByText('التوصيل غير متاح حاليًا لهذا المتجر',{exact:true}).count(),0,
+        'a committed pickup must not display a Store delivery warning');
+      assert.equal(await pickupCard.getByRole('button',{name:'طلب توصيل بعد الدفع',exact:true}).count(),0,
+        'a committed pickup must not allow changing to delivery');
+      console.log('PASS Customer sees only the committed pickup method without delivery controls');
       await page.getByText(pickup.name, {exact:true}).first().click();
-      const warning = page.getByText('الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.', {exact:true});
+      const warning = page.getByText('الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.', {exact:true});
       await warning.first().waitFor();
       const card = page.getByText(new RegExp('طلب #'+pickup.orderId+' —')).locator('..');
       const complete = card.getByRole('button', {name:'إكمال الطلب',exact:true});
       assert.equal(await complete.count(), 0);
+      const committed = page.getByText(new RegExp('طلب #'+pickup.committedOrderId+' —')).locator('..');
+      const completeCommitted = committed.getByRole('button', {name:'إكمال الطلب',exact:true});
+      const completionResponse = page.waitForResponse(r => r.url() === url+'/stores/'+pickup.storeId+'/orders/'+pickup.committedOrderId+'/transition' && r.request().method() === 'POST');
+      await completeCommitted.click();
+      const completion = await completionResponse;
+      assert.equal(completion.status(), 200);
+      const completedOrder = await completion.json();
+      assert.equal(completedOrder.status, 'completed');
+      assert.equal(completedOrder.handoverMethod, 'pickup');
+      console.log('PASS Merchant completes committed pickup while new pickup is disabled');
       // A different session re-enables pickup while this order is visible.
       const {acceptingOrders,pauseReason,deliveryEnabled,revision} = pickup.methods;
       const restored = await fetch(url+'/stores/'+pickup.storeId+'/availability', {
@@ -94,7 +246,7 @@ async function verify() {
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
     await page.getByText('تعديل المسودة',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
-    const availabilityURL = `${url}/stores/${committed.id}/availability`;
+    const availabilityURL = `${url}/stores/${committed.id}/availability?includeServiceAreas=true`;
     const pickupToggle = page.getByRole('button',{name:'الاستلام من المتجر',exact:true});
     const draftPickupChange = async () => {
       assert.equal(await pickupToggle.getAttribute('aria-pressed'),'true');
@@ -126,7 +278,7 @@ async function verify() {
     await sunday.getByRole('button',{name:'إضافة فترة',exact:true}).click();
     await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).fill('22:00');
     await page.getByLabel('الأحد الفترة 1 وقت الإغلاق',{exact:true}).fill('02:00');
-    const scheduleSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    const scheduleSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ ساعات العمل',exact:true}).click();
     const scheduleResponse = await scheduleSave;
     assert.equal(scheduleResponse.status(),200);
@@ -137,7 +289,7 @@ async function verify() {
     assert.deepEqual(await scheduleResponse.json(),{
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
       scheduleEnabled:true,openNow:scheduleOpen,timeZone:'Asia/Aden',
-      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],revision:'4',
+      weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],serviceAreas:[],revision:'4',
     });
     await page.getByText('تم حفظ ساعات العمل الأسبوعية.',{exact:true}).waitFor();
     await page.getByText(scheduleOpen?'الجدول مفتوح الآن حسب توقيت عدن.':'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.',{exact:true}).waitFor();
@@ -152,7 +304,7 @@ async function verify() {
     await page.getByLabel('تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD',{exact:true}).fill(adenDate);
     await page.getByRole('button',{name:'إضافة تاريخ',exact:true}).click();
     await draftPickupChange();
-    const closureSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    const closureSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
     const closureResponse = await closureSave;
     assert.equal(closureResponse.status(),200);
@@ -164,7 +316,7 @@ async function verify() {
     await page.getByText('تم حفظ تواريخ الإغلاق الاستثنائية.',{exact:true}).waitFor();
     await page.getByTestId(`schedule-closure-${adenDate}`).waitFor();
     await page.getByTestId(`schedule-closure-${adenDate}`).getByRole('button',{name:'حذف',exact:true}).click();
-    const closureRemoval = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
+    const closureRemoval = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
     const removalResponse = await closureRemoval;
     assert.equal(removalResponse.status(),200);

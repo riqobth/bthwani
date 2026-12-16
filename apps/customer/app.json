@@ -9,8 +9,12 @@
       "web"
     ],
     "plugins": [
-      "expo-router"
+      "expo-router",
+      ["expo-dev-client", { "launchMode": "launcher" }]
     ],
+    "android": { "package": "com.bthwani.customer.dev" },
+    "owner": "sambasam",
+    "extra": { "eas": { "projectId": "eea098e8-f2ce-4d6c-ba2f-3be8dd0afe2c" } },
     "web": {
       "bundler": "metro",
       "output": "single"

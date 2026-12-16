@@ -13,6 +13,9 @@ import { LedgerOverviewPanel } from '../features/finance/LedgerOverviewPanel';
 import { WalletCreditPanel } from '../features/finance/WalletCreditPanel';
 import { MerchantAdmissionPanel } from '../features/merchants/MerchantAdmissionPanel';
 import { StoreReviewQueue } from '../features/stores/StoreReviewQueue';
+import { ServiceAreaPanel } from '../features/geography/ServiceAreaPanel';
+
+const Title = Typography.Title;
 
 type AuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'ready' | 'error';
 
@@ -141,9 +144,9 @@ export function App() {
           gap: spacing.md,
         }}
       >
-        <Typography.Title level={4} style={{ margin: 0, color: token.colorPrimary }}>
+        <Title level={4} style={{ margin: 0, color: token.colorPrimary }}>
           لوحة المشغل — بثواني
-        </Typography.Title>
+        </Title>
         <Space wrap>
           <Button onClick={() => void loadQueue()} loading={loadingQueue}>
             تحديث القائمة
@@ -241,6 +244,24 @@ export function App() {
                   label: 'دفتر الأستاذ',
                   children: (
                     <LedgerOverviewPanel
+                      client={client}
+                      session={BROWSER_SESSION}
+                      onUnauthorized={() => {
+                        setSubmissions([]);
+                        setAuthState('unauthenticated');
+                      }}
+                      onForbidden={() => {
+                        setSubmissions([]);
+                        setAuthState('forbidden');
+                      }}
+                    />
+                  ),
+                },
+                {
+                  key: 'geography',
+                  label: 'المدن ومناطق الخدمة',
+                  children: (
+                    <ServiceAreaPanel
                       client={client}
                       session={BROWSER_SESSION}
                       onUnauthorized={() => {

@@ -51,7 +51,7 @@ func (a Fulfillment) TransitionDelivery(w http.ResponseWriter, r *http.Request, 
 	fields, valid := httpapi.DecodeAllowedStringFields(r.Body, 4096, "action", "revision", "handoffCode")
 	action, rev, ok := httpapi.ParseRevisionAction[httpapi.DeliveryInputAction](fields)
 	code, present := fields["handoffCode"]
-	if !valid || !ok || present != (action == httpapi.Receive) || (present && !handoffPattern.MatchString(code)) {
+	if !valid || !ok || present != (action == httpapi.DeliveryInputActionReceive) || (present && !handoffPattern.MatchString(code)) {
 		httpapi.WriteError(w, 400)
 		return
 	}
