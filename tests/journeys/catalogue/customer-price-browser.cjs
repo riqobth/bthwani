@@ -23,9 +23,22 @@ async function verify(){
    }
    return route.continue();
   });
-  await coverage.start(page,'customer',url);
+  // Capture each document before navigation discards its JavaScript context.
+  const navigate=async target=>{
+   await coverage.finishAll();
+   await coverage.start(page,'customer',url);
+   await page.goto(target);
+  };
+  stage='reject invalid direct Store and recover from marketplace read failure';
+  await navigate(`${url}/?shop=0`);
+  await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
+  await page.route(`${url}/public/stores`,route=>route.abort(),{times:1});
+  await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+  await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
+  await page.getByLabel('البحث في المتاجر').waitFor();
   stage='open direct store';
-  await page.goto(url+'/?shop='+storeId);
+  await navigate(url+'/?shop='+storeId);
   stage='sign in';
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -76,7 +89,7 @@ async function verify(){
   assert.equal(cancelledDetail.status(),200);
   assert.deepEqual(await cancelledDetail.json(),cancelledOrder);
   stage='reopen store after cancellation';
-  await page.goto(url+'/?shop='+storeId);
+  await navigate(url+'/?shop='+storeId);
   await free.getByText('0 YER / piece · المتاح 5',{exact:true}).waitFor();
   await add(free).click();
   stage='select mixed offers';
@@ -104,7 +117,7 @@ async function verify(){
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
   if(packId!==undefined&&packId!==null){
    stage='buy exact fixed measurement packs';
-   await page.goto(url+'/?shop='+storeId);
+   await navigate(url+'/?shop='+storeId);
    const pack=page.getByTestId('market-offer-'+packId);
    await pack.getByText('300 YER / عبوة 250 غ · المتاح 8',{exact:true}).waitFor();
    stage='verify fixed-pack quantity input';
@@ -252,10 +265,36 @@ async function verify(){
    assert.equal(closedSchedule.status,200,'PUT closed schedule status '+closedSchedule.status);
    latestAvail=await closedSchedule.json();
    assert.equal(latestAvail.openNow,false);
-   await page.goto(url);
+   await navigate(url);
+   const scheduleSearch=page.getByLabel('البحث في المتاجر');
+   await scheduleSearch.fill(String(storeId));
    await page.getByText('خارج ساعات العمل المحددة',{exact:true}).first().waitFor();
+   const acceptsNow=page.getByRole('button',{name:'يستقبل الطلبات الآن',exact:true});
+   const offersPickup=page.getByRole('button',{name:'يدعم الاستلام',exact:true});
+   await offersPickup.click();
+   await offersPickup.click();
+   assert.equal(await offersPickup.getAttribute('aria-pressed'),'false');
+   await offersPickup.click();
+   await acceptsNow.press('Enter');
+   await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+   assert.equal(await acceptsNow.getAttribute('aria-pressed'),'true');
+   const refreshMarket=page.getByRole('button',{name:'تحديث المتاجر',exact:true});
+   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores'&&r.request().method()==='GET');
+   await refreshMarket.click();
+   assert.equal((await marketRead).status(),200);
+   await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+   assert.equal(await offersPickup.getAttribute('aria-pressed'),'true');
+   await page.getByRole('button',{name:'إلغاء التصفية',exact:true}).click();
+   await page.getByText('خارج ساعات العمل المحددة',{exact:true}).waitFor();
+   assert.equal(await scheduleSearch.inputValue(),String(storeId));
    await page.getByText('تصفّح المتجر',{exact:true}).first().click();
    await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).waitFor();
+   const storeHours=page.getByRole('button',{name:'ساعات العمل الأسبوعية',exact:true});
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'false');
+   await storeHours.focus();
+   await storeHours.press('Enter');
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'true');
+   await page.getByText('لم تُحدَّد فترات عمل.',{exact:true}).waitFor();
    await add(free).click();
    assert.ok(await confirm.isDisabled());
    stage='verify saved open hours permit checkout and schedule off preserves the hours';
@@ -264,10 +303,42 @@ async function verify(){
    assert.equal(openSchedule.status,200,'PUT open schedule status '+openSchedule.status);
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
-   await page.goto(url+'/?shop='+storeId);
-   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count().then(count=>assert.equal(count,0));
-   await add(free).click();
+   const storeURL=page.url();
+   const storeRead=url+'/public/stores/'+storeId;
+   const checkoutWrites=[];
+   const trackWrites=request=>{
+    const pathname=new URL(request.url()).pathname;
+    if((pathname==='/orders'&&request.method()==='POST')||(pathname==='/orders/checkout-attempt'&&request.method()==='PUT'))checkoutWrites.push(pathname);
+   };
+   page.on('request',trackWrites);
+   let releaseRead;
+   const holdRead=new Promise(resolve=>{releaseRead=resolve});
+   await page.route(storeRead,async route=>{
+    await holdRead;
+    await route.abort();
+   },{times:1});
+   const refreshStore=page.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
+   try{
+    await refreshStore.click();
+    assert.ok(await refreshStore.isDisabled());
+    assert.equal(await confirm.count(),0);
+   }finally{
+    releaseRead();
+   }
+   await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
+   assert.equal(await confirm.count(),0);
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await confirm.waitFor();
+   assert.equal(page.url(),storeURL);
+   assert.equal(await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count(),0);
    assert.ok(await confirm.isEnabled());
+   assert.equal(await free.getByRole('textbox',{name:/^كمية /}).inputValue(),'1');
+   assert.deepEqual(checkoutWrites,[]);
+   page.off('request',trackWrites);
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await refreshStore.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-refresh.png')});
+   }
    const scheduledCheckout=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
    await confirm.click();
    const scheduledResult=await scheduledCheckout;
@@ -279,6 +350,32 @@ async function verify(){
    const scheduleCancellation=page.waitForResponse(r=>r.url()===url+'/orders/'+scheduledOrder.id+'/cancel'&&r.request().method()==='POST');
    await scheduledCard.getByText('تأكيد الإلغاء',{exact:true}).click();
    assert.equal((await scheduleCancellation).status(),200);
+   stage='show split and overnight Store hours and keep disabled hours hidden';
+   const splitHours=[[{opensAt:'22:00',closesAt:'02:00'},{opensAt:'09:00',closesAt:'12:00'}],[],[],[],[],[],[{opensAt:'00:00',closesAt:'24:00'}]];
+   const splitSchedule=await saveAvailability({scheduleEnabled:true,weeklyHours:splitHours});
+   assert.equal(splitSchedule.status,200);
+   latestAvail=await splitSchedule.json();
+   await navigate(`${url}/?shop=${storeId}`);
+   await storeHours.waitFor();
+   const overnight=page.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true});
+   assert.equal(await overnight.count(),0);
+   await storeHours.click();
+   await page.getByText('بتوقيت عدن · تُعرض كل فترة ضمن يوم بدايتها.',{exact:true}).waitFor();
+   const sunday=page.getByText('الأحد',{exact:true}).locator('..');
+   await sunday.getByText('من 09:00 إلى 12:00',{exact:true}).waitFor();
+   await sunday.getByText('من 22:00 إلى 02:00 من اليوم التالي',{exact:true}).waitFor();
+   const periods=await sunday.innerText();
+   assert.ok(periods.indexOf('09:00')<periods.indexOf('22:00'));
+   await page.getByText('السبت',{exact:true}).locator('..').getByText('طوال اليوم',{exact:true}).waitFor();
+   assert.equal(await page.getByText('الاثنين',{exact:true}).count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await storeHours.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-hours.png')});
+   }
+   await storeHours.press('Space');
+   assert.equal(await storeHours.getAttribute('aria-expanded'),'false');
+   assert.equal(await overnight.count(),0);
    const disabledSchedule=await saveAvailability({scheduleEnabled:false,weeklyHours:allDayHours});
    assert.equal(disabledSchedule.status,200,'PUT disabled schedule status '+disabledSchedule.status);
    latestAvail=await disabledSchedule.json();
@@ -289,13 +386,14 @@ async function verify(){
    assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
    latestAvail=await pauseRes.json();
    try{
-    await page.goto(url);
+    await navigate(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
     await page.getByText('توصيل',{exact:true}).first().waitFor();
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
+    assert.equal(await storeHours.count(),0);
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
     await page.getByText('توصيل',{exact:true}).first().waitFor();
@@ -312,8 +410,17 @@ async function verify(){
     const deliveryOnly=await saveAvailability({pickupEnabled:false,deliveryEnabled:true});
     assert.equal(deliveryOnly.status,200);
     latestAvail=await deliveryOnly.json();
-    await page.goto(url+'/?shop='+storeId);
-    await add(free).click();
+    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+    await scheduleSearch.fill(String(storeId));
+    await offersPickup.click();
+    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+    const offersDelivery=page.getByRole('button',{name:'يدعم التوصيل',exact:true});
+    await offersDelivery.click();
+    assert.equal(await offersPickup.getAttribute('aria-pressed'),'false');
+    await acceptsNow.click();
+    await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+    await confirm.waitFor();
+    assert.equal(await free.getByRole('textbox',{name:/^كمية /}).inputValue(),'1');
     await page.getByText('الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
     await add(paid).click();

@@ -6,16 +6,57 @@ import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {Offer,PublishedStore} from '@bthwani/api-client';
+import {acceptsOrders,type StoreFilters} from './store-search';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
-export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
+const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+
+function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
+ const [expanded,setExpanded]=useState(false);
+ return <Stack gap="xs">
+  <Button variant="ghost" expanded={expanded} onPress={()=>setExpanded(value=>!value)}>ساعات العمل الأسبوعية</Button>
+  {expanded?<Stack gap="sm" padding="sm">
+   <Body color="muted">بتوقيت عدن · تُعرض كل فترة ضمن يوم بدايتها.</Body>
+   {hours.every(day=>day.length===0)?<Body>لم تُحدَّد فترات عمل.</Body>:null}
+   {hours.map((day,index)=>day.length>0?<Stack key={weekdays[index]} gap="xs" padding="xs" borderTopWidth={1} borderColor="border">
+    <Body emphasis="strong">{weekdays[index]}</Body>
+    {[...day].sort((a,b)=>a.opensAt.localeCompare(b.opensAt,'en')).map(({opensAt,closesAt})=>{
+     const endsTomorrow=closesAt==='24:00'||closesAt<opensAt;
+     const closingTime=closesAt==='24:00'?'00:00':closesAt;
+     const period=opensAt==='00:00'&&closesAt==='24:00'?'طوال اليوم':`من ${opensAt} إلى ${closingTime}${endsTomorrow?' من اليوم التالي':''}`;
+     return <Body key={`${opensAt}-${closesAt}`}>{period}</Body>;
+    })}
+   </Stack>:null)}
+  </Stack>:null}
+ </Stack>;
+}
+
+export function MarketplaceResults({stores,carts,query,busy,filters,onFilters,onQuery,onOpen}:{
+ filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
 }){
+ const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
+ const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':''].filter(Boolean).join(' · ');
  return <Stack gap="lg">
   <Stack gap="xs">
    <SectionTitle>اكتشف المتاجر</SectionTitle>
    <Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/>
+   <Row gap="sm" flexWrap="wrap">
+    {(['pickup','delivery'] as const).map(method=>{
+     const selected=filters.method===method;
+     return <Button key={method} selected={selected} variant={selected?'primary':'secondary'}
+      onPress={()=>onFilters(selected?{acceptingNow:!!filters.acceptingNow}:{...filters,method})}>
+      {method==='pickup'?'يدعم الاستلام':'يدعم التوصيل'}
+     </Button>;
+    })}
+    <Button selected={!!filters.acceptingNow} variant={filters.acceptingNow?'primary':'secondary'}
+     onPress={()=>onFilters({...filters,acceptingNow:!filters.acceptingNow})}>يستقبل الطلبات الآن</Button>
+   </Row>
+   {filterSummary?<Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Body role="status" color="muted">{filterSummary} ({stores.length})</Body>
+    <Button variant="ghost" onPress={()=>onFilters({})}>إلغاء التصفية</Button>
+   </Row>:null}
   </Stack>
   {!stores.length?<Stack background="surface" radius="card" padding="xxl" gap="sm">
    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
@@ -121,7 +162,7 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  if(!review.lines.length)return null;
- const canOrder=store.acceptingOrders&&(!store.scheduleEnabled||store.openNow);
+ const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
@@ -168,13 +209,13 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
     {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
     {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
    </Row>
+   {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر خارج ساعات العمل المحددة حاليًا</Body>
-   <Body align="right" color="muted">ساعات العمل حسب توقيت عدن</Body>
   </Stack>:null}
   {!offers.length?<Stack background="surface" radius="card" padding="xl"><Body align="center">لا توجد منتجات متاحة حاليًا.</Body></Stack>:<Stack gap="md">
    <ItemTitle>المنتجات المتاحة</ItemTitle>

@@ -8,14 +8,23 @@ function searchText(value: string) {
   .replace(/[أإآٱ]/g, 'ا');
 }
 
-export function searchPublishedStores(stores: PublishedStore[], query: string) {
+export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean };
+
+export function acceptsOrders(store: PublishedStore) {
+ return store.acceptingOrders && (!store.scheduleEnabled || store.openNow);
+}
+
+export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
  const text = query.trim();
- if (!text) return stores;
+ if (!text && !filters.method && !filters.acceptingNow) return stores;
  const terms = searchText(text).split(/\s+/).filter(Boolean);
- if (!terms.length) return [];
+ if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
  return stores.filter(store => {
-  if (store.id === id) return true;
+  if (filters.acceptingNow && !acceptsOrders(store)) return false;
+  if (filters.method === 'pickup' && !store.pickupEnabled) return false;
+  if (filters.method === 'delivery' && !store.deliveryEnabled) return false;
+  if (!text || store.id === id) return true;
   const fields = [store.name, store.city, store.activity].map(searchText);
   return terms.every(term => fields.some(field => field.includes(term)));
  });
