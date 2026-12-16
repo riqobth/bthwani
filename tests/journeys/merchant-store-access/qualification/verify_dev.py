@@ -1072,6 +1072,35 @@ try:
   check('preparation and denied replacement have no stock order or financial effect',attempt_effects()==before_attempt)
   check('explicit abandonment is idempotent and fences delayed reservation',call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and call(url,abandon_path,'POST',None,token(a[1]))==(200,{'requestId':abandoned['requestId']}) and get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',abandoned,token(a[1]))[0]==409 and attempt_effects()==before_attempt)
   check('closed identity cannot be prepared again',call(url,attempt_path,'PUT',abandoned,token(a[1]))[0]==409)
+  rollback_api=os.environ.get('BTHWANI_ROLLBACK_API')
+  if rollback_api:
+   stage='checkout recovery on rollback binary'
+   legacy_review={**version_req,'requestId':'82010000-0000-4000-8000-000000000013'}
+   exact_review={**legacy_review,'handoverMethod':'delivery','deliveryDestination':{
+       'serviceAreaId':geo_area_a['id'],'address':'Synthetic rollback street','recipientName':'Synthetic Customer'}}
+   rollback_close=attempt_path+'/'+exact_review['requestId']+'/close'
+   effects_before_rollback=attempt_effects()
+   check('current binary persists and reads exact delivery review',call(url,attempt_path,'PUT',exact_review,token(a[1]))==(200,exact_review) and get(attempt_path,a[1])==(200,exact_review))
+   with socket.socket() as sock:
+    sock.bind(('127.0.0.1',0))
+    rollback_port=sock.getsockname()[1]
+   rollback_origin=f'http://127.0.0.1:{rollback_port}'
+   rollback_proc=sp.Popen([rollback_api],stdout=sp.PIPE,stderr=sp.DEVNULL,env={**os.environ,
+       'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable',
+       'BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{rollback_port}',
+       'BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist-web')})
+   try:
+    if not select.select([rollback_proc.stdout],[],[],15)[0] or os.read(rollback_proc.stdout.fileno(),256)!=(rollback_origin+'\n').encode():
+     raise RuntimeError('rollback API startup not verified')
+    check('rollback binary decodes only the owner legacy attempt shape',call(rollback_origin,attempt_path,headers=token(a[1]))==(200,legacy_review) and call(rollback_origin,attempt_path,headers=token(b[1]))[0]==404)
+    check('rollback binary cannot reserve a projection missing reviewed delivery terms',call(rollback_origin,'/orders','POST',legacy_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
+    check('rollback binary closes the original owned attempt idempotently without side effects',
+          call(rollback_origin,rollback_close,'POST',None,token(b[1]))[0]==404 and
+          call(rollback_origin,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']}) and
+          call(rollback_origin,rollback_close,'POST',None,token(a[1]))==(200,{'requestId':exact_review['requestId']}) and
+          get(attempt_path,a[1])[0]==404 and call(url,'/orders','POST',exact_review,token(a[1]))[0]==409 and attempt_effects()==effects_before_rollback)
+   finally:
+    stop_api(rollback_proc)
   check('new reviewed preparation preserves original request',call(url,attempt_path,'PUT',version_req,token(a[1]))==(200,version_req))
   st,version_order=call(url,'/orders','POST',version_req,token(a[1]))
   check('HTTP order binds active version rather than mutable preview rate',st==200 and sql(f"SELECT commission_bps::text || ':' || agreement_version_id::text FROM finance.order_commission_terms WHERE order_id={version_order['id']}")=='400:82010000-0000-4000-8000-000000000001')

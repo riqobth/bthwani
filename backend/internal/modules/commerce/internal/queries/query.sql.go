@@ -12,7 +12,7 @@ import (
 )
 
 const activeCheckoutAttempt = `-- name: ActiveCheckoutAttempt :one
-SELECT commerce.active_checkout_attempt($1::uuid)::jsonb AS attempt
+SELECT commerce.active_checkout_attempt($1::uuid, true)::jsonb AS attempt
 `
 
 func (q *Queries) ActiveCheckoutAttempt(ctx context.Context, subject pgtype.UUID) ([]byte, error) {

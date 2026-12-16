@@ -413,6 +413,12 @@ try:
         result=finish(start(migrations,47))
         if result[0]:print("Unassigned delivery release migration diagnostic",result[2][-2000:],flush=True)
         check("v47 preserves retained orders stock ledger and private cancellation boundary",result[0]==0 and version()=="47" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
+        sql("INSERT INTO identity.people(id) VALUES (8898); INSERT INTO commerce.checkout_attempts(request_id,customer_person_id,reviewed_body) VALUES ('88980000-0000-4000-8000-000000000001',8898,jsonb_build_object('requestId','88980000-0000-4000-8000-000000000001','handoverMethod','pickup'))")
+        attempt_snapshot="SELECT jsonb_agg(to_jsonb(a) ORDER BY request_id) FROM commerce.checkout_attempts a"
+        before_rollback=sql(attempt_snapshot)
+        result=finish(start(migrations,48))
+        if result[0]:print("Attempt rollback projection diagnostic",result[2][-2000:],flush=True)
+        check("v48 preserves retained attempt rows and keeps their base table private",result[0]==0 and version()=="48" and sql(attempt_snapshot)==before_rollback and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)

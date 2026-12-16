@@ -26,6 +26,9 @@ DECLARE
     pick_order bigint;
     blocked_delivery bigint;
     rev bigint;
+    attempt_key uuid := '89030000-0000-4000-8000-000000000016';
+    base_intent jsonb;
+    delivery_intent jsonb;
 BEGIN
     city_id := geography.create_city(op,'YE','عدن للتسليم');
     area_assigned := geography.create_service_area(op,city_id,'خورمكسر');
@@ -116,6 +119,21 @@ BEGIN
     ASSERT rev > 0;
     ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed paid delivery survives a later availability change';
     ASSERT fulfillment.act(cust,del_order,3,'request',NULL) = 4, 'committed delivery request safely replays';
+    base_intent := jsonb_build_object('requestId',attempt_key,'storeId',target_store,'items',
+        jsonb_build_array(jsonb_build_object('itemId',paid_item,'quantity',1,'expected',
+            jsonb_build_object('currency','YER','priceMinor',500,'title','صنف مدفوع','unit','علبة'))));
+    delivery_intent := base_intent || jsonb_build_object('handoverMethod','delivery','deliveryDestination',
+        jsonb_build_object('serviceAreaId',area_assigned,'address','شارع البحار','recipientName','أحمد'));
+    ASSERT commerce.save_checkout_attempt(cust,attempt_key,delivery_intent)=1;
+    ASSERT commerce.active_checkout_attempt(cust)=base_intent, 'rollback reader can decode the original attempt identity';
+    ASSERT commerce.active_checkout_attempt(cust,true)=delivery_intent, 'current reader returns exact handover and destination';
+    ASSERT commerce.guard_checkout_attempt(cust,attempt_key,base_intent)=-1, 'rollback cannot create an order without the committed handover';
+    ASSERT commerce.guard_checkout_attempt(cust,attempt_key,delivery_intent)=1, 'current exact reviewed intent is unchanged';
+    ASSERT commerce.active_checkout_attempt(merch)='null'::jsonb, 'projection does not cross owner boundary';
+    ASSERT commerce.close_checkout_attempt(merch,attempt_key)=0, 'other actor cannot close the owned record';
+    ASSERT commerce.close_checkout_attempt(cust,attempt_key)=1;
+    ASSERT commerce.active_checkout_attempt(cust)='null'::jsonb;
+    ASSERT commerce.guard_checkout_attempt(cust,attempt_key,delivery_intent)=-1, 'closed rollback attempt cannot revive a reservation';
     ASSERT commerce.cancel_customer_order(cust,del_order,4) = -1, 'an active offer must be withdrawn first';
     ASSERT fulfillment.act('89040000-0000-4000-8000-000000000001',del_order,4,'claim',NULL) = 5;
     ASSERT commerce.cancel_customer_order(cust,del_order,5) = -1, 'an assigned Captain blocks cancellation';
