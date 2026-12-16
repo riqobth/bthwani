@@ -35,6 +35,9 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 		}
 		total += item.Expected.PriceMinor * int64(item.Quantity)
 	}
+	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && total == 0 {
+		return false
+	}
 	return true
 }
 

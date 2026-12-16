@@ -38,4 +38,10 @@ func TestReviewedCheckoutAttemptCanonicalBody(t *testing.T) {
 	if validReviewedCheckout(body) {
 		t.Fatal("empty attempt accepted")
 	}
+
+	const deliveryRaw = `{"requestId":"11111111-1111-4111-8111-111111111112","storeId":1,"handoverMethod":"delivery","deliveryDestination":{"serviceAreaId":3,"address":"شارع الزبيري","recipientName":"منى"},"items":[{"itemId":2,"quantity":1,"expected":{"title":"B","unit":"kg","currency":"YER","priceMinor":100}}]}`
+	delBody, _, _, ok := decodeCreateOrder(strings.NewReader(deliveryRaw))
+	if !ok || !validReviewedCheckout(delBody) || delBody.DeliveryDestination == nil || delBody.DeliveryDestination.ServiceAreaId != 3 {
+		t.Fatal("valid reviewed delivery attempt rejected")
+	}
 }

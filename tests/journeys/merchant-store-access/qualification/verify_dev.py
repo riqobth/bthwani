@@ -761,7 +761,8 @@ try:
   check('operator creates city for store service area checks',st==200)
   st,geo_area_b=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المنصورة جغرافيا'},token(op[1]))
   st2,geo_area_a=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'المعلا جغرافيا'},token(op[1]))
-  check('operator creates service areas for store checks',st==200 and st2==200)
+  st3,geo_area_c=call(url,f"/operator/cities/{geo_city['id']}/service-areas",'POST',{'name':'كريتر غير مخدوم'},token(op[1]))
+  check('operator creates service areas for store checks',st==200 and st2==200 and st3==200)
   avail_cur=get(avail_path,d[1])[1]
   base_avail={'acceptingOrders':avail_cur['acceptingOrders'],'pauseReason':avail_cur['pauseReason'],'pickupEnabled':avail_cur['pickupEnabled'],'deliveryEnabled':avail_cur['deliveryEnabled'],'revision':avail_cur['revision']}
   check('invalid or duplicate serviceAreaIds rejected with 400',call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[0]},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{**base_avail,'serviceAreaIds':[geo_area_a['id'],geo_area_a['id']]},token(d[1]))[0]==400)
@@ -780,21 +781,41 @@ try:
   check('omitting serviceAreaIds preserves assigned areas',st==200 and kept_avail['serviceAreas']==expected_areas)
   st,kept_open=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':kept_avail['revision']},token(d[1]))
   check('reopening store preserves assigned areas',st==200 and kept_open['serviceAreas']==expected_areas)
+  stock_before_geo=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
+  del_dest={'serviceAreaId':geo_area_a['id'],'address':'شارع المعلا مبنى 12','recipientName':'سالم محمد'}
+  del_payload={'requestId':'d4500000-0000-4000-8000-000000000001','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'delivery','deliveryDestination':del_dest}
+  check('delivery order to unassigned service area refused without reserving stock',call(url,'/orders','POST',{**del_payload,'requestId':'d4500000-0000-4000-8000-000000000002','deliveryDestination':{**del_dest,'serviceAreaId':geo_area_c['id']}},token(a[1]))[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  st,del_order=call(url,'/orders','POST',del_payload,token(a[1]))
+  expected_del_snap={'serviceAreaId':geo_area_a['id'],'cityName':geo_city['name'],'serviceAreaName':geo_area_a['name'],'address':'شارع المعلا مبنى 12','recipientName':'سالم محمد'}
+  check('delivery order captures service-area snapshot on customer and store views',st==200 and del_order.get('handoverMethod')=='delivery' and del_order.get('deliveryDestination')==expected_del_snap and any(o['id']==del_order['id'] and o.get('deliveryDestination')==expected_del_snap for o in get(f'/stores/{pub_id}/orders',d[1])[1]))
+  check('delivery order replay requires identical handover and destination',call(url,'/orders','POST',del_payload,token(a[1]))==(200,del_order) and call(url,'/orders','POST',{**del_payload,'deliveryDestination':{**del_dest,'address':'عنوان مختلف'}},token(a[1]))[0]==409 and call(url,'/orders','POST',{**del_payload,'handoverMethod':'pickup','deliveryDestination':None},token(a[1]))[0]==400)
+  st,_=call(url,f"/orders/{del_order['id']}/cancel",'POST',{'revision':del_order['revision']},token(a[1]))
+  check('cancelling delivery order restores stock cleanly',st==200 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
+  st,no_pick_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':True,'revision':kept_open['revision']},token(d[1]))
+  check('pickup order refused when store disables pickup',st==200 and call(url,'/orders','POST',{'requestId':'d4500000-0000-4000-8000-000000000003','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'pickup'},token(a[1]))[0]==409)
+  st,pick_restored=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':no_pick_avail['revision']},token(d[1]))
+  st2,pick_order=call(url,'/orders','POST',{'requestId':'d4500000-0000-4000-8000-000000000004','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}],'handoverMethod':'pickup'},token(a[1]))
+  st3,_=call(url,f"/orders/{pick_order['id']}/cancel",'POST',{'revision':pick_order['revision']},token(a[1])) if st2==200 else (0,None)
+  check('pickup order succeeds when pickup enabled and cancels cleanly',st==200 and st2==200 and pick_order.get('handoverMethod')=='pickup' and st3==200 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
   st,geo_area_a=call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':False,'revision':geo_area_a['revision']},token(op[1]))
-  check('operator deactivation hides area from public store immediately',st==200 and get(f'/public/stores/{pub_id}')[1]['serviceAreas']==[expected_areas[1]])
+  check('operator deactivation hides area from public store immediately and blocks new delivery orders while preserving snapshot',st==200 and get(f'/public/stores/{pub_id}')[1]['serviceAreas']==[expected_areas[1]] and call(url,'/orders','POST',{**del_payload,'requestId':'d4500000-0000-4000-8000-000000000005'},token(a[1]))[0]==409 and get(f"/orders/{del_order['id']}",a[1])[1].get('deliveryDestination')==expected_del_snap)
   st,geo_area_a=call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':True,'revision':geo_area_a['revision']},token(op[1]))
   check('operator reactivation restores area on public store',st==200 and get(f'/public/stores/{pub_id}')[1]['serviceAreas']==expected_areas)
-  st,cleared_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':kept_open['revision']},token(d[1]))
+  st,cleared_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':pick_restored['revision']},token(d[1]))
   check('explicit empty serviceAreaIds clears assigned store areas',st==200 and cleared_avail['serviceAreas']==[] and get(f'/public/stores/{pub_id}')[1]['serviceAreas']==[])
   if os.environ.get('BTHWANI_BROWSER')=='1':
+   orders_before_geo_browser=len(get('/orders',a[1])[1])
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--service-areas'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,geo_area_a['serviceAreaId'] if 'serviceAreaId' in geo_area_a else geo_area_a['id'],f"{geo_city['name']} — {geo_area_a['name']}",a[2],a[3]]),text=True,timeout=120,check=True)
    after_browser_avail=get(avail_path,d[1])[1]
-   check('browser service area assignment verified and cleared cleanly',after_browser_avail['serviceAreas']==expected_areas[:1])
+   cust_orders_after=get('/orders',a[1])[1]
+   check('browser delivery checkout created order with snapshot and service areas assigned',after_browser_avail['serviceAreas']==expected_areas[:1] and len(cust_orders_after)==orders_before_geo_browser+1 and cust_orders_after[-1].get('handoverMethod')=='delivery' and cust_orders_after[-1].get('deliveryDestination',{}).get('recipientName')=='سالم المتصفح')
+   st_cancel,_=call(url,f"/orders/{cust_orders_after[-1]['id']}/cancel",'POST',{'revision':cust_orders_after[-1]['revision']},token(a[1]))
    st,cleared_browser=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':after_browser_avail['revision']},token(d[1]))
-   check('store service areas reset cleanly after browser check',st==200 and cleared_browser['serviceAreas']==[])
+   check('store service areas and browser test order reset cleanly',st_cancel==200 and st==200 and cleared_browser['serviceAreas']==[] and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_geo)
   check('cleanup test service areas and city',
    call(url,f"/operator/service-areas/{geo_area_a['id']}",'PUT',{'name':geo_area_a['name'],'active':False,'revision':geo_area_a['revision']},token(op[1]))[0]==200 and
    call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':False,'revision':geo_area_b['revision']},token(op[1]))[0]==200 and
+   call(url,f"/operator/service-areas/{geo_area_c['id']}",'PUT',{'name':geo_area_c['name'],'active':False,'revision':geo_area_c['revision']},token(op[1]))[0]==200 and
    call(url,f"/operator/cities/{geo_city['id']}",'PUT',{'name':geo_city['name'],'countryCode':'YE','active':False,'revision':geo_city['revision']},token(op[1]))[0]==200)
   check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
   check('delivery completion consumes its reservation exactly once',sql(f"SELECT state FROM inventory.reservations WHERE order_id={delivery_id}")=='consumed' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={delivery_id} AND kind='consume' AND available_before=available_after")=='1')

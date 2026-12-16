@@ -927,3 +927,44 @@ test('store operating availability and published store eligibility enforce contr
  }finally{global.fetch=originalFetch}
 });
 
+test('checkout and orders enforce handover method and delivery destination snapshots',async()=>{
+ const paid={itemId:1,title:'خبز',unit:'رغيف',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const free={itemId:2,title:'هدية',unit:'قطعة',unitPriceMinor:0,quantity:1,lineTotalMinor:0};
+ const destInput={serviceAreaId:5,address:'شارع حدة مبنى 9',recipientName:'علي أحمد'};
+ const destSnapshot={serviceAreaId:5,cityName:'صنعاء',serviceAreaName:'حدة',address:'شارع حدة مبنى 9',recipientName:'علي أحمد'};
+ const deliveryBody={
+  requestId:'d4500000-0000-4000-8000-000000000001',
+  storeId:7,
+  items:[{itemId:1,quantity:2,expected:{title:'خبز',unit:'رغيف',priceMinor:300,currency:'YER'}}],
+  handoverMethod:'delivery',
+  deliveryDestination:destInput,
+ };
+ const deliveryOrder={
+  id:11,storeId:7,status:'pending',paymentStatus:'unpaid',handoverMethod:'delivery',deliveryDestination:destSnapshot,
+  currency:'YER',totalMinor:600,revision:'1',items:[paid],
+ };
+ let result=[];
+ try{
+  global.fetch=async()=>Response.json(result,{headers:{'X-Merchant-Context':'b'.repeat(64)}});
+  const api=client('browser');await api.list(browser);
+  await assert.rejects(api.checkout(browser,{...deliveryBody,deliveryDestination:undefined}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...deliveryBody,handoverMethod:'pickup'}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...deliveryBody,deliveryDestination:{...destInput,address:' شارع'}}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...deliveryBody,items:[{itemId:2,quantity:1,expected:{title:'هدية',unit:'قطعة',priceMinor:0,currency:'YER'}}]}),rejected(400));
+
+  result=deliveryBody;
+  assert.deepEqual(await api.saveCheckoutAttempt(browser,deliveryBody),deliveryBody);
+
+  result=deliveryOrder;
+  assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);
+
+  result={...deliveryOrder,handoverMethod:'pickup',deliveryDestination:undefined};
+  await assert.rejects(api.checkout(browser,deliveryBody),rejected(503));
+  result={...deliveryOrder,deliveryDestination:{...destSnapshot,address:'عنوان مختلف'}};
+  await assert.rejects(api.checkout(browser,deliveryBody),rejected(503));
+  result={...deliveryOrder,totalMinor:0,paymentStatus:'not_required',items:[free]};
+  await assert.rejects(api.customerOrders(browser),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+

@@ -75,6 +75,8 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    <Body align="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
   </Stack>)}
   <Body align="right">الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Body>
+  {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body align="right">توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
+   retry.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
   <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>
   {confirmClose?<Stack gap="sm">
    <Body align="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
@@ -118,6 +120,6 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
     onReview={item=>updateCart(detail.store.id,prev=>reviewLine(prev,item))}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
-    onCheckout={()=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items})}/>:<Loading/>}
+    onCheckout={choice=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}/>:<Loading/>}
  </Stack>;
 }

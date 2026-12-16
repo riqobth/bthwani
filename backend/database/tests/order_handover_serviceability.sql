@@ -1,0 +1,97 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts = on;
+INSERT INTO identity.people(id) VALUES (8901),(8902),(8903),(8904);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('89010000-0000-4000-8000-000000000001',8901),
+ ('89020000-0000-4000-8000-000000000001',8902),
+ ('89030000-0000-4000-8000-000000000001',8903),
+ ('89040000-0000-4000-8000-000000000001',8904);
+INSERT INTO operators.operators(id,person_id,state) VALUES (8901,8901,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (8902,8902,'active');
+INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (8904,true,now() + interval '1 hour');
+SET LOCAL ROLE scope_runtime;
+DO $$
+DECLARE
+    op uuid := '89010000-0000-4000-8000-000000000001';
+    merch uuid := '89020000-0000-4000-8000-000000000001';
+    cust uuid := '89030000-0000-4000-8000-000000000001';
+    city_id bigint;
+    area_assigned bigint;
+    area_unassigned bigint;
+    target_store bigint;
+    paid_item bigint;
+    free_item bigint;
+    del_order bigint;
+    pick_order bigint;
+    rev bigint;
+BEGIN
+    city_id := geography.create_city(op,'YE','عدن للتسليم');
+    area_assigned := geography.create_service_area(op,city_id,'خورمكسر');
+    area_unassigned := geography.create_service_area(op,city_id,'صيرة');
+
+    target_store := merchants.create_draft(merch,'89020000-0000-4000-8000-000000000002','متجر تسليم');
+    ASSERT merchants.save_draft(merch,target_store,1,'متجر تسليم','عدن','الشارع العام','بقالة','submitted') = 2;
+    ASSERT merchants.review_submission(op,target_store,2,'publish','') = 3;
+    rev := merchants.set_store_availability(merch,target_store,1,true,'',true,true,next_service_area_ids => ARRAY[area_assigned]::bigint[]);
+    ASSERT rev = 2;
+
+    paid_item := catalog.create_item(merch,target_store,'89020000-0000-4000-8000-000000000003','صنف مدفوع','علبة',500,'YER',10,true);
+    free_item := catalog.create_item(merch,target_store,'89020000-0000-4000-8000-000000000004','صنف مجاني','علبة',0,'YER',5,true);
+    ASSERT paid_item > 0 AND free_item > 0;
+
+    -- Invalid handover inputs fail with -2.
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000010',ARRAY[paid_item]::bigint[],ARRAY[1],'drone',NULL,NULL,NULL) = -2;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000010',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',area_assigned,'شارع','مستلم') = -2;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000010',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',NULL,'شارع','مستلم') = -2;
+
+    -- Unassigned area, disabled delivery, deactivated area/city, and free delivery all fail with -6.
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000011',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_unassigned,'شارع البحار','أحمد') = -6;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000011',ARRAY[free_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع البحار','أحمد') = -6;
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',true,false);
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000011',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع البحار','أحمد') = -6;
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',true,true);
+    ASSERT geography.update_service_area(op,area_assigned,1,'خورمكسر',false) = 2;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000011',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع البحار','أحمد') = -6;
+    ASSERT geography.update_service_area(op,area_assigned,2,'خورمكسر',true) = 3;
+
+    -- Valid delivery order captures exact snapshot and supports exact replay only.
+    del_order := commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع البحار مبنى 3','أحمد علي');
+    ASSERT del_order > 0;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'شارع البحار مبنى 3','أحمد علي') = del_order;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'delivery',area_assigned,'عنوان آخر','أحمد علي') = -1;
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000012',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -1;
+
+    -- Operator renaming or deactivating the area preserves the order's historical snapshot.
+    ASSERT geography.update_service_area(op,area_assigned,3,'خورمكسر المحدّث',false) = 4;
+    ASSERT geography.update_city(op,city_id,1,'YE','عدن المحدّثة',false) = 2;
+    ASSERT (SELECT handover_method = 'delivery' AND delivery_service_area_id = area_assigned AND
+                   delivery_city_name = 'عدن للتسليم' AND delivery_service_area_name = 'خورمكسر' AND
+                   delivery_address = 'شارع البحار مبنى 3' AND recipient_name = 'أحمد علي'
+            FROM commerce.customer_orders WHERE provider_subject = cust AND id = del_order);
+    ASSERT (SELECT handover_method = 'delivery' AND delivery_city_name = 'عدن للتسليم'
+            FROM commerce.store_orders WHERE provider_subject = merch AND store_id = target_store AND id = del_order);
+
+    -- Pickup order respects pickup_enabled.
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',false,true);
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000013',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -6;
+    rev := merchants.set_store_availability(merch,target_store,rev,true,'',true,true);
+    pick_order := commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000013',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL);
+    ASSERT pick_order > 0;
+
+    -- Handover consistency across fulfillment and walk-in completion.
+    ASSERT finance.credit_customer_wallet(op,8903,'89010000-0000-4000-8000-000000000099',2000,'YER') > 0;
+    ASSERT finance.hold_order_payment(cust,del_order,'89030000-0000-4000-8000-000000000021') > 0;
+    ASSERT finance.hold_order_payment(cust,pick_order,'89030000-0000-4000-8000-000000000022') > 0;
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,1,'accept') = 2;
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,2,'mark_ready') = 3;
+    ASSERT commerce.transition_store_order(merch,target_store,del_order,3,'complete') = -1;
+    ASSERT commerce.transition_store_order(merch,target_store,pick_order,1,'accept') = 2;
+    ASSERT commerce.transition_store_order(merch,target_store,pick_order,2,'mark_ready') = 3;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8904,true) = 8904;
+    ASSERT fulfillment.act(cust,pick_order,3,'request',NULL) = -1;
+    ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4;
+END;
+$$;
+RESET ROLE;
+ROLLBACK;

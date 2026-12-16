@@ -13,7 +13,7 @@ async function verify() {
   const browser = await launchBrowser();
   try {
     if (process.argv[2] === '--service-areas') {
-      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel] = args;
+      const [, merchEmail, merchPassword, storeName, storeId, areaId, areaLabel, custEmail, custPassword] = args;
       const merchContext = await browser.newContext();
       const page = await merchContext.newPage();
       await coverage.start(page, 'merchant', url);
@@ -48,6 +48,10 @@ async function verify() {
       });
       await coverage.start(custPage, 'customer', url);
       await custPage.goto(url);
+      await custPage.getByLabel('البريد الإلكتروني').fill(custEmail);
+      await custPage.getByLabel('كلمة المرور').fill(custPassword);
+      await custPage.getByText('دخول', { exact: true }).click();
+      await custPage.getByText('تسجيل الخروج', { exact: true }).waitFor();
       const areaFilter = custPage.getByRole('button', { name: areaLabel, exact: true });
       await areaFilter.waitFor();
       await areaFilter.click();
@@ -55,7 +59,21 @@ async function verify() {
       await custPage.getByText(storeName, { exact: true }).waitFor();
       await custPage.getByRole('button', { name: 'تصفّح المتجر', exact: true }).first().click();
       await custPage.getByText(`مناطق التوصيل: ${areaLabel}`, { exact: true }).waitFor();
-      console.log('PASS Merchant assigns Store service areas and Customer filters and views them');
+      await custPage.getByRole('button', { name: /^إضافة / }).first().click();
+      const handoverChoice = custPage.getByTestId('checkout-handover-choice');
+      await handoverChoice.waitFor();
+      await handoverChoice.getByRole('button', { name: 'توصيل', exact: true }).click();
+      await custPage.getByLabel('اسم المستلم').fill('سالم المتصفح');
+      await custPage.getByLabel('عنوان التوصيل').fill('شارع المعلا 7');
+      const orderRespPromise = custPage.waitForResponse(r => r.url() === `${url}/orders` && r.request().method() === 'POST');
+      await custPage.getByRole('button', { name: 'تأكيد الطلب', exact: true }).click();
+      const orderResp = await orderRespPromise;
+      assert.equal(orderResp.status(), 200);
+      const createdOrder = await orderResp.json();
+      assert.equal(createdOrder.handoverMethod, 'delivery');
+      assert.equal(createdOrder.deliveryDestination?.recipientName, 'سالم المتصفح');
+      await custPage.getByText(`توصيل إلى: ${areaLabel} · سالم المتصفح · شارع المعلا 7`, { exact: true }).waitFor();
+      console.log('PASS Merchant assigns Store service areas and Customer filters, views, and checks out with delivery destination');
       return;
     }
     const context = await browser.newContext();

@@ -12,10 +12,12 @@ export function CustomerOrder({order,store,send,busy,commit}:{order:Order;store?
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
- const canRequestDelivery=store?.deliveryEnabled!==false;
+ const canRequestDelivery=store?.deliveryEnabled!==false&&order.handoverMethod!=='pickup';
  return <Stack radius="card" padding="lg" gap="md" background="surface">
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
+  {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+   order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
   {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
   <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}

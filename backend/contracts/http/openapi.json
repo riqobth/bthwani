@@ -8903,6 +8903,81 @@
           }
         }
       },
+      "HandoverMethod": {
+        "type": "string",
+        "enum": [
+          "pickup",
+          "delivery"
+        ]
+      },
+      "DeliveryDestinationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceAreaId",
+          "address",
+          "recipientName"
+        ],
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+          }
+        }
+      },
+      "OrderDeliveryDestination": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceAreaId",
+          "cityName",
+          "serviceAreaName",
+          "address",
+          "recipientName"
+        ],
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cityName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "serviceAreaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
       "CreateOrderInput": {
         "type": "object",
         "additionalProperties": false,
@@ -8929,6 +9004,12 @@
             "items": {
               "$ref": "#/components/schemas/OrderItemInput"
             }
+          },
+          "handoverMethod": {
+            "$ref": "#/components/schemas/HandoverMethod"
+          },
+          "deliveryDestination": {
+            "$ref": "#/components/schemas/DeliveryDestinationInput"
           }
         }
       },
@@ -9038,6 +9119,12 @@
           },
           "deliveryStatus": {
             "$ref": "#/components/schemas/DeliveryStatus"
+          },
+          "handoverMethod": {
+            "$ref": "#/components/schemas/HandoverMethod"
+          },
+          "deliveryDestination": {
+            "$ref": "#/components/schemas/OrderDeliveryDestination"
           },
           "paymentStatus": {
             "type": "string",
@@ -10222,6 +10309,12 @@
             "items": {
               "$ref": "#/components/schemas/ReviewedCheckoutItem"
             }
+          },
+          "handoverMethod": {
+            "$ref": "#/components/schemas/HandoverMethod"
+          },
+          "deliveryDestination": {
+            "$ref": "#/components/schemas/DeliveryDestinationInput"
           }
         }
       },

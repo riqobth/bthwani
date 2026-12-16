@@ -10,8 +10,20 @@ import (
 func TestDecodeCreateOrder(t *testing.T) {
 	valid := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"items":[{"itemId":1,"quantity":2},{"itemId":2,"quantity":3}]}`
 	got, ids, qtys, ok := decodeCreateOrder(strings.NewReader(valid))
-	if !ok || got.StoreId != 10 || len(ids) != 2 || ids[0] != 1 || qtys[1] != 3 {
+	if !ok || got.StoreId != 10 || len(ids) != 2 || ids[0] != 1 || qtys[1] != 3 || got.HandoverMethod != nil || got.DeliveryDestination != nil {
 		t.Fatalf("valid create order rejected: (%+v, %v, %v, %v)", got, ids, qtys, ok)
+	}
+
+	validPickup := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"handoverMethod":"pickup","items":[{"itemId":1,"quantity":1}]}`
+	got, _, _, ok = decodeCreateOrder(strings.NewReader(validPickup))
+	if !ok || got.HandoverMethod == nil || *got.HandoverMethod != httpapi.HandoverMethodPickup || got.DeliveryDestination != nil {
+		t.Fatalf("valid pickup order rejected: (%+v, %v)", got, ok)
+	}
+
+	validDelivery := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"handoverMethod":"delivery","deliveryDestination":{"serviceAreaId":5,"address":"شارع حدة مبنى 4","recipientName":"سعيد علي"},"items":[{"itemId":1,"quantity":1}]}`
+	got, _, _, ok = decodeCreateOrder(strings.NewReader(validDelivery))
+	if !ok || got.HandoverMethod == nil || *got.HandoverMethod != httpapi.HandoverMethodDelivery || got.DeliveryDestination == nil || got.DeliveryDestination.ServiceAreaId != 5 || got.DeliveryDestination.Address != "شارع حدة مبنى 4" || got.DeliveryDestination.RecipientName != "سعيد علي" {
+		t.Fatalf("valid delivery order rejected: (%+v, %v)", got, ok)
 	}
 
 	invalid := []string{
@@ -27,6 +39,14 @@ func TestDecodeCreateOrder(t *testing.T) {
 		strings.Replace(valid, `"quantity":2`, `"quantity":1.5`, 1),
 		strings.Replace(valid, `"quantity":2`, `"quantity":10001`, 1),
 		strings.Replace(valid, `"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed"`, `"requestId":"bad"`, 1),
+		strings.Replace(validPickup, `"pickup"`, `"courier"`, 1),
+		strings.Replace(validPickup, `"pickup"`, `"delivery"`, 1),
+		strings.Replace(validDelivery, `"delivery"`, `"pickup"`, 1),
+		strings.Replace(validDelivery, `"serviceAreaId":5`, `"serviceAreaId":0`, 1),
+		strings.Replace(validDelivery, `"شارع حدة مبنى 4"`, `" شارع حدة"`, 1),
+		strings.Replace(validDelivery, `"سعيد علي"`, `"سعيد\nعلي"`, 1),
+		strings.Replace(validDelivery, `"سعيد علي"`, `""`, 1),
+		strings.Replace(validDelivery, `"recipientName":"سعيد علي"`, `"recipientName":"سعيد علي","extra":1`, 1),
 	}
 	for _, raw := range invalid {
 		if _, _, _, ok := decodeCreateOrder(strings.NewReader(raw)); ok {

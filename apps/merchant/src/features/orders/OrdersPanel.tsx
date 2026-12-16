@@ -41,6 +41,8 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Body>
       {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
+      {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+       order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
       {order.deliveryStatus ? (
        <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}
@@ -89,6 +91,8 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
         </>
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
+        order.handoverMethod === 'delivery' ?
+        <Body align="right" color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
         order.totalMinor > 0 && pickupEnabled === false ?
         <Body align="right" color="warning">الاستلام من المتجر غير متاح. بانتظار طلب التوصيل.</Body> :
         <Button

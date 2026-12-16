@@ -1056,12 +1056,30 @@ export interface components {
             quantity: number;
             expected?: components["schemas"]["ExpectedOffer"];
         };
+        /** @enum {string} */
+        HandoverMethod: "pickup" | "delivery";
+        DeliveryDestinationInput: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+        };
+        OrderDeliveryDestination: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            cityName: string;
+            serviceAreaName: string;
+            address: string;
+            recipientName: string;
+        };
         CreateOrderInput: {
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
             storeId: number;
             items: components["schemas"]["OrderItemInput"][];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -1088,6 +1106,8 @@ export interface components {
             revision: string;
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
              * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
              * @enum {string}
@@ -1403,6 +1423,8 @@ export interface components {
             /** Format: int64 */
             storeId: number;
             items: components["schemas"]["ReviewedCheckoutItem"][];
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */

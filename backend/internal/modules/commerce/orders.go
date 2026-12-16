@@ -18,7 +18,9 @@ import (
 
 func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
 	var out httpapi.CreateOrderInput
-	fields, ok := httpapi.DecodeObjectFields(body, 65536, "requestId", "storeId", "items")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
+		[]string{"requestId", "storeId", "items"},
+		[]string{"handoverMethod", "deliveryDestination"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -27,6 +29,40 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	storeID, okS := httpapi.ParseStrictInt64(fields["storeId"], 1, 9007199254740991)
 	rawItems, okI := fields["items"].([]any)
 	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
+		return out, nil, nil, false
+	}
+
+	if handoverRaw, hasHandover := fields["handoverMethod"]; hasHandover {
+		methodStr, okM := handoverRaw.(string)
+		method := httpapi.HandoverMethod(methodStr)
+		if !okM || !method.Valid() {
+			return out, nil, nil, false
+		}
+		out.HandoverMethod = &method
+	}
+	if destRaw, hasDest := fields["deliveryDestination"]; hasDest {
+		if out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
+			return out, nil, nil, false
+		}
+		destObj, okD := destRaw.(map[string]any)
+		if !okD || len(destObj) != 3 {
+			return out, nil, nil, false
+		}
+		areaID, okArea := httpapi.ParseStrictInt64(destObj["serviceAreaId"], 1, 9007199254740991)
+		address, okAddr := destObj["address"].(string)
+		recipient, okRec := destObj["recipientName"].(string)
+		if !okArea || !okAddr || !okRec ||
+			address == "" || !httpapi.ValidTextField(address, 240) ||
+			recipient == "" || !httpapi.ValidTextField(recipient, 100) {
+			return out, nil, nil, false
+		}
+		out.DeliveryDestination = &httpapi.DeliveryDestinationInput{
+			ServiceAreaId: areaID,
+			Address:       address,
+			RecipientName: recipient,
+		}
+	}
+	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
 	}
 
@@ -71,9 +107,11 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 
 	return httpapi.CreateOrderInput{
-		RequestId: reqID,
-		StoreId:   storeID,
-		Items:     items,
+		RequestId:           reqID,
+		StoreId:             storeID,
+		Items:               items,
+		HandoverMethod:      out.HandoverMethod,
+		DeliveryDestination: out.DeliveryDestination,
 	}, itemIDs, quantities, true
 }
 
@@ -97,7 +135,16 @@ func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, 
 	return httpapi.DecodeRevisionAction[httpapi.OrderTransitionInputAction](body)
 }
 
-func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor, revision int64, lines []httpapi.OrderLineItem) httpapi.Order {
+type orderHandover struct {
+	method          pgtype.Text
+	serviceAreaID   pgtype.Int8
+	cityName        pgtype.Text
+	serviceAreaName pgtype.Text
+	address         pgtype.Text
+	recipientName   pgtype.Text
+}
+
+func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor, revision int64, lines []httpapi.OrderLineItem, handover orderHandover) httpapi.Order {
 	if lines == nil {
 		lines = []httpapi.OrderLineItem{}
 	}
@@ -113,6 +160,21 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 	if delivery != "" {
 		stage := httpapi.DeliveryStatus(delivery)
 		order.DeliveryStatus = &stage
+	}
+	if handover.method.Valid {
+		method := httpapi.HandoverMethod(handover.method.String)
+		order.HandoverMethod = &method
+		if method == httpapi.HandoverMethodDelivery && handover.serviceAreaID.Valid &&
+			handover.cityName.Valid && handover.serviceAreaName.Valid &&
+			handover.address.Valid && handover.recipientName.Valid {
+			order.DeliveryDestination = &httpapi.OrderDeliveryDestination{
+				ServiceAreaId:   handover.serviceAreaID.Int64,
+				CityName:        handover.cityName.String,
+				ServiceAreaName: handover.serviceAreaName.String,
+				Address:         handover.address.String,
+				RecipientName:   handover.recipientName.String,
+			}
+		}
 	}
 	return order
 }
@@ -137,7 +199,11 @@ func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id in
 			LineTotalMinor: v.LineTotalMinor,
 		})
 	}
-	order := buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines)
+	order := buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
+		method: o.HandoverMethod, serviceAreaID: o.DeliveryServiceAreaID,
+		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
+		address: o.DeliveryAddress, recipientName: o.RecipientName,
+	})
 	payment := httpapi.OrderPaymentStatus(o.PaymentStatus)
 	order.PaymentStatus = &payment
 	return order, nil
@@ -163,7 +229,11 @@ func (a Commerce) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID,
 			LineTotalMinor: v.LineTotalMinor,
 		})
 	}
-	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines), nil
+	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
+		method: o.HandoverMethod, serviceAreaID: o.DeliveryServiceAreaID,
+		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
+		address: o.DeliveryAddress, recipientName: o.RecipientName,
+	}), nil
 }
 
 func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -195,7 +265,11 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 				LineTotalMinor: li.LineTotalMinor,
 			})
 		}
-		order := buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines)
+		order := buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
+			method: v.HandoverMethod, serviceAreaID: v.DeliveryServiceAreaID,
+			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
+			address: v.DeliveryAddress, recipientName: v.RecipientName,
+		})
 		payment := httpapi.OrderPaymentStatus(v.PaymentStatus)
 		order.PaymentStatus = &payment
 		out = append(out, order)
@@ -205,6 +279,18 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 
 // Compare the reserved snapshot before commit, including on idempotent replay.
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if (input.HandoverMethod == nil) != (order.HandoverMethod == nil) ||
+		(input.HandoverMethod != nil && *input.HandoverMethod != *order.HandoverMethod) {
+		return false
+	}
+	if (input.DeliveryDestination == nil) != (order.DeliveryDestination == nil) {
+		return false
+	}
+	if input.DeliveryDestination != nil && (order.DeliveryDestination.ServiceAreaId != input.DeliveryDestination.ServiceAreaId ||
+		order.DeliveryDestination.Address != input.DeliveryDestination.Address ||
+		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName) {
+		return false
+	}
 	if input.Items[0].Expected == nil {
 		return true
 	}
@@ -264,12 +350,26 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 409)
 		return
 	}
+	var handoverMethod, deliveryAddress, recipientName pgtype.Text
+	var serviceAreaID pgtype.Int8
+	if input.HandoverMethod != nil {
+		handoverMethod = pgtype.Text{String: string(*input.HandoverMethod), Valid: true}
+	}
+	if input.DeliveryDestination != nil {
+		serviceAreaID = pgtype.Int8{Int64: input.DeliveryDestination.ServiceAreaId, Valid: true}
+		deliveryAddress = pgtype.Text{String: input.DeliveryDestination.Address, Valid: true}
+		recipientName = pgtype.Text{String: input.DeliveryDestination.RecipientName, Valid: true}
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
-		Subject:     subj,
-		TargetStore: input.StoreId,
-		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
-		ItemIds:     itemIDs,
-		Quantities:  quantities,
+		Subject:         subj,
+		TargetStore:     input.StoreId,
+		RequestKey:      pgtype.UUID{Bytes: input.RequestId, Valid: true},
+		ItemIds:         itemIDs,
+		Quantities:      quantities,
+		HandoverMethod:  handoverMethod,
+		ServiceAreaID:   serviceAreaID,
+		DeliveryAddress: deliveryAddress,
+		RecipientName:   recipientName,
 	})
 	switch {
 	case err != nil:
@@ -442,7 +542,11 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 				LineTotalMinor: li.LineTotalMinor,
 			})
 		}
-		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines))
+		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
+			method: v.HandoverMethod, serviceAreaID: v.DeliveryServiceAreaID,
+			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
+			address: v.DeliveryAddress, recipientName: v.RecipientName,
+		}))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
