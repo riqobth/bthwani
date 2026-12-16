@@ -37,9 +37,9 @@ export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market}:
    {!client?<Body align="right">تحقّق من إعدادات الاتصال بالخدمة.</Body>:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body align="right" emphasis="strong">الدخول إلى حسابك</Body>
-     <Field label="البريد الإلكتروني" aria-label="البريد الإلكتروني" direction="ltr" placeholder="البريد الإلكتروني" align="right" autoCapitalize="none"
+     <Field label="البريد الإلكتروني" aria-label="البريد الإلكتروني" direction="ltr" align="right" autoCapitalize="none"
       keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} disabled={busy}/>
-     <Field label="كلمة المرور" aria-label="كلمة المرور" direction="ltr" placeholder="كلمة المرور" align="right" secureTextEntry
+     <Field label="كلمة المرور" aria-label="كلمة المرور" direction="ltr" align="right" secureTextEntry
       autoComplete="current-password" value={password} onChangeText={setPassword} disabled={busy}/>
      <Button variant="primary" disabled={busy||!email.trim()||!password} onPress={()=>act('login')}>دخول</Button>
      <Button disabled={busy||!email.trim()||!password} onPress={()=>act('register')}>إنشاء حساب جديد</Button>

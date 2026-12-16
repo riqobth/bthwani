@@ -11,7 +11,7 @@ async function verify() {
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
  try {
-  async function open(role,[email,password]){
+  const open=async(role,[email,password])=>{
    const page=await browser.newPage({viewport:{width:390,height:844}});
    const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps',role,'dist');
    // Serve the real role bundle at the fixture origin. API and Kratos requests
@@ -29,11 +29,16 @@ async function verify() {
    await coverage.start(page, role, url);
    await page.goto(url);
    await verifyBrandFont(page,role);
+   for(const label of ['البريد الإلكتروني','كلمة المرور']){
+    assert.equal(await page.getByLabel(label,{exact:true}).count(),1);
+    assert.equal(await page.getByText(label,{exact:true}).count(),1);
+    assert.equal(await page.getByPlaceholder(label,{exact:true}).count(),0);
+   }
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByText('دخول',{exact:true}).click();
    return page;
-  }
+  };
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
   if(process.argv[2]==='renew'){
