@@ -12,11 +12,11 @@ func TestPublicAndOperatorBoundaryGuards(t *testing.T) {
 	a := newAPI(nil, "http://127.0.0.1:1", &http.Client{})
 
 	w := httptest.NewRecorder()
-	a.GetPublishedStore(w, httptest.NewRequest(http.MethodGet, "/public/stores/0", nil), 0)
+	a.GetPublishedStore(w, httptest.NewRequest(http.MethodGet, "/public/stores/0", nil), 0, httpapi.GetPublishedStoreParams{})
 	assertRejection(t, w, http.StatusBadRequest, httpapi.InvalidInput)
 
 	w = httptest.NewRecorder()
-	a.GetPublishedStore(w, httptest.NewRequest(http.MethodGet, "/public/stores/9007199254740992", nil), 9007199254740992)
+	a.GetPublishedStore(w, httptest.NewRequest(http.MethodGet, "/public/stores/9007199254740992", nil), 9007199254740992, httpapi.GetPublishedStoreParams{})
 	assertRejection(t, w, http.StatusBadRequest, httpapi.InvalidInput)
 
 	w = httptest.NewRecorder()

@@ -966,7 +966,7 @@ export interface components {
             /** @enum {string} */
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
-            serviceAreas: components["schemas"]["ActiveServiceArea"][];
+            serviceAreas?: components["schemas"]["ActiveServiceArea"][];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -981,7 +981,7 @@ export interface components {
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
-            serviceAreas: components["schemas"]["ActiveServiceArea"][];
+            serviceAreas?: components["schemas"]["ActiveServiceArea"][];
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -1889,7 +1889,10 @@ export interface operations {
     };
     GetStoreAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -1962,7 +1965,10 @@ export interface operations {
     };
     SetStoreAvailability: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -2187,7 +2193,10 @@ export interface operations {
     };
     ListPublishedStores: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2218,7 +2227,10 @@ export interface operations {
     };
     GetPublishedStore: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
+                includeServiceAreas?: boolean;
+            };
             header?: never;
             path: {
                 id: number;

@@ -859,6 +859,23 @@ test('store operating availability and published store eligibility enforce contr
    await assert.rejects(client('browser').marketplace(),rejected(503));
   }
 
+  const legacyPublished={...pubOpen};
+  delete legacyPublished.serviceAreas;
+  fixture([legacyPublished]);
+  assert.deepEqual(await client('browser').marketplace(),[pubOpen]);
+
+  const legacyAvailability={...availOpen};
+  delete legacyAvailability.serviceAreas;
+  const legacyRead=fixture(legacyAvailability);
+  assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
+  assert.equal(new URL(legacyRead[0].url).searchParams.get('includeServiceAreas'),'true');
+  const oldWrite={...legacyAvailability,revision:'2'};
+  fixture(oldWrite);
+  const availabilityInput={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1'};
+  assert.deepEqual(await client('native').setStoreAvailability(native,7,availabilityInput),{...availOpen,revision:'2'});
+  fixture(oldWrite);
+  await assert.rejects(client('native').setStoreAvailability(native,7,{...availabilityInput,serviceAreaIds:[]}),rejected(503));
+
   fixture(availOpen);
   assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
   for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1},{...availOpen,closedDates:['2027-02-29']},{...availOpen,closedDates:['2027-01-01','2027-01-01']},{...availOpen,scheduleEnabled:false,openNow:false},{...availOpen,scheduleEnabled:true,openNow:true},{...availOpen,serviceAreas:[{...area,cityName:' عدن'}]},{...availOpen,serviceAreas:[area,area]}]){

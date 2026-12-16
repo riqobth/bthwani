@@ -739,6 +739,15 @@
             "minimum": 1,
             "maximum": 9007199254740991
           }
+        },
+        {
+          "name": "includeServiceAreas",
+          "in": "query",
+          "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+          "schema": {
+            "type": "boolean",
+            "default": false
+          }
         }
       ],
       "responses": {
@@ -876,6 +885,15 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          }
+        },
+        {
+          "name": "includeServiceAreas",
+          "in": "query",
+          "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+          "schema": {
+            "type": "boolean",
+            "default": false
           }
         }
       ],
@@ -1297,6 +1315,17 @@
       "get": {
         "operationId": "ListPublishedStores",
         "security": [],
+        "parameters": [
+          {
+            "name": "includeServiceAreas",
+            "in": "query",
+            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Published stores",
@@ -1358,6 +1387,15 @@
               "format": "int64",
               "minimum": 1,
               "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "includeServiceAreas",
+            "in": "query",
+            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           }
         ],
@@ -8488,8 +8526,7 @@
           "scheduleEnabled",
           "openNow",
           "timeZone",
-          "weeklyHours",
-          "serviceAreas"
+          "weeklyHours"
         ],
         "properties": {
           "id": {
@@ -8569,8 +8606,7 @@
           "openNow",
           "timeZone",
           "weeklyHours",
-          "closedDates",
-          "serviceAreas"
+          "closedDates"
         ],
         "properties": {
           "acceptingOrders": {

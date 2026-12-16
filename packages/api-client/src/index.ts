@@ -263,7 +263,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return saved;
   }),
   marketplace:()=>bounded(async signal=>{
-   const r=await api.GET('/public/stores',{signal});
+   const r=await api.GET('/public/stores',{signal,params:{query:{includeServiceAreas:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data))throw new ServiceError(503);
    const stores=r.data.map(parsePublished);
@@ -273,7 +273,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   shop:(id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const params={path:{id}};
-   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params}),api.GET('/public/stores/{id}/items',{signal,params})]);
+   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
    for(const r of [profile,items])if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parsePublished(profile.data);
    if(store.id!==id||!Array.isArray(items.data))throw new ServiceError(503);
@@ -383,7 +383,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   storeAvailability:(s:Session,id:number):Promise<StoreAvailability>=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/availability',{signal,headers:headers(s),params:{path:{id}}});
+   const r=await api.GET('/stores/{id}/availability',{signal,headers:headers(s),params:{path:{id},query:{includeServiceAreas:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseStoreAvailability(r.data);
   }),
@@ -402,7 +402,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const serviceAreaIds=body.serviceAreaIds?.slice().sort((left,right)=>left-right);
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
-   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{
+   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id},query:{includeServiceAreas:true}},body:{
     acceptingOrders:body.acceptingOrders,pauseReason:reason,
     pickupEnabled:body.pickupEnabled,deliveryEnabled:body.deliveryEnabled,revision:body.revision,
     ...(hasWeeklySettings?{scheduleEnabled:body.scheduleEnabled,weeklyHours:body.weeklyHours}:{}),
@@ -410,6 +410,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
     ...(hasServiceAreas?{serviceAreaIds}:{}),
    }});
    if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(hasServiceAreas&&(!r.data||!Object.hasOwn(r.data,'serviceAreas')))throw new ServiceError(503);
    const saved=parseStoreAvailability(r.data);
    if(saved.acceptingOrders!==body.acceptingOrders||saved.pauseReason!==reason||
     saved.pickupEnabled!==body.pickupEnabled||saved.deliveryEnabled!==body.deliveryEnabled||

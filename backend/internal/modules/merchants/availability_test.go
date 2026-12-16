@@ -134,12 +134,12 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 		},
 	}
 	w := httptest.NewRecorder()
-	unauth.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1)
+	unauth.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1, httpapi.GetStoreAvailabilityParams{})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("GetStoreAvailability unauthenticated status = %d, want 401", w.Code)
 	}
 	w = httptest.NewRecorder()
-	unauth.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", nil), 1)
+	unauth.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", nil), 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("SetStoreAvailability unauthenticated status = %d, want 401", w.Code)
 	}
@@ -156,21 +156,21 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 
 	for _, badID := range []int64{0, 9007199254740992} {
 		w = httptest.NewRecorder()
-		unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/0/availability", nil), badID)
+		unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/0/availability", nil), badID, httpapi.GetStoreAvailabilityParams{})
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("GetStoreAvailability badID %d status = %d, want 400", badID, w.Code)
 		}
 		w = httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodPut, "/stores/0/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"","revision":"1"}`))
 		req.Header.Set("Content-Type", "application/json")
-		unlinked.SetStoreAvailability(w, req, badID)
+		unlinked.SetStoreAvailability(w, req, badID, httpapi.SetStoreAvailabilityParams{})
 		if w.Code != http.StatusBadRequest {
 			t.Fatalf("SetStoreAvailability badID %d status = %d, want 400", badID, w.Code)
 		}
 	}
 
 	w = httptest.NewRecorder()
-	unlinked.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{}`)), 1)
+	unlinked.SetStoreAvailability(w, httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{}`)), 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("SetStoreAvailability missing content-type status = %d, want 400", w.Code)
 	}
@@ -178,13 +178,13 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	w = httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":true,"pauseReason":"bad","revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
-	unlinked.SetStoreAvailability(w, req, 1)
+	unlinked.SetStoreAvailability(w, req, 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("SetStoreAvailability invalid body status = %d, want 400", w.Code)
 	}
 
 	w = httptest.NewRecorder()
-	unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1)
+	unlinked.GetStoreAvailability(w, httptest.NewRequest(http.MethodGet, "/stores/1/availability", nil), 1, httpapi.GetStoreAvailabilityParams{})
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("GetStoreAvailability unlinked status = %d, want 403", w.Code)
 	}
@@ -192,7 +192,7 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	w = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
-	unlinked.SetStoreAvailability(w, req, 1)
+	unlinked.SetStoreAvailability(w, req, 1, httpapi.SetStoreAvailabilityParams{})
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("SetStoreAvailability unlinked status = %d, want 403", w.Code)
 	}

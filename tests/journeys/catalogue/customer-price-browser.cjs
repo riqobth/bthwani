@@ -32,7 +32,7 @@ async function verify(){
   stage='reject invalid direct Store and recover from marketplace read failure';
   await navigate(`${url}/?shop=0`);
   await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
-  await page.route(`${url}/public/stores`,route=>route.abort(),{times:1});
+  await page.route(`${url}/public/stores?includeServiceAreas=true`,route=>route.abort(),{times:1});
   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
   await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
@@ -279,7 +279,7 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await acceptsNow.getAttribute('aria-pressed'),'true');
    const refreshMarket=page.getByRole('button',{name:'تحديث المتاجر',exact:true});
-   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores'&&r.request().method()==='GET');
+   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores?includeServiceAreas=true'&&r.request().method()==='GET');
    await refreshMarket.click();
    assert.equal((await marketRead).status(),200);
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
@@ -304,7 +304,7 @@ async function verify(){
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
    const storeURL=page.url();
-   const storeRead=url+'/public/stores/'+storeId;
+   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true';
    const checkoutWrites=[];
    const trackWrites=request=>{
     const pathname=new URL(request.url()).pathname;
