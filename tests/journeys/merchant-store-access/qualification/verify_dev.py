@@ -303,7 +303,7 @@ try:
   check('concurrent creation returns one Store',all(r==results[0] and r[0]==200 for r in results))
   created=results[0][1]
   check('single durable draft',sql("SELECT count(*) FROM merchants.store_drafts")=='1' and created['name']==draft['name'])
-  check('unpublished owner Store keeps disabled schedule open without exposing schedule data publicly',get(f"/stores/{created['id']}/availability",a[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':[[],[],[],[],[],[],[]],'revision':'1'}))
+  check('unpublished owner Store keeps disabled schedule open without exposing schedule data publicly',get(f"/stores/{created['id']}/availability",a[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':[[],[],[],[],[],[],[]],'closedDates':[],'revision':'1'}))
   check('browser replay after unknown outcome',browser_call(b1,'/stores','POST',draft)==(200,created))
   check('changed request conflicts',create(a[1],{**draft,'name':'another'})[0]==409)
   check('other Merchant cannot replay',create(b[1])[0]==409)
@@ -520,13 +520,13 @@ try:
   check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
   avail_path=f'/stores/{pub_id}/availability'
-  default_availability={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'revision':'1'}
+  default_availability={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'revision':'1'}
   check('default store availability is open and scoped with no invented hours',get(avail_path,d[1])==(200,default_availability) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
   check('invalid store availability and weekly hours payloads rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':False,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','weeklyHours':empty_hours},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':[[{'opensAt':'22:00','closesAt':'02:00'}],[{'opensAt':'01:59','closesAt':'03:00'}],[],[],[],[],[]]},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(c[1]))[0]==403)
   stock_before_schedule=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
   st,closed_availability=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'1','scheduleEnabled':True,'weeklyHours':empty_hours},token(d[1]))
   closed_public={**expected_pub,'scheduleEnabled':True,'openNow':False}
-  check('merchant can explicitly close every day and Customer discovery reflects Aden hours',st==200 and closed_availability=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':True,'openNow':False,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'revision':'2'} and get(f'/public/stores/{pub_id}')==(200,closed_public))
+  check('merchant can explicitly close every day and Customer discovery reflects Aden hours',st==200 and closed_availability=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':True,'openNow':False,'timeZone':'Asia/Aden','weeklyHours':empty_hours,'closedDates':[],'revision':'2'} and get(f'/public/stores/{pub_id}')==(200,closed_public))
   blocked_schedule=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   replay_during_schedule=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('closed weekly hours block only new checkout without reserving stock while prior request replays',blocked_schedule[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule and replay_during_schedule[0]==200 and replay_during_schedule[1]['id']==o4['id'])
@@ -535,11 +535,20 @@ try:
   st,scheduled_order=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030302','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   st,cancelled_scheduled_order=call(url,f"/orders/{scheduled_order['id']}/cancel",'POST',{'revision':'1'},token(a[1])) if st==200 else (0,None)
   check('open weekly hours allow checkout and cancellation restores stock',scheduled_order['status']=='pending' and st==200 and cancelled_scheduled_order['status']=='cancelled' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==stock_before_schedule)
-  st,disabled_schedule=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','scheduleEnabled':False,'weeklyHours':all_day_hours},token(d[1]))
+  aden_today=sql("SELECT (now() AT TIME ZONE 'Asia/Aden')::date::text")
+  st,closed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3','closedDates':[aden_today]},token(d[1]))
+  check('Merchant date closure overrides all-day weekly hours in Customer discovery',st==200 and closed_exception['closedDates']==[aden_today] and closed_exception['openNow'] is False and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':False,'weeklyHours':all_day_hours}))
+  exception_stock=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
+  blocked_exception=call(url,'/orders','POST',{'requestId':'d3030303-0303-4303-8303-030303030301','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  replay_during_exception=call(url,'/orders','POST',{'requestId':'d2222222-2222-4222-8222-222222222222','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
+  check('date closure blocks only new checkout without reserving stock while committed request replay remains valid',blocked_exception[0]==409 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==exception_stock and replay_during_exception[0]==200 and replay_during_exception[1]['id']==o4['id'])
+  st,removed_exception=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'4','closedDates':[]},token(d[1]))
+  check('removing date closure restores weekly eligibility',st==200 and removed_exception['closedDates']==[] and removed_exception['openNow'] is True and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'scheduleEnabled':True,'openNow':True,'weeklyHours':all_day_hours}))
+  st,disabled_schedule=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'5','scheduleEnabled':False,'weeklyHours':all_day_hours},token(d[1]))
   expected_pub={**expected_pub,'weeklyHours':all_day_hours}
-  check('disabling the weekly schedule preserves the merchant hours without changing manual order state',st==200 and disabled_schedule=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':all_day_hours,'revision':'4'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
-  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'4'},token(d[1]))
-  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={**default_availability,'acceptingOrders':False,'pauseReason':'جرد مؤقت','weeklyHours':all_day_hours,'revision':'5'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'4'},token(d[1]))[0]==409)
+  check('disabling the weekly schedule preserves the merchant hours without changing manual order state',st==200 and disabled_schedule=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'scheduleEnabled':False,'openNow':True,'timeZone':'Asia/Aden','weeklyHours':all_day_hours,'closedDates':[],'revision':'6'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'6'},token(d[1]))
+  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={**default_availability,'acceptingOrders':False,'pauseReason':'جرد مؤقت','weeklyHours':all_day_hours,'revision':'7'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'6'},token(d[1]))[0]==409)
   paused_pub={**expected_pub,'acceptingOrders':False,'pauseReason':'جرد مؤقت'}
   check('paused store remains visible on public discovery with pause reason',get('/public/stores')==(200,[paused_pub]) and get(f'/public/stores/{pub_id}')==(200,paused_pub))
   stock_before_paused=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
@@ -558,8 +567,8 @@ try:
   check('conflicting same-rounded settlement retry rejected',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':501},token(d[1]))[0]==409 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
-  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'5'},token(d[1]))
-  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={**default_availability,'weeklyHours':all_day_hours,'revision':'6'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'7'},token(d[1]))
+  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={**default_availability,'weeklyHours':all_day_hours,'revision':'8'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
@@ -614,10 +623,10 @@ try:
   check('retry does not extend availability',set_window(cap1,1,duration)==(200,{'revision':'2'}) and expiry()==original and 0<get(availability,cap1[1])[1]['remainingSeconds']<=60*duration)
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
-  st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'6'},token(d[1]))
-  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'7'} and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
-  st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'7'},token(d[1]))
-  check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'8'})
+  st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'8'},token(d[1]))
+  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={**default_availability,'deliveryEnabled':False,'weeklyHours':all_day_hours,'revision':'9'} and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
+  st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'9'},token(d[1]))
+  check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'10'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
   status,offers=get('/orders/deliveries',cap1[1])

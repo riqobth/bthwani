@@ -3,7 +3,7 @@ import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
 import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
 import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin,optionalTrimmedText } from './validation/primitives';
-import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours } from './validation/stores';
+import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
@@ -15,7 +15,7 @@ export type * from './contracts';
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
-export { isValidWeeklyHours } from './validation/stores';
+export { isValidScheduleClosureDates,isValidWeeklyHours } from './validation/stores';
 
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
@@ -355,10 +355,13 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   setStoreAvailability:(s:Session,id:number,body:SetStoreAvailabilityInput):Promise<StoreAvailability>=>bounded(async signal=>{
    const hasWeeklySettings=body.scheduleEnabled!==undefined||body.weeklyHours!==undefined;
+   const hasClosureSettings=body.closedDates!==undefined;
+   const closedDates=hasClosureSettings?[...body.closedDates!].sort():undefined;
    if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
     typeof body.pickupEnabled!=='boolean'||typeof body.deliveryEnabled!=='boolean'||
     (!body.pickupEnabled&&!body.deliveryEnabled)||
     (hasWeeklySettings&&(typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)))||
+    (hasClosureSettings&&!isValidScheduleClosureDates(body.closedDates))||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
@@ -366,12 +369,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
     acceptingOrders:body.acceptingOrders,pauseReason:reason,
     pickupEnabled:body.pickupEnabled,deliveryEnabled:body.deliveryEnabled,revision:body.revision,
     ...(hasWeeklySettings?{scheduleEnabled:body.scheduleEnabled,weeklyHours:body.weeklyHours}:{}),
+    ...(hasClosureSettings?{closedDates}:{}),
    }});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseStoreAvailability(r.data);
    if(saved.acceptingOrders!==body.acceptingOrders||saved.pauseReason!==reason||
     saved.pickupEnabled!==body.pickupEnabled||saved.deliveryEnabled!==body.deliveryEnabled||
     (hasWeeklySettings&&(saved.scheduleEnabled!==body.scheduleEnabled||!body.weeklyHours||!sameWeeklyHours(saved.weeklyHours,body.weeklyHours)))||
+    (hasClosureSettings&&JSON.stringify(saved.closedDates)!==JSON.stringify(closedDates))||
     saved.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
    return saved;
   }),

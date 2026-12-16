@@ -49,7 +49,7 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 }
 
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
 `
 
@@ -68,6 +68,7 @@ type GetOwnerAvailabilityRow struct {
 	OpenNow         bool
 	TimeZone        string
 	WeeklyHours     []byte
+	ClosedDates     string
 }
 
 func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabilityParams) (GetOwnerAvailabilityRow, error) {
@@ -83,6 +84,7 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 		&i.OpenNow,
 		&i.TimeZone,
 		&i.WeeklyHours,
+		&i.ClosedDates,
 	)
 	return i, err
 }
@@ -353,7 +355,8 @@ const setStoreAvailability = `-- name: SetStoreAvailability :one
 SELECT merchants.set_store_availability($1::uuid, $2::bigint,
  $3::bigint, $4::boolean, $5::text,
  $6::boolean, $7::boolean,
- $8::boolean, $9::jsonb)::bigint AS revision
+ $8::boolean, $9::jsonb,
+ $10::jsonb)::bigint AS revision
 `
 
 type SetStoreAvailabilityParams struct {
@@ -366,6 +369,7 @@ type SetStoreAvailabilityParams struct {
 	Delivery        bool
 	ScheduleEnabled pgtype.Bool
 	WeeklyHours     []byte
+	ClosedDates     []byte
 }
 
 func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabilityParams) (int64, error) {
@@ -379,6 +383,7 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.Delivery,
 		arg.ScheduleEnabled,
 		arg.WeeklyHours,
+		arg.ClosedDates,
 	)
 	var revision int64
 	err := row.Scan(&revision)

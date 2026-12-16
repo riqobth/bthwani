@@ -865,7 +865,7 @@ export interface components {
             pickupEnabled: boolean;
             deliveryEnabled: boolean;
             scheduleEnabled: boolean;
-            /** @description True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled. */
+            /** @description True when the Store is inside its saved weekly hours and is not closed for this Asia/Aden calendar date. True when weekly hours are disabled. */
             openNow: boolean;
             /** @enum {string} */
             timeZone: "Asia/Aden";
@@ -878,11 +878,12 @@ export interface components {
             deliveryEnabled: boolean;
             revision: string;
             scheduleEnabled: boolean;
-            /** @description True when the Store is inside its saved weekly hours in the configured time zone. True when weekly hours are disabled. */
+            /** @description True when the Store is inside its saved weekly hours and is not closed for this Asia/Aden calendar date. True when weekly hours are disabled. */
             openNow: boolean;
             /** @enum {string} */
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
+            closedDates: components["schemas"]["StoreScheduleClosureDates"];
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -894,6 +895,8 @@ export interface components {
             scheduleEnabled?: boolean;
             /** @description Set together with scheduleEnabled; omitted by older clients to preserve the saved schedule. */
             weeklyHours?: components["schemas"]["WeeklyHours"];
+            /** @description Replace all Merchant-authored one-date closures. When omitted, saved closure dates are preserved. */
+            closedDates?: components["schemas"]["StoreScheduleClosureDates"];
         };
         CatalogItem: {
             /** Format: int64 */
@@ -1311,6 +1314,8 @@ export interface components {
         };
         /** @description Seven arrays ordered Sunday through Saturday in Asia/Aden time. Each interval has an inclusive opening and exclusive closing time. An interval may cross midnight. */
         WeeklyHours: components["schemas"]["WeeklyHoursPeriod"][][];
+        /** @description Merchant-authored Store closure dates in the Asia/Aden calendar. No dates are inferred. */
+        StoreScheduleClosureDates: string[];
     };
     responses: never;
     parameters: never;

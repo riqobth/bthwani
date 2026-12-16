@@ -27,6 +27,11 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 	if !ok || rev != 3 || got.ScheduleEnabled == nil || !*got.ScheduleEnabled || got.WeeklyHours == nil || len(*got.WeeklyHours) != 7 {
 		t.Fatalf("unexpected weekly hours decode: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
+	closures := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"4","closedDates":["2027-01-02","2026-12-30"]}`
+	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(closures))
+	if !ok || rev != 4 || got.ClosedDates == nil || len(*got.ClosedDates) != 2 || (*got.ClosedDates)[0] != "2026-12-30" || (*got.ClosedDates)[1] != "2027-01-02" {
+		t.Fatalf("unexpected closure dates decode: ok=%v rev=%d got=%+v", ok, rev, got)
+	}
 
 	cases := []struct {
 		name string
@@ -51,11 +56,33 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 		{"hours without schedule state", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","weeklyHours":[[],[],[],[],[],[],[]]}`},
 		{"overlapping weekly intervals", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"09:00","closesAt":"12:00"},{"opensAt":"11:00","closesAt":"13:00"}],[],[],[],[],[],[]]}`},
 		{"unrecognized weekly time", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","scheduleEnabled":true,"weeklyHours":[[{"opensAt":"9:00","closesAt":"17:00"}],[],[],[],[],[],[]]}`},
+		{"impossible closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":["2027-02-29"]}`},
+		{"duplicate closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":["2027-02-28","2027-02-28"]}`},
+		{"non-string closure date", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","closedDates":[20270228]}`},
 	}
 	for _, tc := range cases {
 		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(tc.body)); ok {
 			t.Errorf("%s: expected decode failure, got ok=true", tc.name)
 		}
+	}
+}
+
+func TestScheduleClosureDateBounds(t *testing.T) {
+	if !validScheduleClosureDates([]string{"2024-02-29", "2027-01-01"}) {
+		t.Fatal("sorted canonical leap-day closures should be valid")
+	}
+	if validScheduleClosureDates([]string{"2027-01-01", "2026-12-31"}) {
+		t.Fatal("closure dates must be returned in canonical ascending order")
+	}
+	if validScheduleClosureDates([]string{"0000-01-01"}) {
+		t.Fatal("year zero is outside the supported date range")
+	}
+	tooMany := make([]string, 367)
+	for i := range tooMany {
+		tooMany[i] = "2027-01-01"
+	}
+	if validScheduleClosureDates(tooMany) {
+		t.Fatal("more than 366 closure dates should be rejected")
 	}
 }
 

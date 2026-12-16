@@ -418,7 +418,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{
    const saved=await client.setStoreAvailability(session,selected.id,input);
    setAvailability(saved);
-   setNotice(input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
+   setNotice(input.closedDates!==undefined?'تم حفظ تواريخ الإغلاق الاستثنائية.':input.scheduleEnabled!==undefined?'تم حفظ ساعات العمل الأسبوعية.':
     saved.acceptingOrders!==wasAccepting?(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.'):'تم تحديث طرق الخدمة المتاحة.');
   }catch(e){
    if(e instanceof ServiceError&&e.status===409){

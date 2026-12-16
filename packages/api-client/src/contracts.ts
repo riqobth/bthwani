@@ -13,6 +13,7 @@ export type StoreAvailability=components['schemas']['StoreAvailability'];
 export type SetStoreAvailabilityInput=components['schemas']['SetStoreAvailabilityInput'];
 export type WeeklyHours=components['schemas']['WeeklyHours'];
 export type WeeklyHoursPeriod=components['schemas']['WeeklyHoursPeriod'];
+export type StoreScheduleClosureDates=components['schemas']['StoreScheduleClosureDates'];
 export type Offer=components['schemas']['PublicCatalogItem'];
 export type Checkout=components['schemas']['CreateOrderInput'];
 export type ReviewedCheckout=components['schemas']['ReviewedCheckoutInput'];
