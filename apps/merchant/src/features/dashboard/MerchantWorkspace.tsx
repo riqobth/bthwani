@@ -409,16 +409,17 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function saveAvailability(input:SetStoreAvailabilityInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');
+  const wasAccepting=availability?.acceptingOrders;
   try{
    const saved=await client.setStoreAvailability(session,selected.id,input);
    setAvailability(saved);
-   setNotice(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.');
+   setNotice(saved.acceptingOrders!==wasAccepting?(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.'):'تم تحديث طرق الخدمة المتاحة.');
   }catch(e){
    if(e instanceof ServiceError&&e.status===409){
     setError('تغيّرت حالة استقبال الطلبات. نعرض النسخة الحالية.');
     try{setAvailability(await client.storeAvailability(session,selected.id))}catch{}
    }else if(e instanceof ServiceError&&e.status===400){
-    setError('تحقق من سبب الإيقاف المؤقت.');
+    setError('تحقق من سبب الإيقاف المؤقت وطرق الخدمة.');
    }else{
     setError(explain(e));
    }

@@ -7675,7 +7675,9 @@
           "address",
           "activity",
           "acceptingOrders",
-          "pauseReason"
+          "pauseReason",
+          "pickupEnabled",
+          "deliveryEnabled"
         ],
         "properties": {
           "id": {
@@ -7711,6 +7713,12 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+          },
+          "pickupEnabled": {
+            "type": "boolean"
+          },
+          "deliveryEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -7720,6 +7728,8 @@
         "required": [
           "acceptingOrders",
           "pauseReason",
+          "pickupEnabled",
+          "deliveryEnabled",
           "revision"
         ],
         "properties": {
@@ -7730,6 +7740,12 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+          },
+          "pickupEnabled": {
+            "type": "boolean"
+          },
+          "deliveryEnabled": {
+            "type": "boolean"
           },
           "revision": {
             "type": "string",
@@ -7743,6 +7759,8 @@
         "required": [
           "acceptingOrders",
           "pauseReason",
+          "pickupEnabled",
+          "deliveryEnabled",
           "revision"
         ],
         "properties": {
@@ -7753,6 +7771,12 @@
             "type": "string",
             "maxLength": 200,
             "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$"
+          },
+          "pickupEnabled": {
+            "type": "boolean"
+          },
+          "deliveryEnabled": {
+            "type": "boolean"
           },
           "revision": {
             "type": "string",

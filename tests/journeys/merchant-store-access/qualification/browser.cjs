@@ -82,6 +82,14 @@ async function verify() {
     await page.getByText('فتح استقبال الطلبات',{exact:true}).click();
     await page.getByText('تم فتح استقبال الطلبات.',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
+    await page.getByText('التوصيل',{exact:true}).click();
+    await page.getByText('الاستلام من المتجر',{exact:true}).click();
+    await page.getByText('يجب تفعيل طريقة خدمة واحدة على الأقل.',{exact:true}).waitFor();
+    await page.getByText('حفظ طرق الخدمة',{exact:true}).click();
+    await page.getByText('تم تحديث طرق الخدمة المتاحة.',{exact:true}).waitFor();
+    await page.getByText('التوصيل',{exact:true}).click();
+    await page.getByText('حفظ طرق الخدمة',{exact:true}).click();
+    await page.getByText('تم تحديث طرق الخدمة المتاحة.',{exact:true}).waitFor();
     const other = await page.context().newPage();
     await coverage.start(other, 'merchant', url);
     await other.goto(url);

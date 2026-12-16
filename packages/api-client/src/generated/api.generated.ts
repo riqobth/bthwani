@@ -862,15 +862,21 @@ export interface components {
             activity: string;
             acceptingOrders: boolean;
             pauseReason: string;
+            pickupEnabled: boolean;
+            deliveryEnabled: boolean;
         };
         StoreAvailability: {
             acceptingOrders: boolean;
             pauseReason: string;
+            pickupEnabled: boolean;
+            deliveryEnabled: boolean;
             revision: string;
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
             pauseReason: string;
+            pickupEnabled: boolean;
+            deliveryEnabled: boolean;
             revision: string;
         };
         CatalogItem: {

@@ -26,6 +26,10 @@ export function MarketplaceResults({stores,carts,query,busy,onQuery,onOpen}:{
     <ItemTitle>{store.name}</ItemTitle>
     <Body color="muted">{store.city} · {store.activity}</Body>
    </Stack>
+   <Row gap="xs" flexWrap="wrap">
+    {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
+    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+   </Row>
    {!store.acceptingOrders?<Stack background="warningSurface" radius="small" padding="sm" gap="xs">
     <Body color="warning" emphasis="strong">مغلق مؤقتًا</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -152,6 +156,10 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
   <Stack radius="panel" background="surface" padding="xl" gap="xs">
    <SectionTitle>{store.name}</SectionTitle>
    <Body color="muted">{store.city} · {store.address}</Body>
+   <Row gap="xs" flexWrap="wrap">
+    {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
+    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+   </Row>
   </Stack>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>

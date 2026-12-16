@@ -349,13 +349,19 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   setStoreAvailability:(s:Session,id:number,body:SetStoreAvailabilityInput):Promise<StoreAvailability>=>bounded(async signal=>{
    if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
+    typeof body.pickupEnabled!=='boolean'||typeof body.deliveryEnabled!=='boolean'||
+    (!body.pickupEnabled&&!body.deliveryEnabled)||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
-   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{acceptingOrders:body.acceptingOrders,pauseReason:reason,revision:body.revision}});
+   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{
+    acceptingOrders:body.acceptingOrders,pauseReason:reason,
+    pickupEnabled:body.pickupEnabled,deliveryEnabled:body.deliveryEnabled,revision:body.revision
+   }});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseStoreAvailability(r.data);
    if(saved.acceptingOrders!==body.acceptingOrders||saved.pauseReason!==reason||
+    saved.pickupEnabled!==body.pickupEnabled||saved.deliveryEnabled!==body.deliveryEnabled||
     saved.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
    return saved;
   }),

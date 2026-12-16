@@ -135,6 +135,8 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request) {
 			Activity:        v.Activity,
 			AcceptingOrders: v.AcceptingOrders,
 			PauseReason:     v.PauseReason,
+			PickupEnabled:   v.PickupEnabled,
+			DeliveryEnabled: v.DeliveryEnabled,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -162,5 +164,7 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		Activity:        v.Activity,
 		AcceptingOrders: v.AcceptingOrders,
 		PauseReason:     v.PauseReason,
+		PickupEnabled:   v.PickupEnabled,
+		DeliveryEnabled: v.DeliveryEnabled,
 	})
 }

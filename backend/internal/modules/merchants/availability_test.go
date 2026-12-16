@@ -11,15 +11,15 @@ import (
 )
 
 func TestDecodeSetStoreAvailability(t *testing.T) {
-	validPause := `{"acceptingOrders":false,"pauseReason":"جرد المخزون","revision":"1"}`
+	validPause := `{"acceptingOrders":false,"pauseReason":"جرد المخزون","pickupEnabled":true,"deliveryEnabled":false,"revision":"1"}`
 	got, rev, ok := decodeSetStoreAvailability(strings.NewReader(validPause))
-	if !ok || rev != 1 || got.AcceptingOrders || got.PauseReason != "جرد المخزون" || got.Revision != "1" {
+	if !ok || rev != 1 || got.AcceptingOrders || got.PauseReason != "جرد المخزون" || !got.PickupEnabled || got.DeliveryEnabled || got.Revision != "1" {
 		t.Fatalf("unexpected pause decode result: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
 
-	validOpen := `{"acceptingOrders":true,"pauseReason":"","revision":"2"}`
+	validOpen := `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":false,"deliveryEnabled":true,"revision":"2"}`
 	got, rev, ok = decodeSetStoreAvailability(strings.NewReader(validOpen))
-	if !ok || rev != 2 || !got.AcceptingOrders || got.PauseReason != "" {
+	if !ok || rev != 2 || !got.AcceptingOrders || got.PauseReason != "" || got.PickupEnabled || !got.DeliveryEnabled {
 		t.Fatalf("unexpected open decode result: ok=%v rev=%d got=%+v", ok, rev, got)
 	}
 
@@ -27,17 +27,21 @@ func TestDecodeSetStoreAvailability(t *testing.T) {
 		name string
 		body string
 	}{
-		{"reason when accepting", `{"acceptingOrders":true,"pauseReason":"مغلق","revision":"1"}`},
-		{"leading space in reason", `{"acceptingOrders":false,"pauseReason":" مغلق","revision":"1"}`},
-		{"trailing space in reason", `{"acceptingOrders":false,"pauseReason":"مغلق ","revision":"1"}`},
-		{"control char in reason", `{"acceptingOrders":false,"pauseReason":"مغلق\nالآن","revision":"1"}`},
-		{"too long reason", `{"acceptingOrders":false,"pauseReason":"` + strings.Repeat("أ", 201) + `","revision":"1"}`},
-		{"non-boolean acceptingOrders", `{"acceptingOrders":"false","pauseReason":"","revision":"1"}`},
-		{"zero revision", `{"acceptingOrders":false,"pauseReason":"","revision":"0"}`},
-		{"leading zero revision", `{"acceptingOrders":false,"pauseReason":"","revision":"01"}`},
-		{"numeric revision", `{"acceptingOrders":false,"pauseReason":"","revision":1}`},
-		{"extra field", `{"acceptingOrders":false,"pauseReason":"","revision":"1","extra":1}`},
-		{"missing field", `{"acceptingOrders":false,"revision":"1"}`},
+		{"both service methods disabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":false,"deliveryEnabled":false,"revision":"1"}`},
+		{"non-boolean pickupEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":"true","deliveryEnabled":true,"revision":"1"}`},
+		{"non-boolean deliveryEnabled", `{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":1,"revision":"1"}`},
+		{"missing service methods", `{"acceptingOrders":true,"pauseReason":"","revision":"1"}`},
+		{"reason when accepting", `{"acceptingOrders":true,"pauseReason":"مغلق","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"leading space in reason", `{"acceptingOrders":false,"pauseReason":" مغلق","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"trailing space in reason", `{"acceptingOrders":false,"pauseReason":"مغلق ","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"control char in reason", `{"acceptingOrders":false,"pauseReason":"مغلق\nالآن","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"too long reason", `{"acceptingOrders":false,"pauseReason":"` + strings.Repeat("أ", 201) + `","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"non-boolean acceptingOrders", `{"acceptingOrders":"false","pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
+		{"zero revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"0"}`},
+		{"leading zero revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"01"}`},
+		{"numeric revision", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":1}`},
+		{"extra field", `{"acceptingOrders":false,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"1","extra":1}`},
+		{"missing field", `{"acceptingOrders":false,"pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`},
 	}
 	for _, tc := range cases {
 		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(tc.body)); ok {
@@ -112,7 +116,7 @@ func TestStoreAvailabilityHandlerGuards(t *testing.T) {
 	}
 
 	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","revision":"1"}`))
+	req = httptest.NewRequest(http.MethodPut, "/stores/1/availability", strings.NewReader(`{"acceptingOrders":false,"pauseReason":"جرد","pickupEnabled":true,"deliveryEnabled":true,"revision":"1"}`))
 	req.Header.Set("Content-Type", "application/json")
 	unlinked.SetStoreAvailability(w, req, 1)
 	if w.Code != http.StatusForbidden {

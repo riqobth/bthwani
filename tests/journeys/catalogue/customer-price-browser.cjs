@@ -232,21 +232,25 @@ async function verify(){
    const availRes=await fetch(url+'/stores/'+storeId+'/availability',{headers:{'X-Session-Token':merchantToken}});
    assert.equal(availRes.status,200,'GET availability status '+availRes.status);
    const currentAvail=await availRes.json();
-   const pauseRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:false,pauseReason:'استراحة الغداء',revision:currentAvail.revision})});
+   const pauseRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:false,pauseReason:'استراحة الغداء',pickupEnabled:currentAvail.pickupEnabled,deliveryEnabled:currentAvail.deliveryEnabled,revision:currentAvail.revision})});
    assert.equal(pauseRes.status,200,'PUT pause status '+pauseRes.status);
    const pausedAvail=await pauseRes.json();
    try{
     await page.goto(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByText('توصيل',{exact:true}).first().waitFor();
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
+    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
+    await page.getByText('توصيل',{exact:true}).first().waitFor();
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
    }finally{
-    const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',revision:pausedAvail.revision})});
+    const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',pickupEnabled:currentAvail.pickupEnabled,deliveryEnabled:currentAvail.deliveryEnabled,revision:pausedAvail.revision})});
     assert.equal(reopenRes.status,200,'PUT reopen status '+reopenRes.status);
    }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');

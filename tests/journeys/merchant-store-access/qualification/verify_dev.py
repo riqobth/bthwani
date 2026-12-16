@@ -368,7 +368,7 @@ try:
   pub_win=next(r[1] for r in pub_results if r[0]==200)
   check('published submission has revision 5',pub_win['stage']=='published' and pub_win['revision']=='5')
   check('publish retry is idempotent',decide('publish','4',pub_win['reviewNote'])==(200,pub_win))
-  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':''}
+  expected_pub={'id':pub_id,'name':pub_req['name'],'city':'صنعاء','address':'شارع الزبيري مبنى 5','activity':'بقالة','acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True}
   check('published store visible via public discovery without auth',get('/public/stores')==(200,[expected_pub]) and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,d_profile=get(pub_profile_path,d[1])
   check('merchant sees published stage and cannot edit or withdraw',st==200 and d_profile['stage']=='published' and call(url,pub_profile_path,'PUT',dict(d_profile,stage='draft'),token(d[1]))[0]==409)
@@ -506,10 +506,10 @@ try:
   check('customer sees held payment',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='held')
   check('other customer cannot pay or refund order',call(url,f"/orders/{o4['id']}/pay",'POST',pay_req,token(b[1]))[0]==404 and call(url,f"/orders/{o4['id']}/refund",'POST',{},token(b[1]))[0]==404)
   avail_path=f'/stores/{pub_id}/availability'
-  check('default store availability is open and scoped',get(avail_path,d[1])==(200,{'acceptingOrders':True,'pauseReason':'','revision':'1'}) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
-  check('invalid store availability payload rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','revision':'1'},token(c[1]))[0]==403)
-  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'1'},token(d[1]))
-  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={'acceptingOrders':False,'pauseReason':'جرد مؤقت','revision':'2'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'1'},token(d[1]))[0]==409)
+  check('default store availability is open and scoped',get(avail_path,d[1])==(200,{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'}) and get(avail_path,a[1])[0]==404 and get(avail_path,c[1])[0]==403 and call(url,avail_path)[0]==401)
+  check('invalid store availability payload rejected',call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'سبب','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':False,'deliveryEnabled':False,'revision':'1'},token(d[1]))[0]==400 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(a[1]))[0]==404 and call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(c[1]))[0]==403)
+  st,paused_avail=call(url,avail_path,'PUT',{'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))
+  check('merchant pauses store with revision increment and stale revision conflicts',st==200 and paused_avail=={'acceptingOrders':False,'pauseReason':'جرد مؤقت','pickupEnabled':True,'deliveryEnabled':True,'revision':'2'} and call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'1'},token(d[1]))[0]==409)
   paused_pub={**expected_pub,'acceptingOrders':False,'pauseReason':'جرد مؤقت'}
   check('paused store remains visible on public discovery with pause reason',get('/public/stores')==(200,[paused_pub]) and get(f'/public/stores/{pub_id}')==(200,paused_pub))
   stock_before_paused=get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']
@@ -528,8 +528,8 @@ try:
   check('conflicting same-rounded settlement retry rejected',call(url,f"/stores/{pub_id}/orders/{o4['id']}/settle",'POST',{'commissionBps':501},token(d[1]))[0]==409 and get('/merchant/wallets',d[1])[1][0]['balanceMinor']==428)
   check('customer sees settlement',get(f"/orders/{o4['id']}",a[1])[1]['paymentStatus']=='settled')
   check('settled order cannot be refunded',call(url,f"/orders/{o4['id']}/refund",'POST',{},token(a[1]))[0]==409)
-  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','revision':'2'},token(d[1]))
-  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={'acceptingOrders':True,'pauseReason':'','revision':'3'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
+  st,reopened_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'2'},token(d[1]))
+  check('merchant reopens store and public discovery restores eligibility',st==200 and reopened_avail=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'3'} and get(f'/public/stores/{pub_id}')==(200,expected_pub))
   st,o5=call(url,'/orders','POST',{'requestId':'d4444444-4444-4444-8444-444444444444','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order o5 for cancel and refund',st==200 and o5['totalMinor']==450)
   check('next order captures different configured rate without reinterpreting previous order',sql(f"SELECT commission_bps::text || ':' || source FROM finance.order_commission_terms WHERE order_id={o5['id']}")=='600:preview_configured' and sql(f"SELECT commission_bps FROM finance.order_commission_terms WHERE order_id={o4['id']}")=='500')
@@ -584,6 +584,10 @@ try:
   check('retry does not extend availability',set_window(cap1,1,duration)==(200,{'revision':'2'}) and expiry()==original and 0<get(availability,cap1[1])[1]['remainingSeconds']<=60*duration)
   check('only customer can request dispatch',delivery(b,'request',3)[0]==404 and delivery(a,'request',3)==(200,{'revision':'4'}))
   check('customer can withdraw only an unclaimed offer',delivery(a,'withdraw',4)==(200,{'revision':'5'}) and get('/orders/deliveries',cap1[1])==(200,[]) and 'deliveryStatus' not in get(f'/orders/{delivery_id}',a[1])[1])
+  st,pickup_only=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'3'},token(d[1]))
+  check('pickup-only store disables delivery eligibility while preserving replay',st==200 and pickup_only=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':False,'revision':'4'} and get(f'/public/stores/{pub_id}')==(200,{**expected_pub,'deliveryEnabled':False}) and delivery(a,'request',5)[0]==409 and delivery(a,'withdraw',4)==(200,{'revision':'5'}))
+  st,restored_delivery=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'4'},token(d[1]))
+  check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'revision':'5'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
   status,offers=get('/orders/deliveries',cap1[1])

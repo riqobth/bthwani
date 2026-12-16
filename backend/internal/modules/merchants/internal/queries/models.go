@@ -12,6 +12,8 @@ type MerchantsPublishedStore struct {
 	Activity        string
 	AcceptingOrders bool
 	PauseReason     string
+	PickupEnabled   bool
+	DeliveryEnabled bool
 }
 
 type MerchantsStore struct {
