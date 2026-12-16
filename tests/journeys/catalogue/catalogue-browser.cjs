@@ -19,8 +19,8 @@ async function verify(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   const select=()=>page.getByText(storeName,{exact:true}).first().click();
   await select();
-  const itemsURL=url+'/stores/'+storeId+'/items';
-  const title='Synthetic catalogue attempt '+Date.now();
+  const itemsURL=`${url}/stores/${storeId}/items`;
+  const title=`Synthetic catalogue attempt ${Date.now()}`;
   stage='private input';
   await page.getByLabel('اسم المنتج',{exact:true}).fill(title);
   await page.getByLabel('الوحدة',{exact:true}).fill('piece');
@@ -53,19 +53,19 @@ async function verify(){
   await page.getByRole('button',{name:'إضافة منتج',exact:true}).click();
   await page.getByRole('button',{name:'إعادة تأكيد إضافة المنتج',exact:true}).waitFor();
   await page.getByText('لم تتأكد نتيجة إضافة المنتج.',{exact:false}).waitFor();
-  async function resumeStore(){
-   const restored=page.waitForResponse(r=>r.url()===url+'/stores'&&r.request().method()==='GET'&&r.status()===200);
+  const resumeStore=async()=>{
+   const restored=page.waitForResponse(r=>r.url()===`${url}/stores`&&r.request().method()==='GET'&&r.status()===200);
    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
    await restored;
    await select();
-  }
+  };
   stage='private remount';
   await resumeStore();
   assert.equal(await page.getByLabel('اسم المنتج',{exact:true}).inputValue(),title);
   assert.equal(await page.getByLabel('الكمية المتوفرة').inputValue(),'0');
   assert.equal(await page.getByLabel('السعر بالوحدة الصغرى').inputValue(),'0');
   stage='private replay';
-  const createdRow=page.getByTestId('catalog-offer-'+committed.id);
+  const createdRow=page.getByTestId(`catalog-offer-${committed.id}`);
   await createdRow.first().waitFor();
   console.log('Catalogue row count before replay',await createdRow.count());
   assert.equal(await createdRow.count(),1,'one rendered row after remount');
@@ -80,11 +80,11 @@ async function verify(){
   const rows=await list.json();
   assert.equal(rows.filter(x=>x.title===title).length,1);
   assert.equal(rows.find(x=>x.title===title).id,committed.id);
-  const originalReceipt=await context.request.get(url+'/stores/'+storeId+'/item-creations/'+original.requestId);
+  const originalReceipt=await context.request.get(`${url}/stores/${storeId}/item-creations/${original.requestId}`);
   assert.equal(originalReceipt.status(),200);
   assert.deepEqual(await originalReceipt.json(),{storeId,itemId:committed.id,...original});
 
-  const sharedURL=itemsURL+'/'+committed.id+'/shared-offers';
+  const sharedURL=`${itemsURL}/${committed.id}/shared-offers`;
   let sharedBody,sharedReceipt;
   const sharedRequests=[];
   await page.route(sharedURL,async route=>{
@@ -104,7 +104,7 @@ async function verify(){
    await route.abort();
   });
   stage='shared input';
-  await createdRow.getByRole('button',{name:'إنشاء عرض مشترك — '+title,exact:true}).click();
+  await createdRow.getByRole('button',{name:`إنشاء عرض مشترك — ${title}`,exact:true}).click();
   await page.getByLabel('سعر العرض المشترك').fill('');
   assert.ok(await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).isDisabled());
   await page.getByLabel('سعر العرض المشترك').fill('٠');
@@ -119,15 +119,15 @@ async function verify(){
   await page.getByText('تم إنشاء العرض المشترك دون إضافة مخزون.',{exact:true}).waitFor();
   assert.equal(sharedRequests.length,2);
   assert.deepEqual(sharedRequests[0],sharedRequests[1]);
-  const source=await context.request.get(itemsURL+'/'+committed.id+'/stock');
-  const alias=await context.request.get(itemsURL+'/'+sharedReceipt.itemId+'/stock');
+  const source=await context.request.get(`${itemsURL}/${committed.id}/stock`);
+  const alias=await context.request.get(`${itemsURL}/${sharedReceipt.itemId}/stock`);
   assert.equal(source.status(),200);assert.equal(alias.status(),200);
   const s=await source.json(),a=await alias.json();
   assert.equal(s.stockId,a.stockId);assert.equal(s.availableQty,0);assert.equal(a.availableQty,0);
   console.log('PASS actual Merchant private and shared creation lost-reply replay across session-screen remount');
   stage='edit existing shared offer';
-  const aliasRow=page.getByTestId('catalog-offer-'+sharedReceipt.itemId);
-  const editURL=itemsURL+'/'+sharedReceipt.itemId;
+  const aliasRow=page.getByTestId(`catalog-offer-${sharedReceipt.itemId}`);
+  const editURL=`${itemsURL}/${sharedReceipt.itemId}`;
   const initialAlias=(await (await context.request.get(itemsURL)).json()).find(x=>x.id===sharedReceipt.itemId);
   const editRequests=[];
   let edited;
@@ -143,18 +143,18 @@ async function verify(){
    return route.fulfill({response});
   };
   await page.route(editURL,interceptEdit);
-  await aliasRow.getByRole('button',{name:'تحرير العرض — '+title,exact:true}).click();
+  await aliasRow.getByRole('button',{name:`تحرير العرض — ${title}`,exact:true}).click();
   const price=aliasRow.getByLabel('سعر العرض المعدّل');
   const quantity=aliasRow.getByLabel('كمية العرض المعدّلة');
   const save=aliasRow.getByRole('button',{name:'حفظ تعديل العرض',exact:true});
   for(const invalid of ['','1.5','1e2','9007199254740992']){
    await price.fill(invalid);
-   assert.ok(await save.isDisabled(), 'invalid price must disable save: '+JSON.stringify(invalid));
+   assert.ok(await save.isDisabled(), `invalid price must disable save: ${JSON.stringify(invalid)}`);
   }
   await price.fill('١٢٥');
   for(const invalid of ['','2.5','2147483648']){
    await quantity.fill(invalid);
-   assert.ok(await save.isDisabled(), 'invalid quantity must disable save: '+JSON.stringify(invalid));
+   assert.ok(await save.isDisabled(), `invalid quantity must disable save: ${JSON.stringify(invalid)}`);
   }
   await quantity.fill('٣');
   assert.equal(editRequests.length,0);
@@ -177,14 +177,14 @@ async function verify(){
   assert.deepEqual(updatedRows.find(x=>x.id===edited.id),edited);
   assert.equal(updatedRows.find(x=>x.id===committed.id).priceMinor,0);
   assert.equal(updatedRows.find(x=>x.id===committed.id).stockQty,3);
-  const updatedStock=await (await context.request.get(editURL+'/stock')).json();
+  const updatedStock=await (await context.request.get(`${editURL}/stock`)).json();
   assert.equal(updatedStock.stockId,s.stockId);
   assert.equal(updatedStock.availableQty,3);
   assert.equal(updatedStock.recentMovements.filter(m=>m.kind==='recount'&&m.availableBefore===0&&m.availableAfter===3).length,1);
-  assert.deepEqual(await (await context.request.get(url+'/stores/'+storeId+'/item-creations/'+original.requestId)).json(),{storeId,itemId:committed.id,...original});
+  assert.deepEqual(await (await context.request.get(`${url}/stores/${storeId}/item-creations/${original.requestId}`)).json(),{storeId,itemId:committed.id,...original});
   console.log('PASS actual Merchant edits exact shared offer values and reconciles lost response without duplicate stock movement');
   stage='shared unit edit rejection';
-  await aliasRow.getByRole('button',{name:'تحرير العرض — '+title,exact:true}).click();
+  await aliasRow.getByRole('button',{name:`تحرير العرض — ${title}`,exact:true}).click();
   await aliasRow.getByLabel('وحدة العرض المعدّلة').fill('box');
   assert.equal(await aliasRow.getByLabel('كمية العرض المعدّلة').inputValue(),'');
   assert.ok(await save.isDisabled());
@@ -197,11 +197,11 @@ async function verify(){
   await aliasRow.getByRole('button',{name:'إلغاء التحرير',exact:true}).click();
   console.log('PASS Merchant must enter a new count for changed unit; shared relabel is refused without effect');
   stage='historical units';
-  const historyRow=page.getByTestId('catalog-offer-'+unitHistoryId);
+  const historyRow=page.getByTestId(`catalog-offer-${unitHistoryId}`);
   await historyRow.getByRole('button',{name:'عرض المخزون — Explicit unit recount fixture',exact:true}).click();
   const text='جرد بوحدة جديدة · السابق: 7 piece · الحالي: 2 box';
   await historyRow.getByText(text,{exact:true}).waitFor();
-  const refresh=page.waitForResponse(r=>r.url()===itemsURL+'/'+unitHistoryId+'/stock'&&r.request().method()==='GET');
+  const refresh=page.waitForResponse(r=>r.url()===`${itemsURL}/${unitHistoryId}/stock`&&r.request().method()==='GET');
   await historyRow.getByRole('button',{name:'تحديث تفاصيل المخزون',exact:true}).click();
   const refreshed=await refresh;
   assert.equal(refreshed.status(),200);
@@ -217,11 +217,11 @@ async function verify(){
   const recountSave=historyRow.getByRole('button',{name:'حفظ تعديل العرض',exact:true});
   assert.ok(await recountSave.isDisabled());
   await historyRow.getByLabel('كمية العرض المعدّلة').fill('٤');
-  const recountResponse=page.waitForResponse(r=>r.url()===itemsURL+'/'+unitHistoryId&&r.request().method()==='PUT');
+  const recountResponse=page.waitForResponse(r=>r.url()===`${itemsURL}/${unitHistoryId}`&&r.request().method()==='PUT');
   await recountSave.click();
   assert.equal((await recountResponse).status(),200);
   await historyRow.getByText('تحرير العرض',{exact:true}).waitFor({state:'detached'});
-  const recounted=await (await context.request.get(itemsURL+'/'+unitHistoryId+'/stock')).json();
+  const recounted=await (await context.request.get(`${itemsURL}/${unitHistoryId}/stock`)).json();
   assert.equal(recounted.unit,'pack');assert.equal(recounted.availableQty,4);
   assert.ok(recounted.recentMovements.some(m=>m.kind==='unit_recount'&&m.previousUnit==='box'&&m.availableBefore===2&&m.unit==='pack'&&m.availableAfter===4));
   assert.ok(recounted.recentMovements.some(m=>m.kind==='unit_recount'&&m.previousUnit==='piece'&&m.availableBefore===7&&m.unit==='box'&&m.availableAfter===2));
@@ -236,11 +236,19 @@ async function verify(){
   const rate=page.getByLabel('سعر المقدار المرجعي',{exact:true});
   const adopt=page.getByRole('button',{name:'اعتماد بيانات العبوة',exact:true});
   const create=page.getByRole('button',{name:'إضافة منتج',exact:true});
-  await page.getByRole('button',{name:'حجم ثابت',exact:true}).click();
+  const massMode=page.getByRole('button',{name:'وزن ثابت',exact:true});
+  const volumeMode=page.getByRole('button',{name:'حجم ثابت',exact:true});
+  assert.equal(await massMode.getAttribute('aria-pressed'),'true');
+  assert.equal(await volumeMode.getAttribute('aria-pressed'),'false');
+  await volumeMode.click();
+  assert.equal(await massMode.getAttribute('aria-pressed'),'false');
+  assert.equal(await volumeMode.getAttribute('aria-pressed'),'true');
   await size.fill('500');await available.fill('1500');await rate.fill('250');
   await page.getByText('عبوة 500 مل',{exact:true}).waitFor();
   await page.getByText('سعر العبوة: 125 YER',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'وزن ثابت',exact:true}).click();
+  await massMode.click();
+  assert.equal(await massMode.getAttribute('aria-pressed'),'true');
+  assert.equal(await volumeMode.getAttribute('aria-pressed'),'false');
   assert.equal(await size.inputValue(),'');
   assert.equal(await available.inputValue(),'');
   assert.equal(await rate.inputValue(),'');
@@ -272,22 +280,22 @@ async function verify(){
   const pack=await packResult.json();
   const packBody=packResult.request().postDataJSON();
   assert.deepEqual(packBody,{requestId:packBody.requestId,title:packTitle,unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:8,available:true});
-  await page.getByTestId('catalog-offer-'+pack.id).waitFor();
-  const savedPack=await context.request.get(url+'/stores/'+storeId+'/item-creations/'+packBody.requestId);
+  await page.getByTestId(`catalog-offer-${pack.id}`).waitFor();
+  const savedPack=await context.request.get(`${url}/stores/${storeId}/item-creations/${packBody.requestId}`);
   assert.equal(savedPack.status(),200);
   assert.deepEqual(await savedPack.json(),{storeId,itemId:pack.id,...packBody});
   console.log('PASS actual Merchant converts exact mass/volume packs, refuses remainders and creates reviewed fixed sale unit');
   if(captainId!==undefined){
    stage='exact captain membership';
    const writes=[];
-   const target='/stores/'+storeId+'/captains/'+captainId;
+   const target=`/stores/${storeId}/captains/${captainId}`;
    page.on('request',request=>{
     const pathname=new URL(request.url()).pathname;
-    if(request.method()==='PUT'&&pathname.startsWith('/stores/'+storeId+'/captains/'))writes.push({pathname,body:request.postDataJSON()});
+    if(request.method()==='PUT'&&pathname.startsWith(`/stores/${storeId}/captains/`))writes.push({pathname,body:request.postDataJSON()});
    });
    const input=page.getByLabel('رقم الكابتن',{exact:true});
    const add=page.getByRole('button',{name:'إضافة كابتن للمتجر',exact:true});
-   for(const invalid of [String(captainId)+'.0','0','2e1','0x14','9007199254740992']){
+   for(const invalid of [`${String(captainId)}.0`,'0','2e1','0x14','9007199254740992']){
     await input.fill(invalid);
     await add.click();
     await page.getByText('أدخل رقم كابتن صحيحًا.',{exact:true}).waitFor();
@@ -300,7 +308,7 @@ async function verify(){
    const response=await saved;
    assert.equal(response.status(),200);
    assert.deepEqual(await response.json(),{personId:captainId,active:true,captainActive:true});
-   await page.getByText('كابتن رقم '+captainId+' — نشط على المتجر',{exact:true}).waitFor();
+   await page.getByText(`كابتن رقم ${captainId} — نشط على المتجر`,{exact:true}).waitFor();
    assert.deepEqual(writes,[{pathname:target,body:{active:true}}]);
    console.log('PASS actual Merchant rejects nonexact captain identifiers and links the exact Arabic ID');
   }

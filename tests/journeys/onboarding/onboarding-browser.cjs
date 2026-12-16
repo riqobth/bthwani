@@ -14,6 +14,11 @@ async function verify(){
  async function verifyAction(page,mode){
   await verifyBrandFont(page,"merchant");
   const expected=rgb(themes[mode].action),expectedText=rgb(themes[mode].onAction);
+  for(const label of ['البريد الإلكتروني','كلمة المرور']){
+   assert.equal(await page.getByLabel(label,{exact:true}).count(),1);
+   assert.equal(await page.getByText(label,{exact:true}).count(),1);
+   assert.equal(await page.getByPlaceholder(label,{exact:true}).count(),0);
+  }
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   const button=page.getByRole('button',{name:'دخول',exact:true});
