@@ -2,12 +2,13 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type Store,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import type { OfferUpdateOutcome } from '../catalog/OfferEditForm';
 import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
+import { AvailabilityPanel } from '../stores/AvailabilityPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
 import { StoreList } from '../stores/StoreList';
@@ -35,6 +36,7 @@ type ScreenProps={
 };
 export default function Merchant(){
  const [identifier,setIdentifier]=useState('');
+ // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
  },[]);
  const [visible,setVisible]=useState(true);
@@ -45,6 +47,7 @@ export default function Merchant(){
  const [catalogueAttempt,setCatalogueAttempt]=useState<CatalogAttempt|null>(null);
  const [retryLogout,setRetryLogout]=useState(false);
  const [nativeSession,setNativeSession]=useState<Session|null>(null);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
   const hide=()=>{generation.current++;setVisible(false)};
   const resume=()=>{setRevision(++generation.current);setVisible(true)};
@@ -85,6 +88,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [account,setAccount]=useState<AccountState>(undefined);
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
+ const [availability,setAvailability]=useState<StoreAvailability|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
  const [orders,setOrders]=useState<Order[]|null>(null);
@@ -130,6 +134,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
     }
     setSelected(store);
+    try{setAvailability(await client.storeAvailability(s,store.id))}catch{}
    }
   }
   if(!unresolved)return;
@@ -147,6 +152,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
  const [restoreAttempt,setRestoreAttempt]=useState(0);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
   if(!client){setBusy(false);return;}
   if(!isWeb){
@@ -178,7 +184,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   });
   return ()=>{active=false};
  },[client,isWeb,restoreAttempt]);
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
+ function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
@@ -217,7 +223,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);setOrders(null);setCaptains(null);setAgreements(null);setNotice('');
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
@@ -226,6 +232,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const store=await client.detail(session,id);
    try{
     setProfile(await client.profile(session,id));
+    setAvailability(await client.storeAvailability(session,id));
     setItems(await client.items(session,id));
     setOrders(await client.storeOrders(session,id));
     setCaptains(await client.storeCaptains(session,id));
@@ -399,6 +406,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    else setError(explain(e));
   }finally{setBusy(false)}
  }
+ async function saveAvailability(input:SetStoreAvailabilityInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.setStoreAvailability(session,selected.id,input);
+   setAvailability(saved);
+   setNotice(saved.acceptingOrders?'تم فتح استقبال الطلبات.':'تم إيقاف استقبال الطلبات مؤقتًا.');
+  }catch(e){
+   if(e instanceof ServiceError&&e.status===409){
+    setError('تغيّرت حالة استقبال الطلبات. نعرض النسخة الحالية.');
+    try{setAvailability(await client.storeAvailability(session,selected.id))}catch{}
+   }else if(e instanceof ServiceError&&e.status===400){
+    setError('تحقق من سبب الإيقاف المؤقت.');
+   }else{
+    setError(explain(e));
+   }
+  }finally{setBusy(false)}
+ }
  const canCreate=!!(session&&client?.context(session)&&account?.merchantState==='active')&&(!unresolved||!!pending);
  async function createDraft(){
   if(!client||!session||busy||logoutPending||!canCreate)return;
@@ -411,7 +436,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));setItems(await client.items(session,saved.id));setOrders(await client.storeOrders(session,saved.id));setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -447,7 +472,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
      <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
     </Stack>
-    {!logoutPending?<EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>:null}
+    {!logoutPending?(
+     // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
+     <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
+    ):null}
     {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
     {!logoutPending&&account?<Stack gap="xl" flexDirection={wide?'row':'column'}>
     <Stack gap="md" {...(wide?{flex:1}:{})}>
@@ -460,6 +488,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
+     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} busy={busy} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}

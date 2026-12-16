@@ -1,9 +1,9 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
-import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin } from './validation/primitives';
-import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished } from './validation/stores';
+import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session } from './contracts';
+import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin,optionalTrimmedText } from './validation/primitives';
+import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability } from './validation/stores';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
@@ -340,6 +340,24 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseWallets(r.data);
+  }),
+  storeAvailability:(s:Session,id:number):Promise<StoreAvailability>=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/availability',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreAvailability(r.data);
+  }),
+  setStoreAvailability:(s:Session,id:number,body:SetStoreAvailabilityInput):Promise<StoreAvailability>=>bounded(async signal=>{
+   if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
+    typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision))throw new ServiceError(400);
+   const reason=optionalTrimmedText(body.pauseReason,200,false,400);
+   if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id}},body:{acceptingOrders:body.acceptingOrders,pauseReason:reason,revision:body.revision}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreAvailability(r.data);
+   if(saved.acceptingOrders!==body.acceptingOrders||saved.pauseReason!==reason||
+    saved.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
+   return saved;
   }),
   merchantAgreementVersions:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
