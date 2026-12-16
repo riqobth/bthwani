@@ -1,22 +1,25 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, ItemTitle, Body, Loading, Stack } from '@bthwani/ui-expo/components';
-import { type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
+import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
+import type { ReviewedCheckout, Offer, PublishedStore } from '@bthwani/api-client';
 import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
 import { searchPublishedStores } from './store-search';
 import { MarketplaceResults,StoreExperience } from './StoreExperience';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;drafts:CartDrafts;setDrafts:Dispatch<SetStateAction<CartDrafts>>};
+type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null};
 
 export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,setDrafts}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
- const [stores,setStores]=useState<PublishedStore[]>();
- const [detail,setDetail]=useState<{store:PublishedStore;offers:Offer[]}>();
+ const [read,setRead]=useState<StoreRead>();
  const [query,setQuery]=useState('');
- const [error,setError]=useState(false);
  const [refresh,setRefresh]=useState(0);
+ const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
+ const stores=Array.isArray(data)?data:undefined;
+ const detail=Array.isArray(data)?undefined:data;
+ const error=data===null;
  const draftReady=canEditDraft&&drafts.owner===owner;
  const storesForScope=visibleDrafts(drafts,owner,draftReady);
  const storeId=detail?.store.id;
@@ -31,21 +34,18 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  const [confirmClose,setConfirmClose]=useState(false);
  // biome-ignore lint/correctness/useExhaustiveDependencies: changing account or checkout must revoke the previous confirmation.
  useEffect(()=>setConfirmClose(false),[scope,retry?.requestId]);
- // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly retries the same route after a failed read or checkout.
  useEffect(()=>{
   let active=true;
-  setDetail(undefined);setStores(undefined);setError(false);
-  async function read(){
-   if(shop===undefined){
-    const list=await api.marketplace();
-    if(active)setStores(list);
-   }else{
-    if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
-    const result=await api.shop(Number(shop));
-    if(active)setDetail(result);
-   }
+  setRead(undefined);
+  function show(data:StoreRead['data']){
+   if(active)setRead({api,shop,refresh,data});
   }
-  void read().catch(()=>{if(active)setError(true)});
+  async function load(){
+   if(shop===undefined)return api.marketplace();
+   if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
+   return api.shop(Number(shop));
+  }
+  void load().then(show,()=>show(null));
   return ()=>{active=false};
  },[api,shop,refresh]);
  function reserve(body:ReviewedCheckout,reconcile=false){
@@ -94,11 +94,16 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
   });
  }
  const matches=stores&&searchPublishedStores(stores,query);
+ const loading=data===undefined;
  return <Stack gap="lg">
-  {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>كل المتاجر</Button>:null}
+  <Row gap="sm" flexWrap="wrap">
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>كل المتاجر</Button>:null}
+   <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
+    {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
+   </Button>
+  </Row>
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
-    <Body color="warning" role="alert">تعذّر عرض المتجر.</Body>
-    <Button onPress={()=>setRefresh(n=>n+1)}>تعذّر عرض المتجر • إعادة المحاولة</Button>
+    <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':'تعذّر عرض المتجر.'}</Body>
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults stores={matches} carts={storesForScope} query={query} busy={busy}
     onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/>:

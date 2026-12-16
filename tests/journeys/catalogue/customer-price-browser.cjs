@@ -253,7 +253,15 @@ async function verify(){
    latestAvail=await closedSchedule.json();
    assert.equal(latestAvail.openNow,false);
    await page.goto(url);
+   const scheduleSearch=page.getByLabel('البحث في المتاجر');
+   await scheduleSearch.fill(String(storeId));
    await page.getByText('خارج ساعات العمل المحددة',{exact:true}).first().waitFor();
+   const refreshMarket=page.getByRole('button',{name:'تحديث المتاجر',exact:true});
+   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores'&&r.request().method()==='GET');
+   await refreshMarket.click();
+   assert.equal((await marketRead).status(),200);
+   await page.getByText('خارج ساعات العمل المحددة',{exact:true}).waitFor();
+   assert.equal(await scheduleSearch.inputValue(),String(storeId));
    await page.getByText('تصفّح المتجر',{exact:true}).first().click();
    await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).waitFor();
    await add(free).click();
@@ -264,10 +272,42 @@ async function verify(){
    assert.equal(openSchedule.status,200,'PUT open schedule status '+openSchedule.status);
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
-   await page.goto(url+'/?shop='+storeId);
-   await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count().then(count=>assert.equal(count,0));
-   await add(free).click();
+   const storeURL=page.url();
+   const storeRead=url+'/public/stores/'+storeId;
+   const checkoutWrites=[];
+   const trackWrites=request=>{
+    const pathname=new URL(request.url()).pathname;
+    if((pathname==='/orders'&&request.method()==='POST')||(pathname==='/orders/checkout-attempt'&&request.method()==='PUT'))checkoutWrites.push(pathname);
+   };
+   page.on('request',trackWrites);
+   let releaseRead;
+   const holdRead=new Promise(resolve=>{releaseRead=resolve});
+   await page.route(storeRead,async route=>{
+    await holdRead;
+    await route.abort();
+   },{times:1});
+   const refreshStore=page.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
+   try{
+    await refreshStore.click();
+    assert.ok(await refreshStore.isDisabled());
+    assert.equal(await confirm.count(),0);
+   }finally{
+    releaseRead();
+   }
+   await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
+   assert.equal(await confirm.count(),0);
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await confirm.waitFor();
+   assert.equal(page.url(),storeURL);
+   assert.equal(await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count(),0);
    assert.ok(await confirm.isEnabled());
+   assert.equal(await free.getByRole('textbox',{name:/^كمية /}).inputValue(),'1');
+   assert.deepEqual(checkoutWrites,[]);
+   page.off('request',trackWrites);
+   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
+    await refreshStore.scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-store-refresh.png')});
+   }
    const scheduledCheckout=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
    await confirm.click();
    const scheduledResult=await scheduledCheckout;
