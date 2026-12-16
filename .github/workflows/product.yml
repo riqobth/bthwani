@@ -17,6 +17,7 @@ on:
           - browser
           - integration
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
     paths: &inputs
       - 'backend/**'
       - 'apps/**'
@@ -50,6 +51,7 @@ env:
   EXPO_NO_TELEMETRY: '1'
 jobs:
   scope:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -380,7 +382,7 @@ jobs:
   # A selected manual check is never published as a successful full product check.
   product:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
-    if: always() && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
     needs: [scope, backend, database, frontend-runtime]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
