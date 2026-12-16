@@ -44,3 +44,15 @@ test('service and order status constrain text and exact Store matches independen
  assert.deepEqual(searchPublishedStores(stores,'المعلا'),[stores[1]]);
  assert.deepEqual(searchPublishedStores(stores,'',{serviceAreaId:5,method:'pickup'}),[]);
 });
+
+test('configured delivery needs active coverage, while browsing and pickup remain independent', () => {
+ const uncovered = {...rows[1], pickupEnabled:false, deliveryEnabled:true, serviceAreas:[]};
+ const pickup = {...uncovered, id:18, pickupEnabled:true};
+ const disabled = {...pickup, id:19, deliveryEnabled:false, serviceAreas:[{serviceAreaId:5,cityName:'عدن',serviceAreaName:'المعلا'}]};
+ const stores = [uncovered,pickup,disabled];
+ assert.deepEqual(searchPublishedStores(stores,'١٧'),[uncovered]);
+ assert.deepEqual(searchPublishedStores(stores,'',{method:'delivery'}),[]);
+ assert.deepEqual(searchPublishedStores(stores,'',{acceptingNow:true}),[pickup,disabled]);
+ assert.deepEqual(searchPublishedStores(stores,'',{serviceAreaId:5}),[]);
+ assert.deepEqual(searchPublishedStores(stores,'المعلا'),[]);
+});

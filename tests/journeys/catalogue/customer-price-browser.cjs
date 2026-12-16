@@ -60,7 +60,7 @@ async function verify(){
   const freeResponse=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
   await confirm.click();
   const freeResult=await freeResponse;assert.equal(freeResult.status(),200);
-  const freeOrder=await freeResult.json();assert.equal(freeOrder.totalMinor,0);assert.equal(freeOrder.paymentStatus,'not_required');
+  const freeOrder=await freeResult.json();assert.equal(freeOrder.handoverMethod,'pickup');assert.equal(freeOrder.totalMinor,0);assert.equal(freeOrder.paymentStatus,'not_required');
   assert.deepEqual(freeResult.request().postDataJSON().items.map(i=>[i.itemId,i.quantity,i.expected.priceMinor]),[[freeId,1,0]]);
   // Both free and mixed checkout can remount the screen after navigation.
   // Require authoritative readback and rendered order state, not a transient alert.
@@ -96,6 +96,10 @@ async function verify(){
   await add(paid).click();
   await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
+  const linePrice=(id,price,total)=>page.getByTestId('cart-line-'+id).getByText(
+   `سعر الوحدة \u2066${price} YER\u2069 · المجموع \u2066${total} YER\u2069`,{exact:true});
+  await linePrice(freeId,0,0).waitFor();
+  await linePrice(paidId,150,150).waitFor();
   stage='submit mixed order';
   const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
   await confirm.click();
@@ -127,10 +131,12 @@ async function verify(){
    for(const invalid of ['','1.5','1e2','9','10001']){
     await quantity.fill(invalid);
     assert.equal(await quantity.inputValue(),invalid);
+    assert.equal(await page.getByTestId('cart-line-'+packId).getByText(/سعر الوحدة/).count(),0);
     assert.ok(await confirm.isDisabled());
    }
    await quantity.fill('٣');
    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await linePrice(packId,300,900).waitFor();
    stage='preserve private draft across temporary account read';
    const walletURL=url+'/wallet';
    let releaseWallet;
@@ -390,13 +396,13 @@ async function verify(){
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
-    await page.getByText('توصيل',{exact:true}).first().waitFor();
+    assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     assert.equal(await storeHours.count(),0);
     await page.getByText('استراحة الغداء',{exact:true}).waitFor();
     await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
-    await page.getByText('توصيل',{exact:true}).first().waitFor();
+    assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await add(free).click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
@@ -406,7 +412,7 @@ async function verify(){
     latestAvail=await reopened.json();
     assert.equal(latestAvail.scheduleEnabled,false);
     assert.deepEqual(latestAvail.weeklyHours,allDayHours);
-    stage='delivery-only store blocks free pickup but accepts a mixed cart';
+    stage='delivery-only store without coverage blocks both free and mixed carts';
     const deliveryOnly=await saveAvailability({pickupEnabled:false,deliveryEnabled:true});
     assert.equal(deliveryOnly.status,200);
     latestAvail=await deliveryOnly.json();
@@ -417,6 +423,11 @@ async function verify(){
     const offersDelivery=page.getByRole('button',{name:'يدعم التوصيل',exact:true});
     await offersDelivery.click();
     assert.equal(await offersPickup.getAttribute('aria-pressed'),'false');
+    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
+    await offersDelivery.click();
+    await page.getByText('لا توجد مناطق توصيل متاحة حاليًا.',{exact:true}).waitFor();
+    await acceptsNow.click();
+    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
     await acceptsNow.click();
     await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
     await confirm.waitFor();
@@ -425,7 +436,13 @@ async function verify(){
     assert.ok(await confirm.isDisabled());
     await add(paid).click();
     await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
-    assert.ok(await confirm.isEnabled());
+    const blocked=page.getByText('لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.',{exact:true});
+    await blocked.waitFor();
+    assert.ok(await confirm.isDisabled());
+    await blocked.scrollIntoViewIfNeeded();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    if(process.env.BTHWANI_BROWSER_COVERAGE_DIR)
+     await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-handover-blocked.png')});
    }finally{
     const reopenRes=await fetch(url+'/stores/'+storeId+'/availability',{method:'PUT',headers:authHeaders,body:JSON.stringify({acceptingOrders:true,pauseReason:'',pickupEnabled:currentAvail.pickupEnabled,deliveryEnabled:currentAvail.deliveryEnabled,revision:latestAvail.revision})});
     assert.equal(reopenRes.status,200,'PUT reopen status '+reopenRes.status);

@@ -121,7 +121,8 @@ async function verify() {
       await orderCard.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).click();
       const holdResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/pay' && r.request().method()==='POST');
       await orderCard.getByRole('button',{name:/^تأكيد حجز /}).click();
-      assert.equal((await holdResponse).status(),200);
+      const holdResult = await holdResponse;
+      assert.equal(holdResult.status(),200,await holdResult.text());
       for (const [action,revision] of [['accept','1'],['mark_ready','2']]) {
         const result = await fetch(url+'/stores/'+storeId+'/orders/'+createdOrder.id+'/transition', {
           method:'POST', headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
@@ -349,6 +350,6 @@ async function verify() {
   }
 }
 verify().catch(error => {
-  console.error(error.name, error.message.split('\n')[0]);
+  console.error(error.stack || error);
   process.exitCode = 1;
 });

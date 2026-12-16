@@ -10,8 +10,12 @@ function searchText(value: string) {
 
 export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number };
 
+export function supportsDelivery(store: PublishedStore) {
+ return store.deliveryEnabled && store.serviceAreas.length > 0;
+}
+
 export function acceptsOrders(store: PublishedStore) {
- return store.acceptingOrders && (!store.scheduleEnabled || store.openNow);
+ return store.acceptingOrders && (store.pickupEnabled || supportsDelivery(store)) && (!store.scheduleEnabled || store.openNow);
 }
 
 export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
@@ -21,10 +25,10 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
  if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
  return stores.filter(store => {
-  const areas = store.serviceAreas ?? [];
+  const areas = supportsDelivery(store) ? store.serviceAreas : [];
   if (filters.acceptingNow && !acceptsOrders(store)) return false;
   if (filters.method === 'pickup' && !store.pickupEnabled) return false;
-  if (filters.method === 'delivery' && !store.deliveryEnabled) return false;
+  if (filters.method === 'delivery' && !areas.length) return false;
   if (filters.serviceAreaId !== undefined && !areas.some(area => area.serviceAreaId === filters.serviceAreaId)) return false;
   if (!text || store.id === id) return true;
   const fields = [store.name, store.city, store.activity, ...areas.flatMap(area => [area.cityName, area.serviceAreaName])].map(searchText);

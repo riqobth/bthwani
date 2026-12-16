@@ -850,6 +850,12 @@ try:
   if os.environ.get('BTHWANI_BROWSER')=='1':
    orders_before_geo_browser=len(get('/orders',a[1])[1])
    wallet_before_geo_browser=get('/wallet',a[1])[1]
+   browser_credit_status,_=call(url,'/operator/wallets/credit','POST',
+    {'requestId':'f1234567-1111-4111-8111-111111111111','personId':1,'amountMinor':1000,'currency':'YER'},token(op[1]))
+   funded_wallet=get('/wallet',a[1])[1]
+   check('service-area browser checkout has explicit synthetic funding',browser_credit_status==200 and
+    funded_wallet[0]['balanceMinor']==wallet_before_geo_browser[0]['balanceMinor']+1000)
+   wallet_before_geo_browser=funded_wallet
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--service-areas'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,geo_area_a['serviceAreaId'] if 'serviceAreaId' in geo_area_a else geo_area_a['id'],f"{geo_city['name']} — {geo_area_a['name']}",a[2],a[3],d[1]]),text=True,timeout=120,check=True)
    after_browser_avail=get(avail_path,d[1])[1]
    cust_orders_after=get('/orders',a[1])[1]
@@ -1231,10 +1237,26 @@ try:
   status,free_cancel=call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('free cancellation restores stock once without refund or journal',status==200 and free_cancel['paymentStatus']=='not_required' and call(url,f'/orders/{fid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,free_cancel) and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
   before_zero=zero_state()
-  check('mixed shared demand still cannot oversell',call(url,'/orders','POST',zero_order(13,[(free_id,3),(paid_id,3)]),token(a[1]))[0]==409 and zero_state()==before_zero)
   mixed_req=zero_order(14,[(paid_id,1),(free_id,2)])
+  check('delivery-only refuses unaddressed paid and mixed orders without effects',
+        all(call(url,'/orders','POST',req,token(a[1]))[0]==409 for req in (zero_order(19,[(paid_id,1)]),mixed_req)) and zero_state()==before_zero)
+  st,zone_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'Synthetic mixed checkout'},token(op[1]))
+  check('create mixed checkout city',st==200)
+  st,zone=call(url,f"/operator/cities/{zone_city['id']}/service-areas",'POST',{'name':'Synthetic mixed zone'},token(op[1]))
+  check('create mixed checkout area',st==200)
+  def mixed_coverage(ids):
+   current=get(avail_path,d[1])[1]
+   writable={k:current[k] for k in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+   st,saved=call(url,avail_path,'PUT',{**writable,'serviceAreaIds':ids},token(d[1]))
+   check('update mixed checkout coverage',st==200 and [area['serviceAreaId'] for area in saved['serviceAreas']]==ids)
+  mixed_coverage([zone['id']])
+  check('active coverage alone cannot authorize an unaddressed order',call(url,'/orders','POST',mixed_req,token(a[1]))[0]==409 and zero_state()==before_zero)
+  destination={'handoverMethod':'delivery','deliveryDestination':{**del_dest,'serviceAreaId':zone['id']}}
+  check('mixed shared demand still cannot oversell',call(url,'/orders','POST',{**zero_order(13,[(free_id,3),(paid_id,3)]),**destination},token(a[1]))[0]==409 and zero_state()==before_zero)
+  mixed_req.update(destination)
   status,mixed=call(url,'/orders','POST',mixed_req,token(a[1]))
-  check('delivery-only mixed checkout succeeds',status==200)
+  check('delivery-only mixed checkout succeeds with reviewed destination',status==200 and mixed['deliveryDestination']['serviceAreaId']==zone['id'])
+  mixed_coverage([])
   set_pickup(True)
   mid=mixed['id']
   check('mixed checkout snapshots free line and reserves total shared demand exactly once',mixed['totalMinor']==150 and any(i['itemId']==free_id and i['unitPriceMinor']==i['lineTotalMinor']==0 and i['quantity']==2 for i in mixed['items']) and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='held:3' and call(url,'/orders','POST',mixed_req,token(a[1]))==(200,mixed))
@@ -1261,7 +1283,7 @@ try:
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
-   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
     check('fixed pack browser order preserves original measured label and exact reservation release',len(pack_orders)==1 and pack_orders[0]['status']=='cancelled' and pack_orders[0]['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={pack_orders[0]['id']}")=='released:3' and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
@@ -1470,8 +1492,14 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     check('shared workspace source edit reaches Merchant through the existing HMR connection',
           b'BTHWANI_SHARED_UI_EDIT_1701' in raw(bundle)[1] and metro.poll() is None and hmr.poll() is None and hlog.read_text().count('OPEN')==1)
     print('Shared UI edit seconds',round(time.monotonic()-t0,3),flush=True)
+    # Reading the HTTP bundle can advance Metro's graph before HMR consumes
+    # the edit. Observe restoration on the same connection first.
+    before_restore=len(hlog.read_text())
     sharedsrc.write_text(sharedsource)
-    wait(lambda:b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
+    wait(lambda:any(line.startswith('update ') and 'SHARED' not in line
+                    for line in hlog.read_text()[before_restore:].splitlines()))
+    check('shared restoration reaches HMR and HTTP without graph errors',
+          'error ' not in hlog.read_text() and b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
     check('shared workspace source restoration keeps API and preview ready',observed()==(200,'initial',expected) and metro.poll() is None)
     t0=time.monotonic();src.write_text(revision('edited'))
     wait(lambda:observed()==(200,'edited',expected))
@@ -1483,7 +1511,8 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     check('failed Go build safely stops API but Metro stays live',raw(bundle)[0]==200 and hmr.poll() is None)
     print('Go safe failure seconds',round(time.monotonic()-t0,3),flush=True)
     t0=time.monotonic();uisrc.write_text(uisource.replace(heading,heading+' BTHWANI_LIVE_UI_TWO'))
-    wait(lambda:'TWO' in hlog.read_text())
+    wait(lambda:any(line.startswith('update ') and 'TWO' in line.split()
+                    for line in hlog.read_text().splitlines()))
     check('same HMR connection delivers edit during Go failure',b'BTHWANI_LIVE_UI_TWO' in raw(bundle)[1] and hlog.read_text().count('OPEN')==1 and 'CLOSED' not in hlog.read_text())
     print('UI edit during backend failure seconds',round(time.monotonic()-t0,3),flush=True)
     t0=time.monotonic();src.write_text(revision('corrected'))

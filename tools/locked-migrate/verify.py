@@ -428,6 +428,8 @@ try:
         result=finish(start(migrations,51))
         if result[0]:print("Delivery destination and custody recovery migration diagnostic",result[2][-2000:],flush=True)
         check("v51 preserves retained order inventory and ledger without granting private transition access",result[0]==0 and version()=="51" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,52))
+        check("v52 preserves retained orders, stock, ledger and pending checkout identities",result[0]==0 and version()=="52" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback)
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)

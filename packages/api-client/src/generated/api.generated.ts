@@ -190,6 +190,7 @@ export interface paths {
         };
         get: operations["ListCustomerOrders"];
         put?: never;
+        /** @description New orders require an eligible handover. Omission of handoverMethod requires pickup to be enabled. Delivery requires a positive total and a destination in an active area served by the Store. Identical retries return the existing order even after availability changes. */
         post: operations["CreateOrder"];
         delete?: never;
         options?: never;

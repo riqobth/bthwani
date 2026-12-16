@@ -296,7 +296,8 @@ def up(role):
     else:
         start(role, app, [ui_bin, "start", "--localhost",
               "--port", "60283", "--max-workers", "4"],
-              {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1"})
+              {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
+               "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity})
     # Replacing a running Go binary on disk leaves the old routes in memory.
     ui_mode = "vite" if role == "operator" else "metro"
     gateway_version = hashlib.sha256((state / "gateway").read_bytes() + ui_mode.encode()).digest()
