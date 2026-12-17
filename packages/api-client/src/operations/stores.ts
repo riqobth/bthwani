@@ -1,0 +1,343 @@
+import type { ClientContext } from "../client-context";
+import type {
+DraftProfile,
+Session,
+SetStoreAvailabilityInput,
+StoreAvailability,
+StoreBranchInput,
+StoreDraft,
+StoreReviewDecision,
+} from "../contracts";
+import type { components } from "../generated/api.generated";
+import { ServiceError } from "../service-error";
+import {
+parseStoreBranch,
+parseStoreBranches,
+validateStoreBranchInput,
+} from "../validation/branches";
+import {
+isNonNilUuid,
+optionalTrimmedText,
+storeId,
+validDraftText,
+} from "../validation/primitives";
+import {
+isValidScheduleClosureDates,
+isValidServiceAreaIds,
+isValidWeeklyHours,
+parseProfile,
+parseStore,
+parseStoreAvailability,
+parseStoreSubmission,
+parseStoreSubmissions,
+sameWeeklyHours,
+} from "../validation/stores";
+export function storesOperations(context: ClientContext) {
+  const { api, headers, contexts, writeHeaders, bounded } = context;
+  return {
+    profile: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/draft", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseProfile(r.data);
+      }),
+    saveProfile: (s: Session, id: number, body: DraftProfile) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        if (
+          ![body.name, body.city, body.address, body.activity].every(
+            validDraftText,
+          )
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT("/stores/{id}/draft", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseProfile(r.data);
+        if (
+          saved.revision === body.revision ||
+          saved.stage !== body.stage ||
+          saved.name !== body.name ||
+          saved.city !== body.city ||
+          saved.address !== body.address ||
+          saved.activity !== body.activity
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+    createDraft: (s: Session, body: StoreDraft) =>
+      bounded(async (signal) => {
+        if (!validDraftText(body.name)) throw new ServiceError(400);
+        const r = await api.POST("/stores", {
+          signal,
+          headers: writeHeaders(s),
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const store = parseStore(r.data);
+        if (store.name !== body.name) throw new ServiceError(503);
+        return store;
+      }),
+    availability: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/captain/availability", {
+          signal,
+          headers: writeHeaders(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const value = r.data;
+        if (
+          !value ||
+          Object.keys(value).length !== 2 ||
+          typeof value.revision !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(value.revision) ||
+          !Number.isSafeInteger(value.remainingSeconds) ||
+          value.remainingSeconds < 0
+        )
+          throw new ServiceError(503);
+        return value;
+      }),
+    setAvailability: (
+      s: Session,
+      body: components["schemas"]["AvailabilityInput"],
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !contexts.has(s) ||
+          !Number.isInteger(body.minutes) ||
+          body.minutes < 0 ||
+          body.minutes > 1440 ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision)
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT("/captain/availability", {
+          signal,
+          headers: writeHeaders(s),
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (r.data?.revision !== String(BigInt(body.revision) + BigInt(1)))
+          throw new ServiceError(503);
+      }),
+    storeBranches: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/branches", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreBranches(r.data, id);
+      }),
+    saveStoreBranch: (
+      s: Session,
+      id: number,
+      branchId: string,
+      input: StoreBranchInput,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !isNonNilUuid(branchId))
+          throw new ServiceError(400);
+        const body = validateStoreBranchInput(input);
+        const r = await api.PUT("/stores/{id}/branches/{branchId}", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, branchId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseStoreBranch(r.data, id);
+        if (
+          saved.id !== branchId.toLowerCase() ||
+          saved.name !== body.name ||
+          saved.address !== body.address ||
+          saved.serviceAreaId !== body.serviceAreaId ||
+          saved.enabled !== body.enabled ||
+          (body.pickupPublic !== undefined &&
+            saved.pickupPublic !== body.pickupPublic) ||
+          (saved.revision !== body.revision &&
+            saved.revision !== String(BigInt(body.revision) + BigInt(1)))
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+    storeAvailability: (s: Session, id: number): Promise<StoreAvailability> =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/availability", {
+          signal,
+          headers: headers(s),
+          params: {
+            path: { id },
+            query: { includeServiceAreas: true, includeDeliverySources: true },
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreAvailability(r.data);
+      }),
+    setStoreAvailability: (
+      s: Session,
+      id: number,
+      body: SetStoreAvailabilityInput,
+    ): Promise<StoreAvailability> =>
+      bounded(async (signal) => {
+        const hasWeeklySettings =
+          body.scheduleEnabled !== undefined || body.weeklyHours !== undefined;
+        const hasClosureSettings = body.closedDates !== undefined;
+        const hasServiceAreas = body.serviceAreaIds !== undefined;
+        const hasStoreDelivery = body.storeDeliveryEnabled !== undefined;
+        const hasPlatformDelivery = body.platformDeliveryEnabled !== undefined;
+        if (
+          !storeId(id) ||
+          typeof body.acceptingOrders !== "boolean" ||
+          typeof body.pickupEnabled !== "boolean" ||
+          typeof body.deliveryEnabled !== "boolean" ||
+          (!body.pickupEnabled && !body.deliveryEnabled) ||
+          (hasStoreDelivery &&
+            typeof body.storeDeliveryEnabled !== "boolean") ||
+          (hasPlatformDelivery &&
+            typeof body.platformDeliveryEnabled !== "boolean") ||
+          (body.deliveryEnabled &&
+            body.storeDeliveryEnabled === false &&
+            body.platformDeliveryEnabled === false) ||
+          (hasWeeklySettings &&
+            (typeof body.scheduleEnabled !== "boolean" ||
+              !isValidWeeklyHours(body.weeklyHours))) ||
+          (hasClosureSettings &&
+            !isValidScheduleClosureDates(body.closedDates)) ||
+          (hasServiceAreas && !isValidServiceAreaIds(body.serviceAreaIds)) ||
+          typeof body.revision !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision)
+        )
+          throw new ServiceError(400);
+        const closedDates = body.closedDates
+          ?.slice()
+          .sort((left, right) => left.localeCompare(right, "en"));
+        const serviceAreaIds = body.serviceAreaIds
+          ?.slice()
+          .sort((left, right) => left - right);
+        const reason = optionalTrimmedText(body.pauseReason, 200, false, 400);
+        if (body.acceptingOrders && reason !== "") throw new ServiceError(400);
+        const r = await api.PUT("/stores/{id}/availability", {
+          signal,
+          headers: writeHeaders(s),
+          params: {
+            path: { id },
+            query: { includeServiceAreas: true, includeDeliverySources: true },
+          },
+          body: {
+            acceptingOrders: body.acceptingOrders,
+            pauseReason: reason,
+            pickupEnabled: body.pickupEnabled,
+            deliveryEnabled: body.deliveryEnabled,
+            revision: body.revision,
+            ...(hasWeeklySettings
+              ? {
+                  scheduleEnabled: body.scheduleEnabled,
+                  weeklyHours: body.weeklyHours,
+                }
+              : {}),
+            ...(hasClosureSettings ? { closedDates } : {}),
+            ...(hasServiceAreas ? { serviceAreaIds } : {}),
+            ...(hasStoreDelivery
+              ? { storeDeliveryEnabled: body.storeDeliveryEnabled }
+              : {}),
+            ...(hasPlatformDelivery
+              ? { platformDeliveryEnabled: body.platformDeliveryEnabled }
+              : {}),
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (
+          hasServiceAreas &&
+          (!r.data || !Object.hasOwn(r.data, "serviceAreas"))
+        )
+          throw new ServiceError(503);
+        if (
+          (hasStoreDelivery || hasPlatformDelivery) &&
+          (!r.data ||
+            !Object.hasOwn(r.data, "storeDeliveryEnabled") ||
+            !Object.hasOwn(r.data, "platformDeliveryEnabled"))
+        )
+          throw new ServiceError(503);
+        const saved = parseStoreAvailability(r.data);
+        if (
+          saved.acceptingOrders !== body.acceptingOrders ||
+          saved.pauseReason !== reason ||
+          saved.pickupEnabled !== body.pickupEnabled ||
+          saved.deliveryEnabled !== body.deliveryEnabled ||
+          (hasStoreDelivery &&
+            saved.storeDeliveryEnabled !== body.storeDeliveryEnabled) ||
+          (hasPlatformDelivery &&
+            saved.platformDeliveryEnabled !== body.platformDeliveryEnabled) ||
+          (hasWeeklySettings &&
+            (saved.scheduleEnabled !== body.scheduleEnabled ||
+              !body.weeklyHours ||
+              !sameWeeklyHours(saved.weeklyHours, body.weeklyHours))) ||
+          (hasClosureSettings &&
+            JSON.stringify(saved.closedDates) !==
+              JSON.stringify(closedDates)) ||
+          (hasServiceAreas &&
+            JSON.stringify(
+              saved.serviceAreas
+                .map((area) => area.serviceAreaId)
+                .sort((left, right) => left - right),
+            ) !== JSON.stringify(serviceAreaIds)) ||
+          saved.revision !== String(BigInt(body.revision) + BigInt(1))
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+    storeSubmissions: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/store-submissions", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreSubmissions(r.data);
+      }),
+    decideStoreSubmission: (
+      s: Session,
+      id: number,
+      body: StoreReviewDecision,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          (body.decision !== "publish" &&
+            body.decision !== "publish_direct" &&
+            body.decision !== "return_to_draft") ||
+          typeof body.revision !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision) ||
+          typeof body.note !== "string" ||
+          /^\p{White_Space}|\p{White_Space}$/u.test(body.note) ||
+          Array.from(body.note).length > 240 ||
+          !validDraftText(body.note) ||
+          (body.decision === "return_to_draft" && body.note.trim().length === 0)
+        )
+          throw new ServiceError(400);
+        const r = await api.POST("/operator/store-submissions/{id}/decision", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseStoreSubmission(r.data);
+        if (saved.id !== id || saved.revision === body.revision)
+          throw new ServiceError(503);
+        return saved;
+      }),
+  };
+}

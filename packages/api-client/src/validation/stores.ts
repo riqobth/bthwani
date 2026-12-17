@@ -1,7 +1,7 @@
+import type { ActiveServiceArea,DraftProfile,PublishedStore,Store,StoreAvailability,StoreScheduleClosureDates,StoreSubmission,WeeklyHours } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocations } from './branches';
-import type { ActiveServiceArea,Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission,StoreScheduleClosureDates,WeeklyHours } from '../contracts';
-import { record,storeId,validDraftText,trimmedText,optionalTrimmedText } from './primitives';
+import { optionalTrimmedText,record,storeId,trimmedText,validDraftText } from './primitives';
 
 export function parseStore(v:unknown):Store{
  if(!record(v)||Array.isArray(v)||!storeId(v.id)||typeof v.name!=='string'||v.name.length===0||Object.keys(v).some(k=>k!=='id'&&k!=='name'))throw new ServiceError(503);
@@ -190,4 +190,10 @@ export function parseStoreAvailability(value:unknown):StoreAvailability{
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
   scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,
   timeZone:'Asia/Aden',weeklyHours,closedDates:value.closedDates,serviceAreas,revision:value.revision};
+}
+
+
+export function sameWeeklyHours(left:WeeklyHours,right:WeeklyHours):boolean{
+ return left.length===right.length&&left.every((day,index)=>day.length===right[index]!.length&&day.every((period,periodIndex)=>
+  period.opensAt===right[index]![periodIndex]!.opensAt&&period.closesAt===right[index]![periodIndex]!.closesAt));
 }

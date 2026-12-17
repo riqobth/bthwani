@@ -1,0 +1,250 @@
+package commerce
+
+import (
+	"errors"
+	"strconv"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+	"net/http"
+)
+
+func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
+	if (input.HandoverMethod == nil) != (order.HandoverMethod == nil) ||
+		(input.HandoverMethod != nil && *input.HandoverMethod != *order.HandoverMethod) {
+		return false
+	}
+	if (input.PickupSelection == nil) != (order.PickupLocation == nil) ||
+		input.PickupSelection != nil && (input.PickupSelection.BranchId != order.PickupLocation.BranchId || input.PickupSelection.Revision != order.PickupLocation.Revision) {
+		return false
+	}
+
+	inputSource := input.DeliverySource
+	if inputSource == nil && input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery {
+		legacyStoreSource := httpapi.DeliverySourceStore
+		inputSource = &legacyStoreSource
+	}
+	if (inputSource == nil) != (order.DeliverySource == nil) ||
+		(inputSource != nil && *inputSource != *order.DeliverySource) {
+		return false
+	}
+	if (input.DeliveryDestination == nil) != (order.DeliveryDestination == nil) {
+		return false
+	}
+	if input.DeliveryDestination != nil && (order.DeliveryDestination.ServiceAreaId != input.DeliveryDestination.ServiceAreaId ||
+		order.DeliveryDestination.Address != input.DeliveryDestination.Address ||
+		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName) {
+		return false
+	}
+	if input.Items[0].Expected == nil {
+		return true
+	}
+	offers := make(map[int64]*httpapi.ExpectedOffer, len(input.Items))
+	for _, item := range input.Items {
+		offers[item.ItemId] = item.Expected
+	}
+	for _, line := range order.Items {
+		e := offers[line.ItemId]
+		if e == nil || e.Currency != order.Currency || e.PriceMinor != line.UnitPriceMinor || e.Title != line.Title || e.Unit != line.Unit {
+			return false
+		}
+		delete(offers, line.ItemId)
+	}
+	return len(offers) == 0
+}
+
+func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	input, itemIDs, quantities, ok := decodeCreateOrder(r.Body)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	tx, err := a.db.Begin(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	a.queries = a.queries.WithTx(tx)
+	reviewed, err := checkoutBody(input)
+	if err != nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	guard, err := a.queries.GuardCheckoutAttempt(r.Context(), commercequeries.GuardCheckoutAttemptParams{
+		Subject: subj, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if guard == -4 {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	if guard != 1 {
+		httpapi.WriteError(w, 409)
+		return
+	}
+	var handoverMethod, deliveryAddress, recipientName, deliverySource pgtype.Text
+	var serviceAreaID pgtype.Int8
+	if input.HandoverMethod != nil {
+		handoverMethod = pgtype.Text{String: string(*input.HandoverMethod), Valid: true}
+	}
+	if input.DeliverySource != nil {
+		deliverySource = pgtype.Text{String: string(*input.DeliverySource), Valid: true}
+	} else if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery {
+		deliverySource = pgtype.Text{String: string(httpapi.DeliverySourceStore), Valid: true}
+	}
+	if input.DeliveryDestination != nil {
+		serviceAreaID = pgtype.Int8{Int64: input.DeliveryDestination.ServiceAreaId, Valid: true}
+		deliveryAddress = pgtype.Text{String: input.DeliveryDestination.Address, Valid: true}
+		recipientName = pgtype.Text{String: input.DeliveryDestination.RecipientName, Valid: true}
+	}
+	var branch pgtype.UUID
+	var pickupRevision pgtype.Int8
+	if input.PickupSelection != nil {
+		branch = pgtype.UUID{Bytes: input.PickupSelection.BranchId, Valid: true}
+		parsed, _ := strconv.ParseInt(input.PickupSelection.Revision, 10, 64)
+		pickupRevision = pgtype.Int8{Int64: parsed, Valid: true}
+	}
+	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
+		Subject:         subj,
+		TargetStore:     input.StoreId,
+		RequestKey:      pgtype.UUID{Bytes: input.RequestId, Valid: true},
+		ItemIds:         itemIDs,
+		Quantities:      quantities,
+		HandoverMethod:  handoverMethod,
+		ServiceAreaID:   serviceAreaID,
+		DeliveryAddress: deliveryAddress,
+		RecipientName:   recipientName,
+		DeliverySource:  deliverySource,
+		PickupBranch:    branch, PickupRevision: pickupRevision,
+	})
+	switch {
+	case err != nil:
+		httpapi.WriteError(w, 503)
+	case orderID == -4:
+		httpapi.WriteError(w, 403)
+	case orderID == -2:
+		httpapi.WriteError(w, 400)
+	case orderID == 0:
+		httpapi.WriteError(w, 404)
+	case orderID < 0:
+		httpapi.WriteError(w, 409)
+	default:
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpapi.WriteError(w, 404)
+			return
+		}
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if !matchesOffers(input, order) {
+			httpapi.WriteError(w, 409)
+			return
+		}
+		if err := tx.Commit(r.Context()); err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, order)
+	}
+}
+
+func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	rev, ok := decodeOrderCancel(r.Body)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	next, err := a.queries.CancelCustomerOrder(r.Context(), commercequeries.CancelCustomerOrderParams{
+		Subject:     subj,
+		TargetOrder: id,
+		Expected:    rev,
+	})
+	switch {
+	case err != nil:
+		httpapi.WriteError(w, 503)
+	case next == 0:
+		httpapi.WriteError(w, 404)
+	case next < 0:
+		httpapi.WriteError(w, 409)
+	default:
+		order, err := a.loadCustomerOrder(r.Context(), subj, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpapi.WriteError(w, 404)
+			return
+		}
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, order)
+	}
+}
+
+func (a Commerce) TransitionStoreOrder(w http.ResponseWriter, r *http.Request, id int64, orderId int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(orderId) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	action, rev, ok := decodeOrderTransition(r.Body)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	subj := pgtype.UUID{Bytes: subject, Valid: true}
+	next, err := a.queries.TransitionStoreOrder(r.Context(), commercequeries.TransitionStoreOrderParams{
+		Subject:     subj,
+		TargetStore: id,
+		TargetOrder: orderId,
+		Expected:    rev,
+		Action:      string(action),
+	})
+	switch {
+	case err != nil:
+		httpapi.WriteError(w, 503)
+	case next == 0:
+		httpapi.WriteError(w, 404)
+	case next < 0:
+		httpapi.WriteError(w, 409)
+	default:
+		order, err := a.loadStoreOrder(r.Context(), subj, id, orderId)
+		if errors.Is(err, pgx.ErrNoRows) {
+			httpapi.WriteError(w, 404)
+			return
+		}
+		if err != nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, order)
+	}
+}

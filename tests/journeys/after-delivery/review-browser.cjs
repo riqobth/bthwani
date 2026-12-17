@@ -15,7 +15,7 @@ async function verify(){
    const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps',role,'dist');
    await page.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
+    if(pathname==='/'||(role==='customer'&&/^\/store\/[1-9][0-9]*$/.test(pathname)))return route.fulfill({path:path.join(root,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(root,'.'+pathname);
      assert.ok(file.startsWith(root+path.sep));
@@ -31,6 +31,13 @@ async function verify(){
    return page;
   };
   const buyer=await open('customer',customer,'/?order='+order.id);
+  await buyer.getByTestId('customer-order-receipt').waitFor();
+  await buyer.goto(url+'/store/'+order.storeId);
+  await buyer.getByText(storeName,{exact:true}).first().waitFor();
+  await buyer.reload();
+  await buyer.getByText(storeName,{exact:true}).first().waitFor();
+  await buyer.goto(url+'/?order='+order.id);
+  await buyer.getByTestId('customer-order-receipt').waitFor();
   const store=await open('merchant',merchant,'/');
   await store.getByText(storeName,{exact:true}).first().click();
   const receipt=buyer.getByTestId('customer-order-receipt');

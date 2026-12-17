@@ -1,3 +1,5 @@
+import {LedgerTables} from './LedgerTables';
+import {CommissionSettings} from './CommissionSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -20,27 +22,6 @@ interface LedgerOverviewPanelProps {
   onUnauthorized: () => void;
   onForbidden: () => void;
 }
-
-const OWNER_LABELS: Record<LedgerAccount['ownerType'], string> = {
-  platform: 'منصة',
-  customer: 'عميل',
-  merchant: 'تاجر',
-  captain: 'كابتن',
-};
-
-const KIND_LABELS: Record<LedgerAccount['accountKind'], string> = {
-  available: 'متاح',
-  escrow: 'ضمان',
-  clearing: 'مقاصة',
-  revenue: 'إيرادات',
-};
-
-const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; color: string }> = {
-  topup: { text: 'شحن محفظة', color: 'success' },
-  order_hold: { text: 'حجز طلب', color: 'processing' },
-  order_release: { text: 'فك حجز', color: 'warning' },
-  order_settle: { text: 'تسوية طلب', color: 'default' },
-};
 
 export function LedgerOverviewPanel({
   client,
@@ -201,49 +182,6 @@ export function LedgerOverviewPanel({
     finally { setBusyKey(null); }
   }
 
-  const accountColumns: ColumnsType<LedgerAccount> = [
-    { title: 'رقم الحساب', dataIndex: 'id', key: 'id', width: 110 },
-    {
-      title: 'نوع المالك',
-      dataIndex: 'ownerType',
-      key: 'ownerType',
-      render: (t: LedgerAccount['ownerType']) => <Tag>{OWNER_LABELS[t]}</Tag>,
-    },
-    { title: 'رقم المالك', dataIndex: 'ownerId', key: 'ownerId', width: 110 },
-    {
-      title: 'الغرض',
-      dataIndex: 'accountKind',
-      key: 'accountKind',
-      render: (k: LedgerAccount['accountKind']) => <Tag color="processing">{KIND_LABELS[k]}</Tag>,
-    },
-    { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
-    {
-      title: 'الرصيد',
-      dataIndex: 'balanceMinor',
-      key: 'balanceMinor',
-      render: (b: number) => (
-        <Typography.Text type={b < 0 ? 'danger' : undefined} strong>
-          {b}
-        </Typography.Text>
-      ),
-    },
-  ];
-
-  const entryColumns: ColumnsType<LedgerEntrySummary> = [
-    { title: 'رقم القيد', dataIndex: 'entryId', key: 'entryId', width: 110 },
-    {
-      title: 'نوع العملية',
-      dataIndex: 'referenceType',
-      key: 'referenceType',
-      render: (t: LedgerEntrySummary['referenceType']) => (
-        <Tag color={REF_LABELS[t].color}>{REF_LABELS[t].text}</Tag>
-      ),
-    },
-    { title: 'المرجع', dataIndex: 'referenceId', key: 'referenceId', width: 110 },
-    { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor' },
-    { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
-  ];
-
   const commissionColumns: ColumnsType<StoreCommission> = [
     { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
     { title: 'اسم المتجر', dataIndex: 'storeName', key: 'storeName' },
@@ -299,80 +237,10 @@ export function LedgerOverviewPanel({
           }}
         />
       </Card>
-      <Card size="small" title="إعدادات العمولة التجريبية للمتاجر">
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
-          <Form layout="inline" onFinish={() => void handleSaveCommission()} style={{ rowGap: 12 }}>
-            <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
-              <Input
-                id="commission-store-id"
-                inputMode="numeric"
-                dir="ltr"
-                value={storeIdInput}
-                onChange={event => setStoreIdInput(event.target.value)}
-                disabled={busyKey !== null}
-              />
-            </Form.Item>
-            <Form.Item label="نسبة العمولة (bps)" htmlFor="commission-bps" required>
-              <Input
-                id="commission-bps"
-                inputMode="numeric"
-                dir="ltr"
-                value={bpsInput}
-                onChange={event => setBpsInput(event.target.value)}
-                disabled={busyKey !== null}
-              />
-            </Form.Item>
-            <Form.Item>
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={busyKey === 'commission'}
-                disabled={busyKey !== null && busyKey !== 'commission'}
-              >
-                حفظ العمولة
-              </Button>
-            </Form.Item>
-          </Form>
-          <Table<StoreCommission>
-            rowKey="storeId"
-            columns={commissionColumns}
-            dataSource={commissions}
-            loading={loading}
-            pagination={false}
-            scroll={{ x: 'max-content' }}
-            locale={{
-              emptyText: <Typography.Text type="secondary">لا توجد متاجر مسجلة حاليًا.</Typography.Text>,
-            }}
-          />
-        </Space>
-      </Card>
-      <Card size="small" title="حسابات دفتر الأستاذ">
-        <Table<LedgerAccount>
-          rowKey="id"
-          columns={accountColumns}
-          dataSource={accounts}
-          loading={loading}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{
-            emptyText: <Typography.Text type="secondary">لا توجد حسابات مالية مسجلة بعد.</Typography.Text>,
-          }}
-        />
-      </Card>
-      <Card size="small" title="آخر القيود المحاسبية">
-        <Table<LedgerEntrySummary>
-          rowKey="entryId"
-          columns={entryColumns}
-          dataSource={entries}
-          loading={loading}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{
-            emptyText: <Typography.Text type="secondary">لا توجد قيود محاسبية مسجلة بعد.</Typography.Text>,
-          }}
-        />
-      </Card>
+      <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
+       storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
+       onSave={handleSaveCommission}/>
+      <LedgerTables accounts={accounts} entries={entries} loading={loading}/>
     </Space>
   );
 }

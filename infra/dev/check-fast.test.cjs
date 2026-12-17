@@ -289,7 +289,7 @@ test('a theme-only edit does not compile or run product client tests', () => {
 });
 
 test('a feature-only edit does not run the theme suite', () => {
-  const step = planChecks(['apps/customer/src/features/discovery/cart.ts']).find(x => x.id === 'client');
+  const step = planChecks(['apps/customer/src/features/cart/cart.ts']).find(x => x.id === 'client');
   assert.deepEqual(step.args, ['test:client', 'client']);
 });
 

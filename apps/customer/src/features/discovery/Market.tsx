@@ -1,22 +1,25 @@
-import { useEffect, useState } from 'react';
-import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
+import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type ReviewedCheckout } from '@bthwani/api-client';
+import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
+import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
-import { ServiceError, type ActiveServiceArea, type CustomerAddress, type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
-import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,visibleDrafts,type Cart } from './cart';
+import { router,useGlobalSearchParams } from 'expo-router';
+import { useEffect,useState } from 'react';
+import { StoreCartShortcuts } from '../cart/StoreCartShortcuts';
+import { draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
+import type { CartDraftBook } from '../cart/useCartDraftBook';
+import { BasketReview } from '../checkout/BasketReview';
+import { recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
+import { StoreExperience } from '../stores/StoreExperience';
+import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
-import { MarketplaceResults,StoreCartShortcuts,StoreExperience } from './StoreExperience';
-import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
-import type { CartDraftBook } from './useCartDraftBook';
-import { BasketReview } from './BasketReview';
-import { recordReviewOutcome,type BasketReviewFlow } from './basket-review-flow';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
 export function Market({api,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
- const {shop}=useLocalSearchParams<{shop?:string}>();
+ const {shop:legacyShop,id}=useGlobalSearchParams<{shop?:string;id?:string}>();
+ const shop=id??legacyShop;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
  const [query,setQuery]=useState('');
@@ -61,7 +64,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    activeAttempts.find(attempt=>attempt.requestId===recovery?.requestId)??activeAttempts[0]:undefined);
  function showRecovery(requestId:string|null){
   if(!scope||!canCheckout)return;
-  setRecoveryView({scope,requestId});router.setParams({shop:undefined});
+  setRecoveryView({scope,requestId});router.replace('/');
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
  useEffect(()=>setRecoveryView(undefined),[owner]);
@@ -119,7 +122,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
-   const retiredCart=updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
+   const retiredCart=updateCart(body.storeId,()=>({}));router.replace('/');
    setRefresh(n=>n+1);
    const confirmed='تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
    if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
@@ -153,7 +156,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
     if(!updateCart(retry.storeId,()=>({})))return 'تعذّر حذف مسودة السلة من هذا الجهاز. أبقينا المحاولة للاسترجاع.';
     await client.closeCheckoutAttempt(session,retry.requestId);
-    setConfirmClose(false);setRefresh(n=>n+1);router.setParams({shop:undefined});
+    setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
    <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
@@ -177,7 +180,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
  const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
  const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
- function openCanonicalStore(id:number){setDiscard(undefined);router.setParams({shop:String(id)})}
+ function openCanonicalStore(id:number){setDiscard(undefined);router.replace({pathname:'/store/[id]',params:{id:String(id)}})}
  function openStore(id:number){setReviewFlow(undefined);openCanonicalStore(id)}
  function continueReview(id:number){
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
@@ -207,7 +210,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   </Button>:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   <Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>

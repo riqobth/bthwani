@@ -1,0 +1,262 @@
+import type { ClientContext } from "../client-context";
+import type {
+AfterDeliveryReason,
+CustomerOrderFilter,
+OrderPage,
+OrderPageFilter,
+OrderTransitionInput,
+ReturnInspectionInput,
+Session,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import {
+customerOrder,
+isReviewReason,
+parseAfterDeliveryReview,
+parseOrder,
+parseOrderPage,
+parseOrders,
+parseReturnInspection,
+validReturnCondition,
+} from "../validation/commerce";
+import { storeId } from "../validation/primitives";
+export function ordersOperations(context: ClientContext) {
+  const { api, headers, contexts, writeHeaders, bounded } = context;
+  return {
+    storeOrders: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/orders", {
+          signal,
+          headers: headers(s),
+          params: {
+            path: { id },
+            query: {
+              includeAfterDeliveryReview: true,
+              includeReturnInspection: true,
+            },
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const rows = parseOrders(r.data);
+        if (rows.some((order) => order.storeId !== id))
+          throw new ServiceError(503);
+        return rows;
+      }),
+    storeOrderPage: (
+      s: Session,
+      id: number,
+      state: OrderPageFilter,
+      before?: number,
+    ) =>
+      bounded(async (signal): Promise<OrderPage> => {
+        if (
+          !storeId(id) ||
+          !["all", "active", "past", "follow_up"].includes(state) ||
+          (before !== undefined && !storeId(before))
+        )
+          throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/orders/page", {
+          signal,
+          headers: headers(s),
+          params: {
+            path: { id },
+            query: { state, ...(before === undefined ? {} : { before }) },
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = parseOrderPage(r.data, state, before, parseOrder);
+        if (page.items.some((order) => order.storeId !== id))
+          throw new ServiceError(503);
+        return page;
+      }),
+    storeOrderByID: (s: Session, id: number, orderId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(orderId)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/orders/{orderId}", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, orderId } },
+        });
+        if (r.response.status === 404) return null;
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const order = parseOrder(r.data);
+        if (order.id !== orderId || order.storeId !== id)
+          throw new ServiceError(503);
+        return order;
+      }),
+    transitionStoreOrder: (
+      s: Session,
+      id: number,
+      orderId: number,
+      body: OrderTransitionInput,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(orderId) ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision) ||
+          ![
+            "accept",
+            "reject",
+            "mark_ready",
+            "complete",
+            "authorize",
+            "reoffer",
+          ].includes(body.action)
+        )
+          throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/orders/{orderId}/transition", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id, orderId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseOrder(r.data);
+        if (saved.id !== orderId || saved.storeId !== id)
+          throw new ServiceError(503);
+        return saved;
+      }),
+    customerOrders: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/orders", {
+          signal,
+          headers: writeHeaders(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseOrders(r.data, customerOrder);
+      }),
+    customerOrderPage: (
+      s: Session,
+      state: CustomerOrderFilter,
+      before?: number,
+    ) =>
+      bounded(async (signal): Promise<OrderPage> => {
+        if (
+          !contexts.has(s) ||
+          !["all", "active", "past"].includes(state) ||
+          (before !== undefined && !storeId(before))
+        )
+          throw new ServiceError(400);
+        const r = await api.GET("/orders/page", {
+          signal,
+          headers: writeHeaders(s),
+          params: {
+            query: { state, ...(before === undefined ? {} : { before }) },
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseOrderPage(r.data, state, before, customerOrder);
+      }),
+    customerOrderByID: (
+      s: Session,
+      id: number,
+      includeAfterDeliveryReview = false,
+      includeReturnInspection = false,
+    ) =>
+      bounded(async (signal) => {
+        if (!contexts.has(s) || !storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/orders/{id}", {
+          signal,
+          headers: writeHeaders(s),
+          params: {
+            path: { id },
+            ...(includeAfterDeliveryReview || includeReturnInspection
+              ? {
+                  query: {
+                    includeAfterDeliveryReview,
+                    includeReturnInspection,
+                  },
+                }
+              : {}),
+          },
+        });
+        if (r.response.status === 404) return null;
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const order = customerOrder(r.data);
+        if (order.id !== id) throw new ServiceError(503);
+        return order;
+      }),
+    reportAfterDeliveryReview: (
+      s: Session,
+      id: number,
+      reason: AfterDeliveryReason,
+    ) =>
+      bounded(async (signal) => {
+        if (!contexts.has(s) || !storeId(id) || !isReviewReason(reason))
+          throw new ServiceError(400);
+        const r = await api.PUT("/orders/{id}/after-delivery-review", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body: { reason },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const info = parseAfterDeliveryReview(r.data);
+        if (info.orderId !== id || info.reason !== reason)
+          throw new ServiceError(503);
+        return info;
+      }),
+    acknowledgeAfterDeliveryReview: (s: Session, id: number, orderId: number) =>
+      bounded(async (signal) => {
+        if (!contexts.has(s) || !storeId(id) || !storeId(orderId))
+          throw new ServiceError(400);
+        const r = await api.PUT(
+          "/stores/{id}/orders/{orderId}/after-delivery-review",
+          {
+            signal,
+            headers: writeHeaders(s),
+            params: { path: { id, orderId } },
+            body: { action: "acknowledge" },
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const info = parseAfterDeliveryReview(r.data);
+        if (info.orderId !== orderId || info.acknowledgedAt === null)
+          throw new ServiceError(503);
+        return info;
+      }),
+    recordReturnInspection: (
+      s: Session,
+      id: number,
+      orderId: number,
+      itemId: number,
+      body: ReturnInspectionInput,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !contexts.has(s) ||
+          !storeId(id) ||
+          !storeId(orderId) ||
+          !storeId(itemId) ||
+          (body.action === "receive"
+            ? !Number.isInteger(body.quantity) ||
+              body.quantity < 1 ||
+              body.quantity > 10000
+            : !validReturnCondition(body.condition))
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT(
+          "/stores/{id}/orders/{orderId}/returns/{itemId}",
+          {
+            signal,
+            headers: writeHeaders(s),
+            params: { path: { id, orderId, itemId } },
+            body,
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const row = parseReturnInspection(r.data);
+        if (
+          row.orderId !== orderId ||
+          row.itemId !== itemId ||
+          (body.action === "receive"
+            ? row.quantity !== body.quantity
+            : row.condition !== body.condition)
+        )
+          throw new ServiceError(503);
+        return row;
+      }),
+  };
+}

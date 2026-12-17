@@ -1,0 +1,155 @@
+package commerce
+
+import (
+	"bytes"
+	"io"
+	"strconv"
+
+	"encoding/json"
+	"github.com/google/uuid"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+	"unicode/utf8"
+)
+
+func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
+	var out httpapi.CreateOrderInput
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
+		[]string{"requestId", "storeId", "items"},
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection"})
+	if !ok {
+		return out, nil, nil, false
+	}
+	reqStr, okR := fields["requestId"].(string)
+	reqID, err := uuid.Parse(reqStr)
+	storeID, okS := httpapi.ParseStrictInt64(fields["storeId"], 1, 9007199254740991)
+	rawItems, okI := fields["items"].([]any)
+	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 || !okS || !okI || len(rawItems) < 1 || len(rawItems) > 50 {
+		return out, nil, nil, false
+	}
+
+	if handoverRaw, hasHandover := fields["handoverMethod"]; hasHandover {
+		methodStr, okM := handoverRaw.(string)
+		method := httpapi.HandoverMethod(methodStr)
+		if !okM || !method.Valid() {
+			return out, nil, nil, false
+		}
+		out.HandoverMethod = &method
+	}
+	if destRaw, hasDest := fields["deliveryDestination"]; hasDest {
+		if out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
+			return out, nil, nil, false
+		}
+		destObj, okD := destRaw.(map[string]any)
+		if !okD || len(destObj) != 3 {
+			return out, nil, nil, false
+		}
+		areaID, okArea := httpapi.ParseStrictInt64(destObj["serviceAreaId"], 1, 9007199254740991)
+		address, okAddr := destObj["address"].(string)
+		recipient, okRec := destObj["recipientName"].(string)
+		if !okArea || !okAddr || !okRec ||
+			address == "" || !httpapi.ValidTextField(address, 240) ||
+			recipient == "" || !httpapi.ValidTextField(recipient, 100) {
+			return out, nil, nil, false
+		}
+		out.DeliveryDestination = &httpapi.DeliveryDestinationInput{
+			ServiceAreaId: areaID,
+			Address:       address,
+			RecipientName: recipient,
+		}
+	}
+	if sourceRaw, hasSource := fields["deliverySource"]; hasSource {
+		sourceStr, ok := sourceRaw.(string)
+		source := httpapi.DeliverySource(sourceStr)
+		if !ok || !source.Valid() || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
+			return out, nil, nil, false
+		}
+		out.DeliverySource = &source
+	}
+	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
+		return out, nil, nil, false
+	}
+
+	if raw, found := fields["pickupSelection"]; found {
+		choice, ok := raw.(map[string]any)
+		if !ok || len(choice) != 2 || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup {
+			return out, nil, nil, false
+		}
+		key, _ := choice["branchId"].(string)
+		branch, err := uuid.Parse(key)
+		revision, _ := choice["revision"].(string)
+		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); err != nil || len(key) != 36 || branch == uuid.Nil || !valid {
+			return out, nil, nil, false
+		}
+		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
+	}
+
+	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
+	itemIDs := make([]int64, 0, len(rawItems))
+	quantities := make([]int32, 0, len(rawItems))
+	seen := make(map[int64]struct{}, len(rawItems))
+
+	for _, entry := range rawItems {
+		obj, ok := entry.(map[string]any)
+		_, reviewed := obj["expected"]
+		if !ok || (!reviewed && len(obj) != 2) || (reviewed && len(obj) != 3) || (len(items) > 0 && reviewed != (items[0].Expected != nil)) {
+			return out, nil, nil, false
+		}
+		var expected *httpapi.ExpectedOffer
+		if reviewed {
+			e, ok := obj["expected"].(map[string]any)
+			if !ok || len(e) != 4 {
+				return out, nil, nil, false
+			}
+			title, _ := e["title"].(string)
+			unit, _ := e["unit"].(string)
+			currency, _ := e["currency"].(string)
+			price, ok := httpapi.ParseStrictInt64(e["priceMinor"], 0, 9007199254740991)
+			if !ok || !httpapi.ValidCurrencyCodeSyntax(currency) || title == "" || !httpapi.ValidTextField(title, 120) || unit == "" || !httpapi.ValidTextField(unit, 40) {
+				return out, nil, nil, false
+			}
+			expected = &httpapi.ExpectedOffer{Title: title, Unit: unit, Currency: currency, PriceMinor: price}
+		}
+		itemID, okID := httpapi.ParseStrictInt64(obj["itemId"], 1, 9007199254740991)
+		qty, okQ := httpapi.ParseStrictInt32(obj["quantity"], 1, 10000)
+		if !okID || !okQ {
+			return out, nil, nil, false
+		}
+		if _, dup := seen[itemID]; dup {
+			return out, nil, nil, false
+		}
+		seen[itemID] = struct{}{}
+		items = append(items, httpapi.OrderItemInput{ItemId: itemID, Quantity: qty, Expected: expected})
+		itemIDs = append(itemIDs, itemID)
+		quantities = append(quantities, qty)
+	}
+
+	return httpapi.CreateOrderInput{
+		RequestId:           reqID,
+		StoreId:             storeID,
+		Items:               items,
+		HandoverMethod:      out.HandoverMethod,
+		DeliverySource:      out.DeliverySource,
+		DeliveryDestination: out.DeliveryDestination,
+		PickupSelection:     out.PickupSelection,
+	}, itemIDs, quantities, true
+}
+
+func decodeOrderCancel(body io.Reader) (int64, bool) {
+	raw, err := io.ReadAll(io.LimitReader(body, 4097))
+	if err != nil || len(raw) > 4096 || !utf8.Valid(raw) {
+		return 0, false
+	}
+	f, ok := httpapi.DecodeStringFields(bytes.NewReader(raw), 4096, "revision")
+	if !ok {
+		return 0, false
+	}
+	rev, err := strconv.ParseInt(f["revision"], 10, 64)
+	if err != nil || rev < 1 || strconv.FormatInt(rev, 10) != f["revision"] {
+		return 0, false
+	}
+	return rev, true
+}
+
+func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, int64, bool) {
+	return httpapi.DecodeRevisionAction[httpapi.OrderTransitionInputAction](body)
+}
