@@ -380,7 +380,7 @@ async function verify() {
    const merchantRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/merchant/dist');
    await merchant.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/'||(role==='customer'&&/^\/store\/[0-9]+$/.test(pathname)))return route.fulfill({path:path.join(merchantRoot,'index.html')});
+    if(pathname==='/')return route.fulfill({path:path.join(merchantRoot,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(merchantRoot,'.'+pathname);
      assert.ok(file.startsWith(merchantRoot+path.sep));
@@ -687,7 +687,7 @@ async function verify() {
    const merchantRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/merchant/dist');
    await merchant.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/'||(role==='customer'&&/^\/store\/[0-9]+$/.test(pathname)))return route.fulfill({path:path.join(merchantRoot,'index.html')});
+    if(pathname==='/')return route.fulfill({path:path.join(merchantRoot,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(merchantRoot,'.'+pathname);
      assert.ok(file.startsWith(merchantRoot+path.sep));
