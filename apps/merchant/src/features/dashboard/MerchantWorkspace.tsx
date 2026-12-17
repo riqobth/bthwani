@@ -1,29 +1,25 @@
-import type {ReturnInspectionInput} from '@bthwani/api-client';
-import type {StockLocationActions} from '../catalog/StockTransferPanel';
-import { nativeStockTransferEnvironment, stockTransferSlot, StockTransferStorageError } from '../catalog/stock-transfer-slot';
-import { nativeStockTransferStorage, webStockTransferStorage } from '../catalog/stock-transfer-storage';
-import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
-import { useEffect,useMemo,useState,useRef } from 'react';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
+import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
+import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
+import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
-import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderPageFilter,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
-import { AgreementPanel } from '../finance/AgreementPanel';
+import { AgreementPanel } from '../agreements/AgreementPanel';
+import { MerchantSignIn } from '../auth/MerchantSignIn';
+import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
-import type { OfferUpdateOutcome } from '../catalog/OfferEditForm';
-import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
-import { BranchesPanel, type BranchSave } from '../stores/BranchesPanel';
-import { AvailabilityPanel } from '../stores/AvailabilityPanel';
-import { DraftEditor } from '../stores/DraftEditor';
+import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
+import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
+import type { StockInspection } from '../inventory/StockDetailPanel';
 import { OrdersPanel } from '../orders/OrdersPanel';
-import type { StockInspection, ReadStockHistory } from '../catalog/StockDetailPanel';
+import { useMerchantOrders } from '../orders/useMerchantOrders';
+import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
+import { AvailabilityPanel } from '../stores/AvailabilityPanel';
+import { BranchesPanel,type BranchSave } from '../stores/BranchesPanel';
+import { DraftEditor } from '../stores/DraftEditor';
 import { StoreList } from '../stores/StoreList';
-import { MerchantSignIn } from '../auth/MerchantSignIn';
-import { restoreBrowserSession } from '../auth/browser-session';
-import { EnrollmentPanel } from '@bthwani/ui-expo/enrollment';
-import { readAccount,performEnrollment,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
-import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 const storedSession=nativeDevelopmentSession('merchant');
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
@@ -45,9 +41,6 @@ type ScreenProps={
 };
 export default function Merchant(){
  const [identifier,setIdentifier]=useState('');
- // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
- useEffect(()=>{
- },[]);
  const [visible,setVisible]=useState(true);
  const [revision,setRevision]=useState(0);
  const generation=useRef(0);
@@ -101,14 +94,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
- const [orders,setOrders]=useState<Order[]|null|'unavailable'>(null);
- const [orderFilter,setOrderFilter]=useState<OrderPageFilter>('all');
- const [orderCutoffs,setOrderCutoffs]=useState<number[]>([]);
- const [moreOrders,setMoreOrders]=useState(false);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
  const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
  const [notice,setNotice]=useState('');
+
  const [draftName,setDraftName]=useState('');
  const catalogueRef=useRef<CatalogAttempt|null>(catalogueAttempt);
  function rememberCatalogue(attempt:CatalogAttempt|null){
@@ -172,40 +162,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   if(!isWeb)markLogout(value);
   setLocalLogout(value);
  }
- const [restoreState,setRestoreState]=useState<'checking'|'unavailable'|'done'>(isWeb?'checking':'done');
- const [restoreAttempt,setRestoreAttempt]=useState(0);
- // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
- useEffect(()=>{
-  if(!client){setBusy(false);return;}
-  if(!isWeb){
-   if(initial&&!retryLogout)void refresh();
-   return;
-  }
-  let active=true;
-  setRestoreState('checking');setBusy(true);setError('');
-  setSession(null);setAccount(undefined);setWallets([]);setStores([]);setSelected(null);setQuery('');
-  void restoreBrowserSession(client.list).then(async result=>{
-   if(!active)return;
-   if(result.state==='authenticated'){
-    setIdentifier('');setSession(result.session);
-    try{
-     const profile=await readAccount(client,result.session);
-     if(!active)return;
-     setAccount(profile);
-     if(profile){
-      setStores(result.stores);
-      try{const balances=await client.merchantWallets(result.session);if(active)setWallets(balances)}catch{}
-      if(active)await restoreWork(result.session,result.stores);
-      if(result.denied&&active)setError('الحساب غير مخوّل لإدارة المتاجر.');
-     }
-    }catch(e){if(active){setAccount(undefined);setError(explain(e))}}
-   }
-   if(result.state==='signed-out'){retain(null);rememberEdit(null);rememberCatalogue(null)}
-   setRestoreState(result.state==='unavailable'?'unavailable':'done');
-   setBusy(false);
-  });
-  return ()=>{active=false};
- },[client,isWeb,restoreAttempt]);
+ const {orders,setOrders,orderFilter,orderLookup,orderCutoffs,moreOrders,resetOrders,readOrderPage,refreshOrders,acknowledgeReview,recordReturn,transitionStoreOrder}=useMerchantOrders({
+  client,session,selected,busy,logoutPending,setBusy,setError,setNotice,setAvailability,
+  clearStockDetail:()=>setStockDetail(null),explain,readOrderStock
+ });
+ const {loadStock,stockHistory,stockLocations,createCatalogItem,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
+  client,session,selected,busy,logoutPending,isWeb,nativeApi,nativeIdentity,setBusy,setError,setNotice,setItems,
+  stockDetail,setStockDetail,beginCatalogue,rememberCatalogue,explain,clearData
+ });
+ const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
+  setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
  function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
  function clearSession(){rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
@@ -257,7 +223,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     setAvailability(await client.storeAvailability(session,id));
     await loadActiveServiceAreas(client);
     setItems(await client.items(session,id));
-    try{await readOrderPage(client,session,id,'all',[])}catch{setOrders('unavailable')}
+    try{await readOrderPage(client,session,id,'all',[],null)}catch{setOrders('unavailable')}
     setCaptains(await client.storeCaptains(session,id));
    }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
@@ -321,139 +287,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    return 'unknown';
   }finally{setBusy(false)}
  }
- async function loadStock(itemId:number){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  const storeId=selected.id;
-  setBusy(true);setError('');setStockDetail({storeId,itemId,result:'loading'});
-  try{setStockDetail({storeId,itemId,result:await client.stockDetail(session,storeId,itemId)})}
-  catch(e){
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
-   setStockDetail({storeId,itemId,result:'unavailable'});
-  }finally{setBusy(false)}
- }
- async function readOlderStock<Page>(itemId:number,read:(api:NonNullable<typeof client>,s:NonNullable<typeof session>,storeId:number)=>Promise<Page>):Promise<Page|null>{
-  if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)return null;
-  setBusy(true);setError('');
-  try{return await read(client,session,selected.id)}
-  catch(e){
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){
-    setError(explain(e));
-    setStockDetail({storeId:selected.id,itemId,result:'unavailable'});
-   }
-   return null;
-  }finally{setBusy(false)}
- }
- const stockHistory:ReadStockHistory={
-  movements:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockMovements(s,storeId,itemId,stockId,before)),
-  reservations:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockReservations(s,storeId,itemId,stockId,before)),
- };
- function attemptSlot(stockId:string){
-  const scope=client&&session?client.context(session):undefined;
-  if(!scope)return null;
-  if(isWeb)return stockTransferSlot(scope,stockId,webStockTransferStorage);
-  if(!nativeApi||!nativeIdentity)return null;
-  return stockTransferSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
- }
- const stockLocations:StockLocationActions={
-  recovery:(itemId,stockId)=>{
-   const slot=attemptSlot(stockId);
-   if(!slot)return 'unverified';
-   const pending=slot.read();
-   if(pending==='unavailable')return 'unavailable';
-   if(!pending)return null;
-   return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:'different-offer';
-  },
-  read:async itemId=>{
-   if(!client||!session||!selected||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
-   return client.stockLocations(session,selected.id,itemId);
-  },
-  transfer:async(itemId,stockId,input)=>{
-   if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
-   const storeId=selected.id;
-   if(typeof stockDetail.result!=='object'||stockDetail.result.stockId!==stockId)throw new ServiceError(403);
-   const slot=attemptSlot(stockId);
-   if(!slot)throw new ServiceError(403);
-   const previous=slot.read();
-   if(previous==='unavailable')throw new StockTransferStorageError();
-   if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
-     previous.input.requestId!==input.requestId||previous.input.branchId!==input.branchId||
-     previous.input.direction!==input.direction||previous.input.quantity!==input.quantity||
-     previous.input.revision!==input.revision))throw new ServiceError(403);
-   if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
-   const finish=()=>slot.remove(input.requestId);
-   setBusy(true);setError('');
-   try{
-    const result=await client.transferStock(session,storeId,itemId,stockId,input);
-    finish();
-    const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
-    if(offers.status==='fulfilled')setItems(offers.value);
-    else setError('سُجّل النقل؛ حدّث المتجر قبل تعديل كميات الكتالوج.');
-    if(snapshot.status==='fulfilled')setStockDetail({storeId,itemId,result:snapshot.value});
-    return result;
-   }catch(e){
-    if(e instanceof ServiceError&&[400,409].includes(e.status))finish();
-    throw e;
-   }finally{setBusy(false)}
-  },
- };
- function resetOrders(){setOrders(null);setOrderFilter('all');setOrderCutoffs([]);setMoreOrders(false)}
- async function readOrderPage(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs){
-  const page=await api.storeOrderPage(s,storeId,filter,cutoffs.at(-1));
-  setOrders(page.items);setMoreOrders(page.more);
-  return page.items;
- }
- async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs){
-  const [page,methods]=await Promise.all([api.storeOrderPage(s,storeId,filter,cutoffs.at(-1)),api.storeAvailability(s,storeId)]);
-  setAvailability(methods);setOrders(page.items);setMoreOrders(page.more);
-  return page.items;
- }
- async function refreshOrders(filter=orderFilter,cutoffs=orderCutoffs,includeMethods=true){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setNotice('');setStockDetail(null);
-  setOrderFilter(filter);setOrderCutoffs(cutoffs);setOrders('unavailable');setMoreOrders(false);
-  try{
-   if(includeMethods)await readOrderBoard(client,session,selected.id,filter,cutoffs);
-   else await readOrderPage(client,session,selected.id,filter,cutoffs);
-  }catch(e){
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
-  }finally{setBusy(false)}
- }
- async function acknowledgeReview(orderId:number){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  const storeId=selected.id;
-  setBusy(true);setError('');setNotice('');
-  try{
-   const review=await client.acknowledgeAfterDeliveryReview(session,storeId,orderId);
-   setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,afterDeliveryReview:review}:row):rows);
-   setNotice('أكّدت استلام البلاغ دون تغيير الطلب أو الدفع.');
-  }catch{
-   setOrders('unavailable');
-   try{
-    const current=await readOrderPage(client,session,storeId);
-    if(current.some(row=>row.id===orderId&&row.afterDeliveryReview?.acknowledgedAt))setNotice('تم التحقق من استلام البلاغ.');
-    else setError('تعذّر تأكيد استلام البلاغ. راجع الطلب قبل المحاولة مجددًا.');
-   }catch{setError('تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.')}
-  }finally{setBusy(false)}
- }
- async function recordReturn(orderId:number,itemId:number,input:ReturnInspectionInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  const storeId=selected.id;
-  setBusy(true);setError('');setNotice('');
-  try{
-   const saved=await client.recordReturnInspection(session,storeId,orderId,itemId,input);
-   setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,
-    returnedItems:[...(row.returnedItems??[]).filter(item=>item.itemId!==itemId),saved]}:row):rows);
-   setNotice(input.action==='receive'?'تم تسجيل استلام المرتجع.':'تم تسجيل نتيجة الفحص.');
-  }catch{
-   setOrders('unavailable');
-   try{
-    const current=await readOrderPage(client,session,storeId);
-    const row=current.find(item=>item.id===orderId)?.returnedItems?.find(item=>item.itemId===itemId);
-    if(row&&(input.action==='receive'?row.quantity===input.quantity:row.condition===input.condition))setNotice('تم التحقق من السجل بعد إعادة القراءة.');
-    else setError('تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.');
-   }catch{setError('تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.')}
-  }finally{setBusy(false)}
- }
  async function readOrderStock(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   try{setItems(await api.items(s,storeId))}
   catch{setItems(null)}
@@ -463,121 +296,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setBusy(true);
   try{await readOrderStock(client,session,selected.id)}
   finally{setBusy(false)}
- }
- async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
-  const storeId=selected.id;
-  setBusy(true);setError('');setNotice('');setStockDetail(null);
-  try{
-   const saved=await client.transitionStoreOrder(session,storeId,orderId,input);
-   setOrders(rows=>Array.isArray(rows)?rows.flatMap(r=>r.id!==saved.id?[r]:
-    orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)?[]:[saved]):rows);
-   if(orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)){
-    try{await readOrderPage(client,session,storeId)}catch{setOrders('unavailable')}
-   }
-   setNotice('تم تحديث حالة الطلب.');
-  }catch(e){
-   setOrders('unavailable');
-   try{
-    // A rejected or lost reply may leave an obsolete revision on screen.
-    // Only read the current Store board; never repeat the write.
-    const rows=await readOrderBoard(client,session,storeId);
-    if(input.action==='reoffer'&&rows.some(row=>row.id===orderId&&row.deliveryStatus==='offered')){
-     setNotice('المهمة معروضة مجددًا. بانتظار قبول كابتن.');
-    }else{
-     setError(e instanceof ServiceError&&e.status===409?
-      'تغيّرت حالة الطلب. راجع الحالة المحدّثة.':
-      'لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.');
-    }
-   }catch(readError){
-    if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))setError(explain(readError));
-    else setError('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.');
-   }
-  }finally{
-   // A rejected order can release stock even when its response was lost.
-   // Never retry the write or leave a previous quantity editable on read failure.
-   if(input.action==='reject')await readOrderStock(client,session,storeId);
-   setBusy(false);
-  }
- }
- async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
-  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
-  const scope=client.context(session);
-  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
-  if(!beginCatalogue({kind:'private',scope,storeId:selected.id,input}))return 'unknown';
-  setBusy(true);setError('');setNotice('');setStockDetail(null);
-  try{
-   const created=await client.createItem(session,selected.id,input);
-   rememberCatalogue(null);
-   setItems(rows=>reconcileCreatedItem(rows,created));
-   setNotice('تمت إضافة المنتج.');
-   return 'confirmed';
-  }catch(e){
-   if(e instanceof ServiceError&&e.status===400){rememberCatalogue(null);setError('تحقق من بيانات المنتج.');return 'rejected'}
-   if(e instanceof ServiceError&&e.status===409){
-    setError('تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.');
-    try{setItems(await client.items(session,selected.id))}catch{}
-    return 'unknown';
-   }
-   setError(explain(e));return 'unknown';
-  }finally{setBusy(false)}
- }
- async function createSharedOffer(itemId:number,input:CreateSharedOfferInput):Promise<'confirmed'|'rejected'|'unknown'>{
-  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
-  const scope=client.context(session);
-  if(!scope){setError('لم يتم تأكيد سياق الحساب. حدّث المتاجر.');return 'unknown'}
-  if(!beginCatalogue({kind:'shared',scope,storeId:selected.id,sourceItemId:itemId,input}))return 'unknown';
-  setBusy(true);setError('');setNotice('');setStockDetail(null);
-  try{
-   await client.createSharedOffer(session,selected.id,itemId,input);
-   // The immutable receipt confirms the command even if list refresh fails.
-   rememberCatalogue(null);
-   setNotice('تم إنشاء العرض المشترك دون إضافة مخزون.');
-   try{setItems(await client.items(session,selected.id))}
-   catch(e){
-    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
-    else setError('تم إنشاء العرض، لكن تعذر تحديث الكتالوج. حدّث المتجر.');
-   }
-   return 'confirmed';
-  }catch(e){
-   if(e instanceof ServiceError&&[400,409].includes(e.status)){
-    rememberCatalogue(null);
-    setError(e.status===409?'تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد.':'تحقق من سعر العرض.');
-    if(e.status===409)try{setItems(await client.items(session,selected.id))}catch{}
-    return 'rejected';
-   }
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){setError(explain(e));return 'unknown'}
-   setError('تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه.');
-   return 'unknown';
-  }finally{setBusy(false)}
- }
- async function updateCatalogItem(itemId:number,input:UpdateCatalogItemInput):Promise<OfferUpdateOutcome>{
-  if(!client||!session||!selected||busy||logoutPending||!client.context(session))return 'unknown';
-  setBusy(true);setError('');setNotice('');setStockDetail(null);
-  try{
-   await client.updateItem(session,selected.id,itemId,input);
-   setNotice('تم تحديث المنتج.');
-   try{setItems(await client.items(session,selected.id))}
-   catch(e){
-    if(e instanceof ServiceError&&[401,403,404].includes(e.status))clearData();
-    else setItems(null);
-    setError('تم تأكيد الحفظ، لكن تعذر تحديث الكتالوج. حدّث المتجر لقراءة النسخة الحالية.');
-   }
-   return 'confirmed';
-  }catch(e){
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){
-    clearData();setError(explain(e));return 'unknown';
-   }
-   if(e instanceof ServiceError&&e.status===400){setError('تحقق من بيانات المنتج.');return 'rejected'}
-   if(e instanceof ServiceError&&e.status===409){
-    setError('لم يُقبل التعديل. راجع النسخة الحالية وشروط المخزون.');
-    try{setItems(await client.items(session,selected.id))}
-    catch(readError){if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))clearData()}
-    return 'conflict';
-   }
-   setError('تعذر تأكيد نتيجة الحفظ. أعد تأكيد التعديل نفسه أو اقرأ الحالة الحالية.');
-   return 'unknown';
-  }finally{setBusy(false)}
  }
  async function saveProfile(input:DraftProfile){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -631,7 +349,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));try{await readOrderPage(client,session,saved.id,'all',[])}catch{setOrders('unavailable')}setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));try{await readOrderPage(client,session,saved.id,'all',[],null)}catch{setOrders('unavailable')}setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -660,7 +378,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:
    restoreState==='unavailable'?<Stack gap="md">
     <Body align="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
-    <Button disabled={busy} onPress={()=>{setBusy(true);setRestoreState('checking');setRestoreAttempt(n=>n+1)}}>إعادة التحقق من الجلسة</Button>
+    <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
    </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
     setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="lg">
@@ -692,9 +410,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
      {orders?<OrdersPanel key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
-      filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false)}
-      onNewer={orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
-      onOlder={moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
+      filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
+      lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
+      onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
+      onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
+      onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
       pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}

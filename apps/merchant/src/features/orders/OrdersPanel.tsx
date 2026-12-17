@@ -1,11 +1,14 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import { useState } from 'react';
-import { Button, SectionTitle, Body, Row, Stack } from '@bthwani/ui-expo/components';
-import type { Order, OrderPageFilter, OrderTransitionInput,ReturnInspectionInput } from '@bthwani/api-client';
+import { Button, SectionTitle, Body, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import {parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 
 type Props = {
  orders: Order[] | null;
  filter:OrderPageFilter;
+ lookup:number|null;
+ onLookup:(id:number)=>void;
+ onCloseLookup:()=>void;
  onFilter:(value:OrderPageFilter)=>void;
  onOlder?:()=>void;
  onNewer?:()=>void;
@@ -35,8 +38,10 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
- const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة']] as const;
+export function OrdersPanel({ orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
+ const [lookupText,setLookupText]=useState('');
+ const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
   setConfirmation({id:order.id,revision:order.revision,action});
@@ -45,11 +50,23 @@ export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickup
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
    <Row gap="sm" flexWrap="wrap">
-    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy} variant={id===filter?'tonal':'secondary'} onPress={()=>{if(id!==filter)onFilter(id)}}>{label}</Button>)}
+    {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setLookupText('');onFilter(id)}}}>{label}</Button>)}
    </Row>
+   <Stack gap="xs" testID="merchant-order-lookup">
+    <Field aria-label="رقم الطلب" placeholder="رقم الطلب" align="right" keyboardType="numeric"
+     value={lookupText} onChangeText={setLookupText} disabled={busy}/>
+    <Row gap="sm" flexWrap="wrap">
+     <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
+      if(lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}
+     }}>البحث برقم الطلب</Button>
+     {lookup!==null?<Button variant="ghost" disabled={busy} onPress={()=>{setLookupText('');onCloseLookup()}}>العودة إلى قائمة الطلبات</Button>:null}
+    </Row>
+   </Stack>
+   {lookup!==null?<Body align="right" role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
+    filter==='follow_up'?<Body align="right" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
    {orders===null?<Body align="right" role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
-    <Body align="right">{onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
+    <Body align="right">{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
     orders.map(order => {
      const report=order.afterDeliveryReview;

@@ -1,3 +1,4 @@
+import {AvailabilityControl} from '../availability/AvailabilityControl';
 import { useEffect, useState } from 'react';
 import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import type { CaptainTask } from '@bthwani/api-client';
@@ -23,21 +24,8 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
  const secondsLeft=(task:CaptainTask)=>Math.ceil((Math.min(expires,board.start+(task.offerSeconds??0)*1000)-now)/1000);
  const tasks=board.tasks.filter(t=>t.stage!=='offered'||secondsLeft(t)>0)
   .sort((a,b)=>Number(a.stage==='offered')-Number(b.stage==='offered'));
- function update(duration:number){
-  commit(async(api,s)=>{
-   await api.setAvailability(s,{revision,minutes:duration});
-   return duration?'تم تحديث فترة التوفر.':'تم إيقاف العروض الجديدة.';
-  },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
- }
  return <Stack gap="md">
-  <Stack padding="lg" radius="card" background="tint" gap="sm">
-   <ItemTitle align="right">{minutes?'متاح للعروض • المتبقي '+minutes+' دقيقة':'استقبال العروض متوقف'}</ItemTitle>
-   <Body align="right">تستمر المهام المقبولة بعد إيقاف العروض أو انتهاء المدة.</Body>
-   {minutes?<Button disabled={busy} onPress={()=>update(0)}>إيقاف العروض</Button>:<>
-    <Button disabled={busy} variant="primary" onPress={()=>update(15)}>استقبال العروض لمدة 15 دقيقة</Button>
-    <Button disabled={busy} onPress={()=>update(60)}>استقبال العروض لمدة ساعة</Button>
-   </>}
-  </Stack>
+  <AvailabilityControl minutes={minutes} revision={revision} busy={busy} commit={commit}/>
   {!tasks.length?<Body align="right">لا توجد مهام متاحة حاليًا.</Body>:null}
   {tasks.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>)}
  </Stack>;

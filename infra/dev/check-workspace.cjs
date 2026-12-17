@@ -105,6 +105,32 @@ function dependencyPath(units, start, target) {
  }
  return visit(start, []);
 }
+// Feature code may compose other features, but must never depend on route composition.
+function featureBoundaryViolation(unit, file, spec) {
+ if(unit.kind!=='apps'||!spec.startsWith('.'))return;
+ const features=path.join(unit.dir,'src/features'), routes=path.join(unit.dir,'src/app');
+ if(inside(file,features)&&inside(path.resolve(path.dirname(file),spec),routes))
+  return 'feature must not depend on application routes';
+}
+
+function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8')) {
+ const known=new Set(files), active=new Set(),done=new Set(),cycles=[];
+ function visit(file,stack){
+  if(active.has(file)){cycles.push([...stack.slice(stack.indexOf(file)),file]);return;}
+  if(done.has(file))return;
+  active.add(file);
+  for(const spec of imports(file,readText(file))){
+   if(!spec.startsWith('.'))continue;
+   const base=path.resolve(path.dirname(file),spec);
+   const target=[base,base+'.ts',base+'.tsx',base+'/index.ts',base+'/index.tsx'].find(p=>known.has(p));
+   if(target)visit(target,[...stack,file]);
+  }
+  active.delete(file);done.add(file);
+ }
+ for(const file of files)visit(file,[]);
+ return cycles;
+}
+
 function check() {
  const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
  const fail=(where,msg)=>errors.push(where+': '+msg);
@@ -132,11 +158,12 @@ function check() {
   for(const [key,target] of Object.entries(u.manifest.exports || {})) {
    if(typeof target!=='string' || !target.startsWith('./src/') || !inside(path.resolve(u.dir,target),path.join(u.dir,'src')) || !fs.existsSync(path.resolve(u.dir,target)))fail(label,'invalid source export '+key);
   }
+  if(u.kind==='apps')for(const cycle of sourceCycles(sources(u.dir)))fail(label,'source dependency cycle: '+cycle.map(f=>path.relative(root,f)).join(' -> '));
   for(const f of sources(u.dir)){
    const text=fs.readFileSync(f,'utf8');
    if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
    for(const spec of imports(f,text)){
-    const why=importViolation(u,f,spec,units);
+    const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
     if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
     if(!spec.startsWith('@bthwani/'))continue;
     const name=spec.split('/').slice(0,2).join('/'),target=units.get(name),key=spec===name?'.':'.'+spec.slice(name.length);
@@ -165,5 +192,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={imports,importViolation,cycles,rawColors,dependencyPath};
+module.exports={imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles};
 if(require.main===module)check();

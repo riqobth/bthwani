@@ -1,0 +1,270 @@
+import type { ClientContext } from "../client-context";
+import type {
+CreateCityInput,
+CreateCustomerAddressInput,
+CreateServiceAreaInput,
+CustomerAddress,
+ServiceArea,
+Session,
+UpdateCityInput,
+UpdateCustomerAddressInput,
+UpdateServiceAreaInput,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import { parseOffer } from "../validation/catalog";
+import {
+boundedText,
+exactRecord,
+parseCity,
+parseCustomerAddress,
+parseCustomerAddresses,
+parseOperatorArea,
+revisionPattern,
+validateCreateAddressInput,
+validateUpdateAddressInput,
+} from "../validation/geography";
+import { storeId } from "../validation/primitives";
+import { parseActiveServiceArea,parsePublished } from "../validation/stores";
+export function discoveryOperations(context: ClientContext) {
+  const { api, headers, writeHeaders, bounded } = context;
+  return {
+    marketplace: () =>
+      bounded(async (signal) => {
+        const r = await api.GET("/public/stores", {
+          signal,
+          params: {
+            query: { includeServiceAreas: true, includeDeliverySources: true },
+          },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        const stores = r.data.map(parsePublished);
+        if (new Set(stores.map((s) => s.id)).size !== stores.length)
+          throw new ServiceError(503);
+        return stores;
+      }),
+    shop: (id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const params = { path: { id } };
+        const [profile, items] = await Promise.all([
+          api.GET("/public/stores/{id}", {
+            signal,
+            params: {
+              ...params,
+              query: {
+                includeServiceAreas: true,
+                includeDeliverySources: true,
+                includePickupLocations: true,
+              },
+            },
+          }),
+          api.GET("/public/stores/{id}/items", {
+            signal,
+            params: { ...params, query: { includePickupStock: true } },
+          }),
+        ]);
+        for (const r of [profile, items])
+          if (!r.response.ok) throw new ServiceError(r.response.status);
+        const store = parsePublished(profile.data);
+        if (store.id !== id || !Array.isArray(items.data))
+          throw new ServiceError(503);
+        const offers = items.data.map(parseOffer);
+        if (
+          offers.some((i) => i.storeId !== id) ||
+          new Set(offers.map((i) => i.id)).size !== offers.length
+        )
+          throw new ServiceError(503);
+        return { store, offers };
+      }),
+    listActiveServiceAreas: () =>
+      bounded(async (signal) => {
+        const r = await api.GET("/public/service-areas", { signal });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseActiveServiceArea);
+      }),
+    operatorServiceAreas: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/service-areas", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseOperatorArea);
+      }),
+    createCity: (s: Session, body: CreateCityInput) =>
+      bounded(async (signal) => {
+        if (
+          !boundedText(body.name, 100) ||
+          typeof body.countryCode !== "string" ||
+          !/^[A-Z]{2}$/.test(body.countryCode)
+        )
+          throw new ServiceError(400);
+        const r = await api.POST("/operator/cities", {
+          signal,
+          headers: headers(s),
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCity(r.data);
+        if (saved.name !== body.name || saved.countryCode !== body.countryCode)
+          throw new ServiceError(503);
+        return saved;
+      }),
+    updateCity: (s: Session, id: number, body: UpdateCityInput) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !boundedText(body.name, 100) ||
+          typeof body.countryCode !== "string" ||
+          !/^[A-Z]{2}$/.test(body.countryCode) ||
+          typeof body.active !== "boolean" ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision)
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT("/operator/cities/{id}", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v = parseCity(r.data, id);
+        if (
+          v.name !== body.name ||
+          v.countryCode !== body.countryCode ||
+          v.active !== body.active ||
+          v.revision === body.revision
+        )
+          throw new ServiceError(503);
+        return v;
+      }),
+    createServiceArea: (
+      s: Session,
+      cityId: number,
+      body: CreateServiceAreaInput,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(cityId) || !boundedText(body.name, 100))
+          throw new ServiceError(400);
+        const r = await api.POST("/operator/cities/{cityId}/service-areas", {
+          signal,
+          headers: headers(s),
+          params: { path: { cityId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v = r.data;
+        if (
+          !exactRecord(v, ["id", "cityId", "name", "active", "revision"]) ||
+          !Number.isSafeInteger(v.id) ||
+          v.id < 1 ||
+          v.cityId !== cityId ||
+          v.name !== body.name ||
+          v.active !== true ||
+          typeof v.revision !== "string" ||
+          !revisionPattern.test(v.revision)
+        )
+          throw new ServiceError(503);
+        return v as unknown as ServiceArea;
+      }),
+    updateServiceArea: (s: Session, id: number, body: UpdateServiceAreaInput) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !boundedText(body.name, 100) ||
+          typeof body.active !== "boolean" ||
+          !/^[1-9][0-9]{0,18}$/.test(body.revision)
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT("/operator/service-areas/{id}", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v = r.data;
+        if (
+          !exactRecord(v, ["id", "cityId", "name", "active", "revision"]) ||
+          v.id !== id ||
+          !Number.isSafeInteger(v.cityId) ||
+          Number(v.cityId) < 1 ||
+          v.name !== body.name ||
+          v.active !== body.active ||
+          typeof v.revision !== "string" ||
+          !revisionPattern.test(v.revision) ||
+          v.revision === body.revision
+        )
+          throw new ServiceError(503);
+        return v as unknown as ServiceArea;
+      }),
+    customerAddresses: (s: Session): Promise<CustomerAddress[]> =>
+      bounded(async (signal) => {
+        const r = await api.GET("/me/addresses", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCustomerAddresses(r.data);
+      }),
+    createCustomerAddress: (
+      s: Session,
+      body: CreateCustomerAddressInput,
+    ): Promise<CustomerAddress> =>
+      bounded(async (signal) => {
+        const valid = validateCreateAddressInput(body);
+        const r = await api.POST("/me/addresses", {
+          signal,
+          headers: writeHeaders(s),
+          body: valid,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCustomerAddress(r.data);
+      }),
+    updateCustomerAddress: (
+      s: Session,
+      id: number,
+      body: UpdateCustomerAddressInput,
+    ): Promise<CustomerAddress> =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const valid = validateUpdateAddressInput(body);
+        const r = await api.PUT("/me/addresses/{id}", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body: valid,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCustomerAddress(r.data);
+        if (
+          saved.id !== id ||
+          saved.revision !== String(BigInt(valid.revision) + BigInt(1))
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+    deleteCustomerAddress: (
+      s: Session,
+      id: number,
+      revision: string,
+    ): Promise<void> =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          typeof revision !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(revision)
+        )
+          throw new ServiceError(400);
+        const r = await api.DELETE("/me/addresses/{id}", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id }, query: { revision } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+      }),
+  };
+}

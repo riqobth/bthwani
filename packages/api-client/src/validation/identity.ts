@@ -1,5 +1,5 @@
+import type { AccountProfile,CaptainAccount,MerchantAccount } from '../contracts';
 import { ServiceError } from '../service-error';
-import type { MerchantAccount,CaptainAccount,AccountProfile } from '../contracts';
 import { record,storeId } from './primitives';
 
 export const merchantStates=new Set(['pending','active','suspended']);
@@ -40,4 +40,11 @@ export function parseAccountProfile(value:unknown):AccountProfile{
   captainState:value.captainState as AccountProfile['captainState'],
   isOperator:value.isOperator
  };
+}
+
+import type { Session } from '../contracts';
+import { validToken } from './primitives';
+
+export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'native'}>|null{
+ return validToken(token)?{mode:'native',token}:null;
 }

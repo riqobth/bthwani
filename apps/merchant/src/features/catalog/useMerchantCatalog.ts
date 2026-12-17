@@ -1,0 +1,407 @@
+import {
+ServiceError,
+type CatalogItem,
+type CreateCatalogItemInput,
+type CreateSharedOfferInput,
+type productClient,
+type Session,
+type Store,
+type UpdateCatalogItemInput,
+} from "@bthwani/api-client";
+import type { Dispatch,SetStateAction } from "react";
+import {
+nativeStockTransferEnvironment,
+stockTransferSlot,
+StockTransferStorageError,
+} from "../inventory/stock-transfer-slot";
+import {
+nativeStockTransferStorage,
+webStockTransferStorage,
+} from "../inventory/stock-transfer-storage";
+import type { ReadStockHistory,StockInspection } from "../inventory/StockDetailPanel";
+import type { StockLocationActions } from "../inventory/StockTransferPanel";
+import type { CatalogAttempt } from "./catalog-attempt";
+import { reconcileCreatedItem } from "./catalog-attempt";
+import type { OfferUpdateOutcome } from "./OfferEditForm";
+
+type Client = ReturnType<typeof productClient>;
+type Options = {
+  client: Client | null;
+  session: Session | null;
+  selected: Store | null;
+  busy: boolean;
+  logoutPending: boolean;
+  isWeb: boolean;
+  nativeApi: string | undefined;
+  nativeIdentity: string | undefined;
+  setBusy: (value: boolean) => void;
+  setError: (value: string) => void;
+  setNotice: (value: string) => void;
+  setItems: Dispatch<SetStateAction<CatalogItem[] | null>>;
+  stockDetail: StockInspection | null;
+  setStockDetail: Dispatch<SetStateAction<StockInspection | null>>;
+  beginCatalogue: (attempt: CatalogAttempt) => boolean;
+  rememberCatalogue: (attempt: CatalogAttempt | null) => void;
+  explain: (error: unknown) => string;
+  clearData: () => void;
+};
+export function useMerchantCatalog({
+  client,
+  session,
+  selected,
+  busy,
+  logoutPending,
+  isWeb,
+  nativeApi,
+  nativeIdentity,
+  setBusy,
+  setError,
+  setNotice,
+  setItems,
+  stockDetail,
+  setStockDetail,
+  beginCatalogue,
+  rememberCatalogue,
+  explain,
+  clearData,
+}: Options) {
+  async function loadStock(itemId: number) {
+    if (!client || !session || !selected || busy || logoutPending) return;
+    const storeId = selected.id;
+    setBusy(true);
+    setError("");
+    setStockDetail({ storeId, itemId, result: "loading" });
+    try {
+      setStockDetail({
+        storeId,
+        itemId,
+        result: await client.stockDetail(session, storeId, itemId),
+      });
+    } catch (e) {
+      if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
+        setError(explain(e));
+      setStockDetail({ storeId, itemId, result: "unavailable" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function readOlderStock<Page>(
+    itemId: number,
+    read: (
+      api: NonNullable<typeof client>,
+      s: NonNullable<typeof session>,
+      storeId: number,
+    ) => Promise<Page>,
+  ): Promise<Page | null> {
+    if (
+      !client ||
+      !session ||
+      !selected ||
+      busy ||
+      logoutPending ||
+      stockDetail?.storeId !== selected.id ||
+      stockDetail.itemId !== itemId
+    )
+      return null;
+    setBusy(true);
+    setError("");
+    try {
+      return await read(client, session, selected.id);
+    } catch (e) {
+      if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
+        setError(explain(e));
+        setStockDetail({ storeId: selected.id, itemId, result: "unavailable" });
+      }
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+  const stockHistory: ReadStockHistory = {
+    movements: (itemId, stockId, before) =>
+      readOlderStock(itemId, (api, s, storeId) =>
+        api.stockMovements(s, storeId, itemId, stockId, before),
+      ),
+    reservations: (itemId, stockId, before) =>
+      readOlderStock(itemId, (api, s, storeId) =>
+        api.stockReservations(s, storeId, itemId, stockId, before),
+      ),
+  };
+  function attemptSlot(stockId: string) {
+    const scope = client && session ? client.context(session) : undefined;
+    if (!scope) return null;
+    if (isWeb)
+      return stockTransferSlot(scope, stockId, webStockTransferStorage);
+    if (!nativeApi || !nativeIdentity) return null;
+    return stockTransferSlot(
+      scope,
+      stockId,
+      nativeStockTransferStorage,
+      nativeStockTransferEnvironment(nativeApi, nativeIdentity),
+    );
+  }
+  const stockLocations: StockLocationActions = {
+    recovery: (itemId, stockId) => {
+      const slot = attemptSlot(stockId);
+      if (!slot) return "unverified";
+      const pending = slot.read();
+      if (pending === "unavailable") return "unavailable";
+      if (!pending) return null;
+      return pending.storeId === selected?.id && pending.itemId === itemId
+        ? pending.input
+        : "different-offer";
+    },
+    read: async (itemId) => {
+      if (
+        !client ||
+        !session ||
+        !selected ||
+        logoutPending ||
+        stockDetail?.storeId !== selected.id ||
+        stockDetail.itemId !== itemId
+      )
+        throw new ServiceError(403);
+      return client.stockLocations(session, selected.id, itemId);
+    },
+    transfer: async (itemId, stockId, input) => {
+      if (
+        !client ||
+        !session ||
+        !selected ||
+        busy ||
+        logoutPending ||
+        stockDetail?.storeId !== selected.id ||
+        stockDetail.itemId !== itemId
+      )
+        throw new ServiceError(403);
+      const storeId = selected.id;
+      if (
+        typeof stockDetail.result !== "object" ||
+        stockDetail.result.stockId !== stockId
+      )
+        throw new ServiceError(403);
+      const slot = attemptSlot(stockId);
+      if (!slot) throw new ServiceError(403);
+      const previous = slot.read();
+      if (previous === "unavailable") throw new StockTransferStorageError();
+      if (
+        previous &&
+        (previous.storeId !== storeId ||
+          previous.itemId !== itemId ||
+          previous.input.requestId !== input.requestId ||
+          previous.input.branchId !== input.branchId ||
+          previous.input.direction !== input.direction ||
+          previous.input.quantity !== input.quantity ||
+          previous.input.revision !== input.revision)
+      )
+        throw new ServiceError(403);
+      if (!previous && !slot.write({ storeId, itemId, input }))
+        throw new StockTransferStorageError();
+      const finish = () => slot.remove(input.requestId);
+      setBusy(true);
+      setError("");
+      try {
+        const result = await client.transferStock(
+          session,
+          storeId,
+          itemId,
+          stockId,
+          input,
+        );
+        finish();
+        const [offers, snapshot] = await Promise.allSettled([
+          client.items(session, storeId),
+          client.stockDetail(session, storeId, itemId),
+        ]);
+        if (offers.status === "fulfilled") setItems(offers.value);
+        else setError("سُجّل النقل؛ حدّث المتجر قبل تعديل كميات الكتالوج.");
+        if (snapshot.status === "fulfilled")
+          setStockDetail({ storeId, itemId, result: snapshot.value });
+        return result;
+      } catch (e) {
+        if (e instanceof ServiceError && [400, 409].includes(e.status))
+          finish();
+        throw e;
+      } finally {
+        setBusy(false);
+      }
+    },
+  };
+  async function createCatalogItem(
+    input: CreateCatalogItemInput,
+  ): Promise<"confirmed" | "rejected" | "unknown"> {
+    if (!client || !session || !selected || busy || logoutPending)
+      return "unknown";
+    const scope = client.context(session);
+    if (!scope) {
+      setError("لم يتم تأكيد سياق الحساب. حدّث المتاجر.");
+      return "unknown";
+    }
+    if (
+      !beginCatalogue({ kind: "private", scope, storeId: selected.id, input })
+    )
+      return "unknown";
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setStockDetail(null);
+    try {
+      const created = await client.createItem(session, selected.id, input);
+      rememberCatalogue(null);
+      setItems((rows) => reconcileCreatedItem(rows, created));
+      setNotice("تمت إضافة المنتج.");
+      return "confirmed";
+    } catch (e) {
+      if (e instanceof ServiceError && e.status === 400) {
+        rememberCatalogue(null);
+        setError("تحقق من بيانات المنتج.");
+        return "rejected";
+      }
+      if (e instanceof ServiceError && e.status === 409) {
+        setError(
+          "تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.",
+        );
+        try {
+          setItems(await client.items(session, selected.id));
+        } catch {}
+        return "unknown";
+      }
+      setError(explain(e));
+      return "unknown";
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function createSharedOffer(
+    itemId: number,
+    input: CreateSharedOfferInput,
+  ): Promise<"confirmed" | "rejected" | "unknown"> {
+    if (!client || !session || !selected || busy || logoutPending)
+      return "unknown";
+    const scope = client.context(session);
+    if (!scope) {
+      setError("لم يتم تأكيد سياق الحساب. حدّث المتاجر.");
+      return "unknown";
+    }
+    if (
+      !beginCatalogue({
+        kind: "shared",
+        scope,
+        storeId: selected.id,
+        sourceItemId: itemId,
+        input,
+      })
+    )
+      return "unknown";
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setStockDetail(null);
+    try {
+      await client.createSharedOffer(session, selected.id, itemId, input);
+      // The immutable receipt confirms the command even if list refresh fails.
+      rememberCatalogue(null);
+      setNotice("تم إنشاء العرض المشترك دون إضافة مخزون.");
+      try {
+        setItems(await client.items(session, selected.id));
+      } catch (e) {
+        if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
+          setError(explain(e));
+        else setError("تم إنشاء العرض، لكن تعذر تحديث الكتالوج. حدّث المتجر.");
+      }
+      return "confirmed";
+    } catch (e) {
+      if (e instanceof ServiceError && [400, 409].includes(e.status)) {
+        rememberCatalogue(null);
+        setError(
+          e.status === 409
+            ? "تغيّر الصنف أو تعارض الطلب. حدّث المتجر قبل إنشاء عرض جديد."
+            : "تحقق من سعر العرض.",
+        );
+        if (e.status === 409)
+          try {
+            setItems(await client.items(session, selected.id));
+          } catch {}
+        return "rejected";
+      }
+      if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
+        setError(explain(e));
+        return "unknown";
+      }
+      setError("تعذر تأكيد إنشاء العرض. أعد تأكيد الطلب نفسه.");
+      return "unknown";
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function updateCatalogItem(
+    itemId: number,
+    input: UpdateCatalogItemInput,
+  ): Promise<OfferUpdateOutcome> {
+    if (
+      !client ||
+      !session ||
+      !selected ||
+      busy ||
+      logoutPending ||
+      !client.context(session)
+    )
+      return "unknown";
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setStockDetail(null);
+    try {
+      await client.updateItem(session, selected.id, itemId, input);
+      setNotice("تم تحديث المنتج.");
+      try {
+        setItems(await client.items(session, selected.id));
+      } catch (e) {
+        if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
+          clearData();
+        else setItems(null);
+        setError(
+          "تم تأكيد الحفظ، لكن تعذر تحديث الكتالوج. حدّث المتجر لقراءة النسخة الحالية.",
+        );
+      }
+      return "confirmed";
+    } catch (e) {
+      if (e instanceof ServiceError && [401, 403, 404].includes(e.status)) {
+        clearData();
+        setError(explain(e));
+        return "unknown";
+      }
+      if (e instanceof ServiceError && e.status === 400) {
+        setError("تحقق من بيانات المنتج.");
+        return "rejected";
+      }
+      if (e instanceof ServiceError && e.status === 409) {
+        setError("لم يُقبل التعديل. راجع النسخة الحالية وشروط المخزون.");
+        try {
+          setItems(await client.items(session, selected.id));
+        } catch (readError) {
+          if (
+            readError instanceof ServiceError &&
+            [401, 403, 404].includes(readError.status)
+          )
+            clearData();
+        }
+        return "conflict";
+      }
+      setError(
+        "تعذر تأكيد نتيجة الحفظ. أعد تأكيد التعديل نفسه أو اقرأ الحالة الحالية.",
+      );
+      return "unknown";
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    loadStock,
+    stockHistory,
+    stockLocations,
+    createCatalogItem,
+    createSharedOffer,
+    updateCatalogItem,
+  };
+}

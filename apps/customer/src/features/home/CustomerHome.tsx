@@ -1,21 +1,21 @@
-import { useState } from "react";
-import { useLocalSearchParams } from "expo-router";
 import type {
-  ActiveServiceArea,
-  CustomerAddress,
-  ReviewedCheckout,
-  Session,
-  WalletBalance,
+ActiveServiceArea,
+CustomerAddress,
+ReviewedCheckout,
+Session,
+WalletBalance,
 } from "@bthwani/api-client";
 import { ServiceError } from "@bthwani/api-client";
-import { Body, ItemTitle, Stack } from "@bthwani/ui-expo/components";
-import { partialBoardRead, type Client, DeliveryBoard } from "@bthwani/ui-expo/delivery-board";
+import { Body,ItemTitle,Stack } from "@bthwani/ui-expo/components";
+import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
+import { useGlobalSearchParams } from "expo-router";
+import { useState } from "react";
 import { AddressesPanel } from "../addresses/AddressesPanel";
+import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
-import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
-import { CustomerOrders, type OrderFilter } from "../orders/CustomerOrders";
-import { CustomerOrderReceipt, openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
   wallet: WalletBalance[];
@@ -71,7 +71,7 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
-  const { order } = useLocalSearchParams<{order?:string}>();
+  const { order } = useGlobalSearchParams<{order?:string}>();
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
 

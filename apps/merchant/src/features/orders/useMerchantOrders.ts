@@ -1,0 +1,380 @@
+import {
+ServiceError,
+type productClient as merchantClient,
+type Order,
+type OrderPageFilter,
+type OrderTransitionInput,
+type ReturnInspectionInput,
+type Session,
+type Store,
+type StoreAvailability,
+} from "@bthwani/api-client";
+import { useState } from "react";
+
+type Client = ReturnType<typeof merchantClient>;
+type OrderWorkspaceOptions = {
+  client: Client | null;
+  session: Session | null;
+  selected: Store | null;
+  busy: boolean;
+  logoutPending: boolean;
+  setBusy: (value: boolean) => void;
+  setError: (value: string) => void;
+  setNotice: (value: string) => void;
+  setAvailability: (value: StoreAvailability) => void;
+  clearStockDetail: () => void;
+  explain: (error: unknown) => string;
+  readOrderStock: (
+    api: Client,
+    session: Session,
+    storeId: number,
+  ) => Promise<void>;
+};
+export function useMerchantOrders({
+  client,
+  session,
+  selected,
+  busy,
+  logoutPending,
+  setBusy,
+  setError,
+  setNotice,
+  setAvailability,
+  clearStockDetail,
+  explain,
+  readOrderStock,
+}: OrderWorkspaceOptions) {
+  const [orders, setOrders] = useState<Order[] | null | "unavailable">(null);
+  const [orderFilter, setOrderFilter] = useState<OrderPageFilter>("all");
+  const [orderLookup, setOrderLookup] = useState<number | null>(null);
+  const [orderCutoffs, setOrderCutoffs] = useState<number[]>([]);
+  const [moreOrders, setMoreOrders] = useState(false);
+  function resetOrders() {
+    setOrders(null);
+    setOrderFilter("all");
+    setOrderLookup(null);
+    setOrderCutoffs([]);
+    setMoreOrders(false);
+  }
+  async function fetchOrderPage(
+    api: ReturnType<typeof merchantClient>,
+    s: Session,
+    storeId: number,
+    filter: OrderPageFilter,
+    cutoffs: number[],
+    lookup: number | null,
+  ) {
+    if (lookup === null)
+      return api.storeOrderPage(s, storeId, filter, cutoffs.at(-1));
+    const order = await api.storeOrderByID(s, storeId, lookup);
+    return { items: order ? [order] : [], more: false };
+  }
+  async function readOrderPage(
+    api: ReturnType<typeof merchantClient>,
+    s: Session,
+    storeId: number,
+    filter = orderFilter,
+    cutoffs = orderCutoffs,
+    lookup = orderLookup,
+  ) {
+    const page = await fetchOrderPage(api, s, storeId, filter, cutoffs, lookup);
+    setOrders(page.items);
+    setMoreOrders(page.more);
+    return page.items;
+  }
+  async function readOrderBoard(
+    api: ReturnType<typeof merchantClient>,
+    s: Session,
+    storeId: number,
+    filter = orderFilter,
+    cutoffs = orderCutoffs,
+    lookup = orderLookup,
+  ) {
+    const [page, methods] = await Promise.all([
+      fetchOrderPage(api, s, storeId, filter, cutoffs, lookup),
+      api.storeAvailability(s, storeId),
+    ]);
+    setAvailability(methods);
+    setOrders(page.items);
+    setMoreOrders(page.more);
+    return page.items;
+  }
+  async function refreshOrders(
+    filter = orderFilter,
+    cutoffs = orderCutoffs,
+    includeMethods = true,
+    lookup = orderLookup,
+  ) {
+    if (!client || !session || !selected || busy || logoutPending) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    clearStockDetail();
+    setOrderFilter(filter);
+    setOrderCutoffs(cutoffs);
+    setOrderLookup(lookup);
+    setOrders("unavailable");
+    setMoreOrders(false);
+    try {
+      if (includeMethods)
+        await readOrderBoard(
+          client,
+          session,
+          selected.id,
+          filter,
+          cutoffs,
+          lookup,
+        );
+      else
+        await readOrderPage(
+          client,
+          session,
+          selected.id,
+          filter,
+          cutoffs,
+          lookup,
+        );
+    } catch (e) {
+      if (e instanceof ServiceError && [401, 403, 404].includes(e.status))
+        setError(explain(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  // A resolved item can leave the filtered page. Only an exact owned
+  // order read can establish the outcome of a command whose reply was lost.
+  async function recoverReviewOrder(
+    api: ReturnType<typeof merchantClient>,
+    s: Session,
+    storeId: number,
+    orderId: number,
+  ) {
+    if (orderLookup === orderId)
+      return (await readOrderPage(api, s, storeId))[0];
+    const [order] = await Promise.allSettled([
+      api.storeOrderByID(s, storeId, orderId),
+      readOrderPage(api, s, storeId),
+    ]);
+    if (order.status === "rejected") throw order.reason;
+    return order.value ?? undefined;
+  }
+  async function refreshFollowUp(
+    api: ReturnType<typeof merchantClient>,
+    s: Session,
+    storeId: number,
+  ) {
+    if (orderLookup !== null || orderFilter !== "follow_up") return;
+    try {
+      await readOrderPage(api, s, storeId);
+    } catch {
+      setOrders("unavailable");
+    }
+  }
+  async function acknowledgeReview(orderId: number) {
+    if (!client || !session || !selected || busy || logoutPending) return;
+    const storeId = selected.id;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const review = await client.acknowledgeAfterDeliveryReview(
+        session,
+        storeId,
+        orderId,
+      );
+      setOrders((rows) =>
+        Array.isArray(rows)
+          ? rows.map((row) =>
+              row.id === orderId
+                ? { ...row, afterDeliveryReview: review }
+                : row,
+            )
+          : rows,
+      );
+      setNotice("أكّدت استلام البلاغ دون تغيير الطلب أو الدفع.");
+      await refreshFollowUp(client, session, storeId);
+    } catch {
+      setOrders("unavailable");
+      try {
+        const current = await recoverReviewOrder(
+          client,
+          session,
+          storeId,
+          orderId,
+        );
+        if (current?.afterDeliveryReview?.acknowledgedAt)
+          setNotice("تم التحقق من استلام البلاغ.");
+        else
+          setError("تعذّر تأكيد استلام البلاغ. راجع الطلب قبل المحاولة مجددًا.");
+      } catch {
+        setError("تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function recordReturn(
+    orderId: number,
+    itemId: number,
+    input: ReturnInspectionInput,
+  ) {
+    if (!client || !session || !selected || busy || logoutPending) return;
+    const storeId = selected.id;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await client.recordReturnInspection(
+        session,
+        storeId,
+        orderId,
+        itemId,
+        input,
+      );
+      setOrders((rows) =>
+        Array.isArray(rows)
+          ? rows.map((row) =>
+              row.id === orderId
+                ? {
+                    ...row,
+                    returnedItems: [
+                      ...(row.returnedItems ?? []).filter(
+                        (item) => item.itemId !== itemId,
+                      ),
+                      saved,
+                    ],
+                  }
+                : row,
+            )
+          : rows,
+      );
+      setNotice(
+        input.action === "receive"
+          ? "تم تسجيل استلام المرتجع."
+          : "تم تسجيل نتيجة الفحص.",
+      );
+      await refreshFollowUp(client, session, storeId);
+    } catch {
+      setOrders("unavailable");
+      try {
+        const current = await recoverReviewOrder(
+          client,
+          session,
+          storeId,
+          orderId,
+        );
+        const row = current?.returnedItems?.find(
+          (item) => item.itemId === itemId,
+        );
+        if (
+          row &&
+          (input.action === "receive"
+            ? row.quantity === input.quantity
+            : row.condition === input.condition)
+        )
+          setNotice("تم التحقق من السجل بعد إعادة القراءة.");
+        else
+          setError("تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.");
+      } catch {
+        setError("تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.");
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function transitionStoreOrder(
+    orderId: number,
+    input: OrderTransitionInput,
+  ) {
+    if (!client || !session || !selected || busy || logoutPending) return;
+    const storeId = selected.id;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    clearStockDetail();
+    try {
+      const saved = await client.transitionStoreOrder(
+        session,
+        storeId,
+        orderId,
+        input,
+      );
+      setOrders((rows) =>
+        Array.isArray(rows)
+          ? rows.flatMap((r) =>
+              r.id !== saved.id
+                ? [r]
+                : orderLookup === null &&
+                    orderFilter === "active" &&
+                    ["completed", "cancelled", "rejected"].includes(
+                      saved.status,
+                    )
+                  ? []
+                  : [saved],
+            )
+          : rows,
+      );
+      if (
+        orderLookup === null &&
+        orderFilter === "active" &&
+        ["completed", "cancelled", "rejected"].includes(saved.status)
+      ) {
+        try {
+          await readOrderPage(client, session, storeId);
+        } catch {
+          setOrders("unavailable");
+        }
+      }
+      setNotice("تم تحديث حالة الطلب.");
+    } catch (e) {
+      setOrders("unavailable");
+      try {
+        // A rejected or lost reply may leave an obsolete revision on screen.
+        // Only read the current Store board; never repeat the write.
+        const rows = await readOrderBoard(client, session, storeId);
+        if (
+          input.action === "reoffer" &&
+          rows.some(
+            (row) => row.id === orderId && row.deliveryStatus === "offered",
+          )
+        ) {
+          setNotice("المهمة معروضة مجددًا. بانتظار قبول كابتن.");
+        } else {
+          setError(
+            e instanceof ServiceError && e.status === 409
+              ? "تغيّرت حالة الطلب. راجع الحالة المحدّثة."
+              : "لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.",
+          );
+        }
+      } catch (readError) {
+        if (
+          readError instanceof ServiceError &&
+          [401, 403, 404].includes(readError.status)
+        )
+          setError(explain(readError));
+        else
+          setError("لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.");
+      }
+    } finally {
+      // A rejected order can release stock even when its response was lost.
+      // Never retry the write or leave a previous quantity editable on read failure.
+      if (input.action === "reject")
+        await readOrderStock(client, session, storeId);
+      setBusy(false);
+    }
+  }
+  return {
+    orders,
+    setOrders,
+    orderFilter,
+    orderLookup,
+    orderCutoffs,
+    moreOrders,
+    resetOrders,
+    readOrderPage,
+    refreshOrders,
+    acknowledgeReview,
+    recordReturn,
+    transitionStoreOrder,
+  };
+}

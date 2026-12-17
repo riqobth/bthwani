@@ -9,8 +9,8 @@ from runtime_journeys import main, select
 class RuntimeJourneysTest(unittest.TestCase):
     def test_narrow_owners_do_not_schedule_other_journeys(self):
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
-        self.assertEqual(select(["apps/merchant/src/features/catalog/stock-transfer-slot.ts"]), ("stock-transfer",))
-        self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("order-history-browser",))
+        self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
+        self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
     def test_returns_and_shared_inputs(self):
@@ -24,10 +24,19 @@ class RuntimeJourneysTest(unittest.TestCase):
                 self.assertEqual(select(changed), (
                     "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser"))
 
+    def test_moved_responsibilities_keep_browser_coverage(self):
+        self.assertEqual(select(["backend/internal/modules/commerce/order_commands.go"]),
+                         ("after-delivery-review", "order-history-browser"))
+        self.assertEqual(select(["apps/merchant/src/features/orders/useMerchantOrders.ts"]),
+                         ("after-delivery-review", "order-history-browser"))
+        self.assertIn("stock-transfer", select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]))
+        self.assertEqual(select(["packages/api-client/src/operations/checkout.ts"]), select(None))
+        self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
+
     def test_pr_cli_uses_the_exact_base_and_prints_only_owned_modes(self):
         base = "a" * 40
         result = StringIO()
-        with patch("runtime_journeys.subprocess.check_output", return_value=b"apps/merchant/src/features/catalog/StockTransferPanel.tsx\0") as diff:
+        with patch("runtime_journeys.subprocess.check_output", return_value=b"apps/merchant/src/features/inventory/StockTransferPanel.tsx\0") as diff:
             with redirect_stdout(result):
                 main(["--base", base])
             diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base + "...HEAD"])

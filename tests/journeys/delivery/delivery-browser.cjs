@@ -18,7 +18,7 @@ async function verify() {
    // go directly to the running server with separate browser cookie jars.
    await page.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
+    if(pathname==='/'||(role==='customer'&&/^\/store\/[0-9]+$/.test(pathname)))return route.fulfill({path:path.join(root,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(root,'.'+pathname);
      assert.ok(file.startsWith(root+path.sep));
@@ -507,7 +507,7 @@ async function verify() {
    const custRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/customer/dist');
    await otherPage.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/')return route.fulfill({path:path.join(custRoot,'index.html')});
+    if(pathname==='/'||/^\/store\/[0-9]+$/.test(pathname))return route.fulfill({path:path.join(custRoot,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(custRoot,'.'+pathname);
      assert.ok(file.startsWith(custRoot+path.sep));
@@ -953,7 +953,7 @@ async function verify() {
   console.log('PASS Customer read-only outage recovery hides private rows and restores authoritative state');
   const click=text=>buyer.getByText(text,{exact:true}).first().click();
   await click('تصفّح المتجر');
-  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.waitForURL(/\/store\/[0-9]+$/);
   await buyer.reload();
   await buyer.getByLabel('إضافة خبز بر محسن').click();
   // First lose the command before commit, then lose its committed response.
@@ -1077,7 +1077,7 @@ async function verify() {
   // lost. Do not reload: it would mask stale cart contents in this process.
   await buyer.unroute(url+'/orders');
   await click('تصفّح المتجر');
-  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.waitForURL(/\/store\/[0-9]+$/);
   await buyer.getByLabel('إضافة خبز بر محسن').click();
   const isClose=r=>new URL(r.url()).pathname.startsWith('/orders/checkout-attempt/')&&new URL(r.url()).pathname.endsWith('/close')&&r.method()==='POST';
   let closeCalls=0;
@@ -1106,7 +1106,7 @@ async function verify() {
   assert.equal(closeCalls,1);
   await buyer.unroute(url+'/orders/checkout-attempt/*/close',loseClose);
   await click('تصفّح المتجر');
-  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.waitForURL(/\/store\/[0-9]+$/);
   await buyer.getByLabel('إضافة خبز بر محسن').waitFor();
   assert.equal(await buyer.getByText('إزالة خبز بر محسن من السلة',{exact:true}).count(),0);
   assert.equal(await buyer.getByText('تأكيد الطلب',{exact:true}).count(),0);

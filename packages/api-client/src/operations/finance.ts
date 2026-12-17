@@ -1,0 +1,254 @@
+import type { ClientContext } from "../client-context";
+import type {
+CreditWalletInput,
+Session,
+SetStoreCommissionInput,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import {
+isValidBps,
+parseAgreementConsentReceipt,
+parseLedgerAccounts,
+parseLedgerEntrySummaries,
+parseLedgerEntrySummary,
+parseMerchantAgreementVersions,
+parseReturnEvidenceAttestation,
+parseReturnPaymentEvidence,
+parseStoreCommission,
+parseStoreCommissions,
+parseUnsettledOrders,
+parseWallets,
+validReturnEvidenceVersion,
+} from "../validation/finance";
+import { isNonNilUuid,storeId } from "../validation/primitives";
+export function financeOperations(context: ClientContext) {
+  const { api, headers, writeHeaders, bounded } = context;
+  return {
+    wallet: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/wallet", {
+          signal,
+          headers: writeHeaders(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseWallets(r.data);
+      }),
+    merchantWallets: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/merchant/wallets", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseWallets(r.data);
+      }),
+    merchantAgreementVersions: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/agreement-versions", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseMerchantAgreementVersions(r.data, id);
+      }),
+    consentMerchantAgreementVersion: (
+      s: Session,
+      id: number,
+      versionId: string,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !isNonNilUuid(versionId))
+          throw new ServiceError(400);
+        const r = await api.POST(
+          "/stores/{id}/agreement-versions/{versionId}/consent",
+          {
+            signal,
+            headers: writeHeaders(s),
+            params: { path: { id, versionId } },
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseAgreementConsentReceipt(r.data, versionId);
+      }),
+    creditCustomerWallet: (s: Session, body: CreditWalletInput) =>
+      bounded(async (signal) => {
+        if (
+          !isNonNilUuid(body.requestId) ||
+          !storeId(body.personId) ||
+          !storeId(body.amountMinor) ||
+          typeof body.currency !== "string" ||
+          !/^[A-Z]{3}$/.test(body.currency)
+        )
+          throw new ServiceError(400);
+        const r = await api.POST("/operator/wallets/credit", {
+          signal,
+          headers: writeHeaders(s),
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseLedgerEntrySummary(r.data);
+        if (
+          saved.referenceType !== "topup" ||
+          saved.referenceId !== body.personId ||
+          saved.amountMinor !== body.amountMinor ||
+          saved.currency !== body.currency
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+    operatorLedgerAccounts: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/ledger/accounts", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseLedgerAccounts(r.data);
+      }),
+    operatorLedgerEntries: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/ledger/entries", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseLedgerEntrySummaries(r.data);
+      }),
+    operatorStoreCommissions: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/commissions", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStoreCommissions(r.data);
+      }),
+    setStoreCommission: (
+      s: Session,
+      id: number,
+      body: SetStoreCommissionInput,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !isValidBps(body.commissionBps))
+          throw new ServiceError(400);
+        const r = await api.PUT("/operator/stores/{id}/commission", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseStoreCommission(r.data);
+        if (saved.storeId !== id || saved.commissionBps !== body.commissionBps)
+          throw new ServiceError(503);
+        return saved;
+      }),
+    operatorReturnPaymentEvidence: (
+      s: Session,
+      before?: { orderId: number; itemId: number },
+      includeAttestation = false,
+    ) =>
+      bounded(async (signal) => {
+        if (before && (!storeId(before.orderId) || !storeId(before.itemId)))
+          throw new ServiceError(400);
+        const r = await api.GET("/operator/returns/payment-evidence", {
+          signal,
+          headers: headers(s),
+          ...(before || includeAttestation
+            ? {
+                params: {
+                  query: {
+                    ...(before
+                      ? {
+                          beforeOrder: before.orderId,
+                          beforeItem: before.itemId,
+                        }
+                      : {}),
+                    ...(includeAttestation ? { includeAttestation: true } : {}),
+                  },
+                },
+              }
+            : {}),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = parseReturnPaymentEvidence(r.data);
+        if (
+          before &&
+          page.items.some(
+            (row) =>
+              row.orderId === before.orderId && row.itemId === before.itemId,
+          )
+        )
+          throw new ServiceError(503);
+        return page;
+      }),
+    attestReturnPaymentEvidence: (
+      s: Session,
+      id: number,
+      itemId: number,
+      version: string,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(itemId) ||
+          !validReturnEvidenceVersion(version)
+        )
+          throw new ServiceError(400);
+        const r = await api.PUT(
+          "/operator/returns/{id}/items/{itemId}/evidence-attestation",
+          {
+            signal,
+            headers: writeHeaders(s),
+            params: { path: { id, itemId } },
+            body: { version },
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseReturnEvidenceAttestation(r.data);
+        if (receipt.version !== version || receipt.state !== "recorded")
+          throw new ServiceError(503);
+        return receipt;
+      }),
+    operatorUnsettledOrders: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/orders/unsettled", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseUnsettledOrders(r.data);
+      }),
+    operatorSettlementReceipt: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/operator/orders/{id}/settle", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+        });
+        if (r.response.status === 404) return null;
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseLedgerEntrySummary(r.data);
+        if (saved.referenceType !== "order_settle" || saved.referenceId !== id)
+          throw new ServiceError(503);
+        return saved;
+      }),
+    settleOperatorOrder: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.POST("/operator/orders/{id}/settle", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseLedgerEntrySummary(r.data);
+        if (saved.referenceType !== "order_settle" || saved.referenceId !== id)
+          throw new ServiceError(503);
+        return saved;
+      }),
+  };
+}

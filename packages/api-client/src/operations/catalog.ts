@@ -1,0 +1,318 @@
+import type { ClientContext } from "../client-context";
+import type {
+CatalogItemCreationReceipt,
+CreateCatalogItemInput,
+CreateSharedOfferInput,
+Session,
+SharedOfferReceipt,
+StockTransferInput,
+UpdateCatalogItemInput,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import {
+parseCatalogItem,
+parseCatalogItems,
+validateCatalogInput,
+} from "../validation/catalog";
+import {
+isNonNilUuid,
+nonnegativeMinor,
+record,
+storeId,
+} from "../validation/primitives";
+import {
+parseStockDetail,
+parseStockLocationBalances,
+parseStockMovementPage,
+parseStockReservationPage,
+parseStockTransferReceipt,
+validStockMovementCursor,
+validStockTransferInput,
+} from "../validation/stock";
+export function catalogOperations(context: ClientContext) {
+  const { api, headers, writeHeaders, bounded } = context;
+  async function readCreationReceipt(
+    s: Session,
+    id: number,
+    body: CreateCatalogItemInput,
+    signal: AbortSignal,
+  ): Promise<CatalogItemCreationReceipt> {
+    if (!storeId(id) || !isNonNilUuid(body.requestId))
+      throw new ServiceError(400);
+    validateCatalogInput(body);
+    const r = await api.GET("/stores/{id}/item-creations/{requestId}", {
+      signal,
+      headers: headers(s),
+      params: { path: { id, requestId: body.requestId } },
+    });
+    if (!r.response.ok) throw new ServiceError(r.response.status);
+    const v: unknown = r.data;
+    if (
+      !record(v) ||
+      Object.keys(v).length !== 9 ||
+      v.storeId !== id ||
+      !storeId(v.itemId) ||
+      v.requestId !== body.requestId ||
+      v.title !== body.title ||
+      v.unit !== body.unit ||
+      v.priceMinor !== body.priceMinor ||
+      v.currency !== body.currency ||
+      v.stockQty !== body.stockQty ||
+      v.available !== body.available
+    )
+      throw new ServiceError(503);
+    return v as unknown as CatalogItemCreationReceipt;
+  }
+
+  return {
+    items: (s: Session, id: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/items", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const rows = parseCatalogItems(r.data);
+        if (rows.some((item) => item.storeId !== id))
+          throw new ServiceError(503);
+        return rows;
+      }),
+    stockDetail: (s: Session, id: number, itemId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/items/{itemId}/stock", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, itemId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const detail = parseStockDetail(r.data);
+        if (detail.storeId !== id || detail.itemId !== itemId)
+          throw new ServiceError(503);
+        return detail;
+      }),
+    stockMovements: (
+      s: Session,
+      id: number,
+      itemId: number,
+      stockId: string,
+      before: string,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(itemId) ||
+          !isNonNilUuid(stockId) ||
+          !validStockMovementCursor(before)
+        )
+          throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/items/{itemId}/stock/movements", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, itemId }, query: { before } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = parseStockMovementPage(r.data, before);
+        if (
+          page.storeId !== id ||
+          page.itemId !== itemId ||
+          page.stockId !== stockId
+        )
+          throw new ServiceError(503);
+        return page;
+      }),
+    stockReservations: (
+      s: Session,
+      id: number,
+      itemId: number,
+      stockId: string,
+      before: number,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(itemId) ||
+          !isNonNilUuid(stockId) ||
+          !storeId(before)
+        )
+          throw new ServiceError(400);
+        const r = await api.GET(
+          "/stores/{id}/items/{itemId}/stock/reservations",
+          {
+            signal,
+            headers: headers(s),
+            params: { path: { id, itemId }, query: { before: String(before) } },
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const page = parseStockReservationPage(r.data, before);
+        if (
+          page.storeId !== id ||
+          page.itemId !== itemId ||
+          page.stockId !== stockId
+        )
+          throw new ServiceError(503);
+        return page;
+      }),
+    stockLocations: (s: Session, id: number, itemId: number) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/items/{itemId}/stock/locations", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, itemId } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const current = parseStockLocationBalances(r.data);
+        if (current.storeId !== id || current.itemId !== itemId)
+          throw new ServiceError(503);
+        return current;
+      }),
+    transferStock: (
+      s: Session,
+      id: number,
+      itemId: number,
+      stockId: string,
+      body: StockTransferInput,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(itemId) ||
+          !isNonNilUuid(stockId) ||
+          !validStockTransferInput(body)
+        )
+          throw new ServiceError(400);
+        const r = await api.POST(
+          "/stores/{id}/items/{itemId}/stock/locations",
+          {
+            signal,
+            headers: writeHeaders(s),
+            params: { path: { id, itemId } },
+            body,
+          },
+        );
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseStockTransferReceipt(r.data);
+        if (
+          receipt.storeId !== id ||
+          receipt.itemId !== itemId ||
+          receipt.stockId !== stockId ||
+          receipt.requestId !== body.requestId ||
+          receipt.branchId !== body.branchId ||
+          receipt.direction !== body.direction ||
+          receipt.quantity !== body.quantity
+        )
+          throw new ServiceError(503);
+        return receipt;
+      }),
+    createSharedOffer: (
+      s: Session,
+      id: number,
+      itemId: number,
+      body: CreateSharedOfferInput,
+    ) =>
+      bounded(async (signal) => {
+        if (
+          !storeId(id) ||
+          !storeId(itemId) ||
+          !isNonNilUuid(body.requestId) ||
+          !nonnegativeMinor(body.priceMinor) ||
+          typeof body.currency !== "string" ||
+          !/^[A-Z]{3}$/.test(body.currency) ||
+          typeof body.sourceRevision !== "string" ||
+          !/^[1-9][0-9]{0,18}$/.test(body.sourceRevision) ||
+          typeof body.available !== "boolean"
+        )
+          throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/items/{itemId}/shared-offers", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id, itemId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v: unknown = r.data;
+        if (
+          !record(v) ||
+          Object.keys(v).length !== 8 ||
+          v.storeId !== id ||
+          v.sourceItemId !== itemId ||
+          !storeId(v.itemId) ||
+          v.itemId === itemId ||
+          v.requestId !== body.requestId ||
+          v.sourceRevision !== body.sourceRevision ||
+          v.priceMinor !== body.priceMinor ||
+          v.currency !== body.currency ||
+          v.available !== body.available
+        )
+          throw new ServiceError(503);
+        return v as unknown as SharedOfferReceipt;
+      }),
+    itemCreationReceipt: (
+      s: Session,
+      id: number,
+      body: CreateCatalogItemInput,
+    ) => bounded((signal) => readCreationReceipt(s, id, body, signal)),
+    createItem: (s: Session, id: number, body: CreateCatalogItemInput) =>
+      bounded(async (signal) => {
+        if (!storeId(id)) throw new ServiceError(400);
+        validateCatalogInput(body);
+        const r = await api.POST("/stores/{id}/items", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCatalogItem(r.data);
+        if (saved.storeId !== id) throw new ServiceError(503);
+        if (
+          saved.title !== body.title ||
+          saved.unit !== body.unit ||
+          saved.priceMinor !== body.priceMinor ||
+          saved.currency !== body.currency ||
+          saved.stockQty !== body.stockQty ||
+          saved.available !== body.available
+        ) {
+          // An exact original receipt, not equal mutable fields, establishes replay.
+          const receipt = await readCreationReceipt(s, id, body, signal);
+          if (receipt.itemId !== saved.id) throw new ServiceError(503);
+        }
+        return saved;
+      }),
+    updateItem: (
+      s: Session,
+      id: number,
+      itemId: number,
+      body: UpdateCatalogItemInput,
+    ) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !storeId(itemId)) throw new ServiceError(400);
+        validateCatalogInput(body);
+        const r = await api.PUT("/stores/{id}/items/{itemId}", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id, itemId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCatalogItem(r.data);
+        if (
+          saved.id !== itemId ||
+          saved.storeId !== id ||
+          saved.revision === body.revision ||
+          saved.title !== body.title ||
+          saved.unit !== body.unit ||
+          saved.priceMinor !== body.priceMinor ||
+          saved.currency !== body.currency ||
+          saved.stockQty !== body.stockQty ||
+          saved.available !== body.available
+        )
+          throw new ServiceError(503);
+        return saved;
+      }),
+  };
+}

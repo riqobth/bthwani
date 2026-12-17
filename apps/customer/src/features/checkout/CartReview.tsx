@@ -1,0 +1,183 @@
+// Store and cart composition adapted from Delivery Plus's ScreenHeader,
+// Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
+// quantity drafts, offer review and server-owned checkout protocol.
+import { validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore } from '@bthwani/api-client';
+import { motion } from '@bthwani/design-tokens';
+import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { useEffect,useRef,useState } from 'react';
+import { AccessibilityInfo,Animated,Platform } from 'react-native';
+
+import { reviewCart,shortageAtLocation } from '../cart/cart';
+import { acceptsOrders,supportsDelivery } from "../discovery/store-search";
+
+type Review=ReturnType<typeof reviewCart>;
+function useSystemReducedMotion(){
+ // Default to no motion until native preference is known.
+ const [reduced,setReduced]=useState(true);
+ useEffect(()=>{
+  if(Platform.OS==='web'){
+   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
+   const sync=()=>setReduced(media.matches);
+   sync();media.addEventListener('change',sync);
+   return ()=>media.removeEventListener('change',sync);
+  }
+  let alive=true;
+  let eventSeen=false;
+  const subscription=AccessibilityInfo.addEventListener('reduceMotionChanged',value=>{eventSeen=true;if(alive)setReduced(value)});
+  void AccessibilityInfo.isReduceMotionEnabled().then(value=>{if(alive&&!eventSeen)setReduced(value)}).catch(()=>{});
+  return ()=>{alive=false;subscription.remove()};
+ },[]);
+ return reduced;
+}
+function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}){
+ const [scale]=useState(()=>new Animated.Value(1));
+ const reduced=useSystemReducedMotion();
+ const previous=useRef(total);
+ useEffect(()=>{
+  const changed=previous.current!==total;
+  previous.current=total;
+  scale.stopAnimation();scale.setValue(1);
+  if(reduced||!changed)return;
+  const config={useNativeDriver:Platform.OS!=='web'};
+  const pulse=Animated.sequence([
+   Animated.timing(scale,{...config,toValue:motion.feedbackScale,duration:motion.fast}),
+   Animated.timing(scale,{...config,toValue:1,duration:motion.standard}),
+  ]);
+  pulse.start();
+  return ()=>pulse.stop();
+ },[total,reduced,scale]);
+ return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
+}
+
+export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
+
+export function CartReview({review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
+ review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+}){
+ const [confirmClear,setConfirmClear]=useState(false);
+ const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
+ const storeDeliveryOk=store.deliveryEnabled&&store.storeDeliveryEnabled;
+ const platformDeliveryOk=store.deliveryEnabled&&store.platformDeliveryEnabled;
+ const [deliverySource,setDeliverySource]=useState<DeliverySource>();
+ const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const [recipientName,setRecipientName]=useState('');
+ const [street,setStreet]=useState<{areaId:number;value:string}>();
+ const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
+ const canOrder=acceptsOrders(store);
+ const requiresPickup=review.valid&&review.total===0;
+ const pickupBlocked=requiresPickup&&!store.pickupEnabled;
+ const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
+ const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
+ const selectedSourceAvailable=deliverySource==='store'?storeDeliveryOk:platformDeliveryOk;
+ const effectiveSource=deliverySource===undefined?
+  (platformDeliveryOk?'bthwani':storeDeliveryOk?'store':undefined):
+  (selectedSourceAvailable?deliverySource:undefined);
+ const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const address=street&&street.areaId===effectiveAreaId?street.value:'';
+ useEffect(()=>{
+  setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
+ },[effectiveAreaId]);
+ if(!review.lines.length)return null;
+ const trimmedRecipient=recipientName.trim();
+ const trimmedAddress=address.trim();
+ const deliveryValid=effectiveSource!==undefined&&effectiveAreaId!==undefined&&
+  trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
+  trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
+ const branches=store.pickupLocations??[];
+ const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
+  !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
+ const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
+ const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
+  {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
+  effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
+ return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
+  <Stack gap="xs">
+   <SectionTitle>سلة المتجر</SectionTitle>
+   <Body color="muted">{review.lines.length} أصناف</Body>
+  </Stack>
+  {review.lines.map(line=><Stack key={line.itemId} testID={'cart-line-'+line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
+   <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
+   {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body color="muted">
+    {`سعر الوحدة \u2066${line.expected.priceMinor} ${line.expected.currency}\u2069 · المجموع \u2066${review.lineTotals[line.itemId]} ${line.expected.currency}\u2069`}
+   </Body>:null}
+   {review.errors[line.itemId]==='missing'?<>
+    <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
+    <Button variant="danger" compact disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض غير المتاح</Button>
+   </>:null}
+  </Stack>)}
+  {review.mixed?<Body role="alert" color="danger">اختر عروضًا بعملة واحدة في الطلب.</Body>:null}
+  {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
+  {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
+  <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
+   {review.valid&&review.total!==null?<ReviewedTotal total={review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
+    store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
+   {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
+    !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
+    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Body>}
+   {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
+   {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
+    <Body emphasis="strong">طريقة التسليم</Body>
+    <Row gap="sm" flexWrap="wrap">
+     {platformDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
+     {storeDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
+     {store.pickupEnabled?<Button compact selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
+      disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
+    </Row>
+    {effectiveMethod==='delivery'?<Stack gap="sm">
+     {effectiveSource===undefined?<Body role="alert" color="warning">
+      جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
+     </Body>:null}
+     {signedIn&&savedAddresses.length>0?<Stack gap="xs" testID="checkout-saved-addresses">
+      <Body color="muted">العناوين المحفوظة</Body>
+      <Row gap="xs" flexWrap="wrap">
+       {savedAddresses.map(item=>{
+        const eligible=item.serviceAreaActive&&store.serviceAreas.some(a=>a.serviceAreaId===item.serviceAreaId);
+        const selected=eligible&&effectiveAreaId===item.serviceAreaId&&trimmedAddress===item.address&&trimmedRecipient===item.recipientName;
+        return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
+         disabled={busy||!eligible}
+         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address})}}>
+         {eligible?`${item.label} (${item.serviceAreaName})`:`${item.label} — خارج نطاق المتجر`}
+        </Button>;
+       })}
+      </Row>
+     </Stack>:null}
+     <Body color="muted">اختر منطقة التوصيل وأدخل بيانات المستلم. عند تغيير المنطقة، اكتب عنوان الشارع من جديد.</Body>
+     <Row gap="sm" flexWrap="wrap">
+      {store.serviceAreas.map(area=>{
+       const selected=effectiveAreaId===area.serviceAreaId;
+       return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'secondary'}
+        disabled={busy} onPress={()=>{
+         if(effectiveAreaId!==area.serviceAreaId)setStreet(undefined);
+         setSelectedAreaId(area.serviceAreaId);
+        }}>
+        {`${area.cityName} — ${area.serviceAreaName}`}
+       </Button>;
+      })}
+     </Row>
+     <Field align="right" aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
+     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+    </Stack>:null}
+   </Stack>:null}
+   {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
+    <Body emphasis="strong" align="right">مكان الاستلام</Body>
+    {stalePickup?<Body role="alert" color="warning">تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.</Body>:null}
+    <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>عنوان المتجر الأصلي</Button>
+    {branches.map(location=><Button key={location.branchId} compact disabled={busy}
+     selected={pickupSelection?.branchId===location.branchId&&pickupSelection.revision===location.revision}
+     onPress={()=>setPickupSelection({branchId:location.branchId,revision:location.revision})}>
+     {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
+    </Button>)}
+   </Stack>:null}
+   {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+  </Stack>
+  {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
+   <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
+   <Button variant="danger" disabled={busy||locked} onPress={()=>{setConfirmClear(false);onClear()}}>تأكيد إفراغ السلة</Button>
+   <Button disabled={busy} onPress={()=>setConfirmClear(false)}>رجوع</Button>
+  </Stack>:<Button compact variant="ghost" disabled={busy||locked} onPress={()=>setConfirmClear(true)}>إفراغ سلة هذا المتجر</Button>}
+ </Stack>;
+}

@@ -1,20 +1,11 @@
-import { layout, spacing } from '@bthwani/design-tokens';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Layout, Space, Spin, Tabs, Typography, Grid, theme } from 'antd';
 import {
-  ServiceError,
-  type Session,
-  type StoreSubmission,
-  productClient,
+type Session
 } from '@bthwani/api-client';
+import { layout,spacing } from '@bthwani/design-tokens';
+import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme } from 'antd';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
-import { CaptainAdmissionPanel } from '../features/captains/CaptainAdmissionPanel';
-import { ReturnPaymentEvidencePanel } from '../features/finance/ReturnPaymentEvidencePanel';
-import { LedgerOverviewPanel } from '../features/finance/LedgerOverviewPanel';
-import { WalletCreditPanel } from '../features/finance/WalletCreditPanel';
-import { MerchantAdmissionPanel } from '../features/merchants/MerchantAdmissionPanel';
-import { StoreReviewQueue } from '../features/stores/StoreReviewQueue';
-import { ServiceAreaPanel } from '../features/geography/ServiceAreaPanel';
+import { OperatorPanels } from '../features/dashboard/OperatorPanels';
+import { useOperatorSession } from '../features/session/useOperatorSession';
 
 const Title = Typography.Title;
 
@@ -25,62 +16,7 @@ const BROWSER_SESSION: Session = { mode: 'browser' };
 export function App() {
   const {token}=theme.useToken();
   const screens=Grid.useBreakpoint();
-  const client = useMemo(
-    () => productClient(window.location.origin, window.location.origin, 'browser'),
-    [],
-  );
-  const [authState, setAuthState] = useState<AuthState>('checking');
-  const [submissions, setSubmissions] = useState<StoreSubmission[]>([]);
-  const [loadingQueue, setLoadingQueue] = useState(false);
-  const [bannerError, setBannerError] = useState<string | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  const loadQueue = useCallback(async () => {
-    setLoadingQueue(true);
-    setBannerError(null);
-    try {
-      const rows = await client.storeSubmissions(BROWSER_SESSION);
-      setSubmissions(rows);
-      setAuthState('ready');
-    } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          setSubmissions([]);
-          setAuthState('unauthenticated');
-          return;
-        }
-        if (err.status === 403) {
-          setSubmissions([]);
-          setAuthState('forbidden');
-          return;
-        }
-      }
-      setAuthState((prev) => (prev === 'ready' ? 'ready' : 'error'));
-      setBannerError('تعذر تحميل قائمة المراجعة من الخادم.');
-    } finally {
-      setLoadingQueue(false);
-    }
-  }, [client]);
-
-  useEffect(() => {
-    void loadQueue();
-  }, [loadQueue]);
-
-  async function handleLogout() {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    setBannerError(null);
-    try {
-      await client.logout(BROWSER_SESSION);
-      setSubmissions([]);
-      setAuthState('unauthenticated');
-    } catch {
-      setBannerError('تعذر إنهاء الجلسة حاليًا.');
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
+  const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -160,143 +96,9 @@ export function App() {
       <Layout.Content style={{ padding: screens.md?spacing.xxl:spacing.lg, maxWidth: layout.workspace.maxContent, width: '100%', marginInline: 'auto' }}>
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           {bannerError ? <Alert type="error" showIcon title={bannerError} /> : null}
-          <Card>
-            <Tabs
-              tabPlacement={screens.lg?'start':'top'}
-              defaultActiveKey="stores"
-              items={[
-                {
-                  key: 'stores',
-                  label: 'مراجعة المتاجر',
-                  children: (
-                    <StoreReviewQueue
-                      client={client}
-                      session={BROWSER_SESSION}
-                      submissions={submissions}
-                      loading={loadingQueue}
-                      onReload={loadQueue}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'wallets',
-                  label: 'شحن المحافظ',
-                  children: (
-                    <WalletCreditPanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'merchants',
-                  label: 'إدارة التجار',
-                  children: (
-                    <MerchantAdmissionPanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'captains',
-                  label: 'إدارة الكباتن',
-                  children: (
-                    <CaptainAdmissionPanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'ledger',
-                  label: 'دفتر الأستاذ',
-                  children: (
-                    <LedgerOverviewPanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'return-payment-evidence',
-                  label: 'أدلة دفع المرتجعات',
-                  children: (
-                    <ReturnPaymentEvidencePanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-                {
-                  key: 'geography',
-                  label: 'المدن ومناطق الخدمة',
-                  children: (
-                    <ServiceAreaPanel
-                      client={client}
-                      session={BROWSER_SESSION}
-                      onUnauthorized={() => {
-                        setSubmissions([]);
-                        setAuthState('unauthenticated');
-                      }}
-                      onForbidden={() => {
-                        setSubmissions([]);
-                        setAuthState('forbidden');
-                      }}
-                    />
-                  ),
-                },
-              ]}
-            />
-          </Card>
+          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
+           wide={!!screens.lg} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+
         </Space>
       </Layout.Content>
     </Layout>

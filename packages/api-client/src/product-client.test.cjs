@@ -1455,3 +1455,31 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
   await assert.rejects(read(),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('Merchant follow-up only accepts actionable owned orders; exact read survives queue removal',async()=>{
+ const api=client('native');
+ const review={orderId:19,reason:'damaged_item',submittedAt:'2026-12-17T01:00:00Z',acknowledgedAt:null};
+ const action={id:19,storeId:7,revision:'3',status:'completed',currency:'YER',totalMinor:450,
+  items:[{itemId:3,title:'Pack',unit:'piece',unitPriceMinor:450,quantity:1,lineTotalMinor:450}],afterDeliveryReview:review};
+ const past={...action,afterDeliveryReview:{...review,acknowledgedAt:'2026-12-17T02:00:00Z'}};
+ try{
+  const page=fixture({items:[action],more:false});
+  assert.deepEqual((await api.storeOrderPage(native,7,'follow_up')).items,[action]);
+  assert.equal(new URL(page[0].url).searchParams.get('state'),'follow_up');
+  fixture({items:[past],more:false});
+  await assert.rejects(api.storeOrderPage(native,7,'follow_up'),rejected(503));
+  const pending={...past,returnedItems:[{orderId:19,itemId:3,quantity:1,receivedAt:'2026-12-17T03:00:00Z',condition:null,inspectedAt:null}]};
+  fixture({items:[pending],more:false});
+  assert.deepEqual((await api.storeOrderPage(native,7,'follow_up')).items,[pending]);
+  const receipt=fixture(past);
+  assert.deepEqual(await api.storeOrderByID(native,7,19),past);
+  assert.equal(new URL(receipt[0].url).pathname,'/stores/7/orders/19');
+  fixture({...past,storeId:8});
+  await assert.rejects(api.storeOrderByID(native,7,19),rejected(503));
+  fixture({code:'not_found'},404);
+  assert.equal(await api.storeOrderByID(native,7,19),null);
+  const blocked=fixture(past);
+  await assert.rejects(api.storeOrderByID(native,7,0),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});

@@ -19,7 +19,7 @@ async function verify(){
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.route(url+'/**',route=>{
    const pathname=new URL(route.request().url()).pathname;
-   if(pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
+   if(pathname==='/'||/^\/store\/[0-9]+$/.test(pathname))return route.fulfill({path:path.join(root,'index.html')});
    if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
     const file=path.resolve(root,'.'+pathname);
     assert.ok(file.startsWith(root+path.sep));
@@ -42,7 +42,7 @@ async function verify(){
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
   await page.getByLabel('البحث في المتاجر').waitFor();
   stage='open direct store';
-  await navigate(url+'/?shop='+storeId);
+  await navigate(url+'/store/'+storeId);
   const signIn=async ([name,secret])=>{
    await page.getByLabel('البريد الإلكتروني').fill(name);
    await page.getByLabel('كلمة المرور').fill(secret);

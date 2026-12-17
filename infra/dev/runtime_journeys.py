@@ -6,14 +6,14 @@ import subprocess
 
 
 JOURNEYS = (
-    ("after-delivery-review", r"apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74)_|tests/journeys/after-delivery/review-browser\.cjs"),
+    ("after-delivery-review", r"apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders|order_page|order_commands|order_inputs|order_projection)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74|79)_|tests/journeys/after-delivery/review-browser\.cjs"),
     ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
-    ("stock-transfer", r"apps/merchant/src/features/catalog/(StockTransferPanel|StockDetailPanel|stock-transfer-)|backend/internal/modules/(catalog/stock_locations|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/000(71|72)_|tests/journeys/catalogue/stock-transfer-browser\.cjs"),
-    ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/MerchantWorkspace\.tsx)|backend/internal/modules/commerce/(order_page|orders)\.go|backend/database/migrations/000(77|78)_|tests/journeys/delivery/delivery-browser\.cjs"),
+    ("stock-transfer", r"apps/merchant/src/features/(inventory/|catalog/useMerchantCatalog)|backend/internal/modules/(catalog/stock_locations|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/000(71|72)_|tests/journeys/catalogue/stock-transfer-browser\.cjs"),
+    ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/MerchantWorkspace\.tsx)|backend/internal/modules/commerce/(order_page|orders|order_commands|order_inputs|order_projection)\.go|backend/database/migrations/000(77|78)_|tests/journeys/delivery/delivery-browser\.cjs"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(
-    r"^(backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
+    r"^(apps/customer/src/features/(cart|checkout|stores)/|apps/merchant/src/features/agreements/|apps/operator/src/features/(dashboard|session)/|apps/captain/src/features/availability/|apps/merchant/src/features/dashboard/MerchantWorkspace\.tsx$|packages/api-client/src/(operations/|client-context\.ts$|validation/)|backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
     r"tests/journeys/(_shared/|merchant-store-access/qualification/verify_dev\.py$)|"
     r"infra/dev/runtime_journeys\.py$|\.github/workflows/product\.yml$)"
 )

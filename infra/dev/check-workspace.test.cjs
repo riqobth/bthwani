@@ -43,3 +43,15 @@ test('detect named, conditional, functional and local-palette color decisions wh
  assert.deepEqual(rawColors('a.tsx','const palette={success:"#00ff00"};'),['palette.success=#00ff00']);
  assert.deepEqual(rawColors('a.tsx','<Box style={{padding:27}} id="#123456"/>'),[]);
 });
+
+test('features cannot import route composition',()=>{
+ const {featureBoundaryViolation}=require('./check-workspace.cjs');
+ assert.ok(featureBoundaryViolation(app,'/repo/apps/customer/src/features/cart/a.ts','../../app/index'));
+ assert.equal(featureBoundaryViolation(app,'/repo/apps/customer/src/app/index.ts','../features/cart/a'),undefined);
+});
+test('detect source cycles including re-exports',()=>{
+ const {sourceCycles}=require('./check-workspace.cjs');
+ const files=['/repo/a.ts','/repo/b.ts'];
+ const sources={'/repo/a.ts':"export * from './b';",'/repo/b.ts':"import './a';"};
+ assert.deepEqual(sourceCycles(files,f=>sources[f]),[['/repo/a.ts','/repo/b.ts','/repo/a.ts']]);
+});

@@ -1,7 +1,7 @@
+import type { AfterDeliveryReason,AfterDeliveryReview,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReturnCondition,ReturnInspection,ReviewedCheckout } from '../contracts';
 import { ServiceError } from '../service-error';
-import { parsePickupLocation, parsePickupSelection } from './branches';
-import type { AfterDeliveryReview,AfterDeliveryReason,ReturnInspection,ReturnCondition,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
-import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
+import { parsePickupLocation,parsePickupSelection } from './branches';
+import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
 function parseOrderLineItem(value:unknown):OrderLineItem{
@@ -172,4 +172,42 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
   ...(pickupSelection===undefined?{}:{pickupSelection}),
  };
+}
+
+import type { Checkout,OrderPage,OrderPageFilter } from '../contracts';
+
+export function reviewedOrder(value:unknown,body:Checkout):Order{
+ const order=customerOrder(value);
+ if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
+ if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||
+    body.pickupSelection&&order.pickupLocation&&(body.pickupSelection.branchId!==order.pickupLocation.branchId||
+      body.pickupSelection.revision!==order.pickupLocation.revision))throw new ServiceError(503);
+ const expectedSource=body.deliverySource??(body.handoverMethod==='delivery'?'store':undefined);
+ if(order.deliverySource!==expectedSource)throw new ServiceError(503);
+ if((body.deliveryDestination===undefined)!==(order.deliveryDestination===undefined))throw new ServiceError(503);
+ if(body.deliveryDestination&&order.deliveryDestination&&(
+  order.deliveryDestination.serviceAreaId!==body.deliveryDestination.serviceAreaId||
+  order.deliveryDestination.address!==body.deliveryDestination.address||
+  order.deliveryDestination.recipientName!==body.deliveryDestination.recipientName
+ ))throw new ServiceError(503);
+ if(order.storeId!==body.storeId||order.items.length!==body.items.length||order.items.some(line=>{
+  const item=body.items.find(i=>i.itemId===line.itemId);
+  return !item?.expected||item.quantity!==line.quantity||item.expected.currency!==order.currency||
+   item.expected.title!==line.title||item.expected.unit!==line.unit||item.expected.priceMinor!==line.unitPriceMinor;
+ }))throw new ServiceError(503);
+ return order;
+}
+
+export function parseOrderPage(value:unknown,state:OrderPageFilter,before:number|undefined,parse:(value:unknown)=>Order):OrderPage {
+ if(!record(value)||Object.keys(value).length!==2||typeof value.more!=='boolean')throw new ServiceError(503);
+ const items=parseOrders(value.items,parse);
+ if(items.length>20||(value.more&&items.length!==20))throw new ServiceError(503);
+ let previous=before;
+ for(const order of items){
+  const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
+  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active)||
+     (state==='follow_up'&&!(order.afterDeliveryReview?.acknowledgedAt===null||order.returnedItems?.some(row=>row.inspectedAt===null))))throw new ServiceError(503);
+  previous=order.id;
+ }
+ return {items,more:value.more};
 }

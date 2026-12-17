@@ -1,14 +1,14 @@
-import type {StockLocationActions} from './StockTransferPanel';
-import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
+import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { parseIntegerInput } from '@bthwani/api-client';
-import { SharedOfferForm } from './SharedOfferForm';
-import { FixedPackForm } from './FixedPackForm';
-import { StockDetailPanel, type StockInspection, type ReadStockHistory } from './StockDetailPanel';
-import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
-import { useState,useRef } from 'react';
+import { Body,Button,Field,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { useRef,useState } from 'react';
+import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
+import type { StockLocationActions } from '../inventory/StockTransferPanel';
+import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import type { CatalogAttempt } from './catalog-attempt';
-import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import type { CatalogItem, CreateSharedOfferInput, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
+import { FixedPackForm } from './FixedPackForm';
+import { OfferEditForm,type OfferUpdateOutcome } from './OfferEditForm';
+import { SharedOfferForm } from './SharedOfferForm';
 
 type Props = {
  items: CatalogItem[];

@@ -1,4 +1,4 @@
-import type { CustomerAddress,CreateCustomerAddressInput,UpdateCustomerAddressInput } from '../contracts';
+import type { CreateCustomerAddressInput,CustomerAddress,UpdateCustomerAddressInput } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,trimmedText } from './primitives';
 
@@ -49,4 +49,36 @@ export function validateUpdateAddressInput(body:UpdateCustomerAddressInput):Upda
  if(!record(body)||typeof body.revision!=='string'||!revPattern.test(body.revision))throw new ServiceError(400);
  const base=validateCreateAddressInput(body);
  return {...base,revision:body.revision};
+}
+
+import type { City,OperatorServiceArea } from '../contracts';
+import { validDraftText } from './primitives';
+
+export function exactRecord(value:unknown,keys:string[]):value is Record<string,unknown>{
+ return record(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+}
+
+export function boundedText(value:unknown,max:number):value is string{
+ return typeof value==='string'&&value.length>0&&Array.from(value).length<=max&&
+  !/^\p{White_Space}|\p{White_Space}$/u.test(value)&&validDraftText(value);
+}
+
+export const revisionPattern=/^[1-9][0-9]{0,18}$/;
+
+export function parseCity(value:unknown,id?:number):City{
+ if(!exactRecord(value,['id','countryCode','name','active','revision'])||!Number.isSafeInteger(value.id)||Number(value.id)<1||
+  (id!==undefined&&value.id!==id)||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
+  !boundedText(value.name,100)||typeof value.active!=='boolean'||typeof value.revision!=='string'||!revisionPattern.test(value.revision))throw new ServiceError(503);
+ return value as unknown as City;
+}
+
+export function parseOperatorArea(value:unknown):OperatorServiceArea{
+ if(!exactRecord(value,['cityId','countryCode','cityName','cityActive','cityRevision','serviceAreaId','serviceAreaName','serviceAreaActive','serviceAreaRevision'])||
+  !Number.isSafeInteger(value.cityId)||Number(value.cityId)<1||typeof value.countryCode!=='string'||!/^[A-Z]{2}$/.test(value.countryCode)||
+  !boundedText(value.cityName,100)||typeof value.cityActive!=='boolean'||typeof value.cityRevision!=='string'||!revisionPattern.test(value.cityRevision)||
+  (value.serviceAreaId!==null&&(!Number.isSafeInteger(value.serviceAreaId)||Number(value.serviceAreaId)<1))||
+  (value.serviceAreaName!==null&&!boundedText(value.serviceAreaName,100))||
+  (value.serviceAreaActive!==null&&typeof value.serviceAreaActive!=='boolean')||
+  (value.serviceAreaRevision!==null&&(typeof value.serviceAreaRevision!=='string'||!revisionPattern.test(value.serviceAreaRevision))))throw new ServiceError(503);
+ return value as unknown as OperatorServiceArea;
 }
