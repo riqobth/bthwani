@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel, standbyCaptain] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -439,7 +439,7 @@ async function verify() {
    console.log('PASS Customer saved address isolation, area change confirmation, one-tap checkout and snapshot preservation');
    return;
   }
-  const courier=await open('captain',captain);
+  let courier=await open('captain',captain);
   const buyer=await open('customer',customer);
   if(process.argv[2]==='platform'){
    const source='جهة التوصيل: كابتن بثواني';
@@ -527,6 +527,40 @@ async function verify() {
    assert.equal(assigned.status(),200);
    assert.equal((await assigned.json()).find(row=>row.id===order.id)?.deliveryStatus,'assigned');
    console.log('PASS dismissed Merchant reassignment keeps the same assigned Captain');
+   const firstCaptain=courier;
+   let reofferWrites=0;
+   const countReoffer=request=>{
+    if(new URL(request.url()).pathname===markReadyPath&&request.method()==='POST'&&request.postDataJSON().action==='reoffer')reofferWrites++;
+   };
+   merchant.on('request',countReoffer);
+   await merchant.route(u=>u.pathname===markReadyPath,async route=>{
+    assert.equal(route.request().postDataJSON().action,'reoffer');
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    assert.equal((await response.json()).deliveryStatus,'offered');
+    await route.abort();
+   },{times:1});
+   await reoffer.click();
+   await merchantCard.getByRole('button',{name:'تأكيد إلغاء الإسناد',exact:true}).click();
+   await merchant.getByText('المهمة معروضة مجددًا. بانتظار قبول كابتن.',{exact:true}).waitFor({timeout:8000});
+   await merchantCard.getByText('بانتظار قبول كابتن',{exact:true}).waitFor();
+   assert.equal(await reoffer.count(),0);
+   await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
+   await firstCaptain.getByText(/منطقة التوصيل:/).waitFor();
+   assert.equal(await firstCaptain.getByText(/توصيل إلى:/).count(),0);
+   courier=await open('captain',standbyCaptain);
+   await courier.getByText(/منطقة التوصيل:/).waitFor();
+   assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
+   await courier.getByText('قبول المهمة',{exact:true}).click();
+   await courier.getByText(/توصيل إلى:/).waitFor();
+   await firstCaptain.getByText('تحديث الآن',{exact:true}).click();
+   await firstCaptain.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await firstCaptain.getByText(/توصيل إلى:/).count(),0);
+   await refreshMerchant.click();
+   await merchantCard.getByRole('button',{name:'السماح بالاستلام',exact:true}).waitFor();
+   assert.equal(reofferWrites,1);
+   merchant.off('request',countReoffer);
+   console.log('PASS lost Merchant reoffer reply recovers one offer and a new Captain without retaining private destination');
    const openDecline=courier.getByRole('button',{name:'لا أستطيع استلام الطلب',exact:true});
    await openDecline.click();
    let releaseRead,declineSent=false;

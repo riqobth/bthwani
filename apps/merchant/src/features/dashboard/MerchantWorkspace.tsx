@@ -302,6 +302,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   const [rows,methods]=await Promise.all([api.storeOrders(s,storeId),api.storeAvailability(s,storeId)]);
   setAvailability(methods);setOrders(rows);
+  return rows;
  }
  async function refreshOrders(){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -336,10 +337,14 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    try{
     // A rejected or lost reply may leave an obsolete revision on screen.
     // Only read the current Store board; never repeat the write.
-    await readOrderBoard(client,session,storeId);
-    setError(e instanceof ServiceError&&e.status===409?
-     'تغيّرت حالة الطلب. راجع الحالة المحدّثة.':
-     'لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.');
+    const rows=await readOrderBoard(client,session,storeId);
+    if(input.action==='reoffer'&&rows.some(row=>row.id===orderId&&row.deliveryStatus==='offered')){
+     setNotice('المهمة معروضة مجددًا. بانتظار قبول كابتن.');
+    }else{
+     setError(e instanceof ServiceError&&e.status===409?
+      'تغيّرت حالة الطلب. راجع الحالة المحدّثة.':
+      'لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.');
+    }
    }catch(readError){
     if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))setError(explain(readError));
     else setError('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.');

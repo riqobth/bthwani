@@ -22,3 +22,5 @@ A Merchant explicitly confirms rejecting an order or replacing its assigned Capt
 Customer handoff input accepts Arabic-Indic and Extended Arabic-Indic decimal digits and upper-case ASCII hex letters as presentation variants. The application sends the same canonical lowercase ASCII proof, with no change to length, expiry, authorization or acceptance of separators or hidden controls.
 
 After confirming rejection, the Merchant reads current orders and affected stock if the write reply is lost, without replaying the command. If the stock read fails, the earlier quantity cannot be edited; retry reads only the Store catalogue while keeping available order state visible.
+
+If the reoffer reply is lost and a fresh Store order read shows the task is offered, tell the Merchant it is awaiting a Captain. Do not replay the reassignment or show the destination to an unassigned Captain.

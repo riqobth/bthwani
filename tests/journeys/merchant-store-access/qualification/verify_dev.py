@@ -1459,13 +1459,16 @@ try:
    mixed_coverage([zone['id']])
    platform_req={**zero_order(21,[(paid_id,1)]),**destination,'deliverySource':'bthwani'}
    check('platform Captain has no active Store affiliation',not any(m['personId']==7+claim_winner and m['active'] for m in get(f'/stores/{pub_id}/captains',d[1])[1]))
+   st,replacement_window=get(availability,other[1])
+   check('replacement Captain available on the platform',st==200 and set_window(other,replacement_window['revision'],60)[0]==200)
    check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
    check('synthetic funding for platform delivery',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
    funded=get('/wallet',a[1])[1][0]['balanceMinor']
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name']]),text=True,timeout=110,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name'],None,None,other[2:]]),text=True,timeout=125,check=True)
    status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
    check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
    received=receipt['order']
+   check('platform journey records exactly one reoffer and two claims',sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='reoffer'")=='1' and sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={received['id']} AND action='claim'")=='2' and get('/orders/deliveries?includeDeliverySource=true',other[1])==(200,[]))
    check('platform handoff has one hold, one consumption and no remaining task',received['deliverySource']=='bthwani' and received['deliveryStatus']=='delivered' and received['paymentStatus']=='held' and get('/wallet',a[1])[1][0]['balanceMinor']==funded-150 and get('/orders/deliveries?includeDeliverySource=true',captain[1])==(200,[]) and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={received['id']} AND kind='consume'")=='1')
    stage='Store delivery source configuration and enforcement'
    avail_legacy=get(f'/stores/{pub_id}/availability',d[1])

@@ -24,3 +24,5 @@ Exercise Merchant confirmation cancellation, refresh and commit with real orders
 Use localized digits and uppercase letters in the actual Customer/Captain handoff journeys; assert the platform request contains the original exact proof. Unit-test that localization never accepts shorter proofs, separators, controls, non-hex or extra characters.
 
 For a confirmed rejection, lose the command response after commit and fail the first stock read. Verify the order is still shown as rejected, old stock cannot be edited, and a catalogue-only retry shows the released quantity with exactly one stock release in PostgreSQL.
+
+After losing a committed Merchant reoffer reply, verify the Merchant reads the offered state rather than resending. The original Captain sees only the service area until a second Captain claims; then only the new assignee sees the destination. Continue pickup and Customer receipt, and verify one reoffer, two claims, one hold and one stock consumption.
