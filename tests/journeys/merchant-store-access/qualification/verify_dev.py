@@ -587,9 +587,53 @@ try:
    check('a newer recount does not move the previous cursor boundary',status==200 and get(path,d[1])==(200,older))
    check('runtime cannot read the unscoped movement helper',sql("SELECT NOT has_function_privilege('scope_runtime','inventory.stock_movements_page(uuid,bigint)','EXECUTE')")=='t')
    return item['id']
+  def reservation_history_fixture():
+   body={'requestId':'b3600000-0000-4000-8000-000000000003','title':'Synthetic paged reservation history','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
+   status,item=create_item(d[1],body)
+   assert status==200
+   stock_path=f"/stores/{pub_id}/items/{item['id']}/stock"
+   # Historical released rows in this disposable DB; deliberately tie timestamps
+   # and place a low order ID later in time to exercise both keyset components.
+   def insert_history(low,high,when):
+    sql(f"""WITH inserted AS (
+       INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,created_at)
+       SELECT n,gen_random_uuid(),8999,{pub_id},'cancelled','YER',100,'{when}'::timestamptz
+       FROM generate_series({low},{high}) AS n RETURNING id,created_at
+      )
+      INSERT INTO inventory.reservations(order_id,stock_id,unit,quantity,state,origin,recorded_at)
+      SELECT id,(SELECT stock_id FROM catalog.store_items WHERE id={item['id']}),'piece',1,'released','legacy_snapshot',created_at FROM inserted;""")
+   sql('INSERT INTO identity.people(id) VALUES (8999)')
+   insert_history(9010,9051,'2026-01-01')
+   insert_history(9001,9001,'2026-01-02')
+   status,recent=get(stock_path,d[1])
+   anchor=recent['recentReservations'][-1]['orderId']
+   endpoint=stock_path+'/reservations'
+   path=f'{endpoint}?before={anchor}'
+   st,second=get(path,d[1])
+   last_anchor=second['reservations'][-1]['orderId']
+   last_status,third=get(f'{endpoint}?before={last_anchor}',d[1])
+   ids=[row['orderId'] for row in recent['recentReservations']+second['reservations']+third['reservations']]
+   check('bounded reservation cursor preserves timestamps and breaks ties by order ID',status==st==last_status==200 and recent['moreReservations'] and second['more'] and not third['more'] and ids==[9001,*range(9051,9009,-1)] and second['stockId']==recent['stockId'])
+   check('reservation failures never expose unrelated stock or an invalid cursor',get(path,a[1])[0]==404 and call(url,path)[0]==401 and get(f"/stores/{pub_id}/items/{item1['id']}/stock/reservations?before={anchor}",d[1])[0]==404 and all(get(f'{endpoint}?before={bad}',d[1])[0]==400 for bad in ('01','0','9007199254740992',f'{anchor}&before={anchor}')))
+   insert_history(9002,9002,'2026-01-03')
+   check('new reservations do not shift an existing cursor and history does not modify available or held quantity',get(path,d[1])==(200,second) and get(stock_path,d[1])[1]['heldQty']=='0' and get(stock_path,d[1])[1]['availableQty']==7)
+   return item['id']
+  def catalogue_browser(captain_id):
+   reservation_id=reservation_history_fixture()
+   try:
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),captain_id,movement_history_fixture(),reservation_id]),text=True,timeout=105,check=True)
+   finally:
+    # Only the temporary read-only history created by this fixture, in the
+    # isolated qualification DB. General reconciliation must see real effects.
+    sql(f"""BEGIN;
+      DELETE FROM inventory.reservations WHERE stock_id=(SELECT stock_id FROM catalog.store_items WHERE id={reservation_id})
+        AND order_id IN (SELECT id FROM commerce.orders WHERE customer_person_id=8999 AND store_id={pub_id});
+      DELETE FROM commerce.orders WHERE customer_person_id=8999 AND store_id={pub_id};
+      DELETE FROM identity.people WHERE id=8999;
+      COMMIT;""")
   if sys.argv[1:]==['--catalogue-browser-only']:
    stage='focused catalogue creation remount journey'
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),None,movement_history_fixture()]),text=True,timeout=105,check=True)
+   catalogue_browser(None)
    check('focused catalogue creation remount journey',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -1292,7 +1336,7 @@ try:
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
    check('synthetic captain eligible for exact affiliation browser journey',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),20,movement_history_fixture()]),text=True,timeout=105,check=True)
+   catalogue_browser(20)
    check('actual Merchant exact captain input links only intended person',any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]))
    check('exact affiliation browser fixture restored',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
    check('actual Merchant private and shared creation replay after lost reply and remount',True)

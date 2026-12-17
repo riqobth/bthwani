@@ -10,3 +10,14 @@ A Merchant investigating a recount, reservation, release or consumption can see 
 - Older pages contain up to 20 descending immutable movement IDs below the accepted cursor, without duplicates. Newer movements do not shift the continuation.
 - Each cursor must belong to the same authoritative stock and each read must check current Store access. Unknown or unrelated cursors return no data.
 - Chrome can traverse to the opening balance, recover from interruption, and return to the current list without a stock write. The page does not assert any physical warehouse count.
+
+## Reservation history
+
+The same Stock view must let a Merchant audit the obligations beyond the newest
+20 reservations separately from movement history. Show the authoritative
+current state of each historical obligation, not a history of state transitions.
+Preserve the snapshot contract and scope each bounded continuation to the
+current Store, Offer, canonical Stock and an existing reservation anchor.
+With identical recording times, order identity breaks ties. Newer records must
+not shift a continuation. A retry cannot write or silently clear the last
+visible page; loss of read access no longer presents an outdated Stock snapshot.

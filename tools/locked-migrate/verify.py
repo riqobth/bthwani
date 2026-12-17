@@ -521,6 +521,11 @@ try:
         result=finish(start(migrations,69))
         check("v69 settlement read leaves orders, stock and journal history unchanged",result[0]==0 and version()=="69" and before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot))
         check("v69 adds exact Operator read without runtime access to raw journal",sql("SELECT has_function_privilege('scope_runtime','finance.read_order_settlement(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        reservation_snapshot="SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY order_id,stock_id),'[]'::jsonb) FROM inventory.reservations r"
+        before_reservation_page=sql(reservation_snapshot)
+        result=finish(start(migrations,70))
+        check("v70 preserves all prior reservation and movement records and committed orders",result[0]==0 and version()=="70" and before_reservation_page==sql(reservation_snapshot) and before_movement_page==sql(movement_snapshot) and before_eligibility==committed_order_state())
+        check("v70 gives the runtime only the scoped reservation projection",sql("SELECT has_function_privilege('scope_runtime','inventory.owner_stock_reservations(uuid,bigint,bigint,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.stock_reservations_page(uuid,timestamptz,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.reservations','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

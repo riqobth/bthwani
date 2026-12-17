@@ -8,7 +8,7 @@ import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
 import type { StoreBranchInput } from './contracts';
-import { parseStockDetail, parseStockMovementPage, validStockMovementCursor } from './validation/stock';
+import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
 import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './validation/commerce';
@@ -228,6 +228,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/stores/{id}/items/{itemId}/stock/movements',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const page=parseStockMovementPage(r.data,before);
+   if(page.storeId!==id||page.itemId!==itemId||page.stockId!==stockId)throw new ServiceError(503);
+   return page;
+  }),
+  stockReservations:(s:Session,id:number,itemId:number,stockId:string,before:number)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!storeId(before))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock/reservations',{signal,headers:headers(s),params:{path:{id,itemId},query:{before:String(before)}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseStockReservationPage(r.data,before);
    if(page.storeId!==id||page.itemId!==itemId||page.stockId!==stockId)throw new ServiceError(503);
    return page;
   }),

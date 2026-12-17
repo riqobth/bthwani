@@ -13,7 +13,7 @@ import { BranchesPanel, type BranchSave } from '../stores/BranchesPanel';
 import { AvailabilityPanel } from '../stores/AvailabilityPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
-import type { StockInspection, ReadOlderMovements } from '../catalog/StockDetailPanel';
+import type { StockInspection, ReadStockHistory } from '../catalog/StockDetailPanel';
 import { StoreList } from '../stores/StoreList';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { restoreBrowserSession } from '../auth/browser-session';
@@ -321,17 +321,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{setStockDetail({storeId,itemId,result:await client.stockDetail(session,storeId,itemId)})}
   catch(e){
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
-   else setStockDetail({storeId,itemId,result:'unavailable'});
+   setStockDetail({storeId,itemId,result:'unavailable'});
   }finally{setBusy(false)}
  }
- const readOlderStock:ReadOlderMovements=async(itemId,stockId,before)=>{
+ async function readOlderStock<Page>(itemId:number,read:(api:NonNullable<typeof client>,s:NonNullable<typeof session>,storeId:number)=>Promise<Page>):Promise<Page|null>{
   if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)return null;
   setBusy(true);setError('');
-  try{return await client.stockMovements(session,selected.id,itemId,stockId,before)}
+  try{return await read(client,session,selected.id)}
   catch(e){
-   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status)){
+    setError(explain(e));
+    setStockDetail({storeId:selected.id,itemId,result:'unavailable'});
+   }
    return null;
   }finally{setBusy(false)}
+ }
+ const stockHistory:ReadStockHistory={
+  movements:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockMovements(s,storeId,itemId,stockId,before)),
+  reservations:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockReservations(s,storeId,itemId,stockId,before)),
  };
  async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   const [rows,methods]=await Promise.all([api.storeOrders(s,storeId),api.storeAvailability(s,storeId)]);
@@ -576,7 +583,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
      {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:null}
-     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onOlderStock={readOlderStock} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {!items&&orders?<Stack gap="sm">
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>

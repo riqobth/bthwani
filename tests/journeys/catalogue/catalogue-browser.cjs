@@ -6,7 +6,7 @@ const UUID_V4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{
 const path=require('node:path');
 let stage='login';
 async function verify(){
- const [url,email,password,storeName,storeId,unitHistoryId,captainId,movementHistoryId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,email,password,storeName,storeId,unitHistoryId,captainId,movementHistoryId,reservationHistoryId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser=await launchBrowser();
@@ -256,6 +256,36 @@ async function verify(){
    await olderButton.waitFor();
    await movementRow.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
    console.log('PASS Merchant reads older immutable movements in Chrome, retries only the read and returns to recent movements');
+  }
+  if(reservationHistoryId){
+   stage='older stock reservations';
+   const row=page.getByTestId(`catalog-offer-${reservationHistoryId}`);
+   await row.getByRole('button',{name:'عرض المخزون — Synthetic paged reservation history',exact:true}).click();
+   const older=row.getByRole('button',{name:'عرض حجوزات أقدم',exact:true});
+   await older.waitFor();
+   const newest=row.getByText(/^طلب 9002 ·/);
+   const oldest=row.getByText(/^طلب 9010 ·/);
+   await newest.waitFor();
+   const pagePath=`/stores/${storeId}/items/${reservationHistoryId}/stock/reservations`;
+   const requests=[];
+   await page.route(u=>u.pathname===pagePath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   page.on('request',r=>{if(new URL(r.url()).pathname===pagePath)requests.push([r.method(),new URL(r.url()).searchParams.get('before')])});
+   await older.click();
+   await row.getByRole('alert').filter({hasText:'تعذّر عرض الحجوزات الأقدم.'}).waitFor();
+   await newest.waitFor();
+   await older.click();
+   await newest.waitFor({state:'detached'});
+   await row.getByText(/^طلب 9014 ·/).waitFor();
+   await older.click();
+   await oldest.waitFor();
+   assert.equal(await older.count(),0);
+   assert.equal(requests.length,3);
+   assert.equal(requests[0][1],requests[1][1]);
+   assert.ok(requests.every(([method])=>method==='GET'));
+   await row.getByRole('button',{name:'العودة إلى أحدث الحجوزات',exact:true}).click();
+   await newest.waitFor();
+   await row.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
+   console.log('PASS Merchant pages existing stock reservations and retries the same cursor without losing the last read');
   }
   stage='explicit new unit recount through editor';
   await historyRow.getByRole('button',{name:'تحرير العرض — Explicit unit recount fixture',exact:true}).click();

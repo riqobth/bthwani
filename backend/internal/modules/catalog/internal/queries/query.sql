@@ -30,6 +30,10 @@ SELECT inventory.owner_stock_detail(sqlc.arg(subject)::uuid,sqlc.arg(target_stor
 SELECT inventory.owner_stock_movements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(before_id)::bigint)::jsonb AS page;
 
+-- name: GetOwnerStockReservations :one
+SELECT inventory.owner_stock_reservations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(before_order)::bigint)::jsonb AS page;
+
 -- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,

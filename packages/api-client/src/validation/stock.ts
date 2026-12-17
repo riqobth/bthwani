@@ -1,4 +1,4 @@
-import type { StockDetail, StockMovementPage } from '../contracts';
+import type { StockDetail, StockMovementPage, StockReservationPage } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
@@ -15,15 +15,7 @@ export function parseStockDetail(value:unknown):StockDetail{
   !Array.isArray(value.recentReservations)||value.recentReservations.length>20||
   !Array.isArray(value.recentMovements)||value.recentMovements.length>20)fail();
  unit(value.unit);
- const orders=new Set<number>();
- for(const row of value.recentReservations){
-  if(!record(row)||Object.keys(row).length!==7||!storeId(row.orderId)||orders.has(row.orderId)||
-   !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed'].includes(row.state))||
-   (typeof row.origin!=='string'||!['legacy_snapshot','native'].includes(row.origin))||!date(row.recordedAt)||
-   !(row.resolvedAt===null||date(row.resolvedAt))||row.state==='held'&&row.resolvedAt!==null||
-   row.origin==='native'&&row.state!=='held'&&row.resolvedAt===null)fail();
-  unit(row.unit);orders.add(row.orderId);
- }
+ validateReservations(value.recentReservations);
  validateMovements(value.recentMovements);
  // Each field and bounded row validated above before the generated wire type is used.
  return value as unknown as StockDetail;
@@ -68,4 +60,24 @@ export function parseStockMovementPage(value:unknown,before:string):StockMovemen
   value.movements.length>20||value.more&&value.movements.length!==20)fail();
  validateMovements(value.movements,before);
  return value as unknown as StockMovementPage;
+}
+
+function validateReservations(reservations:unknown[],before?:number){
+ const orders=new Set<number>(before===undefined?[]:[before]);
+ for(const row of reservations){
+  if(!record(row)||Object.keys(row).length!==7||!storeId(row.orderId)||orders.has(row.orderId)||
+   !positive(row.quantity)||(typeof row.state!=='string'||!['held','released','consumed'].includes(row.state))||
+   (typeof row.origin!=='string'||!['legacy_snapshot','native'].includes(row.origin))||!date(row.recordedAt)||
+   !(row.resolvedAt===null||date(row.resolvedAt))||row.state==='held'&&row.resolvedAt!==null||
+   row.origin==='native'&&row.state!=='held'&&row.resolvedAt===null)fail();
+  unit(row.unit);orders.add(row.orderId);
+ }
+}
+
+export function parseStockReservationPage(value:unknown,before:number):StockReservationPage{
+ if(!record(value)||Object.keys(value).length!==5||!storeId(value.storeId)||!storeId(value.itemId)||
+  !isNonNilUuid(value.stockId)||typeof value.more!=='boolean'||!Array.isArray(value.reservations)||
+  value.reservations.length>20||value.more&&value.reservations.length!==20)fail();
+ validateReservations(value.reservations,before);
+ return value as unknown as StockReservationPage;
 }
