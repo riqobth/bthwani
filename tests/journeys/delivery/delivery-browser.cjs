@@ -262,10 +262,36 @@ async function verify() {
    await courier.getByText('قبول المهمة',{exact:true}).click();
    await courier.getByText(/توصيل إلى:/).waitFor();
    await merchant.getByText('تحديث الطلبات والتوصيل',{exact:true}).click();
-   await transition('authorize','السماح بالاستلام');
-   await courier.getByText('تحديث الآن',{exact:true}).click();
-   await courier.getByText(source,{exact:true}).waitFor();
-   await courier.getByText('تحديث الآن',{exact:true}).click();
+   const openDecline=courier.getByRole('button',{name:'لا أستطيع استلام الطلب',exact:true});
+   await openDecline.click();
+   let releaseRead,declineSent=false;
+   const readAllowed=new Promise(resolve=>{releaseRead=resolve;});
+   const tasksPath=url+'/orders/deliveries?includeDeliverySource=true';
+   const mutationPath=url+'/orders/'+order.id+'/delivery';
+   const pauseRead=async route=>{
+    if(declineSent)await readAllowed;
+    await route.continue();
+   };
+   const authorizeFirst=async route=>{
+    assert.equal(route.request().postDataJSON().action,'decline');
+    declineSent=true;
+    await transition('authorize','السماح بالاستلام');
+    await route.continue();
+   };
+   await courier.route(tasksPath,pauseRead);
+   await courier.route(mutationPath,authorizeFirst,{times:1});
+   try{
+    const conflict=courier.waitForResponse(r=>r.url()===mutationPath&&r.request().method()==='POST');
+    await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
+    assert.equal((await conflict).status(),409);
+    await courier.getByRole('alert').filter({hasText:'تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.'}).waitFor();
+    assert.equal(await openDecline.count(),0);
+    assert.equal(await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).count(),0);
+    assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
+   }finally{
+    releaseRead();
+    await courier.unroute(tasksPath,pauseRead);
+   }
    await courier.getByText('استلمت الطلب من المتجر',{exact:true}).click();
    await courier.getByText('عرض رمز التسليم',{exact:true}).click();
    await courier.getByText(source,{exact:true}).waitFor();
@@ -281,14 +307,46 @@ async function verify() {
    return;
   }
   if(process.argv[2]==='decline'){
-   await courier.getByText('انتظر إذن المتجر قبل استلام الطلب.',{exact:true}).waitFor();
-   await courier.getByText('لا أستطيع استلام الطلب',{exact:true}).click();
-   const decline=courier.waitForResponse(r=>r.url().endsWith('/delivery')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='decline');
-   await courier.getByText('تأكيد ترك المهمة',{exact:true}).click();
-   assert.equal((await decline).status(),200);
+   const destination=courier.getByText(/Synthetic carrier street/);
+   const declineStart=courier.getByRole('button',{name:'لا أستطيع استلام الطلب',exact:true});
+   await destination.waitFor();
+   await declineStart.waitFor();
+
+   // Fail a background poll without using the refresh button, which already
+   // clears the board. The next poll uses the actual qualifying task read.
+   const tasks=r=>new URL(r.url()).pathname==='/orders/deliveries';
+   const outage=courier.waitForResponse(r=>tasks(r)&&r.status()===503,{timeout:30000});
+   await courier.route(r=>r.pathname==='/orders/deliveries',route=>
+    route.fulfill({status:503,contentType:'application/json',body:'{}'}),{times:1});
+   await outage;
+   const warning=courier.getByRole('alert').filter({hasText:'تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.'});
+   await warning.waitFor();
+   assert.equal(await destination.count(),0);
+   assert.equal(await declineStart.count(),0);
+   const resumed=await courier.waitForResponse(r=>tasks(r)&&r.status()===200,{timeout:30000});
+   assert.ok((await resumed.json()).some(task=>task.stage==='assigned'));
+   await destination.waitFor();
+   await warning.waitFor({state:'detached'});
+
+   await declineStart.click();
+   let writes=0,committed;
+   await courier.route(r=>r.pathname.endsWith('/delivery'),async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    assert.equal(route.request().postDataJSON().action,'decline');
+    assert.equal(++writes,1,'a lost response must not replay the decline');
+    committed=(await route.fetch()).status();
+    await route.abort();
+   });
+   const lost=courier.waitForEvent('requestfailed',{predicate:r=>r.url().endsWith('/delivery')&&r.method()==='POST'});
+   await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
+   await lost;
+   assert.equal(committed,200);
    await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
-   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
-   console.log('PASS actual Captain releases before Store authorization without retaining the private destination');
+   assert.equal(await destination.count(),0);
+   await courier.reload();
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   console.log('PASS Captain hides stale assignment through outage, then reconciles a committed decline without replay');
    return;
   }
   if(process.argv[2]==='renew'){

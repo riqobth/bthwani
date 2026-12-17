@@ -12,3 +12,7 @@ Use the [local qualification environment](../../docs/DEVELOPMENT.md#continuous-l
 T05 verifies legacy and opt-in checkout reads against the original saved command in PostgreSQL and HTTP.
 
 T06 exercises Merchant sign-in, acceptance, preparation and handover authorization in the real Merchant Web app during the platform delivery journey.
+
+T07 exercises Captain account/task read failures in the polling tests and a real task-read outage in Chrome. The authenticated board hides the previous destination and actions, restores the current assignment automatically, then reconciles a deliberately lost decline response against actual Fulfillment state without a second write.
+
+T08 races a real Merchant handover authorization against an already displayed Captain decline after claim. The obsolete command is rejected, its confirmation and destination are hidden while the read is pending, and the Captain continues from the currently authorized task without relaxing custody rules.
