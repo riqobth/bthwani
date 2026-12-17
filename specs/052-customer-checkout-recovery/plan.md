@@ -7,3 +7,5 @@
 3. Read the original receipt before submitting a saved attempt. Keep the sibling Store independent. Closing the attempt acknowledges recovery and leaves the order lifecycle with Commerce.
 
 [OpenAPI](../../backend/contracts/http/openapi.json) owns the wire shapes. [History SQL](../../backend/database/migrations/00059_checkout_journey_history_cursor.sql) orders by creation time and ID and resolves the cursor within one account. No additional client-side order ledger is needed.
+
+Use one sqlc projection per existing role for both list and detail. Pull ordered lines through the same scoped read-only views as the header in one statement. Keep Store authorization and request-ID reconciliation at their current boundaries. Do not change the public contract, migrate data or remove historical orders.

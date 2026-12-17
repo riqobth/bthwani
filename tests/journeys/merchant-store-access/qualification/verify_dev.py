@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -92,7 +92,7 @@ def verify_remaining():
 
 try:
  stage='network'; docker('network','create',net); network=True
- stage='postgres'; launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg)
+ stage='postgres'; stats_args=('postgres','-c','shared_preload_libraries=pg_stat_statements') if sys.argv[1:]==['--order-readback-only'] else (); launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg,*stats_args)
  wait(lambda: docker('exec',db,'pg_isready','-h','127.0.0.1','-U','postgres','-d','kratos'))
  dp=port(db,5432)
  sql('CREATE DATABASE stores','postgres')
@@ -148,7 +148,7 @@ try:
    payload['serviceAreaIds']=[a['serviceAreaId'] for a in current['serviceAreas']]+[area['id']]
    check('Store covers both address qualification areas',call(url,path,'PUT',payload,token(merchant[1]))[0]==200)
    return f"{city['name']} — {area['name']}"
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -158,6 +158,34 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if sys.argv[1:]==['--order-readback-only']:
+    stage='focused scoped order readback and query count'
+    sql('CREATE EXTENSION pg_stat_statements')
+    st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('second offer available for distinct order lines',st==200)
+    original=[]
+    for i,buyer in enumerate((b,b,c),1):
+     payload={'requestId':f'e0000000-0000-4000-8000-{i:012d}','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':extra_item['id'],'quantity':i},{'itemId':f_item['id'],'quantity':1}]}
+     status,order=call(url,'/orders','POST',payload,token(buyer[1]))
+     check(f'Customer creates scoped test order {i}',status==200 and order['status']=='pending')
+     original.append(order)
+    def order_stat(prefix):
+     return int(sql(f"SELECT coalesce(sum(calls),0) FROM pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname='scope_runtime') AND query LIKE '%commerce.{prefix}_order%'"))
+    def scoped_read(path,buyer,prefix,expected):
+     before=order_stat(prefix)
+     status,actual=get(path,buyer[1])
+     check(f'{path} returns the exact owned snapshot',status==200 and actual==expected)
+     trips=order_stat(prefix)-before
+     check(f'{path} uses one scoped order read (observed {trips})',trips==1)
+    scoped_read('/orders',b,'customer',original[:2])
+    scoped_read(f"/orders/{original[0]['id']}",b,'customer',original[0])
+    scoped_read('/orders',c,'customer',original[2:])
+    merchant_orders=[{k:v for k,v in row.items() if k!='paymentStatus'} for row in original]
+    scoped_read(f'/stores/{f_store_id}/orders',a,'store',merchant_orders)
+    check('Customer cannot read another account order or Merchant order list',
+          get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
    if sys.argv[1:]==['--merchant-orders-only']:
     stage='focused Merchant order recovery'
     payload={'requestId':'a0000000-0000-4000-8000-000000000003','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]}

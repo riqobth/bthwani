@@ -7,3 +7,5 @@ Use the synthetic Web qualification in [DEVELOPMENT](../../docs/DEVELOPMENT.md#c
 | T01 | [Delivery browser](../../tests/journeys/delivery/delivery-browser.cjs) drops replies before and after commit. | Reload and account switch preserve the original intent only for its owner. |
 | T02 | [Customer price browser](../../tests/journeys/catalogue/customer-price-browser.cjs) restores a two-Store review. | The first receipt is recovered once. The sibling has no order or stock movement. |
 | T03 | Move that review behind twenty newer closed reviews and load the next page. | The original order ID and sibling closure render together, with zero new submissions or page errors at 390 px. |
+
+Run the isolated qualification with `--order-readback-only`: place three two-line orders for two Customers, compare list/detail bodies and exact order, deny foreign orders/Store reads, and use PostgreSQL statement stats to verify one order-data statement per scoped list/detail rather than a statement per order.
