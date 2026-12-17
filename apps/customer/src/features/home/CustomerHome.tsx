@@ -22,7 +22,9 @@ type Account = {
   journey: Awaited<ReturnType<Client["checkoutJourney"]>>;
   journeyHistory: Awaited<ReturnType<Client["checkoutJourneyHistory"]>>;
   addresses: CustomerAddress[];
+  addressesReady: boolean;
   serviceAreas: ActiveServiceArea[];
+  serviceAreasReady: boolean;
   unavailable: string[];
 };
 async function loadCustomer(
@@ -44,7 +46,6 @@ async function loadCustomer(
     attempts.status === "rejected" ? "محاولات الشراء" : null,
     journey.status === "rejected" ? "استعادة مراجعة السلال" : null,
     journeyHistory.status === "rejected" ? "سجل مراجعات السلال" : null,
-    addresses.status === "rejected" ? "العناوين المحفوظة" : null,
   ].filter((value): value is string => value !== null);
   const rejected = [orders, wallet, attempts, journey, journeyHistory, addresses].filter(result=>result.status==='rejected');
   const fatal = rejected.find(result=>{
@@ -60,7 +61,9 @@ async function loadCustomer(
       journey: journey.status === "fulfilled" ? journey.value : null,
       journeyHistory: journeyHistory.status === "fulfilled" ? journeyHistory.value : [],
       addresses: addresses.status === "fulfilled" ? addresses.value : [],
+      addressesReady: addresses.status === "fulfilled",
       serviceAreas: serviceAreas.status === "fulfilled" ? serviceAreas.value : [],
+      serviceAreasReady: serviceAreas.status === "fulfilled",
       unavailable,
     },
   ];
@@ -94,12 +97,14 @@ export default function Customer() {
       load={loadCustomer}
       onLogout={draftBook.forget}
       render={(rows, send, busy, commit) =>
-        rows.map(({ orders, wallet, addresses, serviceAreas, unavailable }) => {
+        rows.map(({ orders, wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
               <AddressesPanel
                 addresses={addresses}
+                addressesReady={addressesReady}
                 serviceAreas={serviceAreas}
+                serviceAreasReady={serviceAreasReady}
                 busy={busy}
                 commit={commit}
               />

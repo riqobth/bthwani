@@ -13,3 +13,4 @@
 - `geography.customer_addresses` enforces owner isolation, a maximum of 20 addresses per person, a single default address per person via partial unique index, and active city/service-area validation on create and update.
 - Existing saved addresses whose service area is later deactivated by an Operator remain readable with `serviceAreaActive: false` and cannot be used for new checkouts until updated.
 - `scope_runtime` has no direct write access to `geography.customer_addresses`.
+- A temporary address read failure is not an empty address book: show retry guidance, block address creation or editing while required data is unavailable, and restore the same list when the read recovers. Do not block unrelated account reads or manual checkout solely because enrichment failed.

@@ -5,12 +5,14 @@ import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
 type Props = {
  addresses: CustomerAddress[];
+ addressesReady: boolean;
  serviceAreas: ActiveServiceArea[];
+ serviceAreasReady: boolean;
  busy: boolean;
  commit: Commit;
 };
 
-export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props) {
+export function AddressesPanel({ addresses, addressesReady, serviceAreas, serviceAreasReady, busy, commit }: Props) {
  const [expanded, setExpanded] = useState(false);
  const [editingId, setEditingId] = useState<number | null>(null);
  const [editingRevision, setEditingRevision] = useState<string>('1');
@@ -49,7 +51,7 @@ export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props)
  const trimmedRecipient = recipientName.trim();
  const trimmedAddress = address.trim();
  const formValid =
-  serviceAreaId !== undefined &&
+  addressesReady && serviceAreasReady && serviceAreaId !== undefined &&
   serviceAreas.some(a => a.serviceAreaId === serviceAreaId) &&
   trimmedLabel.length > 0 && Array.from(trimmedLabel).length <= 60 && validDraftText(trimmedLabel) &&
   trimmedRecipient.length > 0 && Array.from(trimmedRecipient).length <= 100 && validDraftText(trimmedRecipient) &&
@@ -102,11 +104,11 @@ export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props)
  return (
   <Stack testID="customer-addresses-panel" gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <SectionTitle align="right">عناويني المحفوظة ({addresses.length})</SectionTitle>
+    <SectionTitle align="right">{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
     <Button
      compact
      variant="tonal"
-     disabled={busy}
+     disabled={busy || !addressesReady || !serviceAreasReady}
      expanded={expanded}
      onPress={() => {
       const next = !expanded;
@@ -118,9 +120,11 @@ export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props)
     </Button>
    </Row>
 
-   {!addresses.length ? (
+   {!addressesReady ? <Body align="right" role="status" color="warning">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Body> : null}
+   {addressesReady && !serviceAreasReady ? <Body align="right" role="status" color="warning">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Body> : null}
+   {addressesReady && !addresses.length ? (
     <Body align="right" color="muted">لا توجد عناوين توصيل محفوظة بعد.</Body>
-   ) : (
+   ) : addressesReady ? (
     <Stack gap="sm">
      {addresses.map(item => (
       <Stack key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" radius="control" background="tint" borderWidth={1} borderColor="border">
@@ -137,7 +141,7 @@ export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props)
         {!item.isDefault && item.serviceAreaActive ? (
          <Button compact variant="secondary" disabled={busy} onPress={() => setDefaultAddress(item)}>تعيين كافتراضي</Button>
         ) : null}
-        <Button compact variant="ghost" disabled={busy} onPress={() => startEdit(item)}>تعديل</Button>
+        <Button compact variant="ghost" disabled={busy || !serviceAreasReady} onPress={() => startEdit(item)}>تعديل</Button>
         {confirmDeleteId === item.id ? (
          <>
           <Button compact variant="danger" disabled={busy} onPress={() => removeAddress(item)}>تأكيد الحذف</Button>
@@ -150,9 +154,9 @@ export function AddressesPanel({ addresses, serviceAreas, busy, commit }: Props)
       </Stack>
      ))}
     </Stack>
-   )}
+   ) : null}
 
-   {expanded ? (
+   {expanded && addressesReady && serviceAreasReady ? (
     <Stack testID="address-form" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
      <ItemTitle align="right">{editingId !== null ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
      <Field align="right" aria-label="تسمية العنوان" placeholder="مثال: المنزل أو العمل" maxLength={60} value={label} disabled={busy} onChangeText={setLabel} />

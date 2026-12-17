@@ -145,6 +145,32 @@ async function verify() {
    await otherPage.getByTestId('customer-addresses-panel').getByText('عناويني المحفوظة (0)',{exact:true}).waitFor();
    await otherContext.close();
 
+   const addressEndpoint = `${url}/me/addresses`;
+   const unavailable = route => route.fulfill({status:503, json:{error:'unavailable'}});
+   await buyer.route(addressEndpoint, unavailable);
+   const failedRead = buyer.waitForResponse(r=>r.url()===addressEndpoint && r.request().method()==='GET' && r.status()===503);
+   await buyer.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+   await failedRead;
+   await panel.getByText('تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.',{exact:true}).waitFor({timeout:8000});
+   assert.equal(await panel.getByText('عناويني المحفوظة (0)',{exact:true}).count(),0);
+   assert.ok(await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).isDisabled());
+   await buyer.unroute(addressEndpoint, unavailable);
+   await buyer.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+
+   const areasEndpoint = `${url}/public/service-areas`;
+   await buyer.route(areasEndpoint, unavailable);
+   const failedAreas = buyer.waitForResponse(r=>r.url()===areasEndpoint && r.request().method()==='GET' && r.status()===503);
+   await buyer.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+   await failedAreas;
+   await panel.getByText('تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.',{exact:true}).waitFor({timeout:8000});
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+   assert.ok(await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).isDisabled());
+   await buyer.unroute(areasEndpoint, unavailable);
+   await buyer.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+   assert.ok(await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).isEnabled());
+
    // One-tap saved address fill at checkout.
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
