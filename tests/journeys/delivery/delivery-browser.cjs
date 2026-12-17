@@ -99,7 +99,7 @@ async function verify() {
   await failedWallet;
   const unavailable=buyer.getByText('تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.',{exact:true});
   await unavailable.waitFor();
-  await buyer.getByText('تم التسليم',{exact:true}).waitFor({state:'detached'});
+  await buyer.getByText('تم التسليم',{exact:true}).waitFor();
   const recoveredWallet=await buyer.waitForResponse(r=>r.url()===walletURL&&r.status()===200,{timeout:30000});
   assert.equal(recoveredWallet.request().method(),'GET');
   await buyer.getByText('تم التسليم',{exact:true}).waitFor();

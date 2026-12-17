@@ -4,8 +4,9 @@ import type {
   Session,
   WalletBalance,
 } from "@bthwani/api-client";
+import { ServiceError } from "@bthwani/api-client";
 import { Body, ItemTitle, Stack } from "@bthwani/ui-expo/components";
-import { type Client, DeliveryBoard } from "@bthwani/ui-expo/delivery-board";
+import { partialBoardRead, type Client, DeliveryBoard } from "@bthwani/ui-expo/delivery-board";
 import { Market } from "../discovery/Market";
 import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
@@ -22,7 +23,7 @@ type Account = {
 async function loadCustomer(
   client: Client,
   session: Session,
-): Promise<Account[]> {
+): Promise<Account[] | import("@bthwani/ui-expo/delivery-board").PartialBoardRead<Account>> {
   const [orders, wallet, attempts, journey, journeyHistory] = await Promise.allSettled([
     client.customerOrders(session),
     client.wallet(session),
@@ -37,7 +38,13 @@ async function loadCustomer(
     journey.status === "rejected" ? "استعادة مراجعة السلال" : null,
     journeyHistory.status === "rejected" ? "سجل مراجعات السلال" : null,
   ].filter((value): value is string => value !== null);
-  return [
+  const rejected = [orders, wallet, attempts, journey, journeyHistory].filter(result=>result.status==='rejected');
+  const fatal = rejected.find(result=>{
+    const error=result.reason;
+    return error instanceof ServiceError?![502,503,504].includes(error.status):!(error instanceof TypeError);
+  });
+  if(fatal)throw fatal.reason;
+  const data = [
     {
       orders: orders.status === "fulfilled" ? orders.value : [],
       wallet: wallet.status === "fulfilled" ? wallet.value : [],
@@ -47,6 +54,8 @@ async function loadCustomer(
       unavailable,
     },
   ];
+  const [firstFailure] = rejected;
+  return firstFailure?partialBoardRead(data,firstFailure.reason):data;
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();

@@ -15,7 +15,7 @@ type Props<T> = {
  subtitle:string;
  empty:string;
  onLogout?:()=>void;
- load:(client:Client,session:Session)=>Promise<T[]>;
+ load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
  market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit)=>ReactNode;
 };
