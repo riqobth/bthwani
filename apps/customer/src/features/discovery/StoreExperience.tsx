@@ -200,8 +200,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const [deliverySource,setDeliverySource]=useState<DeliverySource>(()=>platformDeliveryOk?'bthwani':'store');
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
- const [address,setAddress]=useState('');
- if(!review.lines.length)return null;
+ const [street,setStreet]=useState<{areaId:number;value:string}>();
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
@@ -209,6 +208,11 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
  const effectiveSource:DeliverySource=(deliverySource==='store'&&storeDeliveryOk)?'store':(deliverySource==='bthwani'&&platformDeliveryOk)?'bthwani':(platformDeliveryOk?'bthwani':'store');
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const address=street&&street.areaId===effectiveAreaId?street.value:'';
+ useEffect(()=>{
+  setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
+ },[effectiveAreaId]);
+ if(!review.lines.length)return null;
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
  const deliveryValid=effectiveAreaId!==undefined&&
@@ -262,7 +266,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
         const selected=eligible&&effectiveAreaId===item.serviceAreaId&&trimmedAddress===item.address&&trimmedRecipient===item.recipientName;
         return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
          disabled={busy||!eligible}
-         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setAddress(item.address)}}>
+         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address})}}>
          {eligible?`${item.label} (${item.serviceAreaName})`:`${item.label} — خارج نطاق المتجر`}
         </Button>;
        })}
@@ -274,7 +278,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
        const selected=effectiveAreaId===area.serviceAreaId;
        return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'secondary'}
         disabled={busy} onPress={()=>{
-         if(effectiveAreaId!==undefined&&effectiveAreaId!==area.serviceAreaId)setAddress('');
+         if(effectiveAreaId!==area.serviceAreaId)setStreet(undefined);
          setSelectedAreaId(area.serviceAreaId);
         }}>
         {`${area.cityName} — ${area.serviceAreaName}`}
@@ -282,7 +286,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
       })}
      </Row>
      <Field align="right" aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
-     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy} onChangeText={setAddress}/>
+     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
     </Stack>:null}
    </Stack>:null}
    {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}

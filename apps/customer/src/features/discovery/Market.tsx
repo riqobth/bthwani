@@ -31,9 +31,13 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const olderPage=scope&&olderHistoryState.owner===scope&&olderHistoryState.cursor===historyCursor?olderHistoryState:undefined;
  const olderHistory=olderPage?.items??[];
  const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
- const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
+ const scopedRead=read?.shop===shop&&read?.api===api?read:undefined;
+ const data=scopedRead?.refresh===refresh?scopedRead.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
- const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
+ // Keep the same Store mounted during its refresh so the draft isn't reset.
+ // This snapshot can never authorize checkout and is discarded on failure.
+ const displayed=data===undefined?scopedRead?.data:data;
+ const detail=displayed&&typeof displayed==='object'&&!Array.isArray(displayed)?displayed:undefined;
  const unavailable=data==='not-found';
  const error=data===null||unavailable;
  const {drafts,memoryOnly,sync,edit}=draftBook;
@@ -72,7 +76,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  useEffect(()=>setBlockedReview(undefined),[owner]);
  useEffect(()=>{
   let active=true;
-  setRead(undefined);
+  setRead(current=>current?.api===api&&current.shop===shop?current:undefined);
   function show(data:StoreRead['data']){
    if(active)setRead({api,shop,refresh,data});
   }
@@ -235,12 +239,15 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
-   detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
-    busy={busy} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+   detail&&String(detail.store.id)===shop?<Stack gap="md">
+    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
+    <StoreExperience key={owner} store={detail.store} offers={offers} cart={cart} review={review}
+    busy={busy||loading} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}
     onReview={item=>updateCart(detail.store.id,prev=>reviewLine(prev,item))}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
-    onCheckout={choice=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}/>:<Loading/>}
+    onCheckout={choice=>{if(!loading)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+   </Stack>:<Loading/>}
  </Stack>;
 }

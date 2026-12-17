@@ -407,6 +407,58 @@ async function verify() {
    await savedPicker.getByRole('button',{name:/^العمل /}).click();
    assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
    assert.ok(await confirm.isEnabled());
+   const refreshStore=buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
+   const storePath=`/public/stores/${review.storeId}`;
+   const storeRead=r=>new URL(r.url()).pathname===storePath&&r.status()===200;
+   const refreshCoverage=async()=>{
+    const loaded=buyer.waitForResponse(storeRead);
+    await refreshStore.click();
+    await loaded;
+    await buyer.getByText('جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.',{exact:true}).waitFor({state:'hidden'});
+   };
+   let releaseStoreRead;
+   const storeGate=new Promise(resolve=>{releaseStoreRead=resolve});
+   await buyer.route(u=>u.pathname===storePath,async route=>{
+    await storeGate;
+    await route.continue();
+   },{times:1});
+   const loadedStore=buyer.waitForResponse(storeRead);
+   await refreshStore.click();
+   try{
+    await buyer.getByText('جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.',{exact:true}).waitFor({timeout:5000});
+    assert.ok(await confirm.isDisabled());
+   }finally{releaseStoreRead()}
+   await loadedStore;
+   await confirm.waitFor();
+   await street.waitFor({timeout:5000});
+   assert.equal(await street.inputValue(),'خورمكسر مبنى 9','refreshing the same coverage must preserve the checkout street');
+   assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
+   const merchant=await open('merchant',merchantLogin);
+   await merchant.getByText(storeName,{exact:true}).first().waitFor();
+   const availabilityURL=`${url}/stores/${review.storeId}/availability?includeServiceAreas=true&includeDeliverySources=true`;
+   const availabilityResponse=await merchant.context().request.get(availabilityURL);
+   assert.equal(availabilityResponse.status(),200);
+   const existing=await availabilityResponse.json();
+   const ids=existing.serviceAreas.map(area=>area.serviceAreaId);
+   assert.ok(ids.includes(addr2.serviceAreaId)&&ids.length===2);
+   const {acceptingOrders,pauseReason,pickupEnabled,deliveryEnabled,storeDeliveryEnabled,platformDeliveryEnabled}=existing;
+   const updateCoverage=(serviceAreaIds,revision)=>merchant.evaluate(async({url,data})=>{
+    const response=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    return {status:response.status,revision:(await response.json()).revision};
+   },{url:availabilityURL,data:{acceptingOrders,pauseReason,pickupEnabled,deliveryEnabled,storeDeliveryEnabled,platformDeliveryEnabled,serviceAreaIds,revision}});
+   const shortened=await updateCoverage(ids.filter(id=>id!==addr2.serviceAreaId),existing.revision);
+   assert.equal(shortened.status,200);
+   await refreshCoverage();
+   await checkoutArea.getByRole('button',{name:areaLabel,exact:true}).waitFor({state:'hidden'});
+   assert.equal(await street.inputValue(),'','a remaining area must not inherit another area’s street');
+   assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
+   assert.ok(await confirm.isDisabled());
+   assert.ok(await savedPicker.getByRole('button',{name:/^العمل — خارج نطاق المتجر/}).isDisabled());
+   assert.equal((await updateCoverage(ids,shortened.revision)).status,200);
+   await refreshCoverage();
+   await savedPicker.getByRole('button',{name:/^العمل \(/}).click();
+   assert.ok(await confirm.isEnabled());
+   console.log('PASS Store refresh preserves the chosen address only while its service area remains eligible');
    const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
    await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
    const orderResp=await orderRes;

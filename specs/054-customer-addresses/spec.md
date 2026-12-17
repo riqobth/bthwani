@@ -15,3 +15,5 @@
 - `scope_runtime` has no direct write access to `geography.customer_addresses`.
 - A temporary address read failure is not an empty address book: show retry guidance, block address creation or editing while required data is unavailable, and restore the same list when the read recovers. Do not block unrelated account reads or manual checkout solely because enrichment failed.
 - In checkout or the saved-address form, changing a previously chosen service area requires re-entering the street address. Keep the recipient and label, keep the street for a same-area selection, and allow one-tap replacement with another eligible saved address. Never apply this rule to committed snapshots.
+
+- Refreshing a Store preserves an unfinished address for the same service area and disables new checkout until fresh data arrives. If that service area is no longer eligible, the street must not follow the fallback area. Preserve the recipient and require the Customer to enter a street or select a currently eligible saved address before confirming.
