@@ -449,6 +449,9 @@ try:
         unchanged_reviews=sql("SELECT jsonb_agg(to_jsonb(a)-'journey_id' ORDER BY request_id) FROM commerce.checkout_attempts a")==before_rollback
         check("v55 retains reviewed commands and committed effects without inventing old journey relations",result[0]==0 and version()=="55" and unchanged_reviews and before_policy==committed_order_state() and sql("SELECT count(*) FROM commerce.checkout_journeys")=="0")
         check("new journey functions do not grant runtime direct table writes",sql("SELECT has_function_privilege('scope_runtime','commerce.read_checkout_journey(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,56))
+        if result[0]:print("Store discovery migration diagnostic",result[2][-2000:],flush=True)
+        check("v56 retains prior publication reach, orders and stock with no independent table access",result[0]==0 and version()=="56" and before_policy==committed_order_state() and sql("SELECT count(*) FROM merchants.direct_stores")==sql("SELECT count(*) FROM merchants.published_stores") and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','UPDATE,INSERT,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

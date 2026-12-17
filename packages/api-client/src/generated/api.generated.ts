@@ -995,7 +995,7 @@ export interface components {
         };
         StoreReviewDecision: {
             /** @enum {string} */
-            decision: "publish" | "return_to_draft";
+            decision: "publish" | "publish_direct" | "return_to_draft";
             revision: string;
             note: string;
         };

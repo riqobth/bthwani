@@ -93,7 +93,7 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 
 const getPublishedStore = `-- name: GetPublishedStore :one
 SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text
-FROM merchants.published_stores WHERE id = $1
+FROM merchants.direct_stores WHERE id = $1
 `
 
 type GetPublishedStoreRow struct {

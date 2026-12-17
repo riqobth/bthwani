@@ -526,7 +526,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return v as unknown as ServiceArea;
   }),
   decideStoreSubmission:(s:Session,id:number,body:StoreReviewDecision)=>bounded(async signal=>{
-   if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='return_to_draft')||
+   if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='publish_direct'&&body.decision!=='return_to_draft')||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
     typeof body.note!=='string'||/^\p{White_Space}|\p{White_Space}$/u.test(body.note)||
     Array.from(body.note).length>240||!validDraftText(body.note)||

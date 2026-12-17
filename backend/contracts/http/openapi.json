@@ -8961,6 +8961,7 @@
             "type": "string",
             "enum": [
               "publish",
+              "publish_direct",
               "return_to_draft"
             ]
           },

@@ -771,7 +771,26 @@ try:
    check('merchant D creates draft for operator publish browser test',st==200)
    st,_=call(url,f"/stores/{op_pub_store['id']}/draft",'PUT',{'name':op_pub_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
    check('merchant D submits publish candidate store',st==200)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=125,check=True)
+   direct_req={'name':'متجر بالرابط المباشر','requestId':'e4234567-1111-4111-8111-111111111111'}
+   st,direct_store=create(d[1],direct_req)
+   check('merchant D creates the direct-only publication candidate',st==200)
+   sid=direct_store['id']
+   st,_=call(url,f'/stores/{sid}/draft','PUT',{'name':direct_req['name'],'city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))
+   check('merchant submits one Store for direct-only admission',st==200)
+   decision={'decision':'publish_direct','revision':'2','note':''}
+   review_endpoint=f'/operator/store-submissions/{sid}/decision'
+   check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
+   check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
+   check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
+   st,direct_offer=call(url,f'/stores/{sid}/items','POST',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
+   check('direct link reads the original Store catalogue',st==200 and any(x['id']==direct_offer['id'] for x in get(f'/public/stores/{sid}/items')[1]))
+   direct_funds=get('/wallet',a[1])
+   direct_order={'requestId':'e4234567-1111-4111-8111-111111111113','storeId':sid,'handoverMethod':'pickup','items':[{'itemId':direct_offer['id'],'quantity':1,'expected':{key:direct_offer[key] for key in ('title','unit','priceMinor','currency')}}]}
+   st,pickup=call(url,'/orders','POST',direct_order,token(a[1]))
+   check('direct Store uses original order and reservation authorities with no wallet effect',st==200 and pickup['storeId']==sid and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==3 and get('/wallet',a[1])==direct_funds)
+   check('direct order cancellation restores its original stock',call(url,f"/orders/{pickup['id']}/cancel",'POST',{'revision':pickup['revision']},token(a[1]))[0]==200 and get(f'/public/stores/{sid}/items')[1][0]['stockQty']==4)
+
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--geography'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id]),text=True,timeout=90,check=True)
    check('operator browser returned store with note',get(f"/stores/{op_ret_store['id']}/draft",d[1])[1]['stage']=='draft' and store_projection(f'/public/stores/{op_ret_store["id"]}')[0]==404 and sql(f"SELECT review_note FROM merchants.store_drafts WHERE store_id={op_ret_store['id']}")=='يرجى توضيح العنوان')
    check('operator browser published store',store_projection(f"/public/stores/{op_pub_store['id']}")[0]==200)
