@@ -3,7 +3,7 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type StockDetail,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -12,6 +12,7 @@ import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,same
 import { AvailabilityPanel } from '../stores/AvailabilityPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
+import type { StockInspection } from '../catalog/StockDetailPanel';
 import { StoreList } from '../stores/StoreList';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { restoreBrowserSession } from '../auth/browser-session';
@@ -94,7 +95,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
  const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
- const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
+ const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
  const [orders,setOrders]=useState<Order[]|null|'unavailable'>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
@@ -294,10 +295,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function loadStock(itemId:number){
   if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setStockDetail(null);
-  try{setStockDetail(await client.stockDetail(session,selected.id,itemId))}
-  catch(e){setError(explain(e))}
-  finally{setBusy(false)}
+  const storeId=selected.id;
+  setBusy(true);setError('');setStockDetail({storeId,itemId,result:'loading'});
+  try{setStockDetail({storeId,itemId,result:await client.stockDetail(session,storeId,itemId)})}
+  catch(e){
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+   else setStockDetail({storeId,itemId,result:'unavailable'});
+  }finally{setBusy(false)}
  }
  async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   const [rows,methods]=await Promise.all([api.storeOrders(s,storeId),api.storeAvailability(s,storeId)]);
