@@ -358,6 +358,11 @@ async function verify(){
    assert.equal(packWrites.length,writesBeforeRecovery);
    const group=(await (await page.request.get(url+'/orders/checkout-journey')).json());
    assert.equal(group.journeyId,groupId);
+   const historyResponse=await page.request.get(url+'/orders/checkout-journeys?limit=20');
+   assert.equal(historyResponse.status(),200);
+   const history=await historyResponse.json();
+   assert.ok(history.length<=20);
+   assert.deepEqual(history.find(journey=>journey.journeyId===groupId)?.stores,group.stores);
    assert.deepEqual(group.stores.find(x=>x.storeId===storeId),
     {requestId:firstReview.requestId,storeId,state:'recorded',orderId:committedAfterLoss.id});
    assert.deepEqual(group.stores.find(x=>x.storeId===secondStoreId),
