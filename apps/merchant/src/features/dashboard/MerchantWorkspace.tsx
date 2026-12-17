@@ -1,3 +1,4 @@
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
@@ -444,7 +445,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   if(!client||!session||busy||logoutPending||!canCreate)return;
   setBusy(true);setError('');clearData();setQuery('');
   try{
-   const draft=pending??{name:draftName.trim(),requestId:globalThis.crypto.randomUUID()};
+   const draft=pending??{name:draftName.trim(),requestId:merchantRequestId()};
    setPending(draft);
    const saved=await client.createDraft(session,draft);
    setPending(null);setDraftName('');
@@ -510,7 +511,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
     </Stack>:<>
-    {account.merchantState==='active'&&typeof globalThis.crypto?.randomUUID==='function'?<Stack gap="sm">
+    {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm">
      <Body align="right">مسودة متجر جديد غير منشور</Body>
      <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
      <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>

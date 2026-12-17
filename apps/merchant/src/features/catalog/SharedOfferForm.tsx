@@ -1,3 +1,4 @@
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { parseIntegerInput } from '@bthwani/api-client';
 import { useState,useRef } from 'react';
 import { Button, Field, Body, Stack } from '@bthwani/ui-expo/components';
@@ -8,10 +9,10 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
  const amount=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
- const valid=amount!==null&&typeof globalThis.crypto?.randomUUID==='function';
+ const valid=amount!==null&&supportsMerchantRequestId();
  async function submit(){
   if(busy||submitting||submittingRef.current||(!pending&&!valid))return;
-  const intent=pending??{requestId:globalThis.crypto.randomUUID(),sourceRevision:item.revision,priceMinor:amount!,currency:item.currency,available:false};
+  const intent=pending??{requestId:merchantRequestId(),sourceRevision:item.revision,priceMinor:amount!,currency:item.currency,available:false};
   submittingRef.current=true;setSubmitting(true);
   try{
    const outcome=await onCreate(item.id,intent);

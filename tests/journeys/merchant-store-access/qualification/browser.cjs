@@ -3,6 +3,7 @@ const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const UUID_V4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
@@ -196,6 +197,7 @@ async function verify() {
     await page.route(url + '/stores', async route => {
       if (route.request().method() !== 'POST') return route.continue();
       requests.push(route.request().postDataJSON());
+      assert.match(requests.at(-1).requestId,UUID_V4);
 
       const response = await route.fetch({ maxRedirects: 0 });
       assert.equal(response.status(), 200);
