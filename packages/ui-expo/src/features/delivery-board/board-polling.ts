@@ -53,9 +53,9 @@ export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
   }catch(e){
    if(!current())return;
    const retrying=transient(e);
-   // Captain missions are not usable while their current authorization is unknown.
-   // Non-retrying failures already clear the board in the failure observer.
-   if(retrying&&role==='captain')observer.rows(null);
+   // A thrown read supplied no fresh authorized projection. Only explicit
+   // partial results above may publish independently verified Customer data.
+   if(retrying)observer.rows(null);
    observer.failure(e,retrying);
    if(retrying&&current()){
     recovering=true;

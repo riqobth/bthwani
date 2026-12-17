@@ -1,4 +1,5 @@
 import { ServiceError } from '../service-error';
+import { parsePickupLocations } from './branches';
 import type { ActiveServiceArea,Store,DraftProfile,PublishedStore,StoreAvailability,StoreSubmission,StoreScheduleClosureDates,WeeklyHours } from '../contracts';
 import { record,storeId,validDraftText,trimmedText,optionalTrimmedText } from './primitives';
 
@@ -141,9 +142,10 @@ function parseActiveServiceAreas(value:unknown):ActiveServiceArea[]{
 export function parsePublished(value:unknown):PublishedStore{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const hasAreas=Object.hasOwn(value,'serviceAreas');
+ const hasPickups=Object.hasOwn(value,'pickupLocations');
  const hasStoreDel=Object.hasOwn(value,'storeDeliveryEnabled');
  const hasPlatDel=Object.hasOwn(value,'platformDeliveryEnabled');
- if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+(hasStoreDel?2:0)||!storeId(value.id)||
+ if(hasStoreDel!==hasPlatDel||Object.keys(value).length!==13+Number(hasAreas)+Number(hasPickups)+(hasStoreDel?2:0)||!storeId(value.id)||
   typeof value.acceptingOrders!=='boolean'||typeof value.pickupEnabled!=='boolean'||typeof value.deliveryEnabled!=='boolean'||
   (!value.pickupEnabled&&!value.deliveryEnabled)||typeof value.scheduleEnabled!=='boolean'||typeof value.openNow!=='boolean'||
   value.timeZone!=='Asia/Aden'||(!value.scheduleEnabled&&!value.openNow))throw new ServiceError(503);
@@ -160,7 +162,8 @@ export function parsePublished(value:unknown):PublishedStore{
   pickupEnabled:value.pickupEnabled,deliveryEnabled:value.deliveryEnabled,
   storeDeliveryEnabled:hasStoreDel?value.storeDeliveryEnabled as boolean:true,
   platformDeliveryEnabled:hasStoreDel?value.platformDeliveryEnabled as boolean:true,
-  scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas};
+  scheduleEnabled:value.scheduleEnabled,openNow:value.openNow,timeZone:'Asia/Aden',weeklyHours,serviceAreas,
+  ...(hasPickups?{pickupLocations:parsePickupLocations(value.pickupLocations)}:{})};
 }
 export function parseStoreAvailability(value:unknown):StoreAvailability{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);

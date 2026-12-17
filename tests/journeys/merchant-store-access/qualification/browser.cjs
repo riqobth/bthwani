@@ -170,6 +170,10 @@ async function verify() {
       assert.equal(await pickupCard.getByRole('button',{name:'طلب توصيل بعد الدفع',exact:true}).count(),0,
         'a committed pickup must not allow changing to delivery');
       console.log('PASS Customer sees only the committed pickup method without delivery controls');
+      // Customer qualification uses a separate foreground tab. Refocus
+      // Merchant before selecting a Store so its focus restoration cannot
+      // discard the selection made by the first click.
+      await page.bringToFront();
       await page.getByText(pickup.name, {exact:true}).first().click();
       const warning = page.getByText('الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.', {exact:true});
       await warning.first().waitFor();

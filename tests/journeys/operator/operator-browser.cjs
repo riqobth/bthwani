@@ -45,6 +45,95 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--return-payment-evidence'){
+   const page=await openOperatorApp(operatorCreds);
+   const {orderId,entryId,itemId,version}=nonOperatorCreds;
+   const endpoint='/operator/returns/payment-evidence';
+   let writes=0;
+   page.on('request',r=>{if(new URL(r.url()).pathname===endpoint&&r.method()!=='GET')writes++});
+   await page.getByRole('tab',{name:'أدلة دفع المرتجعات',exact:true}).click();
+   const paid=page.getByRole('row').filter({hasText:new RegExp(`طلب ${orderId} · متجر`)});
+   await paid.getByText('تسوية داخلية مثبتة',{exact:true}).waitFor();
+   await paid.getByText(new RegExp(`تسوية #${entryId}`)).waitFor();
+   await page.getByText(/ليست إثبات دفع من مزوّد خارجي/).waitFor();
+   const older=page.getByRole('button',{name:'عرض نتائج أقدم',exact:true});
+   await page.route(u=>u.pathname===endpoint&&u.searchParams.has('beforeOrder'),
+    route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await older.click();
+   await page.getByRole('alert').filter({hasText:'تعذّر قراءة أدلة الدفع للمرتجعات'}).waitFor();
+   assert.equal(await page.getByText('لا توجد مرتجعات مفحوصة في هذه الصفحة.',{exact:true}).count(),0);
+   assert.equal(await paid.count(),0);
+   await page.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+   const conflict=page.getByRole('row').filter({hasText:/طلب 9750 · متجر/});
+   await conflict.getByText('تعارض في أدلة الدفع',{exact:true}).waitFor();
+   assert.equal(await older.count(),0);
+   await page.getByRole('button',{name:'أحدث الفحوص',exact:true}).click();
+   await paid.waitFor();
+   assert.equal(writes,0);
+   const attestPath='/operator/returns/'+orderId+'/items/'+itemId+'/evidence-attestation';
+   let sent=0;
+   page.on('request',r=>{if(new URL(r.url()).pathname===attestPath&&r.method()==='PUT')sent++});
+   await paid.getByText('تغيّرت الأدلة منذ المراجعة',{exact:true}).waitFor();
+   const button=paid.getByRole('button',{name:'توثيق المراجعة',exact:true});
+   await button.click();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   assert.equal(sent,0);
+   await button.click();
+   await page.route(u=>u.pathname===attestPath,async route=>{
+    assert.deepEqual(route.request().postDataJSON(),{version});
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
+   await page.getByRole('button',{name:'تأكيد التوثيق',exact:true}).click();
+   await paid.getByText('موثّقة لهذه النسخة',{exact:true}).waitFor();
+   await page.getByText('تم التحقق من توثيق المراجعة دون تكرار الإجراء.',{exact:true}).waitFor();
+   assert.equal(sent,1);
+   await page.getByRole('button',{name:'أحدث الفحوص',exact:true}).click();
+   await paid.getByText('موثّقة لهذه النسخة',{exact:true}).waitFor();
+   console.log('PASS Operator dismisses without writing and recovers a committed exact-version attestation without replay');
+   await coverage.finishAll();
+   console.log('PASS Operator reads exact internal payment evidence across pages and retries outage without writing');
+   return;
+  }
+
+  if(process.argv[2]==='--branch-geography'){
+   const page=await openOperatorApp(operatorCreds);
+   await page.getByRole('tab',{name:'المدن ومناطق الخدمة'}).click();
+   const {id,name}=nonOperatorCreds;
+   const target=url+'/operator/service-areas/'+id;
+   const row=page.getByRole('row').filter({hasText:name});
+   const stop=row.getByRole('button',{name:'إيقاف',exact:true});
+   const visibleDialog=page.getByText(`إيقاف منطقة ${name}؟`,{exact:true});
+   let writes=0;
+   page.on('request',r=>{if(r.url()===target&&r.method()==='PUT')writes++});
+   await stop.click();
+   await visibleDialog.waitFor();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   await visibleDialog.waitFor({state:'hidden'});
+   assert.equal(writes,0);
+   await stop.click();
+   await page.getByText('يوقف أهلية هذه المنطقة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.',{exact:true}).waitFor();
+   const changed=page.waitForResponse(r=>r.url()===target&&r.request().method()==='PUT');
+   await page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
+   const response=await changed;
+   assert.equal(response.status(),200);
+   assert.equal((await response.json()).active,false);
+   const enableArea=row.getByRole('button',{name:'تفعيل',exact:true});
+   await enableArea.waitFor();
+   assert.equal(writes,1);
+   await row.getByRole('button',{name:'إيقاف المدينة',exact:true}).click();
+   await page.getByText('يوقف أهلية مناطق هذه المدينة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.',{exact:true}).waitFor();
+   const cityChanged=page.waitForResponse(r=>r.url()===url+'/operator/cities/'+nonOperatorCreds.cityId&&r.request().method()==='PUT');
+   await page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
+   assert.equal((await cityChanged).status(),200);
+   await row.getByRole('button',{name:'تفعيل المدينة',exact:true}).waitFor();
+   assert.ok(await enableArea.isDisabled());
+   await row.getByRole('button',{name:'تفعيل المدينة',exact:true}).click();
+   await row.getByRole('button',{name:'إيقاف المدينة',exact:true}).waitFor();
+   assert.ok(await enableArea.isEnabled());
+   console.log('PASS Operator dismisses without a write, explicitly retires an area and confirms a city stop');
+   return;
+  }
   if (process.argv[2] === '--geography') {
    const page = await openOperatorApp(operatorCreds);
    const initialGeoRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
@@ -106,9 +195,10 @@ async function verify() {
    }
    await areaRow.waitFor();
 
+   await areaRow.getByRole('button', { name: 'إيقاف', exact: true }).click();
    const [areaOffResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === url + `/operator/service-areas/${area.id}` && response.request().method() === 'PUT'),
-    areaRow.getByRole('button', { name: 'إيقاف', exact: true }).click(),
+    page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click(),
    ]);
    assert.equal(areaOffResponse.status(), 200);
    await areaRow.getByRole('button', { name: 'تفعيل', exact: true }).waitFor();
@@ -121,9 +211,10 @@ async function verify() {
    assert.equal(publicAreas.status, 200);
    assert.ok(publicAreas.rows.some(row => row.serviceAreaId === area.id && row.cityId === city.id));
 
+   await areaRow.getByRole('button', { name: 'إيقاف المدينة' }).click();
    const [updatedCity] = await Promise.all([
     page.waitForResponse(response => response.url() === url + `/operator/cities/${city.id}` && response.request().method() === 'PUT'),
-    areaRow.getByRole('button', { name: 'إيقاف المدينة' }).click(),
+    page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click(),
    ]);
    assert.equal(updatedCity.status(), 200);
    assert.equal((await updatedCity.json()).active, false);
@@ -158,6 +249,62 @@ async function verify() {
    return;
   }
 
+  const exerciseWalletCredit=async(page,personId)=>{
+   const endpoint=url+'/operator/wallets/credit';
+   const select=()=>page.getByRole('tab',{name:'شحن المحافظ'}).click();
+   const amount=page.getByLabel('المبلغ بالوحدة الصغرى');
+   const send=page.getByRole('button',{name:'شحن المحفظة',exact:true});
+   async function fields(value){
+    await page.getByLabel('رقم الشخص').fill(String(personId));
+    await amount.fill(value);
+    await page.getByLabel('العملة').fill('YER');
+   }
+   await select();
+   await fields('250');
+   let intent,writes=0;
+   await page.route(endpoint,async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    writes++;
+    const body=route.request().postDataJSON();
+    if(intent){
+     assert.deepEqual(body,intent);
+     return route.continue();
+    }
+    intent=body;
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   });
+   for(const invalid of ['250.5','9007199254740992','1e3']){
+    await amount.fill(invalid);
+    await send.click();
+    await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.',{exact:true}).waitFor();
+    assert.equal(writes,0);
+   }
+   await amount.fill('٢٥٠');
+   await send.click();
+   await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.',{exact:true}).waitFor();
+   assert.equal(intent.amountMinor,250);
+   await page.reload();
+   await select();
+   await page.getByText('محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث.',{exact:true}).waitFor();
+   assert.equal(writes,1,'reloading must not replay a wallet credit automatically');
+   await fields('251');
+   await send.click();
+   await page.getByText('هناك شحن غير مؤكّد. أدخل نفس رقم الشخص والمبلغ والعملة قبل بدء شحن آخر.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   await fields('٢٥٠');
+   await send.click();
+   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+   assert.equal(writes,2);
+   await page.unroute(endpoint);
+   console.log('PASS Operator recovers the same credit key across reload and cannot change the unresolved amount');
+  };
+  if(process.argv[2]==='--wallet-recovery'){
+   const page=await openOperatorApp(operatorCreds);
+   await exerciseWalletCredit(page,customerPersonId);
+   return;
+  }
+
   if (process.argv[2] === '--order-terms') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);
@@ -166,23 +313,49 @@ async function verify() {
    const rowFor = id => queue.locator('tbody tr').filter({
     has: page.locator('td:first-child').filter({ hasText: new RegExp('^' + id + '$') }),
    });
-   const unknown = rowFor(legacyId);
+   const unknown = legacyId === null ? null : rowFor(legacyId);
    const zero = rowFor(zeroId);
-   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
-   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
+   if(unknown){
+    await unknown.getByText('تحتاج مطابقة الشروط',{exact:true}).waitFor();
+    assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
+   }
    await zero.waitFor();
    assert.equal((await zero.locator('td').nth(4).innerText()).trim(), '0');
-   assert.ok(await zero.getByRole('button', { name: 'تسوية الطلب' }).isEnabled());
-   const requests = [];
-   page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/settle')) requests.push(new URL(request.url()).pathname);
+   const settle=zero.getByRole('button',{name:'تسوية الطلب',exact:true});
+   const endpoint=url+'/operator/orders/'+zeroId+'/settle';
+   let writes=0, reads=0, receiptId;
+   const confirm=page.getByRole('button',{name:'تأكيد التسوية',exact:true});
+   await settle.click();
+   await confirm.waitFor();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   await confirm.waitFor({state:'hidden'});
+   await page.route(endpoint,async route=>{
+    if(route.request().method()==='POST'){
+     assert.equal(++writes,1);
+     const committed=await route.fetch();
+     assert.equal(committed.status(),200);
+     receiptId=(await committed.json()).entryId;
+     await route.abort();
+    }else{
+     reads++;
+     if(reads===1)return route.fulfill({status:503,json:{error:'unavailable'}});
+     return route.continue();
+    }
    });
-   await zero.getByRole('button', { name: 'تسوية الطلب' }).click();
-   await zero.waitFor({ state: 'detached' });
-   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
-   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
-   assert.deepEqual(requests, ['/operator/orders/' + zeroId + '/settle']);
-   console.log('PASS actual Operator renders unknown terms and settles known zero without mutation of unknown order');
+   await settle.click();
+   await confirm.click();
+   const verify=page.getByRole('button',{name:`تحقق من القيد للطلب ${zeroId}`,exact:true});
+   await verify.waitFor();
+   await page.getByText(`لم تتأكد نتيجة تسوية الطلب ${zeroId}. تحقّق من القيد دون إعادة إرسال التسوية.`,{exact:true}).waitFor();
+   assert.ok(await settle.isDisabled());
+   assert.equal(writes,1);
+   await verify.click();
+   await page.getByText(new RegExp(`^تمت تسوية الطلب رقم ${zeroId}.*قيد رقم ${receiptId}`)).waitFor();
+   await zero.waitFor({state:'detached'});
+   assert.equal(writes,1);
+   assert.equal(reads,2);
+   if(unknown)assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
+   console.log('PASS Operator confirms once, reads the exact zero-rate settlement after lost reply, never replays the write');
    return;
   }
 
@@ -216,38 +389,7 @@ async function verify() {
   }
 
 
-  await page.getByRole('tab', { name: 'شحن المحافظ' }).click();
-  await page.getByLabel('رقم الشخص').fill(String(customerPersonId));
-  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('250');
-  await page.getByLabel('العملة').fill('YER');
-
-  let intent;
-  await page.route(url + '/operator/wallets/credit', async (route) => {
-   if (route.request().method() !== 'POST') return route.continue();
-   const body = route.request().postDataJSON();
-   if (intent) {
-    assert.deepEqual(body, intent);
-    return route.continue();
-   }
-   intent = body;
-   const response = await route.fetch();
-   assert.equal(response.status(), 200);
-   await route.abort();
-  });
-
-  // No request may leave the form for a fractional or unsafe amount.
-  for (const invalid of ['250.5', '9007199254740992', '1e3']) {
-   await page.getByLabel('المبلغ بالوحدة الصغرى').fill(invalid);
-   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-   await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.', { exact: true }).waitFor();
-   assert.equal(intent, undefined);
-  }
-  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('٢٥٠');
-  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-  await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.', { exact: true }).waitFor();
-  assert.equal(intent.amountMinor, 250);
-  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-  await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+  await exerciseWalletCredit(page,customerPersonId);
 
   const admissionWrites = [];
   page.on('request', request => {

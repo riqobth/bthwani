@@ -1,0 +1,42 @@
+"""Select focused browser journeys by their affected product owners."""
+
+import argparse
+import re
+import subprocess
+
+
+JOURNEYS = (
+    ("after-delivery-review", r"apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74)_|tests/journeys/after-delivery/review-browser\.cjs"),
+    ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
+    ("stock-transfer", r"apps/merchant/src/features/catalog/(StockTransferPanel|StockDetailPanel|stock-transfer-)|backend/internal/modules/(catalog/stock_locations|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/000(71|72)_|tests/journeys/catalogue/stock-transfer-browser\.cjs"),
+    ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/MerchantWorkspace\.tsx)|backend/internal/modules/commerce/(order_page|orders)\.go|backend/database/migrations/000(77|78)_|tests/journeys/delivery/delivery-browser\.cjs"),
+)
+# Shared app mappings and the actual fixture runner can affect every journey.
+SHARED = re.compile(
+    r"^(backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
+    r"tests/journeys/(_shared/|merchant-store-access/qualification/verify_dev\.py$)|"
+    r"infra/dev/runtime_journeys\.py$|\.github/workflows/product\.yml$)"
+)
+
+
+def select(paths):
+    if paths is None or any(SHARED.search(path) for path in paths):
+        return tuple(name for name, _ in JOURNEYS)
+    return tuple(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in paths))
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default="", help="PR base commit; blank selects all focused journeys")
+    args = parser.parse_args(argv)
+    paths = None
+    if args.base:
+        if not re.fullmatch(r"[0-9a-f]{40}", args.base):
+            parser.error("base must be a full Git SHA")
+        raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
+        paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
+    print(" ".join(select(paths)))
+
+
+if __name__ == "__main__":
+    main()

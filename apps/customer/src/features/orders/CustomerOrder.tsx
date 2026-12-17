@@ -1,28 +1,38 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import type { Order } from '@bthwani/api-client';
+import { parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 
 const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية'};
-export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:boolean;commit:Commit}){
- const [confirm,setConfirm]=useState<'pay'|'cancel'>();
- const [code,setCode]=useState('');
- const {id,revision,deliveryStatus:stage}=order;
- const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
- const canRequestDelivery=order.handoverMethod==='delivery';
- return <Stack radius="card" padding="lg" gap="md" background="surface">
+export function CustomerOrderSummary({order}:{order:Order}){
+ const {id,deliveryStatus:stage}=order;
+ return <>
   <ItemTitle align="right">طلب رقم {id}</ItemTitle>
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
   {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-   order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+   order.handoverMethod==='pickup'?<Body align="right">{order.pickupLocation?
+     `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
+     'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
   <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}
+ </>;
+}
+
+export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:boolean;commit:Commit}){
+ const [confirm,setConfirm]=useState<'pay'|'cancel'>();
+ const [code,setCode]=useState('');
+ const {id,revision,deliveryStatus:stage}=order;
+ const provedCode=parseHandoffProofInput(code);
+ const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
+ const canRequestDelivery=order.handoverMethod==='delivery';
+ return <Stack radius="card" padding="lg" gap="md" background="surface">
+  <CustomerOrderSummary order={order}/>
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
@@ -46,9 +56,9 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
-    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={v=>setCode(v.toLowerCase())}/>
-   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} variant="primary"
-    onPress={()=>{send(id,{action:'receive',revision,handoffCode:code});setCode('')}}>تأكيد استلام الطلب</Button>
+    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
+   <Button disabled={busy||provedCode===null} variant="primary"
+    onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}
  </Stack>;
 }

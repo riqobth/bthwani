@@ -17,7 +17,7 @@ type Props<T> = {
  onLogout?:()=>void;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
  market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean)=>ReactNode;
- render:(items:T[],send:Send,busy:boolean,commit:Commit)=>ReactNode;
+ render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
 export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
@@ -49,7 +49,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
      {!logoutPending?<Stack gap="md">
       <Button disabled={busy} onPress={refreshNow}>تحديث الآن</Button>
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
-      {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit):
+      {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
      </Stack>:null}
      <Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>

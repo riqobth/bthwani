@@ -132,6 +132,39 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreBranches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/branches/{branchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Write an owner-scoped branch. Revision 0 creates at the UUID. A matching immediate retry does not mutate again. Branch registration does not make it an eligible checkout or inventory allocation source. */
+        put: operations["SaveStoreBranch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items": {
         parameters: {
             query?: never;
@@ -695,7 +728,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["GetOrderSettlement"];
         put?: never;
         post: operations["SettleOrderByPolicy"];
         delete?: never;
@@ -794,6 +827,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ConsentMerchantAgreementVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/stock/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read the next 20 older movements in descending immutable movement-ID order. The cursor must be a movement of this same authorized stock identity. Later movements do not change this continuation. */
+        get: operations["ListStoreItemStockMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/items/{itemId}/stock/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read up to 20 older reservations by recording time and order ID, descending. The cursor is the order ID of a reservation on the same authorized Stock. Newer records do not move this continuation. */
+        get: operations["ListStoreItemStockReservations"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -979,6 +1046,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current Store-scoped unlocated and branch balances. Checkout still draws from unlocated Stock. */
+        get: operations["GetStoreItemStockLocations"];
+        put?: never;
+        /** @description Record a completed movement of available Stock to or from a Store branch, once per exact request identity. */
+        post: operations["TransferStoreItemStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/after-delivery-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Report one issue on a completed owned order without changing money, inventory, or the order. */
+        put: operations["ReportAfterDeliveryReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/{orderId}/after-delivery-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Acknowledge receipt of the report. This is not a return approval or refund. */
+        put: operations["AcknowledgeAfterDeliveryReview"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/{orderId}/returns/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Record physical receipt of a returned order line or inspect an existing receipt. Receipt takes quantity only; inspection takes condition only. This does not refund or restock. */
+        put: operations["RecordReturnInspection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/returns/payment-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read only: inspected returns with canonical internal payment evidence, not refund eligibility or provider evidence. Supply both cursor components from the last item of the prior page, or neither. */
+        get: operations["ListReturnPaymentEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/returns/{id}/items/{itemId}/evidence-attestation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Record that the active Operator reviewed this exact evidence version. This is not authorization for a refund or any financial change. */
+        put: operations["AttestReturnPaymentEvidence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Bounded, newest-first owned order page. Use the last displayed order ID as the exclusive older-page cutoff. */
+        get: operations["ListCustomerOrderPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Bounded, newest-first Merchant order board for one owned Store, including scoped reviews and inspected returns. */
+        get: operations["ListStoreOrderPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1083,6 +1287,7 @@ export interface components {
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
             storeDeliveryEnabled?: boolean;
             platformDeliveryEnabled?: boolean;
+            pickupLocations?: components["schemas"]["PickupLocation"][];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -1168,6 +1373,9 @@ export interface components {
             currency: string;
             /** Format: int32 */
             stockQty: number;
+            /** Format: int32 */
+            centralStockQty?: number;
+            pickupStock?: components["schemas"]["PublicPickupStock"][];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -1194,6 +1402,20 @@ export interface components {
             address: string;
             recipientName: string;
         };
+        PickupSelection: {
+            /** Format: uuid */
+            branchId: string;
+            revision: string;
+        };
+        PickupLocation: {
+            /** Format: uuid */
+            branchId: string;
+            revision: string;
+            name: string;
+            address: string;
+            cityName: string;
+            serviceAreaName: string;
+        };
         CreateOrderInput: {
             /** Format: uuid */
             requestId: string;
@@ -1204,6 +1426,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            pickupSelection?: components["schemas"]["PickupSelection"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -1239,6 +1462,9 @@ export interface components {
              * @enum {string}
              */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled";
+            pickupLocation?: components["schemas"]["PickupLocation"];
+            afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
+            returnedItems?: components["schemas"]["ReturnInspection"][];
         };
         OrderCancelInput: {
             revision: string;
@@ -1471,7 +1697,7 @@ export interface components {
             /** Format: int64 */
             orderId: number | null;
             /** @enum {string} */
-            kind: "opening" | "recount" | "unit_recount" | "reserve" | "release" | "consume";
+            kind: "opening" | "recount" | "unit_recount" | "reserve" | "release" | "consume" | "transfer_in" | "transfer_out";
             /** @enum {string} */
             origin: "legacy_baseline" | "native";
             previousUnit: string | null;
@@ -1484,6 +1710,51 @@ export interface components {
             quantity: number | null;
             /** Format: date-time */
             recordedAt: string;
+        };
+        StockMovementPage: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            movements: components["schemas"]["StockMovement"][];
+            more: boolean;
+        };
+        StockReservationPage: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            reservations: components["schemas"]["StockReservation"][];
+            more: boolean;
+        };
+        StoreBranch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            storeId: number;
+            name: string;
+            address: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            enabled: boolean;
+            revision: string;
+            serviceAreaName: string;
+            cityName: string;
+            areaActive: boolean;
+            pickupPublic: boolean;
+        };
+        StoreBranchInput: {
+            name: string;
+            address: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            enabled: boolean;
+            revision: string;
+            pickupPublic?: boolean;
         };
         StockDetail: {
             /** Format: int64 */
@@ -1565,6 +1836,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            pickupSelection?: components["schemas"]["PickupSelection"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -1674,6 +1946,161 @@ export interface components {
             recipientName: string;
             isDefault: boolean;
             revision: string;
+        };
+        StockBranchBalance: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            enabled: boolean;
+            /** Format: int32 */
+            availableQty: number;
+            heldQty?: string;
+        };
+        StockTransferInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            branchId: string;
+            /** @enum {string} */
+            direction: "to_branch" | "from_branch";
+            /** Format: int32 */
+            quantity: number;
+            revision: string;
+        };
+        StockTransferReceipt: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: uuid */
+            branchId: string;
+            branchName: string;
+            /** @enum {string} */
+            direction: "to_branch" | "from_branch";
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+            /** Format: int32 */
+            availableAfter: number;
+            /** Format: int32 */
+            branchAvailableAfter: number;
+            revision: string;
+        };
+        StockLocationBalances: {
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            unit: string;
+            /** Format: int32 */
+            availableQty: number;
+            revision: string;
+            branches: components["schemas"]["StockBranchBalance"][];
+            lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+        };
+        PublicPickupStock: {
+            /** Format: uuid */
+            branchId: string;
+            /** Format: int32 */
+            stockQty: number;
+        };
+        AfterDeliveryReview: {
+            /** Format: int64 */
+            orderId: number;
+            /** @enum {string} */
+            reason: "missing_item" | "wrong_item" | "damaged_item";
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+        };
+        ReportAfterDeliveryInput: {
+            /** @enum {string} */
+            reason: "missing_item" | "wrong_item" | "damaged_item";
+        };
+        AcknowledgeAfterDeliveryInput: {
+            /** @enum {string} */
+            action: "acknowledge";
+        };
+        ReturnInspection: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @enum {string|null} */
+            condition: "damaged" | "different_item" | "apparently_intact" | "inconclusive" | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+        };
+        RecordReturnInspectionInput: {
+            /** @enum {string} */
+            action: "receive" | "inspect";
+            /** Format: int32 */
+            quantity?: number;
+            /** @enum {string} */
+            condition?: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
+        };
+        ReturnPaymentEvidence: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int32 */
+            soldQuantity: number;
+            /** Format: int32 */
+            returnedQuantity: number;
+            /** @enum {string} */
+            condition: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
+            /** Format: date-time */
+            inspectedAt: string;
+            /** @enum {string} */
+            reason: "wrong_item" | "damaged_item";
+            currency: string;
+            /** Format: int64 */
+            orderTotalMinor: number;
+            /** Format: int64 */
+            lineTotalMinor: number;
+            /** @enum {string} */
+            paymentState: "not_required" | "no_evidence" | "held" | "released" | "settled" | "evidence_conflict";
+            /** Format: int64 */
+            holdEntryId: number | null;
+            /** Format: int64 */
+            releaseEntryId: number | null;
+            /** Format: int64 */
+            settlementEntryId: number | null;
+            attestation?: components["schemas"]["ReturnEvidenceAttestation"];
+        };
+        ReturnPaymentEvidencePage: {
+            items: components["schemas"]["ReturnPaymentEvidence"][];
+            more: boolean;
+        };
+        ReturnEvidenceAttestation: {
+            version: string;
+            /** @enum {string} */
+            state: "pending" | "recorded" | "changed";
+            /** Format: date-time */
+            recordedAt: string | null;
+        };
+        AttestReturnEvidenceInput: {
+            version: string;
+        };
+        OrderPage: {
+            items: components["schemas"]["Order"][];
+            more: boolean;
         };
     };
     responses: never;
@@ -2412,6 +2839,7 @@ export interface operations {
                 includeServiceAreas?: boolean;
                 /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
                 includeDeliverySources?: boolean;
+                includePickupLocations?: boolean;
             };
             header?: never;
             path: {
@@ -2452,6 +2880,167 @@ export interface operations {
                 };
             };
             /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreBranches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private Store branch directory */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreBranch"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    SaveStoreBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                branchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreBranchInput"];
+            };
+        };
+        responses: {
+            /** @description Stored branch with current geography status */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreBranch"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store or existing branch absent in this scope */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Geography unavailable, directory limit or conflicting branch revision */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -2719,7 +3308,10 @@ export interface operations {
     };
     ListPublicStoreItems: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum. */
+                includePickupStock?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -2908,7 +3500,12 @@ export interface operations {
     };
     GetCustomerOrder: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include the scoped nonfinancial review, when one exists. */
+                includeAfterDeliveryReview?: boolean;
+                /** @description Include the scoped physically received lines, with inspection when recorded. */
+                includeReturnInspection?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -3618,7 +4215,12 @@ export interface operations {
     };
     ListStoreOrders: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include the scoped nonfinancial review, when one exists. */
+                includeAfterDeliveryReview?: boolean;
+                /** @description Include the scoped physically received lines, with inspection when recorded. */
+                includeReturnInspection?: boolean;
+            };
             header?: never;
             path: {
                 id: number;
@@ -5217,6 +5819,79 @@ export interface operations {
             };
         };
     };
+    GetOrderSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exact committed policy settlement receipt. This read does not post funds. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEntrySummary"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator or invalid browser origin */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No settlement receipt visible to this Operator */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     SettleOrderByPolicy: {
         parameters: {
             query?: never;
@@ -5631,6 +6306,158 @@ export interface operations {
             };
             /** @description Expired version or conflicting consent actor */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreItemStockMovements: {
+        parameters: {
+            query: {
+                before: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped page of older inventory movements */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockMovementPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store, item or cursor absent in this stock scope */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreItemStockReservations: {
+        parameters: {
+            query: {
+                before: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped page of older stock reservations */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockReservationPage"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store, item or cursor absent in this stock scope */
+            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;
@@ -6417,6 +7244,726 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetStoreItemStockLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current authorized location balances */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockLocationBalances"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    TransferStoreItemStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockTransferInput"];
+            };
+        };
+        responses: {
+            /** @description Immutable transfer receipt */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockTransferReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Stock, unit, branch, revision or request conflict; no movement */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ReportAfterDeliveryReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportAfterDeliveryInput"];
+            };
+        };
+        responses: {
+            /** @description Current immutable report and acknowledgement, if any */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterDeliveryReview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order absent or not accessible */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order is not complete, or the requested reason conflicts with the original report */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AcknowledgeAfterDeliveryReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeAfterDeliveryInput"];
+            };
+        };
+        responses: {
+            /** @description Current immutable report and acknowledgement, if any */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AfterDeliveryReview"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordReturnInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReturnInspectionInput"];
+            };
+        };
+        responses: {
+            /** @description Stored physical receipt and observed condition, if inspected */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnInspection"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Receipt is not eligible, not yet recorded, or conflicts with the recorded facts */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListReturnPaymentEvidence: {
+        parameters: {
+            query?: {
+                beforeOrder?: number;
+                beforeItem?: number;
+                /** @description Include the exact evidence version and any prior review status. */
+                includeAttestation?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 inspected returned items, ordered by inspection and immutable order/item identity */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPaymentEvidencePage"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cursor no longer identifies an inspected return */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AttestReturnPaymentEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttestReturnEvidenceInput"];
+            };
+        };
+        responses: {
+            /** @description Immutable attestation on the current evidence version */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnEvidenceAttestation"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cursor no longer identifies an inspected return */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence changed before the review was recorded; read the current version */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCustomerOrderPage: {
+        parameters: {
+            query: {
+                state: "all" | "active" | "past";
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 orders in the requested state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description Invalid state or cutoff */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListStoreOrderPage: {
+        parameters: {
+            query: {
+                state: "all" | "active" | "past";
+                before?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 orders in the requested state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPage"];
+                };
+            };
+            /** @description Invalid state or cutoff */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

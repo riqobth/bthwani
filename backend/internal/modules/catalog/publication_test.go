@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"errors"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -27,7 +28,7 @@ func TestPublicCatalogStopsAtPublicationBoundary(t *testing.T) {
 				return false, tc.err
 			})
 			w := httptest.NewRecorder()
-			a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/42/items", nil), 42)
+			a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/42/items", nil), 42, httpapi.ListPublicStoreItemsParams{})
 			if w.Code != tc.status || calls != 1 {
 				t.Fatalf("publication boundary status=%d calls=%d", w.Code, calls)
 			}

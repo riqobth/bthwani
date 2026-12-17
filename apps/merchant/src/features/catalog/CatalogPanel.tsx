@@ -1,28 +1,31 @@
+import type {StockLocationActions} from './StockTransferPanel';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
 import { FixedPackForm } from './FixedPackForm';
-import { StockDetailPanel } from './StockDetailPanel';
+import { StockDetailPanel, type StockInspection, type ReadStockHistory } from './StockDetailPanel';
 import { OfferEditForm, type OfferUpdateOutcome } from './OfferEditForm';
 import { useState,useRef } from 'react';
 import type { CatalogAttempt } from './catalog-attempt';
 import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import type { StockDetail, CatalogItem, CreateSharedOfferInput, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
+import type { CatalogItem, CreateSharedOfferInput, CreateCatalogItemInput, UpdateCatalogItemInput } from '@bthwani/api-client';
 
 type Props = {
  items: CatalogItem[];
  busy: boolean;
  pending: CatalogAttempt|null;
  creationBlocked: boolean;
- detail: StockDetail|null;
+ detail: StockInspection|null;
  onStock: (itemId:number)=>void;
  onCloseStock: ()=>void;
+ stockHistory: ReadStockHistory;
+ stockLocations: StockLocationActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, busy, pending, creationBlocked, detail, onStock, onCloseStock, onCreateShared, onCreate, onUpdate }: Props) {
+export function CatalogPanel({ items, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onUpdate }: Props) {
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -77,7 +80,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
        المخزون: {item.stockQty} · {item.available ? 'متاح' : 'متوقف'}
       </Body>
       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
-      {detail?.itemId===item.id?<StockDetailPanel detail={detail} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock}/>:null}
+      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations}/>:null}
       <Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>}

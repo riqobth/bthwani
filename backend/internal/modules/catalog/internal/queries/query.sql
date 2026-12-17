@@ -26,6 +26,14 @@ FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id;
 -- name: GetOwnerStockDetail :one
 SELECT inventory.owner_stock_detail(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS detail;
 
+-- name: GetOwnerStockMovements :one
+SELECT inventory.owner_stock_movements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(before_id)::bigint)::jsonb AS page;
+
+-- name: GetOwnerStockReservations :one
+SELECT inventory.owner_stock_reservations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(before_order)::bigint)::jsonb AS page;
+
 -- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(expected)::bigint,
@@ -33,3 +41,15 @@ SELECT catalog.create_shared_offer(sqlc.arg(subject)::uuid,sqlc.arg(target_store
 
 -- name: GetOwnerPrivateCreation :one
 SELECT catalog.owner_private_creation(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(request_key)::uuid)::jsonb AS receipt;
+
+-- name: GetOwnerStockLocations :one
+SELECT inventory.owner_stock_locations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint)::jsonb AS detail;
+
+-- name: TransferOwnerBranchStock :one
+SELECT inventory.transfer_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(branch)::uuid,
+ sqlc.arg(flow)::text,sqlc.arg(units)::integer,sqlc.arg(expected)::bigint)::jsonb AS receipt;
+
+-- name: PublicCatalogueWithPickup :one
+SELECT catalog.public_catalogue_with_pickup(sqlc.arg(target_store)::bigint)::jsonb AS catalogue;

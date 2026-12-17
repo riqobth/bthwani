@@ -66,3 +66,15 @@ export function reviewCart(cart:Cart,offers:Offer[]){
  const valid=lines.length>0&&Object.keys(errors).length===0&&!mixed&&!tooMany&&!overflow;
  return {lines,items,lineTotals,errors,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
 }
+
+
+export function shortageAtLocation(items:ReviewedCheckout['items'],offers:Offer[],branchId?:string):boolean{
+ const byId=new Map(offers.map(offer=>[offer.id,offer]));
+ return items.some(item=>{
+  const offer=byId.get(item.itemId);
+  if(!offer)return true;
+  const available=branchId===undefined?(offer.centralStockQty??offer.stockQty):
+   (offer.pickupStock?.find(branch=>branch.branchId===branchId)?.stockQty??0);
+  return item.quantity>available;
+ });
+}

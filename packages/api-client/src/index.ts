@@ -6,10 +6,12 @@ import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates,isValidServiceAreaIds,parseActiveServiceArea } from './validation/stores';
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
-import { parseStockDetail } from './validation/stock';
+import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
+import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput,CustomerOrderFilter,OrderPageFilter,OrderPage } from './contracts';
+import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, parseStockLocationBalances, parseStockTransferReceipt, validStockTransferInput, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
-import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
-import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './validation/commerce';
+import { parseReturnPaymentEvidence,parseReturnEvidenceAttestation,validReturnEvidenceVersion,parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
+import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout,isReviewReason,parseAfterDeliveryReview,parseReturnInspection,validReturnCondition } from './validation/commerce';
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
 export type * from './contracts';
@@ -18,13 +20,18 @@ export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'nat
 }
 
 export { ServiceError } from './service-error';
+export { validStockTransferInput } from './validation/stock';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
+export { parseHandoffProofInput } from './validation/fulfillment';
 export { MAX_STORE_SERVICE_AREAS,isValidScheduleClosureDates,isValidServiceAreaIds,isValidWeeklyHours } from './validation/stores';
 
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
  if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
+ if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||
+    body.pickupSelection&&order.pickupLocation&&(body.pickupSelection.branchId!==order.pickupLocation.branchId||
+      body.pickupSelection.revision!==order.pickupLocation.revision))throw new ServiceError(503);
  const expectedSource=body.deliverySource??(body.handoverMethod==='delivery'?'store':undefined);
  if(order.deliverySource!==expectedSource)throw new ServiceError(503);
  if((body.deliveryDestination===undefined)!==(order.deliveryDestination===undefined))throw new ServiceError(503);
@@ -217,6 +224,39 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(detail.storeId!==id||detail.itemId!==itemId)throw new ServiceError(503);
    return detail;
   }),
+  stockMovements:(s:Session,id:number,itemId:number,stockId:string,before:string)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!validStockMovementCursor(before))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock/movements',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseStockMovementPage(r.data,before);
+   if(page.storeId!==id||page.itemId!==itemId||page.stockId!==stockId)throw new ServiceError(503);
+   return page;
+  }),
+  stockReservations:(s:Session,id:number,itemId:number,stockId:string,before:number)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!storeId(before))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock/reservations',{signal,headers:headers(s),params:{path:{id,itemId},query:{before:String(before)}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseStockReservationPage(r.data,before);
+   if(page.storeId!==id||page.itemId!==itemId||page.stockId!==stockId)throw new ServiceError(503);
+   return page;
+  }),
+  stockLocations:(s:Session,id:number,itemId:number)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock/locations',{signal,headers:headers(s),params:{path:{id,itemId}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const current=parseStockLocationBalances(r.data);
+   if(current.storeId!==id||current.itemId!==itemId)throw new ServiceError(503);
+   return current;
+  }),
+  transferStock:(s:Session,id:number,itemId:number,stockId:string,body:StockTransferInput)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!validStockTransferInput(body))throw new ServiceError(400);
+   const r=await api.POST('/stores/{id}/items/{itemId}/stock/locations',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const receipt=parseStockTransferReceipt(r.data);
+   if(receipt.storeId!==id||receipt.itemId!==itemId||receipt.stockId!==stockId||receipt.requestId!==body.requestId||
+      receipt.branchId!==body.branchId||receipt.direction!==body.direction||receipt.quantity!==body.quantity)throw new ServiceError(503);
+   return receipt;
+  }),
   createSharedOffer:(s:Session,id:number,itemId:number,body:CreateSharedOfferInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(body.requestId)||!nonnegativeMinor(body.priceMinor)||
     typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency)||
@@ -260,11 +300,19 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   storeOrders:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/orders',{signal,headers:headers(s),params:{path:{id}}});
+   const r=await api.GET('/stores/{id}/orders',{signal,headers:headers(s),params:{path:{id},query:{includeAfterDeliveryReview:true,includeReturnInspection:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const rows=parseOrders(r.data);
    if(rows.some(order=>order.storeId!==id))throw new ServiceError(503);
    return rows;
+  }),
+  storeOrderPage:(s:Session,id:number,state:OrderPageFilter,before?:number)=>bounded(async(signal):Promise<OrderPage>=>{
+   if(!storeId(id)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/orders/page',{signal,headers:headers(s),params:{path:{id},query:{state,...(before===undefined?{}:{before})}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseOrderPage(r.data,state,before,parseOrder);
+   if(page.items.some(order=>order.storeId!==id))throw new ServiceError(503);
+   return page;
   }),
   transitionStoreOrder:(s:Session,id:number,orderId:number,body:OrderTransitionInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(orderId)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
@@ -286,7 +334,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   shop:(id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const params={path:{id}};
-   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true,includeDeliverySources:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
+   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true}}}),api.GET('/public/stores/{id}/items',{signal,params:{...params,query:{includePickupStock:true}}})]);
    for(const r of [profile,items])if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parsePublished(profile.data);
    if(store.id!==id||!Array.isArray(items.data))throw new ServiceError(503);
@@ -415,6 +463,47 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
   }),
+  customerOrderPage:(s:Session,state:CustomerOrderFilter,before?:number)=>bounded(async(signal):Promise<OrderPage>=>{
+   if(!contexts.has(s)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const r=await api.GET('/orders/page',{signal,headers:writeHeaders(s),params:{query:{state,...(before===undefined?{}:{before})}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseOrderPage(r.data,state,before,customerOrder);
+  }),
+  customerOrderByID:(s:Session,id:number,includeAfterDeliveryReview=false,includeReturnInspection=false)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/orders/{id}',{signal,headers:writeHeaders(s),params:{path:{id},...(includeAfterDeliveryReview||includeReturnInspection?{query:{includeAfterDeliveryReview,includeReturnInspection}}:{})}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const order=customerOrder(r.data);
+   if(order.id!==id)throw new ServiceError(503);
+   return order;
+  }),
+  reportAfterDeliveryReview:(s:Session,id:number,reason:AfterDeliveryReason)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id)||!isReviewReason(reason))throw new ServiceError(400);
+   const r=await api.PUT('/orders/{id}/after-delivery-review',{signal,headers:writeHeaders(s),params:{path:{id}},body:{reason}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const info=parseAfterDeliveryReview(r.data);
+   if(info.orderId!==id||info.reason!==reason)throw new ServiceError(503);
+   return info;
+  }),
+  acknowledgeAfterDeliveryReview:(s:Session,id:number,orderId:number)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id)||!storeId(orderId))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/orders/{orderId}/after-delivery-review',{signal,headers:writeHeaders(s),params:{path:{id,orderId}},body:{action:'acknowledge'}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const info=parseAfterDeliveryReview(r.data);
+   if(info.orderId!==orderId||info.acknowledgedAt===null)throw new ServiceError(503);
+   return info;
+  }),
+  recordReturnInspection:(s:Session,id:number,orderId:number,itemId:number,body:ReturnInspectionInput)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id)||!storeId(orderId)||!storeId(itemId)||
+    (body.action==='receive'?(!Number.isInteger(body.quantity)||body.quantity<1||body.quantity>10000):!validReturnCondition(body.condition)))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/orders/{orderId}/returns/{itemId}',{signal,headers:writeHeaders(s),params:{path:{id,orderId,itemId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const row=parseReturnInspection(r.data);
+   if(row.orderId!==orderId||row.itemId!==itemId||
+      (body.action==='receive'?row.quantity!==body.quantity:row.condition!==body.condition))throw new ServiceError(503);
+   return row;
+  }),
   availability:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/captain/availability',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
@@ -449,6 +538,24 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseWallets(r.data);
+  }),
+  storeBranches:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/branches',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreBranches(r.data,id);
+  }),
+  saveStoreBranch:(s:Session,id:number,branchId:string,input:StoreBranchInput)=>bounded(async signal=>{
+   if(!storeId(id)||!isNonNilUuid(branchId))throw new ServiceError(400);
+   const body=validateStoreBranchInput(input);
+   const r=await api.PUT('/stores/{id}/branches/{branchId}',{signal,headers:headers(s),params:{path:{id,branchId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreBranch(r.data,id);
+   if(saved.id!==branchId.toLowerCase()||saved.name!==body.name||saved.address!==body.address||
+      saved.serviceAreaId!==body.serviceAreaId||saved.enabled!==body.enabled||
+      body.pickupPublic!==undefined&&saved.pickupPublic!==body.pickupPublic||
+      (saved.revision!==body.revision&&saved.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
+   return saved;
   }),
   storeAvailability:(s:Session,id:number):Promise<StoreAvailability>=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
@@ -569,7 +676,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   creditCustomerWallet:(s:Session,body:CreditWalletInput)=>bounded(async signal=>{
    if(!isNonNilUuid(body.requestId)||!storeId(body.personId)||!storeId(body.amountMinor)||
     typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency))throw new ServiceError(400);
-   const r=await api.POST('/operator/wallets/credit',{signal,headers:headers(s),body});
+   const r=await api.POST('/operator/wallets/credit',{signal,headers:writeHeaders(s),body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseLedgerEntrySummary(r.data);
    if(saved.referenceType!=='topup'||saved.referenceId!==body.personId||
@@ -639,10 +746,36 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(saved.storeId!==id||saved.commissionBps!==body.commissionBps)throw new ServiceError(503);
    return saved;
   }),
+  operatorReturnPaymentEvidence:(s:Session,before?:{orderId:number;itemId:number},includeAttestation=false)=>bounded(async signal=>{
+   if(before&&(!storeId(before.orderId)||!storeId(before.itemId)))throw new ServiceError(400);
+   const r=await api.GET('/operator/returns/payment-evidence',{signal,headers:headers(s),
+    ...((before||includeAttestation)?{params:{query:{...(before?{beforeOrder:before.orderId,beforeItem:before.itemId}:{}),...(includeAttestation?{includeAttestation:true}:{})}}}:{})});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseReturnPaymentEvidence(r.data);
+   if(before&&page.items.some(row=>row.orderId===before.orderId&&row.itemId===before.itemId))throw new ServiceError(503);
+   return page;
+  }),
+  attestReturnPaymentEvidence:(s:Session,id:number,itemId:number,version:string)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!validReturnEvidenceVersion(version))throw new ServiceError(400);
+   const r=await api.PUT('/operator/returns/{id}/items/{itemId}/evidence-attestation',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body:{version}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const receipt=parseReturnEvidenceAttestation(r.data);
+   if(receipt.version!==version||receipt.state!=='recorded')throw new ServiceError(503);
+   return receipt;
+  }),
   operatorUnsettledOrders:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/orders/unsettled',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseUnsettledOrders(r.data);
+  }),
+  operatorSettlementReceipt:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/operator/orders/{id}/settle',{signal,headers:headers(s),params:{path:{id}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseLedgerEntrySummary(r.data);
+   if(saved.referenceType!=='order_settle'||saved.referenceId!==id)throw new ServiceError(503);
+   return saved;
   }),
   settleOperatorOrder:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
@@ -708,4 +841,17 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   detail:(s:Session,id:number)=>bounded(signal=>detail(s,id,signal)),
   logout:(s:Session)=>bounded(signal=>logout(s,signal))
  };
+}
+
+function parseOrderPage(value:unknown,state:OrderPageFilter,before:number|undefined,parse:(value:unknown)=>Order):OrderPage {
+ if(!record(value)||Object.keys(value).length!==2||typeof value.more!=='boolean')throw new ServiceError(503);
+ const items=parseOrders(value.items,parse);
+ if(items.length>20||(value.more&&items.length!==20))throw new ServiceError(503);
+ let previous=before;
+ for(const order of items){
+  const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
+  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active))throw new ServiceError(503);
+  previous=order.id;
+ }
+ return {items,more:value.more};
 }

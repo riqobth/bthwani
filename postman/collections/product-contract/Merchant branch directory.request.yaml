@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/branches"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("exact Store branch survives the revision-checked lifecycle", () => {
+        const rows = pm.response.json();
+        pm.expect(rows).to.have.lengthOf(1);
+        pm.expect(rows[0]).to.include({id:pm.iterationData.get("branchFixtureId"),storeId:Number(pm.iterationData.get("storeId")),revision:"3",enabled:true,areaActive:true});
+      });
+      pm.test("private directory is not cacheable", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+    language: text/javascript
+order: 5200

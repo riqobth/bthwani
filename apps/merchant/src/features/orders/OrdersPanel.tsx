@@ -1,12 +1,19 @@
+import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import { useState } from 'react';
-import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import type { Order, OrderTransitionInput } from '@bthwani/api-client';
+import { Button, SectionTitle, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import type { Order, OrderPageFilter, OrderTransitionInput,ReturnInspectionInput } from '@bthwani/api-client';
 
 type Props = {
  orders: Order[] | null;
+ filter:OrderPageFilter;
+ onFilter:(value:OrderPageFilter)=>void;
+ onOlder?:()=>void;
+ onNewer?:()=>void;
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
+ onAcknowledgeReview:(id:number)=>void;
+ onRecordReturn:(orderId:number,itemId:number,input:ReturnInspectionInput)=>void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
 };
 
@@ -28,32 +35,66 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition }: Props) {
- const [confirmedReturn,setConfirmedReturn]=useState<{id:number;revision:string}>();
+export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة']] as const;
+ const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
+ function ask(order:Order,action:'reject'|'reoffer'){
+  setConfirmation({id:order.id,revision:order.revision,action});
+ }
  return (
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
-   <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
-   {orders===null?<Body align="right" role="alert" color="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Body>:orders.length === 0 ? (
-    <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
+   <Row gap="sm" flexWrap="wrap">
+    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy} variant={id===filter?'tonal':'secondary'} onPress={()=>{if(id!==filter)onFilter(id)}}>{label}</Button>)}
+   </Row>
+   <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
+   {orders===null?<Body align="right" role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
+    <Body align="right">{onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
-    orders.map(order => (
+    orders.map(order => {
+     const report=order.afterDeliveryReview;
+     const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
+     return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body align="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Body>
       {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-       order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+       order.handoverMethod==='pickup'?<Body align="right">{order.pickupLocation?
+     `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
+     'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
       {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
        <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}
+      {report?<Stack gap="xs" padding="sm" borderWidth={1} borderColor="border" radius="medium">
+       <Body align="right">بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]}</Body>
+       {report.acknowledgedAt?<Body align="right" role="status">تم تأكيد استلام البلاغ.</Body>:<>
+        <Body align="right">التأكيد للاستلام فقط؛ لا يوافق على إرجاع أو استرداد.</Body>
+        <Button disabled={busy} onPress={()=>onAcknowledgeReview(order.id)}>تأكيد استلام البلاغ</Button>
+       </>}
+      </Stack>:null}
+      <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       {order.items.map(line => (
        <Body key={line.itemId} align="right">
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Body>
       ))}
+      {decision ? (
+       <Stack gap="sm">
+        <Body align="right" role="status">
+         {decision.action==='reject'?'سيُرفض هذا الطلب ويُحرَّر حجز منتجاته.':
+          order.deliveryStatus==='authorized'?'ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.':
+           'سيُلغى إسناد المهمة إلى الكابتن الحالي.'}
+        </Body>
+        <Button variant="danger" disabled={busy} onPress={()=>{
+         setConfirmation(undefined);
+         onTransition(order.id,{action:decision.action,revision:decision.revision});
+        }}>{decision.action==='reject'?'تأكيد رفض الطلب':order.deliveryStatus==='authorized'?'أؤكد أن الشحنة في المتجر':'تأكيد إلغاء الإسناد'}</Button>
+        <Button variant="ghost" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
+       </Stack>
+      ) : (
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'pending' ? (
         <>
@@ -66,7 +107,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
          </Button>
          <Button
           disabled={busy}
-          onPress={() => onTransition(order.id, { action: 'reject', revision: order.revision })}
+          onPress={() => ask(order,'reject')}
          >
           رفض الطلب
          </Button>
@@ -88,22 +129,13 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
           السماح بالاستلام
          </Button>
          <Button disabled={busy}
-          onPress={() => onTransition(order.id, { action: 'reoffer', revision: order.revision })}>
+          onPress={() => ask(order,'reoffer')}>
           إعادة عرض المهمة
          </Button>
         </>
        ) : null}
        {order.deliveryStatus === 'authorized' ? (
-        confirmedReturn?.id===order.id&&confirmedReturn.revision===order.revision ?
-        <Stack gap="sm">
-         <Body align="right">ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.</Body>
-         <Button disabled={busy} onPress={()=>{
-          setConfirmedReturn(undefined);
-          onTransition(order.id,{action:'reoffer',revision:order.revision});
-         }}>أؤكد أن الشحنة في المتجر</Button>
-         <Button disabled={busy} onPress={()=>setConfirmedReturn(undefined)}>رجوع</Button>
-        </Stack> :
-        <Button disabled={busy} onPress={()=>setConfirmedReturn({id:order.id,revision:order.revision})}>إلغاء إذن الاستلام</Button>
+        <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ?
@@ -119,9 +151,15 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
         </Button>
        ) : null}
       </Stack>
+      )}
      </Stack>
-    ))
+     );
+    })
    )}
+   {onNewer||onOlder?<Row gap="sm" flexWrap="wrap">
+    {onNewer?<Button disabled={busy} variant="ghost" onPress={onNewer}>الصفحة الأحدث</Button>:null}
+    {onOlder?<Button disabled={busy} onPress={onOlder}>عرض طلبات أقدم</Button>:null}
+   </Row>:null}
   </Stack>
  );
 }

@@ -1,0 +1,87 @@
+import {useRef,useState} from 'react';
+import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {parseIntegerInput,ServiceError,type StockLocationBalances,type StockTransferInput,type StockTransferReceipt} from '@bthwani/api-client';
+import {StockTransferStorageError} from './stock-transfer-slot';
+import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
+
+export type StockLocationActions={
+ recovery:(itemId:number,stockId:string)=>StockTransferInput|'unverified'|'different-offer'|'unavailable'|null;
+ read:(itemId:number)=>Promise<StockLocationBalances>;
+ transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
+};
+
+export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;stockId:string;actions:StockLocationActions;busy:boolean}){
+ const [current,setCurrent]=useState<StockLocationBalances>();
+ const [branchId,setBranch]=useState('');
+ const [quantity,setQuantity]=useState('');
+ const recovery=actions.recovery(itemId,stockId);
+ const pending=typeof recovery==='object'?recovery:null;
+ const [confirming,setConfirming]=useState<StockTransferInput['direction']>();
+ const [message,setMessage]=useState('');
+ const [running,setRunning]=useState(false);
+ const locked=useRef(false);
+ const selected=current?.branches.find(b=>b.id===branchId);
+ const amount=parseIntegerInput(quantity,1,2147483647);
+ const blocked=busy||running;
+ const canSend=!!current&&!!selected&&!!amount&&recovery===null&&!blocked&&supportsMerchantRequestId();
+
+ async function load(){
+  if(locked.current||busy)return;
+  locked.current=true;setRunning(true);setMessage('');setConfirming(undefined);
+  try{setCurrent(await actions.read(itemId))}
+  catch{setCurrent(undefined);setMessage('تعذّر قراءة أرصدة المواقع. أعد المحاولة.')}
+  finally{locked.current=false;setRunning(false)}
+ }
+ async function submit(){
+  if(locked.current||busy||typeof recovery==='string')return;
+  const request=pending??(current&&current.stockId===stockId&&confirming&&selected&&amount?{requestId:merchantRequestId(),branchId:selected.id,
+   direction:confirming,quantity:amount,revision:current.revision}:null);
+  if(!request)return;
+  locked.current=true;setRunning(true);setMessage('');setConfirming(undefined);
+  try{
+   await actions.transfer(itemId,stockId,request);
+   setQuantity('');
+   try{setCurrent(await actions.read(itemId));setMessage('سُجّل النقل مرة واحدة.')}
+   catch{setCurrent(undefined);setMessage('سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.')}
+  }catch(error){
+   if(error instanceof StockTransferStorageError){
+    setMessage('لم يُرسل النقل لأن التطبيق لم يتمكن من حفظ مرجع الاسترجاع.');
+   }else if(error instanceof ServiceError&&[400,409].includes(error.status)){
+    setCurrent(undefined);setMessage('لم يُسجّل النقل. حدّث الأرصدة وتحقّق من الكمية والفرع.');
+   }else{
+    setMessage('النتيجة غير مؤكدة. أعِد التحقق بإرسال نفس الطلب؛ لا تُنشئ نقلًا جديدًا.');
+   }
+  }finally{locked.current=false;setRunning(false)}
+ }
+ return <Stack gap="sm">
+  <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
+  {message?<Body align="right" role="status">{message}</Body>:null}
+  {recovery==='different-offer'?<Body align="right" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
+  {recovery==='unavailable'?<Body align="right" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
+  {recovery==='unverified'?<Body align="right" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
+  {pending?<Stack gap="sm">
+   {!message?<Body align="right" role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
+   <Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>
+  </Stack>:null}
+  {current?<>
+   <Body align="right">المتاح للشراء الآن: {current.availableQty} {current.unit}</Body>
+   <Body align="right">لا يمكن نقل الوحدات المحجوزة. طلبات الاستلام من فرع منشور تُحجز من رصيده.</Body>
+   {current.branches.length?current.branches.map(branch=><Button key={branch.id}
+    variant={branchId===branch.id?'primary':'ghost'} disabled={blocked||!!pending||!!confirming}
+    onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}{branch.heldQty&&branch.heldQty!=='0'?' · محجوز: '+branch.heldQty:''}</Button>):
+    <Body align="right">أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
+   {current.lastTransfer?<Body align="right">آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
+   {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" align="right" keyboardType="numeric"
+    value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
+   {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
+    <Button disabled={!canSend||!selected.enabled||amount!>current.availableQty} onPress={()=>setConfirming('to_branch')}>نقل إلى الفرع</Button>
+    <Button disabled={!canSend||amount!>selected.availableQty} onPress={()=>setConfirming('from_branch')}>إرجاع من الفرع</Button>
+   </Stack>:null}
+   {confirming&&selected?<Stack gap="sm">
+    <Body align="right">أكّد فقط بعد نقل {amount} {current.unit} فعليًا {confirming==='to_branch'?'إلى':'من'} {selected.name}.</Body>
+    <Button disabled={blocked} onPress={submit}>تأكيد نقل المخزون</Button>
+    <Button disabled={blocked} onPress={()=>setConfirming(undefined)}>رجوع عن النقل</Button>
+   </Stack>:null}
+  </>:null}
+ </Stack>;
+}

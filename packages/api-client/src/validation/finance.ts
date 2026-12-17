@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
-import type { WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
-import { record,storeId,trimmedText,isNonNilUuid } from './primitives';
+import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
+import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
@@ -120,4 +120,46 @@ export function parseAgreementConsentReceipt(value:unknown,versionId:string):Agr
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
   value.versionId!==versionId||!isNonNilUuid(value.evidenceRef))throw new ServiceError(503);
  return {versionId,evidenceRef:value.evidenceRef};
+}
+
+
+export function validReturnEvidenceVersion(value:unknown):value is string{
+ return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+}
+export function parseReturnEvidenceAttestation(value:unknown):ReturnEvidenceAttestation{
+ if(!record(value)||Object.keys(value).length!==3||!validReturnEvidenceVersion(value.version)||
+  (value.state!=='pending'&&value.state!=='changed'&&value.state!=='recorded')||
+  (value.state==='recorded'?(typeof value.recordedAt!=='string'||!Number.isFinite(Date.parse(value.recordedAt))):value.recordedAt!==null))throw new ServiceError(503);
+ return value as unknown as ReturnEvidenceAttestation;
+}
+
+export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidencePage{
+ if(!record(value)||Object.keys(value).length!==2||!Array.isArray(value.items)||value.items.length>20||
+  typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
+ const ids=new Set<string>();
+ const items=value.items.map(item=>{
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+   !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
+   typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
+   !nonnegativeMinor(item.lineTotalMinor)||item.lineTotalMinor>item.orderTotalMinor||
+   typeof item.inspectedAt!=='string'||!Number.isFinite(Date.parse(item.inspectedAt))||
+   !['wrong_item','damaged_item'].includes(String(item.reason))||!['damaged','different_item','apparently_intact','inconclusive'].includes(String(item.condition))||
+   !['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(String(item.paymentState)))throw new ServiceError(503);
+  trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
+  if([item.holdEntryId,item.releaseEntryId,item.settlementEntryId].some(id=>id!==null&&!storeId(id)))throw new ServiceError(503);
+  const [hold,release,settle]=[item.holdEntryId!==null,item.releaseEntryId!==null,item.settlementEntryId!==null];
+  switch(item.paymentState){
+   case 'not_required':if(item.orderTotalMinor!==0||hold||release||settle)throw new ServiceError(503);break;
+   case 'no_evidence':if(item.orderTotalMinor===0||hold||release||settle)throw new ServiceError(503);break;
+   case 'held':if(item.orderTotalMinor===0||!hold||release||settle)throw new ServiceError(503);break;
+   case 'released':if(item.orderTotalMinor===0||!hold||!release||settle)throw new ServiceError(503);break;
+   case 'settled':if(item.orderTotalMinor===0||!hold||release||!settle)throw new ServiceError(503);break;
+  }
+  if(item.attestation!==undefined)parseReturnEvidenceAttestation(item.attestation);
+  const id=item.orderId+':'+item.itemId;
+  if(ids.has(id))throw new ServiceError(503);
+  ids.add(id);
+  return item as unknown as ReturnPaymentEvidence;
+ });
+ return {items,more:value.more};
 }

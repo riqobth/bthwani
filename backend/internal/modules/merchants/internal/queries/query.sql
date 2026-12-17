@@ -63,3 +63,14 @@ SELECT EXISTS(
     JOIN identity.store_access_grants g ON g.store_id = o.store_id AND g.person_id = m.person_id AND g.revoked_at IS NULL
     WHERE l.provider_subject = $1 AND o.store_id = $2
 )::boolean AS owned;
+
+-- name: ListStoreBranches :one
+SELECT merchants.list_store_branches(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS branches;
+
+-- name: SaveStoreBranch :one
+SELECT merchants.save_pickup_branch(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(branch_id)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(branch_name)::text,sqlc.arg(street)::text,
+ sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.narg(pickup_public)::boolean)::jsonb AS branch;
+
+-- name: PublicPickupLocations :one
+SELECT merchants.public_pickup_locations(sqlc.arg(target_store)::bigint)::jsonb AS locations;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Select, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ServiceError, type OperatorServiceArea, type Session } from '@bthwani/api-client';
 import type { productClient } from '@bthwani/api-client';
@@ -77,15 +77,30 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     } finally { setSaving(false); }
   }
 
+  function geographyToggle(kind:'city'|'area',row:OperatorServiceArea) {
+    const city=kind==='city';
+    const active=city?row.cityActive:row.serviceAreaActive;
+    const name=city?row.cityName:row.serviceAreaName;
+    const action=()=>city?toggleCity(row):toggleArea(row);
+    const disabled=saving||loading||(!city&&!row.cityActive);
+    if(!active)return <Button size="small" disabled={disabled} onClick={()=>void action()}>{city?'تفعيل المدينة':'تفعيل'}</Button>;
+    return <Popconfirm key={city?row.cityRevision:row.serviceAreaRevision}
+      title={`إيقاف ${city?'مدينة':'منطقة'} ${name}؟`}
+      description={city?'يوقف أهلية مناطق هذه المدينة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.':'يوقف أهلية هذه المنطقة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.'}
+      disabled={disabled} onConfirm={action} okText="تأكيد الإيقاف" cancelText="رجوع">
+      <Button size="small" disabled={disabled} danger>{city?'إيقاف المدينة':'إيقاف'}</Button>
+    </Popconfirm>;
+  }
+
   const columns: ColumnsType<OperatorServiceArea> = [
     { title: 'الدولة', dataIndex: 'countryCode', width: 100 },
-    { title: 'المدينة', dataIndex: 'cityName', render: (name: string, row) => <Space><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{rows.find((candidate) => candidate.cityId === row.cityId)?.serviceAreaId === row.serviceAreaId ? <Button size="small" loading={saving} onClick={() => void toggleCity(row)}>{row.cityActive ? 'إيقاف المدينة' : 'تفعيل المدينة'}</Button> : null}</Space> },
+    { title: 'المدينة', dataIndex: 'cityName', render: (name: string, row) => <Space><Body>{name}</Body><Tag color={row.cityActive ? 'success' : 'default'}>{row.cityActive ? 'نشطة' : 'موقوفة'}</Tag>{rows.find((candidate) => candidate.cityId === row.cityId)?.serviceAreaId === row.serviceAreaId ? geographyToggle('city',row) : null}</Space> },
     { title: 'منطقة الخدمة', dataIndex: 'serviceAreaName', render: (name: string | null, row) => name == null ? <Body type="secondary">لا توجد مناطق بعد</Body> : <Space><Body>{name}</Body><Tag color={row.serviceAreaActive ? 'success' : 'default'}>{row.serviceAreaActive ? 'نشطة' : 'موقوفة'}</Tag></Space> },
-    { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? <Button size="small" disabled={!row.cityActive} loading={saving} onClick={() => void toggleArea(row)}>{row.serviceAreaActive ? 'إيقاف' : 'تفعيل'}</Button> : null },
+    { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? geographyToggle('area',row) : null },
   ];
 
   return <Space direction="vertical" size="large" style={{ width: '100%' }}>
-    <Alert type="info" showIcon message="إدارة المدن ومناطق الخدمة" description="المناطق هنا أسماء تشغيلية يضيفها المشغل. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية، ولا يربط المتاجر أو عناوين العملاء بعد." />
+    <Alert type="info" showIcon message="إدارة المدن ومناطق الخدمة" description="تستخدم المتاجر والفروع وعناوين العملاء هذه المناطق للتحقق من الأهلية. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية." />
     {error ? <Alert type="error" showIcon message={error} /> : null}
     <Card title="إضافة مدينة موثقة تشغيليًا">
       <Form form={cityForm} layout="inline" onFinish={(v) => void submitCity(v)}>

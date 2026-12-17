@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/operator/orders/{{versionOrderId}}/settle"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenOperator}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("read-only receipt identifies the original settlement", () => {
+        pm.expect(pm.response.json()).to.include({entryId:Number(pm.iterationData.get("settlementEntryId")),referenceType:"order_settle",referenceId:Number(pm.iterationData.get("versionOrderId")),currency:"YER"});
+      });
+      pm.test("settlement receipt is not cacheable", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+    language: text/javascript
+order: 5300

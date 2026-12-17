@@ -11,3 +11,5 @@
 Use one sqlc projection per existing role for both list and detail. Pull ordered lines through the same scoped read-only views as the header in one statement. Keep Store authorization and request-ID reconciliation at their current boundaries. Do not change the public contract, migrate data or remove historical orders.
 
 Filter the existing authenticated Customer projection by lifecycle status: pending, accepted, and ready stay in progress; completed, rejected, and cancelled go into past orders. Preserve newest-first display, current actions, privacy boundaries and read errors. Keep the filter as local presentation state only.
+
+The Customer receipt link uses the existing authenticated Commerce detail contract, GET /orders/{id}. Keep only the public numeric identifier in the location; never include recipient, proof or order payload in the link. Validate the returned identifier, reuse the existing customer order summary, and keep action commands on the normal order card. Scope the view by route and account, and preserve read-only automatic retry without retaining an unavailable snapshot.

@@ -1,13 +1,26 @@
 import { ServiceError } from '../service-error';
 import type { CatalogItem,CreateCatalogItemInput,UpdateCatalogItemInput,Offer } from '../contracts';
-import { record,storeId,nonnegativeMinor,trimmedText } from './primitives';
+import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 export function parseOffer(value:unknown):Offer{
- if(!record(value)||Object.keys(value).length!==7||!storeId(value.id)||!storeId(value.storeId)||
+ if(!record(value)||!storeId(value.id)||!storeId(value.storeId)||
   !nonnegativeMinor(value.priceMinor)||typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   !storeId(value.stockQty)||value.stockQty>2147483647)throw new ServiceError(503);
- return {id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
+ const base={id:value.id,storeId:value.storeId,title:trimmedText(value.title,120,503),
   unit:trimmedText(value.unit,40,503),priceMinor:value.priceMinor,currency:value.currency,stockQty:value.stockQty};
+ if(Object.keys(value).length===7)return base;
+ if(Object.keys(value).length!==9||typeof value.centralStockQty!=='number'||!Number.isInteger(value.centralStockQty)||
+  value.centralStockQty<0||value.centralStockQty>value.stockQty||!Array.isArray(value.pickupStock)||value.pickupStock.length>30)throw new ServiceError(503);
+ const maximum=value.stockQty;
+ const ids=new Set<string>();
+ const pickupStock=value.pickupStock.map(row=>{
+  if(!record(row)||Object.keys(row).length!==2||!isNonNilUuid(row.branchId)||ids.has(row.branchId)||
+    !storeId(row.stockQty)||row.stockQty>maximum)throw new ServiceError(503);
+  ids.add(row.branchId);
+  return {branchId:row.branchId,stockQty:row.stockQty};
+ });
+ if(Math.max(value.centralStockQty,...pickupStock.map(b=>b.stockQty))!==value.stockQty)throw new ServiceError(503);
+ return {...base,centralStockQty:value.centralStockQty,pickupStock};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||

@@ -5,9 +5,9 @@ import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
+import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore} from '@bthwani/api-client';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
-import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
+import {draftQuantity,reviewCart,shortageAtLocation,type Cart,type DraftLine,type StoreCarts} from './cart';
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
@@ -126,7 +126,7 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
  return <Stack testID={'market-offer-'+item.id} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
   <Stack gap="xs">
    <ItemTitle>{item.title}</ItemTitle>
-   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency} / {item.unit} · المتاح {item.stockQty}</Body>
+   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency} / {item.unit} · {item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
   </Stack>
   <Stack gap="xs">
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
@@ -188,35 +188,47 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
 }
 
-type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput};
+type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
 
-function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
- review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+function CartReview({review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
+ review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
  const storeDeliveryOk=store.deliveryEnabled&&store.storeDeliveryEnabled;
  const platformDeliveryOk=store.deliveryEnabled&&store.platformDeliveryEnabled;
- const [deliverySource,setDeliverySource]=useState<DeliverySource>(()=>platformDeliveryOk?'bthwani':'store');
+ const [deliverySource,setDeliverySource]=useState<DeliverySource>();
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
- const [address,setAddress]=useState('');
- if(!review.lines.length)return null;
+ const [street,setStreet]=useState<{areaId:number;value:string}>();
+ const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
- const effectiveSource:DeliverySource=(deliverySource==='store'&&storeDeliveryOk)?'store':(deliverySource==='bthwani'&&platformDeliveryOk)?'bthwani':(platformDeliveryOk?'bthwani':'store');
+ const selectedSourceAvailable=deliverySource==='store'?storeDeliveryOk:platformDeliveryOk;
+ const effectiveSource=deliverySource===undefined?
+  (platformDeliveryOk?'bthwani':storeDeliveryOk?'store':undefined):
+  (selectedSourceAvailable?deliverySource:undefined);
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
+ const address=street&&street.areaId===effectiveAreaId?street.value:'';
+ useEffect(()=>{
+  setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
+ },[effectiveAreaId]);
+ if(!review.lines.length)return null;
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
- const deliveryValid=effectiveAreaId!==undefined&&
+ const deliveryValid=effectiveSource!==undefined&&effectiveAreaId!==undefined&&
   trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
   trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
- const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveAreaId!==undefined?
+ const branches=store.pickupLocations??[];
+ const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
+  !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
+ const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
+ const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
-  effectiveMethod==='pickup'?{handoverMethod:'pickup'}:{};
+  effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
@@ -254,6 +266,9 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
+     {effectiveSource===undefined?<Body role="alert" color="warning">
+      جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
+     </Body>:null}
      {signedIn&&savedAddresses.length>0?<Stack gap="xs" testID="checkout-saved-addresses">
       <Body color="muted">العناوين المحفوظة</Body>
       <Row gap="xs" flexWrap="wrap">
@@ -262,7 +277,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
         const selected=eligible&&effectiveAreaId===item.serviceAreaId&&trimmedAddress===item.address&&trimmedRecipient===item.recipientName;
         return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
          disabled={busy||!eligible}
-         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setAddress(item.address)}}>
+         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setStreet({areaId:item.serviceAreaId,value:item.address})}}>
          {eligible?`${item.label} (${item.serviceAreaName})`:`${item.label} — خارج نطاق المتجر`}
         </Button>;
        })}
@@ -274,7 +289,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
        const selected=effectiveAreaId===area.serviceAreaId;
        return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'secondary'}
         disabled={busy} onPress={()=>{
-         if(effectiveAreaId!==undefined&&effectiveAreaId!==area.serviceAreaId)setAddress('');
+         if(effectiveAreaId!==area.serviceAreaId)setStreet(undefined);
          setSelectedAreaId(area.serviceAreaId);
         }}>
         {`${area.cityName} — ${area.serviceAreaName}`}
@@ -282,10 +297,21 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
       })}
      </Row>
      <Field align="right" aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
-     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy} onChangeText={setAddress}/>
+     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
     </Stack>:null}
    </Stack>:null}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
+    <Body emphasis="strong" align="right">مكان الاستلام</Body>
+    {stalePickup?<Body role="alert" color="warning">تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.</Body>:null}
+    <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>عنوان المتجر الأصلي</Button>
+    {branches.map(location=><Button key={location.branchId} compact disabled={busy}
+     selected={pickupSelection?.branchId===location.branchId&&pickupSelection.revision===location.revision}
+     onPress={()=>setPickupSelection({branchId:location.branchId,revision:location.revision})}>
+     {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
+    </Button>)}
+   </Stack>:null}
+   {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
@@ -324,6 +350,6 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
     busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
     onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
   </Stack>}
-  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
+  {review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
  </Stack>;
 }

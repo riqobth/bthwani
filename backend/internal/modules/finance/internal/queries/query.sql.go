@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attestReturnEvidence = `-- name: AttestReturnEvidence :one
+SELECT finance.attest_return_evidence($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS receipt
+`
+
+type AttestReturnEvidenceParams struct {
+	Subject         pgtype.UUID
+	TargetOrder     int64
+	TargetItem      int64
+	ExpectedVersion string
+}
+
+func (q *Queries) AttestReturnEvidence(ctx context.Context, arg AttestReturnEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attestReturnEvidence,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.ExpectedVersion,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const consentMerchantAgreementVersion = `-- name: ConsentMerchantAgreementVersion :one
 SELECT finance.consent_merchant_agreement_version($1::uuid,$2::bigint,$3::uuid)::uuid AS evidence_ref
 `
@@ -309,6 +333,46 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 		return nil, err
 	}
 	return items, nil
+}
+
+const readOrderSettlement = `-- name: ReadOrderSettlement :one
+SELECT finance.read_order_settlement($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type ReadOrderSettlementParams struct {
+	OperatorSubject pgtype.UUID
+	TargetOrder     int64
+}
+
+func (q *Queries) ReadOrderSettlement(ctx context.Context, arg ReadOrderSettlementParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderSettlement, arg.OperatorSubject, arg.TargetOrder)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const readReturnPaymentEvidence = `-- name: ReadReturnPaymentEvidence :one
+SELECT finance.read_return_payment_evidence_page($1::uuid,
+ $2::bigint,$3::bigint,$4::boolean)::jsonb AS page
+`
+
+type ReadReturnPaymentEvidenceParams struct {
+	Subject            pgtype.UUID
+	BeforeOrder        pgtype.Int8
+	BeforeItem         pgtype.Int8
+	IncludeAttestation bool
+}
+
+func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnPaymentEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReturnPaymentEvidence,
+		arg.Subject,
+		arg.BeforeOrder,
+		arg.BeforeItem,
+		arg.IncludeAttestation,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
 }
 
 const releaseOrderHold = `-- name: ReleaseOrderHold :one

@@ -14,3 +14,5 @@
 - `commerce.create_order_with_delivery_source` rejects new delivery orders for a disabled source with a conflict (`-1`) before creating an order or reserving stock, while honoring retries of already-committed orders.
 - Older API clients continue to receive the exact legacy field count unless `includeDeliverySources=true` is requested.
 - If the service-area directory is unavailable, the Merchant can see persisted coverage but cannot remove, add, or save zones until a fresh read succeeds. Independent service-method changes retain the existing zones. A successful empty response remains distinct from an outage.
+
+- If a Store refresh disables the delivery source the Customer explicitly selected, keep the eligible address and require a new source selection or pickup. Do not silently substitute another Captain pool. A single source can still be selected by default before the Customer chooses one.

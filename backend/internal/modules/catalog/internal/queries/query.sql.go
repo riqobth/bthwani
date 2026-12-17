@@ -154,6 +154,72 @@ func (q *Queries) GetOwnerStockDetail(ctx context.Context, arg GetOwnerStockDeta
 	return detail, err
 }
 
+const getOwnerStockLocations = `-- name: GetOwnerStockLocations :one
+SELECT inventory.owner_stock_locations($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS detail
+`
+
+type GetOwnerStockLocationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+}
+
+func (q *Queries) GetOwnerStockLocations(ctx context.Context, arg GetOwnerStockLocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerStockLocations, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var detail []byte
+	err := row.Scan(&detail)
+	return detail, err
+}
+
+const getOwnerStockMovements = `-- name: GetOwnerStockMovements :one
+SELECT inventory.owner_stock_movements($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS page
+`
+
+type GetOwnerStockMovementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	BeforeID    int64
+}
+
+func (q *Queries) GetOwnerStockMovements(ctx context.Context, arg GetOwnerStockMovementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerStockMovements,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.BeforeID,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
+const getOwnerStockReservations = `-- name: GetOwnerStockReservations :one
+SELECT inventory.owner_stock_reservations($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS page
+`
+
+type GetOwnerStockReservationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	BeforeOrder int64
+}
+
+func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerStockReservationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerStockReservations,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.BeforeOrder,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
@@ -237,6 +303,50 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Ca
 		return nil, err
 	}
 	return items, nil
+}
+
+const publicCatalogueWithPickup = `-- name: PublicCatalogueWithPickup :one
+SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
+`
+
+func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCatalogueWithPickup, targetStore)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
+const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one
+SELECT inventory.transfer_branch_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::text,$7::integer,$8::bigint)::jsonb AS receipt
+`
+
+type TransferOwnerBranchStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Branch      pgtype.UUID
+	Flow        string
+	Units       int32
+	Expected    int64
+}
+
+func (q *Queries) TransferOwnerBranchStock(ctx context.Context, arg TransferOwnerBranchStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferOwnerBranchStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Branch,
+		arg.Flow,
+		arg.Units,
+		arg.Expected,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const updateCatalogItem = `-- name: UpdateCatalogItem :one

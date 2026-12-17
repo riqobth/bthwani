@@ -391,6 +391,36 @@ test('reviewed checkout binds the actor and checks the reservation and hold rece
  }finally{global.fetch=originalFetch}
 });
 
+test('order receipt reads one authenticated order and fails closed on mismatched identity',async()=>{
+ const order={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[{itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600}]};
+ const scope='b'.repeat(64);
+ let result=order,status=200,calls=0;
+ try{
+  global.fetch=async request=>{
+   const path=new URL(request.url).pathname;
+   if(path==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(path,'/orders/8');
+   assert.equal(request.method,'GET');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   calls++;
+   return Response.json(result,{status});
+  };
+  const api=client('browser');
+  await assert.rejects(api.customerOrderByID(browser,8),rejected(400));
+  await api.list(browser);
+  for(const id of [0,8.1,Number.MAX_SAFE_INTEGER+1])await assert.rejects(api.customerOrderByID(browser,id),rejected(400));
+  assert.equal(calls,0);
+  assert.deepEqual(await api.customerOrderByID(browser,8),order);
+  status=404;assert.equal(await api.customerOrderByID(browser,8),null);
+  for(const code of [401,403,503]){
+   status=code;await assert.rejects(api.customerOrderByID(browser,8),rejected(code));
+  }
+  status=200;
+  result={...order,id:9};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+  result={...order,paymentStatus:'invented'};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
 test('checkout receipt reconciles the exact original command without a write',async()=>{
  const body={requestId:'c1111111-1111-4111-8111-111111111111',storeId:7,items:[{itemId:2,quantity:2,expected:{title:'Bread',unit:'loaf',priceMinor:300,currency:'YER'}}]};
  const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
@@ -764,6 +794,79 @@ test('scoped inventory readback validates association, bounded evidence and deni
  }finally{global.fetch=originalFetch}
 });
 
+test('branch stock transfer verifies exact receipt scope and current Stock',async()=>{
+ const stockId='a0710000-0000-4000-8000-000000000001',branchId='a0710000-0000-4000-8000-000000000002';
+ const requestId='a0710000-0000-4000-8000-000000000003';
+ const input={requestId,branchId,direction:'to_branch',quantity:3,revision:'1'};
+ const receipt={requestId,branchId,direction:'to_branch',quantity:3,revision:'2',
+  storeId:7,itemId:8,stockId,unit:'piece',branchName:'Branch',availableAfter:5,branchAvailableAfter:3};
+ const read=()=>client('native').transferStock(native,7,8,stockId,input);
+ try{
+  const request=fixture(receipt);
+  assert.deepEqual(await read(),receipt);
+  assert.equal(new URL(request[0].url).pathname,'/stores/7/items/8/stock/locations');
+  assert.equal(request[0].method,'POST');
+  for(const bad of [{...receipt,quantity:4},{...receipt,branchId:requestId},{...receipt,requestId:branchId},
+   {...receipt,stockId:branchId},{...receipt,storeId:6},{...receipt,itemId:9},{...receipt,availableAfter:-1}]){
+   fixture(bad);await assert.rejects(read(),rejected(503));
+  }
+  const snapshot={storeId:7,itemId:8,stockId,unit:'piece',availableQty:5,revision:'2',
+   branches:[{id:branchId,name:'Branch',enabled:true,availableQty:3}],lastTransfer:receipt};
+  fixture(snapshot);assert.deepEqual(await client('native').stockLocations(native,7,8),snapshot);
+  for(const bad of [{...snapshot,branches:[...snapshot.branches,...snapshot.branches]},{...snapshot,lastTransfer:{...receipt,stockId:branchId}}]){
+   fixture(bad);await assert.rejects(client('native').stockLocations(native,7,8),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('older inventory movement pages preserve scope and exact exclusive cursor order',async()=>{
+ const stockId='b2900000-0000-4000-8000-000000000001';
+ const before='9007199254740995';
+ const opening={id:'1',orderId:null,kind:'opening',origin:'native',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:7,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
+ const recount={...opening,id:'9007199254740994',kind:'recount',previousUnit:'piece',availableBefore:7,availableAfter:6};
+ const page={storeId:7,itemId:8,stockId,movements:[recount,opening],more:false};
+ const read=()=>client('native').stockMovements(native,7,8,stockId,before);
+ try{
+  const requests=fixture(page);
+  assert.deepEqual(await read(),page);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock/movements');
+  assert.equal(new URL(requests[0].url).searchParams.get('before'),before);
+  assert.equal(requests[0].method,'GET');
+  for(const invalid of [{...page,itemId:9},{...page,storeId:6},{...page,stockId:'b2900000-0000-4000-8000-000000000002'},
+   {...page,more:true},{...page,movements:[opening,recount]},{...page,movements:[recount,recount]},
+   {...page,movements:[{...recount,id:before}]}]){
+   fixture(invalid);await assert.rejects(read(),rejected(503));
+  }
+  const calls=fixture(page);
+  await assert.rejects(client('native').stockMovements(native,7,8,stockId,'9223372036854775808'),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('older stock reservations verify scope and reject a repeated anchor',async()=>{
+ const stockId='b2900000-0000-4000-8000-000000000001';
+ const before=20;
+ const row={orderId:27,quantity:2,unit:'piece',state:'released',origin:'legacy_snapshot',recordedAt:'2026-01-01T00:00:00Z',resolvedAt:null};
+ const page={storeId:7,itemId:8,stockId,reservations:[row],more:false};
+ const read=()=>client('native').stockReservations(native,7,8,stockId,before);
+ try{
+  const requests=fixture(page);
+  assert.deepEqual(await read(),page);
+  assert.equal(requests[0].method,'GET');
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock/reservations');
+  assert.equal(new URL(requests[0].url).searchParams.get('before'),'20');
+  for(const invalid of [{...page,itemId:9},{...page,storeId:6},{...page,stockId:'b2900000-0000-4000-8000-000000000002'},
+   {...page,more:true},{...page,reservations:[row,row]},{...page,reservations:[{...row,orderId:before}]},
+   {...page,reservations:[{...row,origin:'native'}]}]){
+   fixture(invalid);await assert.rejects(read(),rejected(503));
+  }
+  fixture({error:'not_found'},404);await assert.rejects(read(),rejected(404));
+  const calls=fixture(page);
+  await assert.rejects(client('native').stockReservations(native,7,8,stockId,Number.MAX_SAFE_INTEGER+1),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('inventory movements retain exact previous and current unit and balance effects',async()=>{
  const initial={id:'1',orderId:null,kind:'opening',origin:'native',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:7,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
  const recount={...initial,id:'2',kind:'recount',previousUnit:'piece',availableBefore:7,availableAfter:6};
@@ -1091,5 +1194,264 @@ test('customer saved addresses enforce contracts, defaults and revisions',async(
   await client('browser').deleteCustomerAddress(browser,11,'2');
   assert.equal(delReqs[0].method,'DELETE');
   assert.equal(new URL(delReqs[0].url).searchParams.get('revision'),'2');
+ }finally{global.fetch=originalFetch}
+});
+
+test('return evidence preserves missing, conflicting and settled payment distinctions',async()=>{
+ const item={orderId:19,storeId:7,itemId:3,title:'Returned pack',unit:'piece',soldQuantity:2,returnedQuantity:1,
+  condition:'damaged',inspectedAt:'2026-12-17T01:00:00Z',reason:'damaged_item',currency:'YER',orderTotalMinor:900,
+  lineTotalMinor:700,paymentState:'settled',holdEntryId:21,releaseEntryId:null,settlementEntryId:22};
+ const load=before=>client('browser').operatorReturnPaymentEvidence(browser,before);
+ try{
+  const page={items:[item],more:false};
+  const calls=fixture(page);
+  assert.deepEqual(await load({orderId:24,itemId:3}),page);
+  assert.equal(new URL(calls[0].url).searchParams.get('beforeOrder'),'24');
+  assert.equal(new URL(calls[0].url).searchParams.get('beforeItem'),'3');
+  assert.equal(calls[0].method,'GET');
+  for(const wrong of [{...item,returnedQuantity:3},{...item,lineTotalMinor:901},{...item,holdEntryId:null},
+   {...item,paymentState:'held'},{...item,paymentState:'no_evidence'}]){
+   fixture({items:[wrong],more:false});
+   await assert.rejects(load(),rejected(503));
+  }
+  fixture({...page,more:true});await assert.rejects(load(),rejected(503));
+  fixture(page);await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
+  const conflict={...item,paymentState:'evidence_conflict',settlementEntryId:null};
+  fixture({items:[conflict],more:false});
+  assert.equal((await load()).items[0].paymentState,'evidence_conflict');
+  fixture({error:'unavailable'},503);await assert.rejects(load(),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('return evidence attestation binds exact requested version and rejects different or pending receipts',async()=>{
+ const version='a'.repeat(64);
+ const receipt={version,state:'recorded',recordedAt:'2026-12-17T01:00:00Z'};
+ const attest=()=>client('browser').attestReturnPaymentEvidence(browser,19,3,version);
+ try{
+  const requests=fixture(receipt);
+  assert.deepEqual(await attest(),receipt);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/returns/19/items/3/evidence-attestation');
+  assert.equal(requests[0].method,'PUT');
+  for(const bad of [{...receipt,version:'b'.repeat(64)},{...receipt,state:'pending',recordedAt:null},{...receipt,recordedAt:null}]){
+   fixture(bad);await assert.rejects(attest(),rejected(503));
+  }
+  fixture({error:'conflict'},409);await assert.rejects(attest(),rejected(409));
+  const invalid=fixture(receipt);
+  await assert.rejects(client('browser').attestReturnPaymentEvidence(browser,19,3,'A'.repeat(64)),rejected(400));
+  assert.equal(invalid.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('customer order pages validate scope, descending cutoff and selected state',async()=>{
+ const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const past={id:8,storeId:7,revision:'1',status:'cancelled',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[line]};
+ const scope='b'.repeat(64);
+ let result={items:[past],more:false},calls=0;
+ try{
+  global.fetch=async request=>{
+   const url=new URL(request.url);
+   if(url.pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(url.pathname,'/orders/page');
+   assert.equal(url.searchParams.get('state'),'past');
+   assert.equal(url.searchParams.get('before'),'10');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   calls++;
+   return Response.json(result);
+  };
+  const api=client('browser');
+  const read=()=>api.customerOrderPage(browser,'past',10);
+  await assert.rejects(read(),rejected(400));
+  await api.list(browser);
+  assert.deepEqual(await read(),result);
+  for(const invalid of [
+   {items:[past],more:true},
+   {items:[past,{...past,id:9}],more:false},
+   {items:[{...past,id:10}],more:false},
+   {items:[past,past],more:false},
+   {items:[{...past,status:'pending'}],more:false},
+  ]){
+   result=invalid;
+   await assert.rejects(read(),rejected(503));
+  }
+  assert.equal(calls,6);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Customer receipt rejects returns that do not belong to an acknowledged sold line',async()=>{
+ const api=client('browser');
+ const review={orderId:19,reason:'damaged_item',submittedAt:'2026-12-17T01:00:00Z',acknowledgedAt:'2026-12-17T02:00:00Z'};
+ const returned={orderId:19,itemId:3,quantity:1,receivedAt:'2026-12-17T03:00:00Z',inspectedAt:'2026-12-17T04:00:00Z',condition:'damaged'};
+ const completed={id:19,storeId:7,revision:'6',status:'completed',paymentStatus:'held',currency:'YER',totalMinor:900,
+  items:[{itemId:3,title:'Pack',unit:'piece',unitPriceMinor:450,quantity:2,lineTotalMinor:900}],
+  afterDeliveryReview:review,returnedItems:[returned]};
+ const read=()=>api.customerOrderByID(browser,19,true,true);
+ try{
+  global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':'a'.repeat(64)}});
+  await api.list(browser);
+  const requests=fixture(completed);
+  assert.deepEqual(await read(),completed);
+  assert.equal(new URL(requests[0].url).searchParams.get('includeReturnInspection'),'true');
+  const notInspected={...returned,condition:null,inspectedAt:null};
+  fixture({...completed,returnedItems:[notInspected]});
+  assert.deepEqual((await read()).returnedItems,[notInspected]);
+  for(const bad of [
+   {...completed,status:'ready'},
+   {...completed,afterDeliveryReview:{...review,orderId:20}},
+   {...completed,afterDeliveryReview:{...review,reason:'missing_item'}},
+   {...completed,afterDeliveryReview:{...review,acknowledgedAt:null}},
+   {...completed,afterDeliveryReview:{...review,acknowledgedAt:'2026-12-16T02:00:00Z'}},
+   {...completed,afterDeliveryReview:{...review,submittedAt:'yesterday'}},
+   {...completed,returnedItems:{item:returned}},
+   {...completed,returnedItems:[]},
+   {...completed,returnedItems:[returned,returned]},
+   ...[
+    {orderId:20},{itemId:77},{quantity:3},{quantity:0},{quantity:1.5},{quantity:'1'},
+    {receivedAt:'2026-12-17T01:00:00Z'},{receivedAt:'invalid'},
+    {inspectedAt:'2026-12-17T02:00:00Z'},{inspectedAt:null},{inspectedAt:'invalid'},{condition:null},
+   ].map(change=>({...completed,returnedItems:[{...returned,...change}]})),
+  ]){
+   fixture(bad);
+   await assert.rejects(read(),rejected(503));
+  }
+  fixture({code:'not_found'},404);assert.equal(await read(),null);
+  fixture({code:'unavailable'},503);await assert.rejects(read(),rejected(503));
+  fixture({...completed,id:20,afterDeliveryReview:{...review,orderId:20},returnedItems:[{...returned,orderId:20}]});
+  await assert.rejects(read(),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('return and acknowledgement commands bind server receipts to the exact intent',async()=>{
+ const api=client('browser');
+ const report={orderId:19,reason:'damaged_item',submittedAt:'2026-12-17T01:00:00Z',acknowledgedAt:null};
+ const acknowledged={...report,acknowledgedAt:'2026-12-17T02:00:00Z'};
+ const received={orderId:19,itemId:3,quantity:1,receivedAt:'2026-12-17T03:00:00Z',inspectedAt:null,condition:null};
+ const inspected={...received,inspectedAt:'2026-12-17T04:00:00Z',condition:'damaged'};
+ const submit=()=>api.reportAfterDeliveryReview(browser,19,'damaged_item');
+ const ack=()=>api.acknowledgeAfterDeliveryReview(browser,7,19);
+ const receive=()=>api.recordReturnInspection(browser,7,19,3,{action:'receive',quantity:1});
+ const inspect=()=>api.recordReturnInspection(browser,7,19,3,{action:'inspect',condition:'damaged'});
+ try{
+  const none=fixture(report);
+  for(const send of [submit,ack,receive,inspect])await assert.rejects(send(),rejected(400));
+  assert.equal(none.length,0);
+  global.fetch=async()=>Response.json([],{headers:{'X-Merchant-Context':'a'.repeat(64)}});
+  await api.list(browser);
+  for(const [send,good,bad] of [
+   [submit,report,[{...report,orderId:20},{...report,reason:'wrong_item'}]],
+   [ack,acknowledged,[report,{...acknowledged,orderId:20}]],
+   [receive,received,[{...received,orderId:20},{...received,itemId:4},{...received,quantity:2}]],
+   [inspect,inspected,[{...inspected,condition:'inconclusive'},received]],
+  ]){
+   const calls=fixture(good);
+   assert.deepEqual(await send(),good);
+   assert.equal(calls[0].method,'PUT');
+   assert.equal(calls[0].headers.get('X-Merchant-Context'),'a'.repeat(64));
+   for(const receipt of bad){fixture(receipt);await assert.rejects(send(),rejected(503));}
+   fixture({code:'conflict'},409);await assert.rejects(send(),rejected(409));
+  }
+  const blocked=fixture(received);
+  await assert.rejects(api.reportAfterDeliveryReview(browser,0,'damaged_item'),rejected(400));
+  await assert.rejects(api.reportAfterDeliveryReview(browser,19,'refund'),rejected(400));
+  await assert.rejects(api.acknowledgeAfterDeliveryReview(browser,0,19),rejected(400));
+  await assert.rejects(api.acknowledgeAfterDeliveryReview(browser,7,0),rejected(400));
+  for(const body of [{action:'receive',quantity:0},{action:'receive',quantity:10001},
+   {action:'receive',quantity:1.1},{action:'inspect',condition:'paid'}]){
+   await assert.rejects(api.recordReturnInspection(browser,7,19,3,body),rejected(400));
+  }
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Merchant history rejects another Store or a response inconsistent with its requested window',async()=>{
+ const api=client('native');
+ const row={id:19,storeId:7,revision:'1',status:'pending',currency:'YER',totalMinor:450,
+  items:[{itemId:3,title:'Pack',unit:'piece',unitPriceMinor:450,quantity:1,lineTotalMinor:450}]};
+ const read=()=>api.storeOrderPage(native,7,'active',20);
+ try{
+  const calls=fixture({items:[row],more:false});
+  assert.deepEqual(await read(),{items:[row],more:false});
+  const target=new URL(calls[0].url);
+  assert.equal(target.pathname,'/stores/7/orders/page');
+  assert.equal(target.searchParams.get('before'),'20');
+  for(const response of [
+   {items:[{...row,storeId:8}],more:false},{items:[{...row,status:'completed'}],more:false},
+   {items:[{...row,id:20}],more:false},{items:[row],more:true},{items:[row],more:false,other:'unexpected'},
+  ]){
+   fixture(response);await assert.rejects(read(),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(read(),rejected(404));
+  const blocked=fixture({items:[],more:false});
+  for(const [id,state,before] of [[0,'active',undefined],[7,'unknown',undefined],[7,'active',0]]){
+   await assert.rejects(api.storeOrderPage(native,id,state,before),rejected(400));
+  }
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store branch directory rejects another Store, duplicate branch and stale mutation receipts',async()=>{
+ const api=client('native');
+ const id='a0710000-0000-4000-8000-000000000002';
+ const branch={id,storeId:7,name:'Branch',address:'Street',serviceAreaId:4,serviceAreaName:'Area',cityName:'City',
+  enabled:true,areaActive:true,pickupPublic:false,revision:'3'};
+ const input={name:branch.name,address:branch.address,serviceAreaId:branch.serviceAreaId,enabled:true,pickupPublic:false,revision:'2'};
+ try{
+  const read=fixture([branch]);
+  assert.deepEqual(await api.storeBranches(native,7),[branch]);
+  assert.equal(read[0].method,'GET');
+  for(const bad of [
+   {items:[branch]},[branch,branch],[{...branch,storeId:9}],[{...branch,areaActive:'true'}],
+   [{...branch,serviceAreaId:0}],[{...branch,enabled:1}],[{...branch,revision:'0'}],
+   [{...branch,pickupPublic:null}],[{...branch,id:'not-a-branch'}],[{...branch,cityName:' '}],
+  ]){
+   fixture(bad);await assert.rejects(api.storeBranches(native,7),rejected(503));
+  }
+  const calls=fixture(branch);
+  assert.deepEqual(await api.saveStoreBranch(native,7,id,input),branch);
+  assert.deepEqual(await calls[0].json(),input);
+  for(const wrong of [
+   {...branch,id:'a0710000-0000-4000-8000-000000000003'},
+   {...branch,name:'Other'},{...branch,address:'Other'},{...branch,serviceAreaId:5},
+   {...branch,enabled:false},{...branch,pickupPublic:true},{...branch,revision:'1'},{...branch,revision:'4'},
+  ]){
+   fixture(wrong);await assert.rejects(api.saveStoreBranch(native,7,id,input),rejected(503));
+  }
+  fixture({code:'stale'},409);await assert.rejects(api.saveStoreBranch(native,7,id,input),rejected(409));
+  const blocked=fixture(branch);
+  for(const bad of [{...input,serviceAreaId:0},{...input,pickupPublic:'true'},{...input,enabled:0},
+   {...input,revision:'00'},{...input,revision:'9223372036854775808'},{...input,address:''}]){
+   await assert.rejects(api.saveStoreBranch(native,7,id,bad),rejected(400));
+  }
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('return payment evidence refuses contradictory or duplicated journal facts',async()=>{
+ const api=client('browser');
+ const item={orderId:19,storeId:7,itemId:3,title:'Returned pack',unit:'piece',soldQuantity:2,returnedQuantity:1,
+  condition:'damaged',inspectedAt:'2026-12-17T01:00:00Z',reason:'damaged_item',currency:'YER',orderTotalMinor:900,
+  lineTotalMinor:700,paymentState:'held',holdEntryId:21,releaseEntryId:null,settlementEntryId:null};
+ const read=()=>api.operatorReturnPaymentEvidence(browser);
+ const released={...item,paymentState:'released',releaseEntryId:22};
+ const free={...item,orderTotalMinor:0,lineTotalMinor:0,paymentState:'not_required',holdEntryId:null};
+ const absent={...item,paymentState:'no_evidence',holdEntryId:null};
+ try{
+  for(const known of [item,released,free,absent]){
+   fixture({items:[known],more:false});
+   assert.deepEqual((await read()).items,[known]);
+  }
+  for(const bad of [
+   {...free,holdEntryId:21},{...free,releaseEntryId:22},{...free,settlementEntryId:23},
+   {...free,orderTotalMinor:900},{...absent,orderTotalMinor:0,lineTotalMinor:0},
+   {...item,releaseEntryId:22},{...item,settlementEntryId:23},
+   {...released,releaseEntryId:null},{...released,holdEntryId:null},{...released,settlementEntryId:23},
+   {...item,reason:'missing_item'},{...item,condition:'missing'},{...item,inspectedAt:'invalid'},
+   {...item,currency:'yer'},{...item,holdEntryId:0},{...item,soldQuantity:10001},
+   {...item,attestation:{version:'a'.repeat(64),state:'changed',recordedAt:item.inspectedAt}},
+  ]){
+   fixture({items:[bad],more:false});
+   await assert.rejects(read(),rejected(503));
+  }
+  fixture({items:[item,released],more:false});
+  await assert.rejects(read(),rejected(503));
  }finally{global.fetch=originalFetch}
 });

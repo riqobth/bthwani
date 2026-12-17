@@ -9,6 +9,9 @@ async function verify(){
  const [url,[email,password],storeId,paidId,freeId,packId,merchantToken,secondCart]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps','customer','dist');
+ // Match the exact resource rather than a serialized query. New optional
+ // projections must not silently disable the outage/retry assertions below.
+ const storeProfile=id=>u=>u.origin===url&&u.pathname===`/public/stores/${id}`;
  let stage='launch';
  const coverage=new BrowserCoverage();
  const browser=await launchBrowser();
@@ -160,8 +163,8 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await shortcuts.getByRole('button').count(),2);
    stage='review Store baskets independently before initiating checkout';
-   const secondRead=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
-   const failedRead=page.waitForResponse(r=>r.url()===secondRead&&r.status()===503);
+   const secondRead=storeProfile(secondStoreId);
+   const failedRead=page.waitForResponse(r=>secondRead(new URL(r.url()))&&r.request().method()==='GET'&&r.status()===503);
    await page.route(secondRead,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
    const reviewWrites=[];
    page.on('request',r=>{
@@ -452,16 +455,15 @@ async function verify(){
    await page.unroute(directoryURL,directoryOutage);
    console.log('PASS owned Orders and unlisted Store basket stay reachable without the public marketplace');
    stage='discard only an unavailable Store basket on explicit confirmation';
-   const secondProfileURL=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
    const temporary=route=>route.fulfill({status:503,json:{code:'unavailable'}});
    const removed=route=>route.fulfill({status:404,json:{code:'not_found'}});
    const discard=page.getByRole('button',{name:'إفراغ سلة المتجر غير المتاح',exact:true});
-   await page.route(secondProfileURL,temporary);
+   await page.route(secondRead,temporary);
    await navigate(secondURL);
    await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
    assert.equal(await discard.count(),0);
-   await page.unroute(secondProfileURL,temporary);
-   await page.route(secondProfileURL,removed);
+   await page.unroute(secondRead,temporary);
+   await page.route(secondRead,removed);
    await navigate(secondURL);
    await page.getByText('هذا المتجر غير متاح حاليًا.',{exact:true}).waitFor();
    await discard.click();
@@ -469,7 +471,7 @@ async function verify(){
    await discard.click();
    await page.getByRole('button',{name:'تأكيد إفراغ السلة',exact:true}).click();
    await discard.waitFor({state:'hidden'});
-   await page.unroute(secondProfileURL,removed);
+   await page.unroute(secondRead,removed);
    await navigate(secondURL);
    await add(secondRow).waitFor();
    assert.equal(await page.getByText('الإجمالي 74 YER',{exact:true}).count(),0);
@@ -546,7 +548,7 @@ async function verify(){
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
    const storeURL=page.url();
-   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true&includeDeliverySources=true';
+   const storeRead=storeProfile(storeId);
    const checkoutWrites=[];
    const trackWrites=request=>{
     const pathname=new URL(request.url()).pathname;
@@ -562,8 +564,10 @@ async function verify(){
    const refreshStore=page.getByRole('button',{name:'تحديث المتجر والعروض',exact:true});
    try{
     await refreshStore.click();
+    await page.getByText('جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.',{exact:true}).waitFor();
     assert.ok(await refreshStore.isDisabled());
-    assert.equal(await confirm.count(),0);
+    assert.ok(await confirm.isDisabled(),'the retained cart must not permit checkout during refresh');
+    assert.deepEqual(checkoutWrites,[]);
    }finally{
     releaseRead();
    }

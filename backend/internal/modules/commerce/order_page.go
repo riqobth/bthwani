@@ -1,0 +1,90 @@
+package commerce
+
+import (
+	"net/http"
+	"slices"
+	"strconv"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+const orderPageSize = 20
+
+func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, params httpapi.ListCustomerOrderPageParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	filter := string(params.State)
+	before, ok := parseOrderPage(r, filter, params.Before)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	rows, err := a.readCustomerOrderRows(r.Context(), commercequeries.ReadCustomerOrdersParams{
+		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	writeOrderPage(w, rows)
+}
+
+func (a Commerce) ListStoreOrderPage(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListStoreOrderPageParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	filter := string(params.State)
+	before, ok := parseOrderPage(r, filter, params.Before)
+	if !ok || !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	owned, err := a.ownsStore(r.Context(), subject, id)
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if !owned {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	rows, err := a.readStoreOrderRows(r.Context(), commercequeries.ReadStoreOrdersParams{
+		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, StoreID: id,
+		PageState: filter, BeforeID: before, IncludeReview: true, IncludeReturns: true,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	writeOrderPage(w, rows)
+}
+
+func parseOrderPage(r *http.Request, filter string, cutoff *int64) (pgtype.Int8, bool) {
+	query := r.URL.Query()
+	if (filter != "all" && filter != "active" && filter != "past") || len(query["state"]) != 1 ||
+		(cutoff == nil && len(query["before"]) != 0) {
+		return pgtype.Int8{}, false
+	}
+	if cutoff == nil {
+		return pgtype.Int8{}, true
+	}
+	n := *cutoff
+	if !httpapi.ValidSafeID(n) || len(query["before"]) != 1 || query.Get("before") != strconv.FormatInt(n, 10) {
+		return pgtype.Int8{}, false
+	}
+	return pgtype.Int8{Int64: n, Valid: true}, true
+}
+
+func writeOrderPage(w http.ResponseWriter, rows []httpapi.Order) {
+	slices.Reverse(rows)
+	more := len(rows) > orderPageSize
+	if more {
+		rows = rows[:orderPageSize]
+	}
+	httpapi.WriteJSON(w, 200, httpapi.OrderPage{Items: rows, More: more})
+}

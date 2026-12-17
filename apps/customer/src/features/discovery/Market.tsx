@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
@@ -23,14 +24,20 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
+ const [recentReceipt,setRecentReceipt]=useState<{scope:string;id:number}>();
+ const confirmed=recentReceipt?.scope===scope?recentReceipt:undefined;
  const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;cursor?:string;exhausted?:boolean;items:Props['journeyHistory']}>({owner,items:[]});
  const historyCursor=journeyHistory.at(-1)?.journeyId;
  const olderPage=scope&&olderHistoryState.owner===scope&&olderHistoryState.cursor===historyCursor?olderHistoryState:undefined;
  const olderHistory=olderPage?.items??[];
  const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
- const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
+ const scopedRead=read?.shop===shop&&read?.api===api?read:undefined;
+ const data=scopedRead?.refresh===refresh?scopedRead.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
- const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
+ // Keep the same Store mounted during its refresh so the draft isn't reset.
+ // This snapshot can never authorize checkout and is discarded on failure.
+ const displayed=data===undefined?scopedRead?.data:data;
+ const detail=displayed&&typeof displayed==='object'&&!Array.isArray(displayed)?displayed:undefined;
  const unavailable=data==='not-found';
  const error=data===null||unavailable;
  const {drafts,memoryOnly,sync,edit}=draftBook;
@@ -39,7 +46,10 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const storeId=detail?.store.id;
  const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
  useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
- useEffect(()=>setReviewFlow(value=>value?.owner===owner?value:undefined),[owner]);
+ useEffect(()=>{
+  setReviewFlow(value=>value?.owner===owner?value:undefined);
+  setRecentReceipt(value=>value?.scope===owner?value:undefined);
+ },[owner]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
@@ -66,7 +76,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  useEffect(()=>setBlockedReview(undefined),[owner]);
  useEffect(()=>{
   let active=true;
-  setRead(undefined);
+  setRead(current=>current?.api===api&&current.shop===shop?current:undefined);
   function show(data:StoreRead['data']){
    if(active)setRead({api,shop,refresh,data});
   }
@@ -105,6 +115,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
     }
    }
    const orderId=saved.id;
+   setRecentReceipt({scope,id:orderId});
    setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
@@ -117,8 +128,10 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    return confirmed;
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
+ const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle align="right">محاولة شراء محفوظة</ItemTitle>
+  {receiptLink}
   <Body align="right">المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
@@ -132,7 +145,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   {retry.handoverMethod==='delivery'?<Body align="right">جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body align="right" color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body align="right">توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
-   retry.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+   retry.handoverMethod==='pickup'?<Body align="right">{retry.pickupSelection?'فرع استلام محفوظ لهذه المحاولة. راجع العنوان المثبت في الإيصال بعد التأكيد.':'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {recoveryBlocked?<Body align="right" color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
    <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>}
   {confirmClose?<Stack gap="sm">
@@ -187,6 +200,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
 
 
  return <Stack gap="lg">
+  {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})
@@ -225,12 +239,15 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    </Stack>:
    shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
-   detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
-    busy={busy} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+   detail&&String(detail.store.id)===shop?<Stack gap="md">
+    {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
+    <StoreExperience key={owner} store={detail.store} offers={offers} cart={cart} review={review}
+    busy={busy||loading} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}
     onReview={item=>updateCart(detail.store.id,prev=>reviewLine(prev,item))}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
-    onCheckout={choice=>reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}/>:<Loading/>}
+    onCheckout={choice=>{if(!loading)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+   </Stack>:<Loading/>}
  </Stack>;
 }

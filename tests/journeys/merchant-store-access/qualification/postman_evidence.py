@@ -12,7 +12,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 ASSERTION = re.compile(r'^\s*pm\.test\("([^"]+)",', re.MULTILINE)
@@ -72,7 +72,10 @@ def contract_operations(spec):
             operation_id = operation["operationId"]
             if not operation_id or operation_id in operations:
                 raise ValueError("Missing or duplicate OpenAPI operationId")
-            operations[operation_id] = (method.upper(), path, operation["responses"])
+            query = {parameter["name"]: parameter.get("required", False)
+                     for parameter in item.get("parameters", []) + operation.get("parameters", [])
+                     if parameter.get("in") == "query"}
+            operations[operation_id] = (method.upper(), path, operation["responses"], query)
     return operations
 
 
@@ -85,20 +88,27 @@ def case_operations(collection, operations):
         if any(len(matches) != 1 for matches in fields):
             raise ValueError("Saved request must declare one contract method, URL and status")
         method, url, status = (values[0] for values in fields)
-        actual = url.split("/")
-        if "?" in url or "#" in url:
-            raise ValueError("Declare query-bearing coverage explicitly before use")
+        if "#" in url:
+            raise ValueError("Saved contract URL cannot include a fragment")
+        raw_path, separator, raw_query = url.partition("?")
+        actual = raw_path.split("/")
+        query_names = [name for name, _ in parse_qsl(raw_query, strict_parsing=True, keep_blank_values=True)]
+        if separator and not query_names or len(query_names) != len(set(query_names)):
+            raise ValueError("Saved query parameters must be named once")
         matches = []
-        for op_id, (verb, path, responses) in operations.items():
+        for op_id, (verb, path, responses, query) in operations.items():
             template = path.split("/")
             if verb != method or len(template) != len(actual):
                 continue
             if all(t == a or (t.startswith("{") and t.endswith("}") and a) for t, a in zip(template, actual)):
-                matches.append((sum(not t.startswith("{") for t in template), op_id, responses))
+                matches.append((sum(not t.startswith("{") for t in template), op_id, responses, query))
         matches.sort(key=lambda entry: entry[0], reverse=True)
         if not matches or (len(matches) > 1 and matches[0][0] == matches[1][0]):
             raise ValueError("Saved request has no unambiguous OpenAPI operation")
-        _, op_id, responses = matches[0]
+        _, op_id, responses, query = matches[0]
+        required = {name for name, flag in query.items() if flag}
+        if not required.issubset(query_names) or not set(query_names).issubset(query):
+            raise ValueError("Saved query parameters do not match the owning OpenAPI operation")
         if status not in responses:
             raise ValueError("Saved status is not declared in the owning OpenAPI operation")
         result[request.name.removesuffix(".request.yaml")] = {"operationId": op_id, "status": int(status)}

@@ -1,6 +1,7 @@
 package merchants
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -177,7 +178,19 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		return
 	}
 	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
+	var pickups *[]httpapi.PickupLocation
+	if params.IncludePickupLocations != nil && *params.IncludePickupLocations {
+		raw, err := a.queries.PublicPickupLocations(r.Context(), id)
+		var rows []httpapi.PickupLocation
+		if err != nil || json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 30 {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		pickups = &rows
+	}
+
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
+		PickupLocations:         pickups,
 		Id:                      v.ID,
 		Name:                    v.Name,
 		City:                    v.City,

@@ -61,10 +61,27 @@ Root two
         self.assertEqual(product["Captain task board"]["operationId"], "ListCaptainTasks")
         self.assertEqual(product["Committed settlement replay"]["operationId"], "SettleOrderByPolicy")
         self.assertEqual(product["Customer checkout receipt"]["operationId"], "GetCustomerOrderRequest")
-        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 16)
+        self.assertEqual(product["Inventory older movements"]["operationId"], "ListStoreItemStockMovements")
+        self.assertEqual(product["Merchant branch directory"]["operationId"], "ListStoreBranches")
+        self.assertEqual(product["Committed settlement receipt"]["operationId"], "GetOrderSettlement")
+        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 19)
+
+    def test_query_bearing_cases_match_declared_parameters(self):
+        operations = {"List": ("GET", "/items", {"200": {}}, {"before": True, "pageSize": False})}
+        with tempfile.TemporaryDirectory() as directory:
+            collection = Path(directory)
+            request = collection / "list.request.yaml"
+            def check_case(query):
+                request.write_text('$kind: http-request\nurl: "{{baseUrl}}/items'+query+'"\nmethod: GET\n'
+                                   '      pm.test("contract status", () => pm.response.to.have.status(200));\n')
+                return case_operations(collection, operations)
+            self.assertEqual(check_case("?before={{anchor}}&pageSize=20")["list"]["operationId"], "List")
+            for query in ("", "?x=1", "?before=1&before=2", "?before=1&q=2", "?before", "?before=1#fragment"):
+                with self.subTest(query=query), self.assertRaises(ValueError):
+                    check_case(query)
 
     def test_contract_rejects_drift(self):
-        operations = {"List": ("GET", "/stores", {"200": {}})}
+        operations = {"List": ("GET", "/stores", {"200": {}}, {})}
         template = '$kind: http-request\nurl: "{{baseUrl}}/stores"\nmethod: GET\n'
         template += '      pm.test("contract status", () => pm.response.to.have.status(200));\n'
         with tempfile.TemporaryDirectory() as directory:

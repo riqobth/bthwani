@@ -275,6 +275,22 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStore
 	return items, nil
 }
 
+const listStoreBranches = `-- name: ListStoreBranches :one
+SELECT merchants.list_store_branches($1::uuid,$2::bigint)::jsonb AS branches
+`
+
+type ListStoreBranchesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListStoreBranches(ctx context.Context, arg ListStoreBranchesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStoreBranches, arg.Subject, arg.TargetStore)
+	var branches []byte
+	err := row.Scan(&branches)
+	return branches, err
+}
+
 const listStoreSubmissions = `-- name: ListStoreSubmissions :many
 SELECT id, name, city, address, activity, stage, revision, review_note
 FROM operators.submitted_stores ORDER BY id
@@ -342,6 +358,17 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const publicPickupLocations = `-- name: PublicPickupLocations :one
+SELECT merchants.public_pickup_locations($1::bigint)::jsonb AS locations
+`
+
+func (q *Queries) PublicPickupLocations(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicPickupLocations, targetStore)
+	var locations []byte
+	err := row.Scan(&locations)
+	return locations, err
+}
+
 const reviewSubmission = `-- name: ReviewSubmission :one
 SELECT merchants.review_submission($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
@@ -399,6 +426,41 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const saveStoreBranch = `-- name: SaveStoreBranch :one
+SELECT merchants.save_pickup_branch($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::text,$6::text,
+ $7::bigint,$8::boolean,$9::boolean)::jsonb AS branch
+`
+
+type SaveStoreBranchParams struct {
+	Subject      pgtype.UUID
+	TargetStore  int64
+	BranchID     pgtype.UUID
+	Expected     int64
+	BranchName   string
+	Street       string
+	Area         int64
+	Enabled      bool
+	PickupPublic pgtype.Bool
+}
+
+func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveStoreBranch,
+		arg.Subject,
+		arg.TargetStore,
+		arg.BranchID,
+		arg.Expected,
+		arg.BranchName,
+		arg.Street,
+		arg.Area,
+		arg.Enabled,
+		arg.PickupPublic,
+	)
+	var branch []byte
+	err := row.Scan(&branch)
+	return branch, err
 }
 
 const setStoreAvailability = `-- name: SetStoreAvailability :one
