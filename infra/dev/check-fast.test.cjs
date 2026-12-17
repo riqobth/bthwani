@@ -115,7 +115,7 @@ test('parseGoList and resolveGoPackages include direct and indirect Go consumers
 });
 
 test('docs-only changes run only docs checks', () => {
-  const steps = planChecks(['docs/DEVELOPMENT.md'], { base: 'origin/main' });
+  const steps = planChecks(['docs/DEVELOPMENT.md', 'specs/054-store-delivery-sources/tasks.md'], { base: 'origin/main' });
   assert.deepEqual(
     steps.map((s) => s.id),
     ['docs'],
@@ -263,4 +263,32 @@ test('runSteps, spawnStep, collectChangedFiles, and dry-run main execute cleanly
 
   assert.ok(Array.isArray(collectChangedFiles('HEAD')));
   assert.equal(await main(['--dry-run', '--base=HEAD']), 0);
+});
+
+test('a gateway edit does not select docs or application suites', () => {
+  assert.deepEqual(planChecks(['infra/dev/gateway/main.go']).map(x => x.id), ['gateway-test']);
+});
+
+test('a development Python test edit selects only that owner test', () => {
+  const steps = planChecks(['infra/dev/test_live_preflight.py']);
+  assert.deepEqual(steps.map(x => x.id), ['dev-python-tests']);
+  assert.equal(steps[0].args.at(-1), 'test_live_preflight.py');
+});
+
+test('a Go test edit selects its package without loading the application graph', () => {
+  assert.deepEqual(resolveGoPackages(['backend/cmd/api/identity_test.go']), ['./cmd/api']);
+});
+
+test('CI coverage provenance changes do not run documentation or app suites', () => {
+  assert.deepEqual(planChecks(['tools/ci_coverage_origin.py']).map(x => x.id), ['ci-coverage-test']);
+});
+
+test('a theme-only edit does not compile or run product client tests', () => {
+  const step = planChecks(['packages/design-tokens/src/colors.ts']).find(x => x.id === 'client');
+  assert.deepEqual(step.args, ['test:client', 'theme']);
+});
+
+test('a feature-only edit does not run the theme suite', () => {
+  const step = planChecks(['apps/customer/src/features/discovery/cart.ts']).find(x => x.id === 'client');
+  assert.deepEqual(step.args, ['test:client', 'client']);
 });

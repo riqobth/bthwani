@@ -64,7 +64,6 @@ jobs:
       run_postman: ${{ steps.set.outputs.run_postman }}
       run_browser: ${{ steps.set.outputs.run_browser }}
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
-      run_full: ${{ steps.set.outputs.run_full }}
       pr_base: ${{ steps.set.outputs.pr_base }}
     steps:
       - name: Checkout repository for PR diff scope
@@ -90,12 +89,11 @@ jobs:
               echo "run_postman=$5"
               echo "run_browser=$6"
               echo "run_typecheck_only=$7"
-              echo "run_full=$8"
-              echo "pr_base=$9"
+              echo "pr_base=$8"
             } >> "$GITHUB_OUTPUT"
           }
           if [ "$EVENT_NAME" = 'push' ] || { [ "$EVENT_NAME" = 'workflow_dispatch' ] && [ "$INPUT_SCOPE" = 'full' ]; }; then
-            emit true true true true true true false true ""
+            emit true true true true true true false ""
             exit 0
           fi
           if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
@@ -109,7 +107,7 @@ jobs:
               browser) rr=true; rbr=true ;;
               integration) rr=true; rp=true; rbr=true ;;
             esac
-            emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" "$rt" false ""
+            emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" "$rt" ""
             exit 0
           fi
 
@@ -117,12 +115,12 @@ jobs:
           # These browser drivers run inside the real runtime browser job.
           # Shared harnesses and fixtures still require full verification.
           if [ -n "$FILES" ] && ! printf '%s\n' "$FILES" | grep -Ev '^tests/journeys/(delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$' | grep -q .; then
-            emit false false false true false true false false "$PR_BASE"
+            emit false false false true false true false "$PR_BASE"
             exit 0
           fi
           SHARED_RE='^(package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)'
           if printf '%s\n' "$FILES" | grep -Eq "$SHARED_RE"; then
-            emit true true true true true true false true "$PR_BASE"
+            emit true true true true true true false "$PR_BASE"
             exit 0
           fi
           rb=false; rd=false; rf=false; rr=false
@@ -131,16 +129,15 @@ jobs:
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|biome\.json$)' && rf=true
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|backend/|tools/locked-migrate/)' && rr=true
           if [ "$rb" = false ] && [ "$rd" = false ] && [ "$rf" = false ] && [ "$rr" = false ]; then
-            emit true true true true true true false true "$PR_BASE"
+            emit true true true true true true false "$PR_BASE"
             exit 0
           fi
-          rp=false; rbr=false; rfull=false
+          rp=false; rbr=false
           { [ "$rb" = true ] || [ "$rd" = true ]; } && rp=true
           { [ "$rf" = true ] || [ "$rr" = true ]; } && rbr=true
           # Backend-only PRs run Postman contract verification without rebuilding non-Merchant browser bundles.
           if [ "$rf" = false ] && [ "$rb" = true ]; then rbr=false; fi
-          if [ "$rb" = true ] && [ "$rd" = true ] && [ "$rf" = true ] && [ "$rr" = true ]; then rfull=true; fi
-          emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$rfull" "$PR_BASE"
+          emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$PR_BASE"
   backend:
     needs: [scope]
     if: needs.scope.outputs.run_backend == 'true'
@@ -254,6 +251,7 @@ jobs:
     steps:
       - *checkout
       - &node-toolchain
+        if: &with-analysis-toolchain github.job != 'product' || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
         name: Verify native Node and pnpm binaries
         working-directory: ${{ runner.temp }}
         run: |
@@ -267,6 +265,7 @@ jobs:
           chmod +x bin/pnpm
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - &pnpm-store
+        if: *with-analysis-toolchain
         name: Locate native pnpm store
         id: pnpm-store
         run: |
@@ -274,12 +273,14 @@ jobs:
           test -n "$store"
           echo "path=$store" >> "$GITHUB_OUTPUT"
       - &pnpm-cache
+        if: *with-analysis-toolchain
         name: Cache locked pnpm dependency store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-node24.24.0-pnpm12.27.0-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
       - &install-client
+        if: *with-analysis-toolchain
         name: Install locked client dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
       - name: Check shared client, theme, workspace and selective Biome lint
@@ -450,14 +451,10 @@ jobs:
             test -s coverage/go-runtime.out
             if [ "$RUN_BROWSER" = true ]; then test -s coverage/browser.lcov; fi
           fi
-      - <<: *node-toolchain
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
-      - <<: *pnpm-store
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
-      - <<: *pnpm-cache
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
-      - <<: *install-client
-        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      - *node-toolchain
+      - *pnpm-store
+      - *pnpm-cache
+      - *install-client
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Cache Sonar analyzer downloads
