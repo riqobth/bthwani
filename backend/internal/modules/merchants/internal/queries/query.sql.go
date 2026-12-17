@@ -49,7 +49,7 @@ func (q *Queries) GetAccessibleStore(ctx context.Context, arg GetAccessibleStore
 }
 
 const getOwnerAvailability = `-- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2
 `
 
@@ -59,17 +59,19 @@ type GetOwnerAvailabilityParams struct {
 }
 
 type GetOwnerAvailabilityRow struct {
-	AcceptingOrders bool
-	PauseReason     string
-	Revision        int64
-	PickupEnabled   bool
-	DeliveryEnabled bool
-	ScheduleEnabled bool
-	OpenNow         bool
-	TimeZone        string
-	WeeklyHours     []byte
-	ClosedDates     string
-	ServiceAreas    string
+	AcceptingOrders         bool
+	PauseReason             string
+	Revision                int64
+	PickupEnabled           bool
+	DeliveryEnabled         bool
+	ScheduleEnabled         bool
+	OpenNow                 bool
+	TimeZone                string
+	WeeklyHours             []byte
+	ClosedDates             string
+	ServiceAreas            string
+	StoreDeliveryEnabled    bool
+	PlatformDeliveryEnabled bool
 }
 
 func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabilityParams) (GetOwnerAvailabilityRow, error) {
@@ -87,30 +89,34 @@ func (q *Queries) GetOwnerAvailability(ctx context.Context, arg GetOwnerAvailabi
 		&i.WeeklyHours,
 		&i.ClosedDates,
 		&i.ServiceAreas,
+		&i.StoreDeliveryEnabled,
+		&i.PlatformDeliveryEnabled,
 	)
 	return i, err
 }
 
 const getPublishedStore = `-- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.direct_stores WHERE id = $1
 `
 
 type GetPublishedStoreRow struct {
-	ID              int64
-	Name            string
-	City            string
-	Address         string
-	Activity        string
-	AcceptingOrders bool
-	PauseReason     string
-	PickupEnabled   bool
-	DeliveryEnabled bool
-	ScheduleEnabled bool
-	OpenNow         bool
-	TimeZone        string
-	WeeklyHours     []byte
-	ServiceAreas    string
+	ID                      int64
+	Name                    string
+	City                    string
+	Address                 string
+	Activity                string
+	AcceptingOrders         bool
+	PauseReason             string
+	PickupEnabled           bool
+	DeliveryEnabled         bool
+	ScheduleEnabled         bool
+	OpenNow                 bool
+	TimeZone                string
+	WeeklyHours             []byte
+	ServiceAreas            string
+	StoreDeliveryEnabled    bool
+	PlatformDeliveryEnabled bool
 }
 
 func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublishedStoreRow, error) {
@@ -131,6 +137,8 @@ func (q *Queries) GetPublishedStore(ctx context.Context, id int64) (GetPublished
 		&i.TimeZone,
 		&i.WeeklyHours,
 		&i.ServiceAreas,
+		&i.StoreDeliveryEnabled,
+		&i.PlatformDeliveryEnabled,
 	)
 	return i, err
 }
@@ -207,25 +215,27 @@ func (q *Queries) ListAccessibleStores(ctx context.Context, personID int64) ([]M
 }
 
 const listPublishedStores = `-- name: ListPublishedStores :many
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.published_stores ORDER BY id
 `
 
 type ListPublishedStoresRow struct {
-	ID              int64
-	Name            string
-	City            string
-	Address         string
-	Activity        string
-	AcceptingOrders bool
-	PauseReason     string
-	PickupEnabled   bool
-	DeliveryEnabled bool
-	ScheduleEnabled bool
-	OpenNow         bool
-	TimeZone        string
-	WeeklyHours     []byte
-	ServiceAreas    string
+	ID                      int64
+	Name                    string
+	City                    string
+	Address                 string
+	Activity                string
+	AcceptingOrders         bool
+	PauseReason             string
+	PickupEnabled           bool
+	DeliveryEnabled         bool
+	ScheduleEnabled         bool
+	OpenNow                 bool
+	TimeZone                string
+	WeeklyHours             []byte
+	ServiceAreas            string
+	StoreDeliveryEnabled    bool
+	PlatformDeliveryEnabled bool
 }
 
 func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStoresRow, error) {
@@ -252,6 +262,8 @@ func (q *Queries) ListPublishedStores(ctx context.Context) ([]ListPublishedStore
 			&i.TimeZone,
 			&i.WeeklyHours,
 			&i.ServiceAreas,
+			&i.StoreDeliveryEnabled,
+			&i.PlatformDeliveryEnabled,
 		); err != nil {
 			return nil, err
 		}
@@ -394,21 +406,24 @@ SELECT merchants.set_store_availability($1::uuid, $2::bigint,
  $3::bigint, $4::boolean, $5::text,
  $6::boolean, $7::boolean,
  $8::boolean, $9::jsonb,
- $10::jsonb, $11::bigint[])::bigint AS revision
+ $10::jsonb, $11::bigint[],
+ $12::boolean, $13::boolean)::bigint AS revision
 `
 
 type SetStoreAvailabilityParams struct {
-	Subject         pgtype.UUID
-	Target          int64
-	Expected        int64
-	Accepting       bool
-	Reason          string
-	Pickup          bool
-	Delivery        bool
-	ScheduleEnabled pgtype.Bool
-	WeeklyHours     []byte
-	ClosedDates     []byte
-	ServiceAreaIds  []int64
+	Subject                 pgtype.UUID
+	Target                  int64
+	Expected                int64
+	Accepting               bool
+	Reason                  string
+	Pickup                  bool
+	Delivery                bool
+	ScheduleEnabled         pgtype.Bool
+	WeeklyHours             []byte
+	ClosedDates             []byte
+	ServiceAreaIds          []int64
+	StoreDeliveryEnabled    pgtype.Bool
+	PlatformDeliveryEnabled pgtype.Bool
 }
 
 func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabilityParams) (int64, error) {
@@ -424,6 +439,8 @@ func (q *Queries) SetStoreAvailability(ctx context.Context, arg SetStoreAvailabi
 		arg.WeeklyHours,
 		arg.ClosedDates,
 		arg.ServiceAreaIds,
+		arg.StoreDeliveryEnabled,
+		arg.PlatformDeliveryEnabled,
 	)
 	var revision int64
 	err := row.Scan(&revision)

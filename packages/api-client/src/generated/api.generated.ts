@@ -231,6 +231,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/checkout-journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCheckoutJourneys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/checkout-journey": {
         parameters: {
             query?: never;
@@ -454,7 +470,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as an eligible Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
         post: operations["TransitionDelivery"];
         delete?: never;
         options?: never;
@@ -931,10 +947,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerAddresses"];
+        put?: never;
+        post: operations["CreateCustomerAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCustomerAddress"];
+        post?: never;
+        delete: operations["DeleteCustomerAddress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        CheckoutJourneyHistory: {
+            /** Format: uuid */
+            journeyId: string;
+            /** Format: date-time */
+            createdAt: string;
+            stores: {
+                /** Format: uuid */
+                requestId: string;
+                /** Format: int64 */
+                storeId: number;
+                /** @enum {string} */
+                state: "pending" | "closed" | "recorded";
+                /** Format: int64 */
+                orderId: number | null;
+            }[];
+        };
         CheckoutJourney: {
             /** Format: uuid */
             journeyId: string;
@@ -1017,6 +1081,8 @@ export interface components {
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -1032,6 +1098,8 @@ export interface components {
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -1047,6 +1115,8 @@ export interface components {
             closedDates?: components["schemas"]["StoreScheduleClosureDates"];
             /** @description Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved. */
             serviceAreaIds?: components["schemas"]["ServiceAreaIdList"];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         CatalogItem: {
             /** Format: int64 */
@@ -1108,6 +1178,8 @@ export interface components {
         };
         /** @enum {string} */
         HandoverMethod: "pickup" | "delivery";
+        /** @enum {string} */
+        DeliverySource: "bthwani" | "store";
         DeliveryDestinationInput: {
             /** Format: int64 */
             serviceAreaId: number;
@@ -1130,6 +1202,8 @@ export interface components {
             items: components["schemas"]["OrderItemInput"][];
             handoverMethod?: components["schemas"]["HandoverMethod"];
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
+            /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
+            deliverySource?: components["schemas"]["DeliverySource"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -1157,6 +1231,8 @@ export interface components {
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
             handoverMethod?: components["schemas"]["HandoverMethod"];
+            /** @description Captain pool selected for this delivery. */
+            deliverySource?: components["schemas"]["DeliverySource"];
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
              * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
@@ -1239,6 +1315,8 @@ export interface components {
              * @description Remaining server time in seconds. Present only for an open offer.
              */
             offerSeconds?: number;
+            /** @description Pool selected on the order, independent of the Captain’s Store memberships. Present on opt-in when known. */
+            deliverySource?: components["schemas"]["DeliverySource"];
             /** @description Coarse city and service area snapshot for an open offer. Present only while offered when the order captured a delivery destination. */
             deliveryArea?: components["schemas"]["DeliveryAreaSnapshot"];
             /** @description Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination. */
@@ -1485,6 +1563,8 @@ export interface components {
             items: components["schemas"]["ReviewedCheckoutItem"][];
             handoverMethod?: components["schemas"]["HandoverMethod"];
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
+            /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
+            deliverySource?: components["schemas"]["DeliverySource"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -1560,6 +1640,40 @@ export interface components {
             /** Format: int64 */
             serviceAreaId: number;
             serviceAreaName: string;
+        };
+        CustomerAddress: {
+            /** Format: int64 */
+            id: number;
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            countryCode: string;
+            cityName: string;
+            serviceAreaName: string;
+            serviceAreaActive: boolean;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+            revision: string;
+        };
+        CreateCustomerAddressInput: {
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+        };
+        UpdateCustomerAddressInput: {
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+            revision: string;
         };
     };
     responses: never;
@@ -1952,6 +2066,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {
@@ -2028,6 +2144,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {
@@ -2256,6 +2374,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path?: never;
@@ -2290,6 +2410,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {
@@ -2930,6 +3052,60 @@ export interface operations {
             };
         };
     };
+    ListCheckoutJourneys: {
+        parameters: {
+            query?: {
+                beforeJourneyId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recent owner-scoped checkout journey history */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutJourneyHistory"][];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Role is not permitted */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     GetCheckoutJourney: {
         parameters: {
             query?: {
@@ -3134,7 +3310,7 @@ export interface operations {
     GetCheckoutAttempt: {
         parameters: {
             query?: {
-                /** @description Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
+                /** @description Opt in to reviewed handover, delivery source and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
                 includeHandover?: boolean;
             };
             header?: never;
@@ -4135,14 +4311,17 @@ export interface operations {
     };
     ListCaptainTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include the recorded Captain pool when known. Omit to retain the original task shape. */
+                includeDeliverySource?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Available Store offers and current assignments for this Captain */
+            /** @description Eligible Store and BTHWANI delivery offers and current assignments for this Captain */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -4150,6 +4329,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptainTask"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing, invalid, expired or revoked session */
@@ -6136,6 +6325,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ListCustomerAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer saved delivery addresses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"][];
+                };
+            };
+        };
+    };
+    CreateCustomerAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomerAddressInput"];
+            };
+        };
+        responses: {
+            /** @description Created customer address */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"];
+                };
+            };
+        };
+    };
+    UpdateCustomerAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerAddressInput"];
+            };
+        };
+        responses: {
+            /** @description Updated customer address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"];
+                };
+            };
+        };
+    };
+    DeleteCustomerAddress: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted customer address */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

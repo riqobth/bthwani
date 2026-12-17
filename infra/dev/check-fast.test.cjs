@@ -115,7 +115,7 @@ test('parseGoList and resolveGoPackages include direct and indirect Go consumers
 });
 
 test('docs-only changes run only docs checks', () => {
-  const steps = planChecks(['docs/DEVELOPMENT.md'], { base: 'origin/main' });
+  const steps = planChecks(['docs/DEVELOPMENT.md', 'specs/054-store-delivery-sources/tasks.md'], { base: 'origin/main' });
   assert.deepEqual(
     steps.map((s) => s.id),
     ['docs'],
@@ -263,4 +263,80 @@ test('runSteps, spawnStep, collectChangedFiles, and dry-run main execute cleanly
 
   assert.ok(Array.isArray(collectChangedFiles('HEAD')));
   assert.equal(await main(['--dry-run', '--base=HEAD']), 0);
+});
+
+test('a gateway edit does not select docs or application suites', () => {
+  assert.deepEqual(planChecks(['infra/dev/gateway/main.go']).map(x => x.id), ['gateway-test']);
+});
+
+test('a development Python test edit selects only that owner test', () => {
+  const steps = planChecks(['infra/dev/test_live_preflight.py']);
+  assert.deepEqual(steps.map(x => x.id), ['dev-python-tests']);
+  assert.equal(steps[0].args.at(-1), 'test_live_preflight.py');
+});
+
+test('a Go test edit selects its package without loading the application graph', () => {
+  assert.deepEqual(resolveGoPackages(['backend/cmd/api/identity_test.go']), ['./cmd/api']);
+});
+
+test('CI coverage provenance changes do not run documentation or app suites', () => {
+  assert.deepEqual(planChecks(['tools/ci_coverage_origin.py']).map(x => x.id), ['ci-coverage-test']);
+});
+
+test('a theme-only edit does not compile or run product client tests', () => {
+  const step = planChecks(['packages/design-tokens/src/colors.ts']).find(x => x.id === 'client');
+  assert.deepEqual(step.args, ['test:client', 'theme']);
+});
+
+test('a feature-only edit does not run the theme suite', () => {
+  const step = planChecks(['apps/customer/src/features/discovery/cart.ts']).find(x => x.id === 'client');
+  assert.deepEqual(step.args, ['test:client', 'client']);
+});
+
+test('large failure output keeps the opening error and final result without dumping repeated lines', async () => {
+  const result = await spawnStep({
+    cmd: process.execPath,
+    args: ['-e', 'console.error("INITIAL ERROR"); console.error("noise".repeat(100000)); console.error("FINAL ERROR"); process.exitCode = 2'],
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.output, /INITIAL ERROR/);
+  assert.match(result.output, /FINAL ERROR/);
+  assert.match(result.output, /characters omitted/);
+  assert.ok(result.output.length < 17000);
+});
+
+test('Go entrypoint edits do not retest the entire backend', () => {
+  assert.deepEqual(resolveGoPackages(['backend/cmd/api/main.go'], SAMPLE_GO_DEPS), ['./cmd/api']);
+});
+
+test('Go changes cover packages importing the changed package only from tests', () => {
+  const deps = [
+    ...SAMPLE_GO_DEPS,
+    { importPath: 'bthwani/internal/testutil', dir: 'internal/testutil', deps: ['bthwani/internal/modules/orders'] },
+    { importPath: 'bthwani/internal/other', dir: 'internal/other', deps: [] },
+    // Native go list -test supplies transitive dependencies for the test variant.
+    { importPath: 'bthwani/internal/other', dir: 'internal/other', deps: ['bthwani/internal/testutil', 'bthwani/internal/modules/orders'] },
+    { importPath: 'bthwani/internal/independent', dir: 'internal/independent', deps: [] },
+  ];
+  assert.deepEqual(resolveGoPackages(['backend/internal/modules/orders/service.go'], deps), [
+    './internal/modules/fulfillment',
+    './internal/modules/orders',
+    './internal/other',
+    './internal/testutil',
+  ]);
+});
+
+test('a removed Go package in a mixed diff retains the safe fallback', () => {
+  assert.deepEqual(resolveGoPackages([
+    'backend/internal/modules/orders/service.go',
+    'backend/internal/modules/deleted/service.go',
+  ], SAMPLE_GO_DEPS), ['./...']);
+});
+
+test('Go list parser normalizes test variants without dropping their transitive dependencies', () => {
+  const dir = path.resolve(__dirname, '../../backend');
+  assert.deepEqual(parseGoList(
+    `example/a [example/a.test]|${path.join(dir, 'internal/a')}|example/b [example/a.test],context\n`,
+    dir,
+  ), [{ importPath: 'example/a', dir: 'internal/a', deps: ['example/b', 'context'] }]);
 });

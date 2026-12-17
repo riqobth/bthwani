@@ -195,3 +195,26 @@ class SqlcReuseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class InstallFingerprintTests(unittest.TestCase):
+    def test_scripts_do_not_invalidate_dependency_install(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "apps/customer").mkdir(parents=True)
+            (root / "pnpm-lock.yaml").write_text("root lock")
+            (root / "pnpm-workspace.yaml").write_text("workspace config")
+            (root / "package.json").write_text('{"name":"root","scripts":{"check":"first"}}')
+            package = root / "apps/customer/package.json"
+            package.write_text('{"name":"customer","scripts":{"dev":"one"},"dependencies":{"expo":"1"}}')
+            baseline = build.install_fingerprint(root)
+            (root / "package.json").write_text('{"scripts":{"check":"second"},"name":"root"}')
+            package.write_text('{"name":"customer","scripts":{"dev":"two"},"dependencies":{"expo":"1"}}')
+            self.assertEqual(build.install_fingerprint(root), baseline)
+            package.write_text('{"name":"customer","dependencies":{"expo":"2"}}')
+            self.assertNotEqual(build.install_fingerprint(root), baseline)
+            package.write_text('{"name":"customer","dependencies":{"expo":"1"}}')
+            (root / "pnpm-lock.yaml").write_text("changed lock")
+            self.assertNotEqual(build.install_fingerprint(root), baseline)
+            (root / "pnpm-lock.yaml").write_text("root lock")
+            (root / ".npmrc").write_text("node-linker=hoisted")
+            self.assertNotEqual(build.install_fingerprint(root), baseline)

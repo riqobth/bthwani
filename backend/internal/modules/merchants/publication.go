@@ -133,21 +133,24 @@ func (a Merchants) ListPublishedStores(w http.ResponseWriter, r *http.Request, p
 			httpapi.WriteError(w, 503)
 			return
 		}
+		storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 		out = append(out, httpapi.PublishedStore{
-			Id:              v.ID,
-			Name:            v.Name,
-			City:            v.City,
-			Address:         v.Address,
-			Activity:        v.Activity,
-			AcceptingOrders: v.AcceptingOrders,
-			PauseReason:     v.PauseReason,
-			PickupEnabled:   v.PickupEnabled,
-			DeliveryEnabled: v.DeliveryEnabled,
-			ScheduleEnabled: v.ScheduleEnabled,
-			OpenNow:         v.OpenNow,
-			TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
-			WeeklyHours:     hours,
-			ServiceAreas:    serviceAreas,
+			Id:                      v.ID,
+			Name:                    v.Name,
+			City:                    v.City,
+			Address:                 v.Address,
+			Activity:                v.Activity,
+			AcceptingOrders:         v.AcceptingOrders,
+			PauseReason:             v.PauseReason,
+			PickupEnabled:           v.PickupEnabled,
+			DeliveryEnabled:         v.DeliveryEnabled,
+			ScheduleEnabled:         v.ScheduleEnabled,
+			OpenNow:                 v.OpenNow,
+			TimeZone:                httpapi.PublishedStoreTimeZone(v.TimeZone),
+			WeeklyHours:             hours,
+			ServiceAreas:            serviceAreas,
+			StoreDeliveryEnabled:    storeDelivery,
+			PlatformDeliveryEnabled: platformDelivery,
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
@@ -173,20 +176,23 @@ func (a Merchants) GetPublishedStore(w http.ResponseWriter, r *http.Request, id 
 		httpapi.WriteError(w, 503)
 		return
 	}
+	storeDelivery, platformDelivery := deliverySourcesProjection(v.StoreDeliveryEnabled, v.PlatformDeliveryEnabled, params.IncludeDeliverySources)
 	httpapi.WriteJSON(w, 200, httpapi.PublishedStore{
-		Id:              v.ID,
-		Name:            v.Name,
-		City:            v.City,
-		Address:         v.Address,
-		Activity:        v.Activity,
-		AcceptingOrders: v.AcceptingOrders,
-		PauseReason:     v.PauseReason,
-		PickupEnabled:   v.PickupEnabled,
-		DeliveryEnabled: v.DeliveryEnabled,
-		ScheduleEnabled: v.ScheduleEnabled,
-		OpenNow:         v.OpenNow,
-		TimeZone:        httpapi.PublishedStoreTimeZone(v.TimeZone),
-		WeeklyHours:     hours,
-		ServiceAreas:    serviceAreas,
+		Id:                      v.ID,
+		Name:                    v.Name,
+		City:                    v.City,
+		Address:                 v.Address,
+		Activity:                v.Activity,
+		AcceptingOrders:         v.AcceptingOrders,
+		PauseReason:             v.PauseReason,
+		PickupEnabled:           v.PickupEnabled,
+		DeliveryEnabled:         v.DeliveryEnabled,
+		ScheduleEnabled:         v.ScheduleEnabled,
+		OpenNow:                 v.OpenNow,
+		TimeZone:                httpapi.PublishedStoreTimeZone(v.TimeZone),
+		WeeklyHours:             hours,
+		ServiceAreas:            serviceAreas,
+		StoreDeliveryEnabled:    storeDelivery,
+		PlatformDeliveryEnabled: platformDelivery,
 	})
 }

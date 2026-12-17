@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 from uuid import UUID
 
-from build import check_schema, schema_status
+from build import check_schema, install_fingerprint, schema_status
 from lifecycle import service_start_action
 
 root = Path.cwd()
@@ -282,10 +282,7 @@ def ensure_shared(selected_roles, running):
         raise SystemExit("Applied migration history changed. Restore the original files.")
     if active("api") and (not applied.exists() or schema != applied.read_bytes()):
         run("systemctl", "--user", "stop", unit("api"))
-    dependencies = [Path(n) for n in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")]
-    for folder in ("apps", "packages"):
-        dependencies.extend(sorted(Path(folder).glob("*/package.json")))
-    fingerprint = hashlib.sha256(b"".join(p.read_bytes() for p in dependencies)).digest()
+    fingerprint = install_fingerprint(root)
     installed = state / "installed"
     missing_bins = [role for role in selected_roles
                     if not (root / "apps" / role / "node_modules/.bin" / ("vite" if role == "operator" else "expo")).is_file()]

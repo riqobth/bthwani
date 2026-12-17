@@ -33,7 +33,7 @@ async function verify(){
   stage='reject invalid direct Store and recover from marketplace read failure';
   await navigate(`${url}/?shop=0`);
   await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
-  await page.route(`${url}/public/stores?includeServiceAreas=true`,route=>route.abort(),{times:1});
+  await page.route(`${url}/public/stores?*`,route=>route.abort(),{times:1});
   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
   await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
@@ -160,7 +160,7 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await shortcuts.getByRole('button').count(),2);
    stage='review Store baskets independently before initiating checkout';
-   const secondRead=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true';
+   const secondRead=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
    const failedRead=page.waitForResponse(r=>r.url()===secondRead&&r.status()===503);
    await page.route(secondRead,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
    const reviewWrites=[];
@@ -325,6 +325,8 @@ async function verify(){
    await card.getByText('ملغى',{exact:true}).waitFor();
    const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
    assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   let recoveryErrors=0;
+   page.on('pageerror',()=>{recoveryErrors++});
    stage='recover the committed Store while an independent Store remains pending after restart';
    const secondStoreOffers=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
    const secondOffer=secondStoreOffers.find(item=>item.id===secondItemId);
@@ -358,6 +360,11 @@ async function verify(){
    assert.equal(packWrites.length,writesBeforeRecovery);
    const group=(await (await page.request.get(url+'/orders/checkout-journey')).json());
    assert.equal(group.journeyId,groupId);
+   const historyResponse=await page.request.get(url+'/orders/checkout-journeys?limit=20');
+   assert.equal(historyResponse.status(),200);
+   const history=await historyResponse.json();
+   assert.ok(history.length<=20);
+   assert.deepEqual(history.find(journey=>journey.journeyId===groupId)?.stores,group.stores);
    assert.deepEqual(group.stores.find(x=>x.storeId===storeId),
     {requestId:firstReview.requestId,storeId,state:'recorded',orderId:committedAfterLoss.id});
    assert.deepEqual(group.stores.find(x=>x.storeId===secondStoreId),
@@ -383,12 +390,38 @@ async function verify(){
    await recoveredCard.getByText('تأكيد الإلغاء',{exact:true}).click();
    await recoveredCard.getByText('ملغى',{exact:true}).waitFor();
    console.log('PASS actual Customer reload recovers one lost reply without reordering while another Store remains untouched');
+   stage='open the original multi-Store review from the second history page';
+   // Move the recovered review just beyond the first page without placing orders.
+   for(let n=0;n<20;n++){
+    const data={...pendingReview,requestId:randomUUID()};
+    const saved=await page.request.put(url+'/orders/checkout-journey?journeyId='+randomUUID(),{headers:browserWrites,data});
+    assert.equal(saved.status(),200);
+    const closed=await page.request.post(url+'/orders/checkout-attempt/'+data.requestId+'/close',{headers:browserWrites});
+    assert.equal(closed.status(),200);
+   }
+   await navigate(url);
+   const more=page.getByRole('button',{name:'تحميل مراجعات أقدم',exact:true});
+   await more.waitFor();
+   const previous=page.getByRole('button',{name:/طلبات مسجلة/});
+   assert.equal(await previous.count(),19);
+   await more.click();
+   await page.getByText('تم تحميل مراجعات أقدم.',{exact:true}).waitFor();
+   await more.waitFor({state:'detached'});
+   await previous.nth(19).click();
+   await page.getByTestId('checkout-journey-'+firstReview.requestId).getByText(/طلب مسجّل/).waitFor();
+   await storedSibling.getByText(/أُنهيت المحاولة دون طلب/).waitFor();
+   await page.getByTestId(`basket-review-order-${committedAfterLoss.id}`).waitFor();
+   assert.equal(packWrites.length,writesBeforeRecovery);
+   assert.deepEqual(await getAttempts(),[]);
+   assert.equal(recoveryErrors,0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS historical review restores its own recorded and closed Stores without another order');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
    assert.equal(await secondLine.inputValue(),'2');
    stage='restore owned basket independently of marketplace listing and recovery';
-   const directoryURL=url+'/public/stores?includeServiceAreas=true';
+   const directoryURL=url+'/public/stores?includeServiceAreas=true&includeDeliverySources=true';
    const withoutSecond=async route=>{
     const result=await route.fetch();
     assert.equal(result.status(),200);
@@ -419,7 +452,7 @@ async function verify(){
    await page.unroute(directoryURL,directoryOutage);
    console.log('PASS owned Orders and unlisted Store basket stay reachable without the public marketplace');
    stage='discard only an unavailable Store basket on explicit confirmation';
-   const secondProfileURL=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true';
+   const secondProfileURL=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
    const temporary=route=>route.fulfill({status:503,json:{code:'unavailable'}});
    const removed=route=>route.fulfill({status:404,json:{code:'not_found'}});
    const discard=page.getByRole('button',{name:'إفراغ سلة المتجر غير المتاح',exact:true});
@@ -488,7 +521,7 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await acceptsNow.getAttribute('aria-pressed'),'true');
    const refreshMarket=page.getByRole('button',{name:'تحديث المتاجر',exact:true});
-   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores?includeServiceAreas=true'&&r.request().method()==='GET');
+   const marketRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/public/stores'&&r.request().method()==='GET');
    await refreshMarket.click();
    assert.equal((await marketRead).status(),200);
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
@@ -513,7 +546,7 @@ async function verify(){
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
    const storeURL=page.url();
-   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true';
+   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true&includeDeliverySources=true';
    const checkoutWrites=[];
    const trackWrites=request=>{
     const pathname=new URL(request.url()).pathname;
@@ -652,7 +685,7 @@ async function verify(){
    }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
   }
- }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
+ }catch(e){throw new Error(stage+' '+(e.stack?.match(/customer-price-browser[.]cjs:[0-9]+/)?.[0]??'')+': '+e.message.split('\n')[0],{cause:e});}
  finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Customer price browser',e.name,e.message.split('\n')[0]);process.exitCode=1});

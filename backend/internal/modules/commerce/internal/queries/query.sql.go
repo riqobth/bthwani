@@ -62,10 +62,11 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 }
 
 const createOrder = `-- name: CreateOrder :one
-SELECT commerce.create_order($1::uuid, $2::bigint,
+SELECT commerce.create_order_with_delivery_source($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
  $6::text, $7::bigint,
- $8::text, $9::text)::bigint AS order_id
+ $8::text, $9::text,
+ $10::text)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
@@ -78,6 +79,7 @@ type CreateOrderParams struct {
 	ServiceAreaID   pgtype.Int8
 	DeliveryAddress pgtype.Text
 	RecipientName   pgtype.Text
+	DeliverySource  pgtype.Text
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -91,6 +93,7 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.ServiceAreaID,
 		arg.DeliveryAddress,
 		arg.RecipientName,
+		arg.DeliverySource,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)
@@ -100,7 +103,7 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 const getCustomerOrder = `-- name: GetCustomerOrder :one
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
        handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name
+       delivery_service_area_name, delivery_address, recipient_name, delivery_source
 FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2
 `
 
@@ -124,6 +127,7 @@ type GetCustomerOrderRow struct {
 	DeliveryServiceAreaName pgtype.Text
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
+	DeliverySource          pgtype.Text
 }
 
 func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderParams) (GetCustomerOrderRow, error) {
@@ -144,6 +148,7 @@ func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderPara
 		&i.DeliveryServiceAreaName,
 		&i.DeliveryAddress,
 		&i.RecipientName,
+		&i.DeliverySource,
 	)
 	return i, err
 }
@@ -167,7 +172,7 @@ func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomer
 const getStoreOrder = `-- name: GetStoreOrder :one
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
        handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name
+       delivery_service_area_name, delivery_address, recipient_name, delivery_source
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
 `
 
@@ -191,6 +196,7 @@ type GetStoreOrderRow struct {
 	DeliveryServiceAreaName pgtype.Text
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
+	DeliverySource          pgtype.Text
 }
 
 func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (GetStoreOrderRow, error) {
@@ -210,6 +216,7 @@ func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (G
 		&i.DeliveryServiceAreaName,
 		&i.DeliveryAddress,
 		&i.RecipientName,
+		&i.DeliverySource,
 	)
 	return i, err
 }
@@ -240,6 +247,24 @@ func (q *Queries) ListCheckoutAttempts(ctx context.Context, subject pgtype.UUID)
 	var attempts []byte
 	err := row.Scan(&attempts)
 	return attempts, err
+}
+
+const listCheckoutJourneys = `-- name: ListCheckoutJourneys :one
+SELECT commerce.list_checkout_journeys($1::uuid, $2::integer,
+ $3::uuid)::jsonb AS journeys
+`
+
+type ListCheckoutJourneysParams struct {
+	Subject        pgtype.UUID
+	RequestedLimit int32
+	BeforeJourney  pgtype.UUID
+}
+
+func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJourneysParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCheckoutJourneys, arg.Subject, arg.RequestedLimit, arg.BeforeJourney)
+	var journeys []byte
+	err := row.Scan(&journeys)
+	return journeys, err
 }
 
 const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
@@ -293,7 +318,7 @@ func (q *Queries) ListCustomerOrderItems(ctx context.Context, arg ListCustomerOr
 const listCustomerOrders = `-- name: ListCustomerOrders :many
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
        handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name
+       delivery_service_area_name, delivery_address, recipient_name, delivery_source
 FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id
 `
 
@@ -312,6 +337,7 @@ type ListCustomerOrdersRow struct {
 	DeliveryServiceAreaName pgtype.Text
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
+	DeliverySource          pgtype.Text
 }
 
 func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerOrdersRow, error) {
@@ -338,6 +364,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.DeliveryServiceAreaName,
 			&i.DeliveryAddress,
 			&i.RecipientName,
+			&i.DeliverySource,
 		); err != nil {
 			return nil, err
 		}
@@ -401,7 +428,7 @@ func (q *Queries) ListStoreOrderItems(ctx context.Context, arg ListStoreOrderIte
 const listStoreOrders = `-- name: ListStoreOrders :many
 SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
        handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name
+       delivery_service_area_name, delivery_address, recipient_name, delivery_source
 FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
 `
 
@@ -424,6 +451,7 @@ type ListStoreOrdersRow struct {
 	DeliveryServiceAreaName pgtype.Text
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
+	DeliverySource          pgtype.Text
 }
 
 func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams) ([]ListStoreOrdersRow, error) {
@@ -449,6 +477,7 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 			&i.DeliveryServiceAreaName,
 			&i.DeliveryAddress,
 			&i.RecipientName,
+			&i.DeliverySource,
 		); err != nil {
 			return nil, err
 		}

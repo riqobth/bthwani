@@ -10,6 +10,8 @@ type Observer<T>={
  failure:(error:unknown,retrying:boolean)=>void;
  recovered:()=>void;
 };
+export type PartialBoardRead<T>={kind:'partial';items:T[];error:unknown};
+export function partialBoardRead<T>(items:T[],error:unknown):PartialBoardRead<T>{return {kind:'partial',items,error}}
 
 const interval=12000;
 const maxDelay=60000;
@@ -21,7 +23,7 @@ function transient(error:unknown):boolean{
 // Owns the sequential read cycle, not session admission or write authority.
 // Both a stopped cycle and an invalidated generation ignore late completions.
 export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
- load:(client:Client,session:Session)=>Promise<T[]>,observer:Observer<T>):()=>void{
+ load:(client:Client,session:Session)=>Promise<T[]|PartialBoardRead<T>>,observer:Observer<T>):()=>void{
  let stopped=false;
  let retryDelay=interval;
  let recovering=false;
@@ -36,9 +38,17 @@ export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
    if(!profile||(role==='captain'&&profile.captainState!=='active')){
     observer.rows(null);
    }else{
-    const items=await load(api,session);
+    const result=await load(api,session);
     if(!current())return;
-    observer.rows(items);
+    if(!Array.isArray(result)){
+     observer.rows(result.items);
+     observer.failure(result.error,true);
+     recovering=true;
+     timer=setTimeout(()=>void read(),retryDelay);
+     retryDelay=Math.min(maxDelay,retryDelay*2);
+     return;
+    }
+    observer.rows(result);
    }
   }catch(e){
    if(!current())return;

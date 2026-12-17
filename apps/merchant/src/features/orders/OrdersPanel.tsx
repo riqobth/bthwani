@@ -21,7 +21,7 @@ const statusLabel: Record<Order['status'], string> = {
 
 const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  expired: 'انتهت مهلة العرض. بانتظار اختيار العميل.',
- offered: 'بانتظار قبول كابتن من المتجر',
+ offered: 'بانتظار قبول كابتن',
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
  picked_up: 'الطلب مع الكابتن بانتظار تأكيد العميل',
@@ -45,6 +45,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
       {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+      {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
        <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}

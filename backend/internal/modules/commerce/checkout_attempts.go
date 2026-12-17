@@ -38,6 +38,9 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && total == 0 {
 		return false
 	}
+	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodPickup && input.DeliverySource != nil {
+		return false
+	}
 	return true
 }
 
@@ -157,6 +160,38 @@ func (a Commerce) GetCheckoutJourney(w http.ResponseWriter, r *http.Request, par
 	}
 	if bytes.Equal(raw, []byte("null")) {
 		httpapi.WriteError(w, 404)
+		return
+	}
+	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
+}
+
+func (a Commerce) ListCheckoutJourneys(w http.ResponseWriter, r *http.Request, params httpapi.ListCheckoutJourneysParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	limit := 10
+	if params.Limit != nil {
+		limit = *params.Limit
+	}
+	if limit < 1 || limit > 20 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var before pgtype.UUID
+	if params.BeforeJourneyId != nil {
+		if *params.BeforeJourneyId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.UUID{Bytes: *params.BeforeJourneyId, Valid: true}
+	}
+	raw, err := a.queries.ListCheckoutJourneys(r.Context(), commercequeries.ListCheckoutJourneysParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestedLimit: int32(limit), BeforeJourney: before,
+	})
+	var journeys []json.RawMessage
+	if err != nil || json.Unmarshal(raw, &journeys) != nil || journeys == nil || len(journeys) > limit {
+		httpapi.WriteError(w, 503)
 		return
 	}
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))

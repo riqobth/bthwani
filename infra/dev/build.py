@@ -1,6 +1,7 @@
 """Air pre-build. Validate the active schema and stage generated bindings first."""
 import fcntl
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -10,12 +11,44 @@ import tempfile
 from sql_sources import query_sources, expected_outputs, verify_outputs
 
 
+def install_fingerprint(root):
+    """Hash actual frozen, script-free pnpm installation inputs."""
+    files = [root / name for name in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")]
+    for folder in ("apps", "packages"):
+        files.extend(sorted((root / folder).glob("*/package.json")))
+    npm_config = root / ".npmrc"
+    if npm_config.is_file():
+        files.append(npm_config)
+    digest = hashlib.sha256()
+    for file in files:
+        if file.name == "package.json":
+            manifest = json.loads(file.read_bytes())
+            # Live always passes --ignore-scripts and starts binaries directly.
+            manifest.pop("scripts", None)
+            content = json.dumps(manifest, sort_keys=True).encode()
+        else:
+            content = file.read_bytes()
+        digest.update(str(file.relative_to(root)).encode() + b"\0")
+        digest.update(hashlib.sha256(content).digest())
+    return digest.digest()
+
+
 def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
     source = manifest.read_bytes()
     entries = [line.split() for line in source.decode().splitlines()]
     expected = [name for _, name in entries]
-    if sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql")) != expected:
-        raise SystemExit("Migration set changed. Review and qualify it before live activation.")
+    actual = sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql"))
+    if actual != expected:
+        detail = []
+        for label, files in (("Unlisted", set(actual) - set(expected)),
+                             ("Missing", set(expected) - set(actual))):
+            if files:
+                names = ", ".join(sorted(files)[:5])
+                suffix = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
+                detail.append(f"{label}: {names}{suffix}.")
+        if not detail:
+            detail.append("Manifest order differs or contains duplicate entries.")
+        raise SystemExit("Migration set changed. " + " ".join(detail) + " Review and qualify it before live activation.")
     for digest, name in entries:
         if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Unqualified migration change in {name}")

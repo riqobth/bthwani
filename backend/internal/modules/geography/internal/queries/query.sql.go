@@ -29,6 +29,36 @@ func (q *Queries) CreateCity(ctx context.Context, arg CreateCityParams) (int64, 
 	return id, err
 }
 
+const createCustomerAddress = `-- name: CreateCustomerAddress :one
+SELECT geography.create_customer_address(
+    $1::uuid, $2::text, $3::bigint,
+    $4::text, $5::text, $6::boolean
+)::bigint AS id
+`
+
+type CreateCustomerAddressParams struct {
+	Subject       pgtype.UUID
+	Label         string
+	ServiceAreaID int64
+	Address       string
+	RecipientName string
+	IsDefault     bool
+}
+
+func (q *Queries) CreateCustomerAddress(ctx context.Context, arg CreateCustomerAddressParams) (int64, error) {
+	row := q.db.QueryRow(ctx, createCustomerAddress,
+		arg.Subject,
+		arg.Label,
+		arg.ServiceAreaID,
+		arg.Address,
+		arg.RecipientName,
+		arg.IsDefault,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createServiceArea = `-- name: CreateServiceArea :one
 SELECT geography.create_service_area($1::uuid,
     $2::bigint, $3::text)::bigint AS id
@@ -45,6 +75,72 @@ func (q *Queries) CreateServiceArea(ctx context.Context, arg CreateServiceAreaPa
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const deleteCustomerAddress = `-- name: DeleteCustomerAddress :one
+SELECT geography.delete_customer_address(
+    $1::uuid, $2::bigint, $3::bigint
+)::bigint AS result
+`
+
+type DeleteCustomerAddressParams struct {
+	Subject          pgtype.UUID
+	ID               int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) DeleteCustomerAddress(ctx context.Context, arg DeleteCustomerAddressParams) (int64, error) {
+	row := q.db.QueryRow(ctx, deleteCustomerAddress, arg.Subject, arg.ID, arg.ExpectedRevision)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const getCustomerAddress = `-- name: GetCustomerAddress :one
+SELECT id, label, service_area_id, city_id, country_code, city_name,
+       service_area_name, service_area_active, address, recipient_name, is_default, revision
+FROM geography.customer_saved_addresses
+WHERE provider_subject = $1::uuid AND id = $2::bigint
+`
+
+type GetCustomerAddressParams struct {
+	Subject pgtype.UUID
+	ID      int64
+}
+
+type GetCustomerAddressRow struct {
+	ID                int64
+	Label             string
+	ServiceAreaID     int64
+	CityID            int64
+	CountryCode       string
+	CityName          string
+	ServiceAreaName   string
+	ServiceAreaActive pgtype.Bool
+	Address           string
+	RecipientName     string
+	IsDefault         bool
+	Revision          int64
+}
+
+func (q *Queries) GetCustomerAddress(ctx context.Context, arg GetCustomerAddressParams) (GetCustomerAddressRow, error) {
+	row := q.db.QueryRow(ctx, getCustomerAddress, arg.Subject, arg.ID)
+	var i GetCustomerAddressRow
+	err := row.Scan(
+		&i.ID,
+		&i.Label,
+		&i.ServiceAreaID,
+		&i.CityID,
+		&i.CountryCode,
+		&i.CityName,
+		&i.ServiceAreaName,
+		&i.ServiceAreaActive,
+		&i.Address,
+		&i.RecipientName,
+		&i.IsDefault,
+		&i.Revision,
+	)
+	return i, err
 }
 
 const listActiveServiceAreas = `-- name: ListActiveServiceAreas :many
@@ -68,6 +164,62 @@ func (q *Queries) ListActiveServiceAreas(ctx context.Context) ([]GeographyActive
 			&i.CityName,
 			&i.ServiceAreaID,
 			&i.ServiceAreaName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCustomerAddresses = `-- name: ListCustomerAddresses :many
+SELECT id, label, service_area_id, city_id, country_code, city_name,
+       service_area_name, service_area_active, address, recipient_name, is_default, revision
+FROM geography.customer_saved_addresses
+WHERE provider_subject = $1::uuid
+ORDER BY is_default DESC, id DESC
+`
+
+type ListCustomerAddressesRow struct {
+	ID                int64
+	Label             string
+	ServiceAreaID     int64
+	CityID            int64
+	CountryCode       string
+	CityName          string
+	ServiceAreaName   string
+	ServiceAreaActive pgtype.Bool
+	Address           string
+	RecipientName     string
+	IsDefault         bool
+	Revision          int64
+}
+
+func (q *Queries) ListCustomerAddresses(ctx context.Context, subject pgtype.UUID) ([]ListCustomerAddressesRow, error) {
+	rows, err := q.db.Query(ctx, listCustomerAddresses, subject)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCustomerAddressesRow
+	for rows.Next() {
+		var i ListCustomerAddressesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Label,
+			&i.ServiceAreaID,
+			&i.CityID,
+			&i.CountryCode,
+			&i.CityName,
+			&i.ServiceAreaName,
+			&i.ServiceAreaActive,
+			&i.Address,
+			&i.RecipientName,
+			&i.IsDefault,
+			&i.Revision,
 		); err != nil {
 			return nil, err
 		}
@@ -191,6 +343,41 @@ func (q *Queries) UpdateCity(ctx context.Context, arg UpdateCityParams) (int64, 
 		arg.CountryCode,
 		arg.Name,
 		arg.Active,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
+}
+
+const updateCustomerAddress = `-- name: UpdateCustomerAddress :one
+SELECT geography.update_customer_address(
+    $1::uuid, $2::bigint, $3::bigint,
+    $4::text, $5::bigint,
+    $6::text, $7::text, $8::boolean
+)::bigint AS revision
+`
+
+type UpdateCustomerAddressParams struct {
+	Subject          pgtype.UUID
+	ID               int64
+	ExpectedRevision int64
+	Label            string
+	ServiceAreaID    int64
+	Address          string
+	RecipientName    string
+	IsDefault        bool
+}
+
+func (q *Queries) UpdateCustomerAddress(ctx context.Context, arg UpdateCustomerAddressParams) (int64, error) {
+	row := q.db.QueryRow(ctx, updateCustomerAddress,
+		arg.Subject,
+		arg.ID,
+		arg.ExpectedRevision,
+		arg.Label,
+		arg.ServiceAreaID,
+		arg.Address,
+		arg.RecipientName,
+		arg.IsDefault,
 	)
 	var revision int64
 	err := row.Scan(&revision)

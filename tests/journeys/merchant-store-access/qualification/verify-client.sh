@@ -2,14 +2,11 @@
 # Compile and test shared client behavior and Merchant features at their owners.
 set -eu
 cd "$(dirname "$0")/../../../.."
-out="$(mktemp -d "$PWD/packages/api-client/.client-test-XXXXXX")"
-trap 'rm -r "$out"' EXIT HUP INT TERM
-apps/merchant/node_modules/.bin/tsc --ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap --outDir "$out" packages/api-client/src/index.ts apps/merchant/src/features/catalog/catalog-attempt.ts apps/merchant/src/features/catalog/fixed-pack.ts apps/customer/src/features/discovery/cart.ts apps/customer/src/features/discovery/cart-checkpoint.ts apps/customer/src/features/discovery/basket-review.ts apps/customer/src/features/discovery/basket-review-flow.ts apps/customer/src/features/discovery/store-search.ts apps/merchant/src/features/stores/store-search.ts apps/merchant/src/features/auth/browser-session.ts packages/ui-expo/src/features/enrollment/account-enrollment.ts packages/ui-expo/src/features/delivery-board/board-polling.ts packages/ui-expo/src/features/dev-session-state.ts
-# Resolve compiled consumers against the same emitted API client instance.
-# A private package scope prevents Node self-reference to the source package.
-printf '%s\n' '{"private":true,"type":"commonjs"}' > "$out/package.json"
-mkdir -p "$out/node_modules/@bthwani/api-client"
-printf '%s\n' '{"name":"@bthwani/api-client","main":"../../../packages/api-client/src/index.js"}' > "$out/node_modules/@bthwani/api-client/package.json"
+mode="${1:-all}"
+case "$mode" in
+    all|client|theme) ;;
+    *) echo 'usage: verify-client.sh [all|client|theme]' >&2; exit 2 ;;
+esac
 # Native Node LCOV uses the emitted source maps to identify the original TS files.
 run_tests() {
     report="$1"; shift
@@ -22,8 +19,21 @@ run_tests() {
         "${BTHWANI_NODE:-node}" --test "$@"
     fi
 }
-export BTHWANI_CLIENT_TEST_OUTPUT="$out"
-run_tests client packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/customer/src/features/discovery/cart.test.cjs apps/customer/src/features/discovery/cart-checkpoint.test.cjs apps/customer/src/features/discovery/basket-review.test.cjs apps/customer/src/features/discovery/basket-review-flow.test.cjs apps/customer/src/features/discovery/store-search.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs packages/ui-expo/src/features/dev-session-state.test.cjs
+if [ "$mode" != theme ]; then
+    out="$(mktemp -d "$PWD/packages/api-client/.client-test-XXXXXX")"
+    trap 'rm -r "$out"' EXIT HUP INT TERM
+    apps/merchant/node_modules/.bin/tsc --ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap --outDir "$out" packages/api-client/src/index.ts apps/merchant/src/features/catalog/catalog-attempt.ts apps/merchant/src/features/catalog/fixed-pack.ts apps/customer/src/features/discovery/cart.ts apps/customer/src/features/discovery/cart-checkpoint.ts apps/customer/src/features/discovery/basket-review.ts apps/customer/src/features/discovery/basket-review-flow.ts apps/customer/src/features/discovery/store-search.ts apps/merchant/src/features/stores/store-search.ts apps/merchant/src/features/auth/browser-session.ts packages/ui-expo/src/features/enrollment/account-enrollment.ts packages/ui-expo/src/features/delivery-board/board-polling.ts packages/ui-expo/src/features/dev-session-state.ts
+    # Resolve compiled consumers against the same emitted API client instance.
+    # A private package scope prevents Node self-reference to the source package.
+    printf '%s\n' '{"private":true,"type":"commonjs"}' > "$out/package.json"
+    mkdir -p "$out/node_modules/@bthwani/api-client"
+    printf '%s\n' '{"name":"@bthwani/api-client","main":"../../../packages/api-client/src/index.js"}' > "$out/node_modules/@bthwani/api-client/package.json"
+    export BTHWANI_CLIENT_TEST_OUTPUT="$out"
+    run_tests client packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/customer/src/features/discovery/cart.test.cjs apps/customer/src/features/discovery/cart-checkpoint.test.cjs apps/customer/src/features/discovery/basket-review.test.cjs apps/customer/src/features/discovery/basket-review-flow.test.cjs apps/customer/src/features/discovery/store-search.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs packages/ui-expo/src/features/dev-session-state.test.cjs
 
-# Verify contrast and canonical product-owned theme semantics.
-run_tests theme packages/brand/src/fonts.test.cjs packages/design-tokens/src/tokens.test.cjs apps/operator/src/ui/theme.test.cjs
+fi
+
+if [ "$mode" != client ]; then
+    # Verify contrast and canonical product-owned theme semantics.
+    run_tests theme packages/brand/src/fonts.test.cjs packages/design-tokens/src/tokens.test.cjs apps/operator/src/ui/theme.test.cjs
+fi

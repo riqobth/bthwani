@@ -89,6 +89,9 @@ function isSafeNonCode(file) {
   return SAFE_NON_CODE.some((re) => re.test(file));
 }
 
+// Native test variants decorate paths with the test binary in brackets.
+const sourceImport = importPath => importPath.split(' [', 1)[0];
+
 function parseGoList(stdout, backendDir) {
   if (!stdout) return null;
   return stdout
@@ -98,19 +101,25 @@ function parseGoList(stdout, backendDir) {
       const [importPath, absDir, depsRaw] = line.split('|');
       const rel = path.relative(backendDir, absDir).replace(/\\/g, '/');
       return {
-        importPath,
+        importPath: sourceImport(importPath),
         dir: rel || '.',
-        deps: depsRaw ? depsRaw.split(',') : [],
+        deps: depsRaw ? depsRaw.split(',').map(sourceImport) : [],
       };
-    });
+    })
+    .filter(pkg => pkg.dir !== '..' && !pkg.dir.startsWith('../'));
 }
 
 /** Resolve direct and indirect Go consumer packages from `go list` metadata. */
 function resolveGoPackages(backendGoFiles, packageDeps) {
-  if (!packageDeps || !packageDeps.length) return ['./...'];
+  // Test-only edits do not change the packages imported by other consumers.
+  if (backendGoFiles.length && backendGoFiles.every(file => file.endsWith('_test.go'))) {
+    const dirs = backendGoFiles.map(file => path.posix.dirname(file.slice('backend/'.length)));
+    return [...new Set(dirs.map(dir => dir === '.' ? dir : `./${dir}`))].sort(lexCompare);
+  }
+  if (!packageDeps?.length) return ['./...'];
   const changedDirs = new Set();
   for (const file of backendGoFiles) {
-    if (!/^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(file)) {
+    if (!file.endsWith('.go')) {
       return ['./...'];
     }
     changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
@@ -120,7 +129,8 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
       .filter((pkg) => changedDirs.has(pkg.dir))
       .map((pkg) => pkg.importPath),
   );
-  if (!directImports.size) return ['./...'];
+  const knownDirs = new Set(packageDeps.map(pkg => pkg.dir));
+  if ([...changedDirs].some(dir => !knownDirs.has(dir))) return ['./...'];
 
   const affectedDirs = new Set();
   for (const pkg of packageDeps) {
@@ -173,20 +183,29 @@ function planChecks(files, options = {}) {
 
   const docsFile = (file) =>
     /^(?:docs|tools)\//.test(file) ||
+    /^specs\/.+\.md$/.test(file) ||
+    file === 'README.md' ||
     file === 'AGENTS.md' ||
     file === 'SECURITY.md';
   const workspaceFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^(?:apps|packages)\//.test(file) ||
     /^infra\/dev\/check-workspace/.test(file);
+  const gatewayFile = (file) => /^infra\/dev\/gateway\/[^/]+\.go$/.test(file);
+  const devPythonFile = (file) => /^infra\/dev\/[^/]+\.py$/.test(file);
+  const ciCoverageFile = (file) => /^tools\/(?:test_)?ci_coverage_origin\.py$/.test(file);
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
-    /^(?:packages\/(?:api-client|design-tokens|brand|ui-expo)\/|apps\/operator\/src\/ui\/|apps\/merchant\/src\/features\/(?:catalog|stores|auth)\/|apps\/customer\/src\/features\/discovery\/)/.test(
+    /^(?:packages\/(?:api-client|ui-expo)\/|apps\/merchant\/src\/features\/(?:catalog|stores|auth)\/|apps\/customer\/src\/features\/discovery\/)/.test(
       file,
     ) ||
     file ===
       'tests/journeys/merchant-store-access/qualification/verify-client.sh';
+  const themeFile = (file) =>
+    ROOT_BUILD_FILES.has(file) ||
+    /^(?:packages\/(?:brand|design-tokens)\/|apps\/operator\/src\/ui\/)/.test(file) ||
+    file === 'tests/journeys/merchant-store-access/qualification/verify-client.sh';
   const jsWorkspaceFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
     /^(?:apps|packages)\//.test(file) ||
@@ -201,6 +220,8 @@ function planChecks(files, options = {}) {
   const unknownChanged = files.some(
     (file) =>
       !docsFile(file) &&
+      !gatewayFile(file) &&
+      !devPythonFile(file) &&
       !workspaceFile(file) &&
       !fastSelfFile(file) &&
       !clientFile(file) &&
@@ -218,7 +239,7 @@ function planChecks(files, options = {}) {
       args: ['exec', 'biome', 'lint', '--no-errors-on-unmatched', ...lintFiles],
     });
   }
-  if (unknownChanged || files.some(docsFile)) {
+  if (unknownChanged || files.some(file => docsFile(file) && !ciCoverageFile(file))) {
     steps.push({
       id: 'docs',
       label: 'Docs & tools checks',
@@ -234,6 +255,28 @@ function planChecks(files, options = {}) {
       args: ['check:workspace'],
     });
   }
+  if (files.some(gatewayFile)) {
+    steps.push({
+      id: 'gateway-test', label: 'Development gateway tests', cmd: 'go',
+      args: ['test', 'infra/dev/gateway/main.go', 'infra/dev/gateway/main_test.go'],
+    });
+  }
+  const pythonFiles = files.filter(devPythonFile);
+  if (pythonFiles.length) {
+    const singleTest = pythonFiles.length === 1 && path.posix.basename(pythonFiles[0]).startsWith('test_') &&
+      (!existingFiles || existingFiles.has(pythonFiles[0]));
+    steps.push({
+      id: 'dev-python-tests', label: 'Development Python tests', cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'infra/dev', '-p',
+        singleTest ? path.posix.basename(pythonFiles[0]) : 'test_*.py'],
+    });
+  }
+  if (files.some(ciCoverageFile)) {
+    steps.push({
+      id: 'ci-coverage-test', label: 'CI coverage provenance tests', cmd: 'python3',
+      args: ['-B', '-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_ci_coverage_origin.py'],
+    });
+  }
   if (files.some(fastSelfFile)) {
     steps.push({
       id: 'check-fast-test',
@@ -242,12 +285,15 @@ function planChecks(files, options = {}) {
       args: ['--test', 'infra/dev/check-fast.test.cjs'],
     });
   }
-  if (unknownChanged || files.some(clientFile)) {
+  const runClient = unknownChanged || files.some(clientFile);
+  const runTheme = unknownChanged || files.some(themeFile);
+  if (runClient || runTheme) {
+    const suite = runClient && runTheme ? 'all' : runClient ? 'client' : 'theme';
     steps.push({
       id: 'client',
-      label: 'Client & theme tests',
+      label: suite === 'all' ? 'Client & theme tests' : suite === 'client' ? 'Client tests' : 'Theme tests',
       cmd: 'pnpm',
-      args: ['test:client'],
+      args: suite === 'all' ? ['test:client'] : ['test:client', suite],
     });
   }
   if (unknownChanged || files.some(jsWorkspaceFile)) {
@@ -316,14 +362,26 @@ function spawnStep(step) {
   return new Promise((resolve) => {
     const cwd = step.cwd ? path.join(ROOT, step.cwd) : ROOT;
     const child = spawn(step.cmd, step.args, { cwd });
-    let output = '';
-    child.stdout.on('data', (chunk) => {
-      output += chunk;
+    const headLimit = 4000;
+    const tailLimit = 12000;
+    let head = '';
+    let tail = '';
+    let length = 0;
+    function collect(chunk) {
+      length += chunk.length;
+      const prefix = chunk.slice(0, headLimit - head.length);
+      head += prefix;
+      tail = (tail + chunk.slice(prefix.length)).slice(-tailLimit);
+    }
+    child.stdout.setEncoding('utf8').on('data', collect);
+    child.stderr.setEncoding('utf8').on('data', collect);
+    child.on('close', (code) => {
+      const omitted = length - head.length - tail.length;
+      const note = omitted > 0
+        ? `\n… ${omitted} characters omitted. Run ${JSON.stringify([step.cmd, ...step.args])} directly for full diagnostics. …\n`
+        : '';
+      resolve({ status: code ?? 1, output: head + note + tail });
     });
-    child.stderr.on('data', (chunk) => {
-      output += chunk;
-    });
-    child.on('close', (code) => resolve({ status: code ?? 1, output }));
     child.on('error', (err) => resolve({ status: 1, output: err.message }));
   });
 }
@@ -332,8 +390,8 @@ function loadGoPackageDeps() {
   const backendDir = path.join(ROOT, 'backend');
   const res = spawnSync(
     GO_BIN,
-    ['list', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
-    { cwd: backendDir, encoding: 'utf8', timeout: 15000 },
+    ['list', '-test', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
+    { cwd: backendDir, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024 },
   );
   return res.status === 0 ? parseGoList(res.stdout, backendDir) : null;
 }
@@ -371,7 +429,7 @@ async function main(argv = process.argv.slice(2)) {
   const needsGoDeps =
     !opts.lintOnly &&
     !opts.typecheckOnly &&
-    files.some((f) => /^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(f));
+    files.some(file => /^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go'));
   const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
   const steps = planChecks(files, {
     ...opts,

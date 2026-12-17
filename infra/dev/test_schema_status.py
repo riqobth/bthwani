@@ -9,6 +9,19 @@ from build import schema_status, publish_generated
 
 
 class SchemaStatusTests(unittest.TestCase):
+    def test_inventory_diagnostic_names_added_and_missing_migrations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / "database/migrations"
+            folder.mkdir(parents=True)
+            extra = folder / "00002_unlisted.sql"
+            extra.write_text("SELECT 2;")
+            manifest = root / "manifest"
+            manifest.write_text("0" * 64 + "  database/migrations/00001_missing.sql\n")
+            result = schema_status(root, manifest, root / "applied")
+            self.assertIn("Unlisted: database/migrations/00002_unlisted.sql", result)
+            self.assertIn("Missing: database/migrations/00001_missing.sql", result)
+
     def test_reports_pending_current_and_divergent_without_mutation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

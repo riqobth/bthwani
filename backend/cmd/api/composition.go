@@ -35,6 +35,6 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, m.OwnsStore),
-		Geography:   geography.New(db, i.RequireOperator),
+		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),
 	}
 }

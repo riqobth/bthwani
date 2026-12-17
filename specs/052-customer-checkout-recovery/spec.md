@@ -1,0 +1,16 @@
+# Customer checkout recovery
+
+[Commerce #52](https://github.com/riqobth/bthwani/issues/52) · [Plan](plan.md) · [Verification tasks](tasks.md)
+
+## User scenarios
+
+1. A Customer reviews two Stores. One creates an order but the reply is lost. After reload, the Customer opens the saved attempt and recovers that order. The other Store remains pending until the Customer acts.
+2. A Customer returns after more than one page of reviews. Opening a past review shows the recorded order and closed or pending attempts belonging to that review.
+3. A Customer signs out during recovery. Another account cannot see the original basket or its saved attempts.
+
+## Acceptance
+
+- Reconcile by the original request ID before retrying. A recorded order causes zero additional order submissions. An absent receipt permits only the exact reviewed command after explicit confirmation.
+- A failed attempt read prevents checkout while verified account data remains usable. A failed directory read leaves owned baskets reachable.
+- Preserve quantities, reviewed prices, handover method and [delivery source](../055-captain-delivery-source/spec.md). Cancelling one order releases only its own reservation and applicable hold.
+- Opening or paging through history does not submit an order. A closed attempt without a receipt remains distinct from a cancelled order.

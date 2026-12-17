@@ -36,15 +36,15 @@ SELECT merchants.review_submission(sqlc.arg(operator_subject)::uuid, sqlc.arg(ta
  sqlc.arg(expected)::bigint, sqlc.arg(decision)::text, sqlc.arg(note)::text)::bigint AS revision;
 
 -- name: ListPublishedStores :many
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.published_stores ORDER BY id;
 
 -- name: GetPublishedStore :one
-SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text
+SELECT id, name, city, address, activity, accepting_orders, pause_reason, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.direct_stores WHERE id = $1;
 
 -- name: GetOwnerAvailability :one
-SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text
+SELECT accepting_orders, pause_reason, revision, pickup_enabled, delivery_enabled, schedule_enabled, open_now, time_zone, weekly_hours, closed_dates::text, service_areas::text, store_delivery_enabled, platform_delivery_enabled
 FROM merchants.owner_availability WHERE provider_subject = $1 AND store_id = $2;
 
 -- name: SetStoreAvailability :one
@@ -52,7 +52,8 @@ SELECT merchants.set_store_availability(sqlc.arg(subject)::uuid, sqlc.arg(target
  sqlc.arg(expected)::bigint, sqlc.arg(accepting)::boolean, sqlc.arg(reason)::text,
  sqlc.arg(pickup)::boolean, sqlc.arg(delivery)::boolean,
  sqlc.narg(schedule_enabled)::boolean, sqlc.narg(weekly_hours)::jsonb,
- sqlc.narg(closed_dates)::jsonb, sqlc.narg(service_area_ids)::bigint[])::bigint AS revision;
+ sqlc.narg(closed_dates)::jsonb, sqlc.narg(service_area_ids)::bigint[],
+ sqlc.narg(store_delivery_enabled)::boolean, sqlc.narg(platform_delivery_enabled)::boolean)::bigint AS revision;
 
 -- name: IsStoreOwner :one
 SELECT EXISTS(

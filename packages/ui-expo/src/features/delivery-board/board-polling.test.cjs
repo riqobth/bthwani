@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const out=process.env.BTHWANI_CLIENT_TEST_OUTPUT;
-const {startBoardPolling}=require(path.join(out,'packages/ui-expo/src/features/delivery-board/board-polling.js'));
+const {startBoardPolling,partialBoardRead}=require(path.join(out,'packages/ui-expo/src/features/delivery-board/board-polling.js'));
 const {ServiceError}=require(path.join(out,'packages/api-client/src/index.js'));
 const session={mode:'browser'};
 const active={personId:10001,merchantState:'none',captainState:'active',isOperator:false};
@@ -107,6 +107,14 @@ test('transient read outage backs off, rechecks identity, recovers and resets in
  t.mock.timers.tick(1);await flush();assert.equal(attempts,7);
  assert.equal(f.events.filter(e=>e==='recovered').length,1);
  stop();
+});
+test('partial reads publish available rows and retry before recovery',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const f=fixture(),error=new ServiceError(503);let calls=0;
+ start(t,f,'customer',async()=>++calls===1?partialBoardRead(['orders'],error):['orders','wallet']);
+ await flush();assert.deepEqual(f.events.slice(-2),[['rows',['orders']],['failure',error,true]]);
+ t.mock.timers.tick(12000);await flush();
+ assert.deepEqual(f.events.slice(-2),[['rows',['orders','wallet']],'recovered']);
 });
 test('retry cannot outlive an invalidated scope or stopped cycle',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});

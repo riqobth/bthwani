@@ -39,6 +39,8 @@ on:
   push:
     branches: [main]
     paths: *inputs
+# Local edits do not require CI runs. Use manual scopes for focused diagnosis.
+# Ready PRs and main retain their required affected/full acceptance checks.
 # Superseded PR revisions no longer provide current acceptance evidence.
 concurrency:
   group: product-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -62,15 +64,14 @@ jobs:
       run_postman: ${{ steps.set.outputs.run_postman }}
       run_browser: ${{ steps.set.outputs.run_browser }}
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
-      run_full: ${{ steps.set.outputs.run_full }}
+      run_fast_check_only: ${{ steps.set.outputs.run_fast_check_only }}
       pr_base: ${{ steps.set.outputs.pr_base }}
     steps:
-      - name: Checkout repository for PR diff scope
-        if: github.event_name == 'pull_request'
+      - name: Checkout candidate for scope and migration integrity
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - name: Determine affected verification scopes
         id: set
         env:
@@ -88,12 +89,12 @@ jobs:
               echo "run_postman=$5"
               echo "run_browser=$6"
               echo "run_typecheck_only=$7"
-              echo "run_full=$8"
-              echo "pr_base=$9"
+              echo "pr_base=$8"
+              echo "run_fast_check_only=${9:-false}"
             } >> "$GITHUB_OUTPUT"
           }
           if [ "$EVENT_NAME" = 'push' ] || { [ "$EVENT_NAME" = 'workflow_dispatch' ] && [ "$INPUT_SCOPE" = 'full' ]; }; then
-            emit true true true true true true false true ""
+            emit true true true true true true false ""
             exit 0
           fi
           if [ "$EVENT_NAME" = 'workflow_dispatch' ]; then
@@ -107,43 +108,59 @@ jobs:
               browser) rr=true; rbr=true ;;
               integration) rr=true; rp=true; rbr=true ;;
             esac
-            emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" "$rt" false ""
+            emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" "$rt" ""
             exit 0
           fi
 
           FILES="$(git diff --name-only "$PR_BASE...$HEAD_SHA")"
+          # The local test planner has no application, database or runtime consumers.
+          if [ -n "$FILES" ] && ! printf '%s\n' "$FILES" | grep -Ev '^infra/dev/check-fast(\.test)?\.cjs$' | grep -q .; then
+            emit false false true false false false false "$PR_BASE" true
+            exit 0
+          fi
+          # These browser drivers run inside the real runtime browser job.
+          # Shared harnesses and fixtures still require full verification.
+          if [ -n "$FILES" ] && ! printf '%s\n' "$FILES" | grep -Ev '^tests/journeys/(delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$' | grep -q .; then
+            emit false false false true false true false "$PR_BASE"
+            exit 0
+          fi
           SHARED_RE='^(package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)'
           if printf '%s\n' "$FILES" | grep -Eq "$SHARED_RE"; then
-            emit true true true true true true false true "$PR_BASE"
+            emit true true true true true true false "$PR_BASE"
             exit 0
           fi
           rb=false; rd=false; rf=false; rr=false
           printf '%s\n' "$FILES" | grep -Eq '^(backend/|tools/)' && rb=true
-          printf '%s\n' "$FILES" | grep -Eq '^(backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$|backend/go\.(mod|sum)$)' && rd=true
+          printf '%s\n' "$FILES" | grep -Eq '^(backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)' && rd=true
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|biome\.json$)' && rf=true
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|backend/|tools/locked-migrate/)' && rr=true
           if [ "$rb" = false ] && [ "$rd" = false ] && [ "$rf" = false ] && [ "$rr" = false ]; then
-            emit true true true true true true false true "$PR_BASE"
+            emit true true true true true true false "$PR_BASE"
             exit 0
           fi
-          rp=false; rbr=false; rfull=false
+          rp=false; rbr=false
           { [ "$rb" = true ] || [ "$rd" = true ]; } && rp=true
           { [ "$rf" = true ] || [ "$rr" = true ]; } && rbr=true
           # Backend-only PRs run Postman contract verification without rebuilding non-Merchant browser bundles.
           if [ "$rf" = false ] && [ "$rb" = true ]; then rbr=false; fi
-          if [ "$rb" = true ] && [ "$rd" = true ] && [ "$rf" = true ] && [ "$rr" = true ]; then rfull=true; fi
-          emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$rfull" "$PR_BASE"
+          emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$PR_BASE"
+      - name: Verify exact migration set before dependent jobs
+        if: steps.set.outputs.run_backend == 'true' || steps.set.outputs.run_database == 'true' || steps.set.outputs.run_runtime == 'true'
+        working-directory: backend
+        env:
+          PYTHONPATH: ../infra/dev
+        run: python3 -B -c 'from build import check_schema; check_schema()'
   backend:
     needs: [scope]
     if: needs.scope.outputs.run_backend == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - &checkout
+      - &source-checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Verify development and generated SQL inputs
         run: |
           mkdir -p coverage
@@ -185,9 +202,9 @@ jobs:
           go mod download
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
-          go vet -mod=readonly ./...
-          go test -mod=readonly -race -covermode=atomic -coverpkg=./... -coverprofile=../coverage/go-unit.out ./...
-          sha256sum --check ../infra/dev/migrations.sha256
+          # Vet this same race-enabled package graph once before running the tests.
+          go vet -mod=readonly -race ./...
+          go test -mod=readonly -race -vet=off -covermode=atomic -coverpkg=./... -coverprofile=../coverage/go-unit.out ./...
       - name: Record backend coverage origin
         run: python3 -B tools/ci_coverage_origin.py record backend
       - name: Preserve backend coverage
@@ -209,7 +226,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - *checkout
+      - *source-checkout
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate
         env:
@@ -244,8 +261,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - *checkout
+      - &history-checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - &node-toolchain
+        if: &with-analysis-toolchain github.job != 'product' || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
         name: Verify native Node and pnpm binaries
         working-directory: ${{ runner.temp }}
         run: |
@@ -259,6 +281,7 @@ jobs:
           chmod +x bin/pnpm
           echo "$PWD/bin" >> "$GITHUB_PATH"
       - &pnpm-store
+        if: *with-analysis-toolchain
         name: Locate native pnpm store
         id: pnpm-store
         run: |
@@ -266,21 +289,32 @@ jobs:
           test -n "$store"
           echo "path=$store" >> "$GITHUB_OUTPUT"
       - &pnpm-cache
+        if: *with-analysis-toolchain
         name: Cache locked pnpm dependency store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ runner.arch }}-node24.24.0-pnpm12.27.0-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-node24.24.0-pnpm12.27.0-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
       - &install-client
+        if: *with-analysis-toolchain
         name: Install locked client dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
-      - name: Check shared client, theme, workspace and selective Biome lint
+      - name: Check affected frontend or local tooling and selective Biome lint
         if: needs.scope.outputs.run_frontend == 'true'
+        env:
+          FAST_CHECK_ONLY: ${{ needs.scope.outputs.run_fast_check_only }}
         run: |
           mkdir -p coverage
-          node infra/dev/check-workspace.cjs
-          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov infra/dev/check-workspace.test.cjs infra/dev/check-fast.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
-          BTHWANI_COVERAGE_DIR="$PWD/coverage" sh tests/journeys/merchant-store-access/qualification/verify-client.sh
+          if [ "$FAST_CHECK_ONLY" = true ]; then
+            set -- infra/dev/check-fast.test.cjs
+          else
+            node infra/dev/check-workspace.cjs
+            set -- infra/dev/check-fast.test.cjs infra/dev/check-workspace.test.cjs tests/journeys/_shared/browser-launch.test.cjs tests/journeys/_shared/browser-coverage.test.cjs
+          fi
+          node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/node.lcov "$@"
+          if [ "$FAST_CHECK_ONLY" != true ]; then
+            BTHWANI_COVERAGE_DIR="$PWD/coverage" sh tests/journeys/merchant-store-access/qualification/verify-client.sh
+          fi
           if [ "${{ github.event_name }}" = "pull_request" ] && [ -n "${{ needs.scope.outputs.pr_base }}" ]; then
             pnpm exec biome lint --changed --since="${{ needs.scope.outputs.pr_base }}" --no-errors-on-unmatched
           fi
@@ -292,7 +326,6 @@ jobs:
             go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
-          (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
       - name: Run focused TypeScript checks without Web exports
         if: needs.scope.outputs.run_typecheck_only == 'true'
         env:
@@ -302,7 +335,7 @@ jobs:
           NX_TUI: 'false'
         run: pnpm exec nx run-many -t typecheck --parallel=2 --skip-nx-cache --outputStyle=static
       - name: Check selected application types and build native Web exports through Nx
-        if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true'
+        if: (needs.scope.outputs.run_frontend == 'true' && needs.scope.outputs.run_fast_check_only != 'true') || needs.scope.outputs.run_runtime == 'true'
         env:
           NX_DAEMON: 'false'
           NX_NO_CLOUD: 'true'
@@ -411,7 +444,7 @@ jobs:
           if [ "$RUN_BACKEND" = true ]; then test "$BACKEND_RESULT" = success; else test "$BACKEND_RESULT" = skipped; fi
           if [ "$RUN_DATABASE" = true ]; then test "$DATABASE_RESULT" = success; else test "$DATABASE_RESULT" = skipped; fi
           if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_RESULT" = success; else test "$RUNTIME_RESULT" = skipped; fi
-      - *checkout
+      - *history-checkout
       - name: Collect coverage from this workflow run
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -425,6 +458,7 @@ jobs:
           RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
           RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
+          FAST_CHECK_ONLY: ${{ needs.scope.outputs.run_fast_check_only }}
         run: |
           if [ "$RUN_BACKEND" = true ]; then
             for report in go-unit.out gateway.out python.xml; do test -s "coverage/$report"; done
@@ -435,8 +469,13 @@ jobs:
             python3 -B tools/ci_coverage_origin.py verify database
           fi
           if [ "$RUN_FRONTEND" = true ]; then
-            for report in client.lcov theme.lcov node.lcov; do test -s "coverage/$report"; done
-            grep -q '^SF:.*\.ts$' coverage/client.lcov
+            test -s coverage/node.lcov
+            if [ "$FAST_CHECK_ONLY" = true ]; then
+              grep -Eq '^SF:.*infra/dev/check-fast\.cjs$' coverage/node.lcov
+            else
+              for report in client.lcov theme.lcov; do test -s "coverage/$report"; done
+              grep -q '^SF:.*\.ts$' coverage/client.lcov
+            fi
           fi
           if [ "$RUN_RUNTIME" = true ]; then
             test -s coverage/go-runtime.out

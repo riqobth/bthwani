@@ -21,6 +21,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
  const [reason, setReason] = useState(availability.pauseReason);
  const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
  const [deliveryEnabled, setDeliveryEnabled] = useState(availability.deliveryEnabled);
+ const [storeDeliveryEnabled, setStoreDeliveryEnabled] = useState(availability.storeDeliveryEnabled);
+ const [platformDeliveryEnabled, setPlatformDeliveryEnabled] = useState(availability.platformDeliveryEnabled);
  const [scheduleEnabled, setScheduleEnabled] = useState(availability.scheduleEnabled);
  const [weeklyHours, setWeeklyHours] = useState<EditableWeeklyHours>(() => availability.weeklyHours.map(day => day.map(period => ({ ...period, key: nextPeriodKey.current++ }))));
  const [closedDates, setClosedDates] = useState<string[]>(availability.closedDates);
@@ -30,10 +32,17 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
  );
  const [methodWarning, setMethodWarning] = useState('');
 
- const savedMethods = { pickupEnabled: availability.pickupEnabled, deliveryEnabled: availability.deliveryEnabled };
+ const savedMethods = {
+  pickupEnabled: availability.pickupEnabled,
+  deliveryEnabled: availability.deliveryEnabled,
+  storeDeliveryEnabled: availability.storeDeliveryEnabled,
+  platformDeliveryEnabled: availability.platformDeliveryEnabled,
+ };
  const methodsChanged =
   pickupEnabled !== availability.pickupEnabled ||
-  deliveryEnabled !== availability.deliveryEnabled;
+  deliveryEnabled !== availability.deliveryEnabled ||
+  storeDeliveryEnabled !== availability.storeDeliveryEnabled ||
+  platformDeliveryEnabled !== availability.platformDeliveryEnabled;
  const configuredHours = toWeeklyHours(weeklyHours);
  const hoursChanged = scheduleEnabled !== availability.scheduleEnabled ||
   JSON.stringify(configuredHours) !== JSON.stringify(availability.weeklyHours);
@@ -92,6 +101,26 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
   }
   setMethodWarning('');
   setDeliveryEnabled(next);
+ }
+
+ function toggleStoreDelivery() {
+  const next = !storeDeliveryEnabled;
+  if (deliveryEnabled && !next && !platformDeliveryEnabled) {
+   setMethodWarning('يجب تفعيل جهة توصيل واحدة على الأقل عند تفعيل التوصيل.');
+   return;
+  }
+  setMethodWarning('');
+  setStoreDeliveryEnabled(next);
+ }
+
+ function togglePlatformDelivery() {
+  const next = !platformDeliveryEnabled;
+  if (deliveryEnabled && !next && !storeDeliveryEnabled) {
+   setMethodWarning('يجب تفعيل جهة توصيل واحدة على الأقل عند تفعيل التوصيل.');
+   return;
+  }
+  setMethodWarning('');
+  setPlatformDeliveryEnabled(next);
  }
 
  function toggleServiceArea(areaId: number) {
@@ -186,6 +215,33 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
       التوصيل
      </Button>
     </Row>
+    {deliveryEnabled ? (
+     <Stack gap="xs" testID="delivery-source-settings">
+      <Body align="right" color="muted">جهات التوصيل المفعّلة</Body>
+      <Row gap="sm" flexWrap="wrap">
+       <Button
+        flex={1}
+        compact
+        selected={platformDeliveryEnabled}
+        variant={platformDeliveryEnabled ? 'tonal' : 'secondary'}
+        disabled={busy}
+        onPress={togglePlatformDelivery}
+       >
+        كابتن بثواني
+       </Button>
+       <Button
+        flex={1}
+        compact
+        selected={storeDeliveryEnabled}
+        variant={storeDeliveryEnabled ? 'tonal' : 'secondary'}
+        disabled={busy}
+        onPress={toggleStoreDelivery}
+       >
+        كابتن المتجر
+       </Button>
+      </Row>
+     </Stack>
+    ) : null}
     {methodWarning ? (
      <Body align="right" role="alert" color="warning">
       {methodWarning}
@@ -200,6 +256,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
        pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,
        pickupEnabled,
        deliveryEnabled,
+       storeDeliveryEnabled,
+       platformDeliveryEnabled,
        revision: availability.revision,
       })
      }

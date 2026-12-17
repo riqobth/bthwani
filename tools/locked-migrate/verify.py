@@ -59,7 +59,7 @@ try:
     import json
     inspected=json.loads(cmd("docker","inspect",name))[0]
     volumes=[m["Name"] for m in inspected["Mounts"] if m["Type"]=="volume"]
-    wait(lambda:cmd("docker","exec",name,"pg_isready","-h","127.0.0.1","-U","postgres","-d","stores"))
+    wait(lambda:cmd("docker","exec",name,"pg_isready","-h","127.0.0.1","-U","postgres","-d","stores"),seconds=60)
     port=int(cmd("docker","port",name,"5432/tcp").removeprefix("127.0.0.1:"))
     # The same synthetic prerequisite as verify_dev.py; this is not a new role-separation experiment.
     sql("CREATE ROLE scope_runtime LOGIN PASSWORD '"+secrets.token_hex(24)+"'")
@@ -88,6 +88,26 @@ try:
         check("upgrade to v5 does not grant direct Store writes",result[0]==0 and version()=="5" and sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.stores','INSERT,UPDATE,DELETE')")=="t")
         result=finish(start(migrations,6))
         check("v6 preserves runtime privilege separation",result[0]==0 and version()=="6" and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,15))
+        check("pre-expiry schema applies",result[0]==0 and version()=="15")
+        sql("""INSERT INTO scope_probe.people VALUES (91),(92);
+            INSERT INTO scope_probe.identity_links VALUES (gen_random_uuid(),91);
+            INSERT INTO merchants.merchants VALUES (92,92,'active');
+            INSERT INTO merchants.store_owners VALUES (30,92);
+            INSERT INTO commerce.orders (id,request_id,customer_person_id,store_id,status,currency,total_minor,revision)
+            VALUES (91,gen_random_uuid(),91,30,'ready','YER',500,4);
+            INSERT INTO fulfillment.deliveries (order_id,stage) VALUES (91,'offered');
+            INSERT INTO fulfillment.events VALUES (91,4,91,'request',now()-interval '1 hour')""")
+        result=finish(start(migrations,16))
+        check("offer upgrade preserves original deadline",result[0]==0 and sql("SELECT d.offer_expires_at=e.recorded_at+interval '5 minutes' FROM fulfillment.deliveries d JOIN fulfillment.events e USING(order_id) WHERE d.order_id=91")=="t")
+        check("customer can withdraw an expired unclaimed offer",sql("SELECT delivery_status FROM commerce.customer_orders WHERE id=91")=="expired" and sql("SELECT fulfillment.act(provider_subject,91,4,'withdraw',NULL) FROM scope_probe.identity_links WHERE person_id=91")=="5")
+        sql("""DELETE FROM fulfillment.events WHERE order_id=91;
+            DELETE FROM fulfillment.deliveries WHERE order_id=91;
+            DELETE FROM commerce.orders WHERE id=91;
+            DELETE FROM merchants.store_owners WHERE store_id=30;
+            DELETE FROM merchants.merchants WHERE id=92;
+            DELETE FROM scope_probe.identity_links WHERE person_id=91;
+            DELETE FROM scope_probe.people WHERE id IN (91,92)""")
         result=finish(start(migrations,21))
         check("existing v21 reached before domain ownership upgrade",result[0]==0 and version()=="21")
         sql("INSERT INTO scope_probe.people VALUES (7001); INSERT INTO scope_probe.identity_links VALUES ('11111111-1111-4111-8111-111111117001',7001); INSERT INTO scope_probe.grants VALUES (7001,30,NULL)")
@@ -454,6 +474,38 @@ try:
         check("v56 retains prior publication reach, orders and stock with no independent table access",result[0]==0 and version()=="56" and before_policy==committed_order_state() and sql("SELECT count(*) FROM merchants.direct_stores")==sql("SELECT count(*) FROM merchants.published_stores") and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','UPDATE,INSERT,DELETE')")=="t")
         result=finish(start(migrations,57))
         check("v57 changes only pre-authorization policy without rewriting custody, stock or money",result[0]==0 and version()=="57" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,58))
+        check("v58 adds owner-scoped bounded journey history without direct journey table access",result[0]==0 and version()=="58" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,59))
+        check("v59 adds cursor-based history paging under the same owner and table boundaries",result[0]==0 and version()=="59" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        before_delivery_sources=committed_order_state()
+        result=finish(start(migrations,60))
+        check("v60 preserves existing order projections, stock and ledger while retaining existing Store Captain delivery routes",result[0]==0 and version()=="60" and before_delivery_sources[0]==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x)-'delivery_source' ORDER BY id),'[]'::jsonb) FROM commerce.orders x") and before_delivery_sources[1:]==committed_order_state()[1:] and sql("SELECT NOT EXISTS(SELECT FROM commerce.orders WHERE (handover_method='delivery' AND delivery_source IS DISTINCT FROM 'store') OR (handover_method IS DISTINCT FROM 'delivery' AND delivery_source IS NOT NULL))") == "t")
+        check("v60 exposes source-scoped reads and a least-privilege atomic checkout writer",sql("SELECT has_function_privilege('scope_runtime','commerce.create_order_with_delivery_source(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')") == "t")
+        before_eligibility=committed_order_state()
+        result=finish(start(migrations,61))
+        check("v61 preserves orders, stock, ledger and restricted transition access",result[0]==0 and version()=="61" and before_eligibility==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,62))
+        check("v62 retains order state and scoped board access without direct order access",result[0]==0 and version()=="62" and before_eligibility==committed_order_state() and sql("SELECT has_column_privilege('scope_runtime','fulfillment.captain_board','delivery_source','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT')")=="t")
+        before_projection=sql(attempt_snapshot)
+        result=finish(start(migrations,63))
+        check("v63 preserves reviewed attempts, orders, stock and ledger",result[0]==0 and version()=="63" and sql(attempt_snapshot)==before_projection and before_eligibility==committed_order_state())
+        with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
+            sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL routes platform and Store delivery offers to their selected Captain pools",sources.returncode==0)
+        check("delivery source fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,64))
+        check("v64 preserves orders, stock, ledger and defaults both delivery sources enabled",result[0]==0 and version()=="64" and before_eligibility==committed_order_state() and sql("SELECT bool_and(store_delivery_enabled AND platform_delivery_enabled) FROM merchants.store_availability") in ("t",""))
+        with (SOURCE.parent/"tests/store_delivery_sources.sql").open() as fixture:
+            store_sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL enforces Store delivery source configuration",store_sources.returncode==0)
+        check("store delivery sources fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,65))
+        check("v65 preserves orders, stock, ledger and keeps customer_addresses private",result[0]==0 and version()=="65" and before_eligibility==committed_order_state() and sql("SELECT has_table_privilege('scope_runtime','geography.customer_saved_addresses','SELECT') AND NOT has_table_privilege('scope_runtime','geography.customer_addresses','SELECT')")=="t")
+        with (SOURCE.parent/"tests/customer_addresses.sql").open() as fixture:
+            addr_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL enforces Customer saved addresses isolation, defaults, limits and inactive areas",addr_fixture.returncode==0)
+        check("customer addresses fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

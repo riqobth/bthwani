@@ -48,7 +48,7 @@ async function verify() {
       const panel = page.getByTestId('service-areas-settings');
       await panel.waitFor();
       await panel.getByRole('button', { name: areaLabel, exact: true }).click();
-      const saveReq = page.waitForResponse(r => r.url() === `${url}/stores/${storeId}/availability?includeServiceAreas=true` && r.request().method() === 'PUT');
+      const saveReq = page.waitForResponse(r => new URL(r.url()).pathname === `/stores/${storeId}/availability` && r.request().method() === 'PUT');
       await panel.getByRole('button', { name: 'حفظ مناطق التوصيل', exact: true }).click();
       const saveResp = await saveReq;
       assert.equal(saveResp.status(), 200);
@@ -106,7 +106,14 @@ async function verify() {
       await custPage.getByRole('button', { name: /^إضافة / }).first().click();
       const handoverChoice = custPage.getByTestId('checkout-handover-choice');
       await handoverChoice.waitFor();
-      await handoverChoice.getByRole('button', { name: 'توصيل', exact: true }).click();
+      const bthwaniCaptain = handoverChoice.getByRole('button', { name: 'كابتن بثواني', exact: true });
+      const storeCaptain = handoverChoice.getByRole('button', { name: 'كابتن المتجر', exact: true });
+      const customerPickup = handoverChoice.getByRole('button', { name: 'الاستلام من المتجر', exact: true });
+      assert.equal(await bthwaniCaptain.count(), 1);
+      assert.equal(await storeCaptain.count(), 1);
+      assert.equal(await customerPickup.count(), 1);
+      await bthwaniCaptain.click();
+      assert.equal(await bthwaniCaptain.getAttribute('aria-pressed'), 'true');
       await custPage.getByLabel('اسم المستلم').fill('سالم المتصفح');
       await custPage.getByLabel('عنوان التوصيل').fill('شارع المعلا 7');
       const orderRespPromise = custPage.waitForResponse(r => r.url() === `${url}/orders` && r.request().method() === 'POST');
@@ -115,6 +122,7 @@ async function verify() {
       assert.equal(orderResp.status(), 200);
       const createdOrder = await orderResp.json();
       assert.equal(createdOrder.handoverMethod, 'delivery');
+      assert.equal(createdOrder.deliverySource, 'bthwani');
       assert.equal(createdOrder.deliveryDestination?.recipientName, 'سالم المتصفح');
       await custPage.getByText(`توصيل إلى: ${areaLabel} · سالم المتصفح · شارع المعلا 7`, { exact: true }).waitFor();
       console.log('PASS Merchant assigns Store service areas and Customer filters, views, and checks out with delivery destination');
@@ -249,7 +257,7 @@ async function verify() {
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
     await page.getByText('تعديل المسودة',{exact:true}).waitFor();
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
-    const availabilityURL = `${url}/stores/${committed.id}/availability?includeServiceAreas=true`;
+    const availabilityURL = `${url}/stores/${committed.id}/availability?includeServiceAreas=true&includeDeliverySources=true`;
     const pickupToggle = page.getByRole('button',{name:'الاستلام من المتجر',exact:true});
     const draftPickupChange = async () => {
       assert.equal(await pickupToggle.getAttribute('aria-pressed'),'true');
@@ -281,7 +289,7 @@ async function verify() {
     await sunday.getByRole('button',{name:'إضافة فترة',exact:true}).click();
     await page.getByLabel('الأحد الفترة 1 وقت الفتح',{exact:true}).fill('22:00');
     await page.getByLabel('الأحد الفترة 1 وقت الإغلاق',{exact:true}).fill('02:00');
-    const scheduleSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
+    const scheduleSave = page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ ساعات العمل',exact:true}).click();
     const scheduleResponse = await scheduleSave;
     assert.equal(scheduleResponse.status(),200);
@@ -291,6 +299,7 @@ async function verify() {
     assert.equal(scheduleResponse.request().postDataJSON().pickupEnabled,true);
     assert.deepEqual(await scheduleResponse.json(),{
       acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,
+      storeDeliveryEnabled:true,platformDeliveryEnabled:true,
       scheduleEnabled:true,openNow:scheduleOpen,timeZone:'Asia/Aden',
       weeklyHours:[[{opensAt:'22:00',closesAt:'02:00'}],[],[],[],[],[],[]],closedDates:[],serviceAreas:[],revision:'4',
     });
@@ -307,7 +316,7 @@ async function verify() {
     await page.getByLabel('تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD',{exact:true}).fill(adenDate);
     await page.getByRole('button',{name:'إضافة تاريخ',exact:true}).click();
     await draftPickupChange();
-    const closureSave = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
+    const closureSave = page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
     const closureResponse = await closureSave;
     assert.equal(closureResponse.status(),200);
@@ -319,7 +328,7 @@ async function verify() {
     await page.getByText('تم حفظ تواريخ الإغلاق الاستثنائية.',{exact:true}).waitFor();
     await page.getByTestId(`schedule-closure-${adenDate}`).waitFor();
     await page.getByTestId(`schedule-closure-${adenDate}`).getByRole('button',{name:'حذف',exact:true}).click();
-    const closureRemoval = page.waitForResponse(r=>r.url()===url+'/stores/'+committed.id+'/availability?includeServiceAreas=true'&&r.request().method()==='PUT');
+    const closureRemoval = page.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+committed.id+'/availability'&&r.request().method()==='PUT');
     await page.getByRole('button',{name:'حفظ تواريخ الإغلاق',exact:true}).click();
     const removalResponse = await closureRemoval;
     assert.equal(removalResponse.status(),200);

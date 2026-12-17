@@ -34,3 +34,34 @@ FROM geography.operator_service_areas WHERE city_id=sqlc.arg(city_id)::bigint LI
 -- name: ReadOperatorServiceArea :one
 SELECT service_area_id, city_id, service_area_name, service_area_active, service_area_revision
 FROM geography.operator_service_areas WHERE service_area_id=sqlc.arg(service_area_id)::bigint;
+
+-- name: ListCustomerAddresses :many
+SELECT id, label, service_area_id, city_id, country_code, city_name,
+       service_area_name, service_area_active, address, recipient_name, is_default, revision
+FROM geography.customer_saved_addresses
+WHERE provider_subject = sqlc.arg(subject)::uuid
+ORDER BY is_default DESC, id DESC;
+
+-- name: GetCustomerAddress :one
+SELECT id, label, service_area_id, city_id, country_code, city_name,
+       service_area_name, service_area_active, address, recipient_name, is_default, revision
+FROM geography.customer_saved_addresses
+WHERE provider_subject = sqlc.arg(subject)::uuid AND id = sqlc.arg(id)::bigint;
+
+-- name: CreateCustomerAddress :one
+SELECT geography.create_customer_address(
+    sqlc.arg(subject)::uuid, sqlc.arg(label)::text, sqlc.arg(service_area_id)::bigint,
+    sqlc.arg(address)::text, sqlc.arg(recipient_name)::text, sqlc.arg(is_default)::boolean
+)::bigint AS id;
+
+-- name: UpdateCustomerAddress :one
+SELECT geography.update_customer_address(
+    sqlc.arg(subject)::uuid, sqlc.arg(id)::bigint, sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(label)::text, sqlc.arg(service_area_id)::bigint,
+    sqlc.arg(address)::text, sqlc.arg(recipient_name)::text, sqlc.arg(is_default)::boolean
+)::bigint AS revision;
+
+-- name: DeleteCustomerAddress :one
+SELECT geography.delete_customer_address(
+    sqlc.arg(subject)::uuid, sqlc.arg(id)::bigint, sqlc.arg(expected_revision)::bigint
+)::bigint AS result;

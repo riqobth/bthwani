@@ -1,5 +1,5 @@
 -- name: CaptainTasks :many
-SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds,
+SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,
        coalesce(delivery_address, '')::text AS delivery_address,
        coalesce(recipient_name, '')::text AS recipient_name

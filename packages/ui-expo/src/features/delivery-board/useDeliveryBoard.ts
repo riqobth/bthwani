@@ -23,7 +23,7 @@ function connect(){
  }catch{return null}
 }
 
-export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]>){
+export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>){
  const client=useMemo(connect,[]);
  const stored=useMemo(()=>nativeDevelopmentSession(role),[role]);
  const [session,setSession]=useState<Session|null>(()=>Platform.OS==='web'?{mode:'browser'}:stored.read());
@@ -60,7 +60,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    rows:setRows,
    recovered:()=>setMessage(value=>value===retryMessage?'':value),
    failure:(e,retrying)=>{
-    setRows(null);setAccount(undefined);
+    if(!retrying){setRows(null);setAccount(undefined)}
     if(e instanceof ServiceError&&e.status===401){
      stored.remember(null);setSession(null);setMessage('');return;
     }
