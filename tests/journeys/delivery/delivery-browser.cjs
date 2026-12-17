@@ -839,6 +839,15 @@ async function verify() {
    assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
    assert.equal(await courier.getByText(/Synthetic Customer/).count(),0);
    await courier.getByText('قبول المهمة',{exact:true}).waitFor();
+   const countdown=courier.getByText(/متبقي للقبول [0-9]+ ثانية/);
+   const starting=Number((await countdown.innerText()).match(/[0-9]+/)[0]);
+   // Only the Captain's wall clock moves. Server deadlines and elapsed time
+   // continue normally; an offer must neither disappear nor gain an hour.
+   await courier.evaluate(()=>{const realNow=Date.now.bind(Date);Date.now=()=>realNow()+3600000});
+   const decreasing=Array.from({length:5},(_,i)=>starting-i-1).join('|');
+   await courier.getByText(new RegExp(`^متبقي للقبول (${decreasing}) ثانية$`)).waitFor({timeout:6000});
+   assert.equal(await courier.getByText('قبول المهمة',{exact:true}).count(),1);
+   console.log('PASS Captain offer countdown survives wall-clock adjustment without hiding or extending the offer');
    for(const page of [buyer,courier]){
     await page.getByText('تسجيل الخروج',{exact:true}).click();
     await page.getByText('دخول',{exact:true}).waitFor();

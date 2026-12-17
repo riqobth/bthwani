@@ -24,3 +24,9 @@ Customer handoff input accepts Arabic-Indic and Extended Arabic-Indic decimal di
 After confirming rejection, the Merchant reads current orders and affected stock if the write reply is lost, without replaying the command. If the stock read fails, the earlier quantity cannot be edited; retry reads only the Store catalogue while keeping available order state visible.
 
 If the reoffer reply is lost and a fresh Store order read shows the task is offered, tell the Merchant it is awaiting a Captain. Do not replay the reassignment or show the destination to an unassigned Captain.
+
+Display the server-provided availability and offer durations using elapsed
+monotonic time. A device clock adjustment must neither hide a live offer nor
+extend it; the server remains authoritative. Stop the one-second UI countdown
+when availability ends without stopping the existing board refresh or hiding
+an assigned task.

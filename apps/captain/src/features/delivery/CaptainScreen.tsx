@@ -8,12 +8,16 @@ import { Mission } from './Mission';
 type Board={tasks:CaptainTask[];revision:string;start:number;expires:number};
 function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;commit:Commit}){
  const {revision,expires}=board;
- const [now,setNow]=useState(Date.now);
+ const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{
-  setNow(Date.now());
-  if(expires<=Date.now())return;
-  const timer=setInterval(()=>setNow(Date.now()),1000);
-  return ()=>clearInterval(timer);
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  function tick(){
+   const current=performance.now();
+   setNow(current);
+   if(current<expires)timer=setTimeout(tick,Math.min(1000,Math.ceil(expires-current)));
+  }
+  tick();
+  return ()=>{if(timer!==undefined)clearTimeout(timer)};
  },[expires]);
  const minutes=Math.max(0,Math.ceil((expires-now)/60000));
  const secondsLeft=(task:CaptainTask)=>Math.ceil((Math.min(expires,board.start+(task.offerSeconds??0)*1000)-now)/1000);
@@ -42,7 +46,8 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
 export default function Captain(){
  return <DeliveryBoard<Board> enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل المتاحة من بثواني والمتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
   load={async(client,session)=>{
-   const start=Date.now();
+   // Apply server durations to a monotonic request start, not the device wall clock.
+   const start=performance.now();
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
    return [{tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
   }}
