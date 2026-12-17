@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain, merchantToken, review] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantLogin, review, storeName] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -57,16 +57,38 @@ async function verify() {
    await card.getByText('الدفع بالمحفظة',{exact:true}).click();
    await card.getByRole('button',{name:/^تأكيد حجز /}).click();
    await card.getByText('المبلغ محجوز في المحفظة',{exact:true}).waitFor();
-   const transition=async(action,revision)=>{
-    const result=await fetch(url+'/stores/'+order.storeId+'/orders/'+order.id+'/transition',{
-     method:'POST',headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
-     body:JSON.stringify({action,revision})
-    });
-    assert.equal(result.status,200);
+   const merchantContext=await browser.newContext();
+   const merchant=await merchantContext.newPage();
+   const merchantRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/merchant/dist');
+   await merchant.route(url+'/**',route=>{
+    const pathname=new URL(route.request().url()).pathname;
+    if(pathname==='/')return route.fulfill({path:path.join(merchantRoot,'index.html')});
+    if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
+     const file=path.resolve(merchantRoot,'.'+pathname);
+     assert.ok(file.startsWith(merchantRoot+path.sep));
+     return route.fulfill({path:file});
+    }
+    return route.continue();
+   });
+   await coverage.start(merchant,'merchant',url);
+   await merchant.goto(url);
+   await verifyBrandFont(merchant,'merchant');
+   await merchant.getByLabel('البريد الإلكتروني').fill(merchantLogin[0]);
+   await merchant.getByLabel('كلمة المرور').fill(merchantLogin[1]);
+   await merchant.getByText('دخول',{exact:true}).click();
+   await merchant.getByText(storeName,{exact:true}).first().click();
+   const merchantCard=merchant.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+   await merchantCard.getByText('جهة التوصيل: كابتن بثواني',{exact:true}).waitFor();
+   const transition=async(action,label)=>{
+    const response=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+order.storeId+'/orders/'+order.id+'/transition'&&r.request().method()==='POST');
+    await merchantCard.getByRole('button',{name:label,exact:true}).click();
+    const result=await response;
+    assert.equal(result.status(),200);
+    assert.equal(result.request().postDataJSON().action,action);
     assert.equal((await result.json()).deliverySource,'bthwani');
    };
-   await transition('accept','1');
-   await transition('mark_ready','2');
+   await transition('accept','قبول الطلب');
+   await transition('mark_ready','تجهيز الطلب');
    await buyer.getByText('تحديث الآن',{exact:true}).click();
    await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();
    await card.getByText('بانتظار كابتن',{exact:true}).waitFor();
@@ -76,7 +98,10 @@ async function verify() {
    assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
    await courier.getByText('قبول المهمة',{exact:true}).click();
    await courier.getByText(/توصيل إلى:/).waitFor();
-   await transition('authorize','5');
+   await merchant.getByText('تحديث الطلبات والتوصيل',{exact:true}).click();
+   await transition('authorize','السماح بالاستلام');
+   await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText(source,{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
    await courier.getByText('استلمت الطلب من المتجر',{exact:true}).click();
    await courier.getByText('عرض رمز التسليم',{exact:true}).click();

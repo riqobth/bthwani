@@ -10,3 +10,5 @@
 Use the [local qualification environment](../../docs/DEVELOPMENT.md#continuous-live-development) and synthetic accounts. Integration and wider fleet acceptance remain on [#55](https://github.com/riqobth/bthwani/issues/55).
 
 T05 verifies legacy and opt-in checkout reads against the original saved command in PostgreSQL and HTTP.
+
+T06 exercises Merchant sign-in, acceptance, preparation and handover authorization in the real Merchant Web app during the platform delivery journey.

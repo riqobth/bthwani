@@ -1407,7 +1407,7 @@ try:
    check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
    check('synthetic funding for platform delivery',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
    funded=get('/wallet',a[1])[1][0]['balanceMinor']
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[1],platform_req]),text=True,timeout=110,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name']]),text=True,timeout=110,check=True)
    status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
    check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
    received=receipt['order']
