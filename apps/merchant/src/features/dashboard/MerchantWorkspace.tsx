@@ -1,3 +1,4 @@
+import type {StockLocationActions} from '../catalog/StockTransferPanel';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
@@ -340,6 +341,25 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   movements:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockMovements(s,storeId,itemId,stockId,before)),
   reservations:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockReservations(s,storeId,itemId,stockId,before)),
  };
+ const stockLocations:StockLocationActions={
+  read:async itemId=>{
+   if(!client||!session||!selected||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
+   return client.stockLocations(session,selected.id,itemId);
+  },
+  transfer:async(itemId,stockId,input)=>{
+   if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
+   const storeId=selected.id;
+   setBusy(true);setError('');
+   try{
+    const result=await client.transferStock(session,storeId,itemId,stockId,input);
+    const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
+    if(offers.status==='fulfilled')setItems(offers.value);
+    else setError('سُجّل النقل؛ حدّث المتجر قبل تعديل كميات الكتالوج.');
+    if(snapshot.status==='fulfilled')setStockDetail({storeId,itemId,result:snapshot.value});
+    return result;
+   }finally{setBusy(false)}
+  },
+ };
  async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   const [rows,methods]=await Promise.all([api.storeOrders(s,storeId),api.storeAvailability(s,storeId)]);
   setAvailability(methods);setOrders(rows);
@@ -583,7 +603,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
      {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:null}
-     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {!items&&orders?<Stack gap="sm">
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>

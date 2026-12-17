@@ -1,8 +1,9 @@
+import {StockTransferPanel,type StockLocationActions} from './StockTransferPanel';
 import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import { useRef, useState } from 'react';
 import type { StockDetail, StockMovementPage, StockReservationPage } from '@bthwani/api-client';
 
-const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك'};
+const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 export type StockInspection={
  storeId:number;
@@ -15,14 +16,17 @@ export type ReadStockHistory={
  reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
 };
 
-export function StockDetailPanel({result,busy,onReload,onClose,history}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions}){
  const detail=typeof result==='object'?result:null;
  return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
   <SectionTitle align="right">تفاصيل المخزون</SectionTitle>
   {result==='loading'?<Body align="right" role="status">جارٍ تحميل تفاصيل المخزون.</Body>:null}
   {result==='unavailable'?<Body align="right" role="alert" color="warning">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Body>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
-  {detail?<StockSnapshot detail={detail} busy={busy} history={history}/>:null}
+  {detail?<>
+   <StockTransferPanel key={detail.stockId} itemId={detail.itemId} actions={locations} busy={busy}/>
+   <StockSnapshot detail={detail} busy={busy} history={history}/>
+  </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>
  </Stack>
 }

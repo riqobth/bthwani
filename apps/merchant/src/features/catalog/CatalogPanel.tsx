@@ -1,3 +1,4 @@
+import type {StockLocationActions} from './StockTransferPanel';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
@@ -18,12 +19,13 @@ type Props = {
  onStock: (itemId:number)=>void;
  onCloseStock: ()=>void;
  stockHistory: ReadStockHistory;
+ stockLocations: StockLocationActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, onCreateShared, onCreate, onUpdate }: Props) {
+export function CatalogPanel({ items, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onUpdate }: Props) {
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -78,7 +80,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
        المخزون: {item.stockQty} · {item.available ? 'متاح' : 'متوقف'}
       </Body>
       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
-      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory}/>:null}
+      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations}/>:null}
       <Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>}

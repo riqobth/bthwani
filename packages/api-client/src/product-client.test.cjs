@@ -794,6 +794,31 @@ test('scoped inventory readback validates association, bounded evidence and deni
  }finally{global.fetch=originalFetch}
 });
 
+test('branch stock transfer verifies exact receipt scope and current Stock',async()=>{
+ const stockId='a0710000-0000-4000-8000-000000000001',branchId='a0710000-0000-4000-8000-000000000002';
+ const requestId='a0710000-0000-4000-8000-000000000003';
+ const input={requestId,branchId,direction:'to_branch',quantity:3,revision:'1'};
+ const receipt={requestId,branchId,direction:'to_branch',quantity:3,revision:'2',
+  storeId:7,itemId:8,stockId,unit:'piece',branchName:'Branch',availableAfter:5,branchAvailableAfter:3};
+ const read=()=>client('native').transferStock(native,7,8,stockId,input);
+ try{
+  const request=fixture(receipt);
+  assert.deepEqual(await read(),receipt);
+  assert.equal(new URL(request[0].url).pathname,'/stores/7/items/8/stock/locations');
+  assert.equal(request[0].method,'POST');
+  for(const bad of [{...receipt,quantity:4},{...receipt,branchId:requestId},{...receipt,requestId:branchId},
+   {...receipt,stockId:branchId},{...receipt,storeId:6},{...receipt,itemId:9},{...receipt,availableAfter:-1}]){
+   fixture(bad);await assert.rejects(read(),rejected(503));
+  }
+  const snapshot={storeId:7,itemId:8,stockId,unit:'piece',availableQty:5,revision:'2',
+   branches:[{id:branchId,name:'Branch',enabled:true,availableQty:3}],lastTransfer:receipt};
+  fixture(snapshot);assert.deepEqual(await client('native').stockLocations(native,7,8),snapshot);
+  for(const bad of [{...snapshot,branches:[...snapshot.branches,...snapshot.branches]},{...snapshot,lastTransfer:{...receipt,stockId:branchId}}]){
+   fixture(bad);await assert.rejects(client('native').stockLocations(native,7,8),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('older inventory movement pages preserve scope and exact exclusive cursor order',async()=>{
  const stockId='b2900000-0000-4000-8000-000000000001';
  const before='9007199254740995';

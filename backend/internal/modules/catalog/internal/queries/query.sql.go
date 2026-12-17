@@ -154,6 +154,24 @@ func (q *Queries) GetOwnerStockDetail(ctx context.Context, arg GetOwnerStockDeta
 	return detail, err
 }
 
+const getOwnerStockLocations = `-- name: GetOwnerStockLocations :one
+SELECT inventory.owner_stock_locations($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS detail
+`
+
+type GetOwnerStockLocationsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+}
+
+func (q *Queries) GetOwnerStockLocations(ctx context.Context, arg GetOwnerStockLocationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getOwnerStockLocations, arg.Subject, arg.TargetStore, arg.TargetOffer)
+	var detail []byte
+	err := row.Scan(&detail)
+	return detail, err
+}
+
 const getOwnerStockMovements = `-- name: GetOwnerStockMovements :one
 SELECT inventory.owner_stock_movements($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS page
@@ -285,6 +303,39 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Ca
 		return nil, err
 	}
 	return items, nil
+}
+
+const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one
+SELECT inventory.transfer_branch_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::text,$7::integer,$8::bigint)::jsonb AS receipt
+`
+
+type TransferOwnerBranchStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Branch      pgtype.UUID
+	Flow        string
+	Units       int32
+	Expected    int64
+}
+
+func (q *Queries) TransferOwnerBranchStock(ctx context.Context, arg TransferOwnerBranchStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, transferOwnerBranchStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Branch,
+		arg.Flow,
+		arg.Units,
+		arg.Expected,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
 }
 
 const updateCatalogItem = `-- name: UpdateCatalogItem :one

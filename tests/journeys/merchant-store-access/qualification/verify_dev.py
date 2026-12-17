@@ -1,4 +1,5 @@
 import sys, select
+import concurrent.futures
 import re, shutil, signal, hashlib, html.parser, os, pathlib, secrets, subprocess as sp, tempfile, time, socket, json, urllib.request, urllib.error, urllib.parse, http.cookiejar
 from postman_evidence import run_collection
 ROOT=pathlib.Path(os.environ['BTHWANI_WORKTREE']).resolve()
@@ -6,8 +7,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -222,7 +223,7 @@ try:
    check('foreign Customer and runtime cannot read pickup snapshots directly',get(f"/orders/{order['id']}",merchant[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=='t')
    actual=get(store_path+'/orders',merchant[1])
    check('merchant sees selected immutable pickup location on its owned order',actual[0]==200 and len(actual[1])==1 and actual[1][0]['pickupLocation']==view)
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -232,6 +233,53 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if sys.argv[1:]==['--stock-transfer-only']:
+    stage='branch stock transfer'
+    item_id=f_item['id']; store_path=f'/stores/{f_store_id}'
+    item_path=f'{store_path}/items/{item_id}'
+    locations=item_path+'/stock/locations'
+    st,city=call(url,'/operator/cities','POST',{'name':'مدينة المخزون','countryCode':'YE'},token(c[1]))
+    assert st==200
+    st,zone=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة المخزون'},token(c[1]))
+    assert st==200
+    branch_id='a0710000-0000-4000-8000-000000000001'; branch_name='فرع المخزون التجريبي'
+    branch_path=store_path+'/branches/'+branch_id
+    branch={'name':branch_name,'address':'شارع الفرع 7','serviceAreaId':zone['id'],'enabled':True,'revision':'0'}
+    assert call(url,branch_path,'PUT',branch,token(a[1]))[0]==200
+    order={'requestId':'a0710000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':item_id,'quantity':2}]}
+    st,held=call(url,'/orders','POST',order,token(b[1]))
+    assert st==200
+    transfer_id='a0710000-0000-4000-8000-000000000003'
+    def transfer(body,who=a):return call(url,locations,'POST',body,token(who[1]))
+    balance=get(locations,a[1])[1]
+    initial={'requestId':transfer_id,'branchId':branch_id,'direction':'to_branch','quantity':9,'revision':balance['revision']}
+    check('only the current Store owner can read or transfer Stock, and held stock cannot move',
+     get(locations,b[1])[0]==404 and call(url,locations)[0]==401 and transfer(initial,b)[0]==404 and transfer(initial)[0]==409)
+    check('failed transfer does not create branch balance or receipt',get(locations,a[1])[1]==balance and sql('SELECT count(*) FROM inventory.branch_transfers')=='0')
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-transfer-browser.cjs'],input=json.dumps([url,a[2],a[3],'متجر سريع',f_store_id,item_id,branch_name]),text=True,timeout=90,check=True)
+    current=get(locations,a[1])[1]
+    last=current['lastTransfer']
+    check('one native receipt has exactly two matching legs and leaves hold untouched',
+     current['availableQty']==5 and current['branches'][0]['availableQty']==3 and sql('SELECT count(*) FROM inventory.branch_transfers')=='1' and
+     sql("SELECT string_agg(kind,',' ORDER BY kind) FROM inventory.movements WHERE transfer_id IS NOT NULL")=='transfer_in,transfer_out' and get(item_path+'/stock',a[1])[1]['heldQty']=='2')
+    replay={**initial,'requestId':last['requestId'],'quantity':3}
+    check('changed intent with the same request ID conflicts; replay is immutable',transfer({**replay,'quantity':4})[0]==409 and transfer(replay)==(200,last))
+    check('branch stock does not increase new checkout availability',call(url,'/orders','POST',{**order,'requestId':'a0710000-0000-4000-8000-000000000004','items':[{'itemId':item_id,'quantity':6}]},token(b[1]))[0]==409)
+    next_req={**initial,'quantity':1,'revision':current['revision']}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     races=list(pool.map(transfer,[next_req,{**next_req,'requestId':'a0710000-0000-4000-8000-000000000005'}]))
+    check('two concurrent intents on the same revision produce exactly one transfer',sorted(r[0] for r in races)==[200,409] and sql('SELECT count(*) FROM inventory.branch_transfers')=='2')
+    check('branch address and unit cannot relabel existing located stock',call(url,branch_path,'PUT',{**branch,'address':'عنوان مختلف','revision':'1'},token(a[1]))[0]==409 and
+      call(url,item_path,'PUT',{'title':'خبز بر','unit':'كرتون','priceMinor':250,'currency':'YER','stockQty':4,'available':True,'revision':get(locations,a[1])[1]['revision']},token(a[1]))[0]==409)
+    check('branch can be deactivated without losing its stock',call(url,branch_path,'PUT',{**branch,'enabled':False,'revision':'1'},token(a[1]))[0]==200)
+    restore={**initial,'requestId':'a0710000-0000-4000-8000-000000000006','quantity':4,'revision':get(locations,a[1])[1]['revision']}
+    check('disabled branch refuses inbound stock but can return it',transfer(restore)[0]==409 and transfer({**restore,'direction':'from_branch'})[0]==200)
+    st,balanced=get(locations,a[1])
+    check('return restores original unlocated free amount and preserves original order hold',st==200 and balanced['availableQty']==8 and balanced['branches'][0]['availableQty']==0 and get(item_path+'/stock',a[1])[1]['heldQty']=='2')
+    sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
+    check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
    if sys.argv[1:] in (['--order-readback-only'],['--order-history-browser-only']):
     stage='focused order readback/history setup'
     st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
@@ -446,7 +494,6 @@ try:
   check('browser B login accepted',status in (200,204,302,303))
   check('browser B scoped list',browser_call(b2,'/stores')==(200,[{'id':20,'name':'Store B'}]))
   check('gateway does not expose provider admin',browser_call(outsider,'/admin/identities')[0]==404)
-  import concurrent.futures
   draft={'name':'متجر تجريبي','requestId':'7e12f82c-ec9a-4b72-a013-02bdfeecb711'}
   def create(t,body=draft):return call(url,'/stores','POST',body,token(t))
   check('wrong identity context cannot create',call(url,'/stores','POST',draft,{**token(a[1]),'X-Merchant-Context':'0'*64})[0]==403)

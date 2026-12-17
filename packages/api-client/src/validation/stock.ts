@@ -1,4 +1,4 @@
-import type { StockDetail, StockMovementPage, StockReservationPage } from '../contracts';
+import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
@@ -31,21 +31,22 @@ function validateMovements(rows:unknown[],before?:string){
  let previous=before;
  for(const row of rows){
   if(!record(row)||Object.keys(row).length!==10||!validStockMovementCursor(row.id)||
-   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume'].includes(row.kind))||
+   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out'].includes(row.kind))||
    (typeof row.origin!=='string'||!['legacy_baseline','native'].includes(row.origin))||!qty(row.availableAfter)||
    !(row.availableBefore===null||qty(row.availableBefore))||!(row.quantity===null||positive(row.quantity))||!date(row.recordedAt))fail();
   unit(row.unit);if(row.previousUnit!==null)unit(row.previousUnit);
   const opening=row.kind==='opening',orderEffect=['reserve','release','consume'].includes(String(row.kind));
+  const transfer=row.kind==='transfer_in'||row.kind==='transfer_out';
   if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
-   orderEffect!==(row.orderId!==null)||orderEffect!==(row.quantity!==null)||
+   orderEffect!==(row.orderId!==null)||(orderEffect||transfer)!==(row.quantity!==null)||
    row.origin==='legacy_baseline'&&!opening)fail();
   // Preserve the movement owner's exact unit and balance invariants on readback.
   if(!opening){
    if(!qty(row.availableBefore)||(row.kind==='unit_recount')!==(row.previousUnit!==row.unit))fail();
-   if(orderEffect){
+   if(orderEffect||transfer){
     if(!positive(row.quantity))fail();
-    if(row.kind==='reserve'&&row.availableBefore-row.availableAfter!==row.quantity||
-     row.kind==='release'&&row.availableAfter-row.availableBefore!==row.quantity||
+    if((row.kind==='reserve'||row.kind==='transfer_out')&&row.availableBefore-row.availableAfter!==row.quantity||
+     (row.kind==='release'||row.kind==='transfer_in')&&row.availableAfter-row.availableBefore!==row.quantity||
      row.kind==='consume'&&row.availableAfter!==row.availableBefore)fail();
    }
   }
@@ -80,4 +81,36 @@ export function parseStockReservationPage(value:unknown,before:number):StockRese
   value.reservations.length>20||value.more&&value.reservations.length!==20)fail();
  validateReservations(value.reservations,before);
  return value as unknown as StockReservationPage;
+}
+
+
+const direction=(v:unknown)=>v==='to_branch'||v==='from_branch';
+export function validStockTransferInput(value:StockTransferInput){
+ return isNonNilUuid(value.branchId)&&isNonNilUuid(value.requestId)&&direction(value.direction)&&
+  positive(value.quantity)&&validStockMovementCursor(value.revision);
+}
+export function parseStockTransferReceipt(value:unknown):StockTransferReceipt{
+ if(!record(value)||Object.keys(value).length!==12||!storeId(value.storeId)||!storeId(value.itemId)||
+  !isNonNilUuid(value.stockId)||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.branchId)||
+  !direction(value.direction)||!positive(value.quantity)||!qty(value.availableAfter)||
+  !qty(value.branchAvailableAfter)||!validStockMovementCursor(value.revision))fail();
+ unit(value.unit);trimmedText(value.branchName,100,503);
+ return value as unknown as StockTransferReceipt;
+}
+export function parseStockLocationBalances(value:unknown):StockLocationBalances{
+ if(!record(value)||Object.keys(value).length!==8||!storeId(value.storeId)||!storeId(value.itemId)||
+  !isNonNilUuid(value.stockId)||!qty(value.availableQty)||!validStockMovementCursor(value.revision)||
+  !Array.isArray(value.branches)||value.branches.length>30)fail();
+ unit(value.unit);
+ const ids=new Set<string>();
+ for(const row of value.branches){
+  if(!record(row)||Object.keys(row).length!==4||!isNonNilUuid(row.id)||ids.has(row.id)||
+    typeof row.enabled!=='boolean'||!qty(row.availableQty))fail();
+  trimmedText(row.name,100,503);ids.add(row.id);
+ }
+ if(value.lastTransfer!==null){
+  const last=parseStockTransferReceipt(value.lastTransfer);
+  if(last.storeId!==value.storeId||last.stockId!==value.stockId||!ids.has(last.branchId))fail();
+ }
+ return value as unknown as StockLocationBalances;
 }

@@ -1,0 +1,7 @@
+# Verification
+
+- Qualify upgrade from retained v70 without rewriting old balances or orders.
+- Exercise transfer, replay, changed intent, concurrency, revoked scope,
+  insufficient free stock and return from a disabled branch on PostgreSQL.
+- Verify the Merchant reads both locations and can recover a lost response
+  without duplicating a transfer. Ensure checkout still uses unlocated stock.
