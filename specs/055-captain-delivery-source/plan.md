@@ -6,6 +6,10 @@ Commerce snapshots the choice on the order. Deriving it from membership would mi
 2. Older clients validate exact field counts. Preserve their response by default. The [OpenAPI](../../backend/contracts/http/openapi.json) operation `ListCaptainTasks` exposes `includeDeliverySource` for newer clients. Omit unknown historical sources. Reject invalid pool values in the [client](../../packages/api-client/src/validation/fulfillment.ts).
 3. Show the recorded choice on [Mission](../../apps/captain/src/features/delivery/Mission.tsx) and during [Customer recovery](../../apps/customer/src/features/discovery/Market.tsx). Keep availability, affiliation and proof separate. The existing Merchant and Customer order views read the same snapshot.
 
+4. Clear the visible Captain board when its identity or task read fails. Retry transient reads in the existing sequential poll; require a fresh authorized projection before bringing back controls or private fields. For Captain delivery write conflicts or missing tasks, discard the previous actionable projection before the ensuing readback. Preserve Customer partial reads and receipt error handling.
+
+5. Recover the Merchant order board through its existing Store-scoped order and availability reads. Distinguish unavailable from empty, suppress stale commands, and keep the stock refresh following a confirmed rejection separate from the order transition. No new authority, endpoint or background writer.
+
 ## Legacy checkout reads
 
 [Migration 63](../../backend/database/migrations/00063_legacy_delivery_attempt_projection.sql) removes delivery source from the legacy projection alongside handover and destination. Opt-in retains the full original command.

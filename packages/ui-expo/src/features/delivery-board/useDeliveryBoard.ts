@@ -96,6 +96,8 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    else if(kind==='logout')setMessage('لم يتأكد تسجيل الخروج. أعد المحاولة.');
    else if(kind==='order'&&e instanceof ServiceError&&[400,404,409].includes(e.status)){
     setRows(null);setMessage(conflict);
+   }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&[404,409].includes(e.status)){
+    setRows(null);setMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
    }else if(e instanceof ServiceError&&e.status===409){
     setMessage(receipt?'تحقّق من الرمز وحالة الطلب وانتظر ثلاث ثوانٍ قبل المحاولة.':'تغيّرت الحالة أو لم تتحقق شروط التوصيل. تأكّد من الدفع وجاهزية الطلب.');
    }else{

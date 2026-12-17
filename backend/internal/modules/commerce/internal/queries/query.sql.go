@@ -100,59 +100,6 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 	return order_id, err
 }
 
-const getCustomerOrder = `-- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2
-`
-
-type GetCustomerOrderParams struct {
-	ProviderSubject pgtype.UUID
-	ID              int64
-}
-
-type GetCustomerOrderRow struct {
-	ID                      int64
-	StoreID                 int64
-	Status                  string
-	Currency                string
-	TotalMinor              int64
-	Revision                int64
-	DeliveryStatus          string
-	PaymentStatus           string
-	HandoverMethod          pgtype.Text
-	DeliveryServiceAreaID   pgtype.Int8
-	DeliveryCityName        pgtype.Text
-	DeliveryServiceAreaName pgtype.Text
-	DeliveryAddress         pgtype.Text
-	RecipientName           pgtype.Text
-	DeliverySource          pgtype.Text
-}
-
-func (q *Queries) GetCustomerOrder(ctx context.Context, arg GetCustomerOrderParams) (GetCustomerOrderRow, error) {
-	row := q.db.QueryRow(ctx, getCustomerOrder, arg.ProviderSubject, arg.ID)
-	var i GetCustomerOrderRow
-	err := row.Scan(
-		&i.ID,
-		&i.StoreID,
-		&i.Status,
-		&i.Currency,
-		&i.TotalMinor,
-		&i.Revision,
-		&i.DeliveryStatus,
-		&i.PaymentStatus,
-		&i.HandoverMethod,
-		&i.DeliveryServiceAreaID,
-		&i.DeliveryCityName,
-		&i.DeliveryServiceAreaName,
-		&i.DeliveryAddress,
-		&i.RecipientName,
-		&i.DeliverySource,
-	)
-	return i, err
-}
-
 const getCustomerOrderRequestID = `-- name: GetCustomerOrderRequestID :one
 SELECT commerce.customer_order_request($1::uuid, $2::uuid)::bigint AS order_id
 `
@@ -167,58 +114,6 @@ func (q *Queries) GetCustomerOrderRequestID(ctx context.Context, arg GetCustomer
 	var order_id int64
 	err := row.Scan(&order_id)
 	return order_id, err
-}
-
-const getStoreOrder = `-- name: GetStoreOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3
-`
-
-type GetStoreOrderParams struct {
-	ProviderSubject pgtype.UUID
-	StoreID         int64
-	ID              int64
-}
-
-type GetStoreOrderRow struct {
-	ID                      int64
-	StoreID                 int64
-	Status                  string
-	Currency                string
-	TotalMinor              int64
-	Revision                int64
-	DeliveryStatus          string
-	HandoverMethod          pgtype.Text
-	DeliveryServiceAreaID   pgtype.Int8
-	DeliveryCityName        pgtype.Text
-	DeliveryServiceAreaName pgtype.Text
-	DeliveryAddress         pgtype.Text
-	RecipientName           pgtype.Text
-	DeliverySource          pgtype.Text
-}
-
-func (q *Queries) GetStoreOrder(ctx context.Context, arg GetStoreOrderParams) (GetStoreOrderRow, error) {
-	row := q.db.QueryRow(ctx, getStoreOrder, arg.ProviderSubject, arg.StoreID, arg.ID)
-	var i GetStoreOrderRow
-	err := row.Scan(
-		&i.ID,
-		&i.StoreID,
-		&i.Status,
-		&i.Currency,
-		&i.TotalMinor,
-		&i.Revision,
-		&i.DeliveryStatus,
-		&i.HandoverMethod,
-		&i.DeliveryServiceAreaID,
-		&i.DeliveryCityName,
-		&i.DeliveryServiceAreaName,
-		&i.DeliveryAddress,
-		&i.RecipientName,
-		&i.DeliverySource,
-	)
-	return i, err
 }
 
 const guardCheckoutAttempt = `-- name: GuardCheckoutAttempt :one
@@ -267,62 +162,46 @@ func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJour
 	return journeys, err
 }
 
-const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
-SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
-FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id
+const readCheckoutJourney = `-- name: ReadCheckoutJourney :one
+SELECT commerce.read_checkout_journey($1::uuid, $2::uuid)::jsonb AS journey
 `
 
-type ListCustomerOrderItemsParams struct {
+type ReadCheckoutJourneyParams struct {
+	Subject    pgtype.UUID
+	JourneyKey pgtype.UUID
+}
+
+func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourneyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readCheckoutJourney, arg.Subject, arg.JourneyKey)
+	var journey []byte
+	err := row.Scan(&journey)
+	return journey, err
+}
+
+const readCustomerOrders = `-- name: ReadCustomerOrders :many
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
+       o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
+       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+FROM commerce.customer_orders o
+CROSS JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
+        'quantity', quantity, 'lineTotalMinor', line_total_minor
+    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    FROM commerce.customer_order_items
+    WHERE provider_subject = o.provider_subject AND order_id = o.id
+) lines
+WHERE o.provider_subject = $1::uuid
+  AND ($2::bigint IS NULL OR o.id = $2::bigint)
+ORDER BY o.id
+`
+
+type ReadCustomerOrdersParams struct {
 	ProviderSubject pgtype.UUID
-	OrderID         int64
+	OrderID         pgtype.Int8
 }
 
-type ListCustomerOrderItemsRow struct {
-	OrderID        int64
-	ItemID         int64
-	Title          string
-	Unit           string
-	UnitPriceMinor int64
-	Quantity       int32
-	LineTotalMinor int64
-}
-
-func (q *Queries) ListCustomerOrderItems(ctx context.Context, arg ListCustomerOrderItemsParams) ([]ListCustomerOrderItemsRow, error) {
-	rows, err := q.db.Query(ctx, listCustomerOrderItems, arg.ProviderSubject, arg.OrderID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListCustomerOrderItemsRow
-	for rows.Next() {
-		var i ListCustomerOrderItemsRow
-		if err := rows.Scan(
-			&i.OrderID,
-			&i.ItemID,
-			&i.Title,
-			&i.Unit,
-			&i.UnitPriceMinor,
-			&i.Quantity,
-			&i.LineTotalMinor,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listCustomerOrders = `-- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id
-`
-
-type ListCustomerOrdersRow struct {
+type ReadCustomerOrdersRow struct {
 	ID                      int64
 	StoreID                 int64
 	Status                  string
@@ -338,17 +217,18 @@ type ListCustomerOrdersRow struct {
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
 	DeliverySource          pgtype.Text
+	Items                   []byte
 }
 
-func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype.UUID) ([]ListCustomerOrdersRow, error) {
-	rows, err := q.db.Query(ctx, listCustomerOrders, providerSubject)
+func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrdersParams) ([]ReadCustomerOrdersRow, error) {
+	rows, err := q.db.Query(ctx, readCustomerOrders, arg.ProviderSubject, arg.OrderID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListCustomerOrdersRow
+	var items []ReadCustomerOrdersRow
 	for rows.Next() {
-		var i ListCustomerOrdersRow
+		var i ReadCustomerOrdersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.StoreID,
@@ -365,6 +245,7 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 			&i.DeliveryAddress,
 			&i.RecipientName,
 			&i.DeliverySource,
+			&i.Items,
 		); err != nil {
 			return nil, err
 		}
@@ -376,68 +257,32 @@ func (q *Queries) ListCustomerOrders(ctx context.Context, providerSubject pgtype
 	return items, nil
 }
 
-const listStoreOrderItems = `-- name: ListStoreOrderItems :many
-SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
-FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AND order_id = $3 ORDER BY item_id
+const readStoreOrders = `-- name: ReadStoreOrders :many
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
+       o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
+       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+FROM commerce.store_orders o
+CROSS JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
+        'quantity', quantity, 'lineTotalMinor', line_total_minor
+    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    FROM commerce.store_order_items
+    WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
+) lines
+WHERE o.provider_subject = $1::uuid
+  AND ($2::bigint IS NULL OR o.id = $2::bigint)
+  AND o.store_id = $3::bigint
+ORDER BY o.id
 `
 
-type ListStoreOrderItemsParams struct {
+type ReadStoreOrdersParams struct {
 	ProviderSubject pgtype.UUID
-	StoreID         int64
-	OrderID         int64
-}
-
-type ListStoreOrderItemsRow struct {
-	OrderID        int64
-	ItemID         int64
-	Title          string
-	Unit           string
-	UnitPriceMinor int64
-	Quantity       int32
-	LineTotalMinor int64
-}
-
-func (q *Queries) ListStoreOrderItems(ctx context.Context, arg ListStoreOrderItemsParams) ([]ListStoreOrderItemsRow, error) {
-	rows, err := q.db.Query(ctx, listStoreOrderItems, arg.ProviderSubject, arg.StoreID, arg.OrderID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListStoreOrderItemsRow
-	for rows.Next() {
-		var i ListStoreOrderItemsRow
-		if err := rows.Scan(
-			&i.OrderID,
-			&i.ItemID,
-			&i.Title,
-			&i.Unit,
-			&i.UnitPriceMinor,
-			&i.Quantity,
-			&i.LineTotalMinor,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listStoreOrders = `-- name: ListStoreOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
-`
-
-type ListStoreOrdersParams struct {
-	ProviderSubject pgtype.UUID
+	OrderID         pgtype.Int8
 	StoreID         int64
 }
 
-type ListStoreOrdersRow struct {
+type ReadStoreOrdersRow struct {
 	ID                      int64
 	StoreID                 int64
 	Status                  string
@@ -452,17 +297,18 @@ type ListStoreOrdersRow struct {
 	DeliveryAddress         pgtype.Text
 	RecipientName           pgtype.Text
 	DeliverySource          pgtype.Text
+	Items                   []byte
 }
 
-func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams) ([]ListStoreOrdersRow, error) {
-	rows, err := q.db.Query(ctx, listStoreOrders, arg.ProviderSubject, arg.StoreID)
+func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams) ([]ReadStoreOrdersRow, error) {
+	rows, err := q.db.Query(ctx, readStoreOrders, arg.ProviderSubject, arg.OrderID, arg.StoreID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListStoreOrdersRow
+	var items []ReadStoreOrdersRow
 	for rows.Next() {
-		var i ListStoreOrdersRow
+		var i ReadStoreOrdersRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.StoreID,
@@ -478,6 +324,7 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 			&i.DeliveryAddress,
 			&i.RecipientName,
 			&i.DeliverySource,
+			&i.Items,
 		); err != nil {
 			return nil, err
 		}
@@ -487,22 +334,6 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 		return nil, err
 	}
 	return items, nil
-}
-
-const readCheckoutJourney = `-- name: ReadCheckoutJourney :one
-SELECT commerce.read_checkout_journey($1::uuid, $2::uuid)::jsonb AS journey
-`
-
-type ReadCheckoutJourneyParams struct {
-	Subject    pgtype.UUID
-	JourneyKey pgtype.UUID
-}
-
-func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourneyParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, readCheckoutJourney, arg.Subject, arg.JourneyKey)
-	var journey []byte
-	err := row.Scan(&journey)
-	return journey, err
 }
 
 const saveCheckoutAttempt = `-- name: SaveCheckoutAttempt :one

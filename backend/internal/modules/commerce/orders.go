@@ -3,6 +3,7 @@ package commerce
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -193,61 +194,74 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 	return order
 }
 
-func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
-	o, err := a.queries.GetCustomerOrder(ctx, commercequeries.GetCustomerOrderParams{ProviderSubject: subj, ID: id})
-	if err != nil {
-		return httpapi.Order{}, err
-	}
-	rows, err := a.queries.ListCustomerOrderItems(ctx, commercequeries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: id})
-	if err != nil {
-		return httpapi.Order{}, err
-	}
-	lines := make([]httpapi.OrderLineItem, 0, len(rows))
-	for _, v := range rows {
-		lines = append(lines, httpapi.OrderLineItem{
-			ItemId:         v.ItemID,
-			Title:          v.Title,
-			Unit:           v.Unit,
-			UnitPriceMinor: v.UnitPriceMinor,
-			Quantity:       v.Quantity,
-			LineTotalMinor: v.LineTotalMinor,
-		})
-	}
-	order := buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
-		method: o.HandoverMethod, source: o.DeliverySource, serviceAreaID: o.DeliveryServiceAreaID,
-		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
-		address: o.DeliveryAddress, recipientName: o.RecipientName,
+// The projections return order headers and lines in one PostgreSQL statement,
+// so a read cannot mix snapshots or make one database trip per order.
+func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8) ([]httpapi.Order, error) {
+	rows, err := a.queries.ReadCustomerOrders(ctx, commercequeries.ReadCustomerOrdersParams{
+		ProviderSubject: subj, OrderID: orderID,
 	})
-	payment := httpapi.OrderPaymentStatus(o.PaymentStatus)
-	order.PaymentStatus = &payment
-	return order, nil
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpapi.Order, 0, len(rows))
+	for _, row := range rows {
+		var lines []httpapi.OrderLineItem
+		if err := json.Unmarshal(row.Items, &lines); err != nil {
+			return nil, err
+		}
+		order := buildOrder(row.ID, row.StoreID, row.Status, row.Currency, row.DeliveryStatus, row.TotalMinor, row.Revision, lines, orderHandover{
+			method: row.HandoverMethod, source: row.DeliverySource, serviceAreaID: row.DeliveryServiceAreaID,
+			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
+			address: row.DeliveryAddress, recipientName: row.RecipientName,
+		})
+		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
+		order.PaymentStatus = &payment
+		out = append(out, order)
+	}
+	return out, nil
+}
+
+func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID int64, orderID pgtype.Int8) ([]httpapi.Order, error) {
+	rows, err := a.queries.ReadStoreOrders(ctx, commercequeries.ReadStoreOrdersParams{
+		ProviderSubject: subj, StoreID: storeID, OrderID: orderID,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]httpapi.Order, 0, len(rows))
+	for _, row := range rows {
+		var lines []httpapi.OrderLineItem
+		if err := json.Unmarshal(row.Items, &lines); err != nil {
+			return nil, err
+		}
+		out = append(out, buildOrder(row.ID, row.StoreID, row.Status, row.Currency, row.DeliveryStatus, row.TotalMinor, row.Revision, lines, orderHandover{
+			method: row.HandoverMethod, source: row.DeliverySource, serviceAreaID: row.DeliveryServiceAreaID,
+			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
+			address: row.DeliveryAddress, recipientName: row.RecipientName,
+		}))
+	}
+	return out, nil
+}
+
+func oneOrder(rows []httpapi.Order, err error) (httpapi.Order, error) {
+	if err != nil {
+		return httpapi.Order{}, err
+	}
+	if len(rows) == 0 {
+		return httpapi.Order{}, pgx.ErrNoRows
+	}
+	if len(rows) != 1 {
+		return httpapi.Order{}, errors.New("ambiguous order projection")
+	}
+	return rows[0], nil
+}
+
+func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
+	return oneOrder(a.readCustomerOrders(ctx, subj, pgtype.Int8{Int64: id, Valid: true}))
 }
 
 func (a Commerce) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
-	o, err := a.queries.GetStoreOrder(ctx, commercequeries.GetStoreOrderParams{ProviderSubject: subj, StoreID: storeID, ID: orderID})
-	if err != nil {
-		return httpapi.Order{}, err
-	}
-	rows, err := a.queries.ListStoreOrderItems(ctx, commercequeries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: storeID, OrderID: orderID})
-	if err != nil {
-		return httpapi.Order{}, err
-	}
-	lines := make([]httpapi.OrderLineItem, 0, len(rows))
-	for _, v := range rows {
-		lines = append(lines, httpapi.OrderLineItem{
-			ItemId:         v.ItemID,
-			Title:          v.Title,
-			Unit:           v.Unit,
-			UnitPriceMinor: v.UnitPriceMinor,
-			Quantity:       v.Quantity,
-			LineTotalMinor: v.LineTotalMinor,
-		})
-	}
-	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
-		method: o.HandoverMethod, source: o.DeliverySource, serviceAreaID: o.DeliveryServiceAreaID,
-		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
-		address: o.DeliveryAddress, recipientName: o.RecipientName,
-	}), nil
+	return oneOrder(a.readStoreOrders(ctx, subj, storeID, pgtype.Int8{Int64: orderID, Valid: true}))
 }
 
 func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -255,38 +269,10 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	rows, err := a.queries.ListCustomerOrders(r.Context(), subj)
+	out, err := a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, pgtype.Int8{})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
-	}
-	out := make([]httpapi.Order, 0, len(rows))
-	for _, v := range rows {
-		itemRows, err := a.queries.ListCustomerOrderItems(r.Context(), commercequeries.ListCustomerOrderItemsParams{ProviderSubject: subj, OrderID: v.ID})
-		if err != nil {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		lines := make([]httpapi.OrderLineItem, 0, len(itemRows))
-		for _, li := range itemRows {
-			lines = append(lines, httpapi.OrderLineItem{
-				ItemId:         li.ItemID,
-				Title:          li.Title,
-				Unit:           li.Unit,
-				UnitPriceMinor: li.UnitPriceMinor,
-				Quantity:       li.Quantity,
-				LineTotalMinor: li.LineTotalMinor,
-			})
-		}
-		order := buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
-			method: v.HandoverMethod, source: v.DeliverySource, serviceAreaID: v.DeliveryServiceAreaID,
-			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
-			address: v.DeliveryAddress, recipientName: v.RecipientName,
-		})
-		payment := httpapi.OrderPaymentStatus(v.PaymentStatus)
-		order.PaymentStatus = &payment
-		out = append(out, order)
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
@@ -548,34 +534,10 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 		httpapi.WriteError(w, 404)
 		return
 	}
-	rows, err := a.queries.ListStoreOrders(r.Context(), commercequeries.ListStoreOrdersParams{ProviderSubject: subj, StoreID: id})
+	out, err := a.readStoreOrders(r.Context(), subj, id, pgtype.Int8{})
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
-	}
-	out := make([]httpapi.Order, 0, len(rows))
-	for _, v := range rows {
-		itemRows, err := a.queries.ListStoreOrderItems(r.Context(), commercequeries.ListStoreOrderItemsParams{ProviderSubject: subj, StoreID: id, OrderID: v.ID})
-		if err != nil {
-			httpapi.WriteError(w, 503)
-			return
-		}
-		lines := make([]httpapi.OrderLineItem, 0, len(itemRows))
-		for _, li := range itemRows {
-			lines = append(lines, httpapi.OrderLineItem{
-				ItemId:         li.ItemID,
-				Title:          li.Title,
-				Unit:           li.Unit,
-				UnitPriceMinor: li.UnitPriceMinor,
-				Quantity:       li.Quantity,
-				LineTotalMinor: li.LineTotalMinor,
-			})
-		}
-		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
-			method: v.HandoverMethod, source: v.DeliverySource, serviceAreaID: v.DeliveryServiceAreaID,
-			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
-			address: v.DeliveryAddress, recipientName: v.RecipientName,
-		}))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }

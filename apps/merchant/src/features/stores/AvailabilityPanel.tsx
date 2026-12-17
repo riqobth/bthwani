@@ -11,12 +11,13 @@ function toWeeklyHours(hours: EditableWeeklyHours): WeeklyHours {
 
 type Props = {
  availability: StoreAvailability;
- activeServiceAreas: ActiveServiceArea[];
+ activeServiceAreas: ActiveServiceArea[] | null;
  busy: boolean;
+ onRetryAreas: () => void;
  onSave: (input: SetStoreAvailabilityInput) => void;
 };
 
-export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSave }: Props) {
+export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRetryAreas, onSave }: Props) {
  const nextPeriodKey = useRef(0);
  const [reason, setReason] = useState(availability.pauseReason);
  const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
@@ -50,8 +51,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
  const savedAreaIds = availability.serviceAreas.map(area => area.serviceAreaId).sort((left, right) => left - right);
  const sortedSelectedAreaIds = [...selectedAreaIds].sort((left, right) => left - right);
  const areasChanged = JSON.stringify(sortedSelectedAreaIds) !== JSON.stringify(savedAreaIds);
- const activeAreaIds = new Set(activeServiceAreas.map(area => area.serviceAreaId));
- const unavailableSelections = selectedAreaIds.filter(id => !activeAreaIds.has(id));
+ const activeAreaIds = new Set(activeServiceAreas?.map(area => area.serviceAreaId));
+ const unavailableSelections = activeServiceAreas===null?[]:selectedAreaIds.filter(id => !activeAreaIds.has(id));
  const areaLimitReached = selectedAreaIds.length >= MAX_STORE_SERVICE_AREAS;
  const hoursValid = isValidWeeklyHours(configuredHours);
  const canAddClosure = !closedDates.includes(closedDateInput) &&
@@ -413,8 +414,14 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
      <Body align="right" color="warning">بعض المناطق المختارة غير ظاهرة في القائمة الحالية. أزلها قبل حفظ التعديلات.</Body>
      {unavailableSelections.map(id => <Button key={id} disabled={busy} variant="ghost" onPress={() => toggleServiceArea(id)}>إزالة المنطقة رقم {id}</Button>)}
     </Stack> : null}
-    {areaLimitReached ? <Body align="right" color="warning">الحد الأقصى {MAX_STORE_SERVICE_AREAS} منطقة. أزل إحدى المناطق لإضافة غيرها.</Body> : null}
-    {!activeServiceAreas.length ? (
+    {areaLimitReached && activeServiceAreas!==null ? <Body align="right" color="warning">الحد الأقصى {MAX_STORE_SERVICE_AREAS} منطقة. أزل إحدى المناطق لإضافة غيرها.</Body> : null}
+    {activeServiceAreas===null ? (
+     <Stack gap="xs">
+      <Body align="right" role="alert" color="warning">تعذّر تحميل قائمة مناطق الخدمة.</Body>
+      {availability.serviceAreas.map(area=><Body key={area.serviceAreaId} align="right">محفوظة: {area.cityName} — {area.serviceAreaName}</Body>)}
+      <Button variant="ghost" disabled={busy} onPress={onRetryAreas}>إعادة تحميل مناطق الخدمة</Button>
+     </Stack>
+    ) : !activeServiceAreas.length ? (
      <Body align="right" color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
     ) : (
      <Row gap="sm" flexWrap="wrap">
@@ -437,7 +444,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onSa
     )}
     <Button
      variant="primary"
-     disabled={busy || !areasChanged || unavailableSelections.length > 0}
+     disabled={busy || activeServiceAreas===null || !areasChanged || unavailableSelections.length > 0}
      onPress={() => onSave({
       acceptingOrders: availability.acceptingOrders,
       pauseReason: availability.acceptingOrders ? '' : availability.pauseReason,

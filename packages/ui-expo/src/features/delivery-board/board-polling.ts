@@ -41,7 +41,7 @@ export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
     const result=await load(api,session);
     if(!current())return;
     if(!Array.isArray(result)){
-     observer.rows(result.items);
+     observer.rows(role==='captain'?null:result.items);
      observer.failure(result.error,true);
      recovering=true;
      timer=setTimeout(()=>void read(),retryDelay);
@@ -53,6 +53,9 @@ export function startBoardPolling<T>(api:Client,session:Session,role:BoardRole,
   }catch(e){
    if(!current())return;
    const retrying=transient(e);
+   // Captain missions are not usable while their current authorization is unknown.
+   // Non-retrying failures already clear the board in the failure observer.
+   if(retrying&&role==='captain')observer.rows(null);
    observer.failure(e,retrying);
    if(retrying&&current()){
     recovering=true;

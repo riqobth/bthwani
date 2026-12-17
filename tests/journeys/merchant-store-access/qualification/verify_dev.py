@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -92,7 +92,7 @@ def verify_remaining():
 
 try:
  stage='network'; docker('network','create',net); network=True
- stage='postgres'; launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg)
+ stage='postgres'; stats_args=('postgres','-c','shared_preload_libraries=pg_stat_statements') if sys.argv[1:]==['--order-readback-only'] else (); launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg,*stats_args)
  wait(lambda: docker('exec',db,'pg_isready','-h','127.0.0.1','-U','postgres','-d','kratos'))
  dp=port(db,5432)
  sql('CREATE DATABASE stores','postgres')
@@ -138,7 +138,17 @@ try:
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
   def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only']):
+  def alternate_address_area(city,store_id,operator,merchant):
+   status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
+   check('second service area available for address qualification',status==200)
+   path=f'/stores/{store_id}/availability?includeServiceAreas=true'
+   status,current=get(path,merchant[1])
+   assert status==200
+   payload={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+   payload['serviceAreaIds']=[a['serviceAreaId'] for a in current['serviceAreas']]+[area['id']]
+   check('Store covers both address qualification areas',call(url,path,'PUT',payload,token(merchant[1]))[0]==200)
+   return f"{city['name']} — {area['name']}"
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -148,6 +158,55 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if sys.argv[1:] in (['--order-readback-only'],['--order-history-browser-only']):
+    stage='focused order readback/history setup'
+    st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    check('second offer available for distinct order lines',st==200)
+    original=[]
+    for i,buyer in enumerate((b,b,c),1):
+     payload={'requestId':f'e0000000-0000-4000-8000-{i:012d}','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':extra_item['id'],'quantity':i},{'itemId':f_item['id'],'quantity':1}]}
+     status,order=call(url,'/orders','POST',payload,token(buyer[1]))
+     check(f'Customer creates scoped test order {i}',status==200 and order['status']=='pending')
+     original.append(order)
+    if sys.argv[1:]==['--order-history-browser-only']:
+     stage='focused Customer order history'
+     past=original[1]
+     status,cancelled=call(url,f"/orders/{past['id']}/cancel",'POST',{'revision':past['revision']},token(b[1]))
+     check('Customer has a current and a cancelled order',status==200 and cancelled['status']=='cancelled')
+     ids=[o['id'] for o in original]
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],ids]),text=True,timeout=100,check=True)
+     check('authenticated order history filters and recovers without side effects',True)
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
+    sql('CREATE EXTENSION pg_stat_statements')
+    def order_stat(prefix):
+     return int(sql(f"SELECT coalesce(sum(calls),0) FROM pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname='scope_runtime') AND query LIKE '%commerce.{prefix}_order%'"))
+    def scoped_read(path,buyer,prefix,expected):
+     before=order_stat(prefix)
+     status,actual=get(path,buyer[1])
+     check(f'{path} returns the exact owned snapshot',status==200 and actual==expected)
+     trips=order_stat(prefix)-before
+     check(f'{path} uses one scoped order read (observed {trips})',trips==1)
+    scoped_read('/orders',b,'customer',original[:2])
+    scoped_read(f"/orders/{original[0]['id']}",b,'customer',original[0])
+    scoped_read('/orders',c,'customer',original[2:])
+    merchant_orders=[{k:v for k,v in row.items() if k!='paymentStatus'} for row in original]
+    scoped_read(f'/stores/{f_store_id}/orders',a,'store',merchant_orders)
+    check('Customer cannot read another account order or Merchant order list',
+          get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
+   if sys.argv[1:]==['--merchant-orders-only']:
+    stage='focused Merchant order recovery'
+    payload={'requestId':'a0000000-0000-4000-8000-000000000003','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]}
+    status,order=call(url,'/orders','POST',payload,token(b[1]))
+    check('Customer places one synthetic pickup order',status==200 and order['status']=='pending')
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],order,'متجر سريع']),text=True,timeout=100,check=True)
+    status,row=get(f"/orders/{order['id']}",b[1])
+    check('Customer reads the same accepted order at the next revision',status==200 and row['status']=='accepted' and int(row['revision'])==int(order['revision'])+1)
+    check('lost reply did not duplicate reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
    st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
    check('focused city created',st==200)
    st,f_zone=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'خورمكسر'},token(c[1]))
@@ -157,13 +216,14 @@ try:
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
    if sys.argv[1:]==['--addresses-browser-only']:
     stage='focused customer saved addresses journey'
+    alternate=alternate_address_area(f_city,f_store_id,c,a)
     addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
     check('customer creates, isolates and deletes saved address via API',
           addr_create[0]==201 and
           call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(b[1]))[0]==404 and
           call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
           call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}"]),text=True,timeout=110,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}",alternate]),text=True,timeout=110,check=True)
     check('focused customer saved addresses browser journey',True)
    else:
     stage='focused store delivery sources journey'
@@ -1410,13 +1470,22 @@ try:
          call(url,'/orders','POST',{**zero_order(22,[(paid_id,1)]),**destination,'deliverySource':'store'},token(a[1]))[0]==409 and
          call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':True,'platformDeliveryEnabled':True,'revision':str(int(avail_after_toggle['revision'])+1)},token(d[1]))[0]==200)
    stage='Customer saved delivery addresses'
+   alternate=alternate_address_area(zone_city,pub_id,op,d)
    addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
    check('customer creates, isolates and deletes saved address via API',
          addr_create[0]==201 and
          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(other[1]))[0]==404 and
          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
          call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}"]),text=True,timeout=110,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}",alternate]),text=True,timeout=110,check=True)
+   stage='Customer order history on the qualified runtime'
+   current_orders=get('/orders',a[1])[1]
+   active_id=next(row['id'] for row in current_orders if row['status'] in ('pending','accepted','ready'))
+   past_id=next(row['id'] for row in current_orders if row['status'] in ('completed','cancelled','rejected'))
+   foreign_orders=get('/orders',b[1])[1]
+   foreign_id=foreign_orders[0]['id'] if foreign_orders else None
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,a[2:],b[2:],d[2:],[active_id,past_id,foreign_id]]),text=True,timeout=100,check=True)
+   check('Customer order filters recover and isolate accounts on the qualified runtime',True)
    mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

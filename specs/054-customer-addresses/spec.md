@@ -14,3 +14,4 @@
 - Existing saved addresses whose service area is later deactivated by an Operator remain readable with `serviceAreaActive: false` and cannot be used for new checkouts until updated.
 - `scope_runtime` has no direct write access to `geography.customer_addresses`.
 - A temporary address read failure is not an empty address book: show retry guidance, block address creation or editing while required data is unavailable, and restore the same list when the read recovers. Do not block unrelated account reads or manual checkout solely because enrichment failed.
+- In checkout or the saved-address form, changing a previously chosen service area requires re-entering the street address. Keep the recipient and label, keep the street for a same-area selection, and allow one-tap replacement with another eligible saved address. Never apply this rule to committed snapshots.

@@ -92,10 +92,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
- const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]>([]);
+ const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
- const [orders,setOrders]=useState<Order[]|null>(null);
+ const [orders,setOrders]=useState<Order[]|null|'unavailable'>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
  const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
@@ -122,7 +122,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalPending(draft);
  }
  async function loadActiveServiceAreas(api:NonNullable<typeof client>){
-  try{setActiveServiceAreas(await api.listActiveServiceAreas())}catch{}
+  try{setActiveServiceAreas(await api.listActiveServiceAreas())}catch{setActiveServiceAreas(null)}
+ }
+ async function reloadActiveServiceAreas(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);
+  try{await loadActiveServiceAreas(client)}finally{setBusy(false)}
  }
  async function restoreWork(s:Session,rows:Store[]){
   const scope=client?.context(s);
@@ -294,34 +299,49 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch(e){setError(explain(e))}
   finally{setBusy(false)}
  }
+ async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
+  const [rows,methods]=await Promise.all([api.storeOrders(s,storeId),api.storeAvailability(s,storeId)]);
+  setAvailability(methods);setOrders(rows);
+ }
  async function refreshOrders(){
   if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setNotice('');
-  setStockDetail(null);
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
-   const [rows,methods]=await Promise.all([
-    client.storeOrders(session,selected.id),
-    client.storeAvailability(session,selected.id),
-   ]);
-   setAvailability(methods);
-   setOrders(rows);
-   await loadActiveServiceAreas(client);
+   await readOrderBoard(client,session,selected.id);
   }catch(e){
-   setOrders([]);setError(explain(e));
+   setOrders('unavailable');
+   if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
   }finally{setBusy(false)}
  }
  async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
   if(!client||!session||!selected||busy||logoutPending)return;
-  setBusy(true);setError('');setNotice('');
-  setStockDetail(null);
+  const storeId=selected.id;
+  setBusy(true);setError('');setNotice('');setStockDetail(null);
   try{
-   const saved=await client.transitionStoreOrder(session,selected.id,orderId,input);
-   setOrders(rows=>rows?rows.map(r=>r.id===saved.id?saved:r):[saved]);
-   if(input.action==='reject')setItems(await client.items(session,selected.id));
+   const saved=await client.transitionStoreOrder(session,storeId,orderId,input);
+   setOrders(rows=>Array.isArray(rows)?rows.map(r=>r.id===saved.id?saved:r):[saved]);
    setNotice('تم تحديث حالة الطلب.');
+   if(input.action==='reject'){
+    try{setItems(await client.items(session,storeId))}
+    catch(e){
+     setItems(null);
+     if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
+     else setError('حُدّث الطلب، لكن تعذّر تحديث المخزون. أعد فتح المتجر.');
+    }
+   }
   }catch(e){
-   if(e instanceof ServiceError&&e.status===409)setError('تغيّرت حالة الطلب. حدّث المتجر.');
-   else setError(explain(e));
+   setOrders('unavailable');
+   try{
+    // A rejected or lost reply may leave an obsolete revision on screen.
+    // Only read the current Store board; never repeat the write.
+    await readOrderBoard(client,session,storeId);
+    setError(e instanceof ServiceError&&e.status===409?
+     'تغيّرت حالة الطلب. راجع الحالة المحدّثة.':
+     'لم يتأكد الرد على الإجراء. راجع حالة الطلب المحدّثة قبل تكراره.');
+   }catch(readError){
+    if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))setError(explain(readError));
+    else setError('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.');
+   }
   }finally{setBusy(false)}
  }
  async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
@@ -422,7 +442,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }finally{setBusy(false)}
  }
  async function saveAvailability(input:SetStoreAvailabilityInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
+  if(!client||!session||!selected||busy||logoutPending||
+     (input.serviceAreaIds!==undefined&&activeServiceAreas===null))return;
   setBusy(true);setError('');setNotice('');
   const wasAccepting=availability?.acceptingOrders;
   try{
@@ -507,9 +528,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
-     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onSave={saveAvailability}/>:null}
+     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
-     {orders?<OrdersPanel orders={orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>

@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain, merchantLogin, review, storeName, areaLabel] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -39,6 +39,102 @@ async function verify() {
    await page.getByText('دخول',{exact:true}).click();
    return page;
   };
+  const merchantOrderRecovery=async(page,order)=>{
+   const card=page.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+   const ordersPath='/stores/'+order.storeId+'/orders';
+   const transitionPath=ordersPath+'/'+order.id+'/transition';
+   const accept=card.getByRole('button',{name:'قبول الطلب',exact:true});
+   const refresh=page.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
+   const empty=page.getByText('لا توجد طلبات لهذا المتجر بعد.',{exact:true});
+   const unavailable=page.getByText('تعذّر عرض طلبات المتجر. أعد المحاولة.',{exact:true});
+   await accept.waitFor();
+   await page.route(u=>u.pathname===ordersPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   const failed=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===503);
+   await refresh.click();
+   await failed;
+   await unavailable.or(empty).waitFor();
+   assert.equal(await empty.count(),0,'the failure is not an empty order list');
+   assert.equal(await accept.count(),0);
+   await refresh.click();
+   await accept.waitFor();
+
+   let writes=0,committed;
+   const isTransition=u=>u.pathname===transitionPath;
+   await page.route(isTransition,async route=>{
+    assert.equal(route.request().postDataJSON().action,'accept');
+    assert.equal(++writes,1,'a lost response must not replay the Merchant command');
+    committed=(await route.fetch()).status();
+    await route.abort();
+   });
+   const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===transitionPath&&r.method()==='POST'});
+   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===200);
+   await accept.click();
+   await lost;
+   assert.equal(committed,200);
+   const recorded=(await (await readback).json()).find(row=>row.id===order.id);
+   assert.equal(recorded?.status,'accepted');
+   assert.equal(await accept.count(),0);
+   await card.getByRole('button',{name:'تجهيز الطلب',exact:true}).waitFor();
+   assert.equal(writes,1);
+   await page.unroute(isTransition);
+   console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
+  };
+  if(process.argv[2]==='order-history'){
+   const buyer=await open('customer',customer);
+   const [currentId,pastId,otherId]=review;
+   const history=buyer.getByTestId('customer-order-history');
+   const row=id=>history.getByText(`طلب رقم ${id}`,{exact:true});
+   const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
+   await row(currentId).waitFor();
+   await row(pastId).waitFor();
+   if(otherId!==null)assert.equal(await row(otherId).count(),0);
+   await filter('قيد التنفيذ',false).click();
+   assert.equal(await row(pastId).count(),0);
+   await row(currentId).waitFor();
+   await filter('الطلبات السابقة',false).click();
+   assert.equal(await row(currentId).count(),0);
+   await row(pastId).waitFor();
+
+   const ordersURL=url+'/orders';
+   const failRead=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await buyer.route(ordersURL,failRead);
+   const refresh=buyer.getByRole('button',{name:'تحديث الآن',exact:true});
+   await refresh.click();
+   await buyer.getByText(/تعذرت قراءة الطلبات/).waitFor();
+   assert.equal(await history.count(),0);
+   assert.equal(await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).count(),0);
+   await buyer.unroute(ordersURL,failRead);
+   await refresh.click();
+   await filter('الطلبات السابقة',true).waitFor();
+   await row(pastId).waitFor();
+   assert.equal(await row(currentId).count(),0);
+
+   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+   const login=buyer.getByRole('button',{name:'دخول',exact:true});
+   await login.waitFor();
+   await buyer.getByLabel('البريد الإلكتروني').fill(captain[0]);
+   await buyer.getByLabel('كلمة المرور').fill(captain[1]);
+   await login.click();
+   if(otherId===null){
+    await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).waitFor();
+   }else{
+    await filter('كل الطلبات',true).waitFor();
+    await row(otherId).waitFor();
+   }
+   assert.equal(await row(pastId).count(),0);
+   assert.equal(await row(currentId).count(),0);
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   await buyer.setViewportSize({width:1280,height:800});
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS Customer order filters, read recovery and account isolation');
+   return;
+  }
+  if(process.argv[2]==='merchant-order-recovery'){
+   const page=await open('merchant',merchantLogin);
+   await page.getByText(storeName,{exact:true}).first().click();
+   await merchantOrderRecovery(page,review);
+   return;
+  }
   if(process.argv[2]==='sources'){
    const merchantContext=await browser.newContext();
    const merchant=await merchantContext.newPage({viewport:{width:390,height:844}});
@@ -59,15 +155,35 @@ async function verify() {
    await merchant.getByLabel('البريد الإلكتروني').fill(merchantLogin[0]);
    await merchant.getByLabel('كلمة المرور').fill(merchantLogin[1]);
    await merchant.getByText('دخول',{exact:true}).click();
+   const areaURL=url+'/public/service-areas';
+   await merchant.route(areaURL,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
    await merchant.getByText(storeName,{exact:true}).first().click();
    const sourcesGroup=merchant.getByTestId('delivery-source-settings');
+   const serviceAreas=merchant.getByTestId('service-areas-settings');
    await sourcesGroup.waitFor();
+   const missing=serviceAreas.getByText('تعذّر تحميل قائمة مناطق الخدمة.',{exact:true});
+   const empty=serviceAreas.getByText('لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.',{exact:true});
+   await missing.or(empty).waitFor();
+   assert.equal(await empty.count(),0,'an unavailable area directory is not empty');
+   assert.equal(await serviceAreas.getByRole('button',{name:/إزالة المنطقة رقم/}).count(),0);
+   assert.ok(await serviceAreas.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true}).isDisabled());
    const disableRes=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+review.storeId+'/availability'&&r.request().method()==='PUT');
    await sourcesGroup.getByText('كابتن المتجر',{exact:true}).click();
    await merchant.getByText('حفظ طرق الخدمة',{exact:true}).click();
-   const disabledJson=await (await disableRes).json();
+   const disabledResponse=await disableRes;
+   const disabledJson=await disabledResponse.json();
+   assert.ok(!Object.hasOwn(disabledResponse.request().postDataJSON(),'serviceAreaIds'));
    assert.equal(disabledJson.storeDeliveryEnabled,false);
    assert.equal(disabledJson.platformDeliveryEnabled,true);
+   assert.ok(disabledJson.serviceAreas.length>0);
+   const heldArea=disabledJson.serviceAreas[0];
+   await serviceAreas.getByText(`محفوظة: ${heldArea.cityName} — ${heldArea.serviceAreaName}`,{exact:true}).waitFor();
+   const recovered=merchant.waitForResponse(r=>r.url()===areaURL&&r.status()===200);
+   await serviceAreas.getByRole('button',{name:'إعادة تحميل مناطق الخدمة',exact:true}).click();
+   await recovered;
+   await serviceAreas.getByRole('button',{name:`${heldArea.cityName} — ${heldArea.serviceAreaName}`,exact:true,pressed:true}).waitFor();
+   await missing.waitFor({state:'detached'});
+   assert.ok(await serviceAreas.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true}).isDisabled());
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
@@ -89,7 +205,7 @@ async function verify() {
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
    for(const page of [buyer,merchant])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   console.log('PASS Store delivery sources UI toggle and Customer filtering');
+   console.log('PASS Store sources and Customer filtering; the saved areas survive a directory outage');
    return;
   }
   if(process.argv[2]==='addresses'){
@@ -172,6 +288,16 @@ async function verify() {
    await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
    assert.ok(await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).isEnabled());
 
+   const savedCard=panel.getByTestId('saved-address-'+addr2.id);
+   await savedCard.getByRole('button',{name:'تعديل',exact:true}).click();
+   const savedStreet=form.getByLabel('عنوان التوصيل المحفوظ');
+   await form.getByRole('button',{name:areaLabel,exact:true}).click();
+   assert.equal(await savedStreet.inputValue(),'خورمكسر مبنى 9');
+   await form.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
+   assert.equal(await savedStreet.inputValue(),'','editing a different area must not reuse the old street');
+   assert.ok(await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).isDisabled());
+   await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
+
    // One-tap saved address fill at checkout.
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
@@ -179,11 +305,24 @@ async function verify() {
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
    await savedPicker.waitFor();
    await savedPicker.getByRole('button',{name:new RegExp('^العمل \\(')}).click();
+   const checkoutArea=buyer.getByTestId('checkout-handover-choice');
+   const street=checkoutArea.getByLabel('عنوان التوصيل',{exact:true});
+   const confirm=buyer.getByRole('button',{name:'تأكيد الطلب',exact:true});
+   await checkoutArea.getByRole('button',{name:areaLabel,exact:true}).click();
+   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
+   await checkoutArea.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
+   assert.equal(await street.inputValue(),'','checkout must not silently carry a street into another area');
+   assert.ok(await confirm.isDisabled());
+   assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
+   assert.ok(await confirm.isEnabled());
    const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
    await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
    const orderResp=await orderRes;
    assert.equal(orderResp.status(),200);
    const order=await orderResp.json();
+   assert.equal(order.deliveryDestination.serviceAreaId,addr2.serviceAreaId);
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
    assert.equal(order.deliveryDestination.recipientName,'سارة علي');
 
@@ -199,7 +338,7 @@ async function verify() {
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await buyer.setViewportSize({width:1280,height:800});
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   console.log('PASS Customer saved addresses CRUD, account isolation, one-tap checkout and snapshot preservation');
+   console.log('PASS Customer saved address isolation, area change confirmation, one-tap checkout and snapshot preservation');
    return;
   }
   const courier=await open('captain',captain);
@@ -250,8 +389,27 @@ async function verify() {
     assert.equal(result.request().postDataJSON().action,action);
     assert.equal((await result.json()).deliverySource,'bthwani');
    };
-   await transition('accept','قبول الطلب');
-   await transition('mark_ready','تجهيز الطلب');
+   await merchantOrderRecovery(merchant,order);
+   const storeOrdersPath=`/stores/${order.storeId}/orders`;
+   const markReadyPath=storeOrdersPath+`/${order.id}/transition`;
+   const refreshMerchant=merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
+   let preparationWrites=0;
+   await merchant.route(u=>u.pathname===markReadyPath,async route=>{
+    assert.equal(route.request().postDataJSON().action,'mark_ready');
+    assert.equal(++preparationWrites,1);
+    assert.equal((await route.fetch()).status(),200);
+    await merchant.route(u=>u.pathname===storeOrdersPath,read=>
+     read.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await route.abort();
+   },{times:1});
+   await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).click();
+   await merchant.getByText('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.',{exact:true}).waitFor();
+   assert.equal(await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).count(),0);
+   const readyRead=merchant.waitForResponse(r=>new URL(r.url()).pathname===storeOrdersPath&&r.status()===200);
+   await refreshMerchant.click();
+   assert.equal((await (await readyRead).json()).find(row=>row.id===order.id)?.status,'ready');
+   assert.equal(preparationWrites,1);
+   console.log('PASS Merchant retries only reads after a lost preparation response and failed readback');
    await buyer.getByText('تحديث الآن',{exact:true}).click();
    await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();
    await card.getByText('بانتظار كابتن',{exact:true}).waitFor();
@@ -262,10 +420,36 @@ async function verify() {
    await courier.getByText('قبول المهمة',{exact:true}).click();
    await courier.getByText(/توصيل إلى:/).waitFor();
    await merchant.getByText('تحديث الطلبات والتوصيل',{exact:true}).click();
-   await transition('authorize','السماح بالاستلام');
-   await courier.getByText('تحديث الآن',{exact:true}).click();
-   await courier.getByText(source,{exact:true}).waitFor();
-   await courier.getByText('تحديث الآن',{exact:true}).click();
+   const openDecline=courier.getByRole('button',{name:'لا أستطيع استلام الطلب',exact:true});
+   await openDecline.click();
+   let releaseRead,declineSent=false;
+   const readAllowed=new Promise(resolve=>{releaseRead=resolve;});
+   const tasksPath=url+'/orders/deliveries?includeDeliverySource=true';
+   const mutationPath=url+'/orders/'+order.id+'/delivery';
+   const pauseRead=async route=>{
+    if(declineSent)await readAllowed;
+    await route.continue();
+   };
+   const authorizeFirst=async route=>{
+    assert.equal(route.request().postDataJSON().action,'decline');
+    declineSent=true;
+    await transition('authorize','السماح بالاستلام');
+    await route.continue();
+   };
+   await courier.route(tasksPath,pauseRead);
+   await courier.route(mutationPath,authorizeFirst,{times:1});
+   try{
+    const conflict=courier.waitForResponse(r=>r.url()===mutationPath&&r.request().method()==='POST');
+    await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
+    assert.equal((await conflict).status(),409);
+    await courier.getByRole('alert').filter({hasText:'تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.'}).waitFor();
+    assert.equal(await openDecline.count(),0);
+    assert.equal(await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).count(),0);
+    assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
+   }finally{
+    releaseRead();
+    await courier.unroute(tasksPath,pauseRead);
+   }
    await courier.getByText('استلمت الطلب من المتجر',{exact:true}).click();
    await courier.getByText('عرض رمز التسليم',{exact:true}).click();
    await courier.getByText(source,{exact:true}).waitFor();
@@ -281,14 +465,46 @@ async function verify() {
    return;
   }
   if(process.argv[2]==='decline'){
-   await courier.getByText('انتظر إذن المتجر قبل استلام الطلب.',{exact:true}).waitFor();
-   await courier.getByText('لا أستطيع استلام الطلب',{exact:true}).click();
-   const decline=courier.waitForResponse(r=>r.url().endsWith('/delivery')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='decline');
-   await courier.getByText('تأكيد ترك المهمة',{exact:true}).click();
-   assert.equal((await decline).status(),200);
+   const destination=courier.getByText(/Synthetic carrier street/);
+   const declineStart=courier.getByRole('button',{name:'لا أستطيع استلام الطلب',exact:true});
+   await destination.waitFor();
+   await declineStart.waitFor();
+
+   // Fail a background poll without using the refresh button, which already
+   // clears the board. The next poll uses the actual qualifying task read.
+   const tasks=r=>new URL(r.url()).pathname==='/orders/deliveries';
+   const outage=courier.waitForResponse(r=>tasks(r)&&r.status()===503,{timeout:30000});
+   await courier.route(r=>r.pathname==='/orders/deliveries',route=>
+    route.fulfill({status:503,contentType:'application/json',body:'{}'}),{times:1});
+   await outage;
+   const warning=courier.getByRole('alert').filter({hasText:'تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.'});
+   await warning.waitFor();
+   assert.equal(await destination.count(),0);
+   assert.equal(await declineStart.count(),0);
+   const resumed=await courier.waitForResponse(r=>tasks(r)&&r.status()===200,{timeout:30000});
+   assert.ok((await resumed.json()).some(task=>task.stage==='assigned'));
+   await destination.waitFor();
+   await warning.waitFor({state:'detached'});
+
+   await declineStart.click();
+   let writes=0,committed;
+   await courier.route(r=>r.pathname.endsWith('/delivery'),async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    assert.equal(route.request().postDataJSON().action,'decline');
+    assert.equal(++writes,1,'a lost response must not replay the decline');
+    committed=(await route.fetch()).status();
+    await route.abort();
+   });
+   const lost=courier.waitForEvent('requestfailed',{predicate:r=>r.url().endsWith('/delivery')&&r.method()==='POST'});
+   await courier.getByRole('button',{name:'تأكيد ترك المهمة',exact:true}).click();
+   await lost;
+   assert.equal(committed,200);
    await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
-   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
-   console.log('PASS actual Captain releases before Store authorization without retaining the private destination');
+   assert.equal(await destination.count(),0);
+   await courier.reload();
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   console.log('PASS Captain hides stale assignment through outage, then reconciles a committed decline without replay');
    return;
   }
   if(process.argv[2]==='renew'){

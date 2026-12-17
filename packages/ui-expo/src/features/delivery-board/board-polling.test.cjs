@@ -108,6 +108,30 @@ test('transient read outage backs off, rechecks identity, recovers and resets in
  assert.equal(f.events.filter(e=>e==='recovered').length,1);
  stop();
 });
+test('Captain clears the previous mission after account or task read failure and revalidates before recovery',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ for(const boundary of ['account','tasks']){
+  const f=fixture(),error=new ServiceError(503);
+  let accountReads=0,taskReads=0;
+  const readProfile=f.api.me;
+  f.api.me=async s=>{
+   if(++accountReads===2&&boundary==='account')throw error;
+   return readProfile(s);
+  };
+  const stop=start(t,f,'captain',async()=>{
+   if(++taskReads===2&&boundary==='tasks')throw error;
+   return [accountReads===1?'old mission':'current mission'];
+  });
+  await flush();
+  assert.deepEqual(f.events.at(-1),['rows',['old mission']]);
+  t.mock.timers.tick(12000);await flush();
+  assert.deepEqual(f.events.slice(-2),[['rows',null],['failure',error,true]]);
+  t.mock.timers.tick(12000);await flush();
+  assert.deepEqual(f.events.slice(-2),[['rows',['current mission']],'recovered']);
+  assert.equal(accountReads,3);
+  stop();
+ }
+});
 test('partial reads publish available rows and retry before recovery',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
  const f=fixture(),error=new ServiceError(503);let calls=0;
@@ -115,6 +139,11 @@ test('partial reads publish available rows and retry before recovery',async t=>{
  await flush();assert.deepEqual(f.events.slice(-2),[['rows',['orders']],['failure',error,true]]);
  t.mock.timers.tick(12000);await flush();
  assert.deepEqual(f.events.slice(-2),[['rows',['orders','wallet']],'recovered']);
+});
+test('a partial Captain read cannot publish a mission',async t=>{
+ const f=fixture(),error=new ServiceError(503);
+ start(t,f,'captain',async()=>partialBoardRead(['unverified mission'],error));
+ await flush();assert.deepEqual(f.events.slice(-2),[['rows',null],['failure',error,true]]);
 });
 test('retry cannot outlive an invalidated scope or stopped cycle',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});

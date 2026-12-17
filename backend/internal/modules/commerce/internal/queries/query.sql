@@ -5,44 +5,47 @@ SELECT commerce.create_order_with_delivery_source(sqlc.arg(subject)::uuid, sqlc.
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
  sqlc.narg(delivery_source)::text)::bigint AS order_id;
 
--- name: ListCustomerOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.customer_orders WHERE provider_subject = $1 ORDER BY id;
-
--- name: GetCustomerOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status, payment_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.customer_orders WHERE provider_subject = $1 AND id = $2;
+-- name: ReadCustomerOrders :many
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
+       o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
+       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+FROM commerce.customer_orders o
+CROSS JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
+        'quantity', quantity, 'lineTotalMinor', line_total_minor
+    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    FROM commerce.customer_order_items
+    WHERE provider_subject = o.provider_subject AND order_id = o.id
+) lines
+WHERE o.provider_subject = sqlc.arg(provider_subject)::uuid
+  AND (sqlc.narg(order_id)::bigint IS NULL OR o.id = sqlc.narg(order_id)::bigint)
+ORDER BY o.id;
 
 -- name: GetCustomerOrderRequestID :one
 SELECT commerce.customer_order_request(sqlc.arg(subject)::uuid, sqlc.arg(request_key)::uuid)::bigint AS order_id;
-
--- name: ListCustomerOrderItems :many
-SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
-FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id;
 
 -- name: CancelCustomerOrder :one
 SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_order)::bigint,
  sqlc.arg(expected)::bigint)::bigint AS revision;
 
--- name: ListStoreOrders :many
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 ORDER BY id;
-
--- name: GetStoreOrder :one
-SELECT id, store_id, status, currency, total_minor, revision, delivery_status,
-       handover_method, delivery_service_area_id, delivery_city_name,
-       delivery_service_area_name, delivery_address, recipient_name, delivery_source
-FROM commerce.store_orders WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
-
--- name: ListStoreOrderItems :many
-SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
-FROM commerce.store_order_items WHERE provider_subject = $1 AND store_id = $2 AND order_id = $3 ORDER BY item_id;
+-- name: ReadStoreOrders :many
+SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
+       o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
+       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+FROM commerce.store_orders o
+CROSS JOIN LATERAL (
+    SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'itemId', item_id, 'title', title, 'unit', unit, 'unitPriceMinor', unit_price_minor,
+        'quantity', quantity, 'lineTotalMinor', line_total_minor
+    ) ORDER BY item_id), '[]'::jsonb)::jsonb AS items
+    FROM commerce.store_order_items
+    WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
+) lines
+WHERE o.provider_subject = sqlc.arg(provider_subject)::uuid
+  AND (sqlc.narg(order_id)::bigint IS NULL OR o.id = sqlc.narg(order_id)::bigint)
+  AND o.store_id = sqlc.arg(store_id)::bigint
+ORDER BY o.id;
 
 -- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
