@@ -507,7 +507,7 @@ async function verify() {
    const custRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/customer/dist');
    await otherPage.route(url+'/**',route=>{
     const pathname=new URL(route.request().url()).pathname;
-    if(pathname==='/'||(role==='customer'&&/^\/store\/[0-9]+$/.test(pathname)))return route.fulfill({path:path.join(custRoot,'index.html')});
+    if(pathname==='/'||/^\/store\/[0-9]+$/.test(pathname))return route.fulfill({path:path.join(custRoot,'index.html')});
     if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
      const file=path.resolve(custRoot,'.'+pathname);
      assert.ok(file.startsWith(custRoot+path.sep));
