@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/stores/{{storeId}}/items/{{historyItemId}}/stock/movements?before={{historyBefore}}"
+method: GET
+headers:
+  Accept: application/json
+  X-Session-Token: "{{tokenMerchant}}"
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("contract status", () => pm.response.to.have.status(200));
+      pm.test("older stock audit includes opening but not the cursor", () => {
+        const row = pm.response.json();
+        const before = String(pm.iterationData.get("historyBefore"));
+        const isOlder = (id, cursor) => id.length < cursor.length || id.length === cursor.length && id < cursor;
+        pm.expect(row).to.include({storeId:Number(pm.iterationData.get("storeId")),itemId:Number(pm.iterationData.get("historyItemId")),more:false});
+        pm.expect(row.movements.slice(-1)[0].kind).to.eql("opening");
+        pm.expect(row.movements.every((m,i) => isOlder(m.id,i ? row.movements[i-1].id : before))).to.eql(true);
+      });
+      pm.test("no-store", () => pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-store"));
+    language: text/javascript
+order: 5100

@@ -2,10 +2,13 @@ package catalog
 
 import (
 	"encoding/json"
+	"math"
+	"net/http"
+
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
-	"net/http"
 )
 
 // The Inventory owner returns a single bounded snapshot, after its own scope check.
@@ -35,4 +38,36 @@ func (a Catalog) GetStoreItemStock(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	httpapi.WriteJSON(w, 200, detail)
+}
+
+// ListStoreItemStockMovements rechecks the current owner and the cursor scope
+// for every page; looking up the anchor never grants access to its stock.
+func (a Catalog) ListStoreItemStockMovements(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params httpapi.ListStoreItemStockMovementsParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	before, valid := httpapi.ParseStrictInt64(json.Number(params.Before), 1, math.MaxInt64)
+	if !valid || len(r.URL.Query()["before"]) != 1 || !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(itemId) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetOwnerStockMovements(r.Context(), catalogqueries.GetOwnerStockMovementsParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetItem: itemId, BeforeID: before,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var page httpapi.StockMovementPage
+	if err := json.Unmarshal(raw, &page); err != nil || page.StoreId != id || page.ItemId != itemId ||
+		page.StockId == uuid.Nil || page.Movements == nil || len(page.Movements) > 20 || (page.More && len(page.Movements) != 20) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, page)
 }

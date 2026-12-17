@@ -6,7 +6,7 @@ import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates,isValidServiceAreaIds,parseActiveServiceArea } from './validation/stores';
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
-import { parseStockDetail } from './validation/stock';
+import { parseStockDetail, parseStockMovementPage, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
 import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './validation/commerce';
@@ -217,6 +217,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const detail=parseStockDetail(r.data);
    if(detail.storeId!==id||detail.itemId!==itemId)throw new ServiceError(503);
    return detail;
+  }),
+  stockMovements:(s:Session,id:number,itemId:number,stockId:string,before:string)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(stockId)||!validStockMovementCursor(before))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/items/{itemId}/stock/movements',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseStockMovementPage(r.data,before);
+   if(page.storeId!==id||page.itemId!==itemId||page.stockId!==stockId)throw new ServiceError(503);
+   return page;
   }),
   createSharedOffer:(s:Session,id:number,itemId:number,body:CreateSharedOfferInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(body.requestId)||!nonnegativeMinor(body.priceMinor)||

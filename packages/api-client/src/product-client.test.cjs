@@ -794,6 +794,30 @@ test('scoped inventory readback validates association, bounded evidence and deni
  }finally{global.fetch=originalFetch}
 });
 
+test('older inventory movement pages preserve scope and exact exclusive cursor order',async()=>{
+ const stockId='b2900000-0000-4000-8000-000000000001';
+ const before='9007199254740995';
+ const opening={id:'1',orderId:null,kind:'opening',origin:'native',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:7,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
+ const recount={...opening,id:'9007199254740994',kind:'recount',previousUnit:'piece',availableBefore:7,availableAfter:6};
+ const page={storeId:7,itemId:8,stockId,movements:[recount,opening],more:false};
+ const read=()=>client('native').stockMovements(native,7,8,stockId,before);
+ try{
+  const requests=fixture(page);
+  assert.deepEqual(await read(),page);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock/movements');
+  assert.equal(new URL(requests[0].url).searchParams.get('before'),before);
+  assert.equal(requests[0].method,'GET');
+  for(const invalid of [{...page,itemId:9},{...page,storeId:6},{...page,stockId:'b2900000-0000-4000-8000-000000000002'},
+   {...page,more:true},{...page,movements:[opening,recount]},{...page,movements:[recount,recount]},
+   {...page,movements:[{...recount,id:before}]}]){
+   fixture(invalid);await assert.rejects(read(),rejected(503));
+  }
+  const calls=fixture(page);
+  await assert.rejects(client('native').stockMovements(native,7,8,stockId,'9223372036854775808'),rejected(400));
+  assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('inventory movements retain exact previous and current unit and balance effects',async()=>{
  const initial={id:'1',orderId:null,kind:'opening',origin:'native',previousUnit:null,unit:'piece',availableBefore:null,availableAfter:7,quantity:null,recordedAt:'2026-01-01T00:00:00Z'};
  const recount={...initial,id:'2',kind:'recount',previousUnit:'piece',availableBefore:7,availableAfter:6};

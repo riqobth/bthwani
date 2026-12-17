@@ -44,6 +44,7 @@ export type AccountProfile=components['schemas']['AccountProfile'];
 export type MerchantAgreementVersion=components['schemas']['MerchantAgreementVersion'];
 export type AgreementConsentReceipt=components['schemas']['AgreementConsentReceipt'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
+export type StockMovementPage=components['schemas']['StockMovementPage'];
 export type StockDetail=components['schemas']['StockDetail'];
 export type CreateSharedOfferInput=components['schemas']['CreateSharedOfferInput'];
 export type SharedOfferReceipt=components['schemas']['SharedOfferReceipt'];

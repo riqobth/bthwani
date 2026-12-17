@@ -506,6 +506,11 @@ try:
             addr_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL enforces Customer saved addresses isolation, defaults, limits and inactive areas",addr_fixture.returncode==0)
         check("customer addresses fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
+        movement_snapshot="SELECT coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]'::jsonb) FROM inventory.movements m"
+        before_movement_page=sql(movement_snapshot)
+        result=finish(start(migrations,66))
+        check("v66 preserves every earlier movement, order, stock reservation and ledger posting",result[0]==0 and version()=="66" and before_movement_page==sql(movement_snapshot) and before_eligibility==committed_order_state())
+        check("v66 exposes only owner-scoped movement history to the runtime role",sql("SELECT has_function_privilege('scope_runtime','inventory.owner_stock_movements(uuid,bigint,bigint,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.stock_movements_page(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.movements','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

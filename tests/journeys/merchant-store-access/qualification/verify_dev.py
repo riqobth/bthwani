@@ -459,9 +459,34 @@ try:
    status,history=get(item_url+'/stock',d[1])
    check('stock movement preserves both historical unit bases',status==200 and history['recentMovements'][0]['kind']=='unit_recount' and history['recentMovements'][0]['previousUnit']=='piece' and history['recentMovements'][0]['availableBefore']==7 and history['recentMovements'][0]['unit']=='box' and history['recentMovements'][0]['availableAfter']==2)
    return item['id']
+  def movement_history_fixture():
+   body={'requestId':'b3600000-0000-4000-8000-000000000002','title':'Synthetic paged movement history','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
+   status,item=create_item(d[1],body)
+   assert status==200
+   item_path=f"/stores/{pub_id}/items/{item['id']}"
+   stock_path=item_path+'/stock'
+   for n in range(22):
+    next_item={k:body[k] for k in ('title','unit','priceMinor','currency','available')}
+    st,updated=call(url,item_path,'PUT',{**next_item,'stockQty':8 if n%2==0 else 7,'revision':item['revision']},token(d[1]))
+    if st!=200:raise RuntimeError('movement history fixture recount failed')
+    item=updated
+   status,recent=get(stock_path,d[1])
+   check('existing stock snapshot remains bounded to its original 20 rows',status==200 and recent['moreMovements'] and len(recent['recentMovements'])==20)
+   anchor=recent['recentMovements'][-1]['id']
+   endpoint=stock_path+'/movements'
+   path=endpoint+'?before='+anchor
+   status,older=get(path,d[1])
+   ids=[int(m['id']) for m in recent['recentMovements']+older['movements']]
+   check('scoped cursor walks all 23 original movements without overlap',status==200 and older['storeId']==pub_id and older['itemId']==item['id'] and older['stockId']==recent['stockId'] and not older['more'] and len(set(ids))==len(ids)==23 and ids==sorted(ids,reverse=True) and older['movements'][-1]['kind']=='opening')
+   check('movement cursor validates range, owner and stock identity',get(path,a[1])[0]==404 and call(url,path)[0]==401 and all(get(endpoint+'?before='+bad,d[1])[0]==400 for bad in ('01','0','9223372036854775808',anchor+'&before='+anchor)) and get(f"/stores/{pub_id}/items/{item1['id']}/stock/movements?before="+anchor,d[1])[0]==404)
+   next_item={k:body[k] for k in ('title','unit','priceMinor','currency','available')}
+   status,_=call(url,item_path,'PUT',{**next_item,'stockQty':8,'revision':item['revision']},token(d[1]))
+   check('a newer recount does not move the previous cursor boundary',status==200 and get(path,d[1])==(200,older))
+   check('runtime cannot read the unscoped movement helper',sql("SELECT NOT has_function_privilege('scope_runtime','inventory.stock_movements_page(uuid,bigint)','EXECUTE')")=='t')
+   return item['id']
   if sys.argv[1:]==['--catalogue-browser-only']:
    stage='focused catalogue creation remount journey'
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture()]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),None,movement_history_fixture()]),text=True,timeout=105,check=True)
    check('focused catalogue creation remount journey',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -1162,7 +1187,7 @@ try:
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
    check('synthetic captain eligible for exact affiliation browser journey',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),20]),text=True,timeout=90,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),20,movement_history_fixture()]),text=True,timeout=105,check=True)
    check('actual Merchant exact captain input links only intended person',any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]))
    check('exact affiliation browser fixture restored',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
@@ -1319,7 +1344,7 @@ try:
      {'baseUrl':url,'tokenA':a[1],'tokenMerchant':d[1],'tokenOperator':op[1],'tokenCaptain':other[1],
       'storeId':pub_id,'versionOrderId':vid,'versionRequestId':version_req['requestId'],'deliveryOrderId':delivery_id,'legacyOrderId':legacy_id,
       'agreementId':agreement_id,'customerBalance':customer_balance,'merchantBalance':merchant_balance,
-      'settlementEntryId':receipt['entryId']},check))
+      'settlementEntryId':receipt['entryId'],'historyItemId':first,'historyBefore':bounded_history['recentMovements'][-1]['id']},check))
    check('Postman replay retains exactly one committed settlement',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='1')
    covered=set().union(*(r['coveredOperations'] for r in postman_reports))
    print(f'Postman aggregate: {sum(r["requests"] for r in postman_reports)} requests, {sum(r["assertions"] for r in postman_reports)} assertions; {len(covered)}/{postman_reports[0]["operationCount"]} OpenAPI operations',flush=True)
