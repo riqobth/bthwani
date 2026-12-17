@@ -203,7 +203,7 @@ try:
     check('Customer places one synthetic pickup order',status==200 and order['status']=='pending')
     status,rejected_order=call(url,'/orders','POST',{**payload,'requestId':'a0000000-0000-4000-8000-000000000004'},token(b[1]))
     check('A second pending order is available for Merchant rejection',status==200 and rejected_order['status']=='pending')
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],{'accept':order,'reject':rejected_order},'متجر سريع']),text=True,timeout=110,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],{'accept':order,'reject':rejected_order,'stockBefore':8},'متجر سريع']),text=True,timeout=110,check=True)
     status,rejected=get(f"/orders/{rejected_order['id']}",b[1])
     check('Confirmed rejection advances only the rejected order once',status==200 and rejected['status']=='rejected' and int(rejected['revision'])==int(rejected_order['revision'])+1)
     check('Confirmed rejection releases exactly its reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={rejected_order['id']} AND kind='release'")=='1')
@@ -540,8 +540,12 @@ try:
   check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='7' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
   check('replay checks original snapshot after repricing',call(url,'/orders','POST',reviewed(quote),token(a[1]))==(200,o1_cancelled) and call(url,'/orders','POST',reviewed({**quote,'priceMinor':450}),token(a[1]))[0]==409)
   check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
-  st,o_rejected=call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
-  check('merchant reject restores reserved stock',st==200 and o_rejected['status']=='rejected' and o_rejected['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==5)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-rejection'],input=json.dumps([url,a[2:],b[2:],d[2:],{'reject':o_win,'stockBefore':3},expected_pub['name']]),text=True,timeout=75,check=True)
+   st,o_rejected=get(f"/orders/{o_win['id']}",win_tok)
+  else:
+   st,o_rejected=call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(d[1]))
+  check('merchant reject restores reserved stock once',st==200 and o_rejected['status']=='rejected' and o_rejected['revision']=='2' and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==5 and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={o_win['id']} AND kind='release'")=='1')
   st,o3=call(url,'/orders','POST',{'requestId':'c5555555-5555-4555-8555-555555555555','storeId':pub_id,'items':[{'itemId':item1['id'],'quantity':1}]},token(a[1]))
   check('customer creates order for full fulfillment transition',st==200 and o3['totalMinor']==450 and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==4)
   st,o3_acc=call(url,f"/stores/{pub_id}/orders/{o3['id']}/transition",'POST',{'action':'accept','revision':'1'},token(d[1]))

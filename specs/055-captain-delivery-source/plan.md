@@ -8,7 +8,7 @@ Commerce snapshots the choice on the order. Deriving it from membership would mi
 
 4. Clear the visible Captain board when its identity or task read fails. Retry transient reads in the existing sequential poll; require a fresh authorized projection before bringing back controls or private fields. For Captain delivery write conflicts or missing tasks, discard the previous actionable projection before the ensuing readback. Preserve Customer partial reads and receipt error handling.
 
-5. Recover the Merchant order board through its existing Store-scoped order and availability reads. Distinguish unavailable from empty, suppress stale commands, and keep the stock refresh following a confirmed rejection separate from the order transition. No new authority, endpoint or background writer.
+5. Recover the Merchant order board through its existing Store-scoped order and availability reads. Distinguish unavailable from empty, suppress stale commands, and read stock independently after a rejection command, including an unknown reply; offer a catalogue-only retry after read failure. No new authority, endpoint or background writer.
 
 ## Legacy checkout reads
 

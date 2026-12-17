@@ -22,3 +22,5 @@ T09 interrupts the active Merchant orders read and the response to a real accept
 Exercise Merchant confirmation cancellation, refresh and commit with real orders. Verify no write before confirmation, exactly one rejection and stock release afterward, and no change to Captain assignment after dismissing a reassignment prompt.
 
 Use localized digits and uppercase letters in the actual Customer/Captain handoff journeys; assert the platform request contains the original exact proof. Unit-test that localization never accepts shorter proofs, separators, controls, non-hex or extra characters.
+
+For a confirmed rejection, lose the command response after commit and fail the first stock read. Verify the order is still shown as rejected, old stock cannot be edited, and a catalogue-only retry shows the released quantity with exactly one stock release in PostgreSQL.

@@ -172,11 +172,11 @@ async function verify() {
    console.log('PASS Customer filters and read-only receipt survive reload and fail closed across accounts');
    return;
   }
-  if(process.argv[2]==='merchant-order-recovery'){
+  if(['merchant-order-recovery','merchant-rejection'].includes(process.argv[2])){
    const page=await open('merchant',merchantLogin);
    await page.getByText(storeName,{exact:true}).first().click();
-   await merchantOrderRecovery(page,review.accept);
-   const rejected=review.reject;
+   if(review.accept)await merchantOrderRecovery(page,review.accept);
+   const {reject:rejected,stockBefore:before}=review;
    const path=`/stores/${rejected.storeId}/orders/${rejected.id}/transition`;
    const card=page.getByText(new RegExp(`طلب #${rejected.id} —`)).locator('..');
    const reject=card.getByRole('button',{name:'رفض الطلب',exact:true});
@@ -198,15 +198,31 @@ async function verify() {
    assert.equal(await confirm.count(),0);
    assert.equal(writes,0);
    await reject.click();
-   const result=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname===path);
+   const catalogPath=`/stores/${rejected.storeId}/items`;
+   const oldStock=page.getByText(`المخزون: ${before} · متاح`,{exact:true});
+   const newStock=page.getByText(`المخزون: ${before+rejected.items[0].quantity} · متاح`,{exact:true});
+   await oldStock.waitFor();
+   let committed;
+   await page.route(u=>u.pathname===path,async route=>{
+    assert.deepEqual(route.request().postDataJSON(),{action:'reject',revision:rejected.revision});
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    committed=await response.json();
+    await page.route(u=>u.pathname===catalogPath,read=>
+     read.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await route.abort();
+   },{times:1});
    await confirm.click();
-   const response=await result;
-   assert.equal(response.status(),200);
-   assert.deepEqual(response.request().postDataJSON(),{action:'reject',revision:rejected.revision});
-   assert.equal((await response.json()).status,'rejected');
+   await card.getByText(/مرفوض/).waitFor();
+   assert.equal(committed?.status,'rejected');
+   const refreshCatalog=page.getByRole('button',{name:'تحديث المنتجات والمخزون',exact:true});
+   await refreshCatalog.waitFor({timeout:5000});
+   assert.equal(await oldStock.count(),0,'unknown inventory must not leave an editable stale quantity');
+   await refreshCatalog.click();
+   await newStock.waitFor({timeout:5000});
    assert.equal(writes,1);
    page.off('request',countWrite);
-   console.log('PASS Merchant rejection writes only after confirming, not on cancel or refresh');
+   console.log('PASS one confirmed rejection restores authoritative order and inventory after lost reply and failed stock read');
    return;
   }
   if(process.argv[2]==='sources'){

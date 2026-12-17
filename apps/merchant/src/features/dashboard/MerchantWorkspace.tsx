@@ -313,6 +313,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
   }finally{setBusy(false)}
  }
+ async function readOrderStock(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
+  try{setItems(await api.items(s,storeId))}
+  catch{setItems(null)}
+ }
+ async function refreshOrderStock(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);
+  try{await readOrderStock(client,session,selected.id)}
+  finally{setBusy(false)}
+ }
  async function transitionStoreOrder(orderId:number,input:OrderTransitionInput){
   if(!client||!session||!selected||busy||logoutPending)return;
   const storeId=selected.id;
@@ -321,14 +331,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const saved=await client.transitionStoreOrder(session,storeId,orderId,input);
    setOrders(rows=>Array.isArray(rows)?rows.map(r=>r.id===saved.id?saved:r):[saved]);
    setNotice('تم تحديث حالة الطلب.');
-   if(input.action==='reject'){
-    try{setItems(await client.items(session,storeId))}
-    catch(e){
-     setItems(null);
-     if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
-     else setError('حُدّث الطلب، لكن تعذّر تحديث المخزون. أعد فتح المتجر.');
-    }
-   }
   }catch(e){
    setOrders('unavailable');
    try{
@@ -342,7 +344,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     if(readError instanceof ServiceError&&[401,403,404].includes(readError.status))setError(explain(readError));
     else setError('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.');
    }
-  }finally{setBusy(false)}
+  }finally{
+   // A rejected order can release stock even when its response was lost.
+   // Never retry the write or leave a previous quantity editable on read failure.
+   if(input.action==='reject')await readOrderStock(client,session,storeId);
+   setBusy(false);
+  }
  }
  async function createCatalogItem(input:CreateCatalogItemInput):Promise<'confirmed'|'rejected'|'unknown'>{
   if(!client||!session||!selected||busy||logoutPending)return 'unknown';
@@ -530,6 +537,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
+     {!items&&orders?<Stack gap="sm">
+      <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
+      <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
+     </Stack>:null}
      {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
