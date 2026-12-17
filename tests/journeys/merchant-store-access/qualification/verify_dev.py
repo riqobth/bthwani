@@ -1478,6 +1478,14 @@ try:
          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
          call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}",alternate]),text=True,timeout=110,check=True)
+   stage='Customer order history on the qualified runtime'
+   current_orders=get('/orders',a[1])[1]
+   active_id=next(row['id'] for row in current_orders if row['status'] in ('pending','accepted','ready'))
+   past_id=next(row['id'] for row in current_orders if row['status'] in ('completed','cancelled','rejected'))
+   foreign_orders=get('/orders',b[1])[1]
+   foreign_id=foreign_orders[0]['id'] if foreign_orders else None
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,a[2:],b[2:],d[2:],[active_id,past_id,foreign_id]]),text=True,timeout=100,check=True)
+   check('Customer order filters recover and isolate accounts on the qualified runtime',True)
    mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

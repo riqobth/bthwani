@@ -87,7 +87,7 @@ async function verify() {
    const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
    await row(currentId).waitFor();
    await row(pastId).waitFor();
-   assert.equal(await row(otherId).count(),0);
+   if(otherId!==null)assert.equal(await row(otherId).count(),0);
    await filter('قيد التنفيذ',false).click();
    assert.equal(await row(pastId).count(),0);
    await row(currentId).waitFor();
@@ -115,8 +115,12 @@ async function verify() {
    await buyer.getByLabel('البريد الإلكتروني').fill(captain[0]);
    await buyer.getByLabel('كلمة المرور').fill(captain[1]);
    await login.click();
-   await filter('كل الطلبات',true).waitFor();
-   await row(otherId).waitFor();
+   if(otherId===null){
+    await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).waitFor();
+   }else{
+    await filter('كل الطلبات',true).waitFor();
+    await row(otherId).waitFor();
+   }
    assert.equal(await row(pastId).count(),0);
    assert.equal(await row(currentId).count(),0);
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
@@ -386,7 +390,26 @@ async function verify() {
     assert.equal((await result.json()).deliverySource,'bthwani');
    };
    await merchantOrderRecovery(merchant,order);
-   await transition('mark_ready','تجهيز الطلب');
+   const storeOrdersPath=`/stores/${order.storeId}/orders`;
+   const markReadyPath=storeOrdersPath+`/${order.id}/transition`;
+   const refreshMerchant=merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
+   let preparationWrites=0;
+   await merchant.route(u=>u.pathname===markReadyPath,async route=>{
+    assert.equal(route.request().postDataJSON().action,'mark_ready');
+    assert.equal(++preparationWrites,1);
+    assert.equal((await route.fetch()).status(),200);
+    await merchant.route(u=>u.pathname===storeOrdersPath,read=>
+     read.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await route.abort();
+   },{times:1});
+   await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).click();
+   await merchant.getByText('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.',{exact:true}).waitFor();
+   assert.equal(await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).count(),0);
+   const readyRead=merchant.waitForResponse(r=>new URL(r.url()).pathname===storeOrdersPath&&r.status()===200);
+   await refreshMerchant.click();
+   assert.equal((await (await readyRead).json()).find(row=>row.id===order.id)?.status,'ready');
+   assert.equal(preparationWrites,1);
+   console.log('PASS Merchant retries only reads after a lost preparation response and failed readback');
    await buyer.getByText('تحديث الآن',{exact:true}).click();
    await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();
    await card.getByText('بانتظار كابتن',{exact:true}).waitFor();

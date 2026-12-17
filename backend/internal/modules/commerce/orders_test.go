@@ -1,9 +1,16 @@
 package commerce
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -113,5 +120,97 @@ func TestReviewedZeroOfferPrice(t *testing.T) {
 		if _, _, _, ok := decodeCreateOrder(strings.NewReader(invalid)); ok {
 			t.Fatal("missing or invalid quote price accepted")
 		}
+	}
+}
+
+func TestOneOrderRequiresAnUnambiguousProjection(t *testing.T) {
+	row := httpapi.Order{Id: 31}
+	cause := errors.New("database read interrupted")
+	for _, tc := range []struct {
+		name    string
+		rows    []httpapi.Order
+		failure error
+		want    error
+	}{
+		{"missing", nil, nil, pgx.ErrNoRows},
+		{"query failure", nil, cause, cause},
+		{"multiple rows", []httpapi.Order{row, {Id: 32}}, nil, nil},
+		{"single row", []httpapi.Order{row}, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := oneOrder(tc.rows, tc.failure)
+			if tc.name == "multiple rows" {
+				if err == nil || got.Id != 0 {
+					t.Fatalf("ambiguous projection accepted: %+v, %v", got, err)
+				}
+				return
+			}
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("error = %v, want %v", err, tc.want)
+			}
+			if tc.want == nil && got.Id != row.Id {
+				t.Fatalf("order = %+v, want %d", got, row.Id)
+			}
+		})
+	}
+}
+
+type failedOrderProjection struct {
+	commercequeries.DBTX
+	err error
+}
+
+func (p failedOrderProjection) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	if p.err != nil {
+		return nil, p.err
+	}
+	return &invalidOrderRows{}, nil
+}
+
+type invalidOrderRows struct {
+	pgx.Rows
+	at int
+}
+
+func (r *invalidOrderRows) Next() bool { r.at++; return r.at <= 2 }
+func (*invalidOrderRows) Close()       {}
+func (*invalidOrderRows) Err() error   { return nil }
+func (r *invalidOrderRows) Scan(dest ...any) error {
+	items := dest[len(dest)-1].(*[]byte)
+	*items = []byte("[]")
+	if r.at == 2 {
+		*items = []byte("]")
+	}
+	return nil
+}
+
+func TestOrderListsRefuseIncompleteDatabaseRead(t *testing.T) {
+	subject := uuid.MustParse("a1111111-1111-4111-8111-111111111111")
+	for _, tc := range []struct {
+		name string
+		err  error
+	}{
+		{"connection unavailable", errors.New("database read interrupted")},
+		{"invalid second row", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			api := Commerce{
+				queries:              commercequeries.New(failedOrderProjection{err: tc.err}),
+				requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) { return subject, true },
+				ownsStore:            func(context.Context, uuid.UUID, int64) (bool, error) { return true, nil },
+			}
+			for _, scope := range []string{"customer", "merchant"} {
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "/", nil)
+				if scope == "customer" {
+					api.ListCustomerOrders(w, req)
+				} else {
+					api.ListStoreOrders(w, req, 31)
+				}
+				if w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "items") {
+					t.Fatalf("%s returned incomplete order data: %d %s", scope, w.Code, w.Body.String())
+				}
+			}
+		})
 	}
 }
