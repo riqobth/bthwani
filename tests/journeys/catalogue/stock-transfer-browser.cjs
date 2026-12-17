@@ -46,7 +46,7 @@ async function verify(){
   await row.getByRole('button',{name:'نقل إلى الفرع',exact:true}).click();
   assert.equal(attempt,undefined);
   await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).click();
-  await row.getByText('لم يُرسل النقل لأن التبويب لم يتمكن من حفظ مرجع الاسترجاع.',{exact:true}).waitFor();
+  await row.getByText('لم يُرسل النقل لأن التطبيق لم يتمكن من حفظ مرجع الاسترجاع.',{exact:true}).waitFor();
   assert.equal(attempt,undefined);
   await row.getByRole('button',{name:'نقل إلى الفرع',exact:true}).click();
   await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).click();

@@ -10,10 +10,10 @@ A transfer pins Store access, then locks the existing unlocated Stock before
 its branch balance. Central recount and checkout already serialize on that
 Stock. This follows PostgreSQL's [consistent locking order guidance](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS).
 
-Keep the exact unresolved command in the Merchant workspace above its
-focus-remounted screen, indexed by verified identity scope and Stock. On Web,
+Keep the exact unresolved command indexed by verified identity scope and Stock. On Web,
 write only the validated command and numeric Store/Offer IDs to tab-local
 session storage before sending; never store credentials. If the tab cannot
 save the record, do not send the new command. Clear only the matching
-request after a definitive result. Keep native in-process recovery. Do not
-create another inventory ledger.
+request after a definitive result. Native uses the installed SecureStore
+adapter, restricted to the current device and separated by API/identity
+origin pair. Do not create another inventory ledger.

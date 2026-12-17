@@ -24,5 +24,6 @@ unlocated balance. No location is inferred for existing stock or orders.
   neither opening the panel nor focusing the app resubmits the command.
 
 - On Merchant Web, refresh in the same authenticated tab restores the exact
-  unknown command. Independent tabs do not share live recovery state,
-  and a fully terminated native app does not retain it. No replay is automatic.
+  unknown command. Independent tabs do not share live recovery state. On native, the
+  exact intent survives process restart on the same installation and verified
+  identity with the same configured service origins. No replay is automatic.

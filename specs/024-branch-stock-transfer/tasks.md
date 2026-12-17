@@ -13,3 +13,7 @@
 - In Chrome, deny the tab-local write before the first POST and prove no
   mutation is attempted. After a committed response is lost, reload the
   browser tab; manually retry the same command and verify cleanup.
+
+- Verify a fresh native slot reads the same saved intent, another identity or
+  environment cannot recover it, and denied storage cannot send it. Exercise
+  restart on a native development device for end-to-end device acceptance.

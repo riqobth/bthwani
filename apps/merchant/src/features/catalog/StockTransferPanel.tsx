@@ -45,7 +45,7 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
    catch{setCurrent(undefined);setMessage('سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.')}
   }catch(error){
    if(error instanceof StockTransferStorageError){
-    setMessage('لم يُرسل النقل لأن التبويب لم يتمكن من حفظ مرجع الاسترجاع.');
+    setMessage('لم يُرسل النقل لأن التطبيق لم يتمكن من حفظ مرجع الاسترجاع.');
    }else if(error instanceof ServiceError&&[400,409].includes(error.status)){
     setCurrent(undefined);setMessage('لم يُسجّل النقل. حدّث الأرصدة وتحقّق من الكمية والفرع.');
    }else{
@@ -57,7 +57,7 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
   {message?<Body align="right" role="status">{message}</Body>:null}
   {recovery==='different-offer'?<Body align="right" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
-  {recovery==='unavailable'?<Body align="right" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذا التبويب.</Body>:null}
+  {recovery==='unavailable'?<Body align="right" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
   {recovery==='unverified'?<Body align="right" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
   {pending?<Stack gap="sm">
    {!message?<Body align="right" role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}

@@ -1,6 +1,7 @@
 import type {ReturnInspectionInput} from '@bthwani/api-client';
 import type {StockLocationActions} from '../catalog/StockTransferPanel';
-import { stockTransferSlot, StockTransferStorageError, type PendingStockTransfer } from '../catalog/stock-transfer-slot';
+import { nativeStockTransferEnvironment, stockTransferSlot, StockTransferStorageError } from '../catalog/stock-transfer-slot';
+import { nativeStockTransferStorage, webStockTransferStorage } from '../catalog/stock-transfer-storage';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
@@ -29,7 +30,6 @@ const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
 type Edit={scope:string;id:number;profile:DraftProfile};
 type ScreenProps={
- stockAttempts:Map<string,PendingStockTransfer>;
  edit:Edit|null;
  rememberEdit:(edit:Edit|null)=>void;
  identifier:string;
@@ -45,7 +45,6 @@ type ScreenProps={
 };
 export default function Merchant(){
  const [identifier,setIdentifier]=useState('');
- const stockAttempts=useRef(new Map<string,PendingStockTransfer>());
  // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
  },[]);
@@ -77,13 +76,13 @@ export default function Merchant(){
  function current<T>(update:(v:T)=>void){
   return (value:T)=>{if(revision===generation.current)update(value)};
  }
- return visible?<MerchantScreen key={revision} stockAttempts={stockAttempts.current} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
+ return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
   setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
   remember={current<Session|null>(session=>{storedSession.remember(session);setNativeSession(session)})} unresolved={intent}
   retain={current<Intent|null>(setIntent)} catalogueAttempt={catalogueAttempt} retainCatalogueAttempt={current<CatalogAttempt|null>(setCatalogueAttempt)} retryLogout={retryLogout}
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
-function MerchantScreen({stockAttempts,edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
+function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
  const wide=useWindowDimensions().width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
@@ -350,7 +349,10 @@ function MerchantScreen({stockAttempts,edit,rememberEdit,identifier,setIdentifie
  };
  function attemptSlot(stockId:string){
   const scope=client&&session?client.context(session):undefined;
-  return scope?stockTransferSlot(scope,stockId,stockAttempts,isWeb):null;
+  if(!scope)return null;
+  if(isWeb)return stockTransferSlot(scope,stockId,webStockTransferStorage);
+  if(!nativeApi||!nativeIdentity)return null;
+  return stockTransferSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
  }
  const stockLocations:StockLocationActions={
   recovery:(itemId,stockId)=>{

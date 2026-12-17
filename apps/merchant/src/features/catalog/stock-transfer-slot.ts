@@ -3,38 +3,48 @@ import {validStockTransferInput,type StockTransferInput} from '@bthwani/api-clie
 export class StockTransferStorageError extends Error {}
 
 export type PendingStockTransfer={storeId:number;itemId:number;input:StockTransferInput};
+export type StockTransferStorage={
+ read:(key:string)=>string|null;
+ write:(key:string,value:string)=>void;
+ clear:(key:string)=>void;
+};
 const validId=(value:unknown)=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
 
-function parse(raw:string):PendingStockTransfer|'unavailable'{
- const value=JSON.parse(raw) as PendingStockTransfer;
- if(!value||typeof value!=='object'||Object.keys(value).length!==3||!validId(value.storeId)||
-   !validId(value.itemId)||!value.input||typeof value.input!=='object'||
-   Object.keys(value.input).length!==5||!validStockTransferInput(value.input))return 'unavailable';
- return value;
+function valid(value:PendingStockTransfer):boolean{
+ return !!value&&typeof value==='object'&&Object.keys(value).length===3&&validId(value.storeId)&&
+   validId(value.itemId)&&!!value.input&&typeof value.input==='object'&&
+   Object.keys(value.input).length===5&&validStockTransferInput(value.input);
 }
 
-// Tab-local on Web; the native workspace retains only the in-process intent.
-// Neither storage nor the scope key authorizes the inventory command.
-export function stockTransferSlot(scope:string,stockId:string,memory:Map<string,PendingStockTransfer>,web:boolean){
- const key=`bthwani.merchant.stock-transfer.v1.${scope}.${stockId}`;
+export function nativeStockTransferEnvironment(api:string,identity:string){
+ // The app may switch between approved service origins. Encode both without
+ // delimiters that could alias two different pairs; SecureStore permits dots.
+ return [api,identity].map(raw=>Array.from(new URL(raw).origin,c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')).join('_');
+}
+
+// Storage provides recovery only. The inventory owner authorizes every POST.
+export function stockTransferSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string){
+ const root='bthwani.merchant.stock-transfer.v1.';
+ const key=environment?`${root}native.${environment}.${scope}.${stockId}`:`${root}${scope}.${stockId}`;
  function read():PendingStockTransfer|'unavailable'|null{
-  if(!web)return memory.get(key)??null;
   try{
-   const raw=window.sessionStorage.getItem(key);
-   return raw===null?null:parse(raw);
+   const raw=storage.read(key);
+   if(raw===null)return null;
+   const value=JSON.parse(raw) as PendingStockTransfer;
+   return valid(value)?value:'unavailable';
   }catch{return 'unavailable'}
  }
  function write(value:PendingStockTransfer){
-  if(!web){memory.set(key,value);return true}
-  try{window.sessionStorage.setItem(key,JSON.stringify(value));return true}
-  catch{return false}
+  try{
+   if(!valid(value))return false;
+   storage.write(key,JSON.stringify(value));return true;
+  }catch{return false}
  }
  function remove(requestId:string){
   const saved=read();
   if(!saved||saved==='unavailable'||saved.input.requestId!==requestId)return;
-  if(!web){memory.delete(key);return}
   // A failed cleanup leaves only a safe exact retry, never a different command.
-  try{window.sessionStorage.removeItem(key)}catch{}
+  try{storage.clear(key)}catch{}
  }
  return {read,write,remove};
 }
