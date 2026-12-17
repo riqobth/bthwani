@@ -11,10 +11,10 @@ import type { CartDraftBook } from './useCartDraftBook';
 import { BasketReview } from './BasketReview';
 import { recordReviewOutcome,type BasketReviewFlow } from './basket-review-flow';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook};
+type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
-export function Market({api,scope,busy,commit,pending,journey,owner,canEditDraft,canCheckout,draftBook}:Props){
+export function Market({api,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
@@ -76,10 +76,10 @@ export function Market({api,scope,busy,commit,pending,journey,owner,canEditDraft
   }
   return ()=>{active=false};
  },[api,shop,refresh]);
- function resumeJourney(){
-  if(!scope||!journey)return;
+ function resumeJourney(selected=journey){
+  if(!scope||!selected)return;
   showRecovery(null);
-  setReviewFlow({owner:scope,journeyId:journey.journeyId,outcomes:journey.stores.flatMap(store=>
+  setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
  function reserve(body:ReviewedCheckout,reconcile=false){
@@ -192,6 +192,12 @@ export function Market({api,scope,busy,commit,pending,journey,owner,canEditDraft
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
+  {shop===undefined&&scope&&journeyHistory.length>1?<Stack gap="xs" background="surface" padding="md" radius="card">
+   <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
+   {journeyHistory.slice(1).map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
+    {new Date(item.createdAt).toLocaleString('ar-YE')} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
+   </Button>)}
+  </Stack>:null}
   {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>

@@ -68,3 +68,6 @@ SELECT commerce.save_checkout_journey_store(sqlc.arg(subject)::uuid, sqlc.arg(jo
 
 -- name: ReadCheckoutJourney :one
 SELECT commerce.read_checkout_journey(sqlc.arg(subject)::uuid, sqlc.narg(journey_key)::uuid)::jsonb AS journey;
+
+-- name: ListCheckoutJourneys :one
+SELECT commerce.list_checkout_journeys(sqlc.arg(subject)::uuid, sqlc.arg(requested_limit)::integer)::jsonb AS journeys;

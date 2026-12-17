@@ -2623,6 +2623,109 @@
         "description": "Read the committed order for the authenticated customer and original checkout request ID without creating or changing an order. A 404 means no matching committed order is visible, not proof an earlier in-flight command failed. Reconcile only the same original intent."
       }
     },
+      "/orders/checkout-journeys": {
+        "get": {
+          "operationId": "ListCheckoutJourneys",
+          "parameters": [
+            {
+              "name": "limit",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 20,
+                "default": 10
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Recent owner-scoped checkout journey history",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "$ref": "#/components/schemas/CheckoutJourneyHistory"
+                    }
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Missing, invalid, expired or revoked session",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              }
+            },
+            "403": {
+              "description": "Role is not permitted",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              }
+            },
+            "503": {
+              "description": "Service unavailable",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              },
+              "headers": {
+                "Cache-Control": {
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "no-store"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
     "/orders/checkout-journey": {
       "get": {
         "operationId": "GetCheckoutJourney",
@@ -8719,6 +8822,66 @@
   },
   "components": {
     "schemas": {
+      "CheckoutJourneyHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "journeyId",
+          "createdAt",
+          "stores"
+        ],
+        "properties": {
+          "journeyId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "stores": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "requestId",
+                "storeId",
+                "state",
+                "orderId"
+              ],
+              "properties": {
+                "requestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "storeId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "closed",
+                    "recorded"
+                  ]
+                },
+                "orderId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      },
       "CheckoutJourney": {
         "type": "object",
         "additionalProperties": false,

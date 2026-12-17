@@ -335,6 +335,21 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(new Set(stores.map(value=>value.requestId)).size!==stores.length)throw new ServiceError(503);
    return {journeyId:raw.journeyId,stores};
   }),
+  checkoutJourneyHistory:(s:Session)=>bounded(async signal=>{
+   if(!contexts.has(s))throw new ServiceError(400);
+   const r=await api.GET('/orders/checkout-journeys',{signal,headers:writeHeaders(s),params:{query:{limit:20}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data)||r.data.length>20)throw new ServiceError(503);
+   return r.data.map(value=>{
+    if(!record(value)||!isNonNilUuid(value.journeyId)||typeof value.createdAt!=='string'||!Number.isFinite(Date.parse(value.createdAt))||!Array.isArray(value.stores)||value.stores.length>40)throw new ServiceError(503);
+    const stores=value.stores.map(store=>{
+     if(!record(store)||!isNonNilUuid(store.requestId)||!storeId(store.storeId)||store.state!=='pending'&&store.state!=='closed'&&store.state!=='recorded'||(store.state==='recorded'?!storeId(store.orderId):store.orderId!==null))throw new ServiceError(503);
+     return {requestId:store.requestId,storeId:store.storeId,state:store.state,orderId:store.orderId};
+    });
+    if(new Set(stores.map(store=>store.requestId)).size!==stores.length)throw new ServiceError(503);
+    return {journeyId:value.journeyId,createdAt:value.createdAt,stores};
+   });
+  }),
   saveCheckoutAttempt:(s:Session,body:ReviewedCheckout,journeyId?:string)=>bounded(async signal=>{
    if(!contexts.has(s)||(journeyId!==undefined&&!isNonNilUuid(journeyId)))throw new ServiceError(400);
    const reviewed=parseReviewedCheckout(body,400);

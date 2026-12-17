@@ -16,23 +16,26 @@ type Account = {
   wallet: WalletBalance[];
   attempts: ReviewedCheckout[];
   journey: Awaited<ReturnType<Client["checkoutJourney"]>>;
+  journeyHistory: Awaited<ReturnType<Client["checkoutJourneyHistory"]>>;
   unavailable: string[];
 };
 async function loadCustomer(
   client: Client,
   session: Session,
 ): Promise<Account[]> {
-  const [orders, wallet, attempts, journey] = await Promise.allSettled([
+  const [orders, wallet, attempts, journey, journeyHistory] = await Promise.allSettled([
     client.customerOrders(session),
     client.wallet(session),
     client.listCheckoutAttempts(session),
     client.checkoutJourney(session),
+    client.checkoutJourneyHistory(session),
   ]);
   const unavailable = [
     orders.status === "rejected" ? "الطلبات" : null,
     wallet.status === "rejected" ? "المحفظة" : null,
     attempts.status === "rejected" ? "محاولات الشراء" : null,
     journey.status === "rejected" ? "استعادة مراجعة السلال" : null,
+    journeyHistory.status === "rejected" ? "سجل مراجعات السلال" : null,
   ].filter((value): value is string => value !== null);
   return [
     {
@@ -40,6 +43,7 @@ async function loadCustomer(
       wallet: wallet.status === "fulfilled" ? wallet.value : [],
       attempts: attempts.status === "fulfilled" ? attempts.value : [],
       journey: journey.status === "fulfilled" ? journey.value : null,
+      journeyHistory: journeyHistory.status === "fulfilled" ? journeyHistory.value : [],
       unavailable,
     },
   ];
@@ -57,6 +61,7 @@ export default function Customer() {
         <Market
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
+          journeyHistory={scope ? (rows?.[0]?.journeyHistory ?? []) : []}
           api={api}
           scope={scope}
           busy={busy}

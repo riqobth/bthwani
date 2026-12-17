@@ -77,6 +77,7 @@ func TestCheckoutJourneyRouteRequiresLinkedCustomer(t *testing.T) {
 	routes := httpapi.Handler(newAPI(nil, "http://127.0.0.1:1", &http.Client{}))
 	for _, target := range []struct{ method, url string }{
 		{http.MethodGet, "/orders/checkout-journey"},
+		{http.MethodGet, "/orders/checkout-journeys"},
 		{http.MethodPut, "/orders/checkout-journey?journeyId=82010000-0000-4000-8000-000000000098"},
 	} {
 		t.Run(target.method, func(t *testing.T) {

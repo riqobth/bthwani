@@ -242,6 +242,22 @@ func (q *Queries) ListCheckoutAttempts(ctx context.Context, subject pgtype.UUID)
 	return attempts, err
 }
 
+const listCheckoutJourneys = `-- name: ListCheckoutJourneys :one
+SELECT commerce.list_checkout_journeys($1::uuid, $2::integer)::jsonb AS journeys
+`
+
+type ListCheckoutJourneysParams struct {
+	Subject        pgtype.UUID
+	RequestedLimit int32
+}
+
+func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJourneysParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCheckoutJourneys, arg.Subject, arg.RequestedLimit)
+	var journeys []byte
+	err := row.Scan(&journeys)
+	return journeys, err
+}
+
 const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
 SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
 FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id
