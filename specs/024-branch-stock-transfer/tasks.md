@@ -9,3 +9,7 @@
 - Lose the committed transfer response, close and re-open the panel, then
   remount on focus. Verify no automatic POST, exact manually reconciled
   receipt, and one pair of inventory ledger movements.
+
+- In Chrome, deny the tab-local write before the first POST and prove no
+  mutation is attempted. After a committed response is lost, reload the
+  browser tab; manually retry the same command and verify cleanup.

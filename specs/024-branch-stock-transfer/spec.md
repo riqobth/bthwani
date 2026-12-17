@@ -22,3 +22,7 @@ unlocated balance. No location is inferred for existing stock or orders.
   revalidating the Merchant after focus keeps the unresolved intent scoped
   to the verified account and Stock. Only the original Store Offer can retry;
   neither opening the panel nor focusing the app resubmits the command.
+
+- On Merchant Web, refresh in the same authenticated tab restores the exact
+  unknown command. Independent tabs do not share live recovery state,
+  and a fully terminated native app does not retain it. No replay is automatic.

@@ -20,6 +20,7 @@ export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'nat
 }
 
 export { ServiceError } from './service-error';
+export { validStockTransferInput } from './validation/stock';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
 export { parseHandoffProofInput } from './validation/fulfillment';

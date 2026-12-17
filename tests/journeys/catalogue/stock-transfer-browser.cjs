@@ -25,6 +25,16 @@ async function verify(){
   const path='/stores/'+storeId+'/items/'+itemId+'/stock/locations';
   const matchPath=u=>u.pathname===path;
   let committed,attempt;
+  await page.evaluate(()=>{
+   const original=Storage.prototype.setItem;
+   Storage.prototype.setItem=function(key,value){
+    if(key.startsWith('bthwani.merchant.stock-transfer.v1.')){
+     Storage.prototype.setItem=original;
+     throw new DOMException('Test: tab storage cannot save', 'QuotaExceededError');
+    }
+    return original.call(this,key,value);
+   };
+  });
   await page.route(matchPath,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    attempt=route.request().postDataJSON();
@@ -35,6 +45,10 @@ async function verify(){
   });
   await row.getByRole('button',{name:'نقل إلى الفرع',exact:true}).click();
   assert.equal(attempt,undefined);
+  await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).click();
+  await row.getByText('لم يُرسل النقل لأن التبويب لم يتمكن من حفظ مرجع الاسترجاع.',{exact:true}).waitFor();
+  assert.equal(attempt,undefined);
+  await row.getByRole('button',{name:'نقل إلى الفرع',exact:true}).click();
   await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).click();
   await row.getByRole('status').filter({hasText:'النتيجة غير مؤكدة'}).waitFor();
   assert.equal(committed.branchAvailableAfter,3);
@@ -52,7 +66,11 @@ async function verify(){
   await page.getByText(storeName,{exact:true}).first().click();
   await inspect.click();
   await reconcile.waitFor();
-  assert.equal(replayCount,0,'reopening or focusing must not repeat the command');
+  await page.reload();
+  await page.getByText(storeName,{exact:true}).first().click();
+  await inspect.click();
+  await reconcile.waitFor();
+  assert.equal(replayCount,0,'reopening, focusing or reloading must not repeat the command');
   assert.equal(await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).count(),0);
   const replay=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST');
   await reconcile.click();
@@ -60,11 +78,12 @@ async function verify(){
   assert.deepEqual(response.request().postDataJSON(),attempt);
   assert.deepEqual(await response.json(),committed);
   assert.equal(replayCount,1);
+  assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).some(key=>key.startsWith('bthwani.merchant.stock-transfer.v1.'))),false);
   await row.getByText('المتاح للشراء الآن: 5 رغيف',{exact:true}).waitFor();
   await row.getByRole('button',{name:branchName+' · 3 رغيف',exact:true}).waitFor();
   await row.getByText('صادر في نقل · 8 ← 5 رغيف',{exact:true}).waitFor();
   await coverage.finish(page);
-  console.log('PASS Merchant restores an exact pending transfer across panel close and focus without automatic replay');
+  console.log('PASS Merchant restores an exact pending transfer across panel close, focus and full tab reload without automatic replay');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error('Stock transfer browser:',e.stack.split('\n').filter(l=>l.includes('stock-transfer-browser.cjs:')).join('\n'));process.exitCode=1});

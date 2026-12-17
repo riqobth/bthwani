@@ -1,11 +1,12 @@
 import type {ReturnInspectionInput} from '@bthwani/api-client';
 import type {StockLocationActions} from '../catalog/StockTransferPanel';
+import { stockTransferSlot, StockTransferStorageError, type PendingStockTransfer } from '../catalog/stock-transfer-slot';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderPageFilter,type OrderTransitionInput,type StockTransferInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderPageFilter,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -27,7 +28,6 @@ const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
 type Edit={scope:string;id:number;profile:DraftProfile};
-type PendingStockTransfer={storeId:number;itemId:number;input:StockTransferInput};
 type ScreenProps={
  stockAttempts:Map<string,PendingStockTransfer>;
  edit:Edit|null;
@@ -348,15 +348,16 @@ function MerchantScreen({stockAttempts,edit,rememberEdit,identifier,setIdentifie
   movements:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockMovements(s,storeId,itemId,stockId,before)),
   reservations:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockReservations(s,storeId,itemId,stockId,before)),
  };
- function stockAttemptKey(stockId:string){
+ function attemptSlot(stockId:string){
   const scope=client&&session?client.context(session):undefined;
-  return scope?`${scope}:${stockId}`:null;
+  return scope?stockTransferSlot(scope,stockId,stockAttempts,isWeb):null;
  }
  const stockLocations:StockLocationActions={
   recovery:(itemId,stockId)=>{
-   const key=stockAttemptKey(stockId);
-   if(!key)return 'unverified';
-   const pending=stockAttempts.get(key);
+   const slot=attemptSlot(stockId);
+   if(!slot)return 'unverified';
+   const pending=slot.read();
+   if(pending==='unavailable')return 'unavailable';
    if(!pending)return null;
    return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:'different-offer';
   },
@@ -367,12 +368,17 @@ function MerchantScreen({stockAttempts,edit,rememberEdit,identifier,setIdentifie
   transfer:async(itemId,stockId,input)=>{
    if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
    const storeId=selected.id;
-   const key=stockAttemptKey(stockId);
-   if(!key)throw new ServiceError(403);
-   const previous=stockAttempts.get(key);
-   if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||previous.input!==input))throw new ServiceError(403);
-   stockAttempts.set(key,{storeId,itemId,input});
-   const finish=()=>{if(stockAttempts.get(key)?.input===input)stockAttempts.delete(key)};
+   if(typeof stockDetail.result!=='object'||stockDetail.result.stockId!==stockId)throw new ServiceError(403);
+   const slot=attemptSlot(stockId);
+   if(!slot)throw new ServiceError(403);
+   const previous=slot.read();
+   if(previous==='unavailable')throw new StockTransferStorageError();
+   if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
+     previous.input.requestId!==input.requestId||previous.input.branchId!==input.branchId||
+     previous.input.direction!==input.direction||previous.input.quantity!==input.quantity||
+     previous.input.revision!==input.revision))throw new ServiceError(403);
+   if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+   const finish=()=>slot.remove(input.requestId);
    setBusy(true);setError('');
    try{
     const result=await client.transferStock(session,storeId,itemId,stockId,input);
