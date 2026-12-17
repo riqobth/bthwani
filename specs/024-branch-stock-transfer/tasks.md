@@ -5,3 +5,7 @@
   insufficient free stock and return from a disabled branch on PostgreSQL.
 - Verify the Merchant reads both locations and can recover a lost response
   without duplicating a transfer. Ensure checkout still uses unlocated stock.
+
+- Lose the committed transfer response, close and re-open the panel, then
+  remount on focus. Verify no automatic POST, exact manually reconciled
+  receipt, and one pair of inventory ledger movements.

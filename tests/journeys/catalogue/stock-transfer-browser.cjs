@@ -40,16 +40,31 @@ async function verify(){
   assert.equal(committed.branchAvailableAfter,3);
   assert.equal(committed.availableAfter,5);
   await page.unroute(matchPath);
+  let replayCount=0;
+  page.on('request',r=>{if(r.method()==='POST'&&matchPath(new URL(r.url())))replayCount++});
+  const inspect=row.getByRole('button',{name:'عرض المخزون — خبز بر',exact:true});
+  const reconcile=row.getByRole('button',{name:'إعادة التحقق من النقل',exact:true});
+  await row.getByRole('button',{name:'إغلاق تفاصيل المخزون',exact:true}).click();
+  await inspect.click();
+  await reconcile.waitFor();
+  // Focusing the app remounts sensitive workspace data and revalidates identity.
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.getByText(storeName,{exact:true}).first().click();
+  await inspect.click();
+  await reconcile.waitFor();
+  assert.equal(replayCount,0,'reopening or focusing must not repeat the command');
+  assert.equal(await row.getByRole('button',{name:'تأكيد نقل المخزون',exact:true}).count(),0);
   const replay=page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='POST');
-  await row.getByRole('button',{name:'إعادة التحقق من النقل',exact:true}).click();
+  await reconcile.click();
   const response=await replay;
   assert.deepEqual(response.request().postDataJSON(),attempt);
   assert.deepEqual(await response.json(),committed);
+  assert.equal(replayCount,1);
   await row.getByText('المتاح للشراء الآن: 5 رغيف',{exact:true}).waitFor();
   await row.getByRole('button',{name:branchName+' · 3 رغيف',exact:true}).waitFor();
   await row.getByText('صادر في نقل · 8 ← 5 رغيف',{exact:true}).waitFor();
   await coverage.finish(page);
-  console.log('PASS Merchant confirms branch transfer and replays the exact receipt after a lost response');
+  console.log('PASS Merchant restores an exact pending transfer across panel close and focus without automatic replay');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error('Stock transfer browser:',e.stack.split('\n').filter(l=>l.includes('stock-transfer-browser.cjs:')).join('\n'));process.exitCode=1});

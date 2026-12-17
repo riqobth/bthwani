@@ -4,15 +4,17 @@ import {parseIntegerInput,ServiceError,type StockLocationBalances,type StockTran
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 
 export type StockLocationActions={
+ recovery:(itemId:number,stockId:string)=>StockTransferInput|'unverified'|'different-offer'|null;
  read:(itemId:number)=>Promise<StockLocationBalances>;
  transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
 };
 
-export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:StockLocationActions;busy:boolean}){
+export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;stockId:string;actions:StockLocationActions;busy:boolean}){
  const [current,setCurrent]=useState<StockLocationBalances>();
  const [branchId,setBranch]=useState('');
  const [quantity,setQuantity]=useState('');
- const [pending,setPending]=useState<StockTransferInput>();
+ const recovery=actions.recovery(itemId,stockId);
+ const pending=typeof recovery==='object'?recovery:null;
  const [confirming,setConfirming]=useState<StockTransferInput['direction']>();
  const [message,setMessage]=useState('');
  const [running,setRunning]=useState(false);
@@ -20,7 +22,7 @@ export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:
  const selected=current?.branches.find(b=>b.id===branchId);
  const amount=parseIntegerInput(quantity,1,2147483647);
  const blocked=busy||running;
- const canSend=!!current&&!!selected&&!!amount&&!pending&&!blocked&&supportsMerchantRequestId();
+ const canSend=!!current&&!!selected&&!!amount&&recovery===null&&!blocked&&supportsMerchantRequestId();
 
  async function load(){
   if(locked.current||busy)return;
@@ -30,19 +32,19 @@ export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:
   finally{locked.current=false;setRunning(false)}
  }
  async function submit(){
-  if(locked.current||busy||!current)return;
-  const request=pending??(confirming&&selected&&amount?{requestId:merchantRequestId(),branchId:selected.id,
+  if(locked.current||busy||typeof recovery==='string')return;
+  const request=pending??(current&&current.stockId===stockId&&confirming&&selected&&amount?{requestId:merchantRequestId(),branchId:selected.id,
    direction:confirming,quantity:amount,revision:current.revision}:null);
   if(!request)return;
-  locked.current=true;setRunning(true);setPending(request);setMessage('');setConfirming(undefined);
+  locked.current=true;setRunning(true);setMessage('');setConfirming(undefined);
   try{
-   await actions.transfer(itemId,current.stockId,request);
-   setPending(undefined);setQuantity('');
+   await actions.transfer(itemId,stockId,request);
+   setQuantity('');
    try{setCurrent(await actions.read(itemId));setMessage('سُجّل النقل مرة واحدة.')}
    catch{setCurrent(undefined);setMessage('سُجّل النقل، لكن تعذّر تحديث الأرصدة. حدّثها قبل نقل جديد.')}
   }catch(error){
    if(error instanceof ServiceError&&[400,409].includes(error.status)){
-    setCurrent(undefined);setPending(undefined);setMessage('لم يُسجّل النقل. حدّث الأرصدة وتحقّق من الكمية والفرع.');
+    setCurrent(undefined);setMessage('لم يُسجّل النقل. حدّث الأرصدة وتحقّق من الكمية والفرع.');
    }else{
     setMessage('النتيجة غير مؤكدة. أعِد التحقق بإرسال نفس الطلب؛ لا تُنشئ نقلًا جديدًا.');
    }
@@ -51,6 +53,12 @@ export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:
  return <Stack gap="sm">
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
   {message?<Body align="right" role="status">{message}</Body>:null}
+  {recovery==='different-offer'?<Body align="right" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
+  {recovery==='unverified'?<Body align="right" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
+  {pending?<Stack gap="sm">
+   {!message?<Body align="right" role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
+   <Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>
+  </Stack>:null}
   {current?<>
    <Body align="right">المتاح للشراء الآن: {current.availableQty} {current.unit}</Body>
    <Body align="right">لا يمكن نقل الوحدات المحجوزة. طلبات الاستلام من فرع منشور تُحجز من رصيده.</Body>
@@ -70,7 +78,6 @@ export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:
     <Button disabled={blocked} onPress={submit}>تأكيد نقل المخزون</Button>
     <Button disabled={blocked} onPress={()=>setConfirming(undefined)}>رجوع عن النقل</Button>
    </Stack>:null}
-   {pending?<Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>:null}
   </>:null}
  </Stack>;
 }

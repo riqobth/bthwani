@@ -5,7 +5,7 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderPageFilter,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderPageFilter,type OrderTransitionInput,type StockTransferInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
@@ -27,7 +27,9 @@ const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
 type Edit={scope:string;id:number;profile:DraftProfile};
+type PendingStockTransfer={storeId:number;itemId:number;input:StockTransferInput};
 type ScreenProps={
+ stockAttempts:Map<string,PendingStockTransfer>;
  edit:Edit|null;
  rememberEdit:(edit:Edit|null)=>void;
  identifier:string;
@@ -43,6 +45,7 @@ type ScreenProps={
 };
 export default function Merchant(){
  const [identifier,setIdentifier]=useState('');
+ const stockAttempts=useRef(new Map<string,PendingStockTransfer>());
  // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
  },[]);
@@ -74,13 +77,13 @@ export default function Merchant(){
  function current<T>(update:(v:T)=>void){
   return (value:T)=>{if(revision===generation.current)update(value)};
  }
- return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
+ return visible?<MerchantScreen key={revision} stockAttempts={stockAttempts.current} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
   setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
   remember={current<Session|null>(session=>{storedSession.remember(session);setNativeSession(session)})} unresolved={intent}
   retain={current<Intent|null>(setIntent)} catalogueAttempt={catalogueAttempt} retainCatalogueAttempt={current<CatalogAttempt|null>(setCatalogueAttempt)} retryLogout={retryLogout}
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
-function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
+function MerchantScreen({stockAttempts,edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
  const wide=useWindowDimensions().width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
@@ -345,7 +348,18 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   movements:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockMovements(s,storeId,itemId,stockId,before)),
   reservations:(itemId,stockId,before)=>readOlderStock(itemId,(api,s,storeId)=>api.stockReservations(s,storeId,itemId,stockId,before)),
  };
+ function stockAttemptKey(stockId:string){
+  const scope=client&&session?client.context(session):undefined;
+  return scope?`${scope}:${stockId}`:null;
+ }
  const stockLocations:StockLocationActions={
+  recovery:(itemId,stockId)=>{
+   const key=stockAttemptKey(stockId);
+   if(!key)return 'unverified';
+   const pending=stockAttempts.get(key);
+   if(!pending)return null;
+   return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:'different-offer';
+  },
   read:async itemId=>{
    if(!client||!session||!selected||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
    return client.stockLocations(session,selected.id,itemId);
@@ -353,14 +367,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   transfer:async(itemId,stockId,input)=>{
    if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId)throw new ServiceError(403);
    const storeId=selected.id;
+   const key=stockAttemptKey(stockId);
+   if(!key)throw new ServiceError(403);
+   const previous=stockAttempts.get(key);
+   if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||previous.input!==input))throw new ServiceError(403);
+   stockAttempts.set(key,{storeId,itemId,input});
+   const finish=()=>{if(stockAttempts.get(key)?.input===input)stockAttempts.delete(key)};
    setBusy(true);setError('');
    try{
     const result=await client.transferStock(session,storeId,itemId,stockId,input);
+    finish();
     const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
     if(offers.status==='fulfilled')setItems(offers.value);
     else setError('سُجّل النقل؛ حدّث المتجر قبل تعديل كميات الكتالوج.');
     if(snapshot.status==='fulfilled')setStockDetail({storeId,itemId,result:snapshot.value});
     return result;
+   }catch(e){
+    if(e instanceof ServiceError&&[400,409].includes(e.status))finish();
+    throw e;
    }finally{setBusy(false)}
   },
  };
