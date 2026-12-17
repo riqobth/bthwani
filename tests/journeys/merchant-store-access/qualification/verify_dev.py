@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -222,7 +222,7 @@ try:
    check('foreign Customer and runtime cannot read pickup snapshots directly',get(f"/orders/{order['id']}",merchant[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=='t')
    actual=get(store_path+'/orders',merchant[1])
    check('merchant sees selected immutable pickup location on its owned order',actual[0]==200 and len(actual[1])==1 and actual[1][0]['pickupLocation']==view)
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -293,7 +293,30 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
-   if sys.argv[1:]==['--pickup-branch-only']:
+   if sys.argv[1:]==['--wallet-recovery-only']:
+    stage='focused wallet credit recovery through Chrome reload'
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2]),text=True,timeout=95,check=True)
+    st,wallet=get('/wallet',b[1])
+    check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
+    check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+   elif sys.argv[1:]==['--settlement-only']:
+    stage='focused Operator readback of synthetic settlement'
+    check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
+    check('synthetic wallet credit fixture',call(url,'/operator/wallets/credit','POST',{'requestId':'e9900000-0000-4000-8000-000000000001','personId':2,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
+    status,order=call(url,'/orders','POST',{'requestId':'e9900000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+    check('synthetic Customer creates a paid pickup',status==200)
+    oid=order['id']
+    check('synthetic Customer funds the order hold',call(url,f'/orders/{oid}/pay','POST',{'requestId':'e9900000-0000-4000-8000-000000000003'},token(b[1]))[0]==200)
+    for action,revision in [('accept','1'),('mark_ready','2'),('complete','3')]:
+     check('synthetic Merchant '+action,call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':revision},token(a[1]))[0]==200)
+    path=f'/operator/orders/{oid}/settle'
+    check('readback does not create a settlement and is Operator-only',get(path,c[1])[0]==404 and get(path,b[1])[0]==403 and call(url,path)[0]==401)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--order-terms'],input=json.dumps([url,c[2:],None,oid]),text=True,timeout=90,check=True)
+    status,receipt=get(path,c[1])
+    check('exact authorized receipt reads committed order and original currency',status==200 and receipt['referenceId']==oid and receipt['referenceType']=='order_settle' and receipt['currency']=='YER')
+    check('repeated read does not create a second posting',get(path,c[1])==(200,receipt) and sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={oid}")=='1')
+    check('wallet state and synthetic ledger remain balanced after settlement',get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+   elif sys.argv[1:]==['--pickup-branch-only']:
     stage='focused branch pickup from public address to durable order'
     qualify_pickup(f_store_id,'متجر سريع',f_city,f_zone,f_item,a,b)
    elif sys.argv[1:]==['--branches-only']:
@@ -1240,6 +1263,8 @@ try:
   else:
    check('zero rate settles through policy endpoint',call(url,f'/operator/orders/{zero_id}/settle','POST',None,token(op[1]))[0]==200)
   check('zero settlement commits exact rate and unknown hold stays intact',sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={zero_id}")=='0' and get(f'/orders/{legacy_id}',a[1])[1]['paymentStatus']=='held' and get(f'/orders/{zero_id}',a[1])[1]['paymentStatus']=='settled')
+  check('operator reads the exact committed settlement and not the unresolved historical hold',
+        get(f'/operator/orders/{zero_id}/settle',op[1])[0]==200 and get(f'/operator/orders/{legacy_id}/settle',op[1])[0]==404 and get(f'/operator/orders/{zero_id}/settle',a[1])[0]==403)
   check('ledger remains balanced after zero and unresolved terms',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   stage='versioned synthetic agreement order consumer'
   # Owner-only fixture in the disposable database; no runtime approval endpoint.

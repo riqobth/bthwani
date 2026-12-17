@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Card, Form, Input, Space, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   type LedgerAccount,
@@ -53,10 +53,12 @@ export function LedgerOverviewPanel({
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [ledgerReady, setLedgerReady] = useState(false);
+  const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [storeIdInput, setStoreIdInput] = useState('');
   const [bpsInput, setBpsInput] = useState('');
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
     (err: unknown, fallback: string) => {
@@ -100,7 +102,10 @@ export function LedgerOverviewPanel({
       setEntries(entryRows);
       setCommissions(commRows);
       setUnsettled(unsettledRows);
+      setLedgerReady(true);
+      return unsettledRows;
     } catch (err) {
+      setLedgerReady(false);
       handleServiceError(err, 'تعذر تحميل بيانات دفتر الأستاذ.');
     } finally {
       setLoading(false);
@@ -135,22 +140,65 @@ export function LedgerOverviewPanel({
     }
   }
 
+  function forgetUnknown(orderId: number) {
+    setUnknownSettlements(rows => rows.filter(id => id !== orderId));
+  }
+
+  async function confirmReceipt(orderId: number, entry: LedgerEntrySummary) {
+    forgetUnknown(orderId);
+    setUnsettled(rows => rows.filter(row => row.orderId !== orderId));
+    const ledger = await loadLedger();
+    setNotice({
+      type: ledger ? 'success' : 'warning',
+      text: `تمت تسوية الطلب رقم ${orderId} (قيد رقم ${entry.entryId}).${ledger ? '' : ' تعذّر تحديث بقية الدفتر.'}`,
+    });
+  }
+
+  async function readSettlement(orderId: number) {
+    try {
+      const exact = await client.operatorSettlementReceipt(session, orderId);
+      if (exact) {
+        await confirmReceipt(orderId, exact);
+        return;
+      }
+      const queue = await loadLedger();
+      if (queue?.some(row => row.orderId === orderId)) {
+        forgetUnknown(orderId);
+        setNotice({ type: 'warning', text: `لا يظهر قيد مؤكد للطلب ${orderId} حتى الآن، وما زال في قائمة الانتظار.` });
+        return;
+      }
+    } catch (err) {
+      if(err instanceof ServiceError && [401,403].includes(err.status)){
+        handleServiceError(err, 'تعذّر التحقق من قيد التسوية.');
+        return;
+      }
+    }
+    setNotice({ type: 'warning', text: `لم تتأكد نتيجة تسوية الطلب ${orderId}. تحقّق من القيد دون إعادة إرسال التسوية.` });
+  }
+
   async function handleSettleOrder(orderId: number) {
-    if (busyKey !== null) return;
+    if (busyKey !== null || loading || !ledgerReady || unknownSettlements.includes(orderId)) return;
     setBusyKey(`settle-${orderId}`);
     setNotice(null);
     try {
-      const entry = await client.settleOperatorOrder(session, orderId);
-      await loadLedger();
-      setNotice({
-        type: 'success',
-        text: `تمت تسوية الطلب رقم ${orderId} (قيد رقم ${entry.entryId}).`,
-      });
+      await confirmReceipt(orderId, await client.settleOperatorOrder(session, orderId));
     } catch (err) {
-      handleServiceError(err, 'تعذر تسوية الطلب.');
+      if (err instanceof ServiceError && [400,401,403,404,409].includes(err.status)) {
+        handleServiceError(err, 'رُفضت تسوية الطلب.');
+      } else {
+        setUnknownSettlements(rows => rows.includes(orderId) ? rows : [...rows, orderId]);
+        await readSettlement(orderId);
+      }
     } finally {
       setBusyKey(null);
     }
+  }
+
+  async function retryReadback(orderId: number) {
+    if (busyKey !== null || loading) return;
+    setBusyKey(`read-${orderId}`);
+    try { await readSettlement(orderId); }
+    finally { setBusyKey(null); }
   }
 
   const accountColumns: ColumnsType<LedgerAccount> = [
@@ -211,23 +259,28 @@ export function LedgerOverviewPanel({
     {
       title: 'الإجراء',
       key: 'actions',
-      render: (_, record) => (
-        <Button
-          type="primary"
-          size="small"
-          loading={busyKey === `settle-${record.orderId}`}
-          disabled={busyKey !== null || record.commissionBps === null}
-          onClick={() => void handleSettleOrder(record.orderId)}
-        >
-          تسوية الطلب
-        </Button>
-      ),
+      render: (_, record) => {
+        const disabled = busyKey !== null || loading || !ledgerReady || record.commissionBps === null || unknownSettlements.includes(record.orderId);
+        return (
+          <Popconfirm disabled={disabled} title={`تسوية الطلب ${record.orderId}؟`}
+           description={`المبلغ: ${record.totalMinor} ${record.currency}. تُستخدم الشروط المثبتة في الطلب.`}
+           okText="تأكيد التسوية" cancelText="رجوع" onConfirm={() => handleSettleOrder(record.orderId)}>
+            <Button type="primary" size="small" loading={busyKey === `settle-${record.orderId}`} disabled={disabled}>تسوية الطلب</Button>
+          </Popconfirm>
+        );
+      },
     },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      {!ledgerReady && !loading ? <Alert type="warning" title="الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية." /> : null}
+      {unknownSettlements.map(id => (
+        <Alert key={id} type="warning" title={`قيد تسوية الطلب ${id} بانتظار التحقق`}
+         action={<Button disabled={busyKey !== null || loading} onClick={() => void retryReadback(id)}>تحقق من القيد للطلب {id}</Button>} />
+      ))}
+
       <div>
         <Button onClick={() => void loadLedger()} loading={loading} disabled={busyKey !== null}>
           تحديث الدفتر

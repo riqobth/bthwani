@@ -198,6 +198,62 @@ async function verify() {
    return;
   }
 
+  const exerciseWalletCredit=async(page,personId)=>{
+   const endpoint=url+'/operator/wallets/credit';
+   const select=()=>page.getByRole('tab',{name:'شحن المحافظ'}).click();
+   const amount=page.getByLabel('المبلغ بالوحدة الصغرى');
+   const send=page.getByRole('button',{name:'شحن المحفظة',exact:true});
+   async function fields(value){
+    await page.getByLabel('رقم الشخص').fill(String(personId));
+    await amount.fill(value);
+    await page.getByLabel('العملة').fill('YER');
+   }
+   await select();
+   await fields('250');
+   let intent,writes=0;
+   await page.route(endpoint,async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    writes++;
+    const body=route.request().postDataJSON();
+    if(intent){
+     assert.deepEqual(body,intent);
+     return route.continue();
+    }
+    intent=body;
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   });
+   for(const invalid of ['250.5','9007199254740992','1e3']){
+    await amount.fill(invalid);
+    await send.click();
+    await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.',{exact:true}).waitFor();
+    assert.equal(writes,0);
+   }
+   await amount.fill('٢٥٠');
+   await send.click();
+   await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.',{exact:true}).waitFor();
+   assert.equal(intent.amountMinor,250);
+   await page.reload();
+   await select();
+   await page.getByText('محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث.',{exact:true}).waitFor();
+   assert.equal(writes,1,'reloading must not replay a wallet credit automatically');
+   await fields('251');
+   await send.click();
+   await page.getByText('هناك شحن غير مؤكّد. أدخل نفس رقم الشخص والمبلغ والعملة قبل بدء شحن آخر.',{exact:true}).waitFor();
+   assert.equal(writes,1);
+   await fields('٢٥٠');
+   await send.click();
+   await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+   assert.equal(writes,2);
+   await page.unroute(endpoint);
+   console.log('PASS Operator recovers the same credit key across reload and cannot change the unresolved amount');
+  };
+  if(process.argv[2]==='--wallet-recovery'){
+   const page=await openOperatorApp(operatorCreds);
+   await exerciseWalletCredit(page,customerPersonId);
+   return;
+  }
+
   if (process.argv[2] === '--order-terms') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);
@@ -206,23 +262,49 @@ async function verify() {
    const rowFor = id => queue.locator('tbody tr').filter({
     has: page.locator('td:first-child').filter({ hasText: new RegExp('^' + id + '$') }),
    });
-   const unknown = rowFor(legacyId);
+   const unknown = legacyId === null ? null : rowFor(legacyId);
    const zero = rowFor(zeroId);
-   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
-   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
+   if(unknown){
+    await unknown.getByText('تحتاج مطابقة الشروط',{exact:true}).waitFor();
+    assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
+   }
    await zero.waitFor();
    assert.equal((await zero.locator('td').nth(4).innerText()).trim(), '0');
-   assert.ok(await zero.getByRole('button', { name: 'تسوية الطلب' }).isEnabled());
-   const requests = [];
-   page.on('request', request => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/settle')) requests.push(new URL(request.url()).pathname);
+   const settle=zero.getByRole('button',{name:'تسوية الطلب',exact:true});
+   const endpoint=url+'/operator/orders/'+zeroId+'/settle';
+   let writes=0, reads=0, receiptId;
+   const confirm=page.getByRole('button',{name:'تأكيد التسوية',exact:true});
+   await settle.click();
+   await confirm.waitFor();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   await confirm.waitFor({state:'hidden'});
+   await page.route(endpoint,async route=>{
+    if(route.request().method()==='POST'){
+     assert.equal(++writes,1);
+     const committed=await route.fetch();
+     assert.equal(committed.status(),200);
+     receiptId=(await committed.json()).entryId;
+     await route.abort();
+    }else{
+     reads++;
+     if(reads===1)return route.fulfill({status:503,json:{error:'unavailable'}});
+     return route.continue();
+    }
    });
-   await zero.getByRole('button', { name: 'تسوية الطلب' }).click();
-   await zero.waitFor({ state: 'detached' });
-   await unknown.getByText('تحتاج مطابقة الشروط', { exact: true }).waitFor();
-   assert.ok(await unknown.getByRole('button', { name: 'تسوية الطلب' }).isDisabled());
-   assert.deepEqual(requests, ['/operator/orders/' + zeroId + '/settle']);
-   console.log('PASS actual Operator renders unknown terms and settles known zero without mutation of unknown order');
+   await settle.click();
+   await confirm.click();
+   const verify=page.getByRole('button',{name:`تحقق من القيد للطلب ${zeroId}`,exact:true});
+   await verify.waitFor();
+   await page.getByText(`لم تتأكد نتيجة تسوية الطلب ${zeroId}. تحقّق من القيد دون إعادة إرسال التسوية.`,{exact:true}).waitFor();
+   assert.ok(await settle.isDisabled());
+   assert.equal(writes,1);
+   await verify.click();
+   await page.getByText(new RegExp(`^تمت تسوية الطلب رقم ${zeroId}.*قيد رقم ${receiptId}`)).waitFor();
+   await zero.waitFor({state:'detached'});
+   assert.equal(writes,1);
+   assert.equal(reads,2);
+   if(unknown)assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
+   console.log('PASS Operator confirms once, reads the exact zero-rate settlement after lost reply, never replays the write');
    return;
   }
 
@@ -256,38 +338,7 @@ async function verify() {
   }
 
 
-  await page.getByRole('tab', { name: 'شحن المحافظ' }).click();
-  await page.getByLabel('رقم الشخص').fill(String(customerPersonId));
-  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('250');
-  await page.getByLabel('العملة').fill('YER');
-
-  let intent;
-  await page.route(url + '/operator/wallets/credit', async (route) => {
-   if (route.request().method() !== 'POST') return route.continue();
-   const body = route.request().postDataJSON();
-   if (intent) {
-    assert.deepEqual(body, intent);
-    return route.continue();
-   }
-   intent = body;
-   const response = await route.fetch();
-   assert.equal(response.status(), 200);
-   await route.abort();
-  });
-
-  // No request may leave the form for a fractional or unsafe amount.
-  for (const invalid of ['250.5', '9007199254740992', '1e3']) {
-   await page.getByLabel('المبلغ بالوحدة الصغرى').fill(invalid);
-   await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-   await page.getByText('أدخل رقم شخص ومبلغًا صحيحين ورمز عملة من 3 أحرف.', { exact: true }).waitFor();
-   assert.equal(intent, undefined);
-  }
-  await page.getByLabel('المبلغ بالوحدة الصغرى').fill('٢٥٠');
-  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-  await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.', { exact: true }).waitFor();
-  assert.equal(intent.amountMinor, 250);
-  await page.getByRole('button', { name: 'شحن المحفظة' }).click();
-  await page.getByText(/تم شحن المحفظة بنجاح/).waitFor();
+  await exerciseWalletCredit(page,customerPersonId);
 
   const admissionWrites = [];
   page.on('request', request => {

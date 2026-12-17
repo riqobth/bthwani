@@ -63,3 +63,6 @@ SELECT finance.list_merchant_agreement_versions(sqlc.arg(subject)::uuid,sqlc.arg
 
 -- name: ConsentMerchantAgreementVersion :one
 SELECT finance.consent_merchant_agreement_version(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_version)::uuid)::uuid AS evidence_ref;
+
+-- name: ReadOrderSettlement :one
+SELECT finance.read_order_settlement(sqlc.arg(operator_subject)::uuid,sqlc.arg(target_order)::bigint)::jsonb AS receipt;

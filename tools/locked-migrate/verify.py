@@ -518,6 +518,9 @@ try:
         result=finish(start(migrations,68))
         check("v68 makes no branch address public by inference and assigns no historical order a pickup branch",result[0]==0 and version()=="68" and sql("SELECT NOT EXISTS(SELECT FROM merchants.store_branches WHERE pickup_public) AND NOT EXISTS(SELECT FROM commerce.order_pickup_locations)")=="t")
         check("v68 preserves earlier order, stock movement and financial snapshots",before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot) and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,69))
+        check("v69 settlement read leaves orders, stock and journal history unchanged",result[0]==0 and version()=="69" and before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot))
+        check("v69 adds exact Operator read without runtime access to raw journal",sql("SELECT has_function_privilege('scope_runtime','finance.read_order_settlement(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

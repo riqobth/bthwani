@@ -610,7 +610,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   creditCustomerWallet:(s:Session,body:CreditWalletInput)=>bounded(async signal=>{
    if(!isNonNilUuid(body.requestId)||!storeId(body.personId)||!storeId(body.amountMinor)||
     typeof body.currency!=='string'||!/^[A-Z]{3}$/.test(body.currency))throw new ServiceError(400);
-   const r=await api.POST('/operator/wallets/credit',{signal,headers:headers(s),body});
+   const r=await api.POST('/operator/wallets/credit',{signal,headers:writeHeaders(s),body});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseLedgerEntrySummary(r.data);
    if(saved.referenceType!=='topup'||saved.referenceId!==body.personId||
@@ -684,6 +684,15 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/operator/orders/unsettled',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseUnsettledOrders(r.data);
+  }),
+  operatorSettlementReceipt:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/operator/orders/{id}/settle',{signal,headers:headers(s),params:{path:{id}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseLedgerEntrySummary(r.data);
+   if(saved.referenceType!=='order_settle'||saved.referenceId!==id)throw new ServiceError(503);
+   return saved;
   }),
   settleOperatorOrder:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);

@@ -311,6 +311,22 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 	return items, nil
 }
 
+const readOrderSettlement = `-- name: ReadOrderSettlement :one
+SELECT finance.read_order_settlement($1::uuid,$2::bigint)::jsonb AS receipt
+`
+
+type ReadOrderSettlementParams struct {
+	OperatorSubject pgtype.UUID
+	TargetOrder     int64
+}
+
+func (q *Queries) ReadOrderSettlement(ctx context.Context, arg ReadOrderSettlementParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderSettlement, arg.OperatorSubject, arg.TargetOrder)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const releaseOrderHold = `-- name: ReleaseOrderHold :one
 SELECT finance.release_order_hold($1::uuid, $2::bigint)::bigint AS entry_id
 `

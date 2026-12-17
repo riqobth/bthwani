@@ -1,6 +1,7 @@
 package finance
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -208,6 +209,36 @@ func (a Finance) ListUnsettledOrders(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	httpapi.WriteJSON(w, 200, out)
+}
+
+// GetOrderSettlement reads only the canonical committed journal entry.
+func (a Finance) GetOrderSettlement(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.ReadOrderSettlement(r.Context(), financequeries.ReadOrderSettlementParams{
+		OperatorSubject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: id,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var receipt httpapi.LedgerEntrySummary
+	if json.Unmarshal(raw, &receipt) != nil || receipt.ReferenceId != id ||
+		string(receipt.ReferenceType) != "order_settle" || !httpapi.ValidSafeID(receipt.EntryId) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
 }
 
 func (a Finance) SettleOrderByPolicy(w http.ResponseWriter, r *http.Request, id int64) {
