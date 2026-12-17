@@ -175,7 +175,11 @@ try:
     call(url,path,'PUT',{**write,'name':'اسم آخر'},token(foreign[1]))[0]==404 and
     call(url,endpoint+'/f3900000-0000-4000-8000-000000000011','PUT',{**write,'revision':'0'},token(merchant[1]))[0]==409)
    geo_path=f"/operator/service-areas/{area['id']}"
-   status,_=call(url,geo_path,'PUT',{'name':area['name'],'active':False,'revision':area['revision']},token(operator[1]))
+   if os.environ.get('BTHWANI_BRANCH_OPERATOR')=='1' or os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--branch-geography'],input=json.dumps([url,operator[2:],{'id':area['id'],'name':area['name'],'cityId':city['id']}]),text=True,timeout=65,check=True)
+    status=200
+   else:
+    status,_=call(url,geo_path,'PUT',{'name':area['name'],'active':False,'revision':area['revision']},token(operator[1]))
    check('retiring geography suspends effective readiness without deleting the branch or changing its revision',
     status==200 and get(endpoint,merchant[1])==(200,[{**row,'areaActive':False}]))
    status,stopped=call(url,path,'PUT',{**write,'enabled':False},token(merchant[1]))

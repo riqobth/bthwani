@@ -45,6 +45,44 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--branch-geography'){
+   const page=await openOperatorApp(operatorCreds);
+   await page.getByRole('tab',{name:'المدن ومناطق الخدمة'}).click();
+   const {id,name}=nonOperatorCreds;
+   const target=url+'/operator/service-areas/'+id;
+   const row=page.getByRole('row').filter({hasText:name});
+   const stop=row.getByRole('button',{name:'إيقاف',exact:true});
+   const visibleDialog=page.getByText(`إيقاف منطقة ${name}؟`,{exact:true});
+   let writes=0;
+   page.on('request',r=>{if(r.url()===target&&r.method()==='PUT')writes++});
+   await stop.click();
+   await visibleDialog.waitFor();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   await visibleDialog.waitFor({state:'hidden'});
+   assert.equal(writes,0);
+   await stop.click();
+   await page.getByText('يوقف أهلية هذه المنطقة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.',{exact:true}).waitFor();
+   const changed=page.waitForResponse(r=>r.url()===target&&r.request().method()==='PUT');
+   await page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
+   const response=await changed;
+   assert.equal(response.status(),200);
+   assert.equal((await response.json()).active,false);
+   const enableArea=row.getByRole('button',{name:'تفعيل',exact:true});
+   await enableArea.waitFor();
+   assert.equal(writes,1);
+   await row.getByRole('button',{name:'إيقاف المدينة',exact:true}).click();
+   await page.getByText('يوقف أهلية مناطق هذه المدينة للطلبات الجديدة، مع حفظ الفروع والعناوين والطلبات القائمة.',{exact:true}).waitFor();
+   const cityChanged=page.waitForResponse(r=>r.url()===url+'/operator/cities/'+nonOperatorCreds.cityId&&r.request().method()==='PUT');
+   await page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
+   assert.equal((await cityChanged).status(),200);
+   await row.getByRole('button',{name:'تفعيل المدينة',exact:true}).waitFor();
+   assert.ok(await enableArea.isDisabled());
+   await row.getByRole('button',{name:'تفعيل المدينة',exact:true}).click();
+   await row.getByRole('button',{name:'إيقاف المدينة',exact:true}).waitFor();
+   assert.ok(await enableArea.isEnabled());
+   console.log('PASS Operator dismisses without a write, explicitly retires an area and confirms a city stop');
+   return;
+  }
   if (process.argv[2] === '--geography') {
    const page = await openOperatorApp(operatorCreds);
    const initialGeoRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
@@ -106,9 +144,10 @@ async function verify() {
    }
    await areaRow.waitFor();
 
+   await areaRow.getByRole('button', { name: 'إيقاف', exact: true }).click();
    const [areaOffResponse] = await Promise.all([
     page.waitForResponse(response => response.url() === url + `/operator/service-areas/${area.id}` && response.request().method() === 'PUT'),
-    areaRow.getByRole('button', { name: 'إيقاف', exact: true }).click(),
+    page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click(),
    ]);
    assert.equal(areaOffResponse.status(), 200);
    await areaRow.getByRole('button', { name: 'تفعيل', exact: true }).waitFor();
@@ -121,9 +160,10 @@ async function verify() {
    assert.equal(publicAreas.status, 200);
    assert.ok(publicAreas.rows.some(row => row.serviceAreaId === area.id && row.cityId === city.id));
 
+   await areaRow.getByRole('button', { name: 'إيقاف المدينة' }).click();
    const [updatedCity] = await Promise.all([
     page.waitForResponse(response => response.url() === url + `/operator/cities/${city.id}` && response.request().method() === 'PUT'),
-    areaRow.getByRole('button', { name: 'إيقاف المدينة' }).click(),
+    page.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click(),
    ]);
    assert.equal(updatedCity.status(), 200);
    assert.equal((await updatedCity.json()).active, false);
