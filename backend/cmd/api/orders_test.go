@@ -55,7 +55,7 @@ func TestOrderBoundaryGuards(t *testing.T) {
 func TestDeliveryBoundary(t *testing.T) {
 	a := newAPI(nil, "", nil)
 	w := httptest.NewRecorder()
-	a.ListCaptainTasks(w, httptest.NewRequest(http.MethodGet, "/orders/deliveries", nil))
+	a.ListCaptainTasks(w, httptest.NewRequest(http.MethodGet, "/orders/deliveries", nil), httpapi.ListCaptainTasksParams{})
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 	w = httptest.NewRecorder()
 	a.TransitionDelivery(w, httptest.NewRequest(http.MethodPost, "/orders/1/delivery", nil), 1)

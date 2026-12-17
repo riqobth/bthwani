@@ -1,0 +1,9 @@
+# Recover one Store at a time
+
+[CustomerHome](../../apps/customer/src/features/home/CustomerHome.tsx) loads account sections independently. [Market](../../apps/customer/src/features/discovery/Market.tsx) binds recovery to the signed-in scope and passes the selected review explicitly from the button. A press event cannot identify a review.
+
+1. Resolve the selected journey by ID across the latest result and paged history. Exclude the latest by ID because these reads may finish on opposite sides of a write.
+2. Bind additional pages to the account and the first page’s last journey ID. A changed boundary invalidates appended pages. Stop offering another page after a short or empty response.
+3. Read the original receipt before submitting a saved attempt. Keep the sibling Store independent. Closing the attempt acknowledges recovery and leaves the order lifecycle with Commerce.
+
+[OpenAPI](../../backend/contracts/http/openapi.json) owns the wire shapes. [History SQL](../../backend/database/migrations/00059_checkout_journey_history_cursor.sql) orders by creation time and ID and resolves the cursor within one account. No additional client-side order ledger is needed.

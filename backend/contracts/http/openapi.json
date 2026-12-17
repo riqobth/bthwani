@@ -3115,7 +3115,7 @@
           {
             "name": "includeHandover",
             "in": "query",
-            "description": "Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms.",
+            "description": "Opt in to reviewed handover, delivery source and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -5032,15 +5032,26 @@
             }
           }
         },
-        "description": "Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision."
+        "description": "Request delivery of a ready wallet-funded order as its customer, claim or pick up as an eligible Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision."
       }
     },
     "/orders/deliveries": {
       "get": {
         "operationId": "ListCaptainTasks",
+        "parameters": [
+          {
+            "name": "includeDeliverySource",
+            "in": "query",
+            "description": "Include the recorded Captain pool when known. Omit to retain the original task shape.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Available Store offers and current assignments for this Captain",
+            "description": "Eligible Store and BTHWANI delivery offers and current assignments for this Captain",
             "content": {
               "application/json": {
                 "schema": {
@@ -5048,6 +5059,26 @@
                   "items": {
                     "$ref": "#/components/schemas/CaptainTask"
                   }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             },
@@ -10110,6 +10141,10 @@
             "format": "int32",
             "minimum": 1,
             "description": "Remaining server time in seconds. Present only for an open offer."
+          },
+          "deliverySource": {
+            "$ref": "#/components/schemas/DeliverySource",
+            "description": "Pool selected on the order, independent of the Captain’s Store memberships. Present on opt-in when known."
           },
           "deliveryArea": {
             "$ref": "#/components/schemas/DeliveryAreaSnapshot",

@@ -60,9 +60,8 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   return (
-    // biome-ignore lint/a11y/useValidAriaRole: DeliveryBoard role is an app domain prop, not an ARIA role
     <DeliveryBoard<Account>
-      role="customer"
+      enrollmentRole="customer"
       title="المتاجر"
       subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام."
       empty="لا توجد طلبات بعد."

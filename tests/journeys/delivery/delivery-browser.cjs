@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantToken, review] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -41,6 +41,57 @@ async function verify() {
   };
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
+  if(process.argv[2]==='platform'){
+   const source='جهة التوصيل: كابتن بثواني';
+   const saved=buyer.getByText('محاولة شراء محفوظة',{exact:true}).locator('..');
+   await saved.getByText(source,{exact:true}).waitFor();
+   const submitted=buyer.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await saved.getByText('متابعة الحجز السابق',{exact:true}).click();
+   const response=await submitted;
+   assert.equal(response.status(),200);
+   assert.deepEqual(response.request().postDataJSON(),review);
+   const order=await response.json();
+   assert.equal(order.deliverySource,'bthwani');
+   const card=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+   await card.getByText(source,{exact:true}).waitFor();
+   await card.getByText('الدفع بالمحفظة',{exact:true}).click();
+   await card.getByRole('button',{name:/^تأكيد حجز /}).click();
+   await card.getByText('المبلغ محجوز في المحفظة',{exact:true}).waitFor();
+   const transition=async(action,revision)=>{
+    const result=await fetch(url+'/stores/'+order.storeId+'/orders/'+order.id+'/transition',{
+     method:'POST',headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
+     body:JSON.stringify({action,revision})
+    });
+    assert.equal(result.status,200);
+    assert.equal((await result.json()).deliverySource,'bthwani');
+   };
+   await transition('accept','1');
+   await transition('mark_ready','2');
+   await buyer.getByText('تحديث الآن',{exact:true}).click();
+   await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();
+   await card.getByText('بانتظار كابتن',{exact:true}).waitFor();
+   await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText(source,{exact:true}).waitFor();
+   await courier.getByText(/منطقة التوصيل:/).waitFor();
+   assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
+   await courier.getByText('قبول المهمة',{exact:true}).click();
+   await courier.getByText(/توصيل إلى:/).waitFor();
+   await transition('authorize','5');
+   await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText('استلمت الطلب من المتجر',{exact:true}).click();
+   await courier.getByText('عرض رمز التسليم',{exact:true}).click();
+   await courier.getByText(source,{exact:true}).waitFor();
+   const proof=await courier.getByText(/^[0-9a-f]{8}$/).innerText();
+   await buyer.getByText('تحديث الآن',{exact:true}).click();
+   await card.getByLabel('رمز التسليم').fill(proof);
+   await card.getByText('تأكيد استلام الطلب',{exact:true}).click();
+   await card.getByText('تم التسليم',{exact:true}).waitFor();
+   await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   for(const page of [buyer,courier])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS platform delivery from recovered checkout through Captain claim, pickup and Customer proof');
+   return;
+  }
   if(process.argv[2]==='decline'){
    await courier.getByText('انتظر إذن المتجر قبل استلام الطلب.',{exact:true}).waitFor();
    await courier.getByText('لا أستطيع استلام الطلب',{exact:true}).click();
@@ -57,6 +108,7 @@ async function verify() {
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
+   await courier.getByText('جهة التوصيل: كابتن المتجر',{exact:true}).waitFor();
    await courier.getByText(/متبقي للقبول [0-9]+ ثانية/).waitFor();
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
@@ -71,6 +123,7 @@ async function verify() {
   await courier.getByText('استقبال العروض لمدة 15 دقيقة',{exact:true}).click();
   await courier.getByText('إيقاف العروض',{exact:true}).click();
   await courier.getByText('استقبال العروض متوقف',{exact:true}).waitFor();
+  await courier.getByText('جهة التوصيل: كابتن المتجر',{exact:true}).waitFor();
   const show=courier.getByText('عرض رمز التسليم',{exact:true});
   await show.waitFor();
   await courier.getByText(/توصيل إلى: .*Synthetic Customer.*Synthetic carrier street/).waitFor();

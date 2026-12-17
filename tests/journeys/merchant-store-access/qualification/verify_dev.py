@@ -642,6 +642,9 @@ try:
   expected_area={'serviceAreaId':int(route_area),'cityName':shipment['deliveryDestination']['cityName'],'serviceAreaName':shipment['deliveryDestination']['serviceAreaName']}
   status,offers=get('/orders/deliveries',cap1[1])
   check('minimal timed Captain offer with coarse deliveryArea and no private fields',status==200 and len(offers)==1 and 0<offers[0].pop('offerSeconds')<=300 and 'deliveryDestination' not in offers[0] and 'Synthetic carrier street' not in json.dumps(offers[0]) and 'Synthetic Customer' not in json.dumps(offers[0]) and offers==[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6','deliveryArea':expected_area}])
+  check('Captain source opt-in rejects invalid input and preserves the legacy default',get('/orders/deliveries?includeDeliverySource=invalid',cap1[1])[0]==400 and 'deliverySource' not in get('/orders/deliveries?includeDeliverySource=false',cap1[1])[1][0])
+  sourced=get('/orders/deliveries?includeDeliverySource=true',cap1[1])
+  check('Captain explicitly requests Store source without widening the offer',sourced[0]==200 and len(sourced[1])==1 and sourced[1][0].pop('offerSeconds')>0 and sourced[1]==[{**offers[0],'deliverySource':'store'}])
   check('stop hides offers and blocks claim',set_window(cap1,2,0)==(200,{'revision':'3'}) and get('/orders/deliveries',cap1[1])==(200,[]) and delivery(cap1,'claim',6)[0]==404)
   check('late retry cannot undo stop',set_window(cap1,1,duration)[0]==409 and get(availability,cap1[1])==(200,{'revision':'3','remainingSeconds':0}))
   check('both Captains opt in',set_window(cap1,3,60)[0]==200 and set_window(cap2,1,60)[0]==200)
@@ -699,19 +702,19 @@ try:
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    claims=list(pool.map(lambda who:delivery(who,'claim',10),[cap1,cap2]))
   check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
-  winner=claims.index((200,{'revision':'11'}))
-  captain,other=[cap1,cap2][winner],[cap2,cap1][winner]
+  claim_winner=claims.index((200,{'revision':'11'}))
+  captain,other=[cap1,cap2][claim_winner],[cap2,cap1][claim_winner]
   assigned_task=get('/orders/deliveries',captain[1])[1][0]
   check('accepted task has no deadline and exposes full destination',offer_deadline()=='' and 'offerSeconds' not in assigned_task and 'deliveryArea' not in assigned_task and assigned_task.get('deliveryDestination')==shipment['deliveryDestination'])
   check('claim retry and pre-handoff restrictions',delivery(captain,'claim',10)==(200,{'revision':'11'}) and delivery(captain,'pickup',11)[0]==409 and merchant_step('complete',11)[0]==409)
-  sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
+  sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+claim_winner}")
   check('revocation blocks handoff',merchant_step('authorize',11)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
   reoffered=merchant_step('reoffer',11)
   reoffer_tasks=get('/orders/deliveries',other[1])[1]
   check('reoffer hides private destination again before new claim',reoffered[1]['deliveryStatus']=='offered' and len(reoffer_tasks)==1 and reoffer_tasks[0].get('deliveryArea')==expected_area and 'deliveryDestination' not in reoffer_tasks[0])
   check('new claim restores full destination',delivery(other,'claim',12)==(200,{'revision':'13'}))
   other_assigned=get('/orders/deliveries',other[1])[1][0]
-  check('stop retains accepted assignment and destination',set_window(other,2 if winner==0 else 4,0)[0]==200 and other_assigned['stage']=='assigned' and other_assigned.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in other_assigned)
+  check('stop retains accepted assignment and destination',set_window(other,2 if claim_winner==0 else 4,0)[0]==200 and other_assigned['stage']=='assigned' and other_assigned.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in other_assigned)
   check('merchant authorizes pickup',merchant_step('authorize',13)[1]['deliveryStatus']=='authorized')
   check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',14)[0]==409 and delivery(a,'receive',14,'00000000')[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',14)[0]==404 and delivery(other,'pickup',14)==(200,{'revision':'15'}))
@@ -1186,7 +1189,7 @@ try:
   check('closed identity cannot be prepared again',call(url,attempt_path,'PUT',abandoned,token(a[1]))[0]==409)
   stage='checkout attempt HTTP compatibility'
   legacy_review={**version_req,'requestId':'82010000-0000-4000-8000-000000000013'}
-  exact_review={**legacy_review,'handoverMethod':'delivery','deliveryDestination':{
+  exact_review={**legacy_review,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{
       'serviceAreaId':geo_area_a['id'],'address':'Synthetic rollback street','recipientName':'Synthetic Customer'}}
   rollback_close=attempt_path+'/'+exact_review['requestId']+'/close'
   effects_before_rollback=attempt_effects()
@@ -1376,7 +1379,9 @@ try:
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
-   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+2*int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   # The scheduled purchase runs inside the fixed-pack browser scenario.
+   expected_orders,expected_free=(5,2) if pack_id is not None else (2,1)
+   check('actual Customer browser creates the exact pickup and mixed orders for the enabled journeys',len(created_browser)==expected_orders and len(browser_free)==expected_free and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
     check('both fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==2 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
@@ -1394,6 +1399,20 @@ try:
   check('merchant completes free pickup',call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200 and get(f'/orders/{done_id}',a[1])[1]['paymentStatus']=='not_required' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={done_id}")=='consumed:1')
   set_pickup(True)
   check('completed free pickup is not a settlement obligation',all(o['orderId']!=done_id for o in get('/operator/orders/unsettled',op[1])[1]) and call(url,f'/operator/orders/{done_id}/settle','POST',None,token(op[1]))[0]==409 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   stage='platform delivery from a saved attempt through custody and receipt'
+   mixed_coverage([zone['id']])
+   platform_req={**zero_order(21,[(paid_id,1)]),**destination,'deliverySource':'bthwani'}
+   check('platform Captain has no active Store affiliation',not any(m['personId']==7+claim_winner and m['active'] for m in get(f'/stores/{pub_id}/captains',d[1])[1]))
+   check('saved delivery retains platform choice',call(url,attempt_path,'PUT',platform_req,token(a[1]))==(200,platform_req))
+   check('synthetic funding for platform delivery',call(url,'/operator/wallets/credit','POST',{'requestId':'b3400000-0000-4000-8000-000000000022','personId':1,'amountMinor':150,'currency':'YER'},token(op[1]))[0]==200)
+   funded=get('/wallet',a[1])[1][0]['balanceMinor']
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','platform'],input=json.dumps([url,a[2:],captain[2:],d[1],platform_req]),text=True,timeout=110,check=True)
+   status,receipt=get('/orders/requests/'+platform_req['requestId'],a[1])
+   check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
+   received=receipt['order']
+   check('platform handoff has one hold, one consumption and no remaining task',received['deliverySource']=='bthwani' and received['deliveryStatus']=='delivered' and received['paymentStatus']=='held' and get('/wallet',a[1])[1][0]['balanceMinor']==funded-150 and get('/orders/deliveries?includeDeliverySource=true',captain[1])==(200,[]) and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={received['id']} AND kind='consume'")=='1')
+   mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')

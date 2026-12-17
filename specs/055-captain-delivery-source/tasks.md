@@ -1,0 +1,12 @@
+# Verification tasks
+
+| Step | Exercise | Expected evidence |
+| --- | --- | --- |
+| T01 | Run [locked migration verification](../../tools/locked-migrate/verify.py) with the [delivery fixture](../../backend/database/tests/delivery_sources.sql). | Both pools complete, prior order and ledger state survive upgrade, and runtime has no direct order access. |
+| T02 | Regenerate sqlc and both OpenAPI consumers. Run [Go task tests](../../backend/internal/modules/fulfillment/delivery_test.go) and [client tests](../../packages/api-client/src/product-client.test.cjs). | Legacy omission, known pools, malformed responses and stage-specific privacy are covered. |
+| T03 | Run the [runtime harness](../../tests/journeys/merchant-store-access/qualification/verify_dev.py) with the delivery browser enabled. | A competing Store revocation blocks the claim until commit. Reinstatement keeps the offer revision. |
+| T04 | Exercise [Chrome delivery](../../tests/journeys/delivery/delivery-browser.cjs) with separate Customer and Captain sessions and authenticated Merchant transitions. | A saved platform order reaches receipt, the task clears, stock is consumed once and the wallet holds the agreed amount. |
+
+Use the [local qualification environment](../../docs/DEVELOPMENT.md#continuous-live-development) and synthetic accounts. Integration and wider fleet acceptance remain on [#55](https://github.com/riqobth/bthwani/issues/55).
+
+T05 verifies legacy and opt-in checkout reads against the original saved command in PostgreSQL and HTTP.

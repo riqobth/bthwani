@@ -28,6 +28,8 @@ DECLARE
     bthwani_order bigint;
     store_order bigint;
     proof text;
+    reviewed jsonb;
+    legacy jsonb;
 BEGIN
     city_id := geography.create_city(op,'YE','مدينة المصدر');
     area_id := geography.create_service_area(op,city_id,'منطقة الاختبار');
@@ -39,6 +41,17 @@ BEGIN
     item_id := catalog.create_item(merch,target_store,'89920000-0000-4000-8000-000000000003','طلب توصيل','قطعة',500,'YER',10,true);
     ASSERT item_id > 0;
     ASSERT finance.credit_customer_wallet(op,8993,'89910000-0000-4000-8000-000000000010',2000,'YER') > 0;
+
+    legacy := jsonb_build_object('requestId','89930000-0000-4000-8000-000000000014','storeId',target_store,
+        'items',jsonb_build_array(jsonb_build_object('itemId',item_id,'quantity',1)));
+    reviewed := legacy || jsonb_build_object('handoverMethod','delivery','deliverySource','bthwani',
+        'deliveryDestination',jsonb_build_object('serviceAreaId',area_id,'address','شارع بثواني','recipientName','أحمد'));
+    ASSERT commerce.save_checkout_attempt(cust,'89930000-0000-4000-8000-000000000014',reviewed) = 1;
+    ASSERT commerce.active_checkout_attempt(cust) = legacy;
+    ASSERT commerce.active_checkout_attempt(cust,false) = legacy;
+    ASSERT commerce.active_checkout_attempt(cust,true) = reviewed;
+    ASSERT commerce.active_checkout_attempt(merch,true) = 'null'::jsonb;
+    ASSERT commerce.close_checkout_attempt(cust,'89930000-0000-4000-8000-000000000014') = 1;
 
     bthwani_order := commerce.create_order_with_delivery_source(cust,target_store,'89930000-0000-4000-8000-000000000010',ARRAY[item_id]::bigint[],ARRAY[1],'delivery',area_id,'شارع بثواني','أحمد','bthwani');
     ASSERT bthwani_order > 0;
@@ -56,14 +69,14 @@ BEGIN
     ASSERT operators.set_merchant_state(op,8992,'active') = 8992;
     ASSERT (SELECT count(*) FROM fulfillment.captain_board WHERE order_id=bthwani_order) = 2;
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order
-        AND (delivery_address IS NOT NULL OR recipient_name IS NOT NULL OR handoff_code <> ''));
+        AND (delivery_source IS DISTINCT FROM 'bthwani' OR delivery_address IS NOT NULL OR recipient_name IS NOT NULL OR handoff_code <> ''));
     ASSERT fulfillment.act(platform_cap,bthwani_order,4,'claim',NULL) = 5;
     ASSERT fulfillment.act(store_cap,bthwani_order,4,'claim',NULL) = 0;
     ASSERT fulfillment.set_availability(platform_cap,1,0) = 2;
     ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,5,'authorize') = 6;
     ASSERT fulfillment.act(platform_cap,bthwani_order,6,'pickup',NULL) = 7;
     SELECT handoff_code INTO STRICT proof FROM fulfillment.captain_board
-        WHERE order_id=bthwani_order AND provider_subject=platform_cap AND delivery_address='شارع بثواني';
+        WHERE order_id=bthwani_order AND provider_subject=platform_cap AND delivery_source='bthwani' AND delivery_address='شارع بثواني';
     ASSERT length(proof) = 8;
     ASSERT fulfillment.act(cust,bthwani_order,7,'receive',proof) = 8;
     ASSERT fulfillment.act(cust,bthwani_order,7,'receive',proof) = 8;
@@ -77,7 +90,7 @@ BEGIN
     ASSERT commerce.transition_store_order(merch,target_store,store_order,2,'mark_ready') = 3;
     ASSERT fulfillment.act(cust,store_order,3,'request',NULL) = 4;
     ASSERT (SELECT count(*) FROM fulfillment.captain_board WHERE order_id=store_order) = 1;
-    ASSERT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order AND provider_subject=store_cap);
+    ASSERT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order AND provider_subject=store_cap AND delivery_source='store');
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order AND provider_subject=platform_cap);
     ASSERT (SELECT delivery_source FROM commerce.store_orders WHERE id=store_order) = 'store';
 
@@ -100,7 +113,7 @@ BEGIN
     ASSERT fulfillment.set_store_captain(merch,target_store,8994,false) = 8994;
     ASSERT commerce.transition_store_order(merch,target_store,store_order,10,'reoffer') = -1;
     SELECT handoff_code INTO STRICT proof FROM fulfillment.captain_board
-        WHERE order_id=store_order AND provider_subject=store_cap AND stage='picked_up';
+        WHERE order_id=store_order AND provider_subject=store_cap AND delivery_source='store' AND stage='picked_up';
     ASSERT length(proof) = 8;
     ASSERT fulfillment.act(cust,store_order,10,'receive',proof) = 11;
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order);

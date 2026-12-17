@@ -324,16 +324,19 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   assert.deepEqual(await client('browser').captainTasks(s),[offer]);
   const area={serviceAreaId:3,cityName:'صنعاء',serviceAreaName:'السبعين'};
   const destination={...area,address:'شارع الستين',recipientName:'عميل'};
-  const offeredWithArea={...offer,deliveryArea:area};
+  const offeredWithArea={...offer,deliveryArea:area,deliverySource:'bthwani'};
   fixture([offeredWithArea]);
   assert.deepEqual(await client('browser').captainTasks(s),[offeredWithArea]);
   const assignedWithDest={orderId:9,storeId:7,stage:'assigned',revision:'5',deliveryDestination:destination};
   fixture([assignedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[assignedWithDest]);
-  const pickedWithDest={...task,deliveryDestination:destination};
+  const pickedWithDest={...task,deliveryDestination:destination,deliverySource:'store'};
   fixture([pickedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[pickedWithDest]);
   for(const invalid of [
+   {...offer,deliverySource:'other'},
+   {...offer,deliverySource:null},
+   {...offer,deliverySource:'store',handoffCode:'0abdc987'},
    {...offer,offerSeconds:0},
    {...offer,offerSeconds:undefined},
    {...offer,stage:'expired'},

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import { type CaptainTask } from '@bthwani/api-client';
+import type { CaptainTask } from '@bthwani/api-client';
 import { DeliveryBoard, type Send, type Commit } from '@bthwani/ui-expo/delivery-board';
 
 import { Mission } from './Mission';
@@ -40,7 +40,7 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
 }
 
 export default function Captain(){
- return <DeliveryBoard<Board> role="captain" title="مهام التوصيل" subtitle="مهامك والطلبات المتاحة من المتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
+ return <DeliveryBoard<Board> enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل المتاحة من بثواني والمتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
   load={async(client,session)=>{
    const start=Date.now();
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);

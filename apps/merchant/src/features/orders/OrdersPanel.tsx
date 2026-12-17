@@ -21,7 +21,7 @@ const statusLabel: Record<Order['status'], string> = {
 
 const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  expired: 'انتهت مهلة العرض. بانتظار اختيار العميل.',
- offered: 'بانتظار قبول كابتن من المتجر',
+ offered: 'بانتظار قبول كابتن',
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
  picked_up: 'الطلب مع الكابتن بانتظار تأكيد العميل',

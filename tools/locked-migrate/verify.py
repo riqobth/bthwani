@@ -59,7 +59,7 @@ try:
     import json
     inspected=json.loads(cmd("docker","inspect",name))[0]
     volumes=[m["Name"] for m in inspected["Mounts"] if m["Type"]=="volume"]
-    wait(lambda:cmd("docker","exec",name,"pg_isready","-h","127.0.0.1","-U","postgres","-d","stores"))
+    wait(lambda:cmd("docker","exec",name,"pg_isready","-h","127.0.0.1","-U","postgres","-d","stores"),seconds=60)
     port=int(cmd("docker","port",name,"5432/tcp").removeprefix("127.0.0.1:"))
     # The same synthetic prerequisite as verify_dev.py; this is not a new role-separation experiment.
     sql("CREATE ROLE scope_runtime LOGIN PASSWORD '"+secrets.token_hex(24)+"'")
@@ -465,6 +465,11 @@ try:
         before_eligibility=committed_order_state()
         result=finish(start(migrations,61))
         check("v61 preserves orders, stock, ledger and restricted transition access",result[0]==0 and version()=="61" and before_eligibility==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,62))
+        check("v62 retains order state and scoped board access without direct order access",result[0]==0 and version()=="62" and before_eligibility==committed_order_state() and sql("SELECT has_column_privilege('scope_runtime','fulfillment.captain_board','delivery_source','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT')")=="t")
+        before_projection=sql(attempt_snapshot)
+        result=finish(start(migrations,63))
+        check("v63 preserves reviewed attempts, orders, stock and ledger",result[0]==0 and version()=="63" and sql(attempt_snapshot)==before_projection and before_eligibility==committed_order_state())
         with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
             sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL routes platform and Store delivery offers to their selected Captain pools",sources.returncode==0)

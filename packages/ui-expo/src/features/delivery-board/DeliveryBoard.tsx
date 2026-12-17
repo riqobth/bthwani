@@ -10,7 +10,7 @@ import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliver
 
 export type { Client,Send,Commit } from './useDeliveryBoard';
 type Props<T> = {
- role:Extract<EnrollmentRole,'customer'|'captain'>;
+ enrollmentRole:Extract<EnrollmentRole,'customer'|'captain'>;
  title:string;
  subtitle:string;
  empty:string;
@@ -20,7 +20,7 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit)=>ReactNode;
 };
 
-export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();

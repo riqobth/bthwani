@@ -24,6 +24,8 @@ func TestDecodeAvailability(t *testing.T) {
 func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 	base := fulfillmentqueries.CaptainTasksRow{
 		OrderID:                 11,
+		DeliverySource:          pgtype.Text{String: "bthwani", Valid: true},
+		HandoffCode:             "0123abcd",
 		StoreID:                 7,
 		Revision:                4,
 		OfferSeconds:            180,
@@ -36,7 +38,13 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 
 	offered := base
 	offered.Stage = "offered"
-	task := buildCaptainTask(offered)
+	if buildCaptainTask(offered, false).DeliverySource != nil {
+		t.Fatal("legacy projection unexpectedly includes source")
+	}
+	task := buildCaptainTask(offered, true)
+	if task.DeliverySource == nil || *task.DeliverySource != "bthwani" || task.HandoffCode != nil {
+		t.Fatal("offer must show the selected pool without proof")
+	}
 	if task.DeliveryArea == nil || task.DeliveryArea.ServiceAreaId != 9 || task.DeliveryArea.CityName != "صنعاء" || task.DeliveryArea.ServiceAreaName != "السبعين" {
 		t.Fatalf("expected coarse deliveryArea on offered task, got %+v", task.DeliveryArea)
 	}
@@ -47,10 +55,11 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 	for _, stage := range []string{"assigned", "authorized", "picked_up"} {
 		row := base
 		row.Stage = stage
-		if stage == "picked_up" {
-			row.HandoffCode = "0123abcd"
+		row.DeliverySource.String = "store"
+		got := buildCaptainTask(row, true)
+		if got.DeliverySource == nil || *got.DeliverySource != "store" || (got.HandoffCode != nil) != (stage == "picked_up") {
+			t.Fatalf("unexpected source or proof visibility at %s", stage)
 		}
-		got := buildCaptainTask(row)
 		if got.DeliveryArea != nil {
 			t.Fatalf("stage %s must omit deliveryArea, got %+v", stage, got.DeliveryArea)
 		}
@@ -66,8 +75,8 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 		Revision:     2,
 		OfferSeconds: 90,
 	}
-	gotLegacy := buildCaptainTask(legacy)
-	if gotLegacy.DeliveryArea != nil || gotLegacy.DeliveryDestination != nil {
+	gotLegacy := buildCaptainTask(legacy, true)
+	if gotLegacy.DeliverySource != nil || gotLegacy.DeliveryArea != nil || gotLegacy.DeliveryDestination != nil {
 		t.Fatalf("legacy order must omit destination fields, got area=%+v dest=%+v", gotLegacy.DeliveryArea, gotLegacy.DeliveryDestination)
 	}
 }

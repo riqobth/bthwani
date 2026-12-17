@@ -430,7 +430,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(r.data?.revision!==String(BigInt(body.revision)+BigInt(1)))throw new ServiceError(503);
   }),
   captainTasks:(s:Session)=>bounded(async signal=>{
-   const r=await api.GET('/orders/deliveries',{signal,headers:writeHeaders(s)});
+   const r=await api.GET('/orders/deliveries',{signal,headers:writeHeaders(s),params:{query:{includeDeliverySource:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseTasks(r.data);
   }),

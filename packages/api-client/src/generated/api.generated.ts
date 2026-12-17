@@ -470,7 +470,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as a Store Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
+        /** @description Request delivery of a ready wallet-funded order as its customer, claim or pick up as an eligible Captain, or confirm receipt as the ordering customer. Use the current order revision. Withdraw an unclaimed offer without changing the committed handover method. Only an order without a committed method can return to Store pickup when eligible. For receive include handoffCode. A mismatch requires waiting at least three seconds before retry. An expired offer can be withdrawn or requested again by the Customer using the current revision. */
         post: operations["TransitionDelivery"];
         delete?: never;
         options?: never;
@@ -1277,6 +1277,8 @@ export interface components {
              * @description Remaining server time in seconds. Present only for an open offer.
              */
             offerSeconds?: number;
+            /** @description Pool selected on the order, independent of the Captain’s Store memberships. Present on opt-in when known. */
+            deliverySource?: components["schemas"]["DeliverySource"];
             /** @description Coarse city and service area snapshot for an open offer. Present only while offered when the order captured a delivery destination. */
             deliveryArea?: components["schemas"]["DeliveryAreaSnapshot"];
             /** @description Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination. */
@@ -3228,7 +3230,7 @@ export interface operations {
     GetCheckoutAttempt: {
         parameters: {
             query?: {
-                /** @description Opt in to reviewed handover and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
+                /** @description Opt in to reviewed handover, delivery source and destination. By default, return the legacy checkout identity and items without those fields. A projected review cannot be used to reserve an order with different terms. */
                 includeHandover?: boolean;
             };
             header?: never;
@@ -4229,14 +4231,17 @@ export interface operations {
     };
     ListCaptainTasks: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include the recorded Captain pool when known. Omit to retain the original task shape. */
+                includeDeliverySource?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Available Store offers and current assignments for this Captain */
+            /** @description Eligible Store and BTHWANI delivery offers and current assignments for this Captain */
             200: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -4244,6 +4249,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptainTask"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Missing, invalid, expired or revoked session */
