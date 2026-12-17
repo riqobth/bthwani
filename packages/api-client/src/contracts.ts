@@ -1,4 +1,4 @@
-import type { components } from './generated/api.generated';
+import type { components, paths } from './generated/api.generated';
 export type Store=components['schemas']['Store'];
 export type StoreDraft=components['schemas']['StoreDraftInput'];
 export type DraftProfile=components['schemas']['DraftProfile'];
@@ -23,6 +23,8 @@ export type ReturnCondition=NonNullable<ReturnInspection['condition']>;
 export type ReturnInspectionInput={action:'receive';quantity:number}|{action:'inspect';condition:ReturnCondition};
 export type AfterDeliveryReview=components['schemas']['AfterDeliveryReview'];
 export type AfterDeliveryReason=components['schemas']['ReportAfterDeliveryInput']['reason'];
+export type CustomerOrderPage=components['schemas']['CustomerOrderPage'];
+export type CustomerOrderFilter=NonNullable<paths['/orders/page']['get']['parameters']['query']>['state'];
 export type Order=components['schemas']['Order'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type HandoverMethod=components['schemas']['HandoverMethod'];

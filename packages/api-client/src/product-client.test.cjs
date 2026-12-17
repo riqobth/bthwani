@@ -1241,3 +1241,38 @@ test('return evidence attestation binds exact requested version and rejects diff
   assert.equal(invalid.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('customer order pages validate scope, descending cutoff and selected state',async()=>{
+ const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};
+ const past={id:8,storeId:7,revision:'1',status:'cancelled',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[line]};
+ const scope='b'.repeat(64);
+ let result={items:[past],more:false},calls=0;
+ try{
+  global.fetch=async request=>{
+   const url=new URL(request.url);
+   if(url.pathname==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(url.pathname,'/orders/page');
+   assert.equal(url.searchParams.get('state'),'past');
+   assert.equal(url.searchParams.get('before'),'10');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   calls++;
+   return Response.json(result);
+  };
+  const api=client('browser');
+  const read=()=>api.customerOrderPage(browser,'past',10);
+  await assert.rejects(read(),rejected(400));
+  await api.list(browser);
+  assert.deepEqual(await read(),result);
+  for(const invalid of [
+   {items:[past],more:true},
+   {items:[past,{...past,id:9}],more:false},
+   {items:[{...past,id:10}],more:false},
+   {items:[past,past],more:false},
+   {items:[{...past,status:'pending'}],more:false},
+  ]){
+   result=invalid;
+   await assert.rejects(read(),rejected(503));
+  }
+  assert.equal(calls,6);
+ }finally{global.fetch=originalFetch}
+});

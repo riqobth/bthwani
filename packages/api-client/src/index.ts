@@ -7,7 +7,7 @@ import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubm
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
-import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput } from './contracts';
+import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput,CustomerOrderFilter,CustomerOrderPage } from './contracts';
 import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, parseStockLocationBalances, parseStockTransferReceipt, validStockTransferInput, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseReturnPaymentEvidence,parseReturnEvidenceAttestation,validReturnEvidenceVersion,parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
@@ -453,6 +453,22 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/orders',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
+  }),
+  customerOrderPage:(s:Session,state:CustomerOrderFilter,before?:number)=>bounded(async(signal):Promise<CustomerOrderPage>=>{
+   if(!contexts.has(s)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const r=await api.GET('/orders/page',{signal,headers:writeHeaders(s),params:{query:{state,...(before===undefined?{}:{before})}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const value=r.data;
+   if(!record(value)||Object.keys(value).length!==2||typeof value.more!=='boolean')throw new ServiceError(503);
+   const items=parseOrders(value.items,customerOrder);
+   if(items.length>20||(value.more&&items.length!==20))throw new ServiceError(503);
+   let previous=before;
+   for(const order of items){
+    const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
+    if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active))throw new ServiceError(503);
+    previous=order.id;
+   }
+   return {items,more:value.more};
   }),
   customerOrderByID:(s:Session,id:number,includeAfterDeliveryReview=false,includeReturnInspection=false)=>bounded(async signal=>{
    if(!contexts.has(s)||!storeId(id))throw new ServiceError(400);

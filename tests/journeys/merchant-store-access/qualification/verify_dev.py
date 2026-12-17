@@ -523,8 +523,29 @@ try:
      past=original[1]
      status,cancelled=call(url,f"/orders/{past['id']}/cancel",'POST',{'revision':past['revision']},token(b[1]))
      check('Customer has a current and a cancelled order',status==200 and cancelled['status']=='cancelled')
-     ids=[o['id'] for o in original]
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],ids]),text=True,timeout=100,check=True)
+     active_id,old_id,foreign_id=[o['id'] for o in original]
+     def append_history(start,end):
+      # Paid-looking historical snapshots in the disposable test DB only.
+      sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+        SELECT n,gen_random_uuid(),2,{f_store_id},'completed','YER',250,'pickup'
+        FROM generate_series({start},{end}) n;
+        INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+        SELECT o.id,i.id,i.stock_id,i.stock_id,'صنف سجل تجريبي','رغيف',250,1,250
+        FROM commerce.orders o CROSS JOIN catalog.store_items i WHERE o.id BETWEEN {start} AND {end} AND i.id={f_item['id']};""")
+     append_history(8100,8123)
+     route='/orders/page'
+     ids=lambda data:[o['id'] for o in data['items']]
+     first=get(route+'?state=past',b[1])[1]
+     check('first history page only has the newest 20 owned past orders',first['more'] and ids(first)==list(range(8123,8103,-1)))
+     append_history(8124,8124)
+     second=get(route+'?state=past&before=8104',b[1])[1]
+     check('a newer order does not move an existing history boundary',not second['more'] and ids(second)==[8103,8102,8101,8100,old_id])
+     check('active filter is applied on the server and does not mix customer identities',ids(get(route+'?state=active',b[1])[1])==[active_id] and ids(get(route+'?state=active',c[1])[1])==[foreign_id])
+     check('a foreign or nonexistent cutoff discloses only caller results',get(route+f'?state=all&before={foreign_id}',b[1])==(200,{'items':[old for old in get('/orders',b[1])[1] if old['id']==old_id]+[original[0]],'more':False}))
+     check('cursor errors are rejected rather than showing a false empty page',
+       get(route+'?state=past&before=01',b[1])[0]==400 and get(route+'?state=all&before=',b[1])[0]==400 and get(route+'?state=unknown',b[1])[0]==400 and
+       get(route+'?state=all&state=past',b[1])[0]==400 and get(route+f'?state=all&before={active_id}',b[1])==(200,{'items':[],'more':False}))
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id]]),text=True,timeout=100,check=True)
      check('authenticated order history filters and recovers without side effects',True)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
@@ -540,6 +561,10 @@ try:
     scoped_read('/orders',b,'customer',original[:2])
     scoped_read(f"/orders/{original[0]['id']}",b,'customer',original[0])
     scoped_read('/orders',c,'customer',original[2:])
+    before=order_stat('customer')
+    status,page=get('/orders/page?state=active',b[1])
+    check('paged Customer status and order lines use one scoped statement',
+     status==200 and page=={'items':list(reversed(original[:2])),'more':False} and order_stat('customer')-before==1)
     merchant_orders=[{k:v for k,v in row.items() if k!='paymentStatus'} for row in original]
     scoped_read(f'/stores/{f_store_id}/orders',a,'store',merchant_orders)
     check('Customer cannot read another account order or Merchant order list',

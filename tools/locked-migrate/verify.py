@@ -551,6 +551,10 @@ try:
         if result[0]: print("Return evidence attestation migration diagnostic",result[2][-2000:],flush=True)
         check("v76 creates no inferred attestations or financial effects",result[0]==0 and version()=="76" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM finance.return_evidence_attestations")=="0")
         check("v76 grants only attestation and scoped page, never raw snapshots",sql("SELECT has_function_privilege('scope_runtime','finance.attest_return_evidence(uuid,bigint,bigint,text)','EXECUTE') AND has_function_privilege('scope_runtime','finance.read_return_payment_evidence_page(uuid,bigint,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.return_evidence_attestations','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','finance.return_evidence_snapshot(bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,77))
+        if result[0]: print("Customer order page migration diagnostic",result[2][-2000:],flush=True)
+        check("v77 only adds a bounded Customer read without changing historical orders, stock or money", result[0]==0 and version()=="77" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot))
+        check("v77 grants scoped page selection but not raw orders",sql("SELECT has_function_privilege('scope_runtime','commerce.customer_order_page_ids(uuid,text,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

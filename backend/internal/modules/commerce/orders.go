@@ -237,9 +237,12 @@ func attachAfterDeliveryReview(order *httpapi.Order, raw []byte) error {
 // The projections return order headers and lines in one PostgreSQL statement,
 // so a read cannot mix snapshots or make one database trip per order.
 func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8, includeReview, includeReturns bool) ([]httpapi.Order, error) {
-	rows, err := a.queries.ReadCustomerOrders(ctx, commercequeries.ReadCustomerOrdersParams{
+	return a.readCustomerOrderRows(ctx, commercequeries.ReadCustomerOrdersParams{
 		ProviderSubject: subj, OrderID: orderID, IncludeReview: includeReview, IncludeReturns: includeReturns,
 	})
+}
+func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequeries.ReadCustomerOrdersParams) ([]httpapi.Order, error) {
+	rows, err := a.queries.ReadCustomerOrders(ctx, params)
 	if err != nil {
 		return nil, err
 	}

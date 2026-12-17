@@ -81,12 +81,13 @@ async function verify() {
   };
   if(process.argv[2]==='order-history'){
    const buyer=await open('customer',customer);
-   const [currentId,pastId,otherId]=review;
+   const [currentId,pastId,otherId,olderId]=review;
    const history=buyer.getByTestId('customer-order-history');
    const row=id=>history.getByText(`طلب رقم ${id}`,{exact:true});
    const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
-   await row(currentId).waitFor();
    await row(pastId).waitFor();
+   if(olderId===undefined)await row(currentId).waitFor();
+   else assert.equal(await row(currentId).count(),0);
    if(otherId!==null)assert.equal(await row(otherId).count(),0);
    await filter('قيد التنفيذ',false).click();
    assert.equal(await row(pastId).count(),0);
@@ -95,15 +96,28 @@ async function verify() {
    assert.equal(await row(currentId).count(),0);
    await row(pastId).waitFor();
 
-   const ordersURL=url+'/orders';
+   if(olderId!==undefined){
+    const related=new Set(['/orders','/wallet','/orders/checkout-attempts','/customer/addresses']);
+    const sideReads=[];
+    buyer.on('request',r=>{if(r.method()==='GET'&&related.has(new URL(r.url()).pathname))sideReads.push(r.url())});
+    await history.getByRole('button',{name:'عرض طلبات أقدم',exact:true}).click();
+    await row(olderId).waitFor();
+    assert.equal(await row(pastId).count(),0);
+    await history.getByRole('button',{name:'الصفحة الأحدث',exact:true}).click();
+    await row(pastId).waitFor();
+    assert.equal(await row(olderId).count(),0);
+    assert.deepEqual(sideReads,[],'paging must not reread unrelated account data or the legacy full list');
+   }
+   const ordersPage=u=>u.pathname==='/orders/page';
+
    const failRead=route=>route.fulfill({status:503,json:{error:'unavailable'}});
-   await buyer.route(ordersURL,failRead);
+   await buyer.route(ordersPage,failRead);
    const refresh=buyer.getByRole('button',{name:'تحديث الآن',exact:true});
    await refresh.click();
    await buyer.getByText(/تعذرت قراءة الطلبات/).waitFor();
-   assert.equal(await history.count(),0);
+   assert.equal(await row(pastId).count(),0);
    assert.equal(await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).count(),0);
-   await buyer.unroute(ordersURL,failRead);
+   await buyer.unroute(ordersPage,failRead);
    await refresh.click();
    await filter('الطلبات السابقة',true).waitFor();
    await row(pastId).waitFor();
@@ -119,12 +133,12 @@ async function verify() {
    assert.equal(await receipt.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).count(),0);
    let listRequests=0;
    const blockList=route=>{listRequests++;return failRead(route);};
-   await buyer.route(ordersURL,blockList);
+   await buyer.route(ordersPage,blockList);
    await buyer.reload();
    await receiptTitle.waitFor();
    assert.equal(listRequests,0,'an existing receipt must not depend on the orders list');
 
-   const receiptURL=`${ordersURL}/${currentId}`;
+   const receiptURL=u=>u.pathname===`/orders/${currentId}`;
    await buyer.route(receiptURL,failRead);
    await refresh.click();
    await receipt.getByText('تعذّر تحميل الإيصال. حاول التحديث.',{exact:true}).waitFor();
@@ -133,7 +147,7 @@ async function verify() {
    await refresh.click();
    await receiptTitle.waitFor();
    assert.equal(listRequests,0);
-   await buyer.unroute(ordersURL,blockList);
+   await buyer.unroute(ordersPage,blockList);
 
    const meURL=url+'/me';
    const deniedRead=buyer.waitForResponse(r=>r.url()===meURL&&r.status()===503,{timeout:30000});

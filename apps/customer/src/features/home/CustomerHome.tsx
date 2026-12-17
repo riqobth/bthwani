@@ -3,7 +3,6 @@ import { useLocalSearchParams } from "expo-router";
 import type {
   ActiveServiceArea,
   CustomerAddress,
-  Order,
   ReviewedCheckout,
   Session,
   WalletBalance,
@@ -19,7 +18,6 @@ import { CustomerOrders, type OrderFilter } from "../orders/CustomerOrders";
 import { CustomerOrderReceipt, openOrderReceipt } from "../orders/CustomerOrderReceipt";
 
 type Account = {
-  orders: Order[];
   wallet: WalletBalance[];
   attempts: ReviewedCheckout[];
   journey: Awaited<ReturnType<Client["checkoutJourney"]>>;
@@ -34,8 +32,7 @@ async function loadCustomer(
   client: Client,
   session: Session,
 ): Promise<Account[] | import("@bthwani/ui-expo/delivery-board").PartialBoardRead<Account>> {
-  const [orders, wallet, attempts, journey, journeyHistory, addresses, serviceAreas] = await Promise.allSettled([
-    client.customerOrders(session),
+  const [wallet, attempts, journey, journeyHistory, addresses, serviceAreas] = await Promise.allSettled([
     client.wallet(session),
     client.listCheckoutAttempts(session),
     client.checkoutJourney(session),
@@ -44,13 +41,12 @@ async function loadCustomer(
     client.listActiveServiceAreas(),
   ]);
   const unavailable = [
-    orders.status === "rejected" ? "الطلبات" : null,
     wallet.status === "rejected" ? "المحفظة" : null,
     attempts.status === "rejected" ? "محاولات الشراء" : null,
     journey.status === "rejected" ? "استعادة مراجعة السلال" : null,
     journeyHistory.status === "rejected" ? "سجل مراجعات السلال" : null,
   ].filter((value): value is string => value !== null);
-  const rejected = [orders, wallet, attempts, journey, journeyHistory, addresses].filter(result=>result.status==='rejected');
+  const rejected = [wallet, attempts, journey, journeyHistory, addresses].filter(result=>result.status==='rejected');
   const fatal = rejected.find(result=>{
     const error=result.reason;
     return error instanceof ServiceError?![502,503,504].includes(error.status):!(error instanceof TypeError);
@@ -58,7 +54,6 @@ async function loadCustomer(
   if(fatal)throw fatal.reason;
   const data = [
     {
-      orders: orders.status === "fulfilled" ? orders.value : [],
       wallet: wallet.status === "fulfilled" ? wallet.value : [],
       attempts: attempts.status === "fulfilled" ? attempts.value : [],
       journey: journey.status === "fulfilled" ? journey.value : null,
@@ -104,8 +99,8 @@ export default function Customer() {
       )}
       load={loadCustomer}
       onLogout={onLogout}
-      render={(rows, send, busy, commit) =>
-        rows.map(({ orders, wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
+      render={(rows, send, busy, commit, reader) =>
+        rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
               <AddressesPanel
@@ -135,8 +130,8 @@ export default function Customer() {
                   الرصيد المتاح {w.balanceMinor} {w.currency}
                 </Body>
               ))}
-              {!unavailable.includes("الطلبات") ? (
-                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
+              {reader.scope ? (
+                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter} onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
               ) : null}
             </Stack>
           );
