@@ -571,8 +571,21 @@ try:
      reply={**message,'requestId':'f0800000-0000-4000-8000-000000000002','body':'رد اختبار التاجر'}
      check('Merchant reply is visible to the Customer in reverse order',
        send(store_messages,a,reply)[0]==200 and [m['role'] for m in get(customer_messages,b[1])[1]['items']]==['merchant','customer'])
+     inbox='/me/order-message-notifications'
+     store_inbox=f'/stores/{f_store_id}/order-message-notifications'
+     incoming=get(customer_messages,b[1])[1]['items']
+     mark=lambda path,who,through:call(url,path,'POST',{'throughId':through},token(who[1]))
+     read_path=f'/orders/{active_id}/conversation/read'
+     check('unread notifications are isolated by role and current Store grant',
+       get(inbox,b[1])[1]['items'][0]['count']==1 and get(store_inbox,a[1])[1]['items'][0]['count']==1 and
+       get(store_inbox,b[1])[0]==404 and get(inbox,c[1])[1]['items']==[])
+     check('read positions are monotonic and cannot target another order',
+       mark(read_path,b,incoming[0]['id'])[0]==200 and mark(read_path,b,incoming[1]['id'])[0]==200 and
+       get(inbox,b[1])[1]['items']==[] and mark(f'/orders/{old_id}/conversation/read',b,incoming[0]['id'])[0]==404)
      sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
-     check('revoked Merchant cannot read or replay a message',get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404)
+     check('revoked Merchant cannot read, replay, or see notifications',
+       get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404 and get(store_inbox,a[1])[0]==404 and
+       mark(f'/stores/{f_store_id}/orders/{active_id}/messages/read',a,incoming[0]['id'])[0]==404)
      sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
      with sp.Popen(['docker','exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
                    stdin=sp.PIPE,stdout=sp.PIPE,text=True) as revoke:
@@ -603,6 +616,8 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id],'متجر سريع']),text=True,timeout=130,check=True)
      check('browser messages persist once per actor after a lost reply',
        sql(f"SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}")=='4')
+     check('messages acknowledged in both apps no longer appear as unread',
+       get(inbox,b[1])[1]['items']==[] and all(x['orderId']!=active_id for x in get(store_inbox,a[1])[1]['items']))
      check('authenticated order history filters and recovers without side effects',True)
      merchant_route=f'/stores/{f_store_id}/orders/page'
      check('Merchant only sees orders for an owned Store and a current scoped grant',
@@ -620,6 +635,14 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-pages'],
       input=json.dumps([url,b[2:],c[2:],a[2:],{'storeId':f_store_id,'newest':8124,'older':8104,'active':active_id},'متجر سريع']),text=True,timeout=90,check=True)
      check('authenticated Merchant pages recover from an unavailable read',True)
+     sql(f"""INSERT INTO commerce.order_messages(order_id,sender_id,sender_role,request_id,body)
+       SELECT o.id,1,'merchant',gen_random_uuid(),'رسالة تاريخية تجريبية'
+       FROM commerce.orders o WHERE o.id BETWEEN 8100 AND 8124 AND o.store_id={f_store_id}""")
+     first_inbox=get(inbox,b[1])[1]
+     second_inbox=get(inbox+f"?before={first_inbox['items'][-1]['latestId']}",b[1])[1]
+     check('unread inbox pages are bounded and exclusive across orders',
+       first_inbox['more'] and len(first_inbox['items'])==20 and not second_inbox['more'] and len(second_inbox['items'])==5 and
+       second_inbox['items'][0]['latestId']<first_inbox['items'][-1]['latestId'] and get(inbox,c[1])[1]['items']==[])
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     sql('CREATE EXTENSION pg_stat_statements')

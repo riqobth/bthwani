@@ -8,10 +8,10 @@ type Pending={requestId:string;body:string};
 // Keep uncertain commands across board refreshes without storing message text
 // on the device. A new authenticated session cannot access the old map.
 const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
-export function OrderConversation({client,session,orderId,storeId,canSend}:{
- client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;
+export function OrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:{
+ client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
 }){
- const [open,setOpen]=useState(false);
+ const [open,setOpen]=useState(initialOpen);
  const pendingKey=String(storeId??'customer')+':'+orderId;
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
  const [draft,setDraft]=useState(()=>pending?.body??'');
@@ -28,6 +28,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend}:{
  const [version,setVersion]=useState(0);
  const [read,setRead]=useState<{key:string;page:OrderMessagePage|'unavailable'}>();
  const [notice,setNotice]=useState('');
+ const [marking,setMarking]=useState(false);
  const key=String(before??'newest')+':'+version;
  const page=read?.key===key?read.page:undefined;
  useEffect(()=>{
@@ -69,6 +70,15 @@ export function OrderConversation({client,session,orderId,storeId,canSend}:{
    setVersion(n=>n+1);
   }finally{writing.current=false;setSending(false)}
  }
+ async function markRead(throughId:number){
+  if(marking||writing.current)return;
+  setMarking(true);setNotice('');
+  try{
+   await client.markMessagesRead(session,orderId,storeId,throughId);
+   setNotice('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.');
+  }catch{setNotice('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.');}
+  finally{setMarking(false)}
+ }
  return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
   <Button variant="ghost" expanded={open} onPress={()=>setOpen(v=>!v)}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
   {open?<Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
@@ -85,6 +95,8 @@ export function OrderConversation({client,session,orderId,storeId,canSend}:{
       <Body align="right">{message.body}</Body>
       <Body align="right" color="muted">{new Date(message.sentAt).toLocaleString('ar-YE')}</Body>
      </Stack>)}
+     {before===undefined&&page.items[0]?<Button variant="ghost" disabled={marking||sending}
+      onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد الرسائل كمقروءة</Button>:null}
      <Row gap="sm" flexWrap="wrap">
       {back.length?<Button disabled={sending} variant="ghost" onPress={()=>{
        setBefore(back.at(-1));setBack(v=>v.slice(0,-1));

@@ -189,10 +189,20 @@ async function verify() {
    await merchantCard.getByLabel('نص الرسالة',{exact:true}).fill('رد من التطبيق');
    await merchantCard.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
    await merchantCard.getByText('رد من التطبيق',{exact:true}).waitFor();
+   await merchantCard.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+   await merchantCard.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
    if(process.env.BTHWANI_CONVERSATION_SHOT){
     await merchantCard.getByTestId(`order-conversation-${currentId}`).screenshot({path:process.env.BTHWANI_CONVERSATION_SHOT});
    }
    await merchant.close();
+   const inbox=buyer.getByTestId('order-message-notifications');
+   await inbox.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} ·`)}).click({timeout:30000});
+   await buyer.waitForURL(u=>u.searchParams.get('conversation')===String(currentId));
+   await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+   await buyer.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+   await history.waitFor();
    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
    await buyer.waitForURL(u=>u.searchParams.get('order')===String(currentId));
    const receipt=buyer.getByTestId('customer-order-receipt');
@@ -267,7 +277,8 @@ async function verify() {
    const reads=[];
    page.on('request',r=>{
     const path=new URL(r.url()).pathname;
-    if(r.method()==='GET'&&path.startsWith(`/stores/${storeId}/`)&&!path.endsWith('/orders/page'))reads.push(path);
+    if(r.method()==='GET'&&path.startsWith(`/stores/${storeId}/`)&&!path.endsWith('/orders/page')&&
+     !path.endsWith('/order-message-notifications'))reads.push(path);
    });
    await button('طلبات المتجر السابقة').click();
    await button('عرض طلبات أقدم').click();

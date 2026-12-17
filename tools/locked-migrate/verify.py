@@ -570,6 +570,13 @@ try:
               and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_messages")=="0")
         check("v80 exposes only scoped message operations",
               sql("SELECT has_function_privilege('scope_runtime','commerce.read_order_messages(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.send_order_message(uuid,bigint,bigint,uuid,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','commerce.order_message_actor(uuid,bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,81))
+        if result[0]: print("Message read migration diagnostic",result[2][-2000:],flush=True)
+        check("v81 preserves obligations and starts without invented read positions",
+              result[0]==0 and version()=="81" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_message_reads")=="0")
+        check("v81 exposes only scoped read operations",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.mark_order_messages_read(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.unread_order_messages(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_message_reads','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

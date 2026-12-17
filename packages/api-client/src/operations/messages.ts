@@ -5,6 +5,8 @@ import { record,storeId } from '../validation/primitives';
 
 export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string};
 export type OrderMessagePage={items:OrderMessage[];more:boolean};
+export type OrderMessageNotification={orderId:number;latestId:number;count:number};
+export type OrderMessageNotifications={items:OrderMessageNotification[];more:boolean};
 
 export function validOrderMessageBody(body:string):boolean {
  const chars=Array.from(body);
@@ -20,17 +22,44 @@ function parseMessage(value:unknown):OrderMessage {
  return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt};
 }
 export function messageOperations(context:ClientContext){
- const {api,headers,writeHeaders,bounded}=context;
+ const {api,writeHeaders,bounded}=context;
  function validScope(order:number,store?:number,before?:number){
   if(!storeId(order)||(store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
  }
  return {
+  messageNotifications:(session:Session,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessageNotifications>=>{
+   if((store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const query=before===undefined?{}:{before};
+   const r=store===undefined?
+    await api.GET('/me/order-message-notifications',{signal,headers:writeHeaders(session),params:{query}}):
+    await api.GET('/stores/{id}/order-message-notifications',{signal,headers:writeHeaders(session),params:{path:{id:store},query}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>20||
+    typeof data.more!=='boolean'||(data.more&&data.items.length!==20))throw new ServiceError(503);
+   const items=data.items.map((v:unknown):OrderMessageNotification=>{
+    if(!record(v)||Object.keys(v).length!==3||!storeId(v.orderId)||!storeId(v.latestId)||!storeId(v.count))throw new ServiceError(503);
+    return {orderId:v.orderId,latestId:v.latestId,count:v.count};
+   });
+   if(new Set(items.map(i=>i.orderId)).size!==items.length||items.some((i,n)=>
+    (before!==undefined&&i.latestId>=before)||(n>0&&(items[n-1]?.latestId??0)<=i.latestId)))throw new ServiceError(503);
+   return {items,more:data.more};
+  }),
+  markMessagesRead:(session:Session,order:number,store:number|undefined,throughId:number)=>bounded(async(signal)=>{
+   validScope(order,store,throughId);
+   const body={throughId};
+   const r=store===undefined?
+    await api.POST('/orders/{id}/conversation/read',{signal,headers:writeHeaders(session),params:{path:{id:order}},body}):
+    await api.POST('/stores/{id}/orders/{orderId}/messages/read',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!record(r.data)||r.data.throughId!==throughId||Object.keys(r.data).length!==1)throw new ServiceError(503);
+  }),
   orderMessages:(session:Session,order:number,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessagePage>=>{
    validScope(order,store,before);
    const query=before===undefined?{}:{before};
    const r=store===undefined?
-    await api.GET('/orders/{id}/conversation/messages',{signal,headers:headers(session),params:{path:{id:order},query}}):
-    await api.GET('/stores/{id}/orders/{orderId}/messages',{signal,headers:headers(session),params:{path:{id:store,orderId:order},query}});
+    await api.GET('/orders/{id}/conversation/messages',{signal,headers:writeHeaders(session),params:{path:{id:order},query}}):
+    await api.GET('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order},query}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const data:unknown=r.data;
    if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>50||typeof data.more!=='boolean'||

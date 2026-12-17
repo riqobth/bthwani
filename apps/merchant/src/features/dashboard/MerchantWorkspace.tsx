@@ -3,6 +3,7 @@ import { layout } from '@bthwani/design-tokens';
 import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { AgreementPanel } from '../agreements/AgreementPanel';
@@ -409,6 +410,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
+     {orders&&client&&session?<OrderNotifications key={'notifications-'+selected.id} client={client} session={session} storeId={selected.id} busy={busy}
+      onOpen={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}/>:null}
      {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
       filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
       lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}

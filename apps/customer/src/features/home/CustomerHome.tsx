@@ -15,6 +15,7 @@ import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
 
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -72,9 +73,10 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order } = useGlobalSearchParams<{order?:string}>();
+  const { order,conversation } = useGlobalSearchParams<{order?:string;conversation?:string}>();
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
+  if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
 
   return (
     <DeliveryBoard<Account>

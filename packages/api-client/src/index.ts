@@ -10,7 +10,7 @@ import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
-export type { OrderMessage, OrderMessagePage } from "./operations/messages";
+export type { OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications } from "./operations/messages";
 export { validOrderMessageBody } from "./operations/messages";
 export { ServiceError } from "./service-error";
 export { parseHandoffProofInput } from "./validation/fulfillment";

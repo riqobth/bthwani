@@ -3,7 +3,8 @@ import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/ap
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
 import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
-import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
+import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
+import {router} from 'expo-router';
 import { CustomerOrder } from './CustomerOrder';
 
 const filters = [
@@ -51,6 +52,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const page=current&&current!=='unavailable'?current:undefined;
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
+  <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <Stack gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" align="right" keyboardType="numeric"
     value={lookup} onChangeText={setLookup} disabled={busy}/>

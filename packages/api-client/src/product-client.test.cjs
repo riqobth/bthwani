@@ -1506,3 +1506,24 @@ test('order conversations validate scope, message shape and immutable command re
   await assert.rejects(api.orderMessages(native,8,7),rejected(404));
  }finally{global.fetch=originalFetch}
 });
+
+test('order message notifications validate bounded pages and read acknowledgement',async()=>{
+ const api=client('native');
+ try{
+  const item={orderId:7,latestId:12,count:2};
+  let requests=fixture({items:[item],more:false});
+  assert.deepEqual(await api.messageNotifications(native,9),{items:[item],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/9/order-message-notifications');
+  for(const page of [{items:[item,item],more:false},{items:[{...item,count:0}],more:false},{items:[],more:true}]){
+   fixture(page);await assert.rejects(api.messageNotifications(native),rejected(503));
+  }
+  fixture({items:[item],more:false});
+  await assert.rejects(api.messageNotifications(native,undefined,12),rejected(503));
+  requests=fixture({throughId:12});
+  await api.markMessagesRead(native,7,undefined,12);
+  assert.deepEqual(await requests[0].json(),{throughId:12});
+  fixture({throughId:11});
+  await assert.rejects(api.markMessagesRead(native,7,9,12),rejected(503));
+  await assert.rejects(api.markMessagesRead(native,7,9,0),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
