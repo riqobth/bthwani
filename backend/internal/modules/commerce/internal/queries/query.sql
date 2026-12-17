@@ -37,6 +37,11 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
  sqlc.arg(expected)::bigint)::bigint AS revision;
 
 -- name: ReadStoreOrders :many
+WITH page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids(sqlc.arg(provider_subject)::uuid,sqlc.arg(store_id)::bigint,
+           sqlc.arg(page_state)::text,sqlc.narg(before_id)::bigint)::bigint[] AS order_ids
+    WHERE sqlc.arg(page_state)::text<>''
+)
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
@@ -53,6 +58,7 @@ CROSS JOIN LATERAL (
 WHERE o.provider_subject = sqlc.arg(provider_subject)::uuid
   AND (sqlc.narg(order_id)::bigint IS NULL OR o.id = sqlc.narg(order_id)::bigint)
   AND o.store_id = sqlc.arg(store_id)::bigint
+  AND (sqlc.arg(page_state)::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
 ORDER BY o.id;
 
 -- name: TransitionStoreOrder :one

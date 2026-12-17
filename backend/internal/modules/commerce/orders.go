@@ -274,9 +274,13 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 }
 
 func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID int64, orderID pgtype.Int8, includeReview, includeReturns bool) ([]httpapi.Order, error) {
-	rows, err := a.queries.ReadStoreOrders(ctx, commercequeries.ReadStoreOrdersParams{
+	return a.readStoreOrderRows(ctx, commercequeries.ReadStoreOrdersParams{
 		ProviderSubject: subj, StoreID: storeID, OrderID: orderID, IncludeReview: includeReview, IncludeReturns: includeReturns,
 	})
+}
+
+func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries.ReadStoreOrdersParams) ([]httpapi.Order, error) {
+	rows, err := a.queries.ReadStoreOrders(ctx, params)
 	if err != nil {
 		return nil, err
 	}

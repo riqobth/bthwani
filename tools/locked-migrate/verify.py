@@ -555,6 +555,10 @@ try:
         if result[0]: print("Customer order page migration diagnostic",result[2][-2000:],flush=True)
         check("v77 only adds a bounded Customer read without changing historical orders, stock or money", result[0]==0 and version()=="77" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot))
         check("v77 grants scoped page selection but not raw orders",sql("SELECT has_function_privilege('scope_runtime','commerce.customer_order_page_ids(uuid,text,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,78))
+        if result[0]: print("Merchant order page migration diagnostic",result[2][-2000:],flush=True)
+        check("v78 preserves retained orders, stock and financial state", result[0]==0 and version()=="78" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot))
+        check("v78 grants scoped Store page selection but not raw orders",sql("SELECT has_function_privilege('scope_runtime','commerce.store_order_page_ids(uuid,bigint,text,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

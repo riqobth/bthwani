@@ -304,6 +304,11 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 }
 
 const readStoreOrders = `-- name: ReadStoreOrders :many
+WITH page AS MATERIALIZED (
+    SELECT commerce.store_order_page_ids($3::uuid,$5::bigint,
+           $6::text,$7::bigint)::bigint[] AS order_ids
+    WHERE $6::text<>''
+)
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
@@ -320,6 +325,7 @@ CROSS JOIN LATERAL (
 WHERE o.provider_subject = $3::uuid
   AND ($4::bigint IS NULL OR o.id = $4::bigint)
   AND o.store_id = $5::bigint
+  AND ($6::text='' OR o.id=ANY(coalesce((SELECT order_ids FROM page),'{}'::bigint[])))
 ORDER BY o.id
 `
 
@@ -329,6 +335,8 @@ type ReadStoreOrdersParams struct {
 	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	StoreID         int64
+	PageState       string
+	BeforeID        pgtype.Int8
 }
 
 type ReadStoreOrdersRow struct {
@@ -359,6 +367,8 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 		arg.ProviderSubject,
 		arg.OrderID,
 		arg.StoreID,
+		arg.PageState,
+		arg.BeforeID,
 	)
 	if err != nil {
 		return nil, err

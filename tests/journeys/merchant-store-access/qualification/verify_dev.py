@@ -547,6 +547,22 @@ try:
        get(route+'?state=all&state=past',b[1])[0]==400 and get(route+f'?state=all&before={active_id}',b[1])==(200,{'items':[],'more':False}))
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id]]),text=True,timeout=100,check=True)
      check('authenticated order history filters and recovers without side effects',True)
+     merchant_route=f'/stores/{f_store_id}/orders/page'
+     check('Merchant only sees orders for an owned Store and a current scoped grant',
+      get(merchant_route+'?state=all',b[1])[0]==404 and get(merchant_route+'?state=all',c[1])[0]==404)
+     first=get(merchant_route+'?state=past',a[1])[1]
+     check('Merchant receives 20 historical order projections, newest first',
+      first['more'] and ids(first)==list(range(8124,8104,-1)) and len(first['items'][0]['items'])==1)
+     check('Merchant exclusive cutoff and status filter apply before projecting orders',
+      ids(get(merchant_route+'?state=past&before=8105',a[1])[1])==[8104,8103,8102,8101,8100,old_id] and
+      ids(get(merchant_route+'?state=active',a[1])[1])==[foreign_id,active_id])
+     check('Merchant rejects malformed cursors and distinguishes an empty page',
+      get(merchant_route+'?state=past&before=01',a[1])[0]==400 and
+      get(merchant_route+'?state=all&state=past',a[1])[0]==400 and
+      get(merchant_route+f'?state=active&before={active_id}',a[1])==(200,{'items':[],'more':False}))
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-pages'],
+      input=json.dumps([url,b[2:],c[2:],a[2:],{'storeId':f_store_id,'newest':8124,'older':8104,'active':active_id},'متجر سريع']),text=True,timeout=90,check=True)
+     check('authenticated Merchant pages recover from an unavailable read',True)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     sql('CREATE EXTENSION pg_stat_statements')
@@ -567,6 +583,11 @@ try:
      status==200 and page=={'items':list(reversed(original[:2])),'more':False} and order_stat('customer')-before==1)
     merchant_orders=[{k:v for k,v in row.items() if k!='paymentStatus'} for row in original]
     scoped_read(f'/stores/{f_store_id}/orders',a,'store',merchant_orders)
+    store_route=f'/stores/{f_store_id}/orders/page'
+    before=order_stat('store')
+    status,page=get(store_route+'?state=active',a[1])
+    check('paged Merchant orders retain exact owned lines in one projection',
+     status==200 and page=={'items':list(reversed(merchant_orders)),'more':False} and order_stat('store')-before==1)
     check('Customer cannot read another account order or Merchant order list',
           get(f"/orders/{original[2]['id']}",b[1])[0]==404 and get(f'/stores/{f_store_id}/orders',b[1])[0]==404)
     print('FOCUSED RESULT',checks,'checks passed',flush=True)

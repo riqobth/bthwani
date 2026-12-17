@@ -43,13 +43,14 @@ async function verify() {
    const card=page.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
    const ordersPath='/stores/'+order.storeId+'/orders';
    const transitionPath=ordersPath+'/'+order.id+'/transition';
+   const pagePath=ordersPath+'/page';
    const accept=card.getByRole('button',{name:'قبول الطلب',exact:true});
    const refresh=page.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
    const empty=page.getByText('لا توجد طلبات لهذا المتجر بعد.',{exact:true});
    const unavailable=page.getByText('تعذّر عرض طلبات المتجر. أعد المحاولة.',{exact:true});
    await accept.waitFor();
-   await page.route(u=>u.pathname===ordersPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
-   const failed=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===503);
+   await page.route(u=>u.pathname===pagePath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   const failed=page.waitForResponse(r=>new URL(r.url()).pathname===pagePath&&r.status()===503);
    await refresh.click();
    await failed;
    await unavailable.or(empty).waitFor();
@@ -67,11 +68,11 @@ async function verify() {
     await route.abort();
    });
    const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===transitionPath&&r.method()==='POST'});
-   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===200);
+   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===pagePath&&r.status()===200);
    await accept.click();
    await lost;
    assert.equal(committed,200);
-   const recorded=(await (await readback).json()).find(row=>row.id===order.id);
+   const recorded=(await (await readback).json()).items.find(row=>row.id===order.id);
    assert.equal(recorded?.status,'accepted');
    assert.equal(await accept.count(),0);
    await card.getByRole('button',{name:'تجهيز الطلب',exact:true}).waitFor();
@@ -186,6 +187,45 @@ async function verify() {
    console.log('PASS Customer filters and read-only receipt survive reload and fail closed across accounts');
    return;
   }
+  if(process.argv[2]==='merchant-order-pages'){
+   const page=await open('merchant',merchantLogin);
+   await page.setViewportSize({width:390,height:844});
+   await page.getByText(storeName,{exact:true}).first().click();
+   const {storeId,newest,older,active}=review;
+   const row=id=>page.getByText(new RegExp(`طلب #${id} —`));
+   const button=name=>page.getByRole('button',{name,exact:true});
+   await row(newest).waitFor();
+   assert.equal(await row(older).count(),0);
+   const reads=[];
+   page.on('request',r=>{
+    const path=new URL(r.url()).pathname;
+    if(r.method()==='GET'&&path.startsWith(`/stores/${storeId}/`)&&!path.endsWith('/orders/page'))reads.push(path);
+   });
+   await button('طلبات المتجر السابقة').click();
+   await button('عرض طلبات أقدم').click();
+   await row(older).waitFor();
+   assert.equal(await row(newest).count(),0);
+   await button('الصفحة الأحدث').click();
+   await row(newest).waitFor();
+   await button('طلبات قيد التنفيذ').click();
+   await row(active).waitFor();
+   assert.equal(await row(newest).count(),0);
+   assert.deepEqual(reads,[],'page changes must not re-read stock, availability or the legacy list');
+   const route=u=>u.pathname===`/stores/${storeId}/orders/page`;
+   const failure=r=>r.fulfill({status:503,json:{error:'unavailable'}});
+   await page.route(route,failure);
+   await button('تحديث الطلبات والتوصيل').click();
+   await page.getByText('تعذّر عرض طلبات المتجر. أعد المحاولة.',{exact:true}).waitFor();
+   assert.equal(await row(active).count(),0);
+   assert.equal(await page.getByText('لا توجد طلبات قيد التنفيذ.',{exact:true}).count(),0);
+   await page.unroute(route,failure);
+   await button('تحديث الطلبات والتوصيل').click();
+   await row(active).waitFor();
+   assert.equal(await row(newest).count(),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS Merchant bounded order pages, active queue and unavailable read recovery');
+   return;
+  }
   if(['merchant-order-recovery','merchant-rejection'].includes(process.argv[2])){
    const page=await open('merchant',merchantLogin);
    await page.getByText(storeName,{exact:true}).first().click();
@@ -205,7 +245,7 @@ async function verify() {
    assert.equal(await confirm.count(),0);
    await reject.click();
    await confirm.waitFor();
-   const fetched=page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${rejected.storeId}/orders`&&r.status()===200);
+   const fetched=page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${rejected.storeId}/orders/page`&&r.status()===200);
    await page.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
    await fetched;
    await reject.waitFor();

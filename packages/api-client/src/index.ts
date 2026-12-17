@@ -7,7 +7,7 @@ import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubm
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
-import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput,CustomerOrderFilter,CustomerOrderPage } from './contracts';
+import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput,CustomerOrderFilter,OrderPageFilter,OrderPage } from './contracts';
 import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, parseStockLocationBalances, parseStockTransferReceipt, validStockTransferInput, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseReturnPaymentEvidence,parseReturnEvidenceAttestation,validReturnEvidenceVersion,parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
@@ -305,6 +305,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(rows.some(order=>order.storeId!==id))throw new ServiceError(503);
    return rows;
   }),
+  storeOrderPage:(s:Session,id:number,state:OrderPageFilter,before?:number)=>bounded(async(signal):Promise<OrderPage>=>{
+   if(!storeId(id)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/orders/page',{signal,headers:headers(s),params:{path:{id},query:{state,...(before===undefined?{}:{before})}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseOrderPage(r.data,state,before,parseOrder);
+   if(page.items.some(order=>order.storeId!==id))throw new ServiceError(503);
+   return page;
+  }),
   transitionStoreOrder:(s:Session,id:number,orderId:number,body:OrderTransitionInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(orderId)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
     !['accept','reject','mark_ready','complete','authorize','reoffer'].includes(body.action))throw new ServiceError(400);
@@ -454,21 +462,11 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
   }),
-  customerOrderPage:(s:Session,state:CustomerOrderFilter,before?:number)=>bounded(async(signal):Promise<CustomerOrderPage>=>{
+  customerOrderPage:(s:Session,state:CustomerOrderFilter,before?:number)=>bounded(async(signal):Promise<OrderPage>=>{
    if(!contexts.has(s)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
    const r=await api.GET('/orders/page',{signal,headers:writeHeaders(s),params:{query:{state,...(before===undefined?{}:{before})}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const value=r.data;
-   if(!record(value)||Object.keys(value).length!==2||typeof value.more!=='boolean')throw new ServiceError(503);
-   const items=parseOrders(value.items,customerOrder);
-   if(items.length>20||(value.more&&items.length!==20))throw new ServiceError(503);
-   let previous=before;
-   for(const order of items){
-    const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
-    if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active))throw new ServiceError(503);
-    previous=order.id;
-   }
-   return {items,more:value.more};
+   return parseOrderPage(r.data,state,before,customerOrder);
   }),
   customerOrderByID:(s:Session,id:number,includeAfterDeliveryReview=false,includeReturnInspection=false)=>bounded(async signal=>{
    if(!contexts.has(s)||!storeId(id))throw new ServiceError(400);
@@ -842,4 +840,17 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   detail:(s:Session,id:number)=>bounded(signal=>detail(s,id,signal)),
   logout:(s:Session)=>bounded(signal=>logout(s,signal))
  };
+}
+
+function parseOrderPage(value:unknown,state:OrderPageFilter,before:number|undefined,parse:(value:unknown)=>Order):OrderPage {
+ if(!record(value)||Object.keys(value).length!==2||typeof value.more!=='boolean')throw new ServiceError(503);
+ const items=parseOrders(value.items,parse);
+ if(items.length>20||(value.more&&items.length!==20))throw new ServiceError(503);
+ let previous=before;
+ for(const order of items){
+  const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
+  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active))throw new ServiceError(503);
+  previous=order.id;
+ }
+ return {items,more:value.more};
 }

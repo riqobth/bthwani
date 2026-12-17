@@ -1,10 +1,14 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import { useState } from 'react';
-import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import type { Order, OrderTransitionInput,ReturnInspectionInput } from '@bthwani/api-client';
+import { Button, SectionTitle, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import type { Order, OrderPageFilter, OrderTransitionInput,ReturnInspectionInput } from '@bthwani/api-client';
 
 type Props = {
  orders: Order[] | null;
+ filter:OrderPageFilter;
+ onFilter:(value:OrderPageFilter)=>void;
+ onOlder?:()=>void;
+ onNewer?:()=>void;
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
@@ -31,7 +35,8 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة']] as const;
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
   setConfirmation({id:order.id,revision:order.revision,action});
@@ -39,9 +44,12 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
  return (
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
+   <Row gap="sm" flexWrap="wrap">
+    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy} variant={id===filter?'tonal':'secondary'} onPress={()=>{if(id!==filter)onFilter(id)}}>{label}</Button>)}
+   </Row>
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
-   {orders===null?<Body align="right" role="alert" color="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Body>:orders.length === 0 ? (
-    <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
+   {orders===null?<Body align="right" role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
+    <Body align="right">{onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
     orders.map(order => {
      const report=order.afterDeliveryReview;
@@ -148,6 +156,10 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
      );
     })
    )}
+   {onNewer||onOlder?<Row gap="sm" flexWrap="wrap">
+    {onNewer?<Button disabled={busy} variant="ghost" onPress={onNewer}>الصفحة الأحدث</Button>:null}
+    {onOlder?<Button disabled={busy} onPress={onOlder}>عرض طلبات أقدم</Button>:null}
+   </Row>:null}
   </Stack>
  );
 }
