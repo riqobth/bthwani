@@ -17,6 +17,8 @@ import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { restoreBrowserSession } from '../auth/browser-session';
 import { EnrollmentPanel } from '@bthwani/ui-expo/enrollment';
 import { readAccount,performEnrollment,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
+const storedSession=nativeDevelopmentSession('merchant');
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
 type Intent={scope:string;draft:StoreDraft};
@@ -47,7 +49,7 @@ export default function Merchant(){
  const [intent,setIntent]=useState<Intent|null>(null);
  const [catalogueAttempt,setCatalogueAttempt]=useState<CatalogAttempt|null>(null);
  const [retryLogout,setRetryLogout]=useState(false);
- const [nativeSession,setNativeSession]=useState<Session|null>(null);
+ const [nativeSession,setNativeSession]=useState<Session|null>(storedSession.read);
  // biome-ignore lint/correctness/useExhaustiveDependencies: restore session only on client/mode/attempt change
  useEffect(()=>{
   const hide=()=>{generation.current++;setVisible(false)};
@@ -70,7 +72,7 @@ export default function Merchant(){
  }
  return visible?<MerchantScreen key={revision} edit={edit} rememberEdit={current<Edit|null>(setEdit)} identifier={identifier}
   setIdentifier={current<string>(setIdentifier)} initial={nativeSession}
-  remember={current<Session|null>(setNativeSession)} unresolved={intent}
+  remember={current<Session|null>(session=>{storedSession.remember(session);setNativeSession(session)})} unresolved={intent}
   retain={current<Intent|null>(setIntent)} catalogueAttempt={catalogueAttempt} retainCatalogueAttempt={current<CatalogAttempt|null>(setCatalogueAttempt)} retryLogout={retryLogout}
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
@@ -462,6 +464,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function logout(){
   if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);
+  storedSession.remember(null);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}

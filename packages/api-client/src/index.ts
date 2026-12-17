@@ -12,6 +12,10 @@ import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './va
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
 export type * from './contracts';
+export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'native'}>|null{
+ return validToken(token)?{mode:'native',token}:null;
+}
+
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
@@ -125,8 +129,9 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    }
    if(!r.ok)throw new ServiceError(r.status);
    const v:unknown=await r.json();
-   if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
-   return {mode:'native',token:v.session_token};
+   const native=record(v)?nativeSessionFromToken(v.session_token):null;
+   if(!native)throw new ServiceError(503);
+   return native;
   }
   async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
    return submitAuthFlow('login',{method:'password',identifier,password},signal);
