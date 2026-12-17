@@ -37,8 +37,18 @@ def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")
     source = manifest.read_bytes()
     entries = [line.split() for line in source.decode().splitlines()]
     expected = [name for _, name in entries]
-    if sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql")) != expected:
-        raise SystemExit("Migration set changed. Review and qualify it before live activation.")
+    actual = sorted(str(p.relative_to(base)) for p in (base / "database/migrations").glob("*.sql"))
+    if actual != expected:
+        detail = []
+        for label, files in (("Unlisted", set(actual) - set(expected)),
+                             ("Missing", set(expected) - set(actual))):
+            if files:
+                names = ", ".join(sorted(files)[:5])
+                suffix = f" (+{len(files) - 5} more)" if len(files) > 5 else ""
+                detail.append(f"{label}: {names}{suffix}.")
+        if not detail:
+            detail.append("Manifest order differs or contains duplicate entries.")
+        raise SystemExit("Migration set changed. " + " ".join(detail) + " Review and qualify it before live activation.")
     for digest, name in entries:
         if hashlib.sha256((base / name).read_bytes()).hexdigest() != digest:
             raise SystemExit(f"Unqualified migration change in {name}")

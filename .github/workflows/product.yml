@@ -66,12 +66,11 @@ jobs:
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
       pr_base: ${{ steps.set.outputs.pr_base }}
     steps:
-      - name: Checkout repository for PR diff scope
-        if: github.event_name == 'pull_request'
+      - name: Checkout candidate for scope and migration integrity
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
       - name: Determine affected verification scopes
         id: set
         env:
@@ -138,6 +137,12 @@ jobs:
           # Backend-only PRs run Postman contract verification without rebuilding non-Merchant browser bundles.
           if [ "$rf" = false ] && [ "$rb" = true ]; then rbr=false; fi
           emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$PR_BASE"
+      - name: Verify exact migration set before dependent jobs
+        if: steps.set.outputs.run_backend == 'true' || steps.set.outputs.run_database == 'true' || steps.set.outputs.run_runtime == 'true'
+        working-directory: backend
+        env:
+          PYTHONPATH: ../infra/dev
+        run: python3 -B -c 'from build import check_schema; check_schema()'
   backend:
     needs: [scope]
     if: needs.scope.outputs.run_backend == 'true'
@@ -190,9 +195,9 @@ jobs:
           go mod download
           go mod verify
           go run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
-          go vet -mod=readonly ./...
-          go test -mod=readonly -race -covermode=atomic -coverpkg=./... -coverprofile=../coverage/go-unit.out ./...
-          sha256sum --check ../infra/dev/migrations.sha256
+          # Vet this same race-enabled package graph once before running the tests.
+          go vet -mod=readonly -race ./...
+          go test -mod=readonly -race -vet=off -covermode=atomic -coverpkg=./... -coverprofile=../coverage/go-unit.out ./...
       - name: Record backend coverage origin
         run: python3 -B tools/ci_coverage_origin.py record backend
       - name: Preserve backend coverage
@@ -301,7 +306,6 @@ jobs:
             go build -mod=readonly -cover -covermode=atomic -coverpkg=./... -o bthwani-api ./cmd/api)
           (cd tools/locked-migrate && go mod download && go mod verify &&
             go build -mod=readonly -o locked-migrate .)
-          (cd backend && sha256sum --check ../infra/dev/migrations.sha256)
       - name: Run focused TypeScript checks without Web exports
         if: needs.scope.outputs.run_typecheck_only == 'true'
         env:
