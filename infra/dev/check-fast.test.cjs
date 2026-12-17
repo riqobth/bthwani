@@ -304,3 +304,39 @@ test('large failure output keeps the opening error and final result without dump
   assert.match(result.output, /characters omitted/);
   assert.ok(result.output.length < 17000);
 });
+
+test('Go entrypoint edits do not retest the entire backend', () => {
+  assert.deepEqual(resolveGoPackages(['backend/cmd/api/main.go'], SAMPLE_GO_DEPS), ['./cmd/api']);
+});
+
+test('Go changes cover packages importing the changed package only from tests', () => {
+  const deps = [
+    ...SAMPLE_GO_DEPS,
+    { importPath: 'bthwani/internal/testutil', dir: 'internal/testutil', deps: ['bthwani/internal/modules/orders'] },
+    { importPath: 'bthwani/internal/other', dir: 'internal/other', deps: [] },
+    // Native go list -test supplies transitive dependencies for the test variant.
+    { importPath: 'bthwani/internal/other', dir: 'internal/other', deps: ['bthwani/internal/testutil', 'bthwani/internal/modules/orders'] },
+    { importPath: 'bthwani/internal/independent', dir: 'internal/independent', deps: [] },
+  ];
+  assert.deepEqual(resolveGoPackages(['backend/internal/modules/orders/service.go'], deps), [
+    './internal/modules/fulfillment',
+    './internal/modules/orders',
+    './internal/other',
+    './internal/testutil',
+  ]);
+});
+
+test('a removed Go package in a mixed diff retains the safe fallback', () => {
+  assert.deepEqual(resolveGoPackages([
+    'backend/internal/modules/orders/service.go',
+    'backend/internal/modules/deleted/service.go',
+  ], SAMPLE_GO_DEPS), ['./...']);
+});
+
+test('Go list parser normalizes test variants without dropping their transitive dependencies', () => {
+  const dir = path.resolve(__dirname, '../../backend');
+  assert.deepEqual(parseGoList(
+    `example/a [example/a.test]|${path.join(dir, 'internal/a')}|example/b [example/a.test],context\n`,
+    dir,
+  ), [{ importPath: 'example/a', dir: 'internal/a', deps: ['example/b', 'context'] }]);
+});

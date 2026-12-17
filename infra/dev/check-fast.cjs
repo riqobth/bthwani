@@ -89,6 +89,9 @@ function isSafeNonCode(file) {
   return SAFE_NON_CODE.some((re) => re.test(file));
 }
 
+// Native test variants decorate paths with the test binary in brackets.
+const sourceImport = importPath => importPath.split(' [', 1)[0];
+
 function parseGoList(stdout, backendDir) {
   if (!stdout) return null;
   return stdout
@@ -98,11 +101,12 @@ function parseGoList(stdout, backendDir) {
       const [importPath, absDir, depsRaw] = line.split('|');
       const rel = path.relative(backendDir, absDir).replace(/\\/g, '/');
       return {
-        importPath,
+        importPath: sourceImport(importPath),
         dir: rel || '.',
-        deps: depsRaw ? depsRaw.split(',') : [],
+        deps: depsRaw ? depsRaw.split(',').map(sourceImport) : [],
       };
-    });
+    })
+    .filter(pkg => pkg.dir !== '..' && !pkg.dir.startsWith('../'));
 }
 
 /** Resolve direct and indirect Go consumer packages from `go list` metadata. */
@@ -115,7 +119,7 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
   if (!packageDeps?.length) return ['./...'];
   const changedDirs = new Set();
   for (const file of backendGoFiles) {
-    if (!/^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(file)) {
+    if (!file.endsWith('.go')) {
       return ['./...'];
     }
     changedDirs.add(path.posix.dirname(file.slice('backend/'.length)));
@@ -125,7 +129,8 @@ function resolveGoPackages(backendGoFiles, packageDeps) {
       .filter((pkg) => changedDirs.has(pkg.dir))
       .map((pkg) => pkg.importPath),
   );
-  if (!directImports.size) return ['./...'];
+  const knownDirs = new Set(packageDeps.map(pkg => pkg.dir));
+  if ([...changedDirs].some(dir => !knownDirs.has(dir))) return ['./...'];
 
   const affectedDirs = new Set();
   for (const pkg of packageDeps) {
@@ -385,8 +390,8 @@ function loadGoPackageDeps() {
   const backendDir = path.join(ROOT, 'backend');
   const res = spawnSync(
     GO_BIN,
-    ['list', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
-    { cwd: backendDir, encoding: 'utf8', timeout: 15000 },
+    ['list', '-test', '-f', '{{.ImportPath}}|{{.Dir}}|{{join .Deps ","}}', './...'],
+    { cwd: backendDir, encoding: 'utf8', timeout: 15000, maxBuffer: 8 * 1024 * 1024 },
   );
   return res.status === 0 ? parseGoList(res.stdout, backendDir) : null;
 }
@@ -424,7 +429,7 @@ async function main(argv = process.argv.slice(2)) {
   const needsGoDeps =
     !opts.lintOnly &&
     !opts.typecheckOnly &&
-    files.some((f) => !f.endsWith('_test.go') && /^backend\/internal\/modules\/[^/]+\/.*\.go$/.test(f));
+    files.some(file => /^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go'));
   const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
   const steps = planChecks(files, {
     ...opts,
