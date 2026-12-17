@@ -71,8 +71,9 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+  const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const { order } = useGlobalSearchParams<{order?:string}>();
-  const onLogout=()=>{draftBook.forget();setOrderFilter("all");};
+  const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
 
   return (
@@ -131,7 +132,13 @@ export default function Customer() {
                 </Body>
               ))}
               {reader.scope ? (
-                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter} onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
+                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
+                  cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
+                  setCursors={update=>setOrderPages(previous=>{
+                    const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
+                    return {scope:reader.scope!,cursors:typeof update==='function'?update(cursors):update};
+                  })}
+                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
               ) : null}
             </Stack>
           );

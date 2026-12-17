@@ -104,6 +104,12 @@ async function verify() {
     await history.getByRole('button',{name:'عرض طلبات أقدم',exact:true}).click();
     await row(olderId).waitFor();
     assert.equal(await row(pastId).count(),0);
+    await history.getByTestId(`customer-history-order-${olderId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+    await buyer.getByTestId('customer-order-receipt').getByText(`طلب رقم ${olderId}`,{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await row(olderId).waitFor();
+    // Returning from a receipt also revalidates the account and its history.
+    sideReads.length=0;
     await history.getByRole('button',{name:'الصفحة الأحدث',exact:true}).click();
     await row(pastId).waitFor();
     assert.equal(await row(olderId).count(),0);
@@ -123,6 +129,31 @@ async function verify() {
    await filter('الطلبات السابقة',true).waitFor();
    await row(pastId).waitFor();
    assert.equal(await row(currentId).count(),0);
+
+   const lookup=history.getByTestId('customer-order-lookup');
+   const number=lookup.getByLabel('رقم الطلب',{exact:true});
+   const search=lookup.getByRole('button',{name:'البحث عن إيصال الطلب',exact:true});
+   await number.fill('1e3');
+   assert.ok(await search.isDisabled());
+   await number.fill(String(currentId).replace(/[0-9]/g,n=>'٠١٢٣٤٥٦٧٨٩'[Number(n)]));
+   await search.click();
+   await buyer.waitForURL(u=>u.searchParams.get('order')===String(currentId));
+   await buyer.getByTestId('customer-order-receipt').getByText(`طلب رقم ${currentId}`,{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+   await history.getByTestId('customer-order-lookup').waitFor();
+   await filter('الطلبات السابقة',true).waitFor();
+   if(otherId!==null){
+    await number.fill(String(otherId));
+    await search.click();
+    await buyer.getByTestId('customer-order-receipt').getByText('هذا الطلب غير متاح لهذا الحساب.',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await history.getByTestId('customer-order-lookup').waitFor();
+   }
+   await number.fill(String(Number.MAX_SAFE_INTEGER));
+   await search.click();
+   await buyer.getByTestId('customer-order-receipt').getByText('هذا الطلب غير متاح لهذا الحساب.',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+   await history.getByTestId('customer-order-lookup').waitFor();
 
    await filter('قيد التنفيذ',false).click();
    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
