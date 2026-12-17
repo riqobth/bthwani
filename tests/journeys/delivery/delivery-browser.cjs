@@ -143,6 +143,7 @@ async function verify() {
    await otherPage.getByLabel('كلمة المرور').fill(captain[1]);
    await otherPage.getByText('دخول',{exact:true}).click();
    await otherPage.getByTestId('customer-addresses-panel').getByText('عناويني المحفوظة (0)',{exact:true}).waitFor();
+   await coverage.finish(otherPage);
    await otherContext.close();
 
    const addressEndpoint = `${url}/me/addresses`;
