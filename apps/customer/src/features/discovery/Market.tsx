@@ -8,6 +8,7 @@ import { searchPublishedStores,type StoreFilters } from './store-search';
 import { MarketplaceResults,StoreCartShortcuts,StoreExperience } from './StoreExperience';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 import type { CartDraftBook } from './useCartDraftBook';
+import { BasketReview } from './BasketReview';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
@@ -20,6 +21,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
+ const [reviewOwner,setReviewOwner]=useState<string>();
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
  const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
@@ -31,6 +33,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const storeId=detail?.store.id;
  const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
  useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
+ useEffect(()=>setReviewOwner(value=>value===owner?value:undefined),[owner]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
@@ -128,7 +131,10 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const unavailableId=unavailable?Number(shop):0;
  const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
  const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
- function openStore(id:number){setDiscard(undefined);router.setParams({shop:String(id)})}
+ function openStore(id:number){setDiscard(undefined);setReviewOwner(undefined);router.setParams({shop:String(id)})}
+ if(shop===undefined&&scope&&draftReady&&reviewOwner===scope)return <BasketReview key={scope} carts={storesForScope}
+  shop={api.shop} busy={busy} onOpen={openStore} onClose={()=>setReviewOwner(undefined)}/>;
+
 
  return <Stack gap="lg">
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
@@ -139,6 +145,8 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
    </Button>
   </Row>
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
+  {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
+   <Button variant="secondary" disabled={busy} onPress={()=>setReviewOwner(scope)}>مراجعة سلال المتاجر</Button>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
     {canDiscard&&(confirmDiscard?<Stack gap="sm">
