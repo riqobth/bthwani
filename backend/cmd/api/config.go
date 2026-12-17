@@ -4,7 +4,9 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -12,10 +14,17 @@ import (
 // This candidate is an explicitly synthetic, same-machine development server.
 // It does not implement a deployable HTTPS or production database boundary.
 type localConfig struct {
-	db            *pgxpool.Config
-	identity      *url.URL
-	listen        string
-	browserOrigin string
+	db             *pgxpool.Config
+	identity       *url.URL
+	listen         string
+	browserOrigins []string
+}
+
+var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+func validPort(port string, allowZero bool) bool {
+	number, err := strconv.ParseUint(port, 10, 16)
+	return err == nil && strconv.FormatUint(number, 10) == port && (allowZero || number != 0)
 }
 
 func localAddress(value string, allowZero bool) bool {
@@ -23,14 +32,32 @@ func localAddress(value string, allowZero bool) bool {
 	if err != nil || host != "127.0.0.1" {
 		return false
 	}
-	number, err := strconv.ParseUint(port, 10, 16)
-	return err == nil && strconv.FormatUint(number, 10) == port && (allowZero || number != 0)
+	return validPort(port, allowZero)
 }
 
 func localOrigin(value string) (*url.URL, error) {
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "http" || !localAddress(u.Host, false) || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != value {
 		return nil, errors.New("explicit loopback HTTP origin required")
+	}
+	return u, nil
+}
+
+func localBrowserOrigin(value string) (*url.URL, error) {
+	if u, err := localOrigin(value); err == nil {
+		return u, nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != value {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil || !validPort(port, false) {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
+	}
+	label, ok := strings.CutSuffix(host, ".localhost")
+	if !ok || !localSubdomainPattern.MatchString(label) {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
 	}
 	return u, nil
 }
@@ -52,11 +79,19 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	if !localAddress(c.listen, true) {
 		return c, errors.New("loopback listener required")
 	}
-	if value := get("BTHWANI_API_BROWSER_ORIGIN"); value != "" {
-		if _, err = localOrigin(value); err != nil {
-			return c, err
+	values := get("BTHWANI_API_BROWSER_ORIGINS")
+	if values == "" { // Keep the original single-origin setting for local callers.
+		values = get("BTHWANI_API_BROWSER_ORIGIN")
+	}
+	seen := map[string]bool{}
+	if values != "" {
+		for _, value := range strings.Split(values, ",") {
+			if _, err = localBrowserOrigin(value); err != nil || seen[value] {
+				return c, errors.New("invalid or duplicate browser origin")
+			}
+			seen[value] = true
+			c.browserOrigins = append(c.browserOrigins, value)
 		}
-		c.browserOrigin = value
 	}
 	dsn := get("BTHWANI_API_RUNTIME_DSN")
 	if dsn == "" {

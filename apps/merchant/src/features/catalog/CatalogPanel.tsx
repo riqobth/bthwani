@@ -1,3 +1,4 @@
+import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { parseIntegerInput } from '@bthwani/api-client';
 import { SharedOfferForm } from './SharedOfferForm';
 import { FixedPackForm } from './FixedPackForm';
@@ -39,7 +40,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  const parsedPrice=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
  const parsedStock=parseIntegerInput(stock,0,2147483647);
  const canSubmit=!busy&&!submitting&&!creationBlocked&&!sharedAttempt&&(!!privateAttempt||(!packForm&&
-  typeof globalThis.crypto?.randomUUID==='function'&&title.trim().length>0&&unit.trim().length>0&&
+  supportsMerchantRequestId()&&title.trim().length>0&&unit.trim().length>0&&
   /^[A-Z]{3}$/.test(currency.trim())&&parsedPrice!==null&&parsedStock!==null));
  const formLocked=busy||submitting||creationBlocked||!!pending;
 
@@ -47,7 +48,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
   if(!canSubmit||submittingRef.current)return;
   if(!privateAttempt&&(parsedPrice===null||parsedStock===null))return;
   const intent=privateAttempt??{
-   requestId:globalThis.crypto.randomUUID(),title:title.trim(),unit:unit.trim(),
+   requestId:merchantRequestId(),title:title.trim(),unit:unit.trim(),
    priceMinor:parsedPrice!,currency:currency.trim(),stockQty:parsedStock!,available:true
   };
   submittingRef.current=true;setSubmitting(true);

@@ -55,8 +55,14 @@ export function reviewCart(cart:Cart,offers:Offer[]){
  const currency=items[0]?.expected.currency;
  const mixed=items.some(i=>i.expected.currency!==currency);
  const tooMany=lines.length>50;
- const sum=items.reduce((n,i)=>n+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n);
+ const lineTotals:Record<number,bigint>={};
+ let sum=0n;
+ for(const item of items){
+  const amount=BigInt(item.quantity)*BigInt(item.expected.priceMinor);
+  lineTotals[item.itemId]=amount;
+  sum+=amount;
+ }
  const overflow=sum>BigInt(Number.MAX_SAFE_INTEGER);
  const valid=lines.length>0&&Object.keys(errors).length===0&&!mixed&&!tooMany&&!overflow;
- return {lines,items,errors,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
+ return {lines,items,lineTotals,errors,currency,mixed,tooMany,overflow,valid,total:valid?Number(sum):null};
 }

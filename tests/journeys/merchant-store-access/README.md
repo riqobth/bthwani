@@ -35,24 +35,32 @@ pinned in infra/dev/compose.yaml and the prepared tools below. The launcher
 defaults to ~/.local/share/bthwani/toolchain, node on PATH and ~/.cache/bthwani.
 Override paths with the listed environment variables. No lab path is required.
 
-- `./dev live up` starts or reuses the stack. Open http://127.0.0.1:60279 and
-  use the private synthetic login file named by the command. Keep it local.
-  Pass `operator` (`./dev live up operator`) to run the Vite HMR Operator
-  console at http://127.0.0.1:60279 with a synthetic active Operator login in
-  `operator.txt`.
-- `./dev live status` lists listeners and Compose state. Inspect host logs
-  with `./dev live logs api`, `./dev live logs merchant` or `./dev live logs gateway`.
-- `./dev live stop api` stops Air and the API only. The same command accepts
-  merchant or gateway. Run up to restore missing units.
+- `./dev live up` starts or reuses the shared stack and Customer preview at
+  http://customer.localhost:60279 (with `http://127.0.0.1:60279` as an alias).
+  Start multiple interfaces in one command with `./dev live up all` or
+  `./dev live up customer merchant captain operator`. Each role uses its own
+  `.localhost` hostname on port `60279` (`customer.localhost:60279`,
+  `merchant.localhost:60279`, `captain.localhost:60279`,
+  `operator.localhost:60279`) so browser cookies remain isolated per role in
+  the same browser, with synthetic logins stored under `~/.local/state/bthwani`.
+- `./dev live status` lists service health, URLs, and Compose state. Inspect
+  host logs with `./dev live logs api`, `./dev live logs merchant` or
+  `./dev live logs gateway`.
+- `./dev live stop api` stops Air and the API only; `./dev live stop <role>`
+  stops that role's UI server while keeping the shared gateway and other roles
+  running. Run `up` to restore missing units.
 - `./dev live stop` stops the stack while preserving the named database
   volume and private credentials under ~/.local/state/bthwani.
 
-Metro watches the actual app. Air checks schema fingerprints, stages sqlc
-and OpenAPI output and rebuilds Go. After a qualified forward migration,
-append its digest to infra/dev/migrations.sha256 and run up. Changed history
-is rejected. Run up after lock or manifest changes. Stop and restart after
-changing gateway, identity or launcher configuration. The preview reserves
-loopback ports 60279 through 60283 and uses synthetic data exclusively.
+Metro watches the actual app (serving both Web and `--dev-client` on one server
+per Expo app). Air checks schema fingerprints, caches unchanged sqlc and OpenAPI
+outputs, and rebuilds Go. After a qualified forward migration, append its digest
+to infra/dev/migrations.sha256 and run up. Changed history is rejected. Run up
+after lock or manifest changes. Stop and restart after changing gateway,
+identity or launcher configuration. The preview reserves loopback ports 60279
+through 60282 (shared gateway, PostgreSQL, Kratos, Go API) and 61100 through
+61103 (Customer, Merchant, Captain, Operator UI servers) and uses synthetic data
+exclusively.
 
 Set `BTHWANI_BROWSER=1` for `./dev` with the root lockfile-pinned
 Playwright development dependency and a qualified sandboxed browser available. The default
@@ -158,21 +166,23 @@ custody recovery and tracking remain outside this synthetic journey.
 
 ### Local delivery preview
 
-Use `./dev live up captain --delivery-demo` on the prepared synthetic workstation.
-This opt-in fixture creates separate synthetic logins, a published bakery, and
-one wallet-funded ready order. Repeating the flag preserves the current order.
-Credentials stay in the private state directory printed by the launcher.
-Open the loopback address in a separate browser profile for each role or log
-out before switching. Metro serves one role at a time.
+Use `./dev live up all --delivery-demo` (or `./dev live up captain --delivery-demo`)
+on the prepared synthetic workstation. This opt-in fixture creates separate
+synthetic logins, a published bakery, and one wallet-funded ready order.
+Repeating the flag preserves the current order. Credentials stay in the private
+state directory printed by the launcher. Open each role's isolated hostname
+(`http://captain.localhost:60279`, `http://customer.localhost:60279`,
+`http://merchant.localhost:60279`) in parallel browser tabs—each hostname has its
+own cookie jar, and all roles can run simultaneously.
 
-1. In Captain, start receiving offers for 15 minutes or one hour. Switch with
-   `./dev live stop captain` and `./dev live up customer`. Request delivery in Customer. Switch with `./dev live stop customer` and
-   `./dev live up captain`. Accept the offer.
-2. Switch with `./dev live stop captain` and `./dev live up merchant`.
-   Select مخبز التجربة and authorize pickup.
-3. Stop Merchant with `./dev live stop merchant`. Start Captain again, confirm
-   pickup and show the code. Switch back to Customer and confirm receipt.
-   Stop the preview with `./dev live stop`.
+1. In Captain (`http://captain.localhost:60279`), start receiving offers for 15
+   minutes or one hour.
+2. In Customer (`http://customer.localhost:60279`), request delivery, then accept
+   the offer in Captain.
+3. In Merchant (`http://merchant.localhost:60279`), select مخبز التجربة and
+   authorize pickup.
+4. In Captain, confirm pickup and show the code, then confirm receipt in
+   Customer. Stop the preview with `./dev live stop`.
 
 Captain availability uses a server deadline. A stop or expiry prevents new
 claims and preserves accepted missions. Refreshing the app or retrying a
@@ -204,7 +214,7 @@ checkout reply, retries, pays, cancels and verifies stock and wallet recovery.
 
 ### Isolated local preview data
 
-Keep editing the primary checkout. When pending schema changes cannot be applied to saved local data, stop its owned preview and use `./dev live up captain --profile preview --delivery-demo` (or the desired role). Profiles share the same loopback ports and source tree, so only one preview may run at once. Each profile has its own synthetic database, identity configuration and state. The optional private `active-profile` file inside the checkout's original local state directory selects the default for ordinary `./dev live` commands; `--profile default` explicitly selects the original data. Mark a retained, inactive data profile with a private `preserved` file inside its state directory to prevent `live up` from starting or migrating it, even when its ports are free. Keep the marker until an explicitly authorized and qualified recovery or upgrade; status and stop remain available. Do not start the original data with an incompatible or unaccepted schema. Stop a profile without removing its volumes, and preserve backup/recovery material before switching. No additional Git checkout is required.
+Keep editing the primary checkout. When pending schema changes cannot be applied to saved local data, stop its owned preview and use `./dev live up all --profile preview --delivery-demo` (or the desired roles). Profiles share the same loopback ports and source tree, so only one data profile may run at once (while all four app roles within a profile run in parallel). Each profile has its own synthetic database, identity configuration and state. The optional private `active-profile` file inside the checkout's original local state directory selects the default for ordinary `./dev live` commands; `--profile default` explicitly selects the original data. Mark a retained, inactive data profile with a private `preserved` file inside its state directory to prevent `live up` from starting or migrating it, even when its ports are free. Keep the marker until an explicitly authorized and qualified recovery or upgrade; status and stop remain available. Do not start the original data with an incompatible or unaccepted schema. Stop a profile without removing its volumes, and preserve backup/recovery material before switching. No additional Git checkout is required.
 
 ### Recovery when the checkout backend is rolled back
 

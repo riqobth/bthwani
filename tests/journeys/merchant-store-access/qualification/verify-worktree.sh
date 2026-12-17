@@ -54,7 +54,7 @@ done
 (cd apps/operator; node_modules/.bin/tsc --noEmit -p tsconfig.json
  CI=1 node_modules/.bin/vite build $vite_maps)
 printf '%s\n' '=== actual Web export ==='
-(cd apps/merchant; test ! -e dist-web; CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist-web)
+(cd apps/merchant; CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist)
 printf '%s\n' '=== native bundle verification checks ==='
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py

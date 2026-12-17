@@ -514,6 +514,9 @@ importers:
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)
+      expo-secure-store:
+        specifier: 58.0.4
+        version: 58.0.4(c830f1b9d341f9843a21b908514e2908)
       react:
         specifier: 19.3.0
         version: 19.3.0

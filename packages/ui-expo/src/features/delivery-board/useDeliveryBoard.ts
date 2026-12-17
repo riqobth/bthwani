@@ -3,6 +3,7 @@ import { AppState,Platform } from 'react-native';
 import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 import { startBoardPolling } from './board-polling';
+import { nativeDevelopmentSession } from '../dev-session';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -24,7 +25,8 @@ function connect(){
 
 export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]>){
  const client=useMemo(connect,[]);
- const [session,setSession]=useState<Session|null>(Platform.OS==='web'?{mode:'browser'}:null);
+ const stored=useMemo(()=>nativeDevelopmentSession(role),[role]);
+ const [session,setSession]=useState<Session|null>(()=>Platform.OS==='web'?{mode:'browser'}:stored.read());
  const [visible,setVisible]=useState(AppState.currentState!=='background');
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
@@ -48,6 +50,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   return ()=>sub.remove();
  },[]);
 
+ // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts and fences the active polling generation.
  useEffect(()=>{
   if(!client||!session||!visible||busy||logoutPending)return;
   const current=++generation.current;
@@ -59,13 +62,13 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    failure:(e,retrying)=>{
     setRows(null);setAccount(undefined);
     if(e instanceof ServiceError&&e.status===401){
-     setSession(null);setMessage('');return;
+     stored.remember(null);setSession(null);setMessage('');return;
     }
     setMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
    },
   });
   return ()=>{stop();generation.current++};
- },[client,session,visible,refresh,busy,logoutPending,load,role]);
+ },[client,session,visible,refresh,busy,logoutPending,load,role,stored]);
 
  async function act(kind:'login'|'register'|'logout'|'delivery'|'order'|'enroll',write?:()=>Promise<string>,receipt=false,conflict=''){
   if(!client||writing.current)return;
@@ -75,9 +78,11 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   try{
    if(kind==='login'||kind==='register'){
     setPassword('');setRows(null);setAccount(undefined);
-    setSession(await (kind==='login'?client.login(email.trim(),password):client.register(email.trim(),password)));
+    const signedIn=await (kind==='login'?client.login(email.trim(),password):client.register(email.trim(),password));
+    stored.remember(signedIn);setSession(signedIn);
    }else if(kind==='logout'&&session){
     setRows(null);setAccount(undefined);setLogoutPending(true);
+    stored.remember(null);
     await client.logout(session);
     setSession(null);setLogoutPending(false);setEmail('');
    }else if(write){

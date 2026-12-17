@@ -18,6 +18,18 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
+func browserOriginAllowed(value, local string, origins []string) bool {
+	if len(origins) == 0 {
+		return value == local
+	}
+	for _, origin := range origins {
+		if value == origin {
+			return true
+		}
+	}
+	return false
+}
+
 func main() {
 	// Startup has a deadline; the server lifetime must not inherit that deadline.
 	lifetime := context.Background()
@@ -47,10 +59,6 @@ func main() {
 	}
 	defer l.Close()
 	local := "http://" + l.Addr().String()
-	origin := local
-	if config.browserOrigin != "" {
-		origin = config.browserOrigin
-	}
 	target := config.identity
 	proxy := &httputil.ReverseProxy{Transport: transport, Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(target)
@@ -74,7 +82,8 @@ func main() {
 			httpapi.WriteError(w, 401)
 			return
 		}
-		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin) {
+		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 ||
+			!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
 			httpapi.WriteError(w, 403)
 			return
 		}
@@ -123,7 +132,8 @@ func main() {
 			return
 		}
 		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && (r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
-			if len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != origin {
+			if len(r.Header.Values("Origin")) != 1 ||
+				!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins) {
 				httpapi.WriteError(w, 403)
 				return
 			}

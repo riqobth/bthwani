@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId, pubStoreId] = JSON.parse(readFileSync(0, 'utf8'));
+ const [url, operatorCreds, nonOperatorCreds, customerPersonId, returnStoreName, publishStoreName, candidatePersonId, pubStoreId, directStoreName] = JSON.parse(readFileSync(0, 'utf8'));
  assert.match(url, /^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const root = path.resolve(process.env.BTHWANI_WORKTREE, 'apps', 'operator', 'dist');
  const coverage = new BrowserCoverage();
@@ -208,6 +208,13 @@ async function verify() {
 
   await publishRow.getByRole('button', { name: 'اعتماد ونشر' }).click();
   await publishRow.waitFor({ state: 'detached' });
+  if(directStoreName){
+   const directRow=page.locator('tr',{hasText:directStoreName});
+   await directRow.getByRole('button',{name:'نشر بالرابط فقط',exact:true}).click();
+   await directRow.waitFor({state:'detached'});
+   await page.getByText(/تم نشر المتجر رقم [0-9]+ بالرابط فقط/).waitFor();
+  }
+
 
   await page.getByRole('tab', { name: 'شحن المحافظ' }).click();
   await page.getByLabel('رقم الشخص').fill(String(customerPersonId));

@@ -142,6 +142,7 @@ test('service configuration refuses insecure or ambiguous remote origins before 
   const local='http://127.0.0.1:12345';
   for(const value of [
    'http://example.invalid:12345','http://192.0.2.1:12345','http://localhost:12345',
+  'http://a.b.localhost:12345','http://-bad.localhost:12345',
    'http://127.0.0.1','http://127.0.0.2:12345','http://127.1:12345','http://127.0.0.1:0',
    'ftp://127.0.0.1:12345','https://user:pass@example.invalid','https://example.invalid/path',
    'https://example.invalid?','https://example.invalid#','https://example.invalid?x=1',
@@ -159,7 +160,8 @@ test('canonical local and HTTPS service origins are supported',async()=>{
   for(const [api,identity,mode] of [
    ['http://127.0.0.1:12345/','http://127.0.0.1:12346','native'],
    ['https://api.example.invalid','https://identity.example.invalid/','native'],
-   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser']
+   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser'],
+   ['http://merchant.localhost:60279','http://merchant.localhost:60279/','browser']
   ]){
    const requests=fixture([valid]);
    const session=mode==='native'?native:browser;
@@ -320,7 +322,28 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   const offer={orderId:9,storeId:7,stage:'offered',revision:'4',offerSeconds:60};
   fixture([offer]);
   assert.deepEqual(await client('browser').captainTasks(s),[offer]);
-  for(const invalid of [{...offer,offerSeconds:0},{...offer,offerSeconds:undefined},{...offer,stage:'expired'},{...offer,stage:'assigned'}]){
+  const area={serviceAreaId:3,cityName:'صنعاء',serviceAreaName:'السبعين'};
+  const destination={...area,address:'شارع الستين',recipientName:'عميل'};
+  const offeredWithArea={...offer,deliveryArea:area};
+  fixture([offeredWithArea]);
+  assert.deepEqual(await client('browser').captainTasks(s),[offeredWithArea]);
+  const assignedWithDest={orderId:9,storeId:7,stage:'assigned',revision:'5',deliveryDestination:destination};
+  fixture([assignedWithDest]);
+  assert.deepEqual(await client('browser').captainTasks(s),[assignedWithDest]);
+  const pickedWithDest={...task,deliveryDestination:destination};
+  fixture([pickedWithDest]);
+  assert.deepEqual(await client('browser').captainTasks(s),[pickedWithDest]);
+  for(const invalid of [
+   {...offer,offerSeconds:0},
+   {...offer,offerSeconds:undefined},
+   {...offer,stage:'expired'},
+   {...offer,stage:'assigned'},
+   {...offer,deliveryDestination:destination},
+   {...offer,deliveryArea:{...area,cityName:''}},
+   {...offer,deliveryArea:{...area,extra:'x'}},
+   {...assignedWithDest,deliveryArea:area},
+   {...pickedWithDest,deliveryArea:area}
+  ]){
    fixture([invalid]);
    await assert.rejects(client('browser').captainTasks(s),rejected(503));
   }
@@ -983,5 +1006,21 @@ test('checkout and orders enforce handover method and delivery destination snaps
   await assert.rejects(api.checkout(browser,deliveryBody),rejected(503));
   result={...deliveryOrder,totalMinor:0,paymentStatus:'not_required',items:[free]};
   await assert.rejects(api.customerOrders(browser),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('a transport error reaches read recovery consistently but never retries a write',async()=>{
+ const sent=[];
+ try{
+  global.fetch=async req=>{
+   sent.push(req.method);
+   throw new Error('native connection interrupted before a response');
+  };
+  await assert.rejects(client('native').list(native),rejected(503));
+  await assert.rejects(client('browser').createCity(browser,{name:'مدينة تجريبية',countryCode:'YE'}),rejected(503));
+  assert.deepEqual(sent,['GET','POST']);
+  const denied=fixture({code:'forbidden'},403);
+  await assert.rejects(client('native').list(native),rejected(403));
+  assert.equal(denied.length,1);
  }finally{global.fetch=originalFetch}
 });

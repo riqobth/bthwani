@@ -2,6 +2,7 @@ const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
+const UUID_V4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const path=require('node:path');
 let stage='login';
 async function verify(){
@@ -36,6 +37,7 @@ async function verify(){
   await page.route(itemsURL,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    const body=route.request().postDataJSON();
+   assert.match(body.requestId,UUID_V4);
    requests.push(body);
    const result=await route.fetch({maxRedirects:0});
    assert.equal(result.status(),200);
@@ -90,6 +92,8 @@ async function verify(){
   await page.route(sharedURL,async route=>{
    if(route.request().method()!=='POST')return route.continue();
    const body=route.request().postDataJSON();
+   assert.match(body.requestId,UUID_V4);
+   assert.notEqual(body.requestId,original.requestId);
    sharedRequests.push(body);
    const response=await route.fetch({maxRedirects:0});
    assert.equal(response.status(),200);

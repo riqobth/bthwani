@@ -57,3 +57,14 @@ test('draft owner survives temporary unavailability without exposing or reassign
  assert.deepEqual(adoptDraftOwner(d,undefined).stores,{});
  assert.equal(updateDraft(switched,'verified-account-a',7,c=>editLine(c,pack,'4')),switched);
 });
+
+test('line amounts use reviewed offer IDs even when labels match and one price is zero',()=>{
+ const free={...pack,id:2,priceMinor:0};
+ const cart=editLine(editLine({},pack,'٣'),free,'١');
+ const review=reviewCart(cart,[free,pack]);
+ assert.deepEqual(review.lineTotals,{1:900n,2:0n});
+ assert.equal(review.total,900);
+ assert.deepEqual(reviewCart(cart,[free,{...pack,priceMinor:301}]).lineTotals,{2:0n});
+ assert.deepEqual(reviewCart(editLine(cart,pack,'1.5'),[pack,free]).lineTotals,{2:0n});
+ assert.deepEqual(reviewCart(cart,[]).lineTotals,{});
+});

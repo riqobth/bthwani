@@ -6,7 +6,7 @@ import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {validDraftText,type ActiveServiceArea,type DeliveryDestinationInput,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
-import {acceptsOrders,type StoreFilters} from './store-search';
+import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -29,6 +29,24 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
    </Stack>:null)}
   </Stack>:null}
  </Stack>;
+}
+
+export function StoreCartShortcuts({stores,carts,busy,onOpen}:{
+ stores:PublishedStore[];carts:StoreCarts;busy:boolean;onOpen:(id:number)=>void;
+}){
+ const names=new Map(stores.map(store=>[store.id,store.name]));
+ const entries=Object.entries(carts).flatMap(([key,cart])=>{
+  const id=Number(key),count=Object.keys(cart).length;
+  return count?[{id,count,name:names.get(id)??`المتجر رقم ${id}`}]:[];
+ });
+ return entries.length?<Stack gap="sm" testID="store-cart-shortcuts">
+  <SectionTitle align="right">سلال المتاجر</SectionTitle>
+  <Body align="right">تتم مراجعة كل سلة وطلبها من متجرها.</Body>
+  {entries.map(({id,count,name})=><Row key={id} gap="sm" alignItems="center" flexWrap="wrap">
+   <Body align="right">{count} أصناف</Body>
+   <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة {name}</Button>
+  </Row>)}
+ </Stack>:null;
 }
 
 export function MarketplaceResults({stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen}:{
@@ -73,16 +91,17 @@ export function MarketplaceResults({stores,serviceAreas,carts,query,busy,filters
    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
    {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
   </Stack>:null}
-  {stores.map(store=><Stack key={store.id} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
+  {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
    <Stack gap="xs">
     <ItemTitle>{store.name}</ItemTitle>
     <Body color="muted">{store.city} · {store.activity}</Body>
-    {store.serviceAreas.length?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
+    {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
    </Stack>
    <Row gap="xs" flexWrap="wrap">
     {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
-    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+    {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
    </Row>
+   {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
    {!store.acceptingOrders?<Stack background="warningSurface" radius="small" padding="sm" gap="xs">
     <Body color="warning" emphasis="strong">مغلق مؤقتًا</Body>
     {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
@@ -183,8 +202,8 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
- const supportsDeliveryChoice=!requiresPickup&&store.deliveryEnabled&&store.serviceAreas.length>0;
- const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):undefined;
+ const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
+ const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
@@ -199,8 +218,11 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
    <SectionTitle>سلة المتجر</SectionTitle>
    <Body color="muted">{review.lines.length} أصناف</Body>
   </Stack>
-  {review.lines.map(line=><Stack key={line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
+  {review.lines.map(line=><Stack key={line.itemId} testID={'cart-line-'+line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
+   {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body color="muted">
+    {`سعر الوحدة \u2066${line.expected.priceMinor} ${line.expected.currency}\u2069 · المجموع \u2066${review.lineTotals[line.itemId]} ${line.expected.currency}\u2069`}
+   </Body>:null}
    {review.errors[line.itemId]==='missing'?<>
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>
     <Button variant="danger" compact disabled={busy||locked} onPress={()=>onRemove(line.itemId)}>إزالة العرض غير المتاح</Button>
@@ -214,7 +236,9 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
    {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
     store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
+    !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
     requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Body>}
+   {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
     <Row gap="sm" flexWrap="wrap">
@@ -257,11 +281,12 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
   <Stack radius="panel" background="surface" padding="xl" gap="xs">
    <SectionTitle>{store.name}</SectionTitle>
    <Body color="muted">{store.city} · {store.address}</Body>
-   {store.serviceAreas.length?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
+   {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
    <Row gap="xs" flexWrap="wrap">
     {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
-    {store.deliveryEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+    {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
    </Row>
+   {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">

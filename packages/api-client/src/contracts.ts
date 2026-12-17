@@ -6,6 +6,7 @@ export type CatalogItem=components['schemas']['CatalogItem'];
 export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput'];
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
 export type Availability=components['schemas']['CaptainAvailability'];
+export type DeliveryAreaSnapshot=components['schemas']['DeliveryAreaSnapshot'];
 export type CaptainTask=components['schemas']['CaptainTask'];
 export type DeliveryInput=components['schemas']['DeliveryInput'];
 export type PublishedStore=Omit<components['schemas']['PublishedStore'],'serviceAreas'>&{serviceAreas:ActiveServiceArea[]};

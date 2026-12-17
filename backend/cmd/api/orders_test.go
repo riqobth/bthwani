@@ -72,3 +72,23 @@ func TestAvailabilityBoundary(t *testing.T) {
 	a.SetCaptainAvailability(w, httptest.NewRequest(http.MethodPut, "/captain/availability", nil))
 	assertRejection(t, w, 401, httpapi.Unauthorized)
 }
+
+func TestCheckoutJourneyRouteRequiresLinkedCustomer(t *testing.T) {
+	routes := httpapi.Handler(newAPI(nil, "http://127.0.0.1:1", &http.Client{}))
+	for _, target := range []struct{ method, url string }{
+		{http.MethodGet, "/orders/checkout-journey"},
+		{http.MethodPut, "/orders/checkout-journey?journeyId=82010000-0000-4000-8000-000000000098"},
+	} {
+		t.Run(target.method, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			routes.ServeHTTP(w, httptest.NewRequest(target.method, target.url, nil))
+			assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
+		})
+	}
+}
+
+func TestDeliveryAcceptsDeclineAsAnExplicitCommand(t *testing.T) {
+	if !httpapi.DeliveryInputAction("decline").Valid() {
+		t.Fatal("pre-custody decline is not admitted by the delivery contract")
+	}
+}

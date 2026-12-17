@@ -85,6 +85,7 @@ BEGIN
 
     -- Pickup order respects pickup_enabled.
     rev := merchants.set_store_availability(merch,target_store,rev,true,'',false,true);
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000013',ARRAY[paid_item]::bigint[],ARRAY[1]) = -6, 'legacy paid checkout cannot dispatch without a destination';
     ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000013',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -6;
     rev := merchants.set_store_availability(merch,target_store,rev,true,'',true,true);
     pick_order := commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000013',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL);
@@ -140,6 +141,7 @@ BEGIN
     rev := merchants.set_store_availability(merch,target_store,rev,true,'',false,true);
     ASSERT rev > 0;
     ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000014',ARRAY[paid_item]::bigint[],ARRAY[1],'pickup',NULL,NULL,NULL) = -6, 'disabled pickup blocks new reservations';
+    ASSERT commerce.create_order(cust,target_store,'89030000-0000-4000-8000-000000000026',ARRAY[paid_item]::bigint[],ARRAY[1]) = unaddressed_order, 'existing legacy order still replays after pickup closes';
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4, 'committed paid pickup survives a later availability change';
     ASSERT commerce.transition_store_order(merch,target_store,pick_order,3,'complete') = 4, 'committed pickup completion safely replays';
 

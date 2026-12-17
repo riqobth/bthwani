@@ -3,6 +3,7 @@ const { launchBrowser } = require('../../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const UUID_V4=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 async function verify() {
   // The disposable fixture supplies credentials over stdin, never in arguments.
@@ -121,7 +122,8 @@ async function verify() {
       await orderCard.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).click();
       const holdResponse = custPage.waitForResponse(r => r.url() === url+'/orders/'+createdOrder.id+'/pay' && r.request().method()==='POST');
       await orderCard.getByRole('button',{name:/^تأكيد حجز /}).click();
-      assert.equal((await holdResponse).status(),200);
+      const holdResult = await holdResponse;
+      assert.equal(holdResult.status(),200,await holdResult.text());
       for (const [action,revision] of [['accept','1'],['mark_ready','2']]) {
         const result = await fetch(url+'/stores/'+storeId+'/orders/'+createdOrder.id+'/transition', {
           method:'POST', headers:{'X-Session-Token':merchantToken,'Content-Type':'application/json'},
@@ -195,6 +197,7 @@ async function verify() {
     await page.route(url + '/stores', async route => {
       if (route.request().method() !== 'POST') return route.continue();
       requests.push(route.request().postDataJSON());
+      assert.match(requests.at(-1).requestId,UUID_V4);
 
       const response = await route.fetch({ maxRedirects: 0 });
       assert.equal(response.status(), 200);
@@ -349,6 +352,6 @@ async function verify() {
   }
 }
 verify().catch(error => {
-  console.error(error.name, error.message.split('\n')[0]);
+  console.error(error.stack || error);
   process.exitCode = 1;
 });

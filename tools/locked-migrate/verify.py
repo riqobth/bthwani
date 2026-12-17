@@ -428,10 +428,32 @@ try:
         result=finish(start(migrations,51))
         if result[0]:print("Delivery destination and custody recovery migration diagnostic",result[2][-2000:],flush=True)
         check("v51 preserves retained order inventory and ledger without granting private transition access",result[0]==0 and version()=="51" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','commerce.cancel_and_restock(uuid,bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,52))
+        check("v52 preserves retained orders, stock, ledger and pending checkout identities",result[0]==0 and version()=="52" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback)
         with (SOURCE.parent/"tests/order_handover_serviceability.sql").open() as fixture:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)
         check("synthetic order handover fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,53))
+        if result[0]:print("Captain destination privacy migration diagnostic",result[2][-2000:],flush=True)
+        check("v53 preserves retained orders, stock, ledger, attempts and keeps orders table private",result[0]==0 and version()=="53" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback and sql("SELECT has_table_privilege('scope_runtime','fulfillment.captain_board','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/captain_task_destination_privacy.sql").open() as fixture:
+            privacy=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL enforces pre-claim Captain destination privacy across offer, claim, authorize and reoffer",privacy.returncode==0)
+        check("synthetic Captain privacy fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,54))
+        if result[0]:print("Store-scoped checkout migration diagnostic",result[2][-2000:],flush=True)
+        check("v54 preserves retained reviews and commerce data; list privilege does not grant table access",result[0]==0 and version()=="54" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_attempts(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,55))
+        if result[0]:print("Checkout journey migration diagnostic",result[2][-2000:],flush=True)
+        unchanged_reviews=sql("SELECT jsonb_agg(to_jsonb(a)-'journey_id' ORDER BY request_id) FROM commerce.checkout_attempts a")==before_rollback
+        check("v55 retains reviewed commands and committed effects without inventing old journey relations",result[0]==0 and version()=="55" and unchanged_reviews and before_policy==committed_order_state() and sql("SELECT count(*) FROM commerce.checkout_journeys")=="0")
+        check("new journey functions do not grant runtime direct table writes",sql("SELECT has_function_privilege('scope_runtime','commerce.read_checkout_journey(uuid,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,56))
+        if result[0]:print("Store discovery migration diagnostic",result[2][-2000:],flush=True)
+        check("v56 retains prior publication reach, orders and stock with no independent table access",result[0]==0 and version()=="56" and before_policy==committed_order_state() and sql("SELECT count(*) FROM merchants.direct_stores")==sql("SELECT count(*) FROM merchants.published_stores") and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','UPDATE,INSERT,DELETE')")=="t")
+        result=finish(start(migrations,57))
+        check("v57 changes only pre-authorization policy without rewriting custody, stock or money",result[0]==0 and version()=="57" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

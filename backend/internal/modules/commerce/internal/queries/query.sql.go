@@ -231,6 +231,17 @@ func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAtt
 	return result, err
 }
 
+const listCheckoutAttempts = `-- name: ListCheckoutAttempts :one
+SELECT commerce.list_checkout_attempts($1::uuid)::jsonb AS attempts
+`
+
+func (q *Queries) ListCheckoutAttempts(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCheckoutAttempts, subject)
+	var attempts []byte
+	err := row.Scan(&attempts)
+	return attempts, err
+}
+
 const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
 SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
 FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id
@@ -449,6 +460,22 @@ func (q *Queries) ListStoreOrders(ctx context.Context, arg ListStoreOrdersParams
 	return items, nil
 }
 
+const readCheckoutJourney = `-- name: ReadCheckoutJourney :one
+SELECT commerce.read_checkout_journey($1::uuid, $2::uuid)::jsonb AS journey
+`
+
+type ReadCheckoutJourneyParams struct {
+	Subject    pgtype.UUID
+	JourneyKey pgtype.UUID
+}
+
+func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourneyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readCheckoutJourney, arg.Subject, arg.JourneyKey)
+	var journey []byte
+	err := row.Scan(&journey)
+	return journey, err
+}
+
 const saveCheckoutAttempt = `-- name: SaveCheckoutAttempt :one
 SELECT commerce.save_checkout_attempt($1::uuid, $2::uuid, $3::jsonb)::bigint AS result
 `
@@ -461,6 +488,30 @@ type SaveCheckoutAttemptParams struct {
 
 func (q *Queries) SaveCheckoutAttempt(ctx context.Context, arg SaveCheckoutAttemptParams) (int64, error) {
 	row := q.db.QueryRow(ctx, saveCheckoutAttempt, arg.Subject, arg.RequestKey, arg.Reviewed)
+	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveCheckoutJourneyStore = `-- name: SaveCheckoutJourneyStore :one
+SELECT commerce.save_checkout_journey_store($1::uuid, $2::uuid,
+ $3::uuid, $4::jsonb)::bigint AS result
+`
+
+type SaveCheckoutJourneyStoreParams struct {
+	Subject    pgtype.UUID
+	JourneyKey pgtype.UUID
+	RequestKey pgtype.UUID
+	Reviewed   []byte
+}
+
+func (q *Queries) SaveCheckoutJourneyStore(ctx context.Context, arg SaveCheckoutJourneyStoreParams) (int64, error) {
+	row := q.db.QueryRow(ctx, saveCheckoutJourneyStore,
+		arg.Subject,
+		arg.JourneyKey,
+		arg.RequestKey,
+		arg.Reviewed,
+	)
 	var result int64
 	err := row.Scan(&result)
 	return result, err

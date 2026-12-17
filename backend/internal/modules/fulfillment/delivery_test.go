@@ -3,6 +3,9 @@ package fulfillment
 import (
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 )
 
 func TestDecodeAvailability(t *testing.T) {
@@ -15,5 +18,56 @@ func TestDecodeAvailability(t *testing.T) {
 		if _, _, ok := decodeAvailability(strings.NewReader(raw)); ok {
 			t.Errorf("accepted %s", raw)
 		}
+	}
+}
+
+func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
+	base := fulfillmentqueries.CaptainTasksRow{
+		OrderID:                 11,
+		StoreID:                 7,
+		Revision:                4,
+		OfferSeconds:            180,
+		DeliveryServiceAreaID:   pgtype.Int8{Int64: 9, Valid: true},
+		DeliveryCityName:        pgtype.Text{String: "صنعاء", Valid: true},
+		DeliveryServiceAreaName: pgtype.Text{String: "السبعين", Valid: true},
+		DeliveryAddress:         "شارع الستين",
+		RecipientName:           "عميل تجريبي",
+	}
+
+	offered := base
+	offered.Stage = "offered"
+	task := buildCaptainTask(offered)
+	if task.DeliveryArea == nil || task.DeliveryArea.ServiceAreaId != 9 || task.DeliveryArea.CityName != "صنعاء" || task.DeliveryArea.ServiceAreaName != "السبعين" {
+		t.Fatalf("expected coarse deliveryArea on offered task, got %+v", task.DeliveryArea)
+	}
+	if task.DeliveryDestination != nil {
+		t.Fatalf("expected no private deliveryDestination on offered task, got %+v", task.DeliveryDestination)
+	}
+
+	for _, stage := range []string{"assigned", "authorized", "picked_up"} {
+		row := base
+		row.Stage = stage
+		if stage == "picked_up" {
+			row.HandoffCode = "0123abcd"
+		}
+		got := buildCaptainTask(row)
+		if got.DeliveryArea != nil {
+			t.Fatalf("stage %s must omit deliveryArea, got %+v", stage, got.DeliveryArea)
+		}
+		if got.DeliveryDestination == nil || got.DeliveryDestination.Address != "شارع الستين" || got.DeliveryDestination.RecipientName != "عميل تجريبي" {
+			t.Fatalf("stage %s expected full deliveryDestination, got %+v", stage, got.DeliveryDestination)
+		}
+	}
+
+	legacy := fulfillmentqueries.CaptainTasksRow{
+		OrderID:      12,
+		StoreID:      7,
+		Stage:        "offered",
+		Revision:     2,
+		OfferSeconds: 90,
+	}
+	gotLegacy := buildCaptainTask(legacy)
+	if gotLegacy.DeliveryArea != nil || gotLegacy.DeliveryDestination != nil {
+		t.Fatalf("legacy order must omit destination fields, got area=%+v dest=%+v", gotLegacy.DeliveryArea, gotLegacy.DeliveryDestination)
 	}
 }

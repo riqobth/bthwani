@@ -11,7 +11,7 @@ const ROOT_BUILD_FILES = new Set([
 ]);
 const LINTABLE_EXT = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|json|css)$/i;
 const LINT_EXCLUDED = [
-  /^(?:.*\/)?(?:dist|dist-web|coverage)\//,
+  /^(?:.*\/)?(?:dist|coverage)\//,
   /^packages\/api-client\/src\/generated\//,
   /^pnpm-lock\.yaml$/,
   /^infra\/dev\/migrations\.sha256$/,

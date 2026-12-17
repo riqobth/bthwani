@@ -41,12 +41,26 @@ async function verify() {
   };
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
+  if(process.argv[2]==='decline'){
+   await courier.getByText('انتظر إذن المتجر قبل استلام الطلب.',{exact:true}).waitFor();
+   await courier.getByText('لا أستطيع استلام الطلب',{exact:true}).click();
+   const decline=courier.waitForResponse(r=>r.url().endsWith('/delivery')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='decline');
+   await courier.getByText('تأكيد ترك المهمة',{exact:true}).click();
+   assert.equal((await decline).status(),200);
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
+   console.log('PASS actual Captain releases before Store authorization without retaining the private destination');
+   return;
+  }
   if(process.argv[2]==='renew'){
    await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
    await courier.getByText(/متبقي للقبول [0-9]+ ثانية/).waitFor();
+   await courier.getByText(/منطقة التوصيل:/).waitFor();
+   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
+   assert.equal(await courier.getByText(/Synthetic Customer/).count(),0);
    await courier.getByText('قبول المهمة',{exact:true}).waitFor();
    for(const page of [buyer,courier]){
     await page.getByText('تسجيل الخروج',{exact:true}).click();
@@ -59,6 +73,7 @@ async function verify() {
   await courier.getByText('استقبال العروض متوقف',{exact:true}).waitFor();
   const show=courier.getByText('عرض رمز التسليم',{exact:true});
   await show.waitFor();
+  await courier.getByText(/توصيل إلى: .*Synthetic Customer.*Synthetic carrier street/).waitFor();
   const code=courier.getByText(/^[0-9a-f]{8}$/);
   assert.equal(await code.count(),0);
   await show.click();
@@ -184,12 +199,27 @@ async function verify() {
   await buyer.reload();
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   assert.equal(submissions,2);
+  const closePath=url+'/orders/checkout-attempt/'+intent.requestId+'/close';
+  const failCloseBeforeCommit=route=>route.abort();
+  await buyer.route(closePath,failCloseBeforeCommit);
+  const firstReceipt=observeReceipt();
+  const firstCloseFailure=buyer.waitForEvent('requestfailed',{predicate:r=>r.url()===closePath});
+  await click('متابعة الحجز السابق');
+  assert.equal((await firstReceipt).status(),200);
+  await firstCloseFailure;
+  await buyer.getByText('تم تسجيل الطلب رقم '+committed.id,{exact:false}).waitFor();
+  const active=await buyer.context().request.get(url+'/orders/checkout-attempt?includeHandover=true');
+  assert.equal(active.status(),200);
+  assert.equal((await active.json()).requestId,intent.requestId);
+  assert.equal(submissions,2);
+  await buyer.unroute(closePath,failCloseBeforeCommit);
   const receiptResponse=observeReceipt();
   await click('متابعة الحجز السابق');
   const receipt=await receiptResponse;
   assert.equal(receipt.status(),200);
   assert.deepEqual(await receipt.json(),{requestId:intent.requestId,order:committed});
   const recoveredOrder=buyer.getByText('طلب رقم '+committed.id,{exact:true}).locator('..');
+  await buyer.getByText('محاولة شراء محفوظة',{exact:true}).waitFor({state:'hidden'});
   await recoveredOrder.getByText('غير مدفوع',{exact:true}).waitFor();
   assert.equal(submissions,2);
   console.log('PASS Customer restarts after absent and committed lost replies using one durable reviewed intent and no extra write');
@@ -199,6 +229,49 @@ async function verify() {
   await click('إلغاء الطلب');
   await click('تأكيد الإلغاء');
   await buyer.getByText('الرصيد المتاح 450 YER',{exact:true}).waitFor();
+  // A validated order is not undone when the separate close response is
+  // lost. Do not reload: it would mask stale cart contents in this process.
+  await buyer.unroute(url+'/orders');
+  await click('تصفّح المتجر');
+  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.getByLabel('إضافة خبز بر محسن').click();
+  const isClose=r=>new URL(r.url()).pathname.startsWith('/orders/checkout-attempt/')&&new URL(r.url()).pathname.endsWith('/close')&&r.method()==='POST';
+  let closeCalls=0;
+  const loseClose=async route=>{
+   if(!isClose(route.request()))return route.fallback();
+   closeCalls++;
+   const result=await route.fetch({maxRedirects:0});
+   assert.equal(result.status(),200);
+   await route.abort();
+  };
+  await buyer.route(url+'/orders/checkout-attempt/*/close',loseClose);
+  const createdResponse=buyer.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+  const lostClose=buyer.waitForEvent('requestfailed',{predicate:isClose});
+  await click('تأكيد الطلب');
+  const created=await createdResponse;
+  assert.equal(created.status(),200);
+  const newOrder=await created.json();
+  const sent=created.request().postDataJSON();
+  await lostClose;
+  await buyer.getByText('تم تسجيل الطلب رقم '+newOrder.id,{exact:false}).waitFor({timeout:8000});
+  const originalOrder=await buyer.context().request.get(url+'/orders/requests/'+sent.requestId);
+  assert.equal(originalOrder.status(),200);
+  assert.deepEqual(await originalOrder.json(),{requestId:sent.requestId,order:newOrder});
+  const remaining=await buyer.context().request.get(url+'/orders/checkout-attempt?includeHandover=true');
+  assert.equal(remaining.status(),404);
+  assert.equal(closeCalls,1);
+  await buyer.unroute(url+'/orders/checkout-attempt/*/close',loseClose);
+  await click('تصفّح المتجر');
+  await buyer.waitForURL(/shop=[0-9]+/);
+  await buyer.getByLabel('إضافة خبز بر محسن').waitFor();
+  assert.equal(await buyer.getByText('إزالة خبز بر محسن من السلة',{exact:true}).count(),0);
+  assert.equal(await buyer.getByText('تأكيد الطلب',{exact:true}).count(),0);
+  const secondOrder=buyer.getByText('طلب رقم '+newOrder.id,{exact:true}).locator('..');
+  await secondOrder.getByText('إلغاء الطلب',{exact:true}).click();
+  await secondOrder.getByText('تأكيد الإلغاء',{exact:true}).click();
+  await secondOrder.getByText('ملغى',{exact:true}).waitFor();
+  await buyer.getByText('الرصيد المتاح 450 YER',{exact:true}).waitFor();
+  console.log('PASS Customer keeps confirmed order and clears only its submitted cart after losing the separate close response');
   for(const page of [buyer,courier]){
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await page.getByText('تسجيل الخروج',{exact:true}).click();

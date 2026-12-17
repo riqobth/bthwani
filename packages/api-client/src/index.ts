@@ -12,6 +12,10 @@ import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './va
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
 export type * from './contracts';
+export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'native'}>|null{
+ return validToken(token)?{mode:'native',token}:null;
+}
+
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
@@ -68,7 +72,12 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
  apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
  if(mode==='browser'&&(apiUrl!==identityUrl||(typeof window!=='undefined'&&window.location.origin!==apiUrl)))throw new ServiceError(400);
  const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
- const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error'});
+ const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error',fetch:async request=>{
+  // Native implementations can reject with Error rather than TypeError.
+  // No response means an unavailable read or uncertain write, not an auth denial.
+  // The transport never retries or changes the original command.
+  try{return await fetch(request)}catch{throw new ServiceError(503)}
+ }});
  function requireSession(s:Session){
   if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
  }
@@ -125,8 +134,9 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    }
    if(!r.ok)throw new ServiceError(r.status);
    const v:unknown=await r.json();
-   if(!record(v)||!validToken(v.session_token))throw new ServiceError(503);
-   return {mode:'native',token:v.session_token};
+   const native=record(v)?nativeSessionFromToken(v.session_token):null;
+   if(!native)throw new ServiceError(503);
+   return native;
   }
   async function login(identifier:string,password:string,signal:AbortSignal):Promise<Session>{
    return submitAuthFlow('login',{method:'password',identifier,password},signal);
@@ -288,10 +298,50 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseReviewedCheckout(r.data);
   }),
-  saveCheckoutAttempt:(s:Session,body:ReviewedCheckout)=>bounded(async signal=>{
+  listCheckoutAttempts:(s:Session)=>bounded(async signal=>{
    if(!contexts.has(s))throw new ServiceError(400);
+   const headers=writeHeaders(s);
+   const r=await api.GET('/orders/checkout-attempts',{signal,headers});
+   // An older API may run during deployment. Recover its legacy attempt
+   // without replaying any write or extending the read deadline.
+   if(r.response.status===404){
+    const legacy=await api.GET('/orders/checkout-attempt',{signal,headers,params:{query:{includeHandover:true}}});
+    if(legacy.response.status===404)return [];
+    if(!legacy.response.ok)throw new ServiceError(legacy.response.status);
+    return [parseReviewedCheckout(legacy.data)];
+   }
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data)||r.data.length>20)throw new ServiceError(503);
+   const attempts=r.data.map(value=>parseReviewedCheckout(value));
+   if(new Set(attempts.map(a=>a.storeId)).size!==attempts.length||
+      new Set(attempts.map(a=>a.requestId)).size!==attempts.length)throw new ServiceError(503);
+   return attempts;
+  }),
+  checkoutJourney:(s:Session,journeyId?:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||(journeyId!==undefined&&!isNonNilUuid(journeyId)))throw new ServiceError(400);
+   const r=await api.GET('/orders/checkout-journey',{signal,headers:writeHeaders(s),
+    params:{query:journeyId===undefined?{}:{journeyId}}});
+   if(r.response.status===404||r.response.status===400&&journeyId===undefined)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const raw=record(r.data)?r.data:undefined;
+   if(!raw||!isNonNilUuid(raw.journeyId)||journeyId!==undefined&&raw.journeyId!==journeyId.toLowerCase()||
+      !Array.isArray(raw.stores)||raw.stores.length>40)throw new ServiceError(503);
+   const stores=raw.stores.map(value=>{
+    if(!record(value)||!isNonNilUuid(value.requestId)||!storeId(value.storeId)||
+       value.state!=='pending'&&value.state!=='closed'&&value.state!=='recorded'||
+       (value.state==='recorded'?!storeId(value.orderId):value.orderId!==null))throw new ServiceError(503);
+    return {requestId:value.requestId,storeId:value.storeId,state:value.state,orderId:value.orderId};
+   });
+   if(new Set(stores.map(value=>value.requestId)).size!==stores.length)throw new ServiceError(503);
+   return {journeyId:raw.journeyId,stores};
+  }),
+  saveCheckoutAttempt:(s:Session,body:ReviewedCheckout,journeyId?:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||(journeyId!==undefined&&!isNonNilUuid(journeyId)))throw new ServiceError(400);
    const reviewed=parseReviewedCheckout(body,400);
-   const r=await api.PUT('/orders/checkout-attempt',{signal,headers:writeHeaders(s),body:reviewed});
+   const headers=writeHeaders(s);
+   const r=journeyId===undefined?
+    await api.PUT('/orders/checkout-attempt',{signal,headers,body:reviewed}):
+    await api.PUT('/orders/checkout-journey',{signal,headers,body:reviewed,params:{query:{journeyId}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseReviewedCheckout(r.data);
    if(JSON.stringify(saved)!==JSON.stringify(reviewed))throw new ServiceError(503);
@@ -368,7 +418,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   delivery:(s:Session,id:number,body:DeliveryInput)=>bounded(async signal=>{
    if(!storeId(id)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
-      !['claim','pickup','request','withdraw','receive'].includes(body.action)||
+      !['claim','decline','pickup','request','withdraw','receive'].includes(body.action)||
       (body.action==='receive'?!proofPattern.test(body.handoffCode??''):body.handoffCode!==undefined))
     throw new ServiceError(400);
    const r=await api.POST('/orders/{id}/delivery',{signal,headers:writeHeaders(s),params:{path:{id}},body});
@@ -476,7 +526,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return v as unknown as ServiceArea;
   }),
   decideStoreSubmission:(s:Session,id:number,body:StoreReviewDecision)=>bounded(async signal=>{
-   if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='return_to_draft')||
+   if(!storeId(id)||(body.decision!=='publish'&&body.decision!=='publish_direct'&&body.decision!=='return_to_draft')||
     typeof body.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
     typeof body.note!=='string'||/^\p{White_Space}|\p{White_Space}$/u.test(body.note)||
     Array.from(body.note).length>240||!validDraftText(body.note)||

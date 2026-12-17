@@ -118,7 +118,7 @@ class LivePreflightTests(unittest.TestCase):
             "--user", "is-active", "--quiet",
             f"bthwani-live-{checkout}-preview-merchant.service",
         ])
-        self.assertIn("merchant stopped", result.stdout)
+        self.assertIn("merchant stopped http://merchant.localhost:60279 (ui 127.0.0.1:61101)", result.stdout)
 
     def test_unknown_service_rejected_before_invoking_services(self):
         result = subprocess.run(
@@ -154,7 +154,7 @@ esac
 printf 'systemctl %s\\n' "$*" >> "$LIVE_TEST_LOG"
 [ "$1" = "--user" ] && [ "$2" = "is-active" ] && [ "$3" = "--quiet" ] || exit 99
 case "$4" in
- *-api.service|*-gateway.service|*-"$LIVE_TEST_ROLE".service) exit 0 ;;
+ *-api.service|*-gateway.service|*-"$LIVE_TEST_ROLE".service|*-merchant.service|*-customer.service|*-operator.service) exit 0 ;;
  *) exit 3 ;;
 esac
 """)
@@ -177,13 +177,12 @@ esac
         self.assertFalse((base / "local.json").exists())
         self.assertFalse((base / "installed").exists())
 
-    def test_running_other_role_requires_explicit_stop(self):
+    def test_running_role_does_not_trigger_single_metro_restriction(self):
         base, migration, manifest, log = self.prepare_running_fixture("merchant")
         result = self.run_up()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Metro is serving merchant", result.stderr)
-        self.assertIn("Run ./dev live stop merchant", result.stderr)
-        self.assert_discovery_only(base, log)
+        self.assertNotIn("Metro is serving merchant", result.stderr)
+        self.assertNotIn("Run ./dev live stop merchant", result.stderr)
+        self.assertTrue(any("gateway.service" in line for line in log.read_text().splitlines()))
 
     def test_changed_applied_history_blocks_before_stopping_api(self):
         base, migration, manifest, log = self.prepare_running_fixture("captain")
@@ -250,3 +249,71 @@ esac
             "systemd-run", "--user", "--collect", "--unit", "fixture-api.service"
         ))
         self.assertEqual(calls[2], ("wait", (0, "/", 200)))
+
+    def test_multi_role_up_expands_roles_and_all(self):
+        self.env["BTHWANI_NODE"] = str(self.home / "missing/node")
+        for args_list in (["customer", "merchant"], ["all"]):
+            result = subprocess.run(
+                [sys.executable, str(self.root / "dev"), "live", "up", *args_list],
+                cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Qualified Node v24.24.0 not found", result.stderr)
+
+    def test_stop_single_role_keeps_shared_gateway(self):
+        bin_dir = self.home / "empty-bin"
+        bin_dir.mkdir()
+        log = self.home / "systemctl.log"
+        systemctl = bin_dir / "systemctl"
+        systemctl.write_text("#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$LIVE_TEST_LOG\"\nexit 0\n")
+        systemctl.chmod(0o700)
+        docker = bin_dir / "docker"
+        docker.write_text("#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \"$LIVE_TEST_LOG\"\nexit 0\n")
+        docker.chmod(0o700)
+        self.env["LIVE_TEST_LOG"] = str(log)
+        result = subprocess.run(
+            [sys.executable, str(self.root / "dev"), "live", "stop", "captain"],
+            cwd=self.root, env=self.env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = log.read_text().splitlines()
+        self.assertTrue(any("-captain.service" in line for line in lines))
+        self.assertFalse(any("-gateway.service" in line for line in lines))
+        self.assertFalse(any(line.startswith("docker ") for line in lines))
+
+    def test_start_rolls_back_launched_unit_when_wait_fails(self):
+        base, migration, manifest, log = self.prepare_running_fixture("captain")
+        with patch.dict(os.environ, self.env), patch.object(sys, "path", [
+            str(self.root / "infra/dev"), *sys.path
+        ]), patch.object(sys, "argv", ["live.py", "status", "api", "--profile", "fixture"]):
+            previous_cwd = os.getcwd()
+            try:
+                os.chdir(self.root)
+                namespace = runpy.run_path(str(ROOT / "infra/dev/live.py"))
+            finally:
+                os.chdir(previous_cwd)
+
+        state = base.with_name(base.name + "-fixture")
+        state.mkdir(parents=True, exist_ok=True)
+        calls = []
+        active_state = {"val": False}
+        def fake_run(*args, **kwargs):
+            calls.append(("run", args))
+            if args[0] == "systemd-run":
+                active_state["val"] = True
+        def fake_sp_run(args, **kwargs):
+            calls.append(("sp.run", tuple(args)))
+            return subprocess.CompletedProcess(args, 0)
+        def fake_wait(*endpoint):
+            raise SystemExit("readiness failed")
+        namespace["start"].__globals__.update({
+            "state": state,
+            "services": {**namespace["services"], "api": (0, "/", 200)},
+            "active": lambda name: active_state["val"],
+            "ready": lambda *endpoint: False,
+            "unit": lambda name: "fixture-api.service",
+            "run": fake_run,
+            "wait": fake_wait,
+        })
+        with patch.object(namespace["sp"], "run", side_effect=fake_sp_run):
+            with self.assertRaises(SystemExit):
+                namespace["start"]("api", self.root, ["api-command"], {})
+        self.assertTrue(any(c == ("sp.run", ("systemctl", "--user", "stop", "fixture-api.service")) for c in calls))
