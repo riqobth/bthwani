@@ -16,3 +16,5 @@ T06 exercises Merchant sign-in, acceptance, preparation and handover authorizati
 T07 exercises Captain account/task read failures in the polling tests and a real task-read outage in Chrome. The authenticated board hides the previous destination and actions, restores the current assignment automatically, then reconciles a deliberately lost decline response against actual Fulfillment state without a second write.
 
 T08 races a real Merchant handover authorization against an already displayed Captain decline after claim. The obsolete command is rejected, its confirmation and destination are hidden while the read is pending, and the Captain continues from the currently authorized task without relaxing custody rules.
+
+T09 interrupts the active Merchant orders read and the response to a real accepted order. Chrome shows an unavailable board, permits a fresh read, then recovers the actual accepted state without replay. The isolated Customer read verifies the revision and SQL verifies one inventory reservation.

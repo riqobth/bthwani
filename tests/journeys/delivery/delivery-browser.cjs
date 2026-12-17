@@ -39,6 +39,52 @@ async function verify() {
    await page.getByText('دخول',{exact:true}).click();
    return page;
   };
+  const merchantOrderRecovery=async(page,order)=>{
+   const card=page.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+   const ordersPath='/stores/'+order.storeId+'/orders';
+   const transitionPath=ordersPath+'/'+order.id+'/transition';
+   const accept=card.getByRole('button',{name:'قبول الطلب',exact:true});
+   const refresh=page.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
+   const empty=page.getByText('لا توجد طلبات لهذا المتجر بعد.',{exact:true});
+   const unavailable=page.getByText('تعذّر عرض طلبات المتجر. أعد المحاولة.',{exact:true});
+   await accept.waitFor();
+   await page.route(u=>u.pathname===ordersPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   const failed=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===503);
+   await refresh.click();
+   await failed;
+   await unavailable.or(empty).waitFor();
+   assert.equal(await empty.count(),0,'the failure is not an empty order list');
+   assert.equal(await accept.count(),0);
+   await refresh.click();
+   await accept.waitFor();
+
+   let writes=0,committed;
+   const isTransition=u=>u.pathname===transitionPath;
+   await page.route(isTransition,async route=>{
+    assert.equal(route.request().postDataJSON().action,'accept');
+    assert.equal(++writes,1,'a lost response must not replay the Merchant command');
+    committed=(await route.fetch()).status();
+    await route.abort();
+   });
+   const lost=page.waitForEvent('requestfailed',{predicate:r=>new URL(r.url()).pathname===transitionPath&&r.method()==='POST'});
+   const readback=page.waitForResponse(r=>new URL(r.url()).pathname===ordersPath&&r.status()===200);
+   await accept.click();
+   await lost;
+   assert.equal(committed,200);
+   const recorded=(await (await readback).json()).find(row=>row.id===order.id);
+   assert.equal(recorded?.status,'accepted');
+   assert.equal(await accept.count(),0);
+   await card.getByRole('button',{name:'تجهيز الطلب',exact:true}).waitFor();
+   assert.equal(writes,1);
+   await page.unroute(isTransition);
+   console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
+  };
+  if(process.argv[2]==='merchant-order-recovery'){
+   const page=await open('merchant',merchantLogin);
+   await page.getByText(storeName,{exact:true}).first().click();
+   await merchantOrderRecovery(page,review);
+   return;
+  }
   if(process.argv[2]==='sources'){
    const merchantContext=await browser.newContext();
    const merchant=await merchantContext.newPage({viewport:{width:390,height:844}});
@@ -273,7 +319,7 @@ async function verify() {
     assert.equal(result.request().postDataJSON().action,action);
     assert.equal((await result.json()).deliverySource,'bthwani');
    };
-   await transition('accept','قبول الطلب');
+   await merchantOrderRecovery(merchant,order);
    await transition('mark_ready','تجهيز الطلب');
    await buyer.getByText('تحديث الآن',{exact:true}).click();
    await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();

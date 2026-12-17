@@ -3,7 +3,7 @@ import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import type { Order, OrderTransitionInput } from '@bthwani/api-client';
 
 type Props = {
- orders: Order[];
+ orders: Order[] | null;
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
@@ -34,7 +34,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
    <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
-   {orders.length === 0 ? (
+   {orders===null?<Body align="right" role="alert" color="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Body>:orders.length === 0 ? (
     <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
     orders.map(order => (
