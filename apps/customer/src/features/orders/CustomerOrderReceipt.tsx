@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
-import { ServiceError, type Order,type AfterDeliveryReason } from '@bthwani/api-client';
+import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
 import { Body, Button, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { CustomerOrderSummary } from './CustomerOrder';
@@ -19,7 +19,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
-   return [await api.customerOrderByID(session,id,true)??'missing'] satisfies Receipt[];
+   return [await api.customerOrderByID(session,id,true,true)??'missing'] satisfies Receipt[];
   }catch(error){
    const retryable=error instanceof ServiceError?[502,503,504].includes(error.status):error instanceof TypeError;
    if(retryable)return partialBoardRead<Receipt>(['unavailable'],error);
@@ -50,6 +50,9 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
 const reasonLabel:Record<AfterDeliveryReason,string>={
  missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف',
 };
+const conditionLabel:Record<ReturnCondition,string>={
+ damaged:'تالف',different_item:'صنف مختلف',apparently_intact:'سليم ظاهريًا',inconclusive:'تعذّر تحديد الحالة',
+};
 function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit:Commit}){
  const [open,setOpen]=useState(false);
  const [reason,setReason]=useState<AfterDeliveryReason>();
@@ -57,6 +60,9 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
  if(report)return <Stack gap="xs">
   <Body align="right">بلاغ الطلب: {reasonLabel[report.reason]}</Body>
   <Body align="right" role="status">{report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}</Body>
+  {order.returnedItems?.map(row=><Body key={row.itemId} align="right">
+   {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?' · نتيجة الفحص: '+conditionLabel[row.condition]:' · بانتظار الفحص'}
+  </Body>)}
   <Body align="right" color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
  </Stack>;
  if(!open)return <Button disabled={busy} variant="secondary" onPress={()=>setOpen(true)}>الإبلاغ عن مشكلة في الطلب</Button>;

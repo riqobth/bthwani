@@ -203,7 +203,8 @@ func (q *Queries) ReadCheckoutJourney(ctx context.Context, arg ReadCheckoutJourn
 const readCustomerOrders = `-- name: ReadCustomerOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -213,13 +214,14 @@ CROSS JOIN LATERAL (
     FROM commerce.customer_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id
 ) lines
-WHERE o.provider_subject = $2::uuid
-  AND ($3::bigint IS NULL OR o.id = $3::bigint)
+WHERE o.provider_subject = $3::uuid
+  AND ($4::bigint IS NULL OR o.id = $4::bigint)
 ORDER BY o.id
 `
 
 type ReadCustomerOrdersParams struct {
 	IncludeReview   bool
+	IncludeReturns  bool
 	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 }
@@ -242,11 +244,17 @@ type ReadCustomerOrdersRow struct {
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
+	ReturnedItems           []byte
 	Items                   []byte
 }
 
 func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrdersParams) ([]ReadCustomerOrdersRow, error) {
-	rows, err := q.db.Query(ctx, readCustomerOrders, arg.IncludeReview, arg.ProviderSubject, arg.OrderID)
+	rows, err := q.db.Query(ctx, readCustomerOrders,
+		arg.IncludeReview,
+		arg.IncludeReturns,
+		arg.ProviderSubject,
+		arg.OrderID,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -272,6 +280,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.DeliverySource,
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
+			&i.ReturnedItems,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -287,7 +296,8 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 const readStoreOrders = `-- name: ReadStoreOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -297,14 +307,15 @@ CROSS JOIN LATERAL (
     FROM commerce.store_order_items
     WHERE provider_subject = o.provider_subject AND order_id = o.id AND store_id = o.store_id
 ) lines
-WHERE o.provider_subject = $2::uuid
-  AND ($3::bigint IS NULL OR o.id = $3::bigint)
-  AND o.store_id = $4::bigint
+WHERE o.provider_subject = $3::uuid
+  AND ($4::bigint IS NULL OR o.id = $4::bigint)
+  AND o.store_id = $5::bigint
 ORDER BY o.id
 `
 
 type ReadStoreOrdersParams struct {
 	IncludeReview   bool
+	IncludeReturns  bool
 	ProviderSubject pgtype.UUID
 	OrderID         pgtype.Int8
 	StoreID         int64
@@ -327,12 +338,14 @@ type ReadStoreOrdersRow struct {
 	DeliverySource          pgtype.Text
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
+	ReturnedItems           []byte
 	Items                   []byte
 }
 
 func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams) ([]ReadStoreOrdersRow, error) {
 	rows, err := q.db.Query(ctx, readStoreOrders,
 		arg.IncludeReview,
+		arg.IncludeReturns,
 		arg.ProviderSubject,
 		arg.OrderID,
 		arg.StoreID,
@@ -361,6 +374,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.DeliverySource,
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
+			&i.ReturnedItems,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -371,6 +385,37 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const recordReturnInspection = `-- name: RecordReturnInspection :one
+SELECT commerce.record_return_inspection($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::text,
+ $6::integer,$7::text)::jsonb AS record
+`
+
+type RecordReturnInspectionParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOrder int64
+	TargetItem  int64
+	Action      string
+	Units       pgtype.Int4
+	Condition   pgtype.Text
+}
+
+func (q *Queries) RecordReturnInspection(ctx context.Context, arg RecordReturnInspectionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordReturnInspection,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.TargetItem,
+		arg.Action,
+		arg.Units,
+		arg.Condition,
+	)
+	var record []byte
+	err := row.Scan(&record)
+	return record, err
 }
 
 const requestAfterDeliveryReview = `-- name: RequestAfterDeliveryReview :one

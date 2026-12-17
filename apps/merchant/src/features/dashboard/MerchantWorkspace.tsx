@@ -1,3 +1,4 @@
+import type {ReturnInspectionInput} from '@bthwani/api-client';
 import type {StockLocationActions} from '../catalog/StockTransferPanel';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { useEffect,useMemo,useState,useRef } from 'react';
@@ -393,6 +394,26 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    }catch{setError('تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.')}
   }finally{setBusy(false)}
  }
+ async function recordReturn(orderId:number,itemId:number,input:ReturnInspectionInput){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  const storeId=selected.id;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const saved=await client.recordReturnInspection(session,storeId,orderId,itemId,input);
+   setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,
+    returnedItems:[...(row.returnedItems??[]).filter(item=>item.itemId!==itemId),saved]}:row):rows);
+   setNotice(input.action==='receive'?'تم تسجيل استلام المرتجع.':'تم تسجيل نتيجة الفحص.');
+  }catch{
+   setOrders('unavailable');
+   try{
+    const current=await client.storeOrders(session,storeId);
+    setOrders(current);
+    const row=current.find(item=>item.id===orderId)?.returnedItems?.find(item=>item.itemId===itemId);
+    if(row&&(input.action==='receive'?row.quantity===input.quantity:row.condition===input.condition))setNotice('تم التحقق من السجل بعد إعادة القراءة.');
+    else setError('تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.');
+   }catch{setError('تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.')}
+  }finally{setBusy(false)}
+ }
  async function readOrderStock(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   try{setItems(await api.items(s,storeId))}
   catch{setItems(null)}
@@ -626,7 +647,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
-     {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview}/>:null}
+     {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>

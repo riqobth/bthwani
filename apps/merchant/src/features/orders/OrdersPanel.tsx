@@ -1,6 +1,7 @@
+import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import { useState } from 'react';
 import { Button, SectionTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import type { Order, OrderTransitionInput } from '@bthwani/api-client';
+import type { Order, OrderTransitionInput,ReturnInspectionInput } from '@bthwani/api-client';
 
 type Props = {
  orders: Order[] | null;
@@ -8,6 +9,7 @@ type Props = {
  busy: boolean;
  onRefresh: () => void;
  onAcknowledgeReview:(id:number)=>void;
+ onRecordReturn:(orderId:number,itemId:number,input:ReturnInspectionInput)=>void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
 };
 
@@ -29,7 +31,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview }: Props) {
+export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
   setConfirmation({id:order.id,revision:order.revision,action});
@@ -65,6 +67,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
         <Button disabled={busy} onPress={()=>onAcknowledgeReview(order.id)}>تأكيد استلام البلاغ</Button>
        </>}
       </Stack>:null}
+      <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       {order.items.map(line => (
        <Body key={line.itemId} align="right">
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})

@@ -7,8 +7,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -105,7 +105,7 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- target=('71',) if sys.argv[1:]==['--pickup-upgrade-only'] else ()
+ target=('71',) if sys.argv[1:]==['--pickup-upgrade-only'] else ('73',) if sys.argv[1:]==['--return-review-upgrade-only'] else ()
  check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='kratos config'
@@ -132,11 +132,20 @@ try:
   stage='seed'; sql(f"INSERT INTO identity.people VALUES (1),(2); INSERT INTO merchants.stores VALUES(10,'Store A'),(20,'Store B'); INSERT INTO identity.store_access_grants(person_id,store_id) VALUES(1,10),(2,20); INSERT INTO identity.identity_links VALUES ('{a[0]}',1),('{b[0]}',2);")
   sql("INSERT INTO merchants.merchants VALUES (101,1,'active'),(102,2,'active'); INSERT INTO merchants.store_owners VALUES (10,101),(20,102)")
   check('runtime cannot assign ownership or admit Merchants',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.store_owners','INSERT,UPDATE,DELETE')")=='t')
-  stage='backend'; proc=sp.Popen([str(P/'bthwani-api')],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
-  # The API writes its loopback URL in one short line. Never wait for a newline.
-  if not select.select([proc.stdout],[],[],15)[0]:raise RuntimeError('API startup timeout')
-  if os.read(proc.stdout.fileno(),256) != (browser_origin+'\n').encode():
-   raise RuntimeError('unexpected API startup address')
+  def start_api(binary):
+   server=sp.Popen([str(binary)],stdout=sp.PIPE,stderr=sp.DEVNULL,text=True,env={**os.environ,'BTHWANI_API_SYNTHETIC_LOCAL':'1','BTHWANI_API_RUNTIME_DSN':f'postgres://scope_runtime:{rp}@127.0.0.1:{dp}/stores?sslmode=disable','BTHWANI_API_IDENTITY_URL':kurl,'BTHWANI_API_LISTEN':f'127.0.0.1:{bp}','BTHWANI_API_BROWSER_ORIGIN':'','BTHWANI_API_WEB_ROOT':str(APP/'dist')})
+   # The API writes its loopback URL in one short line. Never wait for a newline.
+   if not select.select([server.stdout],[],[],15)[0]:
+    stop_api(server)
+    raise RuntimeError('API startup timeout')
+   if os.read(server.stdout.fileno(),256) != (browser_origin+'\n').encode():
+    stop_api(server)
+    raise RuntimeError('unexpected API startup address')
+   return server
+  stage='backend'
+  api_binary=P/'bthwani-api'
+  legacy_api=os.environ['BTHWANI_PREVIOUS_API'] if sys.argv[1:]==['--return-review-upgrade-only'] else api_binary
+  proc=start_api(legacy_api)
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
   def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
@@ -268,7 +277,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -278,11 +287,11 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
-   if sys.argv[1:]==['--after-delivery-review-only']:
+   if sys.argv[1:] in (['--after-delivery-review-only'],['--return-review-upgrade-only']):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
     req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
-         'items':[{'itemId':f_item['id'],'quantity':1}]}
+         'items':[{'itemId':f_item['id'],'quantity':2}]}
     st,order=call(url,'/orders','POST',req,token(b[1]))
     assert st==200
     order_id=order['id']
@@ -293,7 +302,7 @@ try:
     create=lambda who,reason='damaged_item':call(url,review_path,'PUT',{'reason':reason},token(who[1]))
     acknowledge=lambda who:call(url,ack,'PUT',{'action':'acknowledge'},token(who[1]))
     check('incomplete order cannot be reported and has no review',create(b)[0]==409 and acknowledge(a)[0]==404)
-    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':250,'currency':'YER'}
+    credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
     assert call(url,'/operator/wallets/credit','POST',credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
     for action in ('accept','mark_ready','complete'):
@@ -309,8 +318,47 @@ try:
        (SELECT jsonb_agg(to_jsonb(j) ORDER BY id) FROM finance.journal_entries j),
        (SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM finance.postings p),
        (SELECT jsonb_agg(to_jsonb(r) ORDER BY stock_id,order_id) FROM inventory.reservations r)))""")
+    return_path=store_orders+f"/{order_id}/returns/{f_item['id']}"
+    def record_return(body,who=a,path=return_path):return call(url,path,'PUT',body,token(who[1]))
+    if sys.argv[1:]==['--return-review-upgrade-only']:
+     check('v73 records an acknowledged report without a physical receipt',create(b,'wrong_item')[0]==200 and acknowledge(a)[0]==200)
+     legacy=get(order_path+'?includeAfterDeliveryReview=true',b[1])[1]
+     immutable=state()
+     check('v74 schema upgrade keeps the v73 backend and acknowledged report compatible',
+       migrate('74').returncode==0 and version()=='74' and get(order_path+'?includeAfterDeliveryReview=true',b[1])==(200,legacy))
+     stop_api(proc)
+     proc=start_api(api_binary)
+     check('v74 backend does not infer return or inspection from previously acknowledged report',
+       get(order_path+'?includeReturnInspection=true',b[1])==(200,legacy) and sql('SELECT count(*) FROM commerce.return_inspections')=='0')
+     check('inspection before physical receipt is still denied on an acknowledged legacy report',
+       record_return({'action':'inspect','condition':'different_item'})[0]==409)
+     check('a Merchant may explicitly record a real handover fact on the same legacy report',
+       record_return({'action':'receive','quantity':1})[0]==200 and record_return({'action':'inspect','condition':'different_item'})[0]==200)
+     upgraded=get(order_path+'?includeReturnInspection=true',b[1])[1]
+     check('new evidence extends but never changes the legacy report, order, prior stock or ledger',
+       upgraded['returnedItems'][0]['condition']=='different_item' and {k:v for k,v in upgraded.items() if k!='returnedItems'}==legacy and state()==immutable)
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
+    check('return receipt requires an acknowledged review on the exact sold line',
+     record_return({'action':'receive','quantity':1})[0]==409 and
+     record_return({'action':'inspect','condition':'damaged'})[0]==409 and
+     record_return({'action':'receive','quantity':1},path=store_orders+f"/{order_id}/returns/999999")[0]==404)
+    unused={'requestId':'d9740000-0000-4000-8000-000000000003','title':'صنف لم يصل','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':2,'available':True}
+    st,empty_item=call(url,store+'/items','POST',unused,token(a[1]))
+    assert st==200
+    missing_req={**req,'requestId':'d9740000-0000-4000-8000-000000000004','items':[{'itemId':empty_item['id'],'quantity':1}]}
+    st,missing_order=call(url,'/orders','POST',missing_req,token(b[1]))
+    assert st==200
+    missing_id=missing_order['id']
+    for action in ('accept','mark_ready','complete'):
+     st,missing_order=call(url,f"{store_orders}/{missing_id}/transition",'POST',{'action':action,'revision':missing_order['revision']},token(a[1]))
+     assert st==200
+    assert call(url,f'/orders/{missing_id}/after-delivery-review','PUT',{'reason':'missing_item'},token(b[1]))[0]==200
+    assert call(url,f'{store_orders}/{missing_id}/after-delivery-review','PUT',{'action':'acknowledge'},token(a[1]))[0]==200
+    check('an acknowledged missing item cannot be recorded as physically returned',
+     record_return({'action':'receive','quantity':1},path=f"{store_orders}/{missing_id}/returns/{empty_item['id']}")[0]==409)
     before=state()
-    check('foreign owner and invalid reason cannot create a report',create(a)[0]==404 and create(b,'refund_now')[0]==400 and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='0')
+    check('foreign owner and invalid reason cannot create a report',create(a)[0]==404 and create(b,'refund_now')[0]==400 and sql(f'SELECT count(*) FROM commerce.after_delivery_reviews WHERE order_id={order_id}')=='0')
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'after-delivery/review-browser.cjs'],input=json.dumps([url,b[2:],a[2:],order,'متجر سريع']),text=True,timeout=100,check=True)
     customer=get(order_path+'?includeAfterDeliveryReview=true',b[1])[1]
     merchant=get(store_orders+'?includeAfterDeliveryReview=true',a[1])[1][0]
@@ -319,9 +367,21 @@ try:
     check('older clients retain identical order shape and status',get(order_path,b[1])[1]=={k:v for k,v in customer.items() if k!='afterDeliveryReview'} and 'afterDeliveryReview' not in get(store_orders,a[1])[1][0])
     check('exact retries do not replace reason or acknowledgement',create(b)==(200,persisted) and create(b,'wrong_item')[0]==409 and acknowledge(a)==(200,persisted))
     check('foreign users are denied the current report or acknowledgement',get(order_path+'?includeAfterDeliveryReview=true',a[1])[0]==404 and get(store_orders+'?includeAfterDeliveryReview=true',b[1])[0]==404 and acknowledge(b)[0]==404)
+    returned=get(order_path+'?includeReturnInspection=true',b[1])[1]['returnedItems'][0]
+    assert returned['quantity']==1 and returned['condition']=='damaged' and returned['inspectedAt']
+    receipt={'action':'receive','quantity':1}; inspection={'action':'inspect','condition':'damaged'}
+    check('the physical receipt and inspection are exact scoped readback for both actors',
+     get(store_orders+'?includeReturnInspection=true',a[1])[1][0]['returnedItems']==[returned] and
+     'returnedItems' not in customer and 'returnedItems' not in merchant)
+    check('receipt and inspection replay without changing quantity or outcome',
+     record_return(receipt)==(200,returned) and record_return(inspection)==(200,returned) and
+     record_return({**receipt,'quantity':2})[0]==409 and record_return({**inspection,'condition':'inconclusive'})[0]==409)
+    check('computed sold quantity, input shape and Merchant scope independently constrain receipt',
+     record_return({**receipt,'quantity':3})[0]==409 and record_return({'action':'inspect','condition':'damaged','quantity':1})[0]==400 and
+     record_return(receipt,b)[0]==404 and get(order_path+'?includeReturnInspection=true',a[1])[0]==404)
     sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}")
-    check('revoking the Merchant grant denies acknowledgement replay',acknowledge(a)[0]==404)
-    check('report and acknowledgement do not mutate orders, inventory, reservations or money',state()==before and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='1')
+    check('revoking the Merchant grant denies receipt, inspection, and acknowledgement replay',acknowledge(a)[0]==404 and record_return(receipt)[0]==404 and record_return(inspection)[0]==404)
+    check('physical intake and inspection do not mutate orders, inventory, reservations or money',state()==before and sql('SELECT count(*) FROM commerce.return_inspections')=='1' and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='2')
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
    if sys.argv[1:]==['--stock-transfer-only']:

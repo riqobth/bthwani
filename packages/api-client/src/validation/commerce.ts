@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
 import { parsePickupLocation, parsePickupSelection } from './branches';
-import type { AfterDeliveryReview,AfterDeliveryReason,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
+import type { AfterDeliveryReview,AfterDeliveryReason,ReturnInspection,ReturnCondition,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
@@ -48,6 +48,19 @@ export function parseAfterDeliveryReview(value:unknown):AfterDeliveryReview{
  return {orderId:value.orderId,reason:value.reason,submittedAt:value.submittedAt,acknowledgedAt:value.acknowledgedAt};
 }
 
+export function validReturnCondition(value:unknown):value is ReturnCondition{
+ return value==='damaged'||value==='different_item'||value==='apparently_intact'||value==='inconclusive';
+}
+export function parseReturnInspection(value:unknown):ReturnInspection{
+ if(!record(value)||Object.keys(value).length!==6||!storeId(value.orderId)||!storeId(value.itemId)||
+  typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000||
+  typeof value.receivedAt!=='string'||!Number.isFinite(Date.parse(value.receivedAt))||
+  (value.condition===null?value.inspectedAt!==null:!validReturnCondition(value.condition)||
+   typeof value.inspectedAt!=='string'||!Number.isFinite(Date.parse(value.inspectedAt))||
+   Date.parse(value.inspectedAt)<Date.parse(value.receivedAt)))throw new ServiceError(503);
+ return value as unknown as ReturnInspection;
+}
+
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
@@ -71,7 +84,7 @@ export function parseOrder(value:unknown):Order{
 
  const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
  if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
- if(Object.keys(value).length!==7+Number(review!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)||
+ if(Object.keys(value).length!==7+Number(review!==undefined)+Number(value.returnedItems!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -79,6 +92,18 @@ export function parseOrder(value:unknown):Order{
   !Array.isArray(value.items))throw new ServiceError(503);
  if(payment!==undefined&&((payment==='not_required')!==(value.totalMinor===0)))throw new ServiceError(503);
  if(value.totalMinor===0&&(delivery!==undefined||handoverMethod==='delivery'))throw new ServiceError(503);
+ const lines=value.items.map(parseOrderLineItem);
+ let returnedItems:ReturnInspection[]|undefined;
+ if(value.returnedItems!==undefined){
+  if(!review?.acknowledgedAt||review.reason==='missing_item'||!Array.isArray(value.returnedItems)||
+     value.returnedItems.length<1||value.returnedItems.length>50)throw new ServiceError(503);
+  returnedItems=value.returnedItems.map(parseReturnInspection);
+  const sold=new Map(lines.map(line=>[line.itemId,line.quantity]));
+  for(const row of returnedItems){
+   if(row.orderId!==value.id||row.quantity>(sold.get(row.itemId)??0)||Date.parse(row.receivedAt)<Date.parse(review.acknowledgedAt))throw new ServiceError(503);
+   sold.delete(row.itemId);
+  }
+ }
  return {
   id:value.id,
   storeId:value.storeId,
@@ -90,10 +115,11 @@ export function parseOrder(value:unknown):Order{
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
   ...(pickupLocation===undefined?{}:{pickupLocation}),
   ...(review===undefined?{}:{afterDeliveryReview:review}),
+  ...(returnedItems===undefined?{}:{returnedItems}),
   currency:value.currency,
   totalMinor:value.totalMinor,
   revision:value.revision,
-  items:value.items.map(parseOrderLineItem)
+  items:lines
  };
 }
 export function customerOrder(value:unknown){

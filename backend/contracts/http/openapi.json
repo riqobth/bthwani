@@ -2741,6 +2741,14 @@
               "type": "boolean"
             },
             "description": "Include the scoped nonfinancial review, when one exists."
+          },
+          {
+            "name": "includeReturnInspection",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include the scoped physically received lines, with inspection when recorded."
           }
         ],
         "responses": {
@@ -4100,6 +4108,14 @@
               "type": "boolean"
             },
             "description": "Include the scoped nonfinancial review, when one exists."
+          },
+          {
+            "name": "includeReturnInspection",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include the scoped physically received lines, with inspection when recorded."
           }
         ],
         "responses": {
@@ -10490,6 +10506,199 @@
           }
         }
       }
+    },
+    "/stores/{id}/orders/{orderId}/returns/{itemId}": {
+      "put": {
+        "operationId": "RecordReturnInspection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored physical receipt and observed condition, if inspected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnInspection"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Receipt is not eligible, not yet recorded, or conflicts with the recorded facts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "Record physical receipt of a returned order line or inspect an existing receipt. Receipt takes quantity only; inspection takes condition only. This does not refund or restock.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReturnInspectionInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -11595,6 +11804,13 @@
           },
           "afterDeliveryReview": {
             "$ref": "#/components/schemas/AfterDeliveryReview"
+          },
+          "returnedItems": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/ReturnInspection"
+            }
           }
         }
       },
@@ -13807,6 +14023,88 @@
             "type": "string",
             "enum": [
               "acknowledge"
+            ]
+          }
+        }
+      },
+      "ReturnInspection": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "itemId",
+          "quantity",
+          "receivedAt",
+          "condition",
+          "inspectedAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "itemId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "receivedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "damaged",
+              "different_item",
+              "apparently_intact",
+              "inconclusive"
+            ],
+            "nullable": true
+          },
+          "inspectedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "RecordReturnInspectionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "receive",
+              "inspect"
+            ]
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "condition": {
+            "type": "string",
+            "enum": [
+              "damaged",
+              "different_item",
+              "apparently_intact",
+              "inconclusive"
             ]
           }
         }

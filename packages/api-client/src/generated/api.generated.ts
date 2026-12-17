@@ -1098,6 +1098,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/orders/{orderId}/returns/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Record physical receipt of a returned order line or inspect an existing receipt. Receipt takes quantity only; inspection takes condition only. This does not refund or restock. */
+        put: operations["RecordReturnInspection"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1379,6 +1396,7 @@ export interface components {
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled";
             pickupLocation?: components["schemas"]["PickupLocation"];
             afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
+            returnedItems?: components["schemas"]["ReturnInspection"][];
         };
         OrderCancelInput: {
             revision: string;
@@ -1941,6 +1959,28 @@ export interface components {
         AcknowledgeAfterDeliveryInput: {
             /** @enum {string} */
             action: "acknowledge";
+        };
+        ReturnInspection: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            quantity: number;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @enum {string|null} */
+            condition: "damaged" | "different_item" | "apparently_intact" | "inconclusive" | null;
+            /** Format: date-time */
+            inspectedAt: string | null;
+        };
+        RecordReturnInspectionInput: {
+            /** @enum {string} */
+            action: "receive" | "inspect";
+            /** Format: int32 */
+            quantity?: number;
+            /** @enum {string} */
+            condition?: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
         };
     };
     responses: never;
@@ -3343,6 +3383,8 @@ export interface operations {
             query?: {
                 /** @description Include the scoped nonfinancial review, when one exists. */
                 includeAfterDeliveryReview?: boolean;
+                /** @description Include the scoped physically received lines, with inspection when recorded. */
+                includeReturnInspection?: boolean;
             };
             header?: never;
             path: {
@@ -4056,6 +4098,8 @@ export interface operations {
             query?: {
                 /** @description Include the scoped nonfinancial review, when one exists. */
                 includeAfterDeliveryReview?: boolean;
+                /** @description Include the scoped physically received lines, with inspection when recorded. */
+                includeReturnInspection?: boolean;
             };
             header?: never;
             path: {
@@ -7390,6 +7434,95 @@ export interface operations {
             };
             /** @description Store absent or not owned */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    RecordReturnInspection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordReturnInspectionInput"];
+            };
+        };
+        responses: {
+            /** @description Stored physical receipt and observed condition, if inspected */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnInspection"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Receipt is not eligible, not yet recorded, or conflicts with the recorded facts */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

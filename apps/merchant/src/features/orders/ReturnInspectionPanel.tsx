@@ -1,0 +1,44 @@
+import {useState} from 'react';
+import {parseIntegerInput,type Order,type ReturnCondition,type ReturnInspectionInput} from '@bthwani/api-client';
+import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+
+const conditions:Record<ReturnCondition,string>={
+ damaged:'تالف',different_item:'صنف مختلف',apparently_intact:'سليم ظاهريًا',inconclusive:'تعذّر تحديد الحالة',
+};
+
+export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:boolean;onRecord:(itemId:number,input:ReturnInspectionInput)=>void}){
+ const [selected,setSelected]=useState<number>();
+ const [input,setInput]=useState('');
+ const [condition,setCondition]=useState<ReturnCondition>();
+ const line=order.items.find(item=>item.itemId===selected);
+ const received=order.returnedItems?.find(item=>item.itemId===selected);
+ const quantity=line?parseIntegerInput(input,1,line.quantity):null;
+ const report=order.afterDeliveryReview;
+ if(!report?.acknowledgedAt||report.reason==='missing_item')return null;
+ return <Stack gap="sm" padding="sm" borderWidth={1} borderColor="border" radius="medium">
+  <Body align="right" emphasis="strong">استلام المرتجع وفحصه</Body>
+  <Body align="right">سجّل الكمية التي استلمتها فعليًا. التسجيل لا يعيدها إلى المخزون ولا يقرّ استردادًا.</Body>
+  {order.items.map(item=>{
+   const record=order.returnedItems?.find(row=>row.itemId===item.itemId);
+   return <Stack key={item.itemId} gap="xs">
+    <Button disabled={busy} selected={item.itemId===selected} variant={item.itemId===selected?'primary':'secondary'}
+     onPress={()=>{setSelected(item.itemId);setInput('');setCondition(undefined)}}>
+     {item.title} · {item.quantity} {item.unit}
+    </Button>
+    {record?<Body align="right" role="status">{item.title}: استُلم {record.quantity} {item.unit}{record.condition?' · '+conditions[record.condition]:' · بانتظار الفحص'}</Body>:null}
+   </Stack>;
+  })}
+  {line&&!received?<Stack gap="sm">
+   <Field align="right" keyboardType="numeric" aria-label="الكمية المستلمة فعليًا" placeholder="الكمية المستلمة فعليًا"
+    value={input} onChangeText={setInput} disabled={busy}/>
+   <Button disabled={busy||quantity===null} onPress={()=>{if(quantity!==null)onRecord(line.itemId,{action:'receive',quantity})}}>تأكيد الاستلام الفعلي</Button>
+  </Stack>:null}
+  {line&&received&&!received.condition?<Stack gap="sm">
+   <Body align="right">اختر الحالة التي لاحظتها عند الفحص.</Body>
+   {(Object.keys(conditions) as ReturnCondition[]).map(value=><Button key={value}
+    disabled={busy} selected={condition===value} variant={condition===value?'primary':'secondary'}
+    onPress={()=>setCondition(value)}>{conditions[value]}</Button>)}
+   <Button disabled={busy||!condition} onPress={()=>{if(condition)onRecord(line.itemId,{action:'inspect',condition})}}>حفظ نتيجة الفحص</Button>
+  </Stack>:null}
+ </Stack>;
+}

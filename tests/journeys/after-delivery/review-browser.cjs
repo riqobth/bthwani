@@ -67,6 +67,33 @@ async function verify(){
   await buyer.reload();
   await receipt.getByText('أكّد المتجر استلام البلاغ.',{exact:true}).waitFor();
   assert.equal(reports,1);assert.equal(acks,1);
+  const item=order.items[0];
+  const returnPath='/stores/'+order.storeId+'/orders/'+order.id+'/returns/'+item.itemId;
+  const chooseLine=store.getByRole('button',{name:item.title+' · '+item.quantity+' '+item.unit,exact:true});
+  assert.equal(await store.getByRole('button',{name:'حفظ نتيجة الفحص',exact:true}).count(),0);
+  const writes=[];
+  store.on('request',r=>{if(new URL(r.url()).pathname===returnPath&&r.method()==='PUT')writes.push(r.postDataJSON())});
+  const loseReturnReply=()=>store.route(u=>u.pathname===returnPath,async route=>{
+   assert.equal(route.request().method(),'PUT');
+   assert.equal((await route.fetch()).status(),200);
+   await route.abort();
+  },{times:1});
+  await chooseLine.click();
+  await store.getByLabel('الكمية المستلمة فعليًا').fill('١');
+  await loseReturnReply();
+  await store.getByRole('button',{name:'تأكيد الاستلام الفعلي',exact:true}).click();
+  await store.getByText(item.title+': استُلم 1 '+item.unit+' · بانتظار الفحص',{exact:true}).waitFor();
+  await buyer.reload();
+  await receipt.getByText(item.title+': استلم المتجر 1 · بانتظار الفحص',{exact:true}).waitFor();
+  await chooseLine.click();
+  await store.getByRole('button',{name:'تالف',exact:true}).click();
+  await loseReturnReply();
+  await store.getByRole('button',{name:'حفظ نتيجة الفحص',exact:true}).click();
+  await store.getByText(item.title+': استُلم 1 '+item.unit+' · تالف',{exact:true}).waitFor();
+  await buyer.reload();
+  await receipt.getByText(item.title+': استلم المتجر 1 · نتيجة الفحص: تالف',{exact:true}).waitFor();
+  assert.deepEqual(writes,[{action:'receive',quantity:1},{action:'inspect',condition:'damaged'}]);
+  console.log('PASS Merchant and Customer recover the recorded physical receipt and inspection without repeating writes');
   await coverage.finishAll();
   console.log('PASS Customer report and Merchant acknowledgement survive lost responses and reload without replay');
  }finally{await browser.close()}

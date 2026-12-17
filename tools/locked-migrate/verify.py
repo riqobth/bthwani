@@ -539,6 +539,10 @@ try:
         if result[0]: print("After-delivery migration diagnostic",result[2][-2000:],flush=True)
         check("v73 creates no historical complaints and preserves commerce, stock and finance",result[0]==0 and version()=="73" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.after_delivery_reviews")=="0")
         check("v73 limits review and receipt changes to scoped functions",sql("SELECT has_function_privilege('scope_runtime','commerce.request_after_delivery_review(uuid,bigint,text)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.ack_after_delivery_review(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.after_delivery_reviews','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,74))
+        if result[0]: print("Return inspection migration diagnostic",result[2][-2000:],flush=True)
+        check("v74 does not infer physical returns or change old orders, stock, reserves or ledger",result[0]==0 and version()=="74" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.return_inspections")=="0")
+        check("v74 runtime has only the scoped return command and no raw intake or projection access",sql("SELECT has_function_privilege('scope_runtime','commerce.record_return_inspection(uuid,bigint,bigint,bigint,text,integer,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.return_inspections','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','commerce.return_inspection_projection','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
