@@ -10,7 +10,7 @@ import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from '
 import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason,ReturnInspectionInput } from './contracts';
 import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, parseStockLocationBalances, parseStockTransferReceipt, validStockTransferInput, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
-import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
+import { parseReturnPaymentEvidence,parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
 import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout,isReviewReason,parseAfterDeliveryReview,parseReturnInspection,validReturnCondition } from './validation/commerce';
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
@@ -730,6 +730,15 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const saved=parseStoreCommission(r.data);
    if(saved.storeId!==id||saved.commissionBps!==body.commissionBps)throw new ServiceError(503);
    return saved;
+  }),
+  operatorReturnPaymentEvidence:(s:Session,before?:{orderId:number;itemId:number})=>bounded(async signal=>{
+   if(before&&(!storeId(before.orderId)||!storeId(before.itemId)))throw new ServiceError(400);
+   const r=await api.GET('/operator/returns/payment-evidence',{signal,headers:headers(s),
+    ...(before?{params:{query:{beforeOrder:before.orderId,beforeItem:before.itemId}}}:{})});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const page=parseReturnPaymentEvidence(r.data);
+   if(before&&page.items.some(row=>row.orderId===before.orderId&&row.itemId===before.itemId))throw new ServiceError(503);
+   return page;
   }),
   operatorUnsettledOrders:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/operator/orders/unsettled',{signal,headers:headers(s)});

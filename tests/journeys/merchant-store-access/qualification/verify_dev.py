@@ -7,8 +7,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only | --return-payment-evidence-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -277,7 +277,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -287,7 +287,7 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
-   if sys.argv[1:] in (['--after-delivery-review-only'],['--return-review-upgrade-only']):
+   if sys.argv[1:] in (['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
     req={'requestId':'d9730000-0000-4000-8000-000000000001','storeId':f_store_id,'handoverMethod':'pickup',
@@ -320,6 +320,62 @@ try:
        (SELECT jsonb_agg(to_jsonb(r) ORDER BY stock_id,order_id) FROM inventory.reservations r)))""")
     return_path=store_orders+f"/{order_id}/returns/{f_item['id']}"
     def record_return(body,who=a,path=return_path):return call(url,path,'PUT',body,token(who[1]))
+    if sys.argv[1:]==['--return-payment-evidence-only']:
+     stage='operator return evidence'
+     evidence='/operator/returns/payment-evidence'
+     check('operator evidence rejects Store and Customer accounts or a partial cursor',
+       get(evidence,a[1])[0]==403 and get(evidence,b[1])[0]==403 and
+       call(url,evidence)[0]==401 and get(evidence+'?beforeItem=1',c[1])[0]==400)
+     assert create(b)[0]==200 and acknowledge(a)[0]==200
+     check('an acknowledged report without inspection never appears on the evidence queue',get(evidence,c[1])==(200,{'items':[],'more':False}))
+     assert record_return({'action':'receive','quantity':1})[0]==200
+     check('a physically received but uninspected item is still excluded',get(evidence,c[1])==(200,{'items':[],'more':False}))
+     assert record_return({'action':'inspect','condition':'damaged'})[0]==200
+     paid=get(evidence,c[1])[1]['items'][0]
+     check('operator sees the exact inspected line and original held payment journal',
+      paid['orderId']==order_id and paid['itemId']==f_item['id'] and paid['returnedQuantity']==1 and paid['soldQuantity']==2 and
+      paid['orderTotalMinor']==500 and paid['lineTotalMinor']==500 and paid['paymentState']=='held' and paid['settlementEntryId'] is None and
+      paid['holdEntryId']==int(sql(f"SELECT id FROM finance.journal_entries WHERE idempotency_key='order_hold:{order_id}'")))
+     settle=call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
+     check('actual synthetic settlement is visible as its exact linked journal entry',settle[0]==200 and
+      (current:=get(evidence,c[1])[1]['items'][0])['paymentState']=='settled' and current['holdEntryId']==paid['holdEntryId'] and
+      current['settlementEntryId']==settle[1]['entryId'])
+     # Historical read fixtures in the disposable DB. They are not commercial
+     # operations and never touch the active development data.
+     sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
+       SELECT n,gen_random_uuid(),2,{f_store_id},'completed','YER',CASE WHEN n=9751 THEN 0 ELSE 250 END,'pickup'
+       FROM generate_series(9750,9769) n;
+       INSERT INTO commerce.order_items(order_id,item_id,catalog_stock_id,stock_id,title,unit,unit_price_minor,quantity,line_total_minor)
+       SELECT o.id,i.id,i.stock_id,i.stock_id,'سجل اختبار سابق','رغيف',o.total_minor,1,o.total_minor
+       FROM commerce.orders o CROSS JOIN catalog.store_items i WHERE o.id BETWEEN 9750 AND 9769 AND i.id={f_item['id']};
+       INSERT INTO commerce.after_delivery_reviews(order_id,reason,submitted_at,acknowledged_at,acknowledged_by)
+       SELECT n,'wrong_item','2026-01-01 01:00+00','2026-01-01 02:00+00',1 FROM generate_series(9750,9769) n;
+       INSERT INTO commerce.return_inspections(order_id,item_id,quantity,received_at,received_by,condition,inspected_at,inspected_by)
+       SELECT n,{f_item['id']},1,'2026-01-01 03:00+00',1,'different_item','2026-01-01 04:00+00',1 FROM generate_series(9750,9769) n;
+       SELECT finance.next_entry('order_hold:9750','order_hold',9750,'YER',249);
+       SELECT finance.next_entry('order_hold:9753','order_hold',9753,'YER',250);
+       SELECT finance.next_entry('order_release:9753','order_release',9753,'YER',250)""")
+     first=get(evidence,c[1])[1]
+     end=first['items'][-1]
+     tail=f"{evidence}?beforeOrder={end['orderId']}&beforeItem={end['itemId']}"
+     second=get(tail,c[1])[1]
+     rows=first['items']+second['items']
+     states={row['orderId']:row['paymentState'] for row in rows}
+     check('pagination bounds the queue and breaks timestamp ties without overlap',
+       first['more'] and len(first['items'])==20 and not second['more'] and [r['orderId'] for r in rows]==[order_id,*range(9769,9749,-1)])
+     check('zero, no ledger evidence, conflicting principal and actual settlement remain distinct',
+       states[9751]=='not_required' and states[9752]=='no_evidence' and states[9750]=='evidence_conflict' and states[9753]=='released' and states[order_id]=='settled')
+     check('invalid and unrelated cursors never become the newest page',
+       get(evidence+'?beforeOrder=01&beforeItem=2',c[1])[0]==400 and get(evidence+'?beforeOrder=99&beforeItem=99',c[1])[0]==404)
+     before=state()
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--return-payment-evidence'],input=json.dumps([url,c[2:],{'orderId':order_id,'entryId':settle[1]['entryId']}]),text=True,timeout=100,check=True)
+     check('browser evidence and retries do not change orders, inventory or money',state()==before)
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('revoked Operator is denied previous evidence cursors',get(tail,c[1])[0]==403)
+     check('runtime may execute the scoped read but cannot access raw payment entries',
+      sql("SELECT has_function_privilege('scope_runtime','finance.read_return_payment_evidence(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE')")=='t')
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
     if sys.argv[1:]==['--return-review-upgrade-only']:
      check('v73 records an acknowledged report without a physical receipt',create(b,'wrong_item')[0]==200 and acknowledge(a)[0]==200)
      legacy=get(order_path+'?includeAfterDeliveryReview=true',b[1])[1]

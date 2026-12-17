@@ -45,6 +45,36 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--return-payment-evidence'){
+   const page=await openOperatorApp(operatorCreds);
+   const {orderId,entryId}=nonOperatorCreds;
+   const endpoint='/operator/returns/payment-evidence';
+   let writes=0;
+   page.on('request',r=>{if(new URL(r.url()).pathname===endpoint&&r.method()!=='GET')writes++});
+   await page.getByRole('tab',{name:'أدلة دفع المرتجعات',exact:true}).click();
+   const paid=page.getByRole('row').filter({hasText:new RegExp(`طلب ${orderId} · متجر`)});
+   await paid.getByText('تسوية داخلية مثبتة',{exact:true}).waitFor();
+   await paid.getByText(new RegExp(`تسوية #${entryId}`)).waitFor();
+   await page.getByText(/ليست إثبات دفع من مزوّد خارجي/).waitFor();
+   const older=page.getByRole('button',{name:'عرض نتائج أقدم',exact:true});
+   await page.route(u=>u.pathname===endpoint&&u.searchParams.has('beforeOrder'),
+    route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await older.click();
+   await page.getByRole('alert').filter({hasText:'تعذّر قراءة أدلة الدفع للمرتجعات'}).waitFor();
+   assert.equal(await page.getByText('لا توجد مرتجعات مفحوصة في هذه الصفحة.',{exact:true}).count(),0);
+   assert.equal(await paid.count(),0);
+   await page.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+   const conflict=page.getByRole('row').filter({hasText:/طلب 9750 · متجر/});
+   await conflict.getByText('تعارض في أدلة الدفع',{exact:true}).waitFor();
+   assert.equal(await older.count(),0);
+   await page.getByRole('button',{name:'أحدث الفحوص',exact:true}).click();
+   await paid.waitFor();
+   assert.equal(writes,0);
+   await coverage.finishAll();
+   console.log('PASS Operator reads exact internal payment evidence across pages and retries outage without writing');
+   return;
+  }
+
   if(process.argv[2]==='--branch-geography'){
    const page=await openOperatorApp(operatorCreds);
    await page.getByRole('tab',{name:'المدن ومناطق الخدمة'}).click();

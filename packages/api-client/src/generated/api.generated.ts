@@ -1115,6 +1115,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/returns/payment-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read only: inspected returns with canonical internal payment evidence, not refund eligibility or provider evidence. Supply both cursor components from the last item of the prior page, or neither. */
+        get: operations["ListReturnPaymentEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1981,6 +1998,43 @@ export interface components {
             quantity?: number;
             /** @enum {string} */
             condition?: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
+        };
+        ReturnPaymentEvidence: {
+            /** Format: int64 */
+            orderId: number;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: int64 */
+            itemId: number;
+            title: string;
+            unit: string;
+            /** Format: int32 */
+            soldQuantity: number;
+            /** Format: int32 */
+            returnedQuantity: number;
+            /** @enum {string} */
+            condition: "damaged" | "different_item" | "apparently_intact" | "inconclusive";
+            /** Format: date-time */
+            inspectedAt: string;
+            /** @enum {string} */
+            reason: "wrong_item" | "damaged_item";
+            currency: string;
+            /** Format: int64 */
+            orderTotalMinor: number;
+            /** Format: int64 */
+            lineTotalMinor: number;
+            /** @enum {string} */
+            paymentState: "not_required" | "no_evidence" | "held" | "released" | "settled" | "evidence_conflict";
+            /** Format: int64 */
+            holdEntryId: number | null;
+            /** Format: int64 */
+            releaseEntryId: number | null;
+            /** Format: int64 */
+            settlementEntryId: number | null;
+        };
+        ReturnPaymentEvidencePage: {
+            items: components["schemas"]["ReturnPaymentEvidence"][];
+            more: boolean;
         };
     };
     responses: never;
@@ -7523,6 +7577,80 @@ export interface operations {
             };
             /** @description Receipt is not eligible, not yet recorded, or conflicts with the recorded facts */
             409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListReturnPaymentEvidence: {
+        parameters: {
+            query?: {
+                beforeOrder?: number;
+                beforeItem?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description At most 20 inspected returned items, ordered by inspection and immutable order/item identity */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnPaymentEvidencePage"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cursor no longer identifies an inspected return */
+            404: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

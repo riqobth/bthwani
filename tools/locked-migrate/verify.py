@@ -543,6 +543,10 @@ try:
         if result[0]: print("Return inspection migration diagnostic",result[2][-2000:],flush=True)
         check("v74 does not infer physical returns or change old orders, stock, reserves or ledger",result[0]==0 and version()=="74" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.return_inspections")=="0")
         check("v74 runtime has only the scoped return command and no raw intake or projection access",sql("SELECT has_function_privilege('scope_runtime','commerce.record_return_inspection(uuid,bigint,bigint,bigint,text,integer,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.return_inspections','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','commerce.return_inspection_projection','SELECT')")=="t")
+        result=finish(start(migrations,75))
+        if result[0]: print("Return payment evidence migration diagnostic",result[2][-2000:],flush=True)
+        check("v75 only adds evidence reads and preserves original Commerce, inventory and finance",result[0]==0 and version()=="75" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.return_inspections")=="0")
+        check("v75 exposes a scoped evidence function without granting raw ledger access",sql("SELECT has_function_privilege('scope_runtime','finance.read_return_payment_evidence(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

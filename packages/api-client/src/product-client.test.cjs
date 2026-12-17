@@ -1196,3 +1196,29 @@ test('customer saved addresses enforce contracts, defaults and revisions',async(
   assert.equal(new URL(delReqs[0].url).searchParams.get('revision'),'2');
  }finally{global.fetch=originalFetch}
 });
+
+test('return evidence preserves missing, conflicting and settled payment distinctions',async()=>{
+ const item={orderId:19,storeId:7,itemId:3,title:'Returned pack',unit:'piece',soldQuantity:2,returnedQuantity:1,
+  condition:'damaged',inspectedAt:'2026-12-17T01:00:00Z',reason:'damaged_item',currency:'YER',orderTotalMinor:900,
+  lineTotalMinor:700,paymentState:'settled',holdEntryId:21,releaseEntryId:null,settlementEntryId:22};
+ const load=before=>client('browser').operatorReturnPaymentEvidence(browser,before);
+ try{
+  const page={items:[item],more:false};
+  const calls=fixture(page);
+  assert.deepEqual(await load({orderId:24,itemId:3}),page);
+  assert.equal(new URL(calls[0].url).searchParams.get('beforeOrder'),'24');
+  assert.equal(new URL(calls[0].url).searchParams.get('beforeItem'),'3');
+  assert.equal(calls[0].method,'GET');
+  for(const wrong of [{...item,returnedQuantity:3},{...item,lineTotalMinor:901},{...item,holdEntryId:null},
+   {...item,paymentState:'held'},{...item,paymentState:'no_evidence'}]){
+   fixture({items:[wrong],more:false});
+   await assert.rejects(load(),rejected(503));
+  }
+  fixture({...page,more:true});await assert.rejects(load(),rejected(503));
+  fixture(page);await assert.rejects(load({orderId:19,itemId:3}),rejected(503));
+  const conflict={...item,paymentState:'evidence_conflict',settlementEntryId:null};
+  fixture({items:[conflict],more:false});
+  assert.equal((await load()).items[0].paymentState,'evidence_conflict');
+  fixture({error:'unavailable'},503);await assert.rejects(load(),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

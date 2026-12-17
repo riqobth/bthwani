@@ -327,6 +327,24 @@ func (q *Queries) ReadOrderSettlement(ctx context.Context, arg ReadOrderSettleme
 	return receipt, err
 }
 
+const readReturnPaymentEvidence = `-- name: ReadReturnPaymentEvidence :one
+SELECT finance.read_return_payment_evidence($1::uuid,
+ $2::bigint,$3::bigint)::jsonb AS page
+`
+
+type ReadReturnPaymentEvidenceParams struct {
+	Subject     pgtype.UUID
+	BeforeOrder pgtype.Int8
+	BeforeItem  pgtype.Int8
+}
+
+func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnPaymentEvidenceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readReturnPaymentEvidence, arg.Subject, arg.BeforeOrder, arg.BeforeItem)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const releaseOrderHold = `-- name: ReleaseOrderHold :one
 SELECT finance.release_order_hold($1::uuid, $2::bigint)::bigint AS entry_id
 `
