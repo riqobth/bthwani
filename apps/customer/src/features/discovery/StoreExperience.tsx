@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {validDraftText,type ActiveServiceArea,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
+import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
@@ -190,8 +190,8 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput};
 
-function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onCheckout}:{
- review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
+ review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
@@ -254,6 +254,20 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
+     {signedIn&&savedAddresses.length>0?<Stack gap="xs" testID="checkout-saved-addresses">
+      <Body color="muted">العناوين المحفوظة</Body>
+      <Row gap="xs" flexWrap="wrap">
+       {savedAddresses.map(item=>{
+        const eligible=item.serviceAreaActive&&store.serviceAreas.some(a=>a.serviceAreaId===item.serviceAreaId);
+        const selected=eligible&&effectiveAreaId===item.serviceAreaId&&trimmedAddress===item.address&&trimmedRecipient===item.recipientName;
+        return <Button key={item.id} compact selected={selected} variant={selected?'primary':'secondary'}
+         disabled={busy||!eligible}
+         onPress={()=>{setSelectedAreaId(item.serviceAreaId);setRecipientName(item.recipientName);setAddress(item.address)}}>
+         {eligible?`${item.label} (${item.serviceAreaName})`:`${item.label} — خارج نطاق المتجر`}
+        </Button>;
+       })}
+      </Row>
+     </Stack>:null}
      <Body color="muted">اختر منطقة التوصيل المخدومة وأدخل بيانات المستلم.</Body>
      <Row gap="sm" flexWrap="wrap">
       {store.serviceAreas.map(area=>{
@@ -278,8 +292,8 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
  </Stack>;
 }
 
-export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,onChange,onEdit,onReview,onRemove,onClear,onCheckout}:{
- store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;
+export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout}:{
+ store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
@@ -307,6 +321,6 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,o
     busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
     onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
   </Stack>}
-  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} store={store} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
+  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
  </Stack>;
 }

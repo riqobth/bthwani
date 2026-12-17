@@ -947,6 +947,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCustomerAddresses"];
+        put?: never;
+        post: operations["CreateCustomerAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/addresses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateCustomerAddress"];
+        post?: never;
+        delete: operations["DeleteCustomerAddress"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1608,6 +1640,40 @@ export interface components {
             /** Format: int64 */
             serviceAreaId: number;
             serviceAreaName: string;
+        };
+        CustomerAddress: {
+            /** Format: int64 */
+            id: number;
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            /** Format: int64 */
+            cityId: number;
+            countryCode: string;
+            cityName: string;
+            serviceAreaName: string;
+            serviceAreaActive: boolean;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+            revision: string;
+        };
+        CreateCustomerAddressInput: {
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+        };
+        UpdateCustomerAddressInput: {
+            label: string;
+            /** Format: int64 */
+            serviceAreaId: number;
+            address: string;
+            recipientName: string;
+            isDefault: boolean;
+            revision: string;
         };
     };
     responses: never;
@@ -6259,6 +6325,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ListCustomerAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer saved delivery addresses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"][];
+                };
+            };
+        };
+    };
+    CreateCustomerAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomerAddressInput"];
+            };
+        };
+        responses: {
+            /** @description Created customer address */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"];
+                };
+            };
+        };
+    };
+    UpdateCustomerAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerAddressInput"];
+            };
+        };
+        responses: {
+            /** @description Updated customer address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerAddress"];
+                };
+            };
+        };
+    };
+    DeleteCustomerAddress: {
+        parameters: {
+            query: {
+                revision: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted customer address */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

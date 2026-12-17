@@ -1,9 +1,10 @@
 import createClient from 'openapi-fetch';
 import type { paths,components } from './generated/api.generated';
 import { ServiceError } from './service-error';
-import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session,City,CreateCityInput,UpdateCityInput,CreateServiceAreaInput,UpdateServiceAreaInput,OperatorServiceArea,ServiceArea } from './contracts';
+import type { Store,StoreDraft,DraftProfile,StoreAvailability,SetStoreAvailabilityInput,WeeklyHours,CreateCatalogItemInput,CatalogItemCreationReceipt,CreateSharedOfferInput,SharedOfferReceipt,UpdateCatalogItemInput,DeliveryInput,Checkout,ReviewedCheckout,Order,OrderTransitionInput,StoreReviewDecision,CreditWalletInput,SetMerchantStateInput,SetCaptainStateInput,SetStoreCaptainInput,SetStoreCommissionInput,Session,City,CreateCityInput,UpdateCityInput,CreateServiceAreaInput,UpdateServiceAreaInput,OperatorServiceArea,ServiceArea,CustomerAddress,CreateCustomerAddressInput,UpdateCustomerAddressInput } from './contracts';
 import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,serviceOrigin,optionalTrimmedText } from './validation/primitives';
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates,isValidServiceAreaIds,parseActiveServiceArea } from './validation/stores';
+import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStockDetail } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
@@ -676,6 +677,31 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.POST('/me/captain-application',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseAccountProfile(r.data);
+  }),
+  customerAddresses:(s:Session):Promise<CustomerAddress[]>=>bounded(async signal=>{
+   const r=await api.GET('/me/addresses',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseCustomerAddresses(r.data);
+  }),
+  createCustomerAddress:(s:Session,body:CreateCustomerAddressInput):Promise<CustomerAddress>=>bounded(async signal=>{
+   const valid=validateCreateAddressInput(body);
+   const r=await api.POST('/me/addresses',{signal,headers:writeHeaders(s),body:valid});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseCustomerAddress(r.data);
+  }),
+  updateCustomerAddress:(s:Session,id:number,body:UpdateCustomerAddressInput):Promise<CustomerAddress>=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const valid=validateUpdateAddressInput(body);
+   const r=await api.PUT('/me/addresses/{id}',{signal,headers:writeHeaders(s),params:{path:{id}},body:valid});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseCustomerAddress(r.data);
+   if(saved.id!==id||saved.revision!==String(BigInt(valid.revision)+BigInt(1)))throw new ServiceError(503);
+   return saved;
+  }),
+  deleteCustomerAddress:(s:Session,id:number,revision:string):Promise<void>=>bounded(async signal=>{
+   if(!storeId(id)||typeof revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(revision))throw new ServiceError(400);
+   const r=await api.DELETE('/me/addresses/{id}',{signal,headers:writeHeaders(s),params:{path:{id},query:{revision}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
   }),
   login:(identifier:string,password:string)=>bounded(signal=>login(identifier,password,signal)),
   list:(s:Session)=>bounded(signal=>list(s,signal)),

@@ -9,11 +9,17 @@ import (
 )
 
 type Geography struct {
-	db              *pgxpool.Pool
-	queries         *queries.Queries
-	requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	db                   *pgxpool.Pool
+	queries              *queries.Queries
+	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 }
 
-func New(db *pgxpool.Pool, requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Geography {
-	return &Geography{db: db, queries: queries.New(db), requireOperator: requireOperator}
+func New(db *pgxpool.Pool, requireOperator, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)) *Geography {
+	return &Geography{
+		db:                   db,
+		queries:              queries.New(db),
+		requireOperator:      requireOperator,
+		requireLinkedSubject: requireLinkedSubject,
+	}
 }

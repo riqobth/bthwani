@@ -1,4 +1,6 @@
 import type {
+  ActiveServiceArea,
+  CustomerAddress,
   Order,
   ReviewedCheckout,
   Session,
@@ -7,6 +9,7 @@ import type {
 import { ServiceError } from "@bthwani/api-client";
 import { Body, ItemTitle, Stack } from "@bthwani/ui-expo/components";
 import { partialBoardRead, type Client, DeliveryBoard } from "@bthwani/ui-expo/delivery-board";
+import { AddressesPanel } from "../addresses/AddressesPanel";
 import { Market } from "../discovery/Market";
 import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
@@ -18,18 +21,22 @@ type Account = {
   attempts: ReviewedCheckout[];
   journey: Awaited<ReturnType<Client["checkoutJourney"]>>;
   journeyHistory: Awaited<ReturnType<Client["checkoutJourneyHistory"]>>;
+  addresses: CustomerAddress[];
+  serviceAreas: ActiveServiceArea[];
   unavailable: string[];
 };
 async function loadCustomer(
   client: Client,
   session: Session,
 ): Promise<Account[] | import("@bthwani/ui-expo/delivery-board").PartialBoardRead<Account>> {
-  const [orders, wallet, attempts, journey, journeyHistory] = await Promise.allSettled([
+  const [orders, wallet, attempts, journey, journeyHistory, addresses, serviceAreas] = await Promise.allSettled([
     client.customerOrders(session),
     client.wallet(session),
     client.listCheckoutAttempts(session),
     client.checkoutJourney(session),
     client.checkoutJourneyHistory(session),
+    client.customerAddresses(session),
+    client.listActiveServiceAreas(),
   ]);
   const unavailable = [
     orders.status === "rejected" ? "الطلبات" : null,
@@ -37,8 +44,9 @@ async function loadCustomer(
     attempts.status === "rejected" ? "محاولات الشراء" : null,
     journey.status === "rejected" ? "استعادة مراجعة السلال" : null,
     journeyHistory.status === "rejected" ? "سجل مراجعات السلال" : null,
+    addresses.status === "rejected" ? "العناوين المحفوظة" : null,
   ].filter((value): value is string => value !== null);
-  const rejected = [orders, wallet, attempts, journey, journeyHistory].filter(result=>result.status==='rejected');
+  const rejected = [orders, wallet, attempts, journey, journeyHistory, addresses].filter(result=>result.status==='rejected');
   const fatal = rejected.find(result=>{
     const error=result.reason;
     return error instanceof ServiceError?![502,503,504].includes(error.status):!(error instanceof TypeError);
@@ -51,6 +59,8 @@ async function loadCustomer(
       attempts: attempts.status === "fulfilled" ? attempts.value : [],
       journey: journey.status === "fulfilled" ? journey.value : null,
       journeyHistory: journeyHistory.status === "fulfilled" ? journeyHistory.value : [],
+      addresses: addresses.status === "fulfilled" ? addresses.value : [],
+      serviceAreas: serviceAreas.status === "fulfilled" ? serviceAreas.value : [],
       unavailable,
     },
   ];
@@ -78,14 +88,21 @@ export default function Customer() {
           canEditDraft={canEditDraft}
           canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
           draftBook={draftBook}
+          savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
       load={loadCustomer}
       onLogout={draftBook.forget}
       render={(rows, send, busy, commit) =>
-        rows.map(({ orders, wallet, unavailable }) => {
+        rows.map(({ orders, wallet, addresses, serviceAreas, unavailable }) => {
           return (
             <Stack key="account" gap="md">
+              <AddressesPanel
+                addresses={addresses}
+                serviceAreas={serviceAreas}
+                busy={busy}
+                commit={commit}
+              />
               <ItemTitle align="right">طلباتي</ItemTitle>
               {unavailable.length ? (
                 <Stack

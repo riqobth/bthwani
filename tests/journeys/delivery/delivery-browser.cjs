@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain, merchantLogin, review, storeName] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantLogin, review, storeName, areaLabel] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -90,6 +90,89 @@ async function verify() {
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
    for(const page of [buyer,merchant])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    console.log('PASS Store delivery sources UI toggle and Customer filtering');
+   return;
+  }
+  if(process.argv[2]==='addresses'){
+   const buyer=await open('customer',customer);
+   const panel=buyer.getByTestId('customer-addresses-panel');
+   await panel.waitFor();
+   await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();
+   const form=panel.getByTestId('address-form');
+   await form.waitFor();
+   await form.getByLabel('تسمية العنوان').fill('المنزل');
+   await form.getByRole('button',{name:areaLabel,exact:true}).click();
+   await form.getByLabel('اسم المستلم المحفوظ').fill('علي صالح');
+   await form.getByLabel('عنوان التوصيل المحفوظ').fill('شارع مدرم مبنى 1');
+   const create1=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
+   await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
+   assert.equal((await create1).status(),201);
+   await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
+
+   await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();
+   await form.waitFor();
+   await form.getByLabel('تسمية العنوان').fill('العمل');
+   await form.getByRole('button',{name:areaLabel,exact:true}).click();
+   await form.getByLabel('اسم المستلم المحفوظ').fill('سارة علي');
+   await form.getByLabel('عنوان التوصيل المحفوظ').fill('خورمكسر مبنى 9');
+   await form.getByRole('button',{name:'تعيين كعنوان افتراضي',exact:true}).click();
+   const create2=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
+   await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
+   const created2=await create2;
+   assert.equal(created2.status(),201);
+   const addr2=await created2.json();
+   await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
+
+   // Separate Customer context must see zero addresses from buyer.
+   const otherContext=await browser.newContext();
+   const otherPage=await otherContext.newPage({viewport:{width:390,height:844}});
+   const custRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/customer/dist');
+   await otherPage.route(url+'/**',route=>{
+    const pathname=new URL(route.request().url()).pathname;
+    if(pathname==='/')return route.fulfill({path:path.join(custRoot,'index.html')});
+    if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
+     const file=path.resolve(custRoot,'.'+pathname);
+     assert.ok(file.startsWith(custRoot+path.sep));
+     return route.fulfill({path:file});
+    }
+    return route.continue();
+   });
+   await coverage.start(otherPage,'customer',url);
+   await otherPage.goto(url);
+   await verifyBrandFont(otherPage,'customer');
+   await otherPage.getByLabel('البريد الإلكتروني').fill(captain[0]);
+   await otherPage.getByLabel('كلمة المرور').fill(captain[1]);
+   await otherPage.getByText('دخول',{exact:true}).click();
+   await otherPage.getByTestId('customer-addresses-panel').getByText('عناويني المحفوظة (0)',{exact:true}).waitFor();
+   await otherContext.close();
+
+   // One-tap saved address fill at checkout.
+   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   await buyer.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
+   const savedPicker=buyer.getByTestId('checkout-saved-addresses');
+   await savedPicker.waitFor();
+   await savedPicker.getByRole('button',{name:new RegExp('^العمل \\(')}).click();
+   const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
+   await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
+   const orderResp=await orderRes;
+   assert.equal(orderResp.status(),200);
+   const order=await orderResp.json();
+   assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
+   assert.equal(order.deliveryDestination.recipientName,'سارة علي');
+
+   // Delete the saved address and verify committed order keeps its destination snapshot.
+   const addrCard=panel.getByTestId('saved-address-'+addr2.id);
+   await addrCard.getByRole('button',{name:'حذف',exact:true}).click();
+   const delRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+addr2.id&&r.request().method()==='DELETE');
+   await addrCard.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
+   assert.equal((await delRes).status(),204);
+   await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
+   const orderCard=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
+   await orderCard.getByText(/خورمكسر مبنى 9/).waitFor();
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   await buyer.setViewportSize({width:1280,height:800});
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS Customer saved addresses CRUD, account isolation, one-tap checkout and snapshot preservation');
    return;
   }
   const courier=await open('captain',captain);

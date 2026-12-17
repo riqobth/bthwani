@@ -1047,3 +1047,49 @@ test('a transport error reaches read recovery consistently but never retries a w
   assert.equal(denied.length,1);
  }finally{global.fetch=originalFetch}
 });
+
+test('customer saved addresses enforce contracts, defaults and revisions',async()=>{
+ const addr1={id:11,label:'المنزل',serviceAreaId:3,cityId:1,countryCode:'YE',cityName:'عدن',serviceAreaName:'المعلا',serviceAreaActive:true,address:'شارع مدرم مبنى 4',recipientName:'علي صالح',isDefault:true,revision:'1'};
+ const addr2={...addr1,id:12,label:'العمل',isDefault:false};
+ try{
+  fixture([addr1,addr2]);
+  assert.deepEqual(await client('browser').customerAddresses(browser),[addr1,addr2]);
+  for(const bad of [
+   [{...addr1,isDefault:true},{...addr2,isDefault:true}],
+   [{...addr1},{...addr1}],
+   [{...addr1,countryCode:'ye'}],
+   [{...addr1,revision:'0'}],
+   [{...addr1,extra:1}],
+  ]){
+   fixture(bad);
+   await assert.rejects(client('browser').customerAddresses(browser),rejected(503));
+  }
+
+  const badReqs=fixture([]);
+  await assert.rejects(client('browser').createCustomerAddress(browser,{label:'',serviceAreaId:3,address:'شارع 1',recipientName:'علي',isDefault:true}),rejected(400));
+  await assert.rejects(client('browser').createCustomerAddress(browser,{label:'المنزل',serviceAreaId:0,address:'شارع 1',recipientName:'علي',isDefault:true}),rejected(400));
+  await assert.rejects(client('browser').updateCustomerAddress(browser,0,{label:'المنزل',serviceAreaId:3,address:'شارع 1',recipientName:'علي',isDefault:true,revision:'1'}),rejected(400));
+  await assert.rejects(client('browser').updateCustomerAddress(browser,11,{label:'المنزل',serviceAreaId:3,address:'شارع 1',recipientName:'علي',isDefault:true,revision:'0'}),rejected(400));
+  await assert.rejects(client('browser').deleteCustomerAddress(browser,11,'0'),rejected(400));
+  assert.equal(badReqs.length,0);
+
+  fixture(addr1,201);
+  assert.deepEqual(await client('browser').createCustomerAddress(browser,{label:'المنزل',serviceAreaId:3,address:'شارع مدرم مبنى 4',recipientName:'علي صالح',isDefault:true}),addr1);
+
+  const updated={...addr1,label:'البيت',revision:'2'};
+  fixture(updated);
+  assert.deepEqual(await client('browser').updateCustomerAddress(browser,11,{label:'البيت',serviceAreaId:3,address:'شارع مدرم مبنى 4',recipientName:'علي صالح',isDefault:true,revision:'1'}),updated);
+
+  fixture(addr1);
+  await assert.rejects(client('browser').updateCustomerAddress(browser,11,{label:'البيت',serviceAreaId:3,address:'شارع مدرم مبنى 4',recipientName:'علي صالح',isDefault:true,revision:'1'}),rejected(503));
+
+  const delReqs=[];
+  global.fetch=async request=>{
+   delReqs.push(request);
+   return new Response(null,{status:204});
+  };
+  await client('browser').deleteCustomerAddress(browser,11,'2');
+  assert.equal(delReqs[0].method,'DELETE');
+  assert.equal(new URL(delReqs[0].url).searchParams.get('revision'),'2');
+ }finally{global.fetch=originalFetch}
+});

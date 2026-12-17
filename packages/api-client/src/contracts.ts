@@ -56,3 +56,6 @@ export type UpdateServiceAreaInput=components['schemas']['UpdateServiceAreaInput
 export type ActiveServiceArea=components['schemas']['ActiveServiceArea'];
 export type OperatorServiceArea=components['schemas']['OperatorServiceArea'];
 export type ServiceArea=components['schemas']['ServiceArea'];
+export type CustomerAddress=components['schemas']['CustomerAddress'];
+export type CreateCustomerAddressInput=components['schemas']['CreateCustomerAddressInput'];
+export type UpdateCustomerAddressInput=components['schemas']['UpdateCustomerAddressInput'];
