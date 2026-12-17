@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
@@ -23,6 +24,8 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
+ const [recentReceipt,setRecentReceipt]=useState<{scope:string;id:number}>();
+ const confirmed=recentReceipt?.scope===scope?recentReceipt:undefined;
  const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;cursor?:string;exhausted?:boolean;items:Props['journeyHistory']}>({owner,items:[]});
  const historyCursor=journeyHistory.at(-1)?.journeyId;
  const olderPage=scope&&olderHistoryState.owner===scope&&olderHistoryState.cursor===historyCursor?olderHistoryState:undefined;
@@ -39,7 +42,10 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const storeId=detail?.store.id;
  const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
  useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
- useEffect(()=>setReviewFlow(value=>value?.owner===owner?value:undefined),[owner]);
+ useEffect(()=>{
+  setReviewFlow(value=>value?.owner===owner?value:undefined);
+  setRecentReceipt(value=>value?.scope===owner?value:undefined);
+ },[owner]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
@@ -105,6 +111,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
     }
    }
    const orderId=saved.id;
+   setRecentReceipt({scope,id:orderId});
    setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
@@ -117,8 +124,10 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    return confirmed;
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
+ const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle align="right">محاولة شراء محفوظة</ItemTitle>
+  {receiptLink}
   <Body align="right">المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
@@ -187,6 +196,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
 
 
  return <Stack gap="lg">
+  {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})

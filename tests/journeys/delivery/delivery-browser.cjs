@@ -369,6 +369,14 @@ async function verify() {
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
    assert.equal(order.deliveryDestination.recipientName,'سارة علي');
 
+   const direct=buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true});
+   await direct.click();
+   const confirmedReceipt=buyer.getByTestId('customer-order-receipt');
+   await confirmedReceipt.getByText(`طلب رقم ${order.id}`,{exact:true}).waitFor();
+   await confirmedReceipt.getByText(/خورمكسر مبنى 9/).waitFor();
+   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+   await buyer.waitForURL(u=>!u.searchParams.has('order'));
+
    // Delete the saved address and verify committed order keeps its destination snapshot.
    const addrCard=panel.getByTestId('saved-address-'+addr2.id);
    await addrCard.getByRole('button',{name:'حذف',exact:true}).click();

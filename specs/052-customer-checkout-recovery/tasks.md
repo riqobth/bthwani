@@ -13,3 +13,5 @@ Run the isolated qualification with `--order-readback-only`: place three two-lin
 In Chrome, view two orders belonging to the same synthetic Customer (one pending, one cancelled), switch between all, current and past, and ensure another account's order is never shown. Interrupt and recover the order read; preserve the chosen filter without presenting a false empty state.
 
 Qualify the read-only order receipt in the existing Customer history Chrome journey: open a pending order, reload its link while the orders directory is blocked, reject an invalid link, interrupt and recover the single-order read, and switch accounts on that same link. Assert no command controls or foreign/private snapshot. Unit-test exact IDs, response shape and status handling in the existing API client suite.
+
+In the saved-address checkout journey, open the confirmed receipt from the completion view and verify its recorded destination before returning to the order list.

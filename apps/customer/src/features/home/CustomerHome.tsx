@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import type {
   ActiveServiceArea,
   CustomerAddress,
@@ -16,7 +16,7 @@ import { Market } from "../discovery/Market";
 import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
 import { CustomerOrders, type OrderFilter } from "../orders/CustomerOrders";
-import { CustomerOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { CustomerOrderReceipt, openOrderReceipt } from "../orders/CustomerOrderReceipt";
 
 type Account = {
   orders: Order[];
@@ -136,7 +136,7 @@ export default function Customer() {
                 </Body>
               ))}
               {!unavailable.includes("الطلبات") ? (
-                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} onReceipt={id=>router.replace({pathname:"/",params:{order:String(id)}})} send={send} busy={busy} commit={commit} />
+                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
               ) : null}
             </Stack>
           );

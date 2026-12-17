@@ -7,6 +7,10 @@ import { CustomerOrderSummary } from './CustomerOrder';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
+export function openOrderReceipt(id:number){
+ router.replace({pathname:'/',params:{order:String(id)}});
+}
+
 function OrdersLink(){
  return <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى طلباتي</Button>;
 }

@@ -20,3 +20,5 @@ Customer and Merchant order readback must select each applicable order header an
 Customer order history lets customers alternate between all orders, current work, and terminal history without another request or any change to order state. A failed history read is not an empty filter. Keep the choice during an ordinary refresh and return to all orders after sign-out.
 
 A Customer can open an individual order receipt from their order history, refresh its stable link and view the recorded lines, total, handover and current payment status. The link is read-only, fetches only that order, displays no snapshot during an account-verification or order-read outage and reveals no details to another account. This is product readback, not proof of funds capture or a tax invoice.
+
+After Commerce confirms the exact order, expose its receipt from checkout without disrupting an active multi-Store review. Do not expose a receipt for an unconfirmed reservation.
