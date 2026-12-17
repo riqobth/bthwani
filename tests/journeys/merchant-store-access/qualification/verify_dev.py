@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -102,61 +102,7 @@ try:
  migration_env={**os.environ,'BTHWANI_MIGRATION_DSN':f'postgres://postgres:{pw}@127.0.0.1:{dp}/stores?sslmode=disable'}
  def migrate(*args):
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
- # Prove an actual v2 upgrade, including atomic rejection of incompatible data.
- result=migrate('2')
- check('native locked executor applies v2',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 2' in result.stdout)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
- constraints=lambda:sql("SELECT count(*) FROM pg_constraint WHERE conrelid='scope_probe.stores'::regclass AND conname IN ('store_name_nonempty','store_id_js_safe')")
- check('migration v2 baseline',version()=='2' and constraints()=='0')
- sql("INSERT INTO scope_probe.stores VALUES (30,'')")
- result=migrate()
- check('migration rejects incompatible existing data',result.returncode!=0 and 'store_name_nonempty' in result.stderr)
- check('migration failure atomic and row retained',version()=='2' and constraints()=='0' and sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name=''")=='1')
- sql("UPDATE scope_probe.stores SET name='Synthetic ungranted store' WHERE id=30")
- result=migrate('3')
- check('native locked executor applies v3',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
- result=migrate('3')
- check('native locked executor repeat is no-op',result.returncode==0 and 'MIGRATION_APPLIED_COUNT 0' in result.stdout)
- check('migration applies once with corrected data',version()=='3' and constraints()=='2' and sql("SELECT count(*) FROM public.goose_db_version WHERE version_id=3 AND is_applied")=='1')
- for query,constraint in [
-  ("INSERT INTO scope_probe.stores VALUES (31,'')",'store_name_nonempty'),
-  ("INSERT INTO scope_probe.stores VALUES (0,'invalid')",'store_id_js_safe'),
-  ("INSERT INTO scope_probe.stores VALUES (9007199254740992,'invalid')",'store_id_js_safe')]:
-  result=sp.run(['docker','exec',db,'psql','-X','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores','-c',query],capture_output=True,text=True,timeout=10)
-  check('database rejects '+constraint,result.returncode!=0 and constraint in result.stderr)
- check('corrected row retained',sql("SELECT count(*) FROM scope_probe.stores WHERE id=30 AND name='Synthetic ungranted store'")=='1')
- sql("INSERT INTO scope_probe.stores VALUES (9007199254740991,'Max safe ID')")
- check('maximum safe ID accepted',sql("SELECT count(*) FROM scope_probe.stores WHERE id=9007199254740991")=='1')
- result=migrate('4')
- check('admission migration applies once',result.returncode==0 and version()=='4' and 'MIGRATION_APPLIED_COUNT 1' in result.stdout)
- check('no implicit ownership',sql("SELECT count(*) FROM merchants.store_owners")=='0')
- check('admission repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate('4').stdout)
- check('draft migration applies',migrate('5').returncode==0 and version()=='5')
- check('owner profiles migration applies',migrate('6').returncode==0 and version()=='6')
- check('store publication migration applies',migrate('7').returncode==0 and version()=='7')
- check('store catalog migration applies',migrate('8').returncode==0 and version()=='8')
- check('orders and reservations migration applies',migrate('9').returncode==0 and version()=='9')
- check('finance ledger migration applies',migrate('10').returncode==0 and version()=='10')
- check('atomic order release migration applies',migrate('11').returncode==0 and version()=='11')
- check('pre-expiry schema applies',migrate('15').returncode==0 and version()=='15')
- # Exercise the upgrade with a pre-existing unclaimed offer.
- sql("""INSERT INTO scope_probe.people VALUES (91),(92);
-     INSERT INTO scope_probe.identity_links VALUES (gen_random_uuid(),91);
-     INSERT INTO merchants.merchants VALUES (92,92,'active');
-     INSERT INTO merchants.store_owners VALUES (30,92);
-     INSERT INTO commerce.orders (id,request_id,customer_person_id,store_id,status,currency,total_minor,revision)
-     VALUES (91,gen_random_uuid(),91,30,'ready','YER',500,4);
-     INSERT INTO fulfillment.deliveries (order_id,stage) VALUES (91,'offered');
-     INSERT INTO fulfillment.events VALUES (91,4,91,'request',now()-interval '1 hour')""")
- check('offer upgrade preserves original deadline',migrate('16').returncode==0 and sql("SELECT d.offer_expires_at=e.recorded_at+interval '5 minutes' FROM fulfillment.deliveries d JOIN fulfillment.events e USING(order_id) WHERE d.order_id=91")=='t')
- check('customer can withdraw an expired unclaimed offer',sql("SELECT delivery_status FROM commerce.customer_orders WHERE id=91")=='expired' and sql("SELECT fulfillment.act(provider_subject,91,4,'withdraw',NULL) FROM scope_probe.identity_links WHERE person_id=91")=='5')
- sql("""DELETE FROM fulfillment.events WHERE order_id=91;
-     DELETE FROM fulfillment.deliveries WHERE order_id=91;
-     DELETE FROM commerce.orders WHERE id=91;
-     DELETE FROM merchants.store_owners WHERE store_id=30;
-     DELETE FROM merchants.merchants WHERE id=92;
-     DELETE FROM scope_probe.identity_links WHERE person_id=91;
-     DELETE FROM scope_probe.people WHERE id IN (91,92)""")
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
  check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
  check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
@@ -192,6 +138,46 @@ try:
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
   def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only']):
+   stage='focused delivery/address setup'
+   sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
+   check('focused store draft created',st==200)
+   f_store_id=f_draft['id']
+   check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+   check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+   st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+   check('focused item created',st==200)
+   st,f_city=call(url,'/operator/cities','POST',{'countryCode':'YE','name':'عدن'},token(c[1]))
+   check('focused city created',st==200)
+   st,f_zone=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'خورمكسر'},token(c[1]))
+   check('focused area created',st==200)
+   avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
+   check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
+   focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
+   if sys.argv[1:]==['--addresses-browser-only']:
+    stage='focused customer saved addresses journey'
+    addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
+    check('customer creates, isolates and deletes saved address via API',
+          addr_create[0]==201 and
+          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(b[1]))[0]==404 and
+          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
+          call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}"]),text=True,timeout=110,check=True)
+    check('focused customer saved addresses browser journey',True)
+   else:
+    stage='focused store delivery sources journey'
+    avail_legacy=get(f'/stores/{f_store_id}/availability',a[1])
+    avail_sources=get(f'/stores/{f_store_id}/availability?includeDeliverySources=true',a[1])
+    check('availability projects delivery sources only on opt-in',avail_legacy[0]==200 and 'storeDeliveryEnabled' not in avail_legacy[1] and avail_sources[0]==200 and avail_sources[1]['storeDeliveryEnabled'] and avail_sources[1]['platformDeliveryEnabled'])
+    check('disabling both delivery sources returns 400',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':False,'revision':avail_sources[1]['revision']},token(a[1]))[0]==400)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','sources'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع']),text=True,timeout=110,check=True)
+    avail_after=get(f'/stores/{f_store_id}/availability?includeDeliverySources=true',a[1])[1]
+    check('disabling store delivery blocks new store orders with 409',
+          call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after['revision']},token(a[1]))[0]==200 and
+          call(url,'/orders','POST',{'requestId':'c3400000-0000-4000-8000-000000000022','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'store','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))[0]==409)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   stage='actual web export serving'
   class ExportHTML(html.parser.HTMLParser):
    def __init__(self): super().__init__(); self.assets=[]
@@ -1423,6 +1409,14 @@ try:
          call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after_toggle['revision']},token(d[1]))[0]==200 and
          call(url,'/orders','POST',{**zero_order(22,[(paid_id,1)]),**destination,'deliverySource':'store'},token(a[1]))[0]==409 and
          call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':True,'platformDeliveryEnabled':True,'revision':str(int(avail_after_toggle['revision'])+1)},token(d[1]))[0]==200)
+   stage='Customer saved delivery addresses'
+   addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
+   check('customer creates, isolates and deletes saved address via API',
+         addr_create[0]==201 and
+         call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(other[1]))[0]==404 and
+         call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
+         call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}"]),text=True,timeout=110,check=True)
    mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

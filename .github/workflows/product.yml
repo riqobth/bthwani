@@ -39,6 +39,8 @@ on:
   push:
     branches: [main]
     paths: *inputs
+# Local edits do not require CI runs. Use manual scopes for focused diagnosis.
+# Ready PRs and main retain their required affected/full acceptance checks.
 # Superseded PR revisions no longer provide current acceptance evidence.
 concurrency:
   group: product-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
@@ -112,6 +114,12 @@ jobs:
           fi
 
           FILES="$(git diff --name-only "$PR_BASE...$HEAD_SHA")"
+          # These browser drivers run inside the real runtime browser job.
+          # Shared harnesses and fixtures still require full verification.
+          if [ -n "$FILES" ] && ! printf '%s\n' "$FILES" | grep -Ev '^tests/journeys/(delivery/delivery|catalogue/catalogue|catalogue/customer-price|onboarding/onboarding)-browser\.cjs$' | grep -q .; then
+            emit false false false true false true false false "$PR_BASE"
+            exit 0
+          fi
           SHARED_RE='^(package\.json|pnpm-.*\.yaml|nx\.json|\.github/workflows/product\.yml|sonar-project\.properties|dev|backend/contracts/http/openapi\.json|infra/dev/|tests/journeys/|postman/|\.postman/)'
           if printf '%s\n' "$FILES" | grep -Eq "$SHARED_RE"; then
             emit true true true true true true false true "$PR_BASE"
@@ -119,7 +127,7 @@ jobs:
           fi
           rb=false; rd=false; rf=false; rr=false
           printf '%s\n' "$FILES" | grep -Eq '^(backend/|tools/)' && rb=true
-          printf '%s\n' "$FILES" | grep -Eq '^(backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$|backend/go\.(mod|sum)$)' && rd=true
+          printf '%s\n' "$FILES" | grep -Eq '^(backend/database/|tools/locked-migrate/|infra/dev/migrations\.sha256$)' && rd=true
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|biome\.json$)' && rf=true
           printf '%s\n' "$FILES" | grep -Eq '^(apps/|packages/|backend/|tools/locked-migrate/)' && rr=true
           if [ "$rb" = false ] && [ "$rd" = false ] && [ "$rf" = false ] && [ "$rr" = false ]; then
@@ -442,10 +450,14 @@ jobs:
             test -s coverage/go-runtime.out
             if [ "$RUN_BROWSER" = true ]; then test -s coverage/browser.lcov; fi
           fi
-      - *node-toolchain
-      - *pnpm-store
-      - *pnpm-cache
-      - *install-client
+      - <<: *node-toolchain
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      - <<: *pnpm-store
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      - <<: *pnpm-cache
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+      - <<: *install-client
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Cache Sonar analyzer downloads

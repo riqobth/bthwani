@@ -88,6 +88,26 @@ try:
         check("upgrade to v5 does not grant direct Store writes",result[0]==0 and version()=="5" and sql("SELECT NOT has_table_privilege('scope_runtime','scope_probe.stores','INSERT,UPDATE,DELETE')")=="t")
         result=finish(start(migrations,6))
         check("v6 preserves runtime privilege separation",result[0]==0 and version()=="6" and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,15))
+        check("pre-expiry schema applies",result[0]==0 and version()=="15")
+        sql("""INSERT INTO scope_probe.people VALUES (91),(92);
+            INSERT INTO scope_probe.identity_links VALUES (gen_random_uuid(),91);
+            INSERT INTO merchants.merchants VALUES (92,92,'active');
+            INSERT INTO merchants.store_owners VALUES (30,92);
+            INSERT INTO commerce.orders (id,request_id,customer_person_id,store_id,status,currency,total_minor,revision)
+            VALUES (91,gen_random_uuid(),91,30,'ready','YER',500,4);
+            INSERT INTO fulfillment.deliveries (order_id,stage) VALUES (91,'offered');
+            INSERT INTO fulfillment.events VALUES (91,4,91,'request',now()-interval '1 hour')""")
+        result=finish(start(migrations,16))
+        check("offer upgrade preserves original deadline",result[0]==0 and sql("SELECT d.offer_expires_at=e.recorded_at+interval '5 minutes' FROM fulfillment.deliveries d JOIN fulfillment.events e USING(order_id) WHERE d.order_id=91")=="t")
+        check("customer can withdraw an expired unclaimed offer",sql("SELECT delivery_status FROM commerce.customer_orders WHERE id=91")=="expired" and sql("SELECT fulfillment.act(provider_subject,91,4,'withdraw',NULL) FROM scope_probe.identity_links WHERE person_id=91")=="5")
+        sql("""DELETE FROM fulfillment.events WHERE order_id=91;
+            DELETE FROM fulfillment.deliveries WHERE order_id=91;
+            DELETE FROM commerce.orders WHERE id=91;
+            DELETE FROM merchants.store_owners WHERE store_id=30;
+            DELETE FROM merchants.merchants WHERE id=92;
+            DELETE FROM scope_probe.identity_links WHERE person_id=91;
+            DELETE FROM scope_probe.people WHERE id IN (91,92)""")
         result=finish(start(migrations,21))
         check("existing v21 reached before domain ownership upgrade",result[0]==0 and version()=="21")
         sql("INSERT INTO scope_probe.people VALUES (7001); INSERT INTO scope_probe.identity_links VALUES ('11111111-1111-4111-8111-111111117001',7001); INSERT INTO scope_probe.grants VALUES (7001,30,NULL)")
@@ -480,6 +500,12 @@ try:
             store_sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL enforces Store delivery source configuration",store_sources.returncode==0)
         check("store delivery sources fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,65))
+        check("v65 preserves orders, stock, ledger and keeps customer_addresses private",result[0]==0 and version()=="65" and before_eligibility==committed_order_state() and sql("SELECT has_table_privilege('scope_runtime','geography.customer_saved_addresses','SELECT') AND NOT has_table_privilege('scope_runtime','geography.customer_addresses','SELECT')")=="t")
+        with (SOURCE.parent/"tests/customer_addresses.sql").open() as fixture:
+            addr_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL enforces Customer saved addresses isolation, defaults, limits and inactive areas",addr_fixture.returncode==0)
+        check("customer addresses fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
