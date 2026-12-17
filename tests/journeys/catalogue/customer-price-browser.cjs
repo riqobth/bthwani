@@ -2,6 +2,7 @@ const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
+const {randomUUID}=require('node:crypto');
 const assert=require('node:assert/strict');
 
 async function verify(){
@@ -324,6 +325,46 @@ async function verify(){
    await card.getByText('ملغى',{exact:true}).waitFor();
    const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
    assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   stage='recover the committed Store while an independent Store remains pending after restart';
+   const secondStoreOffers=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   const secondOffer=secondStoreOffers.find(item=>item.id===secondItemId);
+   const pendingReview={storeId:secondStoreId,requestId:randomUUID(),handoverMethod:'pickup',items:[{itemId:secondItemId,quantity:2,
+    expected:{title:secondOffer.title,unit:secondOffer.unit,priceMinor:secondOffer.priceMinor,currency:secondOffer.currency}}]};
+   const firstReview={...result.request().postDataJSON(),requestId:randomUUID()};
+   const browserWrites={Origin:url};
+   const attemptsURL=url+'/orders/checkout-attempts';
+   for(const data of [firstReview,pendingReview]){
+    const prepared=await page.request.put(url+'/orders/checkout-attempt',{headers:browserWrites,data});
+    assert.equal(prepared.status(),200);
+   }
+   const lost=await page.request.post(url+'/orders',{headers:browserWrites,data:firstReview});
+   assert.equal(lost.status(),200);
+   const committedAfterLoss=await lost.json();
+   const getAttempts=async()=>{
+    const current=await page.request.get(attemptsURL);
+    assert.equal(current.status(),200);
+    return (await current.json()).map(attempt=>attempt.requestId).sort();
+   };
+   assert.deepEqual(await getAttempts(),[firstReview.requestId,pendingReview.requestId].sort());
+   const writesBeforeRecovery=packWrites.length;
+   await navigate(url+'/?shop='+storeId);
+   await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).waitFor();
+   await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+   await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
+   assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
+   assert.equal(packWrites.length,writesBeforeRecovery);
+   const siblingReceipt=await page.request.get(url+'/orders/requests/'+pendingReview.requestId);
+   assert.equal(siblingReceipt.status(),404);
+   const afterStock=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
+   assert.equal(afterStock.find(item=>item.id===secondItemId).stockQty,secondOffer.stockQty);
+   const closedSibling=await page.request.post(url+'/orders/checkout-attempt/'+pendingReview.requestId+'/close',{headers:browserWrites});
+   assert.equal(closedSibling.status(),200);
+   const recoveredCard=page.getByText('طلب رقم '+committedAfterLoss.id,{exact:true}).locator('..');
+   await recoveredCard.getByText('إلغاء الطلب',{exact:true}).click();
+   await recoveredCard.getByText('تأكيد الإلغاء',{exact:true}).click();
+   await recoveredCard.getByText('ملغى',{exact:true}).waitFor();
+   console.log('PASS actual Customer reload recovers one lost reply without reordering while another Store remains untouched');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();

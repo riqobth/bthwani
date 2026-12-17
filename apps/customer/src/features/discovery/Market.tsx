@@ -11,7 +11,7 @@ import type { CartDraftBook } from './useCartDraftBook';
 import { BasketReview } from './BasketReview';
 import { recordReviewOutcome,type BasketReviewFlow } from './basket-review-flow';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
+type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
 export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBook}:Props){
@@ -38,7 +38,18 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
- const retry=scope?pending:null;
+ const [recoveryView,setRecoveryView]=useState<{scope:string;requestId:string|null}>();
+ const activeAttempts=scope?pending:[];
+ const recovery=recoveryView?.scope===scope?recoveryView:undefined;
+ const retry=activeAttempts.find(attempt=>String(attempt.storeId)===shop)
+  ?? (shop===undefined&&recovery?.requestId!==null?
+   activeAttempts.find(attempt=>attempt.requestId===recovery?.requestId)??activeAttempts[0]:undefined);
+ function showRecovery(requestId:string|null){
+  if(!scope)return;
+  setRecoveryView({scope,requestId});router.setParams({shop:undefined});
+ }
+ // biome-ignore lint/correctness/useExhaustiveDependencies: the owner is the boundary of recovery navigation.
+ useEffect(()=>setRecoveryView(undefined),[owner]);
  const [confirmClose,setConfirmClose]=useState(false);
  const [blockedReview,setBlockedReview]=useState<{scope:string;requestId:string}>();
  const recoveryBlocked=blockedReview?.scope===scope&&blockedReview?.requestId===retry?.requestId;
@@ -96,7 +107,10 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  }
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle align="right">محاولة شراء محفوظة</ItemTitle>
-  <Body align="right">راجع المنتجات المحفوظة. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
+  <Body align="right">المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
+  {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
+   <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
+  <Button disabled={busy} onPress={()=>showRecovery(null)}>متابعة التسوق في متاجر أخرى</Button>
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body align="right" emphasis="strong">{i.expected.title}</Body>
    <Body align="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
@@ -147,6 +161,9 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
 
 
  return <Stack gap="lg">
+  {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
+   المحاولات المحفوظة ({activeAttempts.length})
+  </Button>:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   <Row gap="sm" flexWrap="wrap">
    {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}

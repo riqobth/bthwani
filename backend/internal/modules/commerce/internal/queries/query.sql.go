@@ -231,6 +231,17 @@ func (q *Queries) GuardCheckoutAttempt(ctx context.Context, arg GuardCheckoutAtt
 	return result, err
 }
 
+const listCheckoutAttempts = `-- name: ListCheckoutAttempts :one
+SELECT commerce.list_checkout_attempts($1::uuid)::jsonb AS attempts
+`
+
+func (q *Queries) ListCheckoutAttempts(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCheckoutAttempts, subject)
+	var attempts []byte
+	err := row.Scan(&attempts)
+	return attempts, err
+}
+
 const listCustomerOrderItems = `-- name: ListCustomerOrderItems :many
 SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor
 FROM commerce.customer_order_items WHERE provider_subject = $1 AND order_id = $2 ORDER BY item_id

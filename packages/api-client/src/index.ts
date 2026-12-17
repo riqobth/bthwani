@@ -298,6 +298,25 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseReviewedCheckout(r.data);
   }),
+  listCheckoutAttempts:(s:Session)=>bounded(async signal=>{
+   if(!contexts.has(s))throw new ServiceError(400);
+   const headers=writeHeaders(s);
+   const r=await api.GET('/orders/checkout-attempts',{signal,headers});
+   // An older API may run during deployment. Recover its legacy attempt
+   // without replaying any write or extending the read deadline.
+   if(r.response.status===404){
+    const legacy=await api.GET('/orders/checkout-attempt',{signal,headers,params:{query:{includeHandover:true}}});
+    if(legacy.response.status===404)return [];
+    if(!legacy.response.ok)throw new ServiceError(legacy.response.status);
+    return [parseReviewedCheckout(legacy.data)];
+   }
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data)||r.data.length>20)throw new ServiceError(503);
+   const attempts=r.data.map(value=>parseReviewedCheckout(value));
+   if(new Set(attempts.map(a=>a.storeId)).size!==attempts.length||
+      new Set(attempts.map(a=>a.requestId)).size!==attempts.length)throw new ServiceError(503);
+   return attempts;
+  }),
   saveCheckoutAttempt:(s:Session,body:ReviewedCheckout)=>bounded(async signal=>{
    if(!contexts.has(s))throw new ServiceError(400);
    const reviewed=parseReviewedCheckout(body,400);

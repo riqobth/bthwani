@@ -441,6 +441,9 @@ try:
             privacy=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL enforces pre-claim Captain destination privacy across offer, claim, authorize and reoffer",privacy.returncode==0)
         check("synthetic Captain privacy fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,54))
+        if result[0]:print("Store-scoped checkout migration diagnostic",result[2][-2000:],flush=True)
+        check("v54 preserves retained reviews and commerce data; list privilege does not grant table access",result[0]==0 and version()=="54" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_attempts(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_attempts','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

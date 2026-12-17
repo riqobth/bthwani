@@ -231,6 +231,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/checkout-attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List the authenticated Person’s active immutable Store reviews. No order, reservation or payment is created. */
+        get: operations["ListCheckoutAttempts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/checkout-attempt": {
         parameters: {
             query?: never;
@@ -238,7 +255,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Return the authenticated Person’s active reviewed checkout attempt. No order, reservation or payment is created. */
+        /** @description Return one active reviewed checkout selected deterministically for legacy clients. No order, reservation or payment is created. */
         get: operations["GetCheckoutAttempt"];
         /** @description Persist a reviewed immutable single-Store intent before order creation. Replay of the same active intent is safe. A different active intent or a closed request identity conflicts; preparation has no stock or money effect. */
         put: operations["SaveCheckoutAttempt"];
@@ -2861,6 +2878,57 @@ export interface operations {
             };
             /** @description No committed order visible for this customer and request ID */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListCheckoutAttempts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner-scoped active reviewed checkouts, one per Store; an empty list means none */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewedCheckoutInput"][];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

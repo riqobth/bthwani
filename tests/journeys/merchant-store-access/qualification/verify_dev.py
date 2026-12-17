@@ -1088,6 +1088,16 @@ try:
   abandoned={**version_req,'requestId':'82010000-0000-4000-8000-000000000010'}
   abandon_path=attempt_path+'/'+abandoned['requestId']+'/close'
   check('no active attempt before reviewed preparation',get(attempt_path,a[1])[0]==404)
+  stage='independent Store checkout recovery'
+  second_pending={**abandoned,'storeId':pub_id+100000,'requestId':'82010000-0000-4000-8000-000000000091'}
+  first_pending={**abandoned,'requestId':'82010000-0000-4000-8000-000000000090'}
+  with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+   distinct=list(pool.map(lambda body:call(url,attempt_path,'PUT',body,token(a[1])),[first_pending,second_pending]))
+  check('concurrent reviews for separate Stores both persist',distinct==[(200,first_pending),(200,second_pending)])
+  check('owner can recover every active Store; other accounts see none',get('/orders/checkout-attempts',a[1])==(200,[first_pending,second_pending]) and get('/orders/checkout-attempts',b[1])==(200,[]) and call(url,'/orders/checkout-attempts')[0]==401)
+  for pending,remaining in ((first_pending,[second_pending]),(second_pending,[])):
+   check('explicit close retires only the selected Store command',call(url,attempt_path+'/'+pending['requestId']+'/close','POST',None,token(a[1]))==(200,{'requestId':pending['requestId']}) and get('/orders/checkout-attempts',a[1])==(200,remaining))
+  check('independent preparation and closure leave order, inventory and money untouched',attempt_effects()==before_attempt)
   check('reviewed preparation requires a linked actor and reviewed lines',call(url,attempt_path,'PUT',abandoned)[0]==401 and call(url,attempt_path,'PUT',{**abandoned,'items':[{'itemId':8201,'quantity':1}]},token(a[1]))[0]==400)
   # Competing reviewed saves from the same actor must converge to exactly
   # one active identity; retries of the winner must remain exact.
@@ -1303,10 +1313,10 @@ try:
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]
-   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
+   check('actual Customer browser creates free pickup, scheduled pickup and mixed order',len(created_browser)==3+2*int(pack_id is not None) and len(browser_free)==2 and len(browser_mixed)==1 and all(o.get('handoverMethod')=='pickup' for o in created_browser) and all(o['status']=='cancelled' and o['paymentStatus']=='not_required' for o in browser_free) and sorted((i['itemId'],i['quantity'],i['lineTotalMinor']) for i in browser_mixed[0]['items'])==sorted([(paid_id,1,150),(free_id,1,0)]))
    if pack_id is not None:
     pack_orders=[o for o in created_browser if o['totalMinor']==900]
-    check('fixed pack browser order preserves original measured label and exact reservation release',len(pack_orders)==1 and pack_orders[0]['status']=='cancelled' and pack_orders[0]['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={pack_orders[0]['id']}")=='released:3' and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
+    check('both fixed pack browser orders preserve exact reviewed quantities and release stock once',len(pack_orders)==2 and all(o['status']=='cancelled' and o['items']==[{'itemId':pack_id,'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','unitPriceMinor':300,'quantity':3,'lineTotalMinor':900}] and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={o['id']}")=='released:3' for o in pack_orders) and get(f'/stores/{pub_id}/items/{pack_id}/stock',d[1])[1]['availableQty']==8)
    browser_order=browser_mixed[0]
    status,released=call(url,f"/orders/{browser_order['id']}/cancel",'POST',{'revision':browser_order['revision']},token(a[1]))
    check('mixed browser order cancellation restores shared stock without payment',status==200 and released['status']=='cancelled' and get('/wallet',a[1])[1]==wallet_before and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5)

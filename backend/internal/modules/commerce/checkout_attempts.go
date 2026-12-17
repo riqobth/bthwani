@@ -100,6 +100,29 @@ func (a Commerce) GetCheckoutAttempt(w http.ResponseWriter, r *http.Request, par
 	httpapi.WriteJSON(w, 200, input)
 }
 
+func (a Commerce) ListCheckoutAttempts(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.ListCheckoutAttempts(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	var reviews []json.RawMessage
+	if err != nil || json.Unmarshal(raw, &reviews) != nil || reviews == nil || len(reviews) > 20 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	result := make([]httpapi.CreateOrderInput, 0, len(reviews))
+	for _, review := range reviews {
+		input, _, _, ok := decodeCreateOrder(bytes.NewReader(review))
+		if !ok || !validReviewedCheckout(input) {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		result = append(result, input)
+	}
+	httpapi.WriteJSON(w, 200, result)
+}
+
 func (a Commerce) CloseCheckoutAttempt(w http.ResponseWriter, r *http.Request, requestId uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {

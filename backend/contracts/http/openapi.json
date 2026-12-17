@@ -2623,6 +2623,98 @@
         "description": "Read the committed order for the authenticated customer and original checkout request ID without creating or changing an order. A 404 means no matching committed order is visible, not proof an earlier in-flight command failed. Reconcile only the same original intent."
       }
     },
+    "/orders/checkout-attempts": {
+      "get": {
+        "operationId": "ListCheckoutAttempts",
+        "responses": {
+          "200": {
+            "description": "Owner-scoped active reviewed checkouts, one per Store; an empty list means none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewedCheckoutInput"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "description": "List the authenticated Person’s active immutable Store reviews. No order, reservation or payment is created."
+      }
+    },
     "/orders/checkout-attempt": {
       "get": {
         "operationId": "GetCheckoutAttempt",
@@ -2759,7 +2851,7 @@
             }
           }
         },
-        "description": "Return the authenticated Person’s active reviewed checkout attempt. No order, reservation or payment is created."
+        "description": "Return one active reviewed checkout selected deterministically for legacy clients. No order, reservation or payment is created."
       },
       "put": {
         "operationId": "SaveCheckoutAttempt",
