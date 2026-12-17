@@ -2018,10 +2018,13 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}",alternate]),text=True,timeout=110,check=True)
    stage='Customer order history on the qualified runtime'
    current_orders=get('/orders',a[1])[1]
-   active_id=next(row['id'] for row in current_orders if row['status'] in ('pending','accepted','ready'))
-   past_id=next(row['id'] for row in current_orders if row['status'] in ('completed','cancelled','rejected'))
+   newest_orders=sorted(current_orders,key=lambda row:row['id'],reverse=True)[:20]
+   check('bounded history matches the newest exact owned orders in the existing runtime',
+         get('/orders/page?state=all',a[1])==(200,{'items':newest_orders,'more':len(current_orders)>20}))
+   active_id=next(row['id'] for row in newest_orders if row['status'] in ('pending','accepted','ready'))
+   past_id=next(row['id'] for row in newest_orders if row['status'] in ('completed','cancelled','rejected'))
    foreign_orders=get('/orders',b[1])[1]
-   foreign_id=foreign_orders[0]['id'] if foreign_orders else None
+   foreign_id=max((row['id'] for row in foreign_orders),default=None)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,a[2:],b[2:],d[2:],[active_id,past_id,foreign_id]]),text=True,timeout=100,check=True)
    check('Customer order filters recover and isolate accounts on the qualified runtime',True)
    mixed_coverage([])

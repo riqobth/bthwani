@@ -714,6 +714,7 @@ async function verify() {
    };
    await merchantOrderRecovery(merchant,order);
    const storeOrdersPath=`/stores/${order.storeId}/orders`;
+   const merchantPage=u=>u.origin===url&&u.pathname===storeOrdersPath+'/page';
    const markReadyPath=storeOrdersPath+`/${order.id}/transition`;
    const refreshMerchant=merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true});
    let preparationWrites=0;
@@ -721,16 +722,16 @@ async function verify() {
     assert.equal(route.request().postDataJSON().action,'mark_ready');
     assert.equal(++preparationWrites,1);
     assert.equal((await route.fetch()).status(),200);
-    await merchant.route(u=>u.pathname===storeOrdersPath,read=>
+    await merchant.route(merchantPage,read=>
      read.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
     await route.abort();
    },{times:1});
    await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).click();
    await merchant.getByText('لم يتأكد الرد على الإجراء. حدّث الطلبات للتحقق قبل تكراره.',{exact:true}).waitFor();
    assert.equal(await merchantCard.getByRole('button',{name:'تجهيز الطلب',exact:true}).count(),0);
-   const readyRead=merchant.waitForResponse(r=>new URL(r.url()).pathname===storeOrdersPath&&r.status()===200);
+   const readyRead=merchant.waitForResponse(r=>merchantPage(new URL(r.url()))&&r.request().method()==='GET'&&r.status()===200);
    await refreshMerchant.click();
-   assert.equal((await (await readyRead).json()).find(row=>row.id===order.id)?.status,'ready');
+   assert.equal((await (await readyRead).json()).items.find(row=>row.id===order.id)?.status,'ready');
    assert.equal(preparationWrites,1);
    console.log('PASS Merchant retries only reads after a lost preparation response and failed readback');
    await buyer.getByText('تحديث الآن',{exact:true}).click();
