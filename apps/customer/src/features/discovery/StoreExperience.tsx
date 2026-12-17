@@ -268,12 +268,15 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
        })}
       </Row>
      </Stack>:null}
-     <Body color="muted">اختر منطقة التوصيل المخدومة وأدخل بيانات المستلم.</Body>
+     <Body color="muted">اختر منطقة التوصيل وأدخل بيانات المستلم. عند تغيير المنطقة، اكتب عنوان الشارع من جديد.</Body>
      <Row gap="sm" flexWrap="wrap">
       {store.serviceAreas.map(area=>{
        const selected=effectiveAreaId===area.serviceAreaId;
        return <Button key={area.serviceAreaId} compact selected={selected} variant={selected?'tonal':'secondary'}
-        disabled={busy} onPress={()=>setSelectedAreaId(area.serviceAreaId)}>
+        disabled={busy} onPress={()=>{
+         if(effectiveAreaId!==undefined&&effectiveAreaId!==area.serviceAreaId)setAddress('');
+         setSelectedAreaId(area.serviceAreaId);
+        }}>
         {`${area.cityName} — ${area.serviceAreaName}`}
        </Button>;
       })}

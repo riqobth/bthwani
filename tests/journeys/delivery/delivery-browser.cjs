@@ -6,7 +6,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 
 async function verify() {
- const [url, customer, captain, merchantLogin, review, storeName, areaLabel] = JSON.parse(readFileSync(0,'utf8'));
+ const [url, customer, captain, merchantLogin, review, storeName, areaLabel, alternateAreaLabel] = JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const coverage = new BrowserCoverage();
  const browser = await launchBrowser();
@@ -172,6 +172,16 @@ async function verify() {
    await panel.getByText('عناويني المحفوظة (2)',{exact:true}).waitFor();
    assert.ok(await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).isEnabled());
 
+   const savedCard=panel.getByTestId('saved-address-'+addr2.id);
+   await savedCard.getByRole('button',{name:'تعديل',exact:true}).click();
+   const savedStreet=form.getByLabel('عنوان التوصيل المحفوظ');
+   await form.getByRole('button',{name:areaLabel,exact:true}).click();
+   assert.equal(await savedStreet.inputValue(),'خورمكسر مبنى 9');
+   await form.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
+   assert.equal(await savedStreet.inputValue(),'','editing a different area must not reuse the old street');
+   assert.ok(await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).isDisabled());
+   await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
+
    // One-tap saved address fill at checkout.
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
@@ -179,11 +189,24 @@ async function verify() {
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
    await savedPicker.waitFor();
    await savedPicker.getByRole('button',{name:new RegExp('^العمل \\(')}).click();
+   const checkoutArea=buyer.getByTestId('checkout-handover-choice');
+   const street=checkoutArea.getByLabel('عنوان التوصيل',{exact:true});
+   const confirm=buyer.getByRole('button',{name:'تأكيد الطلب',exact:true});
+   await checkoutArea.getByRole('button',{name:areaLabel,exact:true}).click();
+   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
+   await checkoutArea.getByRole('button',{name:alternateAreaLabel,exact:true}).click();
+   assert.equal(await street.inputValue(),'','checkout must not silently carry a street into another area');
+   assert.ok(await confirm.isDisabled());
+   assert.equal(await checkoutArea.getByLabel('اسم المستلم',{exact:true}).inputValue(),'سارة علي');
+   await savedPicker.getByRole('button',{name:/^العمل /}).click();
+   assert.equal(await street.inputValue(),'خورمكسر مبنى 9');
+   assert.ok(await confirm.isEnabled());
    const orderRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
    await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).click();
    const orderResp=await orderRes;
    assert.equal(orderResp.status(),200);
    const order=await orderResp.json();
+   assert.equal(order.deliveryDestination.serviceAreaId,addr2.serviceAreaId);
    assert.equal(order.deliveryDestination.address,'خورمكسر مبنى 9');
    assert.equal(order.deliveryDestination.recipientName,'سارة علي');
 
@@ -199,7 +222,7 @@ async function verify() {
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await buyer.setViewportSize({width:1280,height:800});
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   console.log('PASS Customer saved addresses CRUD, account isolation, one-tap checkout and snapshot preservation');
+   console.log('PASS Customer saved address isolation, area change confirmation, one-tap checkout and snapshot preservation');
    return;
   }
   const courier=await open('captain',captain);

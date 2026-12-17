@@ -138,6 +138,16 @@ try:
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
   def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
+  def alternate_address_area(city,store_id,operator,merchant):
+   status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
+   check('second service area available for address qualification',status==200)
+   path=f'/stores/{store_id}/availability?includeServiceAreas=true'
+   status,current=get(path,merchant[1])
+   assert status==200
+   payload={key:current[key] for key in ('acceptingOrders','pauseReason','pickupEnabled','deliveryEnabled','revision')}
+   payload['serviceAreaIds']=[a['serviceAreaId'] for a in current['serviceAreas']]+[area['id']]
+   check('Store covers both address qualification areas',call(url,path,'PUT',payload,token(merchant[1]))[0]==200)
+   return f"{city['name']} — {area['name']}"
   if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
@@ -157,13 +167,14 @@ try:
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
    if sys.argv[1:]==['--addresses-browser-only']:
     stage='focused customer saved addresses journey'
+    alternate=alternate_address_area(f_city,f_store_id,c,a)
     addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
     check('customer creates, isolates and deletes saved address via API',
           addr_create[0]==201 and
           call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(b[1]))[0]==404 and
           call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':f_zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
           call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}"]),text=True,timeout=110,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],b[2:],a[2:],focused_req,'متجر سريع',f"{f_city['name']} — {f_zone['name']}",alternate]),text=True,timeout=110,check=True)
     check('focused customer saved addresses browser journey',True)
    else:
     stage='focused store delivery sources journey'
@@ -1410,13 +1421,14 @@ try:
          call(url,'/orders','POST',{**zero_order(22,[(paid_id,1)]),**destination,'deliverySource':'store'},token(a[1]))[0]==409 and
          call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':True,'platformDeliveryEnabled':True,'revision':str(int(avail_after_toggle['revision'])+1)},token(d[1]))[0]==200)
    stage='Customer saved delivery addresses'
+   alternate=alternate_address_area(zone_city,pub_id,op,d)
    addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
    check('customer creates, isolates and deletes saved address via API',
          addr_create[0]==201 and
          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'1'},token(other[1]))[0]==404 and
          call(url,f"/me/addresses/{addr_create[1]['id']}",'PUT',{'label':'x','serviceAreaId':zone['id'],'address':'y','recipientName':'z','isDefault':True,'revision':'99'},token(a[1]))[0]==409 and
          call(url,f"/me/addresses/{addr_create[1]['id']}?revision={addr_create[1]['revision']}",'DELETE',headers=token(a[1]))[0]==204)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}"]),text=True,timeout=110,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','addresses'],input=json.dumps([url,a[2:],other[2:],d[2:],platform_req,pub_store['name'],f"{zone_city['name']} — {zone['name']}",alternate]),text=True,timeout=110,check=True)
    mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

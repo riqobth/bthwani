@@ -40,7 +40,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
   setEditingId(item.id);
   setEditingRevision(item.revision);
   setLabel(item.label);
-  setServiceAreaId(item.serviceAreaActive ? item.serviceAreaId : undefined);
+  setServiceAreaId(item.serviceAreaId);
   setRecipientName(item.recipientName);
   setAddress(item.address);
   setIsDefault(item.isDefault);
@@ -160,7 +160,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
     <Stack testID="address-form" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
      <ItemTitle align="right">{editingId !== null ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
      <Field align="right" aria-label="تسمية العنوان" placeholder="مثال: المنزل أو العمل" maxLength={60} value={label} disabled={busy} onChangeText={setLabel} />
-     <Body align="right" color="muted">اختر منطقة الخدمة</Body>
+     <Body align="right" color="muted">اختر منطقة الخدمة. عند تغييرها، اكتب عنوان الشارع من جديد.</Body>
      {!serviceAreas.length ? (
       <Body align="right" color="warning">لا توجد مناطق خدمة مفعّلة حاليًا.</Body>
      ) : (
@@ -174,7 +174,10 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
           selected={selected}
           variant={selected ? 'primary' : 'secondary'}
           disabled={busy}
-          onPress={() => setServiceAreaId(area.serviceAreaId)}
+          onPress={() => {
+           if (serviceAreaId !== undefined && serviceAreaId !== area.serviceAreaId) setAddress('');
+           setServiceAreaId(area.serviceAreaId);
+          }}
          >
           {`${area.cityName} — ${area.serviceAreaName}`}
          </Button>
