@@ -1170,6 +1170,12 @@ export interface components {
         DeliveryResult: {
             revision: string;
         };
+        DeliveryAreaSnapshot: {
+            /** Format: int64 */
+            serviceAreaId: number;
+            cityName: string;
+            serviceAreaName: string;
+        };
         CaptainTask: {
             /** Format: int64 */
             orderId: number;
@@ -1184,6 +1190,10 @@ export interface components {
              * @description Remaining server time in seconds. Present only for an open offer.
              */
             offerSeconds?: number;
+            /** @description Coarse city and service area snapshot for an open offer. Present only while offered when the order captured a delivery destination. */
+            deliveryArea?: components["schemas"]["DeliveryAreaSnapshot"];
+            /** @description Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination. */
+            deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {

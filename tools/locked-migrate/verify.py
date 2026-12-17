@@ -434,6 +434,13 @@ try:
             handover=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL preserves committed handover and releases a ready unassigned delivery exactly once",handover.returncode==0)
         check("synthetic order handover fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
+        result=finish(start(migrations,53))
+        if result[0]:print("Captain destination privacy migration diagnostic",result[2][-2000:],flush=True)
+        check("v53 preserves retained orders, stock, ledger, attempts and keeps orders table private",result[0]==0 and version()=="53" and before_policy==committed_order_state() and sql(attempt_snapshot)==before_rollback and sql("SELECT has_table_privilege('scope_runtime','fulfillment.captain_board','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/captain_task_destination_privacy.sql").open() as fixture:
+            privacy=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL enforces pre-claim Captain destination privacy across offer, claim, authorize and reoffer",privacy.returncode==0)
+        check("synthetic Captain privacy fixture rolls back cleanly",before_handover_finance==financial_state() and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

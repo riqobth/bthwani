@@ -9430,6 +9430,33 @@
           }
         }
       },
+      "DeliveryAreaSnapshot": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "serviceAreaId",
+          "cityName",
+          "serviceAreaName"
+        ],
+        "properties": {
+          "serviceAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "cityName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "serviceAreaName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      },
       "CaptainTask": {
         "type": "object",
         "additionalProperties": false,
@@ -9469,6 +9496,14 @@
             "format": "int32",
             "minimum": 1,
             "description": "Remaining server time in seconds. Present only for an open offer."
+          },
+          "deliveryArea": {
+            "$ref": "#/components/schemas/DeliveryAreaSnapshot",
+            "description": "Coarse city and service area snapshot for an open offer. Present only while offered when the order captured a delivery destination."
+          },
+          "deliveryDestination": {
+            "$ref": "#/components/schemas/OrderDeliveryDestination",
+            "description": "Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination."
           }
         }
       },

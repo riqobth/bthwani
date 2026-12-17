@@ -320,7 +320,28 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   const offer={orderId:9,storeId:7,stage:'offered',revision:'4',offerSeconds:60};
   fixture([offer]);
   assert.deepEqual(await client('browser').captainTasks(s),[offer]);
-  for(const invalid of [{...offer,offerSeconds:0},{...offer,offerSeconds:undefined},{...offer,stage:'expired'},{...offer,stage:'assigned'}]){
+  const area={serviceAreaId:3,cityName:'صنعاء',serviceAreaName:'السبعين'};
+  const destination={...area,address:'شارع الستين',recipientName:'عميل'};
+  const offeredWithArea={...offer,deliveryArea:area};
+  fixture([offeredWithArea]);
+  assert.deepEqual(await client('browser').captainTasks(s),[offeredWithArea]);
+  const assignedWithDest={orderId:9,storeId:7,stage:'assigned',revision:'5',deliveryDestination:destination};
+  fixture([assignedWithDest]);
+  assert.deepEqual(await client('browser').captainTasks(s),[assignedWithDest]);
+  const pickedWithDest={...task,deliveryDestination:destination};
+  fixture([pickedWithDest]);
+  assert.deepEqual(await client('browser').captainTasks(s),[pickedWithDest]);
+  for(const invalid of [
+   {...offer,offerSeconds:0},
+   {...offer,offerSeconds:undefined},
+   {...offer,stage:'expired'},
+   {...offer,stage:'assigned'},
+   {...offer,deliveryDestination:destination},
+   {...offer,deliveryArea:{...area,cityName:''}},
+   {...offer,deliveryArea:{...area,extra:'x'}},
+   {...assignedWithDest,deliveryArea:area},
+   {...pickedWithDest,deliveryArea:area}
+  ]){
    fixture([invalid]);
    await assert.rejects(client('browser').captainTasks(s),rejected(503));
   }

@@ -639,8 +639,9 @@ try:
   check('re-enabling delivery restores delivery request eligibility',st==200 and restored_delivery=={**default_availability,'weeklyHours':all_day_hours,'revision':'10'})
   check('new offer invalidates previous claim revision',delivery(a,'request',5)==(200,{'revision':'6'}) and delivery(cap1,'claim',4)[0]==409)
   check('offer board excludes others and expired availability',get('/orders/deliveries',b[1])==(200,[]) and get('/orders/deliveries',cap2[1])==(200,[]) and delivery(cap2,'claim',6)[0]==404)
+  expected_area={'serviceAreaId':int(route_area),'cityName':shipment['deliveryDestination']['cityName'],'serviceAreaName':shipment['deliveryDestination']['serviceAreaName']}
   status,offers=get('/orders/deliveries',cap1[1])
-  check('minimal timed Captain offer',status==200 and len(offers)==1 and 0<offers[0].pop('offerSeconds')<=300 and offers==[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6'}])
+  check('minimal timed Captain offer with coarse deliveryArea and no private fields',status==200 and len(offers)==1 and 0<offers[0].pop('offerSeconds')<=300 and 'deliveryDestination' not in offers[0] and 'Synthetic carrier street' not in json.dumps(offers[0]) and 'Synthetic Customer' not in json.dumps(offers[0]) and offers==[{'orderId':delivery_id,'storeId':pub_id,'stage':'offered','revision':'6','deliveryArea':expected_area}])
   check('stop hides offers and blocks claim',set_window(cap1,2,0)==(200,{'revision':'3'}) and get('/orders/deliveries',cap1[1])==(200,[]) and delivery(cap1,'claim',6)[0]==404)
   check('late retry cannot undo stop',set_window(cap1,1,duration)[0]==409 and get(availability,cap1[1])==(200,{'revision':'3','remainingSeconds':0}))
   check('both Captains opt in',set_window(cap1,3,60)[0]==200 and set_window(cap2,1,60)[0]==200)
@@ -667,18 +668,24 @@ try:
   check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
   winner=claims.index((200,{'revision':'8'}))
   captain,other=[cap1,cap2][winner],[cap2,cap1][winner]
-  check('accepted task has no deadline',offer_deadline()=='' and 'offerSeconds' not in get('/orders/deliveries',captain[1])[1][0])
+  assigned_task=get('/orders/deliveries',captain[1])[1][0]
+  check('accepted task has no deadline and exposes full destination',offer_deadline()=='' and 'offerSeconds' not in assigned_task and 'deliveryArea' not in assigned_task and assigned_task.get('deliveryDestination')==shipment['deliveryDestination'])
   check('claim retry and pre-handoff restrictions',delivery(captain,'claim',7)==(200,{'revision':'8'}) and delivery(captain,'pickup',8)[0]==409 and merchant_step('complete',8)[0]==409)
   sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
   check('revocation blocks handoff',merchant_step('authorize',8)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
-  check('reoffer before custody',merchant_step('reoffer',8)[1]['deliveryStatus']=='offered' and delivery(other,'claim',9)==(200,{'revision':'10'}))
-  check('stop retains accepted assignment',set_window(other,2 if winner==0 else 4,0)[0]==200 and get('/orders/deliveries',other[1])[1][0]['stage']=='assigned')
+  reoffered=merchant_step('reoffer',8)
+  reoffer_tasks=get('/orders/deliveries',other[1])[1]
+  check('reoffer hides private destination again before new claim',reoffered[1]['deliveryStatus']=='offered' and len(reoffer_tasks)==1 and reoffer_tasks[0].get('deliveryArea')==expected_area and 'deliveryDestination' not in reoffer_tasks[0])
+  check('new claim restores full destination',delivery(other,'claim',9)==(200,{'revision':'10'}))
+  other_assigned=get('/orders/deliveries',other[1])[1][0]
+  check('stop retains accepted assignment and destination',set_window(other,2 if winner==0 else 4,0)[0]==200 and other_assigned['stage']=='assigned' and other_assigned.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in other_assigned)
   check('merchant authorizes pickup',merchant_step('authorize',10)[1]['deliveryStatus']=='authorized')
   check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and settle_delivery()[0]==409)
   check('only assigned Captain can pick up',delivery(captain,'pickup',11)[0]==404 and delivery(other,'pickup',11)==(200,{'revision':'12'}))
   check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409 and merchant_step('reoffer',12)[0]==409)
-  proof=get('/orders/deliveries',other[1])[1][0]['handoffCode']
-  check('handoff proof scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
+  picked_task=get('/orders/deliveries',other[1])[1][0]
+  proof=picked_task['handoffCode']
+  check('handoff proof and destination scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and picked_task.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in picked_task and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
   wrong='00000000' if proof!='00000000' else '11111111'
   check('missing or invalid handoff cannot release custody',delivery(a,'receive',12)[0]==400 and delivery(a,'receive',12,wrong)[0]==409 and delivery(a,'receive',12,proof)[0]==409 and settle_delivery()[0]==409)
   time.sleep(3.1)

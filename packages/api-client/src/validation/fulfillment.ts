@@ -1,6 +1,7 @@
 import { ServiceError } from '../service-error';
-import type { CaptainTask,StoreCaptain } from '../contracts';
-import { record,storeId } from './primitives';
+import type { CaptainTask, DeliveryAreaSnapshot, StoreCaptain } from '../contracts';
+import { record, storeId, trimmedText } from './primitives';
+import { parseOrderDeliveryDestination } from './commerce';
 
 export function parseStoreCaptain(value:unknown):StoreCaptain{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||
@@ -14,24 +15,39 @@ export function parseStoreCaptains(value:unknown):StoreCaptain[]{
  return rows;
 }
 export const proofPattern=/^[0-9a-f]{8}$/;
+export function parseDeliveryAreaSnapshot(value:unknown):DeliveryAreaSnapshot{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||!storeId(value.serviceAreaId))throw new ServiceError(503);
+ return {
+  serviceAreaId:value.serviceAreaId,
+  cityName:trimmedText(value.cityName,100,503),
+  serviceAreaName:trimmedText(value.serviceAreaName,100,503),
+ };
+}
 export function parseTasks(value:unknown):CaptainTask[]{
  if(!Array.isArray(value))throw new ServiceError(503);
  const seen=new Set<number>();
  return value.map((v:unknown)=>{
-  if(!record(v)||!storeId(v.orderId)||!storeId(v.storeId)||seen.has(v.orderId)||
+  if(!record(v)||Array.isArray(v)||!storeId(v.orderId)||!storeId(v.storeId)||seen.has(v.orderId)||
      typeof v.revision!=='string'||!/^[1-9][0-9]{0,18}$/.test(v.revision)||
-     typeof v.stage!=='string'||!['offered','assigned','authorized','picked_up'].includes(v.stage)||
-     Object.keys(v).length!==((v.stage==='picked_up'||v.stage==='offered')?5:4))throw new ServiceError(503);
+     typeof v.stage!=='string'||!['offered','assigned','authorized','picked_up'].includes(v.stage))throw new ServiceError(503);
+  const hasDeliveryArea=v.deliveryArea!==undefined;
+  const hasDeliveryDestination=v.deliveryDestination!==undefined;
+  if(hasDeliveryArea&&v.stage!=='offered')throw new ServiceError(503);
+  if(hasDeliveryDestination&&v.stage==='offered')throw new ServiceError(503);
+  const expectedKeys=4+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination);
+  if(Object.keys(v).length!==expectedKeys)throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
   if(task.stage==='offered'){
    if(!storeId(v.offerSeconds)||v.offerSeconds>2147483647)throw new ServiceError(503);
    task.offerSeconds=v.offerSeconds;
+   if(hasDeliveryArea)task.deliveryArea=parseDeliveryAreaSnapshot(v.deliveryArea);
   }
   if(task.stage==='picked_up'){
    if(typeof v.handoffCode!=='string'||!proofPattern.test(v.handoffCode))throw new ServiceError(503);
    task.handoffCode=v.handoffCode;
   }
+  if(hasDeliveryDestination)task.deliveryDestination=parseOrderDeliveryDestination(v.deliveryDestination);
   return task;
  });
 }

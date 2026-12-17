@@ -9,6 +9,8 @@ export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;bus
  return <Stack background="surface" radius="card" padding="lg" gap="md">
   <Body align="right" color="accent" emphasis="strong">{stage==='offered'?'فرصة توصيل':'مهمتي'}</Body>
   <ItemTitle align="right">طلب رقم {orderId} · متجر رقم {task.storeId}</ItemTitle>
+  {stage==='offered'&&task.deliveryArea?<Body align="right">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
+  {stage!=='offered'&&task.deliveryDestination?<Body align="right">توصيل إلى: {task.deliveryDestination.cityName} — {task.deliveryDestination.serviceAreaName} · {task.deliveryDestination.recipientName} · {task.deliveryDestination.address}</Body>:null}
   {stage==='offered'?<Body align="right">متبقي للقبول {seconds} ثانية</Body>:null}
   {stage==='offered'?<Button variant="primary" disabled={busy}
    onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>:null}

@@ -16,7 +16,7 @@ function parseOrderLineItem(value:unknown):OrderLineItem{
   lineTotalMinor:value.lineTotalMinor
  };
 }
-function parseOrderDeliveryDestination(value:unknown):OrderDeliveryDestination{
+export function parseOrderDeliveryDestination(value:unknown):OrderDeliveryDestination{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||!storeId(value.serviceAreaId))throw new ServiceError(503);
  return {
   serviceAreaId:value.serviceAreaId,

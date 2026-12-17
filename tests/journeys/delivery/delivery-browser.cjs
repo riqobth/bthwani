@@ -47,6 +47,9 @@ async function verify() {
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
    await courier.getByText(/متبقي للقبول [0-9]+ ثانية/).waitFor();
+   await courier.getByText(/منطقة التوصيل:/).waitFor();
+   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
+   assert.equal(await courier.getByText(/Synthetic Customer/).count(),0);
    await courier.getByText('قبول المهمة',{exact:true}).waitFor();
    for(const page of [buyer,courier]){
     await page.getByText('تسجيل الخروج',{exact:true}).click();
@@ -59,6 +62,7 @@ async function verify() {
   await courier.getByText('استقبال العروض متوقف',{exact:true}).waitFor();
   const show=courier.getByText('عرض رمز التسليم',{exact:true});
   await show.waitFor();
+  await courier.getByText(/توصيل إلى: .*Synthetic Customer.*Synthetic carrier street/).waitFor();
   const code=courier.getByText(/^[0-9a-f]{8}$/);
   assert.equal(await code.count(),0);
   await show.click();

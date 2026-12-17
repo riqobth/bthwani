@@ -15,6 +15,39 @@ import (
 
 var handoffPattern = regexp.MustCompile("^[0-9a-f]{8}$")
 
+func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow) httpapi.CaptainTask {
+	task := httpapi.CaptainTask{
+		OrderId:  row.OrderID,
+		StoreId:  row.StoreID,
+		Stage:    httpapi.DeliveryStatus(row.Stage),
+		Revision: strconv.FormatInt(row.Revision, 10),
+	}
+	if row.Stage == "offered" {
+		task.OfferSeconds = &row.OfferSeconds
+		if row.DeliveryServiceAreaID.Valid && row.DeliveryCityName.Valid && row.DeliveryServiceAreaName.Valid {
+			task.DeliveryArea = &httpapi.DeliveryAreaSnapshot{
+				ServiceAreaId:   row.DeliveryServiceAreaID.Int64,
+				CityName:        row.DeliveryCityName.String,
+				ServiceAreaName: row.DeliveryServiceAreaName.String,
+			}
+		}
+	} else if (row.Stage == "assigned" || row.Stage == "authorized" || row.Stage == "picked_up") &&
+		row.DeliveryServiceAreaID.Valid && row.DeliveryCityName.Valid && row.DeliveryServiceAreaName.Valid &&
+		row.DeliveryAddress != "" && row.RecipientName != "" {
+		task.DeliveryDestination = &httpapi.OrderDeliveryDestination{
+			ServiceAreaId:   row.DeliveryServiceAreaID.Int64,
+			CityName:        row.DeliveryCityName.String,
+			ServiceAreaName: row.DeliveryServiceAreaName.String,
+			Address:         row.DeliveryAddress,
+			RecipientName:   row.RecipientName,
+		}
+	}
+	if row.HandoffCode != "" {
+		task.HandoffCode = &row.HandoffCode
+	}
+	return task
+}
+
 func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.subject(w, r)
 	if !ok {
@@ -27,14 +60,7 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request) {
 	}
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	for _, row := range rows {
-		task := httpapi.CaptainTask{OrderId: row.OrderID, StoreId: row.StoreID, Stage: httpapi.DeliveryStatus(row.Stage), Revision: strconv.FormatInt(row.Revision, 10)}
-		if row.Stage == "offered" {
-			task.OfferSeconds = &row.OfferSeconds
-		}
-		if row.HandoffCode != "" {
-			task.HandoffCode = &row.HandoffCode
-		}
-		tasks = append(tasks, task)
+		tasks = append(tasks, buildCaptainTask(row))
 	}
 	httpapi.WriteJSON(w, 200, tasks)
 }
