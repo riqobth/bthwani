@@ -72,7 +72,12 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
  apiUrl=serviceOrigin(apiUrl);identityUrl=serviceOrigin(identityUrl);
  if(mode==='browser'&&(apiUrl!==identityUrl||(typeof window!=='undefined'&&window.location.origin!==apiUrl)))throw new ServiceError(400);
  const credentials:RequestCredentials=mode==='browser'?'same-origin':'omit';
- const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error'});
+ const api=createClient<paths>({baseUrl:apiUrl,credentials,redirect:'error',fetch:async request=>{
+  // Native implementations can reject with Error rather than TypeError.
+  // No response means an unavailable read or uncertain write, not an auth denial.
+  // The transport never retries or changes the original command.
+  try{return await fetch(request)}catch{throw new ServiceError(503)}
+ }});
  function requireSession(s:Session){
   if(s.mode!==mode||(s.mode==='native'&&!validToken(s.token)))throw new ServiceError(401);
  }

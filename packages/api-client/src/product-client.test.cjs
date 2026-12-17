@@ -1006,3 +1006,19 @@ test('checkout and orders enforce handover method and delivery destination snaps
   await assert.rejects(api.customerOrders(browser),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('a transport error reaches read recovery consistently but never retries a write',async()=>{
+ const sent=[];
+ try{
+  global.fetch=async req=>{
+   sent.push(req.method);
+   throw new Error('native connection interrupted before a response');
+  };
+  await assert.rejects(client('native').list(native),rejected(503));
+  await assert.rejects(client('browser').createCity(browser,{name:'مدينة تجريبية',countryCode:'YE'}),rejected(503));
+  assert.deepEqual(sent,['GET','POST']);
+  const denied=fixture({code:'forbidden'},403);
+  await assert.rejects(client('native').list(native),rejected(403));
+  assert.equal(denied.length,1);
+ }finally{global.fetch=originalFetch}
+});
