@@ -63,6 +63,7 @@ export default function Customer() {
           commit={commit}
           owner={draftOwner}
           canEditDraft={canEditDraft}
+          canCheckout={!rows?.[0]?.unavailable.includes("محاولات الشراء")}
           draftBook={draftBook}
         />
       )}
