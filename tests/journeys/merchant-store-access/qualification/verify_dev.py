@@ -663,6 +663,28 @@ try:
    renewals=list(pool.map(lambda _:delivery(a,'request',6),range(2)))
   check('renewal produces one fresh offer',renewals==[(200,{'revision':'7'})]*2 and get('/orders/deliveries',cap1[1])[1][0]['offerSeconds']>0 and delivery(cap1,'claim',6)[0]==409)
   check('one hold after renewal',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_hold' AND reference_id={delivery_id}")=='1' and get('/wallet',a[1])[1][0]['balanceMinor']==100)
+  # Hold an uncommitted revocation. A stale snapshot must not let the
+  # Captain acquire custody rights while the membership change commits.
+  with sp.Popen(['docker','exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+                stdin=sp.PIPE,stdout=sp.PIPE,text=True) as revoke:
+   revoke.stdin.write(f"BEGIN; SET LOCAL ROLE scope_runtime; SELECT fulfillment.set_store_captain('{d[0]}',{pub_id},7,false),pg_backend_pid();\n")
+   revoke.stdin.flush()
+   check('Store revocation acquired the membership',select.select([revoke.stdout],[],[],5)[0])
+   person,holder=map(int,revoke.stdout.readline().split('|'))
+   check('Store revocation targets the claiming Captain',person==7)
+   with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+    claim=pool.submit(delivery,cap1,'claim',7)
+    try:
+     deadline=time.monotonic()+3
+     while not claim.done() and time.monotonic()<deadline:
+      if sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE {holder}=ANY(pg_blocking_pids(pid)))")=='t':
+       break
+     else:
+      raise AssertionError('claim did not wait for the Store membership decision')
+    finally:
+     revoke.communicate('COMMIT;\n',timeout=5)
+    check('committed revocation wins over in-flight claim',revoke.returncode==0 and claim.result()[0]==404 and get('/orders/deliveries',cap1[1])==(200,[]))
+  check('Store restores eligibility without changing the offer',call(url,f'/stores/{pub_id}/captains/7','PUT',{'active':True},token(d[1]))[0]==200 and get('/orders/deliveries',cap1[1])[1][0]['revision']=='7')
   check('only an assigned Captain may decline before authorization',delivery(cap2,'decline',7)[0]==404 and delivery(cap1,'claim',7)==(200,{'revision':'8'}) and delivery(cap2,'decline',8)[0]==404)
   decline_wallet=get('/wallet',a[1])
   decline_stock=get(f'/public/stores/{pub_id}/items')[1]
