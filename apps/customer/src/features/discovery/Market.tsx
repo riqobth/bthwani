@@ -23,8 +23,11 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
- const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;items:Awaited<ReturnType<Client['checkoutJourneyHistory']>>}>({owner,items:[]});
- const olderHistory=olderHistoryState.owner===owner?olderHistoryState.items:[];
+ const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;cursor?:string;exhausted?:boolean;items:Props['journeyHistory']}>({owner,items:[]});
+ const historyCursor=journeyHistory.at(-1)?.journeyId;
+ const olderPage=scope&&olderHistoryState.owner===scope&&olderHistoryState.cursor===historyCursor?olderHistoryState:undefined;
+ const olderHistory=olderPage?.items??[];
+ const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
  const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
@@ -78,7 +81,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   }
   return ()=>{active=false};
  },[api,shop,refresh]);
- function resumeJourney(selected=journey){
+ function resumeJourney(selected:Props['journey']){
   if(!scope||!selected)return;
   showRecovery(null);
   setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
@@ -120,7 +123,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
   <Button disabled={busy} onPress={()=>showRecovery(null)}>متابعة التسوق في متاجر أخرى</Button>
-  {journey?<Button disabled={busy} onPress={resumeJourney}>استعادة نتائج مراجعة السلال</Button>:null}
+  {journey?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body align="right" emphasis="strong">{i.expected.title}</Body>
    <Body align="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
@@ -165,10 +168,12 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
  }
+ const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
+  previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
  if(shop===undefined&&currentReview)return <Stack gap="md">
-  {journey&&journey.journeyId===currentReview.journeyId?<Stack gap="sm" padding="md" radius="card" background="surface">
+  {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
    <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
-   {journey.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
+   {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
     <Body align="right">المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
     {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
    </Stack>)}
@@ -180,7 +185,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
 
 
  return <Stack gap="lg">
-  {journey&&scope?<Button disabled={busy} onPress={resumeJourney}>استعادة نتائج مراجعة السلال</Button>:null}
+  {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})
   </Button>:null}
@@ -194,16 +199,16 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
-  {shop===undefined&&scope&&journeyHistory.length>1?<Stack gap="xs" background="surface" padding="md" radius="card">
+  {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="xs" background="surface" padding="md" radius="card">
    <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
-   {[...journeyHistory.slice(1),...olderHistory].map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
+   {previousJourneys.map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
     {new Date(item.createdAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
    </Button>)}
-   {journeyHistory.length===20&&olderHistory.length%20===0?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
-    const before=[...olderHistory].at(-1)?.journeyId??journeyHistory.at(-1)?.journeyId;
+   {journeyHistory.length===20&&!olderPage?.exhausted?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
+    const before=olderHistory.at(-1)?.journeyId??historyCursor;
     if(!before)return 'لا توجد مراجعات أقدم.';
     const page=await client.checkoutJourneyHistory(session,before);
-    setOlderHistoryState(current=>({owner:scope,items:[...(current.owner===scope?current.items:[]),...page]}));
+    setOlderHistoryState({owner:scope,cursor:historyCursor,items:[...olderHistory,...page],exhausted:page.length<20});
     return page.length?'تم تحميل مراجعات أقدم.':'لا توجد مراجعات أقدم.';
    },'تعذر تحميل مراجعات أقدم.')}>تحميل مراجعات أقدم</Button>:null}
   </Stack>:null}

@@ -325,6 +325,8 @@ async function verify(){
    await card.getByText('ملغى',{exact:true}).waitFor();
    const restoredItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
    assert.equal(restoredItems.find(i=>i.id===packId).stockQty,8);
+   let recoveryErrors=0;
+   page.on('pageerror',()=>{recoveryErrors++});
    stage='recover the committed Store while an independent Store remains pending after restart';
    const secondStoreOffers=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();
    const secondOffer=secondStoreOffers.find(item=>item.id===secondItemId);
@@ -388,6 +390,32 @@ async function verify(){
    await recoveredCard.getByText('تأكيد الإلغاء',{exact:true}).click();
    await recoveredCard.getByText('ملغى',{exact:true}).waitFor();
    console.log('PASS actual Customer reload recovers one lost reply without reordering while another Store remains untouched');
+   stage='open the original multi-Store review from the second history page';
+   // Move the recovered review just beyond the first page without placing orders.
+   for(let n=0;n<20;n++){
+    const data={...pendingReview,requestId:randomUUID()};
+    const saved=await page.request.put(url+'/orders/checkout-journey?journeyId='+randomUUID(),{headers:browserWrites,data});
+    assert.equal(saved.status(),200);
+    const closed=await page.request.post(url+'/orders/checkout-attempt/'+data.requestId+'/close',{headers:browserWrites});
+    assert.equal(closed.status(),200);
+   }
+   await navigate(url);
+   const more=page.getByRole('button',{name:'تحميل مراجعات أقدم',exact:true});
+   await more.waitFor();
+   const previous=page.getByRole('button',{name:/طلبات مسجلة/});
+   assert.equal(await previous.count(),19);
+   await more.click();
+   await page.getByText('تم تحميل مراجعات أقدم.',{exact:true}).waitFor();
+   await more.waitFor({state:'detached'});
+   await previous.nth(19).click();
+   await page.getByTestId('checkout-journey-'+firstReview.requestId).getByText(/طلب مسجّل/).waitFor();
+   await storedSibling.getByText(/أُنهيت المحاولة دون طلب/).waitFor();
+   await page.getByTestId(`basket-review-order-${committedAfterLoss.id}`).waitFor();
+   assert.equal(packWrites.length,writesBeforeRecovery);
+   assert.deepEqual(await getAttempts(),[]);
+   assert.equal(recoveryErrors,0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS historical review restores its own recorded and closed Stores without another order');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
    await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
@@ -657,7 +685,7 @@ async function verify(){
    }
    console.log('PASS actual Customer buys three fixed 250 g packs at exact price and releases all three on cancellation');
   }
- }catch(e){throw new Error(stage+': '+e.message.split('\n')[0],{cause:e});}
+ }catch(e){throw new Error(stage+' '+(e.stack?.match(/customer-price-browser[.]cjs:[0-9]+/)?.[0]??'')+': '+e.message.split('\n')[0],{cause:e});}
  finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Customer price browser',e.name,e.message.split('\n')[0]);process.exitCode=1});
