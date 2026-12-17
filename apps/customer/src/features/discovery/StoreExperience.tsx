@@ -7,7 +7,7 @@ import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore} from '@bthwani/api-client';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
-import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
+import {draftQuantity,reviewCart,shortageAtLocation,type Cart,type DraftLine,type StoreCarts} from './cart';
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
@@ -126,7 +126,7 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
  return <Stack testID={'market-offer-'+item.id} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
   <Stack gap="xs">
    <ItemTitle>{item.title}</ItemTitle>
-   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency} / {item.unit} · المتاح {item.stockQty}</Body>
+   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency} / {item.unit} · {item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
   </Stack>
   <Stack gap="xs">
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
@@ -190,8 +190,8 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
 
-function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
- review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+function CartReview({review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
+ review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
@@ -225,6 +225,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const branches=store.pickupLocations??[];
  const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
   !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
+ const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
  const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
@@ -309,7 +310,8 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
      {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
     </Button>)}
    </Stack>:null}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>
@@ -348,6 +350,6 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
     busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
     onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
   </Stack>}
-  {review.lines.length?<CartReview key={store.id} review={review} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
+  {review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
  </Stack>;
 }

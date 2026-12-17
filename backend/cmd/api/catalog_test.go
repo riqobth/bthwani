@@ -12,7 +12,7 @@ func TestCatalogBoundaryGuards(t *testing.T) {
 	a := newAPI(nil, "http://127.0.0.1:1", &http.Client{})
 
 	w := httptest.NewRecorder()
-	a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/0/items", nil), 0)
+	a.ListPublicStoreItems(w, httptest.NewRequest(http.MethodGet, "/public/stores/0/items", nil), 0, httpapi.ListPublicStoreItemsParams{})
 	assertRejection(t, w, http.StatusBadRequest, httpapi.InvalidInput)
 
 	w = httptest.NewRecorder()

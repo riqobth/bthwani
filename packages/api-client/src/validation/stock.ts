@@ -104,7 +104,7 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
  unit(value.unit);
  const ids=new Set<string>();
  for(const row of value.branches){
-  if(!record(row)||Object.keys(row).length!==4||!isNonNilUuid(row.id)||ids.has(row.id)||
+  if(!record(row)||!(Object.keys(row).length===4&&row.heldQty===undefined||Object.keys(row).length===5&&digit(row.heldQty))||!isNonNilUuid(row.id)||ids.has(row.id)||
     typeof row.enabled!=='boolean'||!qty(row.availableQty))fail();
   trimmedText(row.name,100,503);ids.add(row.id);
  }

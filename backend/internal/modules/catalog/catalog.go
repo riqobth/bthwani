@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"math"
@@ -233,7 +234,7 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 	}
 }
 
-func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicStoreItemsParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
@@ -245,6 +246,20 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	if !published {
 		httpapi.WriteError(w, 404)
+		return
+	}
+	if len(r.URL.Query()["includePickupStock"]) > 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if params.IncludePickupStock != nil && *params.IncludePickupStock {
+		raw, readErr := a.queries.PublicCatalogueWithPickup(r.Context(), id)
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, items)
 		return
 	}
 	rows, err := a.queries.ListPublicStoreItems(r.Context(), id)

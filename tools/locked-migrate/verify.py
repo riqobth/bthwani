@@ -424,7 +424,7 @@ try:
         check("v45 grants 9-arg create_order with defaults and enforces delivery-field check constraint",sql("SELECT has_function_privilege('scope_runtime','commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)','EXECUTE') AND NOT EXISTS(SELECT FROM pg_proc p CROSS JOIN LATERAL aclexplode(p.proacl) acl WHERE p.oid='commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)'::regprocedure AND acl.grantee=0 AND acl.privilege_type='EXECUTE') AND (SELECT pronargdefaults=4 FROM pg_proc WHERE oid='commerce.create_order(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text)'::regprocedure) AND EXISTS(SELECT FROM pg_constraint WHERE conname='orders_handover_delivery_fields_check')")=="t")
         def committed_order_state():
             return (sql("SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY id),'[]'::jsonb) FROM commerce.orders x"),
-                    sql("SELECT COALESCE(jsonb_agg(to_jsonb(x)-ARRAY['parent_stock_id','branch_id','branch_store_id'] ORDER BY id),'[]'::jsonb) FROM inventory.stock x"),
+                    sql("SELECT COALESCE(jsonb_agg(to_jsonb(x)-ARRAY['parent_stock_id','branch_id','branch_store_id','catalog_stock_id'] ORDER BY id),'[]'::jsonb) FROM inventory.stock x"),
                     financial_state())
         before_policy=committed_order_state()
         result=finish(start(migrations,46))
@@ -530,6 +530,11 @@ try:
         if result[0]: print("Branch stock migration diagnostic",result[2][-2000:],flush=True)
         check("v71 preserves committed Orders, financial effects, old Stock, reservations and movements",result[0]==0 and version()=="71" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and before_movement_page==sql(movement_snapshot.replace("to_jsonb(m)","to_jsonb(m)-'transfer_id'")))
         check("v71 assigns no historical Stock to a branch and grants no raw stock transfer permissions",sql("SELECT NOT EXISTS(SELECT FROM inventory.stock WHERE branch_id IS NOT NULL) AND has_function_privilege('scope_runtime','inventory.transfer_branch_stock(uuid,bigint,bigint,uuid,uuid,text,integer,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.branch_transfers','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','inventory.stock','INSERT,UPDATE,DELETE')")=="t")
+        items_before=sql("SELECT coalesce(jsonb_agg(to_jsonb(oi) ORDER BY order_id,item_id),'[]'::jsonb) FROM commerce.order_items oi")
+        result=finish(start(migrations,72))
+        if result[0]: print("Branch checkout migration diagnostic",result[2][-2000:],flush=True)
+        check("v72 retains every earlier order item and does not reassign inventory obligations",result[0]==0 and version()=="72" and items_before==sql("SELECT coalesce(jsonb_agg(to_jsonb(oi)-'catalog_stock_id' ORDER BY order_id,item_id),'[]'::jsonb) FROM commerce.order_items oi") and before_reservation_page==sql(reservation_snapshot) and before_eligibility==committed_order_state())
+        check("v72 keeps direct branch allocation private and historic line bindings intact",sql("SELECT NOT has_function_privilege('scope_runtime','commerce.create_order_on_stock(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,uuid)','EXECUTE') AND NOT EXISTS(SELECT FROM commerce.order_items WHERE catalog_stock_id<>stock_id)")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

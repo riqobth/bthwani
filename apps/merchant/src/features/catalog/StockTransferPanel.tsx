@@ -53,10 +53,10 @@ export function StockTransferPanel({itemId,actions,busy}:{itemId:number;actions:
   {message?<Body align="right" role="status">{message}</Body>:null}
   {current?<>
    <Body align="right">المتاح للشراء الآن: {current.availableQty} {current.unit}</Body>
-   <Body align="right">رصيد الفرع للتخزين فقط حاليًا؛ لا يُحجز منه عند الشراء.</Body>
+   <Body align="right">لا يمكن نقل الوحدات المحجوزة. طلبات الاستلام من فرع منشور تُحجز من رصيده.</Body>
    {current.branches.length?current.branches.map(branch=><Button key={branch.id}
     variant={branchId===branch.id?'primary':'ghost'} disabled={blocked||!!pending||!!confirming}
-    onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}</Button>):
+    onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}{branch.heldQty&&branch.heldQty!=='0'?' · محجوز: '+branch.heldQty:''}</Button>):
     <Body align="right">أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
    {current.lastTransfer?<Body align="right">آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
    {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" align="right" keyboardType="numeric"

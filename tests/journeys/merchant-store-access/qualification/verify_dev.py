@@ -205,6 +205,12 @@ try:
    branch={'name':'فرع الاستلام التجريبي','address':'شارع الاختبار 17','serviceAreaId':zone['id'],'enabled':True,'revision':'0'}
    status,created_branch=call(url,branch_path,'PUT',branch,token(merchant[1]))
    check('enabled branch address remains private until explicit opt-in',status==200 and created_branch['pickupPublic'] is False and get(projection)[1]['pickupLocations']==[] and 'pickupLocations' not in get(f'/public/stores/{store_id}')[1])
+   items_path=f'/public/stores/{store_id}/items'
+   stock_path=f"{store_path}/items/{item['id']}/stock/locations"
+   branch_only={'requestId':'d9700000-0000-4000-8000-000000000009','branchId':branch_id,'direction':'to_branch','quantity':item['stockQty'],'revision':item['revision']}
+   check('Merchant explicitly puts the Stock at the unpublished branch',call(url,stock_path,'POST',branch_only,token(merchant[1]))[0]==200)
+   check('site amounts stay private before publication and branch-only stock is not offered centrally',
+    not any(row['id']==item['id'] for row in get(items_path)[1]) and not any(row['id']==item['id'] for row in get(items_path+'?includePickupStock=true')[1]))
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','pickup-branch'],input=json.dumps([url,buyer[2:],buyer[2:],merchant[2:],{'storeId':store_id,'items':[{'itemId':item['id']}],'branchId':branch_id},store_name]),text=True,timeout=105,check=True)
    status,all_orders=get('/orders',buyer[1])
    orders=[o for o in all_orders if o['storeId']==store_id]
@@ -214,15 +220,53 @@ try:
    req_id=sql(f"SELECT request_id FROM commerce.orders WHERE id={order['id']}")
    public_now=get(projection)[1]['pickupLocations']
    check('explicit location is discoverable only through opt-in Store read',public_now==[view] and 'pickupLocations' not in get(f'/public/stores/{store_id}')[1])
-   retired=call(url,branch_path,'PUT',{**branch,'pickupPublic':False,'address':'شارع الاختبار الجديد','revision':'4'},token(merchant[1]))
-   check('merchant can withdraw a public pickup address without changing its reservation',retired[0]==200 and get(projection)[1]['pickupLocations']==[] and get(f"/orders/{order['id']}",buyer[1])[1]['pickupLocation']==view)
+   projection_now=next(row for row in get(items_path+'?includePickupStock=true')[1] if row['id']==item['id'])
+   check('branch-only offer publishes the available branch quantity, not a summed balance',projection_now['stockQty']==item['stockQty']-1 and projection_now['centralStockQty']==0 and projection_now['pickupStock']==[{'branchId':branch_id,'stockQty':item['stockQty']-1}])
+   check('canonical reservation and its movement both name the actual branch Stock',
+    sql(f"SELECT count(*) FROM commerce.order_items oi JOIN inventory.stock s ON s.id=oi.stock_id JOIN inventory.reservations r ON r.order_id=oi.order_id AND r.stock_id=oi.stock_id WHERE oi.order_id={order['id']} AND oi.catalog_stock_id=s.parent_stock_id AND s.branch_id='{branch_id}' AND r.state='held'")=='1')
+   retired=call(url,branch_path,'PUT',{**branch,'enabled':False,'pickupPublic':False,'revision':'4'},token(merchant[1]))
+   check('withdrawing the branch does not rewrite the original order snapshot',retired[0]==200 and get(projection)[1]['pickupLocations']==[] and get(f"/orders/{order['id']}",buyer[1])[1]['pickupLocation']==view)
    body={'requestId':req_id,'storeId':store_id,'handoverMethod':'pickup','pickupSelection':{'branchId':branch_id,'revision':'4'},
          'items':[{'itemId':item['id'],'quantity':1,'expected':{k:item[k] for k in ('title','unit','priceMinor','currency')}}]}
    check('request replay keeps historical pickup after branch withdrawal and cannot change location',call(url,'/orders','POST',body,token(buyer[1]))==(200,order) and call(url,'/orders','POST',{k:v for k,v in body.items() if k!='pickupSelection'},token(buyer[1]))[0]==409)
-   check('withdrawn pickup option is refused before reserving stock',call(url,'/orders','POST',{**body,'requestId':'d9700000-0000-4000-8000-000000000002'},token(buyer[1]))[0]==409 and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1' and get(f'/public/stores/{store_id}/items')[1][0]['stockQty']==9)
+   check('withdrawn pickup option is refused before reserving stock',call(url,'/orders','POST',{**body,'requestId':'d9700000-0000-4000-8000-000000000002'},token(buyer[1]))[0]==409 and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')
    check('foreign Customer and runtime cannot read pickup snapshots directly',get(f"/orders/{order['id']}",merchant[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=='t')
    actual=get(store_path+'/orders',merchant[1])
-   check('merchant sees selected immutable pickup location on its owned order',actual[0]==200 and len(actual[1])==1 and actual[1][0]['pickupLocation']==view)
+   check('merchant sees selected immutable pickup location on its owned order',actual[0]==200 and any(row['id']==order['id'] and row['pickupLocation']==view for row in actual[1]))
+   check('customer cancels the branch order after withdrawal',call(url,f"/orders/{order['id']}/cancel",'POST',{'revision':order['revision']},token(buyer[1]))[0]==200)
+   released=get(stock_path,merchant[1])[1]
+   check('cancel releases once into the same disabled branch without increasing unlocated Stock',
+    released['availableQty']==0 and released['branches'][0]['availableQty']==item['stockQty'] and released['branches'][0]['heldQty']=='0' and
+    sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={order['id']} AND m.kind='release' AND s.branch_id='{branch_id}'")=='1')
+   if sys.argv[1:]==['--pickup-branch-only']:
+    reactivated=call(url,branch_path,'PUT',{**branch,'pickupPublic':True,'revision':'5'},token(merchant[1]))
+    check('explicitly reopening branch makes its location usable again',reactivated[0]==200 and reactivated[1]['revision']=='6')
+    zero={'requestId':'d9700000-0000-4000-8000-000000000011','title':'صنف فرع مجاني','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':2,'available':True}
+    st,free=call(url,store_path+'/items','POST',zero,token(merchant[1]))
+    assert st==200
+    free_path=f"{store_path}/items/{free['id']}/stock/locations"
+    assert call(url,free_path,'POST',{'requestId':'d9700000-0000-4000-8000-000000000012','branchId':branch_id,'direction':'to_branch','quantity':2,'revision':free['revision']},token(merchant[1]))[0]==200
+    other=register(72)
+    sql(f"INSERT INTO identity.people(id) VALUES (7272); INSERT INTO identity.identity_links VALUES ('{other[0]}',7272)")
+    contenders=[(buyer,'d9700000-0000-4000-8000-000000000013'),(other,'d9700000-0000-4000-8000-000000000014')]
+    def reserve_branch(entry):
+     customer,key=entry
+     request={'requestId':key,'storeId':store_id,'handoverMethod':'pickup','pickupSelection':{'branchId':branch_id,'revision':'6'},
+         'items':[{'itemId':free['id'],'quantity':2}]}
+     return call(url,'/orders','POST',request,token(customer[1]))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     race=list(pool.map(reserve_branch,contenders))
+    check('two independent Customers cannot reserve the same last units at a branch',sorted(st for st,_ in race)==[200,409] and get(free_path,merchant[1])[1]['branches'][0]['heldQty']=='2')
+    won=next(value for st,value in race if st==200)
+    order_path=f"{store_path}/orders/{won['id']}/transition"
+    for action in ('accept','mark_ready','complete'):
+     st,won=call(url,order_path,'POST',{'action':action,'revision':won['revision']},token(merchant[1]))
+     check(f'branch-only zero-price order transition {action}',st==200)
+    done=get(free_path,merchant[1])[1]
+    check('completion consumes the originally allocated branch reservation once with no second debit or money effect',
+     won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
+     sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
+     sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
   if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")

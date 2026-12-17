@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {editLine,removeLine,reviewLine,reviewCart,draftQuantity,adoptDraftOwner,visibleDrafts,updateDraft}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/cart.js'));
+const {editLine,removeLine,reviewLine,reviewCart,shortageAtLocation,draftQuantity,adoptDraftOwner,visibleDrafts,updateDraft}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/cart.js'));
 const pack={id:1,storeId:7,title:'Pack',unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:8};
 test('exact customer quantity input retains invalid text and accepts Arabic counts',()=>{
  for(const raw of ['', '1.5','1e2','9','-1','10001','9007199254740992']){
@@ -67,4 +67,18 @@ test('line amounts use reviewed offer IDs even when labels match and one price i
  assert.deepEqual(reviewCart(cart,[free,{...pack,priceMinor:301}]).lineTotals,{2:0n});
  assert.deepEqual(reviewCart(editLine(cart,pack,'1.5'),[pack,free]).lineTotals,{2:0n});
  assert.deepEqual(reviewCart(cart,[]).lineTotals,{});
+});
+
+test('pickup stock is checked per chosen location, not pooled across lines or branches',()=>{
+ const branchA='c2800000-0000-4000-8000-000000000001',branchB='c2800000-0000-4000-8000-000000000002';
+ const first={...pack,stockQty:8,centralStockQty:0,pickupStock:[{branchId:branchA,stockQty:8},{branchId:branchB,stockQty:2}]};
+ const second={...pack,id:2,stockQty:8,centralStockQty:8,pickupStock:[{branchId:branchB,stockQty:8}]};
+ const lines=reviewCart(editLine(editLine({},first,'3'),second,'1'),[first,second]).items;
+ assert.equal(lines.length,2);
+ assert.equal(shortageAtLocation(lines,[first,second]),true);
+ assert.equal(shortageAtLocation(lines,[first,second],branchA),true);
+ assert.equal(shortageAtLocation(lines,[first,second],branchB),true);
+ assert.equal(shortageAtLocation(lines.slice(0,1),[first,second],branchA),false);
+ assert.equal(shortageAtLocation(lines.slice(0,1),[pack]),false);
+ assert.equal(shortageAtLocation(lines.slice(0,1),[pack],branchA),true);
 });

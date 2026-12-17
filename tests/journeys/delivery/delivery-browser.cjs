@@ -245,6 +245,8 @@ async function verify() {
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
    const locations=buyer.getByTestId('checkout-pickup-branches');
    const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
+   assert.ok(await buyer.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
+   await buyer.getByText(/الرصيد المركزي لا يكفي لجميع الأصناف/).waitFor();
    await branchChoice.click();
    const toggle=async expected=>{
     await panel.getByRole('button',{name:'تعديل فرع فرع الاستلام التجريبي',exact:true}).click();

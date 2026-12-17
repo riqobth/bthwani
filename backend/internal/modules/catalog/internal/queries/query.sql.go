@@ -305,6 +305,17 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Ca
 	return items, nil
 }
 
+const publicCatalogueWithPickup = `-- name: PublicCatalogueWithPickup :one
+SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
+`
+
+func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCatalogueWithPickup, targetStore)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one
 SELECT inventory.transfer_branch_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,

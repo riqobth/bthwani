@@ -1254,6 +1254,9 @@ export interface components {
             currency: string;
             /** Format: int32 */
             stockQty: number;
+            /** Format: int32 */
+            centralStockQty?: number;
+            pickupStock?: components["schemas"]["PublicPickupStock"][];
         };
         OrderItemInput: {
             /** Format: int64 */
@@ -1830,6 +1833,7 @@ export interface components {
             enabled: boolean;
             /** Format: int32 */
             availableQty: number;
+            heldQty?: string;
         };
         StockTransferInput: {
             /** Format: uuid */
@@ -1878,6 +1882,12 @@ export interface components {
             revision: string;
             branches: components["schemas"]["StockBranchBalance"][];
             lastTransfer: components["schemas"]["StockTransferReceipt"] | null;
+        };
+        PublicPickupStock: {
+            /** Format: uuid */
+            branchId: string;
+            /** Format: int32 */
+            stockQty: number;
         };
     };
     responses: never;
@@ -3085,7 +3095,10 @@ export interface operations {
     };
     ListPublicStoreItems: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum. */
+                includePickupStock?: boolean;
+            };
             header?: never;
             path: {
                 id: number;

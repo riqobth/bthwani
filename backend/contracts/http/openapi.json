@@ -2376,6 +2376,14 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "in": "query",
+            "name": "includePickupStock",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum."
           }
         ],
         "responses": {
@@ -10880,6 +10888,19 @@
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "centralStockQty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "pickupStock": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "$ref": "#/components/schemas/PublicPickupStock"
+            }
           }
         }
       },
@@ -13158,6 +13179,10 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 2147483647
+          },
+          "heldQty": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$"
           }
         }
       },
@@ -13344,6 +13369,26 @@
               }
             ],
             "nullable": true
+          }
+        }
+      },
+      "PublicPickupStock": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "stockQty"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockQty": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
           }
         }
       }
