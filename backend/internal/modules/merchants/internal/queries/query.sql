@@ -68,6 +68,9 @@ SELECT EXISTS(
 SELECT merchants.list_store_branches(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint)::jsonb AS branches;
 
 -- name: SaveStoreBranch :one
-SELECT merchants.save_store_branch(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(branch_id)::uuid,
+SELECT merchants.save_pickup_branch(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(branch_id)::uuid,
  sqlc.arg(expected)::bigint,sqlc.arg(branch_name)::text,sqlc.arg(street)::text,
- sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean)::jsonb AS branch;
+ sqlc.arg(area)::bigint,sqlc.arg(enabled)::boolean,sqlc.narg(pickup_public)::boolean)::jsonb AS branch;
+
+-- name: PublicPickupLocations :one
+SELECT merchants.public_pickup_locations(sqlc.arg(target_store)::bigint)::jsonb AS locations;

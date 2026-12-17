@@ -225,6 +225,61 @@ async function verify() {
    console.log('PASS one confirmed rejection restores authoritative order and inventory after lost reply and failed stock read');
    return;
   }
+  if(process.argv[2]==='pickup-branch'){
+   const merchant=await open('merchant',merchantLogin);
+   await merchant.getByText(storeName,{exact:true}).first().click();
+   const panel=merchant.getByTestId('store-branches');
+   await panel.getByRole('button',{name:'عرض الفروع',exact:true}).click();
+   await panel.getByRole('button',{name:'تعديل فرع فرع الاستلام التجريبي',exact:true}).click();
+   await panel.getByRole('button',{name:'إتاحة العنوان للعملاء للاستلام',exact:true}).click();
+   const path=`/stores/${review.storeId}/branches/${review.branchId}`;
+   const published=merchant.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='PUT');
+   await panel.getByRole('button',{name:'حفظ الفرع',exact:true}).click();
+   const branchResponse=await published;
+   assert.equal(branchResponse.status(),200);
+   const branch=await branchResponse.json();
+   assert.equal(branch.pickupPublic,true);
+   assert.equal(branch.revision,'2');
+   const buyer=await open('customer',customer);
+   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   const locations=buyer.getByTestId('checkout-pickup-branches');
+   const branchChoice=locations.getByRole('button',{name:/فرع الاستلام التجريبي.*شارع الاختبار 17/});
+   await branchChoice.click();
+   const toggle=async expected=>{
+    await panel.getByRole('button',{name:'تعديل فرع فرع الاستلام التجريبي',exact:true}).click();
+    await panel.getByRole('button',{name:'إتاحة العنوان للعملاء للاستلام',exact:true}).click();
+    const saved=merchant.waitForResponse(r=>new URL(r.url()).pathname===path&&r.request().method()==='PUT');
+    await panel.getByRole('button',{name:'حفظ الفرع',exact:true}).click();
+    const result=await saved;
+    assert.equal(result.status(),200);
+    const row=await result.json();
+    assert.equal(row.pickupPublic,expected);
+    return row.revision;
+   };
+   const confirm=buyer.getByRole('button',{name:'تأكيد الطلب',exact:true});
+   await toggle(false);
+   await buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true}).click();
+   await locations.getByText('تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.',{exact:true}).waitFor();
+   assert.ok(await confirm.isDisabled());
+   const currentRevision=await toggle(true);
+   await buyer.getByRole('button',{name:'تحديث المتجر والعروض',exact:true}).click();
+   await branchChoice.waitFor();
+   assert.ok(await confirm.isDisabled());
+   await branchChoice.click();
+   const committed=buyer.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
+   await confirm.click();
+   const received=await committed;
+   assert.equal(received.status(),200);
+   assert.deepEqual(received.request().postDataJSON().pickupSelection,{branchId:review.branchId,revision:currentRevision});
+   const order=await received.json();
+   await buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true}).click();
+   await buyer.getByTestId('customer-order-receipt').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
+   await merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
+   await merchant.getByText(new RegExp('طلب #'+order.id+' —')).locator('..').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
+   console.log('PASS Merchant explicitly publishes a pickup branch and Customer selects it into the immutable receipt');
+   return;
+  }
   if(process.argv[2]==='branches'){
    const page=await open('merchant',merchantLogin);
    await page.getByText(storeName,{exact:true}).first().click();

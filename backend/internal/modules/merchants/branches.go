@@ -54,17 +54,26 @@ func (a Merchants) ListStoreBranches(w http.ResponseWriter, r *http.Request, id 
 }
 
 func decodeBranch(body io.Reader) (httpapi.StoreBranchInput, int64, bool) {
-	fields, ok := httpapi.DecodeObjectFields(body, 4096, "name", "address", "serviceAreaId", "enabled", "revision")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 4096, []string{"name", "address", "serviceAreaId", "enabled", "revision"}, []string{"pickupPublic"})
 	if !ok {
 		return httpapi.StoreBranchInput{}, 0, false
 	}
 	name, nameOK := fields["name"].(string)
 	street, streetOK := fields["address"].(string)
 	enabled, enabledOK := fields["enabled"].(bool)
+	var pickup *bool
+	if value, has := fields["pickupPublic"]; has {
+		flag, valid := value.(bool)
+		if !valid {
+			return httpapi.StoreBranchInput{}, 0, false
+		}
+		pickup = &flag
+	}
+
 	revision, _ := fields["revision"].(string)
 	expected, revOK := httpapi.ParseStrictInt64(json.Number(revision), 0, math.MaxInt64)
 	area, areaOK := httpapi.ParseStrictInt64(fields["serviceAreaId"], 1, 9007199254740991)
-	return httpapi.StoreBranchInput{Name: name, Address: street, Enabled: enabled, Revision: revision, ServiceAreaId: area}, expected,
+	return httpapi.StoreBranchInput{Name: name, Address: street, Enabled: enabled, PickupPublic: pickup, Revision: revision, ServiceAreaId: area}, expected,
 		nameOK && name != "" && httpapi.ValidTextField(name, 100) && streetOK && street != "" && httpapi.ValidTextField(street, 240) && enabledOK && revOK && areaOK
 }
 
@@ -82,9 +91,13 @@ func (a Merchants) SaveStoreBranch(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var pickup pgtype.Bool
+	if body.PickupPublic != nil {
+		pickup = pgtype.Bool{Bool: *body.PickupPublic, Valid: true}
+	}
 	raw, err := a.queries.SaveStoreBranch(r.Context(), queries.SaveStoreBranchParams{
 		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, BranchID: pgtype.UUID{Bytes: branchID, Valid: true},
-		Expected: expected, BranchName: body.Name, Street: body.Address, Area: body.ServiceAreaId, Enabled: body.Enabled,
+		Expected: expected, BranchName: body.Name, Street: body.Address, Area: body.ServiceAreaId, Enabled: body.Enabled, PickupPublic: pickup,
 	})
 	if err != nil {
 		httpapi.WriteError(w, 503)

@@ -28,6 +28,9 @@ export { MAX_STORE_SERVICE_AREAS,isValidScheduleClosureDates,isValidServiceAreaI
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
  if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
+ if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||
+    body.pickupSelection&&order.pickupLocation&&(body.pickupSelection.branchId!==order.pickupLocation.branchId||
+      body.pickupSelection.revision!==order.pickupLocation.revision))throw new ServiceError(503);
  const expectedSource=body.deliverySource??(body.handoverMethod==='delivery'?'store':undefined);
  if(order.deliverySource!==expectedSource)throw new ServiceError(503);
  if((body.deliveryDestination===undefined)!==(order.deliveryDestination===undefined))throw new ServiceError(503);
@@ -297,7 +300,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   shop:(id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const params={path:{id}};
-   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true,includeDeliverySources:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
+   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true,includeDeliverySources:true,includePickupLocations:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
    for(const r of [profile,items])if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parsePublished(profile.data);
    if(store.id!==id||!Array.isArray(items.data))throw new ServiceError(503);
@@ -484,6 +487,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const saved=parseStoreBranch(r.data,id);
    if(saved.id!==branchId.toLowerCase()||saved.name!==body.name||saved.address!==body.address||
       saved.serviceAreaId!==body.serviceAreaId||saved.enabled!==body.enabled||
+      body.pickupPublic!==undefined&&saved.pickupPublic!==body.pickupPublic||
       (saved.revision!==body.revision&&saved.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
    return saved;
   }),

@@ -145,7 +145,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
   {retry.handoverMethod==='delivery'?<Body align="right">جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body align="right" color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body align="right">توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
-   retry.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+   retry.handoverMethod==='pickup'?<Body align="right">{retry.pickupSelection?'فرع استلام محفوظ لهذه المحاولة. راجع العنوان المثبت في الإيصال بعد التأكيد.':'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {recoveryBlocked?<Body align="right" color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
    <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>}
   {confirmClose?<Stack gap="sm">

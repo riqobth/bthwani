@@ -21,7 +21,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -75,6 +75,20 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		return out, nil, nil, false
 	}
 
+	if raw, found := fields["pickupSelection"]; found {
+		choice, ok := raw.(map[string]any)
+		if !ok || len(choice) != 2 || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodPickup {
+			return out, nil, nil, false
+		}
+		key, _ := choice["branchId"].(string)
+		branch, err := uuid.Parse(key)
+		revision, _ := choice["revision"].(string)
+		if _, valid := httpapi.ParseStrictInt64(json.Number(revision), 1, 9223372036854775807); err != nil || len(key) != 36 || branch == uuid.Nil || !valid {
+			return out, nil, nil, false
+		}
+		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
+	}
+
 	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
 	itemIDs := make([]int64, 0, len(rawItems))
 	quantities := make([]int32, 0, len(rawItems))
@@ -122,6 +136,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,
+		PickupSelection:     out.PickupSelection,
 	}, itemIDs, quantities, true
 }
 
@@ -194,6 +209,19 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 	return order
 }
 
+func attachPickup(order *httpapi.Order, raw []byte) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var snap httpapi.PickupLocation
+	if json.Unmarshal(raw, &snap) != nil || snap.BranchId == uuid.Nil || snap.Address == "" || snap.Name == "" ||
+		order.HandoverMethod == nil || *order.HandoverMethod != httpapi.HandoverMethodPickup {
+		return errors.New("invalid pickup snapshot")
+	}
+	order.PickupLocation = &snap
+	return nil
+}
+
 // The projections return order headers and lines in one PostgreSQL statement,
 // so a read cannot mix snapshots or make one database trip per order.
 func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8) ([]httpapi.Order, error) {
@@ -214,6 +242,9 @@ func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orde
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 		})
+		if err := attachPickup(&order, row.PickupLocation); err != nil {
+			return nil, err
+		}
 		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
 		order.PaymentStatus = &payment
 		out = append(out, order)
@@ -234,11 +265,15 @@ func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID
 		if err := json.Unmarshal(row.Items, &lines); err != nil {
 			return nil, err
 		}
-		out = append(out, buildOrder(row.ID, row.StoreID, row.Status, row.Currency, row.DeliveryStatus, row.TotalMinor, row.Revision, lines, orderHandover{
+		order := buildOrder(row.ID, row.StoreID, row.Status, row.Currency, row.DeliveryStatus, row.TotalMinor, row.Revision, lines, orderHandover{
 			method: row.HandoverMethod, source: row.DeliverySource, serviceAreaID: row.DeliveryServiceAreaID,
 			cityName: row.DeliveryCityName, serviceAreaName: row.DeliveryServiceAreaName,
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
-		}))
+		})
+		if err := attachPickup(&order, row.PickupLocation); err != nil {
+			return nil, err
+		}
+		out = append(out, order)
 	}
 	return out, nil
 }
@@ -283,6 +318,11 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 		(input.HandoverMethod != nil && *input.HandoverMethod != *order.HandoverMethod) {
 		return false
 	}
+	if (input.PickupSelection == nil) != (order.PickupLocation == nil) ||
+		input.PickupSelection != nil && (input.PickupSelection.BranchId != order.PickupLocation.BranchId || input.PickupSelection.Revision != order.PickupLocation.Revision) {
+		return false
+	}
+
 	inputSource := input.DeliverySource
 	if inputSource == nil && input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery {
 		legacyStoreSource := httpapi.DeliverySourceStore
@@ -374,6 +414,13 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		deliveryAddress = pgtype.Text{String: input.DeliveryDestination.Address, Valid: true}
 		recipientName = pgtype.Text{String: input.DeliveryDestination.RecipientName, Valid: true}
 	}
+	var branch pgtype.UUID
+	var pickupRevision pgtype.Int8
+	if input.PickupSelection != nil {
+		branch = pgtype.UUID{Bytes: input.PickupSelection.BranchId, Valid: true}
+		parsed, _ := strconv.ParseInt(input.PickupSelection.Revision, 10, 64)
+		pickupRevision = pgtype.Int8{Int64: parsed, Valid: true}
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -385,6 +432,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		DeliveryAddress: deliveryAddress,
 		RecipientName:   recipientName,
 		DeliverySource:  deliverySource,
+		PickupBranch:    branch, PickupRevision: pickupRevision,
 	})
 	switch {
 	case err != nil:

@@ -515,6 +515,9 @@ try:
         check("v67 does not invent branches or change existing stock and orders",result[0]==0 and version()=="67" and sql("SELECT count(*) FROM merchants.store_branches")=="0" and before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot))
         check("v67 scopes branch access to owner functions rather than raw rows",sql("SELECT has_function_privilege('scope_runtime','merchants.list_store_branches(uuid,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','merchants.save_store_branch(uuid,bigint,uuid,bigint,text,text,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','merchants.store_branches','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.branch_directory','SELECT')")=="t")
 
+        result=finish(start(migrations,68))
+        check("v68 makes no branch address public by inference and assigns no historical order a pickup branch",result[0]==0 and version()=="68" and sql("SELECT NOT EXISTS(SELECT FROM merchants.store_branches WHERE pickup_public) AND NOT EXISTS(SELECT FROM commerce.order_pickup_locations)")=="t")
+        check("v68 preserves earlier order, stock movement and financial snapshots",before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot) and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

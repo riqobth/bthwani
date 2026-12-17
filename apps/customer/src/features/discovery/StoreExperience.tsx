@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
+import {validDraftText,type ActiveServiceArea,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore} from '@bthwani/api-client';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
@@ -188,7 +188,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
 }
 
-type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput};
+type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
 
 function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
  review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
@@ -201,6 +201,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [street,setStreet]=useState<{areaId:number;value:string}>();
+ const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
@@ -221,9 +222,12 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const deliveryValid=effectiveSource!==undefined&&effectiveAreaId!==undefined&&
   trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
   trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
+ const branches=store.pickupLocations??[];
+ const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
+  !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
  const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
-  effectiveMethod==='pickup'?{handoverMethod:'pickup'}:{};
+  effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
@@ -295,7 +299,17 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
      <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
     </Stack>:null}
    </Stack>:null}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
+    <Body emphasis="strong" align="right">مكان الاستلام</Body>
+    {stalePickup?<Body role="alert" color="warning">تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.</Body>:null}
+    <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>عنوان المتجر الأصلي</Button>
+    {branches.map(location=><Button key={location.branchId} compact disabled={busy}
+     selected={pickupSelection?.branchId===location.branchId&&pickupSelection.revision===location.revision}
+     onPress={()=>setPickupSelection({branchId:location.branchId,revision:location.revision})}>
+     {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
+    </Button>)}
+   </Stack>:null}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>

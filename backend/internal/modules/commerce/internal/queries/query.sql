@@ -1,14 +1,14 @@
 -- name: CreateOrder :one
-SELECT commerce.create_order_with_delivery_source(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+SELECT commerce.create_order_with_pickup(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
  sqlc.narg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
- sqlc.narg(delivery_source)::text)::bigint AS order_id;
+ sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -32,7 +32,7 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
 -- name: ReadStoreOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(

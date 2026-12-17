@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -196,7 +196,33 @@ try:
     get('/public'+endpoint)[0]==404 and 'branches' not in get(f'/public/stores/{store_id}')[1])
    check('runtime cannot read or write raw branches',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_branches','SELECT,INSERT,UPDATE,DELETE')")=='t')
    return row['id']
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only']):
+  def qualify_pickup(store_id,store_name,city,zone,item,merchant,buyer):
+   branch_id='d9700000-0000-4000-8000-000000000001'
+   store_path=f'/stores/{store_id}'
+   branch_path=store_path+'/branches/'+branch_id
+   projection=f'/public/stores/{store_id}?includePickupLocations=true'
+   branch={'name':'فرع الاستلام التجريبي','address':'شارع الاختبار 17','serviceAreaId':zone['id'],'enabled':True,'revision':'0'}
+   status,created_branch=call(url,branch_path,'PUT',branch,token(merchant[1]))
+   check('enabled branch address remains private until explicit opt-in',status==200 and created_branch['pickupPublic'] is False and get(projection)[1]['pickupLocations']==[] and 'pickupLocations' not in get(f'/public/stores/{store_id}')[1])
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','pickup-branch'],input=json.dumps([url,buyer[2:],buyer[2:],merchant[2:],{'storeId':store_id,'items':[{'itemId':item['id']}],'branchId':branch_id},store_name]),text=True,timeout=105,check=True)
+   status,all_orders=get('/orders',buyer[1])
+   orders=[o for o in all_orders if o['storeId']==store_id]
+   check('one Customer pickup order owns exact immutable branch snapshot',status==200 and len(orders)==1 and orders[0]['pickupLocation']=={'branchId':branch_id,'revision':'4','name':branch['name'],'address':branch['address'],'cityName':city['name'],'serviceAreaName':zone['name']})
+   order=orders[0]
+   view=order['pickupLocation']
+   req_id=sql(f"SELECT request_id FROM commerce.orders WHERE id={order['id']}")
+   public_now=get(projection)[1]['pickupLocations']
+   check('explicit location is discoverable only through opt-in Store read',public_now==[view] and 'pickupLocations' not in get(f'/public/stores/{store_id}')[1])
+   retired=call(url,branch_path,'PUT',{**branch,'pickupPublic':False,'address':'شارع الاختبار الجديد','revision':'4'},token(merchant[1]))
+   check('merchant can withdraw a public pickup address without changing its reservation',retired[0]==200 and get(projection)[1]['pickupLocations']==[] and get(f"/orders/{order['id']}",buyer[1])[1]['pickupLocation']==view)
+   body={'requestId':req_id,'storeId':store_id,'handoverMethod':'pickup','pickupSelection':{'branchId':branch_id,'revision':'4'},
+         'items':[{'itemId':item['id'],'quantity':1,'expected':{k:item[k] for k in ('title','unit','priceMinor','currency')}}]}
+   check('request replay keeps historical pickup after branch withdrawal and cannot change location',call(url,'/orders','POST',body,token(buyer[1]))==(200,order) and call(url,'/orders','POST',{k:v for k,v in body.items() if k!='pickupSelection'},token(buyer[1]))[0]==409)
+   check('withdrawn pickup option is refused before reserving stock',call(url,'/orders','POST',{**body,'requestId':'d9700000-0000-4000-8000-000000000002'},token(buyer[1]))[0]==409 and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1' and get(f'/public/stores/{store_id}/items')[1][0]['stockQty']==9)
+   check('foreign Customer and runtime cannot read pickup snapshots directly',get(f"/orders/{order['id']}",merchant[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=='t')
+   actual=get(store_path+'/orders',merchant[1])
+   check('merchant sees selected immutable pickup location on its owned order',actual[0]==200 and len(actual[1])==1 and actual[1][0]['pickupLocation']==view)
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -267,7 +293,10 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
-   if sys.argv[1:]==['--branches-only']:
+   if sys.argv[1:]==['--pickup-branch-only']:
+    stage='focused branch pickup from public address to durable order'
+    qualify_pickup(f_store_id,'متجر سريع',f_city,f_zone,f_item,a,b)
+   elif sys.argv[1:]==['--branches-only']:
     stage='focused Merchant branch lifecycle'
     qualify_branches(f_store_id,'متجر سريع',a,b,c)
    elif sys.argv[1:]==['--addresses-browser-only']:
@@ -1603,6 +1632,20 @@ try:
   check('other person unaffected',get('/stores/20',b[1])[0]==200)
   check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
   check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   stage='browser end-to-end explicitly published branch pickup'
+   pickup_name='متجر اختبار الاستلام من فرع'
+   status,pickup_draft=call(url,'/stores','POST',{'requestId':'d9700000-0000-4000-8000-000000000003','name':pickup_name},token(d[1]))
+   check('isolated browser pickup Store created',status==200)
+   pickup_id=pickup_draft['id']
+   check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+   status,pickup_item=call(url,f'/stores/{pickup_id}/items','POST',{'requestId':'d9700000-0000-4000-8000-000000000004','title':'صنف اختبار الاستلام','unit':'حبة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(d[1]))
+   check('isolated branch pickup catalogue fixture',status==200)
+   status,pickup_city=call(url,'/operator/cities','POST',{'name':'مدينة الاستلام التجريبية','countryCode':'YE'},token(op[1]))
+   check('branch pickup city fixture',status==200)
+   status,pickup_zone=call(url,f"/operator/cities/{pickup_city['id']}/service-areas",'POST',{'name':'حي الاستلام'},token(op[1]))
+   check('branch pickup zone fixture',status==200)
+   qualify_pickup(pickup_id,pickup_name,pickup_city,pickup_zone,pickup_item,d,b)
   if sys.argv[1:]==['--runtime-only']:
    verify_remaining()
    raise SystemExit(0)

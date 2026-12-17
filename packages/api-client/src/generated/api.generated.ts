@@ -1133,6 +1133,7 @@ export interface components {
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
             storeDeliveryEnabled?: boolean;
             platformDeliveryEnabled?: boolean;
+            pickupLocations?: components["schemas"]["PickupLocation"][];
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -1244,6 +1245,20 @@ export interface components {
             address: string;
             recipientName: string;
         };
+        PickupSelection: {
+            /** Format: uuid */
+            branchId: string;
+            revision: string;
+        };
+        PickupLocation: {
+            /** Format: uuid */
+            branchId: string;
+            revision: string;
+            name: string;
+            address: string;
+            cityName: string;
+            serviceAreaName: string;
+        };
         CreateOrderInput: {
             /** Format: uuid */
             requestId: string;
@@ -1254,6 +1269,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            pickupSelection?: components["schemas"]["PickupSelection"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -1289,6 +1305,7 @@ export interface components {
              * @enum {string}
              */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled";
+            pickupLocation?: components["schemas"]["PickupLocation"];
         };
         OrderCancelInput: {
             revision: string;
@@ -1559,6 +1576,7 @@ export interface components {
             serviceAreaName: string;
             cityName: string;
             areaActive: boolean;
+            pickupPublic: boolean;
         };
         StoreBranchInput: {
             name: string;
@@ -1567,6 +1585,7 @@ export interface components {
             serviceAreaId: number;
             enabled: boolean;
             revision: string;
+            pickupPublic?: boolean;
         };
         StockDetail: {
             /** Format: int64 */
@@ -1648,6 +1667,7 @@ export interface components {
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
+            pickupSelection?: components["schemas"]["PickupSelection"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */
@@ -2495,6 +2515,7 @@ export interface operations {
                 includeServiceAreas?: boolean;
                 /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
                 includeDeliverySources?: boolean;
+                includePickupLocations?: boolean;
             };
             header?: never;
             path: {

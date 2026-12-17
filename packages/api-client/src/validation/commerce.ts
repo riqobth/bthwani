@@ -1,4 +1,5 @@
 import { ServiceError } from '../service-error';
+import { parsePickupLocation, parsePickupSelection } from './branches';
 import type { DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
@@ -54,7 +55,10 @@ export function parseOrder(value:unknown):Order{
  if(hasDestination&&handoverMethod!=='delivery')throw new ServiceError(503);
  if(handoverMethod==='delivery'&&!hasDestination)throw new ServiceError(503);
  const deliveryDestination=hasDestination?parseOrderDeliveryDestination(value.deliveryDestination):undefined;
- if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)||
+ const pickupLocation=value.pickupLocation===undefined?undefined:parsePickupLocation(value.pickupLocation);
+ if(pickupLocation&&handoverMethod!=='pickup')throw new ServiceError(503);
+
+ if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -71,6 +75,7 @@ export function parseOrder(value:unknown):Order{
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
   ...(handoverMethod==='delivery'?{deliverySource:(deliverySource??'store') as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
+  ...(pickupLocation===undefined?{}:{pickupLocation}),
   currency:value.currency,
   totalMinor:value.totalMinor,
   revision:value.revision,
@@ -96,13 +101,15 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
  const hasHandover=value.handoverMethod!==undefined;
  const hasDest=value.deliveryDestination!==undefined;
+ const pickupSelection=value.pickupSelection===undefined?undefined:parsePickupSelection(value.pickupSelection,status);
  const hasSource=value.deliverySource!==undefined;
  const deliverySource=value.deliverySource;
  if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
  if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource))throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource)+Number(pickupSelection!==undefined))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
+ if(pickupSelection&&handoverMethod!=='pickup')throw new ServiceError(status);
  if(hasDest&&handoverMethod!=='delivery')throw new ServiceError(status);
  if(handoverMethod==='delivery'&&!hasDest)throw new ServiceError(status);
  const deliveryDestination=hasDest?parseDeliveryDestinationInput(value.deliveryDestination,status):undefined;
@@ -123,5 +130,6 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
   ...(hasSource?{deliverySource:deliverySource as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
+  ...(pickupSelection===undefined?{}:{pickupSelection}),
  };
 }

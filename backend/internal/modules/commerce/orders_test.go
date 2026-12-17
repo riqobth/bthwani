@@ -214,3 +214,35 @@ func TestOrderListsRefuseIncompleteDatabaseRead(t *testing.T) {
 		})
 	}
 }
+
+func TestPickupSelectionMustMatchCommittedLocation(t *testing.T) {
+	raw := `{"requestId":"21e00000-0000-4000-8000-000000000001","storeId":7,"handoverMethod":"pickup","pickupSelection":{"branchId":"21e00000-0000-4000-8000-000000000002","revision":"3"},"items":[{"itemId":8,"quantity":1}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(raw))
+	if !ok || input.PickupSelection == nil || input.PickupSelection.Revision != "3" {
+		t.Fatal("reviewed branch missing")
+	}
+	for _, invalid := range []string{
+		strings.Replace(raw, `"revision":"3"`, `"revision":"0"`, 1),
+		strings.Replace(raw, `"revision":"3"`, `"revision":"9223372036854775808"`, 1),
+		strings.Replace(raw, `"pickup"`, `"delivery"`, 1),
+		strings.Replace(raw, `"revision":"3"`, `"revision":"3","address":"untrusted"`, 1),
+	} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(invalid)); ok {
+			t.Fatal("accepted invalid pickup selection")
+		}
+	}
+	location := &httpapi.PickupLocation{BranchId: input.PickupSelection.BranchId, Revision: "3"}
+	order := httpapi.Order{HandoverMethod: input.HandoverMethod, PickupLocation: location}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching historical branch was rejected")
+	}
+	location.Revision = "4"
+	if matchesOffers(input, order) {
+		t.Fatal("checkout replay accepted a different branch revision")
+	}
+	location.Revision = "3"
+	input.PickupSelection = nil
+	if matchesOffers(input, order) {
+		t.Fatal("checkout replay silently dropped the pickup branch")
+	}
+}

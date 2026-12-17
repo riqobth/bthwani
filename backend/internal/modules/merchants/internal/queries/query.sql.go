@@ -358,6 +358,17 @@ func (q *Queries) OwnerDraft(ctx context.Context, arg OwnerDraftParams) (OwnerDr
 	return i, err
 }
 
+const publicPickupLocations = `-- name: PublicPickupLocations :one
+SELECT merchants.public_pickup_locations($1::bigint)::jsonb AS locations
+`
+
+func (q *Queries) PublicPickupLocations(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicPickupLocations, targetStore)
+	var locations []byte
+	err := row.Scan(&locations)
+	return locations, err
+}
+
 const reviewSubmission = `-- name: ReviewSubmission :one
 SELECT merchants.review_submission($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
@@ -418,20 +429,21 @@ func (q *Queries) SaveDraft(ctx context.Context, arg SaveDraftParams) (int64, er
 }
 
 const saveStoreBranch = `-- name: SaveStoreBranch :one
-SELECT merchants.save_store_branch($1::uuid,$2::bigint,$3::uuid,
+SELECT merchants.save_pickup_branch($1::uuid,$2::bigint,$3::uuid,
  $4::bigint,$5::text,$6::text,
- $7::bigint,$8::boolean)::jsonb AS branch
+ $7::bigint,$8::boolean,$9::boolean)::jsonb AS branch
 `
 
 type SaveStoreBranchParams struct {
-	Subject     pgtype.UUID
-	TargetStore int64
-	BranchID    pgtype.UUID
-	Expected    int64
-	BranchName  string
-	Street      string
-	Area        int64
-	Enabled     bool
+	Subject      pgtype.UUID
+	TargetStore  int64
+	BranchID     pgtype.UUID
+	Expected     int64
+	BranchName   string
+	Street       string
+	Area         int64
+	Enabled      bool
+	PickupPublic pgtype.Bool
 }
 
 func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams) ([]byte, error) {
@@ -444,6 +456,7 @@ func (q *Queries) SaveStoreBranch(ctx context.Context, arg SaveStoreBranchParams
 		arg.Street,
 		arg.Area,
 		arg.Enabled,
+		arg.PickupPublic,
 	)
 	var branch []byte
 	err := row.Scan(&branch)

@@ -62,3 +62,5 @@ export type CreateCustomerAddressInput=components['schemas']['CreateCustomerAddr
 export type UpdateCustomerAddressInput=components['schemas']['UpdateCustomerAddressInput'];
 export type StoreBranch=components['schemas']['StoreBranch'];
 export type StoreBranchInput=components['schemas']['StoreBranchInput'];
+export type PickupSelection=components['schemas']['PickupSelection'];
+export type PickupLocation=components['schemas']['PickupLocation'];

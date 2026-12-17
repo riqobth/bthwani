@@ -13,8 +13,8 @@ type Props = {
  onReloadAreas:()=>void;
 };
 
-const newDraft=():Draft=>({id:merchantRequestId(),data:{name:'',address:'',serviceAreaId:0,enabled:false,revision:'0'}});
-const editDraft=(row:StoreBranch):Draft=>({id:row.id,data:{name:row.name,address:row.address,serviceAreaId:row.serviceAreaId,enabled:row.enabled,revision:row.revision}});
+const newDraft=():Draft=>({id:merchantRequestId(),data:{name:'',address:'',serviceAreaId:0,enabled:false,pickupPublic:false,revision:'0'}});
+const editDraft=(row:StoreBranch):Draft=>({id:row.id,data:{name:row.name,address:row.address,serviceAreaId:row.serviceAreaId,enabled:row.enabled,pickupPublic:row.pickupPublic,revision:row.revision}});
 
 export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
  const [rows,setRows]=useState<StoreBranch[]|null>();
@@ -66,7 +66,7 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
  }
  return <Stack testID="store-branches" gap="md" borderWidth={1} borderColor="border" radius="panel" padding="md">
   <SectionTitle align="right">فروع المتجر</SectionTitle>
-  <Body align="right" color="muted">سجل تشغيلي خاص. حفظ فرع لا يغيّر التوصيل أو الطلبات أو رصيد المخزون.</Body>
+  <Body align="right" color="muted">السجل خاص. انشر عنوان فرع فقط إذا كان العملاء يستطيعون الاستلام منه. لا يتغيّر رصيد المخزون بنشر العنوان.</Body>
   <Button disabled={busy} onPress={read}>{rows===undefined?'عرض الفروع':'تحديث الفروع'}</Button>
   {message?<Body align="right" role="status">{message}</Body>:null}
   {rows===null?<Body role="alert" color="warning" align="right">تعذّر عرض الفروع. أعد المحاولة.</Body>:null}
@@ -75,6 +75,7 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
    <Body emphasis="strong" align="right">{row.name}</Body>
    <Body align="right">{row.cityName} — {row.serviceAreaName} · {row.address}</Body>
    <Body align="right" color={row.enabled&&!row.areaActive?'warning':'muted'}>{!row.enabled?'الفرع موقوف':row.areaActive?'الفرع مفعّل في السجل':'منطقة الفرع غير نشطة'}</Body>
+   {row.pickupPublic?<Body align="right" color="muted">{row.enabled&&row.areaActive?'عنوان استلام للنشر عند توفر الاستلام في المتجر':'عنوان الاستلام غير معروض حاليًا'}</Body>:null}
    <Button compact disabled={busy||!!draft} onPress={()=>{setMessage('');setDraft(editDraft(row));}}>تعديل فرع {row.name}</Button>
   </Stack>)}
   {rows&&!draft&&rows.length<30?<Button disabled={busy||!supportsMerchantRequestId()} onPress={()=>{setMessage('');setDraft(newDraft());}}>إضافة فرع</Button>:null}
@@ -88,6 +89,7 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
     onPress={()=>update({serviceAreaId:area.serviceAreaId})}>{area.cityName} — {area.serviceAreaName}</Button>)}</Row>
    {sameSite&&!areaAllowed?<Body align="right" color="warning">المنطقة المحفوظة غير متاحة للاختيار حاليًا.</Body>:null}
    <Button selected={draft.data.enabled} disabled={fieldsLocked} onPress={()=>update({enabled:!draft.data.enabled})}>تفعيل الفرع في السجل</Button>
+   <Button selected={!!draft.data.pickupPublic} disabled={fieldsLocked} onPress={()=>update({pickupPublic:!draft.data.pickupPublic})}>إتاحة العنوان للعملاء للاستلام</Button>
    <Button variant="primary" disabled={busy||(!pending&&!canSave)} onPress={save}>{pending?'إعادة إرسال التعديل نفسه':'حفظ الفرع'}</Button>
    <Button variant="ghost" disabled={busy||!!pending} onPress={()=>{setDraft(undefined);setConflict(false);setMessage('');}}>إلغاء تعديل الفرع</Button>
   </Stack>:null}
