@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -232,6 +233,31 @@ func TestGatewayUnavailableService(t *testing.T) {
 				ui.Close()
 				request("/", http.StatusServiceUnavailable)
 				request("/stores", http.StatusNoContent)
+			}
+		})
+	}
+}
+
+func TestBrowserLogoutUsesConfiguredPublicOrigin(t *testing.T) {
+	const provider = "http://127.0.0.1:60279"
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"logout_url":"` + provider + `/self-service/logout?token=fixture%2Btoken","logout_token":"fixture+token"}`))
+	}))
+	defer api.Close()
+	for _, origin := range []string{provider, "http://merchant.localhost:60279", "http://operator.localhost:60279"} {
+		t.Run(origin, func(t *testing.T) {
+			public := publicEndpoint(origin)
+			h := buildHandler(public, endpoint(api.URL), endpoint(api.URL), "metro", "", false)
+			r := httptest.NewRequest(http.MethodGet, origin+"/self-service/logout/browser", nil)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			var body map[string]string
+			if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &body) != nil {
+				t.Fatalf("expected logout flow, got HTTP %d", w.Code)
+			}
+			if body["logout_url"] != origin+"/self-service/logout?token=fixture%2Btoken" || body["logout_token"] != "fixture+token" {
+				t.Fatal("logout flow must target the configured public origin and preserve token encoding")
 			}
 		})
 	}

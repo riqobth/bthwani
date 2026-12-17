@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -48,12 +51,55 @@ func publicEndpoint(s string) *url.URL {
 	return u
 }
 
+// Only the gateway knows which configured public origin owns this browser session.
+func browserLogoutOrigin(r *http.Response, public *url.URL) error {
+	if r.Request == nil || r.Request.Method != http.MethodGet || r.Request.URL.Path != "/self-service/logout/browser" || r.StatusCode != http.StatusOK {
+		return nil
+	}
+	const maxFlowBytes = 1 << 20
+	defer r.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxFlowBytes+1))
+	if err != nil || len(raw) > maxFlowBytes {
+		return errors.New("unreadable browser logout flow")
+	}
+	var flow map[string]json.RawMessage
+	var target string
+	if json.Unmarshal(raw, &flow) != nil || json.Unmarshal(flow["logout_url"], &target) != nil {
+		return errors.New("invalid browser logout flow")
+	}
+	u, err := url.Parse(target)
+	if err != nil || u.Path != "/self-service/logout" || u.RawQuery == "" {
+		return errors.New("invalid browser logout target")
+	}
+	canonical := url.URL{Scheme: public.Scheme, Host: public.Host, Path: "/self-service/logout", RawQuery: u.RawQuery}
+	flow["logout_url"], err = json.Marshal(canonical.String())
+	if err != nil {
+		return err
+	}
+	raw, err = json.Marshal(flow)
+	if err != nil {
+		return err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.ContentLength = int64(len(raw))
+	r.Header.Set("Content-Length", strconv.Itoa(len(raw)))
+	r.Header.Del("ETag")
+	return nil
+}
+
 func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualification bool) http.Handler {
 	unavailable := func(w http.ResponseWriter, r *http.Request, e error) {
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "development service unavailable", 503)
 	}
-	ap := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(api) }, ErrorHandler: unavailable}
+	ap := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
+		r.SetURL(api)
+		if r.In.Method == http.MethodGet && r.In.URL.Path == "/self-service/logout/browser" {
+			r.Out.Header.Del("Accept-Encoding")
+		}
+	}, ModifyResponse: func(r *http.Response) error {
+		return browserLogoutOrigin(r, public)
+	}, ErrorHandler: unavailable}
 	up := &httputil.ReverseProxy{Rewrite: func(r *httputil.ProxyRequest) {
 		r.SetURL(ui)
 		for _, h := range []string{"Cookie", "Authorization", "Proxy-Authorization", "X-Session-Token", "X-Actor-ID", "Referer"} {
