@@ -22,7 +22,7 @@ func TestOrderBoundaryGuards(t *testing.T) {
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
-	a.GetCustomerOrder(w, httptest.NewRequest(http.MethodGet, "/orders/1", nil), 1)
+	a.GetCustomerOrder(w, httptest.NewRequest(http.MethodGet, "/orders/1", nil), 1, httpapi.GetCustomerOrderParams{})
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
@@ -44,7 +44,7 @@ func TestOrderBoundaryGuards(t *testing.T) {
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
-	a.ListStoreOrders(w, httptest.NewRequest(http.MethodGet, "/stores/1/orders", nil), 1)
+	a.ListStoreOrders(w, httptest.NewRequest(http.MethodGet, "/stores/1/orders", nil), 1, httpapi.ListStoreOrdersParams{})
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()

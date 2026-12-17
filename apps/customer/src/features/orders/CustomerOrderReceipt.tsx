@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
-import { useCallback } from 'react';
-import { ServiceError, type Order } from '@bthwani/api-client';
+import { useCallback,useState } from 'react';
+import { ServiceError, type Order,type AfterDeliveryReason } from '@bthwani/api-client';
 import { Body, Button, Stack } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, partialBoardRead, type Client } from '@bthwani/ui-expo/delivery-board';
+import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { CustomerOrderSummary } from './CustomerOrder';
 
 type Receipt = Order | 'missing' | 'unavailable';
@@ -19,7 +19,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
-   return [await api.customerOrderByID(session,id)??'missing'] satisfies Receipt[];
+   return [await api.customerOrderByID(session,id,true)??'missing'] satisfies Receipt[];
   }catch(error){
    const retryable=error instanceof ServiceError?[502,503,504].includes(error.status):error instanceof TypeError;
    if(retryable)return partialBoardRead<Receipt>(['unavailable'],error);
@@ -36,9 +36,42 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
   empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink/>}
   load={load} onLogout={onLogout}
-  render={([entry])=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
+  render={([entry],_send,busy,commit)=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
    {entry==='unavailable'?<Body role="status" align="right">تعذّر تحميل الإيصال. حاول التحديث.</Body>:
     !entry||entry==='missing'?<Body role="status" align="right">هذا الطلب غير متاح لهذا الحساب.</Body>:
-    <CustomerOrderSummary order={entry}/>}
+    <>
+     <CustomerOrderSummary order={entry}/>
+     {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
+    </>}
   </Stack>}/>;
+}
+
+
+const reasonLabel:Record<AfterDeliveryReason,string>={
+ missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف',
+};
+function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit:Commit}){
+ const [open,setOpen]=useState(false);
+ const [reason,setReason]=useState<AfterDeliveryReason>();
+ const report=order.afterDeliveryReview;
+ if(report)return <Stack gap="xs">
+  <Body align="right">بلاغ الطلب: {reasonLabel[report.reason]}</Body>
+  <Body align="right" role="status">{report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}</Body>
+  <Body align="right" color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
+ </Stack>;
+ if(!open)return <Button disabled={busy} variant="secondary" onPress={()=>setOpen(true)}>الإبلاغ عن مشكلة في الطلب</Button>;
+ return <Stack gap="sm">
+  <Body align="right">اختر المشكلة التي وجدتها بعد استلام الطلب. سيصل البلاغ إلى المتجر دون تعديل الطلب أو الدفع.</Body>
+  {(Object.keys(reasonLabel) as AfterDeliveryReason[]).map(value=><Button key={value}
+   disabled={busy} selected={reason===value} variant={reason===value?'primary':'secondary'}
+   onPress={()=>setReason(value)}>{reasonLabel[value]}</Button>)}
+  <Button disabled={busy||!reason} onPress={()=>{
+   if(!reason)return;
+   commit(async(api,session)=>{
+    await api.reportAfterDeliveryReview(session,order.id,reason);
+    return 'تم تسجيل البلاغ. لا يترتب عليه استرداد تلقائي.';
+   },'الطلب غير مؤهل أو عليه بلاغ سابق. راجع الإيصال المحدّث.');
+  }}>إرسال البلاغ</Button>
+  <Button disabled={busy} variant="ghost" onPress={()=>{setOpen(false);setReason(undefined)}}>رجوع دون إرسال</Button>
+ </Stack>;
 }

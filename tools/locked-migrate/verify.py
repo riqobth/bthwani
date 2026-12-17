@@ -535,6 +535,10 @@ try:
         if result[0]: print("Branch checkout migration diagnostic",result[2][-2000:],flush=True)
         check("v72 retains every earlier order item and does not reassign inventory obligations",result[0]==0 and version()=="72" and items_before==sql("SELECT coalesce(jsonb_agg(to_jsonb(oi)-'catalog_stock_id' ORDER BY order_id,item_id),'[]'::jsonb) FROM commerce.order_items oi") and before_reservation_page==sql(reservation_snapshot) and before_eligibility==committed_order_state())
         check("v72 keeps direct branch allocation private and historic line bindings intact",sql("SELECT NOT has_function_privilege('scope_runtime','commerce.create_order_on_stock(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,uuid)','EXECUTE') AND NOT EXISTS(SELECT FROM commerce.order_items WHERE catalog_stock_id<>stock_id)")=="t")
+        result=finish(start(migrations,73))
+        if result[0]: print("After-delivery migration diagnostic",result[2][-2000:],flush=True)
+        check("v73 creates no historical complaints and preserves commerce, stock and finance",result[0]==0 and version()=="73" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.after_delivery_reviews")=="0")
+        check("v73 limits review and receipt changes to scoped functions",sql("SELECT has_function_privilege('scope_runtime','commerce.request_after_delivery_review(uuid,bigint,text)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.ack_after_delivery_review(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.after_delivery_reviews','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -7,6 +7,7 @@ type Props = {
  pickupEnabled?: boolean;
  busy: boolean;
  onRefresh: () => void;
+ onAcknowledgeReview:(id:number)=>void;
  onTransition: (orderId: number, input: OrderTransitionInput) => void;
 };
 
@@ -28,7 +29,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition }: Props) {
+export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview }: Props) {
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
   setConfirmation({id:order.id,revision:order.revision,action});
@@ -41,6 +42,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
     <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
     orders.map(order => {
+     const report=order.afterDeliveryReview;
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
@@ -56,6 +58,13 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
       {order.deliveryStatus ? (
        <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}
+      {report?<Stack gap="xs" padding="sm" borderWidth={1} borderColor="border" radius="medium">
+       <Body align="right">بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]}</Body>
+       {report.acknowledgedAt?<Body align="right" role="status">تم تأكيد استلام البلاغ.</Body>:<>
+        <Body align="right">التأكيد للاستلام فقط؛ لا يوافق على إرجاع أو استرداد.</Body>
+        <Button disabled={busy} onPress={()=>onAcknowledgeReview(order.id)}>تأكيد استلام البلاغ</Button>
+       </>}
+      </Stack>:null}
       {order.items.map(line => (
        <Body key={line.itemId} align="right">
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})

@@ -205,7 +205,7 @@ func TestOrderListsRefuseIncompleteDatabaseRead(t *testing.T) {
 				if scope == "customer" {
 					api.ListCustomerOrders(w, req)
 				} else {
-					api.ListStoreOrders(w, req, 31)
+					api.ListStoreOrders(w, req, 31, httpapi.ListStoreOrdersParams{})
 				}
 				if w.Code != http.StatusServiceUnavailable || strings.Contains(w.Body.String(), "items") {
 					t.Fatalf("%s returned incomplete order data: %d %s", scope, w.Code, w.Body.String())

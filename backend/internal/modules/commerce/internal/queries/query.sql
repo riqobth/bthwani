@@ -8,7 +8,7 @@ SELECT commerce.create_order_with_pickup(sqlc.arg(subject)::uuid, sqlc.arg(targe
 -- name: ReadCustomerOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -32,7 +32,7 @@ SELECT commerce.cancel_customer_order(sqlc.arg(subject)::uuid, sqlc.arg(target_o
 -- name: ReadStoreOrders :many
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
-       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, lines.items
+       o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -76,3 +76,12 @@ SELECT commerce.read_checkout_journey(sqlc.arg(subject)::uuid, sqlc.narg(journey
 -- name: ListCheckoutJourneys :one
 SELECT commerce.list_checkout_journeys(sqlc.arg(subject)::uuid, sqlc.arg(requested_limit)::integer,
  sqlc.narg(before_journey)::uuid)::jsonb AS journeys;
+
+
+-- name: RequestAfterDeliveryReview :one
+SELECT commerce.request_after_delivery_review(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(reason)::text)::jsonb AS review;
+
+-- name: AckAfterDeliveryReview :one
+SELECT commerce.ack_after_delivery_review(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint)::jsonb AS review;

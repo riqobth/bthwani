@@ -7,11 +7,11 @@ import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubm
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
 import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
-import type { StoreBranchInput,StockTransferInput } from './contracts';
+import type { StoreBranchInput,StockTransferInput,AfterDeliveryReason } from './contracts';
 import { parseStockDetail, parseStockMovementPage, parseStockReservationPage, parseStockLocationBalances, parseStockTransferReceipt, validStockTransferInput, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
-import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout } from './validation/commerce';
+import { parseOrder,customerOrder,parseOrders,parseReviewedCheckout,isReviewReason,parseAfterDeliveryReview } from './validation/commerce';
 import { parseStoreCaptain,parseStoreCaptains,proofPattern,parseTasks } from './validation/fulfillment';
 
 export type * from './contracts';
@@ -299,7 +299,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   storeOrders:(s:Session,id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/orders',{signal,headers:headers(s),params:{path:{id}}});
+   const r=await api.GET('/stores/{id}/orders',{signal,headers:headers(s),params:{path:{id},query:{includeAfterDeliveryReview:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const rows=parseOrders(r.data);
    if(rows.some(order=>order.storeId!==id))throw new ServiceError(503);
@@ -454,14 +454,30 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
   }),
-  customerOrderByID:(s:Session,id:number)=>bounded(async signal=>{
+  customerOrderByID:(s:Session,id:number,includeAfterDeliveryReview=false)=>bounded(async signal=>{
    if(!contexts.has(s)||!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/orders/{id}',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   const r=await api.GET('/orders/{id}',{signal,headers:writeHeaders(s),params:{path:{id},...(includeAfterDeliveryReview?{query:{includeAfterDeliveryReview}}:{})}});
    if(r.response.status===404)return null;
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const order=customerOrder(r.data);
    if(order.id!==id)throw new ServiceError(503);
    return order;
+  }),
+  reportAfterDeliveryReview:(s:Session,id:number,reason:AfterDeliveryReason)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id)||!isReviewReason(reason))throw new ServiceError(400);
+   const r=await api.PUT('/orders/{id}/after-delivery-review',{signal,headers:writeHeaders(s),params:{path:{id}},body:{reason}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const info=parseAfterDeliveryReview(r.data);
+   if(info.orderId!==id||info.reason!==reason)throw new ServiceError(503);
+   return info;
+  }),
+  acknowledgeAfterDeliveryReview:(s:Session,id:number,orderId:number)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id)||!storeId(orderId))throw new ServiceError(400);
+   const r=await api.PUT('/stores/{id}/orders/{orderId}/after-delivery-review',{signal,headers:writeHeaders(s),params:{path:{id,orderId}},body:{action:'acknowledge'}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const info=parseAfterDeliveryReview(r.data);
+   if(info.orderId!==orderId||info.acknowledgedAt===null)throw new ServiceError(503);
+   return info;
   }),
   availability:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/captain/availability',{signal,headers:writeHeaders(s)});

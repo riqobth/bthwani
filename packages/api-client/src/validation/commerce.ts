@@ -1,6 +1,6 @@
 import { ServiceError } from '../service-error';
 import { parsePickupLocation, parsePickupSelection } from './branches';
-import type { DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
+import type { AfterDeliveryReview,AfterDeliveryReason,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
@@ -37,6 +37,17 @@ function parseDeliveryDestinationInput(value:unknown,status:number):DeliveryDest
  };
 }
 
+export function isReviewReason(value:unknown):value is AfterDeliveryReason{
+ return value==='missing_item'||value==='wrong_item'||value==='damaged_item';
+}
+export function parseAfterDeliveryReview(value:unknown):AfterDeliveryReview{
+ if(!record(value)||Object.keys(value).length!==4||!storeId(value.orderId)||!isReviewReason(value.reason)||
+    typeof value.submittedAt!=='string'||!Number.isFinite(Date.parse(value.submittedAt))||
+    (value.acknowledgedAt!==null&&(typeof value.acknowledgedAt!=='string'||!Number.isFinite(Date.parse(value.acknowledgedAt))||
+    Date.parse(value.acknowledgedAt)<Date.parse(value.submittedAt))))throw new ServiceError(503);
+ return {orderId:value.orderId,reason:value.reason,submittedAt:value.submittedAt,acknowledgedAt:value.acknowledgedAt};
+}
+
 export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
@@ -58,7 +69,9 @@ export function parseOrder(value:unknown):Order{
  const pickupLocation=value.pickupLocation===undefined?undefined:parsePickupLocation(value.pickupLocation);
  if(pickupLocation&&handoverMethod!=='pickup')throw new ServiceError(503);
 
- if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)||
+ const review=value.afterDeliveryReview===undefined?undefined:parseAfterDeliveryReview(value.afterDeliveryReview);
+ if(review&&(value.status!=='completed'||review.orderId!==value.id))throw new ServiceError(503);
+ if(Object.keys(value).length!==7+Number(review!==undefined)+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)+Number(pickupLocation!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -76,6 +89,7 @@ export function parseOrder(value:unknown):Order{
   ...(handoverMethod==='delivery'?{deliverySource:(deliverySource??'store') as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
   ...(pickupLocation===undefined?{}:{pickupLocation}),
+  ...(review===undefined?{}:{afterDeliveryReview:review}),
   currency:value.currency,
   totalMinor:value.totalMinor,
   revision:value.revision,

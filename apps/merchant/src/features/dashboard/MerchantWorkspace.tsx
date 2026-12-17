@@ -375,6 +375,24 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
   }finally{setBusy(false)}
  }
+ async function acknowledgeReview(orderId:number){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  const storeId=selected.id;
+  setBusy(true);setError('');setNotice('');
+  try{
+   const review=await client.acknowledgeAfterDeliveryReview(session,storeId,orderId);
+   setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,afterDeliveryReview:review}:row):rows);
+   setNotice('أكّدت استلام البلاغ دون تغيير الطلب أو الدفع.');
+  }catch{
+   setOrders('unavailable');
+   try{
+    const current=await client.storeOrders(session,storeId);
+    setOrders(current);
+    if(current.some(row=>row.id===orderId&&row.afterDeliveryReview?.acknowledgedAt))setNotice('تم التحقق من استلام البلاغ.');
+    else setError('تعذّر تأكيد استلام البلاغ. راجع الطلب قبل المحاولة مجددًا.');
+   }catch{setError('تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.')}
+  }finally{setBusy(false)}
+ }
  async function readOrderStock(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
   try{setItems(await api.items(s,storeId))}
   catch{setItems(null)}
@@ -608,7 +626,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
-     {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
+     {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
      <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>

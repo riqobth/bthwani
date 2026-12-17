@@ -222,11 +222,23 @@ func attachPickup(order *httpapi.Order, raw []byte) error {
 	return nil
 }
 
+func attachAfterDeliveryReview(order *httpapi.Order, raw []byte) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	review, ok := decodeAfterDeliveryProjection(raw, order.Id)
+	if !ok || order.Status != httpapi.OrderStatusCompleted {
+		return errors.New("invalid after-delivery review")
+	}
+	order.AfterDeliveryReview = &review
+	return nil
+}
+
 // The projections return order headers and lines in one PostgreSQL statement,
 // so a read cannot mix snapshots or make one database trip per order.
-func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8) ([]httpapi.Order, error) {
+func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8, includeReview bool) ([]httpapi.Order, error) {
 	rows, err := a.queries.ReadCustomerOrders(ctx, commercequeries.ReadCustomerOrdersParams{
-		ProviderSubject: subj, OrderID: orderID,
+		ProviderSubject: subj, OrderID: orderID, IncludeReview: includeReview,
 	})
 	if err != nil {
 		return nil, err
@@ -243,6 +255,9 @@ func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orde
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 		})
 		if err := attachPickup(&order, row.PickupLocation); err != nil {
+			return nil, err
+		}
+		if err := attachAfterDeliveryReview(&order, row.AfterDeliveryReview); err != nil {
 			return nil, err
 		}
 		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
@@ -252,9 +267,9 @@ func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orde
 	return out, nil
 }
 
-func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID int64, orderID pgtype.Int8) ([]httpapi.Order, error) {
+func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID int64, orderID pgtype.Int8, includeReview bool) ([]httpapi.Order, error) {
 	rows, err := a.queries.ReadStoreOrders(ctx, commercequeries.ReadStoreOrdersParams{
-		ProviderSubject: subj, StoreID: storeID, OrderID: orderID,
+		ProviderSubject: subj, StoreID: storeID, OrderID: orderID, IncludeReview: includeReview,
 	})
 	if err != nil {
 		return nil, err
@@ -271,6 +286,9 @@ func (a Commerce) readStoreOrders(ctx context.Context, subj pgtype.UUID, storeID
 			address: row.DeliveryAddress, recipientName: row.RecipientName,
 		})
 		if err := attachPickup(&order, row.PickupLocation); err != nil {
+			return nil, err
+		}
+		if err := attachAfterDeliveryReview(&order, row.AfterDeliveryReview); err != nil {
 			return nil, err
 		}
 		out = append(out, order)
@@ -292,11 +310,11 @@ func oneOrder(rows []httpapi.Order, err error) (httpapi.Order, error) {
 }
 
 func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
-	return oneOrder(a.readCustomerOrders(ctx, subj, pgtype.Int8{Int64: id, Valid: true}))
+	return oneOrder(a.readCustomerOrders(ctx, subj, pgtype.Int8{Int64: id, Valid: true}, false))
 }
 
 func (a Commerce) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
-	return oneOrder(a.readStoreOrders(ctx, subj, storeID, pgtype.Int8{Int64: orderID, Valid: true}))
+	return oneOrder(a.readStoreOrders(ctx, subj, storeID, pgtype.Int8{Int64: orderID, Valid: true}, false))
 }
 
 func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
@@ -304,7 +322,7 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, pgtype.Int8{})
+	out, err := a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, pgtype.Int8{}, false)
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
@@ -467,7 +485,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id int64, params httpapi.GetCustomerOrderParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -476,7 +494,12 @@ func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 400)
 		return
 	}
-	order, err := a.loadCustomerOrder(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, id)
+	if len(r.URL.Query()["includeAfterDeliveryReview"]) > 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	order, err := oneOrder(a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
+		pgtype.Int8{Int64: id, Valid: true}, params.IncludeAfterDeliveryReview != nil && *params.IncludeAfterDeliveryReview))
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -563,7 +586,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
-func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListStoreOrdersParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -582,7 +605,11 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 		httpapi.WriteError(w, 404)
 		return
 	}
-	out, err := a.readStoreOrders(r.Context(), subj, id, pgtype.Int8{})
+	if len(r.URL.Query()["includeAfterDeliveryReview"]) > 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	out, err := a.readStoreOrders(r.Context(), subj, id, pgtype.Int8{}, params.IncludeAfterDeliveryReview != nil && *params.IncludeAfterDeliveryReview)
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
