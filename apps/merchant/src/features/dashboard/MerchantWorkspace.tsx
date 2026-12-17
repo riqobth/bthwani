@@ -103,6 +103,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
  const [orders,setOrders]=useState<Order[]|null|'unavailable'>(null);
  const [orderFilter,setOrderFilter]=useState<OrderPageFilter>('all');
+ const [orderLookup,setOrderLookup]=useState<number|null>(null);
  const [orderCutoffs,setOrderCutoffs]=useState<number[]>([]);
  const [moreOrders,setMoreOrders]=useState(false);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
@@ -257,7 +258,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     setAvailability(await client.storeAvailability(session,id));
     await loadActiveServiceAreas(client);
     setItems(await client.items(session,id));
-    try{await readOrderPage(client,session,id,'all',[])}catch{setOrders('unavailable')}
+    try{await readOrderPage(client,session,id,'all',[],null)}catch{setOrders('unavailable')}
     setCaptains(await client.storeCaptains(session,id));
    }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
@@ -396,24 +397,29 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    }finally{setBusy(false)}
   },
  };
- function resetOrders(){setOrders(null);setOrderFilter('all');setOrderCutoffs([]);setMoreOrders(false)}
- async function readOrderPage(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs){
-  const page=await api.storeOrderPage(s,storeId,filter,cutoffs.at(-1));
+ function resetOrders(){setOrders(null);setOrderFilter('all');setOrderLookup(null);setOrderCutoffs([]);setMoreOrders(false)}
+ async function fetchOrderPage(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter:OrderPageFilter,cutoffs:number[],lookup:number|null){
+  if(lookup===null)return api.storeOrderPage(s,storeId,filter,cutoffs.at(-1));
+  const order=await api.storeOrderByID(s,storeId,lookup);
+  return {items:order?[order]:[],more:false};
+ }
+ async function readOrderPage(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs,lookup=orderLookup){
+  const page=await fetchOrderPage(api,s,storeId,filter,cutoffs,lookup);
   setOrders(page.items);setMoreOrders(page.more);
   return page.items;
  }
- async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs){
-  const [page,methods]=await Promise.all([api.storeOrderPage(s,storeId,filter,cutoffs.at(-1)),api.storeAvailability(s,storeId)]);
+ async function readOrderBoard(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,filter=orderFilter,cutoffs=orderCutoffs,lookup=orderLookup){
+  const [page,methods]=await Promise.all([fetchOrderPage(api,s,storeId,filter,cutoffs,lookup),api.storeAvailability(s,storeId)]);
   setAvailability(methods);setOrders(page.items);setMoreOrders(page.more);
   return page.items;
  }
- async function refreshOrders(filter=orderFilter,cutoffs=orderCutoffs,includeMethods=true){
+ async function refreshOrders(filter=orderFilter,cutoffs=orderCutoffs,includeMethods=true,lookup=orderLookup){
   if(!client||!session||!selected||busy||logoutPending)return;
   setBusy(true);setError('');setNotice('');setStockDetail(null);
-  setOrderFilter(filter);setOrderCutoffs(cutoffs);setOrders('unavailable');setMoreOrders(false);
+  setOrderFilter(filter);setOrderCutoffs(cutoffs);setOrderLookup(lookup);setOrders('unavailable');setMoreOrders(false);
   try{
-   if(includeMethods)await readOrderBoard(client,session,selected.id,filter,cutoffs);
-   else await readOrderPage(client,session,selected.id,filter,cutoffs);
+   if(includeMethods)await readOrderBoard(client,session,selected.id,filter,cutoffs,lookup);
+   else await readOrderPage(client,session,selected.id,filter,cutoffs,lookup);
   }catch(e){
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
   }finally{setBusy(false)}
@@ -421,12 +427,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  // A resolved item can leave the filtered page. Only an exact owned
  // order read can establish the outcome of a command whose reply was lost.
  async function recoverReviewOrder(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,orderId:number){
+  if(orderLookup===orderId)return (await readOrderPage(api,s,storeId))[0];
   const [order]=await Promise.allSettled([api.storeOrderByID(s,storeId,orderId),readOrderPage(api,s,storeId)]);
   if(order.status==='rejected')throw order.reason;
   return order.value??undefined;
  }
  async function refreshFollowUp(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
-  if(orderFilter!=='follow_up')return;
+  if(orderLookup!==null||orderFilter!=='follow_up')return;
   try{await readOrderPage(api,s,storeId)}catch{setOrders('unavailable')}
  }
  async function acknowledgeReview(orderId:number){
@@ -484,8 +491,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   try{
    const saved=await client.transitionStoreOrder(session,storeId,orderId,input);
    setOrders(rows=>Array.isArray(rows)?rows.flatMap(r=>r.id!==saved.id?[r]:
-    orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)?[]:[saved]):rows);
-   if(orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)){
+    orderLookup===null&&orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)?[]:[saved]):rows);
+   if(orderLookup===null&&orderFilter==='active'&&['completed','cancelled','rejected'].includes(saved.status)){
     try{await readOrderPage(client,session,storeId)}catch{setOrders('unavailable')}
    }
    setNotice('تم تحديث حالة الطلب.');
@@ -644,7 +651,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const current=await client.list(session);
    setStores(current);
    const store=current.find(row=>row.id===saved.id);
-   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));try{await readOrderPage(client,session,saved.id,'all',[])}catch{setOrders('unavailable')}setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
+   if(store){setProfile(await client.profile(session,saved.id));setAvailability(await client.storeAvailability(session,saved.id));await loadActiveServiceAreas(client);setItems(await client.items(session,saved.id));try{await readOrderPage(client,session,saved.id,'all',[],null)}catch{setOrders('unavailable')}setCaptains(await client.storeCaptains(session,saved.id));setSelected(store)}
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,409].includes(e.status)){
     setPending(null);
@@ -705,9 +712,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
      {orders?<OrdersPanel key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
-      filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false)}
-      onNewer={orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
-      onOlder={moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
+      filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
+      lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
+      onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
+      onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
+      onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
       pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
      {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}

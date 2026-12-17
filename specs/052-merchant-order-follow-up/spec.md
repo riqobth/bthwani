@@ -10,3 +10,8 @@ uses the existing ID boundary. Acknowledged reports without physical intake
 do not imply that items are waiting for inspection. This is not a parallel
 support inbox, authorization to refund/restock, or evidence of external
 payment. Customer and legacy list contracts do not change.
+
+An exact Order-number lookup opens an owned order without searching through
+archive pages. It accepts Arabic and Persian digits and never distinguishes a
+foreign order from an absent one. Returning restores the previous filter and
+page boundary. Only the existing scoped actions are offered.
