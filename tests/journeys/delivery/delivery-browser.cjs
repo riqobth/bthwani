@@ -225,6 +225,44 @@ async function verify() {
    console.log('PASS one confirmed rejection restores authoritative order and inventory after lost reply and failed stock read');
    return;
   }
+  if(process.argv[2]==='branches'){
+   const page=await open('merchant',merchantLogin);
+   await page.getByText(storeName,{exact:true}).first().click();
+   const panel=page.getByTestId('store-branches');
+   await panel.getByRole('button',{name:'عرض الفروع',exact:true}).click();
+   await panel.getByText('لا توجد فروع مسجلة.',{exact:true}).waitFor();
+   await panel.getByRole('button',{name:'إضافة فرع',exact:true}).click();
+   await panel.getByLabel('اسم الفرع',{exact:true}).fill('فرع الاختبار');
+   await panel.getByLabel('عنوان الفرع',{exact:true}).fill('شارع 11 مبنى 2');
+   await panel.getByRole('button',{name:areaLabel,exact:true}).click();
+   await panel.getByRole('button',{name:'تفعيل الفرع في السجل',exact:true}).click();
+   const path=`/stores/${review.storeId}/branches/`;
+   let original;
+   await page.route(u=>u.pathname.startsWith(path),async route=>{
+    original={url:route.request().url(),body:route.request().postDataJSON()};
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
+   await panel.getByRole('button',{name:'حفظ الفرع',exact:true}).click();
+   const retry=panel.getByRole('button',{name:'إعادة إرسال التعديل نفسه',exact:true});
+   await retry.waitFor();
+   assert.ok(await panel.getByLabel('اسم الفرع',{exact:true}).isDisabled());
+   const read=page.waitForResponse(r=>new URL(r.url()).pathname.startsWith(path)&&r.request().method()==='PUT');
+   await retry.click();
+   const result=await read;
+   assert.equal(result.status(),200);
+   assert.deepEqual({url:result.url(),body:result.request().postDataJSON()},original);
+   const saved=await result.json();
+   assert.equal(saved.revision,'1');
+   await panel.getByRole('button',{name:'تعديل فرع فرع الاختبار',exact:true}).waitFor();
+   await page.reload();
+   await page.getByText(storeName,{exact:true}).first().click();
+   await panel.getByRole('button',{name:'عرض الفروع',exact:true}).click();
+   await panel.getByText('الفرع مفعّل في السجل',{exact:true}).waitFor();
+   assert.equal(await panel.getByRole('button',{name:'تعديل فرع فرع الاختبار',exact:true}).count(),1);
+   console.log('PASS Merchant registers a real scoped branch, retries the lost response and reads the same branch after reload');
+   return;
+  }
   if(process.argv[2]==='sources'){
    const merchantContext=await browser.newContext();
    const merchant=await merchantContext.newPage({viewport:{width:390,height:844}});

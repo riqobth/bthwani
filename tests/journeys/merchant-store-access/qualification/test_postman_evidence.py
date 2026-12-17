@@ -62,7 +62,8 @@ Root two
         self.assertEqual(product["Committed settlement replay"]["operationId"], "SettleOrderByPolicy")
         self.assertEqual(product["Customer checkout receipt"]["operationId"], "GetCustomerOrderRequest")
         self.assertEqual(product["Inventory older movements"]["operationId"], "ListStoreItemStockMovements")
-        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 17)
+        self.assertEqual(product["Merchant branch directory"]["operationId"], "ListStoreBranches")
+        self.assertEqual(len({v["operationId"] for v in [*merchant.values(), *product.values()]}), 18)
 
     def test_query_bearing_cases_match_declared_parameters(self):
         operations = {"List": ("GET", "/items", {"200": {}}, {"before": True, "pageSize": False})}

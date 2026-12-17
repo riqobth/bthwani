@@ -511,6 +511,10 @@ try:
         result=finish(start(migrations,66))
         check("v66 preserves every earlier movement, order, stock reservation and ledger posting",result[0]==0 and version()=="66" and before_movement_page==sql(movement_snapshot) and before_eligibility==committed_order_state())
         check("v66 exposes only owner-scoped movement history to the runtime role",sql("SELECT has_function_privilege('scope_runtime','inventory.owner_stock_movements(uuid,bigint,bigint,bigint)','EXECUTE') AND NOT has_function_privilege('scope_runtime','inventory.stock_movements_page(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','inventory.movements','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,67))
+        check("v67 does not invent branches or change existing stock and orders",result[0]==0 and version()=="67" and sql("SELECT count(*) FROM merchants.store_branches")=="0" and before_eligibility==committed_order_state() and before_movement_page==sql(movement_snapshot))
+        check("v67 scopes branch access to owner functions rather than raw rows",sql("SELECT has_function_privilege('scope_runtime','merchants.list_store_branches(uuid,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','merchants.save_store_branch(uuid,bigint,uuid,bigint,text,text,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','merchants.store_branches','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','merchants.branch_directory','SELECT')")=="t")
+
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

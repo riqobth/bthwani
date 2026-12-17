@@ -6,6 +6,8 @@ import { record,storeId,nonnegativeMinor,validDraftText,isNonNilUuid,validToken,
 import { parseStore,parseStores,parseProfile,parseStoreSubmission,parseStoreSubmissions,parsePublished,parseStoreAvailability,isValidWeeklyHours,isValidScheduleClosureDates,isValidServiceAreaIds,parseActiveServiceArea } from './validation/stores';
 import { parseCustomerAddress,parseCustomerAddresses,validateCreateAddressInput,validateUpdateAddressInput } from './validation/geography';
 import { merchantStates,parseMerchantAccount,parseMerchantAccounts,parseCaptainAccount,parseCaptainAccounts,parseAccountProfile } from './validation/identity';
+import { parseStoreBranch, parseStoreBranches, validateStoreBranchInput } from './validation/branches';
+import type { StoreBranchInput } from './contracts';
 import { parseStockDetail, parseStockMovementPage, validStockMovementCursor } from './validation/stock';
 import { parseOffer,parseCatalogItem,parseCatalogItems,validateCatalogInput } from './validation/catalog';
 import { parseLedgerEntrySummary,parseLedgerAccounts,parseLedgerEntrySummaries,isValidBps,parseStoreCommission,parseStoreCommissions,parseUnsettledOrders,parseWallets,parseMerchantAgreementVersions,parseAgreementConsentReceipt } from './validation/finance';
@@ -467,6 +469,23 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const r=await api.GET('/merchant/wallets',{signal,headers:headers(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseWallets(r.data);
+  }),
+  storeBranches:(s:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/branches',{signal,headers:headers(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseStoreBranches(r.data,id);
+  }),
+  saveStoreBranch:(s:Session,id:number,branchId:string,input:StoreBranchInput)=>bounded(async signal=>{
+   if(!storeId(id)||!isNonNilUuid(branchId))throw new ServiceError(400);
+   const body=validateStoreBranchInput(input);
+   const r=await api.PUT('/stores/{id}/branches/{branchId}',{signal,headers:headers(s),params:{path:{id,branchId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const saved=parseStoreBranch(r.data,id);
+   if(saved.id!==branchId.toLowerCase()||saved.name!==body.name||saved.address!==body.address||
+      saved.serviceAreaId!==body.serviceAreaId||saved.enabled!==body.enabled||
+      (saved.revision!==body.revision&&saved.revision!==String(BigInt(body.revision)+BigInt(1))))throw new ServiceError(503);
+   return saved;
   }),
   storeAvailability:(s:Session,id:number):Promise<StoreAvailability>=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);

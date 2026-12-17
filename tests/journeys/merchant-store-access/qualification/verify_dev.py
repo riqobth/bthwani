@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -148,7 +148,51 @@ try:
    payload['serviceAreaIds']=[a['serviceAreaId'] for a in current['serviceAreas']]+[area['id']]
    check('Store covers both address qualification areas',call(url,path,'PUT',payload,token(merchant[1]))[0]==200)
    return f"{city['name']} — {area['name']}"
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
+  def qualify_branches(store_id,store_name,merchant,foreign,operator):
+   endpoint=f'/stores/{store_id}/branches'
+   status,city=call(url,'/operator/cities','POST',{'name':'مدينة اختبار الفروع','countryCode':'YE'},token(operator[1]))
+   check('operator publishes synthetic branch city',status==200)
+   area_path=f"/operator/cities/{city['id']}/service-areas"
+   status,area=call(url,area_path,'POST',{'name':'حي اختبار الفروع'},token(operator[1]))
+   check('operator publishes canonical branch area',status==200)
+   untouched_stock=sql("SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM inventory.stock s")
+   untouched_orders=sql("SELECT coalesce(jsonb_agg(to_jsonb(o) ORDER BY id),'[]') FROM commerce.orders o")
+   check('branch directory does not invent a default branch for existing Stores',get(endpoint,merchant[1])==(200,[]))
+   check('branch directory is private to the current Store owner',get(endpoint,foreign[1])[0]==404 and call(url,endpoint)[0]==401)
+   if sys.argv[1:]==['--branches-only'] or os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','branches'],input=json.dumps([url,merchant[2:],foreign[2:],merchant[2:],{'storeId':store_id},store_name,f"{city['name']} — {area['name']}"]),text=True,timeout=80,check=True)
+    rows=get(endpoint,merchant[1])[1]
+    check('original branch persists exactly once after browser retry',len(rows)==1 and rows[0]['revision']=='1' and rows[0]['enabled'] and rows[0]['name']=='فرع الاختبار')
+    row=rows[0]
+   else:
+    creation={'name':'فرع الاختبار','address':'شارع 11 مبنى 2','serviceAreaId':area['id'],'enabled':True,'revision':'0'}
+    path=endpoint+'/f3900000-0000-4000-8000-000000000010'
+    status,row=call(url,path,'PUT',creation,token(merchant[1]))
+    check('branch registers under current Store and the same retry is idempotent',status==200 and row['revision']=='1' and call(url,path,'PUT',creation,token(merchant[1]))==(200,row))
+   path=endpoint+'/'+row['id']
+   write={k:row[k] for k in ('name','address','serviceAreaId','enabled','revision')}
+   check('branch writes are owner scoped and duplicate sites cannot be created under new UUIDs',
+    call(url,path,'PUT',{**write,'name':'اسم آخر'},token(foreign[1]))[0]==404 and
+    call(url,endpoint+'/f3900000-0000-4000-8000-000000000011','PUT',{**write,'revision':'0'},token(merchant[1]))[0]==409)
+   geo_path=f"/operator/service-areas/{area['id']}"
+   status,_=call(url,geo_path,'PUT',{'name':area['name'],'active':False,'revision':area['revision']},token(operator[1]))
+   check('retiring geography suspends effective readiness without deleting the branch or changing its revision',
+    status==200 and get(endpoint,merchant[1])==(200,[{**row,'areaActive':False}]))
+   status,stopped=call(url,path,'PUT',{**write,'enabled':False},token(merchant[1]))
+   check('merchant can stop a branch after area retirement and cannot re-enable through inactive geography',
+    status==200 and stopped['revision']=='2' and not stopped['enabled'] and not stopped['areaActive'] and
+    call(url,path,'PUT',{**write,'revision':'2'},token(merchant[1]))[0]==409)
+   restored=call(url,geo_path,'PUT',{'name':area['name'],'active':True,'revision':str(int(area['revision'])+1)},token(operator[1]))
+   check('stale edit cannot overwrite latest branch and restored area permits a fresh enable',
+    restored[0]==200 and call(url,path,'PUT',{**write,'name':'تعديل متأخر'},token(merchant[1]))[0]==409 and
+    call(url,path,'PUT',{**write,'revision':'2'},token(merchant[1]))==(200,{**row,'revision':'3'}))
+   check('directory does not rewrite existing stock, orders or public Store payload',
+    untouched_stock==sql("SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY id),'[]') FROM inventory.stock s") and
+    untouched_orders==sql("SELECT coalesce(jsonb_agg(to_jsonb(o) ORDER BY id),'[]') FROM commerce.orders o") and
+    get('/public'+endpoint)[0]==404 and 'branches' not in get(f'/public/stores/{store_id}')[1])
+   check('runtime cannot read or write raw branches',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_branches','SELECT,INSERT,UPDATE,DELETE')")=='t')
+   return row['id']
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -219,7 +263,10 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
-   if sys.argv[1:]==['--addresses-browser-only']:
+   if sys.argv[1:]==['--branches-only']:
+    stage='focused Merchant branch lifecycle'
+    qualify_branches(f_store_id,'متجر سريع',a,b,c)
+   elif sys.argv[1:]==['--addresses-browser-only']:
     stage='focused customer saved addresses journey'
     alternate=alternate_address_area(f_city,f_store_id,c,a)
     addr_create=call(url,'/me/addresses','POST',{'label':'تجربة','serviceAreaId':f_zone['id'],'address':'شارع 1','recipientName':'اختبار','isDefault':False},token(a[1]))
@@ -1335,6 +1382,7 @@ try:
   check('versioned order settles once with exact captured rate',st==200 and call(url,f'/operator/orders/{vid}/settle','POST',None,token(op[1]))==(200,receipt) and sql(f"SELECT settled_commission_bps FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='400')
   st,settled_order=get(f'/orders/{vid}',a[1])
   check('request readback returns current settled order with unchanged original intent',st==200 and settled_order['paymentStatus']=='settled' and settled_order['items']==version_order['items'] and get(request_readback,a[1])==(200,{'requestId':version_req['requestId'],'order':settled_order}))
+  branch_fixture_id=qualify_branches(pub_id,pub_store['name'],d,a,op)
   if postman:
    stage='Postman product contract readback'
    # Expected balances come from the independent journal in the isolated fixture.
@@ -1344,7 +1392,7 @@ try:
      {'baseUrl':url,'tokenA':a[1],'tokenMerchant':d[1],'tokenOperator':op[1],'tokenCaptain':other[1],
       'storeId':pub_id,'versionOrderId':vid,'versionRequestId':version_req['requestId'],'deliveryOrderId':delivery_id,'legacyOrderId':legacy_id,
       'agreementId':agreement_id,'customerBalance':customer_balance,'merchantBalance':merchant_balance,
-      'settlementEntryId':receipt['entryId'],'historyItemId':first,'historyBefore':bounded_history['recentMovements'][-1]['id']},check))
+      'settlementEntryId':receipt['entryId'],'historyItemId':first,'historyBefore':bounded_history['recentMovements'][-1]['id'],'branchFixtureId':branch_fixture_id},check))
    check('Postman replay retains exactly one committed settlement',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={vid}")=='1')
    covered=set().union(*(r['coveredOperations'] for r in postman_reports))
    print(f'Postman aggregate: {sum(r["requests"] for r in postman_reports)} requests, {sum(r["assertions"] for r in postman_reports)} assertions; {len(covered)}/{postman_reports[0]["operationCount"]} OpenAPI operations',flush=True)

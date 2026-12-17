@@ -1,0 +1,29 @@
+import type { StoreBranch, StoreBranchInput } from '../contracts';
+import { ServiceError } from '../service-error';
+import { isNonNilUuid, record, storeId, trimmedText } from './primitives';
+
+function revision(value:unknown, allowZero:boolean){
+ return typeof value==='string'&&(allowZero&&value==='0'||/^[1-9][0-9]{0,18}$/.test(value)&&
+  (value.length<19||value<='9223372036854775807'));
+}
+export function validateStoreBranchInput(v:StoreBranchInput){
+ if(!record(v)||Object.keys(v).length!==5||!storeId(v.serviceAreaId)||typeof v.enabled!=='boolean'||!revision(v.revision,true))throw new ServiceError(400);
+ trimmedText(v.name,100,400);
+ trimmedText(v.address,240,400);
+ return v;
+}
+export function parseStoreBranch(v:unknown,store:number):StoreBranch{
+ if(!record(v)||Object.keys(v).length!==10||!isNonNilUuid(v.id)||v.storeId!==store||!storeId(v.serviceAreaId)||
+  typeof v.enabled!=='boolean'||typeof v.areaActive!=='boolean'||!revision(v.revision,false))throw new ServiceError(503);
+ trimmedText(v.name,100,503);
+ trimmedText(v.address,240,503);
+ trimmedText(v.serviceAreaName,100,503);
+ trimmedText(v.cityName,100,503);
+ return v as unknown as StoreBranch;
+}
+export function parseStoreBranches(v:unknown,store:number){
+ if(!Array.isArray(v)||v.length>30)throw new ServiceError(503);
+ const out=v.map(row=>parseStoreBranch(row,store));
+ if(new Set(out.map(row=>row.id)).size!==out.length)throw new ServiceError(503);
+ return out;
+}

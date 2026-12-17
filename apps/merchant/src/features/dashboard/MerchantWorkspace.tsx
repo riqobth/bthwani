@@ -3,12 +3,13 @@ import { useEffect,useMemo,useState,useRef } from 'react';
 import { layout } from '@bthwani/design-tokens';
 import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
 import { Button,Title,SectionTitle,Field,Body,Stack,Loading } from '@bthwani/ui-expo/components';
-import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
+import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type CreateCatalogItemInput,type CreateSharedOfferInput,type DraftProfile,type Order,type OrderTransitionInput,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreCaptain,type StoreBranchInput,type StoreDraft,type UpdateCatalogItemInput,type WalletBalance,type MerchantAgreementVersion } from '@bthwani/api-client';
 import { AgreementPanel } from '../finance/AgreementPanel';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import type { OfferUpdateOutcome } from '../catalog/OfferEditForm';
 import { type CatalogAttempt,visibleCatalogAttempt,canRestoreCatalogAttempt,sameCatalogAttempt,reconcileCreatedItem } from '../catalog/catalog-attempt';
+import { BranchesPanel, type BranchSave } from '../stores/BranchesPanel';
 import { AvailabilityPanel } from '../stores/AvailabilityPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { OrdersPanel } from '../orders/OrdersPanel';
@@ -293,6 +294,26 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    return false;
   }finally{setBusy(false)}
  }
+ async function readBranches(){
+  if(!client||!session||!selected||busy||logoutPending)return null;
+  setBusy(true);setError('');
+  try{return await client.storeBranches(session,selected.id)}
+  catch(e){if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));return null}
+  finally{setBusy(false)}
+ }
+ async function saveBranch(branchId:string,input:StoreBranchInput):Promise<BranchSave>{
+  if(!client||!session||!selected||busy||logoutPending)return 'unknown';
+  setBusy(true);setError('');
+  try{return await client.saveStoreBranch(session,selected.id,branchId,input)}
+  catch(e){
+   if(e instanceof ServiceError){
+    if([401,403,404].includes(e.status)){setError(explain(e));return 'rejected'}
+    if(e.status===409)return 'conflict';
+    if(e.status===400)return 'rejected';
+   }
+   return 'unknown';
+  }finally{setBusy(false)}
+ }
  async function loadStock(itemId:number){
   if(!client||!session||!selected||busy||logoutPending)return;
   const storeId=selected.id;
@@ -554,6 +575,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
      {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
+     {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onOlderStock={readOlderStock} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {!items&&orders?<Stack gap="sm">
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
