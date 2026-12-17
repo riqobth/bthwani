@@ -32,6 +32,32 @@ func TestLocalOrigin(t *testing.T) {
 	}
 }
 
+func TestLocalBrowserOrigin(t *testing.T) {
+	for _, value := range []string{
+		"http://127.0.0.1:60279",
+		"http://customer.localhost:60279",
+		"http://merchant.localhost:60279",
+	} {
+		if u, err := localBrowserOrigin(value); err != nil || u.String() != value {
+			t.Errorf("valid browser origin rejected: %s", value)
+		}
+	}
+	for _, value := range []string{
+		"http://localhost:123",
+		"http://a.b.localhost:123",
+		"https://customer.localhost:60279",
+		"http://external.invalid:60279",
+		"http://customer.localhost:0",
+		"http://customer.localhost:60279/",
+		"http://Customer.localhost:60279",
+		"http://-bad.localhost:60279",
+	} {
+		if _, err := localBrowserOrigin(value); err == nil {
+			t.Errorf("invalid browser origin accepted: %s", value)
+		}
+	}
+}
+
 func TestSyntheticLocalConfig(t *testing.T) {
 	valid := func() map[string]string {
 		return map[string]string{

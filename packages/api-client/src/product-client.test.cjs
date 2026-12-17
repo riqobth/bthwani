@@ -142,6 +142,7 @@ test('service configuration refuses insecure or ambiguous remote origins before 
   const local='http://127.0.0.1:12345';
   for(const value of [
    'http://example.invalid:12345','http://192.0.2.1:12345','http://localhost:12345',
+  'http://a.b.localhost:12345','http://-bad.localhost:12345',
    'http://127.0.0.1','http://127.0.0.2:12345','http://127.1:12345','http://127.0.0.1:0',
    'ftp://127.0.0.1:12345','https://user:pass@example.invalid','https://example.invalid/path',
    'https://example.invalid?','https://example.invalid#','https://example.invalid?x=1',
@@ -159,7 +160,8 @@ test('canonical local and HTTPS service origins are supported',async()=>{
   for(const [api,identity,mode] of [
    ['http://127.0.0.1:12345/','http://127.0.0.1:12346','native'],
    ['https://api.example.invalid','https://identity.example.invalid/','native'],
-   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser']
+   ['https://merchant.example.invalid','https://merchant.example.invalid/','browser'],
+   ['http://merchant.localhost:60279','http://merchant.localhost:60279/','browser']
   ]){
    const requests=fixture([valid]);
    const session=mode==='native'?native:browser;

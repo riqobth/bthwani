@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -19,19 +20,44 @@ type localConfig struct {
 	browserOrigins []string
 }
 
+var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+func validPort(port string, allowZero bool) bool {
+	number, err := strconv.ParseUint(port, 10, 16)
+	return err == nil && strconv.FormatUint(number, 10) == port && (allowZero || number != 0)
+}
+
 func localAddress(value string, allowZero bool) bool {
 	host, port, err := net.SplitHostPort(value)
 	if err != nil || host != "127.0.0.1" {
 		return false
 	}
-	number, err := strconv.ParseUint(port, 10, 16)
-	return err == nil && strconv.FormatUint(number, 10) == port && (allowZero || number != 0)
+	return validPort(port, allowZero)
 }
 
 func localOrigin(value string) (*url.URL, error) {
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "http" || !localAddress(u.Host, false) || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != value {
 		return nil, errors.New("explicit loopback HTTP origin required")
+	}
+	return u, nil
+}
+
+func localBrowserOrigin(value string) (*url.URL, error) {
+	if u, err := localOrigin(value); err == nil {
+		return u, nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != value {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil || !validPort(port, false) {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
+	}
+	label, ok := strings.CutSuffix(host, ".localhost")
+	if !ok || !localSubdomainPattern.MatchString(label) {
+		return nil, errors.New("explicit loopback or .localhost HTTP origin required")
 	}
 	return u, nil
 }
@@ -60,7 +86,7 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	seen := map[string]bool{}
 	if values != "" {
 		for _, value := range strings.Split(values, ",") {
-			if _, err = localOrigin(value); err != nil || seen[value] {
+			if _, err = localBrowserOrigin(value); err != nil || seen[value] {
 				return c, errors.New("invalid or duplicate browser origin")
 			}
 			seen[value] = true

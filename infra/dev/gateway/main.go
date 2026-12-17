@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -8,14 +9,41 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
+
+var localSubdomainPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 func endpoint(s string) *url.URL {
 	u, e := url.Parse(s)
 	if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "" || u.RawQuery != "" || u.User != nil || u.Fragment != "" {
 		panic("loopback required")
+	}
+	return u
+}
+
+func publicEndpoint(s string) *url.URL {
+	u, e := url.Parse(s)
+	if e != nil || u.Scheme != "http" || u.User != nil || u.Opaque != "" || u.Path != "" || u.RawPath != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.RawFragment != "" || u.String() != s {
+		panic("loopback or .localhost origin required")
+	}
+	host, port, err := net.SplitHostPort(u.Host)
+	if err != nil {
+		panic("loopback or .localhost origin required")
+	}
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || strconv.FormatUint(n, 10) != port || n == 0 {
+		panic("loopback or .localhost origin required")
+	}
+	if host == "127.0.0.1" {
+		return u
+	}
+	label, ok := strings.CutSuffix(host, ".localhost")
+	if !ok || !localSubdomainPattern.MatchString(label) {
+		panic("loopback or .localhost origin required")
 	}
 	return u
 }
@@ -57,8 +85,8 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/self-service/registration", ap)
 	mux.Handle("/self-service/logout/browser", ap)
 	mux.Handle("/self-service/logout", ap)
-	render := func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet {
+	renderUI := func(w http.ResponseWriter, r *http.Request, allowPost bool) {
+		if r.Method != http.MethodGet && (!allowPost || r.Method != http.MethodPost) {
 			http.NotFound(w, r)
 			return
 		}
@@ -68,13 +96,9 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 		}
 		up.ServeHTTP(w, r)
 	}
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		render(w, r)
-	})
+	render := func(w http.ResponseWriter, r *http.Request) {
+		renderUI(w, r, false)
+	}
 	if uiMode == "vite" {
 		cleanRoot := ""
 		if repoRoot != "" {
@@ -100,6 +124,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 			}
 			render(w, r)
 		})
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet || (!qualification && (strings.Contains(r.URL.Path, "..") || strings.HasPrefix(r.URL.Path, "/@fs/"))) || (qualification && r.URL.Path != "/") {
+				http.NotFound(w, r)
+				return
+			}
+			render(w, r)
+		})
 	} else {
 		mux.HandleFunc("/hot", render)
 		mux.HandleFunc("/node_modules/expo-router/entry.bundle", render)
@@ -107,6 +138,13 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 			mux.HandleFunc("/apps/"+role+"/node_modules/expo-router/entry.bundle", render)
 		}
 		if qualification {
+			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || r.URL.Path != "/" {
+					http.NotFound(w, r)
+					return
+				}
+				render(w, r)
+			})
 			mux.HandleFunc("/qualification-detail", render)
 			mux.HandleFunc("/src/lazy-probe.bundle", render)
 			mux.HandleFunc("/apps/merchant/src/lazy-probe.bundle", render)
@@ -117,6 +155,20 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 				}
 				q, err := url.ParseQuery(r.URL.RawQuery)
 				if r.URL.Path != "/assets/" || err != nil || len(q) != 1 || len(q["unstable_path"]) != 1 || (q.Get("unstable_path") != "./assets/qualification.png" && q.Get("unstable_path") != "./apps/merchant/assets/qualification.png") {
+					http.NotFound(w, r)
+					return
+				}
+				render(w, r)
+			})
+		} else {
+			mux.HandleFunc("/assets/", render)
+			mux.HandleFunc("/_expo/", render)
+			mux.HandleFunc("/favicon.ico", render)
+			mux.HandleFunc("/symbolicate", func(w http.ResponseWriter, r *http.Request) {
+				renderUI(w, r, true)
+			})
+			mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet || strings.Contains(r.URL.Path, "..") || strings.HasPrefix(r.URL.Path, "/@fs/") || (strings.HasPrefix(r.URL.Path, "/src/") && !strings.HasSuffix(r.URL.Path, ".bundle")) {
 					http.NotFound(w, r)
 					return
 				}
@@ -137,15 +189,72 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	})
 }
 
+func buildHostRouter(handlers map[string]http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, ok := handlers[strings.ToLower(r.Host)]
+		if !ok {
+			http.Error(w, "host forbidden", 403)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
+type routeSpec struct {
+	Hosts []string `json:"hosts"`
+	UI    string   `json:"ui"`
+	Mode  string   `json:"mode"`
+}
+
 func main() {
-	public := endpoint(os.Getenv("DEV_ORIGIN"))
 	api := endpoint(os.Getenv("DEV_API"))
+	repoRoot := os.Getenv("DEV_REPO_ROOT")
+	if rawRoutes := os.Getenv("DEV_ROUTES"); rawRoutes != "" {
+		listen := os.Getenv("DEV_LISTEN")
+		if listen == "" {
+			listen = "127.0.0.1:60279"
+		}
+		listenAddr := endpoint("http://" + listen).Host
+		var routes []routeSpec
+		if err := json.Unmarshal([]byte(rawRoutes), &routes); err != nil || len(routes) == 0 {
+			panic("invalid DEV_ROUTES")
+		}
+		handlers := make(map[string]http.Handler)
+		for _, rt := range routes {
+			ui := endpoint(rt.UI)
+			mode := rt.Mode
+			if mode == "" {
+				mode = "metro"
+			}
+			if mode == "vite" && !filepath.IsAbs(repoRoot) {
+				panic("absolute repo root required")
+			}
+			for _, host := range rt.Hosts {
+				pub := publicEndpoint("http://" + host)
+				key := strings.ToLower(pub.Host)
+				if _, exists := handlers[key]; exists {
+					panic("duplicate route host")
+				}
+				handlers[key] = buildHandler(pub, api, ui, mode, repoRoot, false)
+			}
+		}
+		srv := http.Server{Handler: buildHostRouter(handlers), ReadHeaderTimeout: 3 * time.Second}
+		l, e := net.Listen("tcp4", listenAddr)
+		if e != nil {
+			panic("listen")
+		}
+		if srv.Serve(l) != nil {
+			panic("serve")
+		}
+		return
+	}
+
+	public := publicEndpoint(os.Getenv("DEV_ORIGIN"))
 	ui := endpoint(os.Getenv("DEV_METRO"))
 	uiMode := os.Getenv("DEV_UI_MODE")
 	if uiMode == "" {
 		uiMode = "metro"
 	}
-	repoRoot := os.Getenv("DEV_REPO_ROOT")
 	if uiMode == "vite" && !filepath.IsAbs(repoRoot) {
 		panic("absolute repo root required")
 	}

@@ -86,9 +86,6 @@ class SqlcReuseTests(unittest.TestCase):
     def run_and_count(self):
         self.calls.clear()
         build.generate()
-        self.assertIn("go", self.calls)
-        self.assertIn("fixture-oapi", self.calls)
-        self.assertIn("fixture-ts", self.calls)
         return self.calls.count(str(self.tool))
 
     def test_reuses_only_exact_inputs_and_outputs(self):
@@ -157,10 +154,43 @@ class SqlcReuseTests(unittest.TestCase):
         self.change_input = False
         self.assertEqual(self.run_and_count(), 1)
         previous = self.record.read_bytes()
+        (self.state / "openapi-evidence").unlink(missing_ok=True)
         self.change_output = True
         with self.assertRaises(SystemExit):
             build.generate()
         self.assertEqual(previous, self.record.read_bytes())
+
+    def test_openapi_reuses_exact_inputs_and_regenerates_on_change(self):
+        self.calls.clear()
+        build.generate()
+        self.assertIn("go", self.calls)
+        self.assertIn("fixture-oapi", self.calls)
+        self.assertIn("fixture-ts", self.calls)
+
+        self.calls.clear()
+        build.generate()
+        self.assertNotIn("go", self.calls)
+        self.assertNotIn("fixture-oapi", self.calls)
+        self.assertNotIn("fixture-ts", self.calls)
+
+        Path("contracts/http/openapi.json").write_text('{"openapi":"3.1.0"}\n')
+        self.calls.clear()
+        build.generate()
+        self.assertIn("go", self.calls)
+        self.assertIn("fixture-oapi", self.calls)
+        self.assertIn("fixture-ts", self.calls)
+
+        self.calls.clear()
+        Path("internal/transport/httpapi/api.gen.go").unlink()
+        build.generate()
+        self.assertIn("fixture-oapi", self.calls)
+        self.assertIn("fixture-ts", self.calls)
+
+        self.calls.clear()
+        Path("../packages/api-client/src/generated/api.generated.ts").write_text("tampered\n")
+        build.generate()
+        self.assertIn("fixture-oapi", self.calls)
+        self.assertIn("fixture-ts", self.calls)
 
 
 if __name__ == "__main__":

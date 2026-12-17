@@ -6,6 +6,7 @@ export function storeId(v:unknown):v is number{return typeof v==='number'&&Numbe
 // An explicitly provided atomic amount may be zero; identifiers may not.
 export function nonnegativeMinor(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0}
 export function validDraftText(value:string){
+ // biome-ignore lint/suspicious/noControlCharactersInRegex: Drafts must reject C0 and C1 controls.
  return !/[\x00-\x1f\x7f-\x9f\uFFFD]/.test(value);
 }
 export function trimmedText(v:unknown,max:number,status:number){
@@ -21,13 +22,16 @@ export function isNonNilUuid(value:unknown):value is string{
  return typeof value==='string'&&uuidPattern.test(value)&&value!=='00000000-0000-0000-0000-000000000000';
 }
 export function validToken(v:unknown):v is string{
+ // biome-ignore lint/suspicious/noControlCharactersInRegex: Tokens must reject ASCII controls.
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
 }
 // Credentials may travel over HTTP only to a canonical same-device loopback origin.
+const localSubdomainPattern=/^[a-z][a-z0-9-]{0,31}\.localhost$/;
 export function serviceOrigin(value:string):string{
  let u:URL;
  try{u=new URL(value)}catch{throw new ServiceError(400)}
+ const localHttp=u.protocol==='http:'&&(u.hostname==='127.0.0.1'||localSubdomainPattern.test(u.hostname))&&!!u.port&&u.port!=='0';
  if((value!==u.origin&&value!==u.origin+'/')||!u.hostname||u.username||u.password||u.search||u.hash||
-  (u.protocol!=='https:'&&(u.protocol!=='http:'||u.hostname!=='127.0.0.1'||!u.port||u.port==='0')))throw new ServiceError(400);
+  (u.protocol!=='https:'&&!localHttp))throw new ServiceError(400);
  return u.origin;
 }

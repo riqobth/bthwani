@@ -5,6 +5,7 @@
   "packageManager": "pnpm@12.27.0",
   "scripts": {
     "dev": "./dev live up",
+    "dev:all": "./dev live up all",
     "dev:merchant": "./dev live up merchant",
     "dev:customer": "./dev live up customer",
     "dev:captain": "./dev live up captain",

@@ -9,16 +9,18 @@ import (
 
 func TestGatewayRoutingAndGuards(t *testing.T) {
 	var seen []struct {
+		method string
 		path   string
 		cookie string
 		origin string
 	}
 	ui := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = append(seen, struct {
+			method string
 			path   string
 			cookie string
 			origin string
-		}{r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("Origin")})
+		}{r.Method, r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("Origin")})
 		w.Header().Set("Set-Cookie", "evil=1")
 		w.WriteHeader(200)
 	}))
@@ -28,13 +30,13 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 	}))
 	defer api.Close()
 
-	publicURL, _ := url.Parse("http://127.0.0.1:60279")
+	publicURL := publicEndpoint("http://127.0.0.1:60279")
 	apiURL, _ := url.Parse(api.URL)
 	uiURL, _ := url.Parse(ui.URL)
 
-	req := func(h http.Handler, method, target, origin, cookie string) *httptest.ResponseRecorder {
+	req := func(h http.Handler, host, method, target, origin, cookie string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, target, nil)
-		r.Host = publicURL.Host
+		r.Host = host
 		if origin != "" {
 			r.Header.Set("Origin", origin)
 		}
@@ -46,24 +48,59 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 		return w
 	}
 
-	metro := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
-	if w := req(metro, "GET", "/", "", ""); w.Code != 200 {
-		t.Fatalf("metro / got %d", w.Code)
+	metroLive := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
+	for _, allowed := range []struct {
+		method string
+		path   string
+	}{
+		{"GET", "/"},
+		{"GET", "/assets/logo.png"},
+		{"GET", "/_expo/static/js/web/app.js"},
+		{"GET", "/checkout"},
+		{"POST", "/symbolicate"},
+	} {
+		w := req(metroLive, publicURL.Host, allowed.method, allowed.path, publicURL.String(), "ory_kratos_session=secret")
+		if w.Code != 200 {
+			t.Fatalf("metro live %s %s expected 200 got %d", allowed.method, allowed.path, w.Code)
+		}
+		if w.Header().Get("Set-Cookie") != "" {
+			t.Fatalf("Set-Cookie leaked on %s", allowed.path)
+		}
 	}
-	if w := req(metro, "GET", "/src/main.tsx", "", ""); w.Code != 404 {
+	for _, rec := range seen {
+		if rec.cookie != "" {
+			t.Fatalf("Cookie forwarded to Metro on %s", rec.path)
+		}
+		if rec.origin != uiURL.String() {
+			t.Fatalf("Origin not rewritten to UI origin on %s: %q", rec.path, rec.origin)
+		}
+	}
+	if w := req(metroLive, publicURL.Host, "GET", "/src/main.tsx", "", ""); w.Code != 404 {
 		t.Fatalf("metro /src/main.tsx expected 404 got %d", w.Code)
 	}
-	if w := req(metro, "GET", "/@fs/repo/packages/api-client/src/index.ts", "", ""); w.Code != 404 {
+	if w := req(metroLive, publicURL.Host, "GET", "/@fs/repo/packages/api-client/src/index.ts", "", ""); w.Code != 404 {
 		t.Fatalf("metro /@fs expected 404 got %d", w.Code)
 	}
-	if w := req(metro, "GET", "/", "http://example.invalid", ""); w.Code != 403 {
+	if w := req(metroLive, publicURL.Host, "GET", "/", "http://example.invalid", ""); w.Code != 403 {
 		t.Fatalf("metro cross-origin expected 403 got %d", w.Code)
+	}
+
+	metroQual := buildHandler(publicURL, apiURL, uiURL, "metro", "", true)
+	if w := req(metroQual, publicURL.Host, "GET", "/src/main.tsx", "", ""); w.Code != 404 {
+		t.Fatalf("metro qual /src/main.tsx expected 404 got %d", w.Code)
+	}
+	if w := req(metroQual, publicURL.Host, "GET", "/assets/?unstable_path=./assets/unknown.png", "", ""); w.Code != 404 {
+		t.Fatalf("metro qual unknown asset expected 404 got %d", w.Code)
+	}
+	if w := req(metroQual, publicURL.Host, "GET", "/@fs/repo/packages/api-client/src/index.ts", "", ""); w.Code != 404 {
+		t.Fatalf("metro qual /@fs expected 404 got %d", w.Code)
 	}
 
 	seen = nil
 	vite := buildHandler(publicURL, apiURL, uiURL, "vite", "/workspace/bthwani", false)
 	for _, allowed := range []string{
 		"/",
+		"/checkout",
 		"/@vite/client",
 		"/@react-refresh",
 		"/src/main.tsx",
@@ -71,7 +108,7 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 		"/@fs/workspace/bthwani/packages/api-client/src/index.ts",
 		"/@fs/workspace/bthwani/node_modules/.pnpm/vite/client.js",
 	} {
-		w := req(vite, "GET", allowed, publicURL.String(), "ory_kratos_session=secret")
+		w := req(vite, publicURL.Host, "GET", allowed, publicURL.String(), "ory_kratos_session=secret")
 		if w.Code != 200 {
 			t.Fatalf("vite allowed path %s expected 200 got %d", allowed, w.Code)
 		}
@@ -94,16 +131,58 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 		"/@fs/workspace/bthwani/packages/../../etc/passwd",
 		"/@fs/workspace/bthwani/packages/../backend/cmd/api/main.go",
 	} {
-		w := req(vite, "GET", denied, "", "")
+		w := req(vite, publicURL.Host, "GET", denied, "", "")
 		if w.Code == http.StatusTemporaryRedirect {
-			w = req(vite, "GET", w.Header().Get("Location"), "", "")
+			w = req(vite, publicURL.Host, "GET", w.Header().Get("Location"), "", "")
 		}
 		if w.Code != 404 {
 			t.Fatalf("vite denied path %s expected 404 got %d", denied, w.Code)
 		}
 	}
-	if w := req(vite, "GET", "/src/main.tsx", "http://example.invalid", ""); w.Code != 403 {
+	if w := req(vite, publicURL.Host, "GET", "/src/main.tsx", "http://example.invalid", ""); w.Code != 403 {
 		t.Fatalf("vite cross-origin expected 403 got %d", w.Code)
+	}
+}
+
+func TestHostRouter(t *testing.T) {
+	customerUI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("customer")) }))
+	defer customerUI.Close()
+	merchantUI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("merchant")) }))
+	defer merchantUI.Close()
+	operatorUI := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("operator")) }))
+	defer operatorUI.Close()
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
+	defer api.Close()
+
+	apiURL := endpoint(api.URL)
+	router := buildHostRouter(map[string]http.Handler{
+		"customer.localhost:60279": buildHandler(publicEndpoint("http://customer.localhost:60279"), apiURL, endpoint(customerUI.URL), "metro", "", false),
+		"127.0.0.1:60279":          buildHandler(publicEndpoint("http://127.0.0.1:60279"), apiURL, endpoint(customerUI.URL), "metro", "", false),
+		"merchant.localhost:60279": buildHandler(publicEndpoint("http://merchant.localhost:60279"), apiURL, endpoint(merchantUI.URL), "metro", "", false),
+		"operator.localhost:60279": buildHandler(publicEndpoint("http://operator.localhost:60279"), apiURL, endpoint(operatorUI.URL), "vite", "/workspace/bthwani", false),
+	})
+
+	for _, tc := range []struct {
+		host string
+		code int
+		body string
+	}{
+		{"customer.localhost:60279", 200, "customer"},
+		{"127.0.0.1:60279", 200, "customer"},
+		{"merchant.localhost:60279", 200, "merchant"},
+		{"operator.localhost:60279", 200, "operator"},
+		{"evil.invalid:60279", 403, ""},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Host = tc.host
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, r)
+		if w.Code != tc.code {
+			t.Fatalf("host %s: got %d want %d", tc.host, w.Code, tc.code)
+		}
+		if tc.body != "" && w.Body.String() != tc.body {
+			t.Fatalf("host %s: got body %q want %q", tc.host, w.Body.String(), tc.body)
+		}
 	}
 }
 

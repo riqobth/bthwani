@@ -108,10 +108,41 @@ def sqlc_evidence(base, inputs):
         return None
 
 
-def recorded_sqlc_evidence(path):
+def recorded_evidence(path):
     try:
         return path.read_text().strip()
     except (OSError, UnicodeError):
+        return None
+
+
+def openapi_inputs(base, oapi_bin, ts_bin):
+    base = Path(base)
+    digest = hashlib.sha256()
+    paths = [
+        ("contracts/http/openapi.json", base / "contracts/http/openapi.json"),
+        *((p.relative_to(base).as_posix(), p) for p in sorted((base / "cmd/validate-contract").glob("*.go")) if p.is_file()),
+        ("@build.py", Path(__file__)),
+    ]
+    digest.update(digest_files(paths).encode("utf-8"))
+    for label, tool in (("@oapi", oapi_bin), ("@ts_openapi", ts_bin)):
+        digest.update(label.encode("utf-8") + b"\0")
+        p = Path(tool)
+        if p.is_file():
+            digest.update(hashlib.sha256(p.read_bytes()).digest())
+        else:
+            digest.update(tool.encode("utf-8"))
+    return digest.hexdigest()
+
+
+def openapi_evidence(base, inputs):
+    base = Path(base)
+    targets = [
+        ("internal/transport/httpapi/api.gen.go", base / "internal/transport/httpapi/api.gen.go"),
+        ("../packages/api-client/src/generated/api.generated.ts", base / "../packages/api-client/src/generated/api.generated.ts"),
+    ]
+    try:
+        return inputs + ":" + digest_files(targets)
+    except (OSError, ValueError):
         return None
 
 
@@ -131,19 +162,28 @@ def generate():
             (stage / query.parent).mkdir(parents=True, exist_ok=True)
             shutil.copy2(query, stage / query)
         shutil.copy("sqlc.yaml", stage)
-        subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
         sqlc = os.environ["BTHWANI_SQLC"]
         inputs = sqlc_inputs(stage, sqlc)
         record = state / "sqlc-evidence"
         cacheable = cacheable_sqlc_config(stage)
         previous = sqlc_evidence(Path("."), inputs)
-        reuse_sqlc = cacheable and previous is not None and previous == recorded_sqlc_evidence(record)
+        reuse_sqlc = cacheable and previous is not None and previous == recorded_evidence(record)
         if not reuse_sqlc:
             subprocess.run([sqlc, "generate"], cwd=stage, check=True)
-        subprocess.run([os.environ["BTHWANI_OAPI"], "-generate", "types,std-http-server,spec",
-                        "-package", "httpapi", "-o", stage / server.name, spec], check=True)
-        subprocess.run([os.environ["BTHWANI_TS_OPENAPI"], spec, "-o", stage / client.name], check=True)
-        outputs = {stage / server.name: server, stage / client.name: client}
+        oapi_bin = os.environ["BTHWANI_OAPI"]
+        ts_bin = os.environ["BTHWANI_TS_OPENAPI"]
+        oapi_in = openapi_inputs(Path("."), oapi_bin, ts_bin)
+        oapi_record = state / "openapi-evidence"
+        oapi_prev = openapi_evidence(Path("."), oapi_in)
+        reuse_openapi = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
+        outputs = {}
+        if not reuse_openapi:
+            subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
+            subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
+                            "-package", "httpapi", "-o", stage / server.name, spec], check=True)
+            subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
+            outputs[stage / server.name] = server
+            outputs[stage / client.name] = client
         if check_schema() != (state / "applied").read_bytes():
             raise SystemExit("Schema changed. Run ./dev live up before activation.")
         if sqlc_inputs(Path("."), sqlc) != inputs:
@@ -169,6 +209,15 @@ def generate():
             publish_generated(candidate, record)
         elif reuse_sqlc:
             print("PASS reuse exact local sqlc generation inputs and outputs", flush=True)
+        oapi_out = openapi_evidence(Path("."), oapi_in)
+        if oapi_out is None:
+            raise SystemExit("OpenAPI generated outputs missing; retry")
+        if not reuse_openapi:
+            candidate = stage / "openapi-evidence"
+            candidate.write_text(oapi_out + "\n")
+            publish_generated(candidate, oapi_record)
+        else:
+            print("PASS reuse exact local OpenAPI generation inputs and outputs", flush=True)
 
 
 if __name__ == "__main__":

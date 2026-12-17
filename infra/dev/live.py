@@ -24,21 +24,21 @@ base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).
 origin = "http://127.0.0.1:60279"
 identity = "http://127.0.0.1:60281"
 api = "http://127.0.0.1:60282"
+gateway_port = 60279
 apps = {
-    "customer": {"ui_port": 61100, "gateway_port": 60279, "gateway_service": "gateway",
-                 "mode": "metro", "ready_path": "/status"},
-    "merchant": {"ui_port": 61101, "gateway_port": 61001, "gateway_service": "gateway-merchant",
-                 "mode": "metro", "ready_path": "/status"},
-    "captain": {"ui_port": 61102, "gateway_port": 61002, "gateway_service": "gateway-captain",
-                "mode": "metro", "ready_path": "/status"},
-    "operator": {"ui_port": 61103, "gateway_port": 61003, "gateway_service": "gateway-operator",
-                 "mode": "vite", "ready_path": "/"},
+    "customer": {"ui_port": 61100, "host": f"customer.localhost:{gateway_port}",
+                 "aliases": [f"127.0.0.1:{gateway_port}"], "mode": "metro", "ready_path": "/status"},
+    "merchant": {"ui_port": 61101, "host": f"merchant.localhost:{gateway_port}",
+                 "aliases": [], "mode": "metro", "ready_path": "/status"},
+    "captain": {"ui_port": 61102, "host": f"captain.localhost:{gateway_port}",
+                "aliases": [], "mode": "metro", "ready_path": "/status"},
+    "operator": {"ui_port": 61103, "host": f"operator.localhost:{gateway_port}",
+                 "aliases": [], "mode": "vite", "ready_path": "/"},
 }
 roles = tuple(apps)
 services = {"api": (60282, "/stores", 401),
             **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
-            **{app["gateway_service"]: (app["gateway_port"], "/stores", 401)
-               for app in apps.values()}}
+            "gateway": (gateway_port, "/stores", 401)}
 env = os.environ
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -80,9 +80,10 @@ def config():
     return keys
 
 
-def ready(port, path, expected):
+def ready(port, path, expected, host=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"Host": host} if host else {})
     try:
-        with http.open(f"http://127.0.0.1:{port}{path}", timeout=2) as response:
+        with http.open(req, timeout=2) as response:
             return response.status == expected
     except urllib.error.HTTPError as e:
         return e.code == expected
@@ -90,12 +91,13 @@ def ready(port, path, expected):
         return False
 
 
-def wait(port, path, expected):
+def wait(port, path, expected, host=None):
     for _ in range(90):
-        if ready(port, path, expected):
+        if ready(port, path, expected, host=host):
             return
         time.sleep(.5)
-    raise SystemExit(f"Port {port} failed readiness. Inspect ./dev live status and logs.")
+    target = f"{host}{path}" if host else f"Port {port}"
+    raise SystemExit(f"{target} failed readiness. Inspect ./dev live status and logs.")
 
 
 def unit(name):
@@ -117,6 +119,7 @@ def start(name, cwd, command, extra):
         # Once schema and dependency preflights have passed, replace that stale
         # process instead of reporting a misleading readiness timeout.
         run("systemctl", "--user", "stop", unit(name))
+    launched = False
     if action != "reuse":
         port = services[name][0]
         try:
@@ -130,7 +133,14 @@ def start(name, cwd, command, extra):
         run("systemd-run", "--user", "--collect", "--unit", unit(name),
             "--working-directory", cwd, "-p", "EnvironmentFile=" + str(settings),
             "-p", "TimeoutStopSec=10", *command)
-    wait(*services[name])
+        launched = True
+    try:
+        wait(*services[name])
+    except BaseException:
+        if launched and active(name):
+            sp.run(["systemctl", "--user", "stop", unit(name)], check=False)
+        raise
+    return launched
 
 
 def register(email, password):
@@ -213,12 +223,8 @@ def check_profile_ports():
     running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                   text=True).splitlines())
     ports = {60280: "db" in running, 60281: "identity" in running,
-             60282: active("api"),
-             # A prior session may still use the former single-UI port.
-             60283: any(active(role) and ready(60283, app["ready_path"], 200)
-                        for role, app in apps.items())}
+             60282: active("api"), gateway_port: active("gateway")}
     ports.update({app["ui_port"]: active(role) for role, app in apps.items()})
-    ports.update({app["gateway_port"]: active(app["gateway_service"]) for app in apps.values()})
     for port, owned in ports.items():
         if not owned:
             try:
@@ -227,23 +233,42 @@ def check_profile_ports():
                     sock.bind(("127.0.0.1", port))
             except OSError:
                 raise SystemExit(f"Port {port} is in use outside profile {profile}; stop its owning environment first.") from None
+    return running
 
 
-def up(role):
-    # Check the interpreter used by the contract generator and UI shims before
-    # changing services, dependencies or the persistent database.
-    node = Path(env.get("BTHWANI_NODE", ""))
-    if (not node.is_absolute() or node.name != "node" or
-            not node.is_file() or not os.access(node, os.X_OK)):
-        raise SystemExit("Qualified Node v24.24.0 not found. Set BTHWANI_NODE to its absolute executable path.")
-    try:
-        version = sp.check_output([node, "--version"], text=True).strip()
-    except (OSError, sp.CalledProcessError):
-        raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
-    if version != "v24.24.0":
-        raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
-    check_profile_ports()
-    role = role or "customer"
+def build_if_changed(target_name, source_paths, build_cmd, cwd=None):
+    digest = hashlib.sha256()
+    for p in sorted(source_paths):
+        digest.update(str(p).encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256(p.read_bytes()).digest())
+    expected = digest.hexdigest()
+    binary = state / target_name
+    record = state / (target_name + ".hash")
+    if binary.is_file() and record.is_file() and record.read_text().strip() == expected:
+        return
+    run(*build_cmd, cwd=cwd)
+    record.write_text(expected + "\n")
+
+
+def all_browser_origins():
+    origins = []
+    for app in apps.values():
+        origins.append("http://" + app["host"])
+        for alias in app["aliases"]:
+            origins.append("http://" + alias)
+    return ",".join(origins)
+
+
+def gateway_routes():
+    return [
+        {"hosts": [app["host"], *app["aliases"]],
+         "ui": f"http://127.0.0.1:{app['ui_port']}",
+         "mode": app["mode"]}
+        for app in apps.values()
+    ]
+
+
+def ensure_shared(selected_roles, running):
     cache = Path(env["BTHWANI_CACHE"])
     common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
                   str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
@@ -262,45 +287,53 @@ def up(role):
         dependencies.extend(sorted(Path(folder).glob("*/package.json")))
     fingerprint = hashlib.sha256(b"".join(p.read_bytes() for p in dependencies)).digest()
     installed = state / "installed"
-    ui_bin = root / "apps" / role / "node_modules/.bin" / ("vite" if role == "operator" else "expo")
-    if (not installed.exists() or installed.read_bytes() != fingerprint
-            or not ui_bin.is_file()):
-        if active(role):
-            run("systemctl", "--user", "stop", unit(role))
+    missing_bins = [role for role in selected_roles
+                    if not (root / "apps" / role / "node_modules/.bin" / ("vite" if role == "operator" else "expo")).is_file()]
+    if not installed.exists() or installed.read_bytes() != fingerprint or missing_bins:
+        for role in selected_roles:
+            if active(role):
+                run("systemctl", "--user", "stop", unit(role))
         run(env["BTHWANI_PNPM"], "install", "--offline", "--frozen-lockfile",
             "--ignore-scripts", "--strict-peer-dependencies", "--store-dir", cache / "pnpm-store",
             env={**env, "XDG_CACHE_HOME": str(cache / "npm-cache"),
                  "XDG_DATA_HOME": str(cache / "npm-data")}, stdin=sp.DEVNULL)
         installed.write_bytes(fingerprint)
     keys = config()
-    run("go", "build", "-mod=readonly", "-o", state / "migrate", ".", cwd="tools/locked-migrate")
-    run("go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go")
-    run(*compose, "up", "-d", "--wait", "--pull", "never", "db")
+    migrate_sources = [root / "tools/locked-migrate/go.mod", root / "tools/locked-migrate/go.sum",
+                       *(root / "tools/locked-migrate").glob("*.go")]
+    build_if_changed("migrate", migrate_sources,
+                     ["go", "build", "-mod=readonly", "-o", state / "migrate", "."],
+                     cwd="tools/locked-migrate")
+    build_if_changed("gateway", [root / "infra/dev/gateway/main.go"],
+                     ["go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go"])
+    if "db" not in running:
+        run(*compose, "up", "-d", "--wait", "--pull", "never", "db")
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
-    with tempfile.TemporaryDirectory(dir=state) as tmp:
-        snapshot = Path(tmp) / "database/migrations"
-        shutil.copytree(root / "backend/database/migrations", snapshot)
-        if check_schema(Path(tmp), manifest) != schema:
-            raise SystemExit("Migration inputs changed during startup")
-        run(state / "migrate", snapshot, "up",
-            env={**env, "BTHWANI_MIGRATION_DSN": dsn.format("postgres", keys["admin"])})
-        recorded = Path(tmp) / "applied"
-        recorded.write_bytes(schema)
-        recorded.replace(applied)
+    if not applied.exists() or applied.read_bytes() != schema:
+        with tempfile.TemporaryDirectory(dir=state) as tmp:
+            snapshot = Path(tmp) / "database/migrations"
+            shutil.copytree(root / "backend/database/migrations", snapshot)
+            if check_schema(Path(tmp), manifest) != schema:
+                raise SystemExit("Migration inputs changed during startup")
+            run(state / "migrate", snapshot, "up",
+                env={**env, "BTHWANI_MIGRATION_DSN": dsn.format("postgres", keys["admin"])})
+            recorded = Path(tmp) / "applied"
+            recorded.write_bytes(schema)
+            recorded.replace(applied)
     if check_schema(root / "backend", manifest) != schema:
         raise SystemExit("Schema changed during migration. Verify the new inputs and run up again.")
     if not ready(60281, "/health/ready", 200):
         run(*compose, "run", "--rm", "--pull", "never", "identity", "migrate",
             "sql", "-e", "--yes", "--config", "/probe/kratos.json", stdout=sp.DEVNULL)
-    run(*compose, "up", "-d", "--pull", "never", "identity")
-    wait(60281, "/health/ready", 200)
+        run(*compose, "up", "-d", "--pull", "never", "identity")
+        wait(60281, "/health/ready", 200)
     seed(keys)
-    if role == "operator":
+    if "operator" in selected_roles:
         seed_operator()
     if args.delivery_demo:
         delivery_demo()
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
-    browser_origins = ",".join("http://127.0.0.1:" + str(app["gateway_port"]) for app in apps.values())
+    browser_origins = all_browser_origins()
     api_config = state / "api.browser-origins"
     if active("api") and (not api_config.exists() or api_config.read_text() != browser_origins):
         run("systemctl", "--user", "stop", unit("api"))
@@ -310,45 +343,96 @@ def up(role):
            "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
            "BTHWANI_API_BROWSER_ORIGINS": browser_origins})
     api_config.write_text(browser_origins)
-    app_config = apps[role]
-    app_dir = root / "apps" / role
-    if role == "operator":
-        start(role, app_dir, [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
-              {"PATH": common["PATH"]})
-    else:
-        start(role, app_dir, [ui_bin, "start", "--localhost",
-              "--port", str(app_config["ui_port"]), "--max-workers", "4"],
-              {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
-               "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity})
-    # Replacing a running Go binary on disk leaves the old routes in memory.
-    ui_mode = app_config["mode"]
-    public = "http://127.0.0.1:" + str(app_config["gateway_port"])
-    gateway_name = app_config["gateway_service"]
-    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + ui_mode.encode() +
-                                     public.encode() + str(app_config["ui_port"]).encode()).digest()
-    running_version = state / (gateway_name + ".running")
-    if active(gateway_name) and (not running_version.exists() or running_version.read_bytes() != gateway_version):
-        run("systemctl", "--user", "stop", unit(gateway_name))
-    start(gateway_name, root, [state / "gateway"],
-          {"DEV_ORIGIN": public, "DEV_API": api, "DEV_METRO": "http://127.0.0.1:" + str(app_config["ui_port"]),
-           "DEV_UI_MODE": ui_mode, "DEV_REPO_ROOT": str(root)})
+    routes_json = json.dumps(gateway_routes(), separators=(",", ":"))
+    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + routes_json.encode()).digest()
+    running_version = state / "gateway.running"
+    if active("gateway") and (not running_version.exists() or running_version.read_bytes() != gateway_version):
+        run("systemctl", "--user", "stop", unit("gateway"))
+    start("gateway", root, [state / "gateway"],
+          {"DEV_LISTEN": f"127.0.0.1:{gateway_port}", "DEV_API": api,
+           "DEV_REPO_ROOT": str(root), "DEV_ROUTES": routes_json})
     running_version.write_bytes(gateway_version)
-    wait(app_config["gateway_port"], "/", 200)
-    print(role.title(), public)
-    if (state / (role + ".txt")).exists():
-        print("Synthetic login stored in", state / (role + ".txt"))
+    return common
+
+
+def up(selected_roles):
+    # Check the interpreter used by the contract generator and UI shims before
+    # changing services, dependencies or the persistent database.
+    node = Path(env.get("BTHWANI_NODE", ""))
+    if (not node.is_absolute() or node.name != "node" or
+            not node.is_file() or not os.access(node, os.X_OK)):
+        raise SystemExit("Qualified Node v24.24.0 not found. Set BTHWANI_NODE to its absolute executable path.")
+    try:
+        version = sp.check_output([node, "--version"], text=True).strip()
+    except (OSError, sp.CalledProcessError):
+        raise SystemExit("Cannot execute BTHWANI_NODE; select the qualified Node executable.") from None
+    if version != "v24.24.0":
+        raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
+    running = check_profile_ports()
+    common = ensure_shared(selected_roles, running)
+    launched_roles = []
+    try:
+        for role in selected_roles:
+            app_config = apps[role]
+            app_dir = root / "apps" / role
+            ui_bin = app_dir / "node_modules/.bin" / ("vite" if role == "operator" else "expo")
+            if role == "operator":
+                did_launch = start(role, app_dir,
+                                   [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
+                                   {"PATH": common["PATH"]})
+            else:
+                did_launch = start(role, app_dir,
+                                   [ui_bin, "start", "--dev-client", "--localhost",
+                                    "--port", str(app_config["ui_port"]), "--max-workers", "2"],
+                                   {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
+                                    "EXPO_NO_DOTENV": "1",
+                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity})
+            if did_launch:
+                launched_roles.append(role)
+            wait(gateway_port, "/", 200, host=app_config["host"])
+    except BaseException:
+        for role in launched_roles:
+            if active(role):
+                sp.run(["systemctl", "--user", "stop", unit(role)], check=False)
+        raise
+    for role in selected_roles:
+        public = "http://" + apps[role]["host"]
+        print(role.title(), public)
+        if (state / (role + ".txt")).exists():
+            print("Synthetic login stored in", state / (role + ".txt"))
+
+
+def service_url(name):
+    if name in apps:
+        return f"http://{apps[name]['host']} (ui 127.0.0.1:{apps[name]['ui_port']})"
+    if name == "gateway":
+        return f"http://127.0.0.1:{gateway_port}"
+    return api
 
 
 parser = argparse.ArgumentParser()
 parser.add_argument("action", choices=["up", "stop", "status", "logs"])
-parser.add_argument("service", nargs="?", choices=list(services))
+parser.add_argument("services", nargs="*", choices=[*services, "all"])
 parser.add_argument("--profile", help="Isolated local synthetic data profile; defaults to the locally selected profile or default")
 parser.add_argument("--delivery-demo", action="store_true", help="Seed a synthetic paid order for the Customer and Captain previews")
 args = parser.parse_args()
 if args.delivery_demo and args.action != "up":
     parser.error("--delivery-demo requires up")
-if args.action == "up" and args.service and args.service not in roles:
-    parser.error("select merchant, customer, captain or operator")
+if args.action == "up":
+    if not args.services:
+        selected_roles = ["customer"]
+    else:
+        selected_roles = []
+        for item in args.services:
+            if item == "all":
+                for role in roles:
+                    if role not in selected_roles:
+                        selected_roles.append(role)
+            elif item in roles:
+                if item not in selected_roles:
+                    selected_roles.append(item)
+            else:
+                parser.error("select merchant, customer, captain, operator or all")
 os.umask(0o077)
 selection = base_state / "active-profile"
 profile = args.profile if args.profile is not None else (selection.read_text().strip() if selection.exists() else "default")
@@ -364,26 +448,33 @@ print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
 with (base_state / "lifecycle.lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    if args.service in roles:
-        names = [args.service, apps[args.service]["gateway_service"]]
-    else:
-        names = [args.service] if args.service else list(reversed(services))
+    if args.action != "up":
+        if not args.services or "all" in args.services:
+            names = list(reversed(services))
+        else:
+            names = []
+            for item in args.services:
+                if item not in names:
+                    names.append(item)
     if args.action == "up":
         if (state / "preserved").exists():
             raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
-        up(args.service)
+        up(selected_roles)
     elif args.action == "stop":
         for name in names:
             if active(name):
                 run("systemctl", "--user", "stop", unit(name))
-        if not args.service:
+        if not args.services or "all" in args.services:
             run(*compose, "stop")
     elif args.action == "status":
         if (state / "preserved").exists():
             print("Preserved data profile: startup disabled")
         print(schema_status(root / "backend", root / "infra/dev/migrations.sha256", state / "applied"), flush=True)
         for name in names:
-            print(name, "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable")
+            st = "stopped" if not active(name) else "ready" if ready(*services[name]) else "unavailable"
+            print(name, st, service_url(name))
+            if name in roles and (state / (name + ".txt")).exists():
+                print(f"  login: {state / (name + '.txt')}")
         run(*compose, "ps")
     else:
         for name in names:

@@ -1,15 +1,20 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -17,6 +22,32 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+func rewriteLogoutBrowserResponse(r *http.Response) error {
+	if r.Request == nil || r.Request.Method != http.MethodGet || r.Request.URL.Path != "/self-service/logout/browser" || r.StatusCode != http.StatusOK {
+		return nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+	if err != nil {
+		return err
+	}
+	_ = r.Body.Close()
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err == nil {
+		if rawURL, ok := payload["logout_url"].(string); ok {
+			if parsed, err := url.Parse(rawURL); err == nil && parsed.Path == "/self-service/logout" && parsed.RawQuery != "" {
+				payload["logout_url"] = "/self-service/logout?" + parsed.RawQuery
+				if encoded, err := json.Marshal(payload); err == nil {
+					raw = encoded
+				}
+			}
+		}
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	r.ContentLength = int64(len(raw))
+	r.Header.Set("Content-Length", strconv.Itoa(len(raw)))
+	return nil
+}
 
 func browserOriginAllowed(value, local string, origins []string) bool {
 	if len(origins) == 0 {
@@ -64,7 +95,10 @@ func main() {
 		r.SetURL(target)
 		r.SetXForwarded()
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 503) },
-		ModifyResponse: func(r *http.Response) error { r.Header.Set("Cache-Control", "no-store"); return nil }}
+		ModifyResponse: func(r *http.Response) error {
+			r.Header.Set("Cache-Control", "no-store")
+			return rewriteLogoutBrowserResponse(r)
+		}}
 	mux := http.NewServeMux()
 	mux.Handle("/stores", productRoutes)
 	mux.Handle("/stores/", productRoutes)
