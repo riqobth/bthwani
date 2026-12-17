@@ -292,3 +292,15 @@ test('a feature-only edit does not run the theme suite', () => {
   const step = planChecks(['apps/customer/src/features/discovery/cart.ts']).find(x => x.id === 'client');
   assert.deepEqual(step.args, ['test:client', 'client']);
 });
+
+test('large failure output keeps the opening error and final result without dumping repeated lines', async () => {
+  const result = await spawnStep({
+    cmd: process.execPath,
+    args: ['-e', 'console.error("INITIAL ERROR"); console.error("noise".repeat(100000)); console.error("FINAL ERROR"); process.exitCode = 2'],
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.output, /INITIAL ERROR/);
+  assert.match(result.output, /FINAL ERROR/);
+  assert.match(result.output, /characters omitted/);
+  assert.ok(result.output.length < 17000);
+});

@@ -357,14 +357,26 @@ function spawnStep(step) {
   return new Promise((resolve) => {
     const cwd = step.cwd ? path.join(ROOT, step.cwd) : ROOT;
     const child = spawn(step.cmd, step.args, { cwd });
-    let output = '';
-    child.stdout.on('data', (chunk) => {
-      output += chunk;
+    const headLimit = 4000;
+    const tailLimit = 12000;
+    let head = '';
+    let tail = '';
+    let length = 0;
+    function collect(chunk) {
+      length += chunk.length;
+      const prefix = chunk.slice(0, headLimit - head.length);
+      head += prefix;
+      tail = (tail + chunk.slice(prefix.length)).slice(-tailLimit);
+    }
+    child.stdout.setEncoding('utf8').on('data', collect);
+    child.stderr.setEncoding('utf8').on('data', collect);
+    child.on('close', (code) => {
+      const omitted = length - head.length - tail.length;
+      const note = omitted > 0
+        ? `\n… ${omitted} characters omitted. Run ${JSON.stringify([step.cmd, ...step.args])} directly for full diagnostics. …\n`
+        : '';
+      resolve({ status: code ?? 1, output: head + note + tail });
     });
-    child.stderr.on('data', (chunk) => {
-      output += chunk;
-    });
-    child.on('close', (code) => resolve({ status: code ?? 1, output }));
     child.on('error', (err) => resolve({ status: 1, output: err.message }));
   });
 }

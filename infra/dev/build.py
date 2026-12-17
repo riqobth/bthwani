@@ -1,6 +1,7 @@
 """Air pre-build. Validate the active schema and stage generated bindings first."""
 import fcntl
 import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -8,6 +9,28 @@ import subprocess
 import tempfile
 
 from sql_sources import query_sources, expected_outputs, verify_outputs
+
+
+def install_fingerprint(root):
+    """Hash actual frozen, script-free pnpm installation inputs."""
+    files = [root / name for name in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml")]
+    for folder in ("apps", "packages"):
+        files.extend(sorted((root / folder).glob("*/package.json")))
+    npm_config = root / ".npmrc"
+    if npm_config.is_file():
+        files.append(npm_config)
+    digest = hashlib.sha256()
+    for file in files:
+        if file.name == "package.json":
+            manifest = json.loads(file.read_bytes())
+            # Live always passes --ignore-scripts and starts binaries directly.
+            manifest.pop("scripts", None)
+            content = json.dumps(manifest, sort_keys=True).encode()
+        else:
+            content = file.read_bytes()
+        digest.update(str(file.relative_to(root)).encode() + b"\0")
+        digest.update(hashlib.sha256(content).digest())
+    return digest.digest()
 
 
 def check_schema(base=Path("."), manifest=Path("../infra/dev/migrations.sha256")):
