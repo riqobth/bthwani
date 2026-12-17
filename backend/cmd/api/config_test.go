@@ -2,6 +2,23 @@ package main
 
 import "testing"
 
+func TestBrowserOriginAllowed(t *testing.T) {
+	allowed := []string{"http://127.0.0.1:61001", "http://127.0.0.1:61002"}
+	for _, value := range []string{allowed[0], allowed[1]} {
+		if !browserOriginAllowed(value, "http://127.0.0.1:60282", allowed) {
+			t.Errorf("configured origin rejected: %s", value)
+		}
+	}
+	for _, value := range []string{"http://127.0.0.1:61003", "http://external.invalid:61001"} {
+		if browserOriginAllowed(value, "http://127.0.0.1:60282", allowed) {
+			t.Errorf("unconfigured origin accepted: %s", value)
+		}
+	}
+	if !browserOriginAllowed("http://127.0.0.1:60282", "http://127.0.0.1:60282", nil) {
+		t.Fatal("local API origin rejected when no browser origins are configured")
+	}
+}
+
 func TestLocalOrigin(t *testing.T) {
 	for _, value := range []string{"http://127.0.0.1:1", "http://127.0.0.1:65535"} {
 		if u, err := localOrigin(value); err != nil || u.String() != value {
@@ -49,7 +66,17 @@ func TestSyntheticLocalConfig(t *testing.T) {
 	m["BTHWANI_API_BROWSER_ORIGIN"] = "http://127.0.0.1:5678"
 	m["BTHWANI_API_LISTEN"] = "127.0.0.1:5679"
 	c, err = loadLocalConfig(func(k string) string { return m[k] })
-	if err != nil || c.browserOrigin != m["BTHWANI_API_BROWSER_ORIGIN"] || c.listen != m["BTHWANI_API_LISTEN"] {
+	if err != nil || len(c.browserOrigins) != 1 || c.browserOrigins[0] != m["BTHWANI_API_BROWSER_ORIGIN"] || c.listen != m["BTHWANI_API_LISTEN"] {
 		t.Fatal("explicit local origin not retained")
+	}
+	m = valid()
+	m["BTHWANI_API_BROWSER_ORIGINS"] = "http://127.0.0.1:5678,http://127.0.0.1:5680"
+	c, err = loadLocalConfig(func(k string) string { return m[k] })
+	if err != nil || len(c.browserOrigins) != 2 || c.browserOrigins[1] != "http://127.0.0.1:5680" {
+		t.Fatal("explicit local origins not retained")
+	}
+	m["BTHWANI_API_BROWSER_ORIGINS"] = "http://127.0.0.1:5678,http://127.0.0.1:5678"
+	if _, err = loadLocalConfig(func(k string) string { return m[k] }); err == nil {
+		t.Fatal("duplicate local browser origin accepted")
 	}
 }

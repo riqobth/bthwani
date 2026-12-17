@@ -51,33 +51,47 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/me", ap)
 	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
-	mux.Handle("GET /self-service/login/browser", ap)
-	mux.Handle("POST /self-service/login", ap)
-	mux.Handle("GET /self-service/registration/browser", ap)
-	mux.Handle("POST /self-service/registration", ap)
-	mux.Handle("GET /self-service/logout/browser", ap)
-	mux.Handle("GET /self-service/logout", ap)
+	mux.Handle("/self-service/login/browser", ap)
+	mux.Handle("/self-service/login", ap)
+	mux.Handle("/self-service/registration/browser", ap)
+	mux.Handle("/self-service/registration", ap)
+	mux.Handle("/self-service/logout/browser", ap)
+	mux.Handle("/self-service/logout", ap)
 	render := func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			http.NotFound(w, r)
+			return
+		}
 		if o := r.Header.Get("Origin"); o != "" && o != public.String() {
 			http.Error(w, "origin forbidden", 403)
 			return
 		}
 		up.ServeHTTP(w, r)
 	}
-	mux.HandleFunc("GET /{$}", render)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		render(w, r)
+	})
 	if uiMode == "vite" {
 		cleanRoot := ""
 		if repoRoot != "" {
 			cleanRoot = path.Clean(filepath.ToSlash(repoRoot))
 		}
-		mux.HandleFunc("GET /@vite/{asset...}", render)
-		mux.HandleFunc("GET /@react-refresh", render)
-		mux.HandleFunc("GET /@id/{asset...}", render)
-		mux.HandleFunc("GET /src/{asset...}", render)
-		mux.HandleFunc("GET /node_modules/{asset...}", render)
-		mux.HandleFunc("GET /assets/{asset...}", render)
-		mux.HandleFunc("GET /@fs/{asset...}", func(w http.ResponseWriter, r *http.Request) {
-			rawAsset := r.PathValue("asset")
+		mux.HandleFunc("/@vite/", render)
+		mux.HandleFunc("/@react-refresh", render)
+		mux.HandleFunc("/@id/", render)
+		mux.HandleFunc("/src/", render)
+		mux.HandleFunc("/node_modules/", render)
+		mux.HandleFunc("/assets/", render)
+		mux.HandleFunc("/@fs/", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodGet {
+				http.NotFound(w, r)
+				return
+			}
+			rawAsset := strings.TrimPrefix(r.URL.Path, "/@fs/")
 			cleaned := path.Clean("/" + rawAsset)
 			if cleanRoot == "" || strings.Contains(rawAsset, "..") ||
 				(!strings.HasPrefix(cleaned, cleanRoot+"/packages/") && !strings.HasPrefix(cleaned, cleanRoot+"/node_modules/")) {
@@ -87,18 +101,22 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 			render(w, r)
 		})
 	} else {
-		mux.HandleFunc("GET /hot", render)
-		mux.HandleFunc("GET /node_modules/expo-router/entry.bundle", render)
+		mux.HandleFunc("/hot", render)
+		mux.HandleFunc("/node_modules/expo-router/entry.bundle", render)
 		for _, role := range []string{"merchant", "customer", "captain"} {
-			mux.HandleFunc("GET /apps/"+role+"/node_modules/expo-router/entry.bundle", render)
+			mux.HandleFunc("/apps/"+role+"/node_modules/expo-router/entry.bundle", render)
 		}
 		if qualification {
-			mux.HandleFunc("GET /qualification-detail", render)
-			mux.HandleFunc("GET /src/lazy-probe.bundle", render)
-			mux.HandleFunc("GET /apps/merchant/src/lazy-probe.bundle", render)
-			mux.HandleFunc("GET /assets/{$}", func(w http.ResponseWriter, r *http.Request) {
+			mux.HandleFunc("/qualification-detail", render)
+			mux.HandleFunc("/src/lazy-probe.bundle", render)
+			mux.HandleFunc("/apps/merchant/src/lazy-probe.bundle", render)
+			mux.HandleFunc("/assets/", func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodGet {
+					http.NotFound(w, r)
+					return
+				}
 				q, err := url.ParseQuery(r.URL.RawQuery)
-				if err != nil || len(q) != 1 || len(q["unstable_path"]) != 1 || (q.Get("unstable_path") != "./assets/qualification.png" && q.Get("unstable_path") != "./apps/merchant/assets/qualification.png") {
+				if r.URL.Path != "/assets/" || err != nil || len(q) != 1 || len(q["unstable_path"]) != 1 || (q.Get("unstable_path") != "./assets/qualification.png" && q.Get("unstable_path") != "./apps/merchant/assets/qualification.png") {
 					http.NotFound(w, r)
 					return
 				}
@@ -109,6 +127,10 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.EqualFold(r.Host, public.Host) {
 			http.Error(w, "host forbidden", 403)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/@fs/") && strings.Contains(r.URL.Path, "..") {
+			http.NotFound(w, r)
 			return
 		}
 		mux.ServeHTTP(w, r)

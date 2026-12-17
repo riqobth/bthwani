@@ -24,11 +24,21 @@ base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).
 origin = "http://127.0.0.1:60279"
 identity = "http://127.0.0.1:60281"
 api = "http://127.0.0.1:60282"
-metro = "http://127.0.0.1:60283"
-roles = ("merchant", "customer", "captain", "operator")
+apps = {
+    "customer": {"ui_port": 61100, "gateway_port": 60279, "gateway_service": "gateway",
+                 "mode": "metro", "ready_path": "/status"},
+    "merchant": {"ui_port": 61101, "gateway_port": 61001, "gateway_service": "gateway-merchant",
+                 "mode": "metro", "ready_path": "/status"},
+    "captain": {"ui_port": 61102, "gateway_port": 61002, "gateway_service": "gateway-captain",
+                "mode": "metro", "ready_path": "/status"},
+    "operator": {"ui_port": 61103, "gateway_port": 61003, "gateway_service": "gateway-operator",
+                 "mode": "vite", "ready_path": "/"},
+}
+roles = tuple(apps)
 services = {"api": (60282, "/stores", 401),
-            **{role: (60283, "/" if role == "operator" else "/status", 200) for role in roles},
-            "gateway": (60279, "/stores", 401)}
+            **{role: (app["ui_port"], app["ready_path"], 200) for role, app in apps.items()},
+            **{app["gateway_service"]: (app["gateway_port"], "/stores", 401)
+               for app in apps.values()}}
 env = os.environ
 http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -108,9 +118,13 @@ def start(name, cwd, command, extra):
         # process instead of reporting a misleading readiness timeout.
         run("systemctl", "--user", "stop", unit(name))
     if action != "reuse":
-        with socket.socket() as sock:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            sock.bind(("127.0.0.1", services[name][0]))
+        port = services[name][0]
+        try:
+            with socket.socket() as sock:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                sock.bind(("127.0.0.1", port))
+        except OSError:
+            raise SystemExit(f"Port {port} became unavailable before starting {name}.") from None
         settings = state / (name + ".env")
         settings.write_text("".join(f"{k}={v}\n" for k, v in extra.items()))
         run("systemd-run", "--user", "--collect", "--unit", unit(name),
@@ -199,8 +213,12 @@ def check_profile_ports():
     running = set(sp.check_output([*compose, "ps", "--status", "running", "--services"],
                                   text=True).splitlines())
     ports = {60280: "db" in running, 60281: "identity" in running,
-             60282: active("api"), 60279: active("gateway"),
-             60283: any(active(role) for role in roles)}
+             60282: active("api"),
+             # A prior session may still use the former single-UI port.
+             60283: any(active(role) and ready(60283, app["ready_path"], 200)
+                        for role, app in apps.items())}
+    ports.update({app["ui_port"]: active(role) for role, app in apps.items()})
+    ports.update({app["gateway_port"]: active(app["gateway_service"]) for app in apps.values()})
     for port, owned in ports.items():
         if not owned:
             try:
@@ -225,10 +243,7 @@ def up(role):
     if version != "v24.24.0":
         raise SystemExit("Live development requires Node v24.24.0; select the qualified BTHWANI_NODE.")
     check_profile_ports()
-    running = next((r for r in roles if active(r)), None)
-    role = role or running or "merchant"
-    if running and role != running:
-        raise SystemExit(f"Metro is serving {running}. Run ./dev live stop {running} before switching to {role}.")
+    role = role or "customer"
     cache = Path(env["BTHWANI_CACHE"])
     common = dict(PATH=str(Path(env["BTHWANI_NODE"]).parent) + ":" +
                   str(Path(env["BTHWANI_GO"]).parent) + ":" + env["PATH"],
@@ -285,30 +300,41 @@ def up(role):
     if args.delivery_demo:
         delivery_demo()
     tools = {k: env["BTHWANI_" + k] for k in ("SQLC", "OAPI", "TS_OPENAPI")}
+    browser_origins = ",".join("http://127.0.0.1:" + str(app["gateway_port"]) for app in apps.values())
+    api_config = state / "api.browser-origins"
+    if active("api") and (not api_config.exists() or api_config.read_text() != browser_origins):
+        run("systemctl", "--user", "stop", unit("api"))
     start("api", root / "backend", [env["BTHWANI_AIR"], "-c", ".air.toml"],
           {**common, **{"BTHWANI_" + k: v for k, v in tools.items()},
            "BTHWANI_API_SYNTHETIC_LOCAL": "1", "BTHWANI_API_RUNTIME_DSN": dsn.format("scope_runtime", keys["runtime"]),
-           "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282", "BTHWANI_API_BROWSER_ORIGIN": origin})
-    app = root / "apps" / role
+           "BTHWANI_API_IDENTITY_URL": identity, "BTHWANI_API_LISTEN": "127.0.0.1:60282",
+           "BTHWANI_API_BROWSER_ORIGINS": browser_origins})
+    api_config.write_text(browser_origins)
+    app_config = apps[role]
+    app_dir = root / "apps" / role
     if role == "operator":
-        start(role, app, [ui_bin, "--host", "127.0.0.1", "--port", "60283", "--strictPort"],
+        start(role, app_dir, [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
               {"PATH": common["PATH"]})
     else:
-        start(role, app, [ui_bin, "start", "--localhost",
-              "--port", "60283", "--max-workers", "4"],
+        start(role, app_dir, [ui_bin, "start", "--localhost",
+              "--port", str(app_config["ui_port"]), "--max-workers", "4"],
               {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity})
     # Replacing a running Go binary on disk leaves the old routes in memory.
-    ui_mode = "vite" if role == "operator" else "metro"
-    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + ui_mode.encode()).digest()
-    running_version = state / "gateway.running"
-    if active("gateway") and (not running_version.exists() or running_version.read_bytes() != gateway_version):
-        run("systemctl", "--user", "stop", unit("gateway"))
-    start("gateway", root, [state / "gateway"],
-          {"DEV_ORIGIN": origin, "DEV_API": api, "DEV_METRO": metro, "DEV_UI_MODE": ui_mode, "DEV_REPO_ROOT": str(root)})
+    ui_mode = app_config["mode"]
+    public = "http://127.0.0.1:" + str(app_config["gateway_port"])
+    gateway_name = app_config["gateway_service"]
+    gateway_version = hashlib.sha256((state / "gateway").read_bytes() + ui_mode.encode() +
+                                     public.encode() + str(app_config["ui_port"]).encode()).digest()
+    running_version = state / (gateway_name + ".running")
+    if active(gateway_name) and (not running_version.exists() or running_version.read_bytes() != gateway_version):
+        run("systemctl", "--user", "stop", unit(gateway_name))
+    start(gateway_name, root, [state / "gateway"],
+          {"DEV_ORIGIN": public, "DEV_API": api, "DEV_METRO": "http://127.0.0.1:" + str(app_config["ui_port"]),
+           "DEV_UI_MODE": ui_mode, "DEV_REPO_ROOT": str(root)})
     running_version.write_bytes(gateway_version)
-    wait(60279, "/", 200)
-    print(role.title(), origin)
+    wait(app_config["gateway_port"], "/", 200)
+    print(role.title(), public)
     if (state / (role + ".txt")).exists():
         print("Synthetic login stored in", state / (role + ".txt"))
 
@@ -338,7 +364,10 @@ print("Local synthetic profile:", profile, flush=True)
 # All profiles of this checkout share the loopback listeners and source tree.
 with (base_state / "lifecycle.lock").open("w") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
-    names = [args.service] if args.service else list(reversed(services))
+    if args.service in roles:
+        names = [args.service, apps[args.service]["gateway_service"]]
+    else:
+        names = [args.service] if args.service else list(reversed(services))
     if args.action == "up":
         if (state / "preserved").exists():
             raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")

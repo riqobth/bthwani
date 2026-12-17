@@ -116,7 +116,7 @@ class LivePreflightTests(unittest.TestCase):
         checkout = hashlib.sha256(bytes(self.root)).hexdigest()[:12]
         self.assertEqual(log.read_text().splitlines(), [
             "--user", "is-active", "--quiet",
-            f"bthwani-live-{checkout}-preview-merchant.service",
+            f"bthwani-live-{checkout}-preview-gateway-merchant.service",
         ])
         self.assertIn("merchant stopped", result.stdout)
 
@@ -154,7 +154,7 @@ esac
 printf 'systemctl %s\\n' "$*" >> "$LIVE_TEST_LOG"
 [ "$1" = "--user" ] && [ "$2" = "is-active" ] && [ "$3" = "--quiet" ] || exit 99
 case "$4" in
- *-api.service|*-gateway.service|*-"$LIVE_TEST_ROLE".service) exit 0 ;;
+ *-api.service|*-gateway.service|*-"$LIVE_TEST_ROLE".service|*-merchant.service|*-customer.service|*-operator.service) exit 0 ;;
  *) exit 3 ;;
 esac
 """)
@@ -177,13 +177,12 @@ esac
         self.assertFalse((base / "local.json").exists())
         self.assertFalse((base / "installed").exists())
 
-    def test_running_other_role_requires_explicit_stop(self):
+    def test_running_role_does_not_trigger_single_metro_restriction(self):
         base, migration, manifest, log = self.prepare_running_fixture("merchant")
         result = self.run_up()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Metro is serving merchant", result.stderr)
-        self.assertIn("Run ./dev live stop merchant", result.stderr)
-        self.assert_discovery_only(base, log)
+        self.assertNotIn("Metro is serving merchant", result.stderr)
+        self.assertNotIn("Run ./dev live stop merchant", result.stderr)
+        self.assertTrue(any("gateway-captain.service" in line for line in log.read_text().splitlines()))
 
     def test_changed_applied_history_blocks_before_stopping_api(self):
         base, migration, manifest, log = self.prepare_running_fixture("captain")

@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -12,10 +13,10 @@ import (
 // This candidate is an explicitly synthetic, same-machine development server.
 // It does not implement a deployable HTTPS or production database boundary.
 type localConfig struct {
-	db            *pgxpool.Config
-	identity      *url.URL
-	listen        string
-	browserOrigin string
+	db             *pgxpool.Config
+	identity       *url.URL
+	listen         string
+	browserOrigins []string
 }
 
 func localAddress(value string, allowZero bool) bool {
@@ -52,11 +53,19 @@ func loadLocalConfig(get func(string) string) (localConfig, error) {
 	if !localAddress(c.listen, true) {
 		return c, errors.New("loopback listener required")
 	}
-	if value := get("BTHWANI_API_BROWSER_ORIGIN"); value != "" {
-		if _, err = localOrigin(value); err != nil {
-			return c, err
+	values := get("BTHWANI_API_BROWSER_ORIGINS")
+	if values == "" { // Keep the original single-origin setting for local callers.
+		values = get("BTHWANI_API_BROWSER_ORIGIN")
+	}
+	seen := map[string]bool{}
+	if values != "" {
+		for _, value := range strings.Split(values, ",") {
+			if _, err = localOrigin(value); err != nil || seen[value] {
+				return c, errors.New("invalid or duplicate browser origin")
+			}
+			seen[value] = true
+			c.browserOrigins = append(c.browserOrigins, value)
 		}
-		c.browserOrigin = value
 	}
 	dsn := get("BTHWANI_API_RUNTIME_DSN")
 	if dsn == "" {
