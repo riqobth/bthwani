@@ -14,8 +14,8 @@ function isActive(order: Order) {
  return order.status === 'pending' || order.status === 'accepted' || order.status === 'ready';
 }
 
-export function CustomerOrders({orders,filter,onFilter,send,busy,commit}:{
- orders:Order[];filter:OrderFilter;onFilter:(next:OrderFilter)=>void;send:Send;busy:boolean;commit:Commit;
+export function CustomerOrders({orders,filter,onFilter,onReceipt,send,busy,commit}:{
+ orders:Order[];filter:OrderFilter;onFilter:(next:OrderFilter)=>void;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;
 }){
  if(!orders.length)return <Body align="right">لا توجد طلبات بعد.</Body>;
  const visible=(filter==='all'?orders.slice():orders.filter(order=>isActive(order)===(filter==='active'))).reverse();
@@ -25,7 +25,9 @@ export function CustomerOrders({orders,filter,onFilter,send,busy,commit}:{
     variant={id===filter?'tonal':'secondary'} onPress={()=>onFilter(id)}>{label}</Button>)}
   </Row>
   {visible.length===0?<Body align="right" role="status">{filters.find(([id])=>id===filter)?.[2]}</Body>:null}
-  {visible.map(order=><CustomerOrder key={`${order.id}:${order.revision}:${order.paymentStatus}`}
-   order={order} send={send} busy={busy} commit={commit}/>)}
+  {visible.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
+   <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
+   <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
+  </Stack>)}
  </Stack>;
 }

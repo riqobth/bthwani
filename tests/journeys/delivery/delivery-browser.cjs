@@ -109,12 +109,53 @@ async function verify() {
    await row(pastId).waitFor();
    assert.equal(await row(currentId).count(),0);
 
+   await filter('قيد التنفيذ',false).click();
+   await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+   await buyer.waitForURL(u=>u.searchParams.get('order')===String(currentId));
+   const receipt=buyer.getByTestId('customer-order-receipt');
+   const receiptTitle=receipt.getByText(`طلب رقم ${currentId}`,{exact:true});
+   await receiptTitle.waitFor();
+   assert.equal(await receipt.getByRole('button',{name:'إلغاء الطلب',exact:true}).count(),0);
+   assert.equal(await receipt.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).count(),0);
+   let listRequests=0;
+   const blockList=route=>{listRequests++;return failRead(route);};
+   await buyer.route(ordersURL,blockList);
+   await buyer.reload();
+   await receiptTitle.waitFor();
+   assert.equal(listRequests,0,'an existing receipt must not depend on the orders list');
+
+   const receiptURL=`${ordersURL}/${currentId}`;
+   await buyer.route(receiptURL,failRead);
+   await refresh.click();
+   await receipt.getByText('تعذّر تحميل الإيصال. حاول التحديث.',{exact:true}).waitFor();
+   assert.equal(await receiptTitle.count(),0);
+   await buyer.unroute(receiptURL,failRead);
+   await refresh.click();
+   await receiptTitle.waitFor();
+   assert.equal(listRequests,0);
+   await buyer.unroute(ordersURL,blockList);
+
+   const meURL=url+'/me';
+   const deniedRead=buyer.waitForResponse(r=>r.url()===meURL&&r.status()===503,{timeout:30000});
+   await buyer.route(meURL,failRead,{times:1});
+   await deniedRead;
+   const accountRetry=buyer.getByRole('alert').filter({hasText:'تعذّر تحديث البيانات مؤقتًا. ستُعاد المحاولة تلقائيًا.'});
+   await accountRetry.waitFor();
+   assert.equal(await receiptTitle.count(),0,'an unverified account must not keep displaying the receipt');
+   await receiptTitle.waitFor({timeout:25000});
+   await accountRetry.waitFor({state:'detached'});
+
+
    await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
    const login=buyer.getByRole('button',{name:'دخول',exact:true});
    await login.waitFor();
    await buyer.getByLabel('البريد الإلكتروني').fill(captain[0]);
    await buyer.getByLabel('كلمة المرور').fill(captain[1]);
    await login.click();
+   await receipt.getByText('هذا الطلب غير متاح لهذا الحساب.',{exact:true}).waitFor();
+   assert.equal(await receiptTitle.count(),0);
+   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+   await buyer.waitForURL(u=>!u.searchParams.has('order'));
    if(otherId===null){
     await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).waitFor();
    }else{
@@ -126,7 +167,9 @@ async function verify() {
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await buyer.setViewportSize({width:1280,height:800});
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   console.log('PASS Customer order filters, read recovery and account isolation');
+   await buyer.goto(url+'/?order=0');
+   await buyer.getByText('رابط الطلب غير صالح.',{exact:true}).waitFor();
+   console.log('PASS Customer filters and read-only receipt survive reload and fail closed across accounts');
    return;
   }
   if(process.argv[2]==='merchant-order-recovery'){

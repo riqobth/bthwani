@@ -108,9 +108,9 @@ test('transient read outage backs off, rechecks identity, recovers and resets in
  assert.equal(f.events.filter(e=>e==='recovered').length,1);
  stop();
 });
-test('Captain clears the previous mission after account or task read failure and revalidates before recovery',async t=>{
+test('a failed full board read hides previous rows until the account and data are revalidated',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- for(const boundary of ['account','tasks']){
+ for(const role of ['captain','customer'])for(const boundary of ['account','tasks']){
   const f=fixture(),error=new ServiceError(503);
   let accountReads=0,taskReads=0;
   const readProfile=f.api.me;
@@ -118,7 +118,7 @@ test('Captain clears the previous mission after account or task read failure and
    if(++accountReads===2&&boundary==='account')throw error;
    return readProfile(s);
   };
-  const stop=start(t,f,'captain',async()=>{
+  const stop=start(t,f,role,async()=>{
    if(++taskReads===2&&boundary==='tasks')throw error;
    return [accountReads===1?'old mission':'current mission'];
   });
@@ -149,9 +149,9 @@ test('retry cannot outlive an invalidated scope or stopped cycle',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
  for(const cancel of ['stop','invalidate']){
   const f=fixture(new ServiceError(503)),stop=start(t,f);
-  await flush();assert.equal(f.events.length,2);
+  await flush();assert.equal(f.events.length,3);
   if(cancel==='stop')stop();else f.invalidate();
-  t.mock.timers.tick(120000);await flush();assert.equal(f.events.length,2);
+  t.mock.timers.tick(120000);await flush();assert.equal(f.events.length,3);
   stop();
  }
 });
@@ -161,7 +161,7 @@ test('a denial after a transient error terminates recovery without publishing ro
  let calls=0;
  f.api.me=async()=>{throw ++calls===1?unavailable:denied};
  start(t,f);
- await flush();assert.deepEqual(f.events,[['failure',unavailable,true]]);
- t.mock.timers.tick(12000);await flush();assert.deepEqual(f.events,[['failure',unavailable,true],['failure',denied,false]]);
+ await flush();assert.deepEqual(f.events,[['rows',null],['failure',unavailable,true]]);
+ t.mock.timers.tick(12000);await flush();assert.deepEqual(f.events,[['rows',null],['failure',unavailable,true],['failure',denied,false]]);
  t.mock.timers.tick(120000);await flush();assert.equal(calls,2);
 });

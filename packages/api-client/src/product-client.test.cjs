@@ -391,6 +391,36 @@ test('reviewed checkout binds the actor and checks the reservation and hold rece
  }finally{global.fetch=originalFetch}
 });
 
+test('order receipt reads one authenticated order and fails closed on mismatched identity',async()=>{
+ const order={id:8,storeId:7,revision:'1',status:'pending',paymentStatus:'unpaid',currency:'YER',totalMinor:600,items:[{itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600}]};
+ const scope='b'.repeat(64);
+ let result=order,status=200,calls=0;
+ try{
+  global.fetch=async request=>{
+   const path=new URL(request.url).pathname;
+   if(path==='/stores')return Response.json([],{headers:{'X-Merchant-Context':scope}});
+   assert.equal(path,'/orders/8');
+   assert.equal(request.method,'GET');
+   assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   calls++;
+   return Response.json(result,{status});
+  };
+  const api=client('browser');
+  await assert.rejects(api.customerOrderByID(browser,8),rejected(400));
+  await api.list(browser);
+  for(const id of [0,8.1,Number.MAX_SAFE_INTEGER+1])await assert.rejects(api.customerOrderByID(browser,id),rejected(400));
+  assert.equal(calls,0);
+  assert.deepEqual(await api.customerOrderByID(browser,8),order);
+  status=404;assert.equal(await api.customerOrderByID(browser,8),null);
+  for(const code of [401,403,503]){
+   status=code;await assert.rejects(api.customerOrderByID(browser,8),rejected(code));
+  }
+  status=200;
+  result={...order,id:9};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+  result={...order,paymentStatus:'invented'};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
 test('checkout receipt reconciles the exact original command without a write',async()=>{
  const body={requestId:'c1111111-1111-4111-8111-111111111111',storeId:7,items:[{itemId:2,quantity:2,expected:{title:'Bread',unit:'loaf',priceMinor:300,currency:'YER'}}]};
  const line={itemId:2,title:'Bread',unit:'loaf',unitPriceMinor:300,quantity:2,lineTotalMinor:600};

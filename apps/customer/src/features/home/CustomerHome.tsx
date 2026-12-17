@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import type {
   ActiveServiceArea,
   CustomerAddress,
@@ -15,6 +16,7 @@ import { Market } from "../discovery/Market";
 import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
 import { CustomerOrders, type OrderFilter } from "../orders/CustomerOrders";
+import { CustomerOrderReceipt } from "../orders/CustomerOrderReceipt";
 
 type Account = {
   orders: Order[];
@@ -74,6 +76,10 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
+  const { order } = useLocalSearchParams<{order?:string}>();
+  const onLogout=()=>{draftBook.forget();setOrderFilter("all");};
+  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
+
   return (
     <DeliveryBoard<Account>
       enrollmentRole="customer"
@@ -97,7 +103,7 @@ export default function Customer() {
         />
       )}
       load={loadCustomer}
-      onLogout={() => { draftBook.forget(); setOrderFilter("all"); }}
+      onLogout={onLogout}
       render={(rows, send, busy, commit) =>
         rows.map(({ orders, wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
@@ -130,7 +136,7 @@ export default function Customer() {
                 </Body>
               ))}
               {!unavailable.includes("الطلبات") ? (
-                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} send={send} busy={busy} commit={commit} />
+                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} onReceipt={id=>router.replace({pathname:"/",params:{order:String(id)}})} send={send} busy={busy} commit={commit} />
               ) : null}
             </Stack>
           );

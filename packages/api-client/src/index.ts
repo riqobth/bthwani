@@ -415,6 +415,15 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseOrders(r.data,customerOrder);
   }),
+  customerOrderByID:(s:Session,id:number)=>bounded(async signal=>{
+   if(!contexts.has(s)||!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/orders/{id}',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const order=customerOrder(r.data);
+   if(order.id!==id)throw new ServiceError(503);
+   return order;
+  }),
   availability:(s:Session)=>bounded(async signal=>{
    const r=await api.GET('/captain/availability',{signal,headers:writeHeaders(s)});
    if(!r.response.ok)throw new ServiceError(r.response.status);
