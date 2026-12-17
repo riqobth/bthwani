@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
+import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
@@ -123,12 +123,22 @@ export function parseAgreementConsentReceipt(value:unknown,versionId:string):Agr
 }
 
 
+export function validReturnEvidenceVersion(value:unknown):value is string{
+ return typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+}
+export function parseReturnEvidenceAttestation(value:unknown):ReturnEvidenceAttestation{
+ if(!record(value)||Object.keys(value).length!==3||!validReturnEvidenceVersion(value.version)||
+  (value.state!=='pending'&&value.state!=='changed'&&value.state!=='recorded')||
+  (value.state==='recorded'?(typeof value.recordedAt!=='string'||!Number.isFinite(Date.parse(value.recordedAt))):value.recordedAt!==null))throw new ServiceError(503);
+ return value as unknown as ReturnEvidenceAttestation;
+}
+
 export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidencePage{
  if(!record(value)||Object.keys(value).length!==2||!Array.isArray(value.items)||value.items.length>20||
   typeof value.more!=='boolean'||value.more&&value.items.length!==20)throw new ServiceError(503);
  const ids=new Set<string>();
  const items=value.items.map(item=>{
-  if(!record(item)||Object.keys(item).length!==17||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
+  if(!record(item)||Object.keys(item).length!==17+Number(item.attestation!==undefined)||!storeId(item.orderId)||!storeId(item.storeId)||!storeId(item.itemId)||
    !storeId(item.soldQuantity)||item.soldQuantity>10000||!storeId(item.returnedQuantity)||item.returnedQuantity>item.soldQuantity||
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||item.lineTotalMinor>item.orderTotalMinor||
@@ -145,6 +155,7 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
    case 'released':if(item.orderTotalMinor===0||!hold||!release||settle)throw new ServiceError(503);break;
    case 'settled':if(item.orderTotalMinor===0||!hold||release||!settle)throw new ServiceError(503);break;
   }
+  if(item.attestation!==undefined)parseReturnEvidenceAttestation(item.attestation);
   const id=item.orderId+':'+item.itemId;
   if(ids.has(id))throw new ServiceError(503);
   ids.add(id);

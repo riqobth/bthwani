@@ -1222,3 +1222,22 @@ test('return evidence preserves missing, conflicting and settled payment distinc
   fixture({error:'unavailable'},503);await assert.rejects(load(),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('return evidence attestation binds exact requested version and rejects different or pending receipts',async()=>{
+ const version='a'.repeat(64);
+ const receipt={version,state:'recorded',recordedAt:'2026-12-17T01:00:00Z'};
+ const attest=()=>client('browser').attestReturnPaymentEvidence(browser,19,3,version);
+ try{
+  const requests=fixture(receipt);
+  assert.deepEqual(await attest(),receipt);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/returns/19/items/3/evidence-attestation');
+  assert.equal(requests[0].method,'PUT');
+  for(const bad of [{...receipt,version:'b'.repeat(64)},{...receipt,state:'pending',recordedAt:null},{...receipt,recordedAt:null}]){
+   fixture(bad);await assert.rejects(attest(),rejected(503));
+  }
+  fixture({error:'conflict'},409);await assert.rejects(attest(),rejected(409));
+  const invalid=fixture(receipt);
+  await assert.rejects(client('browser').attestReturnPaymentEvidence(browser,19,3,'A'.repeat(64)),rejected(400));
+  assert.equal(invalid.length,0);
+ }finally{global.fetch=originalFetch}
+});

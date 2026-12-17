@@ -47,7 +47,7 @@ async function verify() {
 
   if(process.argv[2]==='--return-payment-evidence'){
    const page=await openOperatorApp(operatorCreds);
-   const {orderId,entryId}=nonOperatorCreds;
+   const {orderId,entryId,itemId,version}=nonOperatorCreds;
    const endpoint='/operator/returns/payment-evidence';
    let writes=0;
    page.on('request',r=>{if(new URL(r.url()).pathname===endpoint&&r.method()!=='GET')writes++});
@@ -70,6 +70,27 @@ async function verify() {
    await page.getByRole('button',{name:'أحدث الفحوص',exact:true}).click();
    await paid.waitFor();
    assert.equal(writes,0);
+   const attestPath='/operator/returns/'+orderId+'/items/'+itemId+'/evidence-attestation';
+   let sent=0;
+   page.on('request',r=>{if(new URL(r.url()).pathname===attestPath&&r.method()==='PUT')sent++});
+   await paid.getByText('تغيّرت الأدلة منذ المراجعة',{exact:true}).waitFor();
+   const button=paid.getByRole('button',{name:'توثيق المراجعة',exact:true});
+   await button.click();
+   await page.getByRole('button',{name:'رجوع',exact:true}).click();
+   assert.equal(sent,0);
+   await button.click();
+   await page.route(u=>u.pathname===attestPath,async route=>{
+    assert.deepEqual(route.request().postDataJSON(),{version});
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+   },{times:1});
+   await page.getByRole('button',{name:'تأكيد التوثيق',exact:true}).click();
+   await paid.getByText('موثّقة لهذه النسخة',{exact:true}).waitFor();
+   await page.getByText('تم التحقق من توثيق المراجعة دون تكرار الإجراء.',{exact:true}).waitFor();
+   assert.equal(sent,1);
+   await page.getByRole('button',{name:'أحدث الفحوص',exact:true}).click();
+   await paid.getByText('موثّقة لهذه النسخة',{exact:true}).waitFor();
+   console.log('PASS Operator dismisses without writing and recovers a committed exact-version attestation without replay');
    await coverage.finishAll();
    console.log('PASS Operator reads exact internal payment evidence across pages and retries outage without writing');
    return;

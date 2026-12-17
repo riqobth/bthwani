@@ -336,10 +336,25 @@ try:
       paid['orderId']==order_id and paid['itemId']==f_item['id'] and paid['returnedQuantity']==1 and paid['soldQuantity']==2 and
       paid['orderTotalMinor']==500 and paid['lineTotalMinor']==500 and paid['paymentState']=='held' and paid['settlementEntryId'] is None and
       paid['holdEntryId']==int(sql(f"SELECT id FROM finance.journal_entries WHERE idempotency_key='order_hold:{order_id}'")))
+     att_path=f"/operator/returns/{order_id}/items/{f_item['id']}/evidence-attestation"
+     attest=lambda version,who=c:call(url,att_path,'PUT',{'version':version},token(who[1]))
+     old=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]['attestation']
+     before_review=state()
+     check('versioned review is opt-in and restricted to active Operators',
+      'attestation' not in paid and old['state']=='pending' and old['recordedAt'] is None and
+      attest(old['version'],a)[0]==403 and attest('not-a-version')[0]==400)
+     st,old_receipt=attest(old['version'])
+     check('review records the exact presented version once, without financial effects',
+      st==200 and old_receipt['state']=='recorded' and old_receipt['version']==old['version'] and old_receipt['recordedAt'] is not None and
+      attest(old['version'])==(200,old_receipt) and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1' and state()==before_review)
      settle=call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
      check('actual synthetic settlement is visible as its exact linked journal entry',settle[0]==200 and
       (current:=get(evidence,c[1])[1]['items'][0])['paymentState']=='settled' and current['holdEntryId']==paid['holdEntryId'] and
       current['settlementEntryId']==settle[1]['entryId'])
+     current_review=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]['attestation']
+     check('settlement invalidates a stale attestation version without rewriting its history',
+      current_review['state']=='changed' and current_review['recordedAt'] is None and current_review['version']!=old['version'] and
+      attest(old['version'])[0]==409 and sql("SELECT snapshot->'detail'->>'paymentState' FROM finance.return_evidence_attestations")=='held')
      # Historical read fixtures in the disposable DB. They are not commercial
      # operations and never touch the active development data.
      sql(f"""INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor,handover_method)
@@ -368,12 +383,18 @@ try:
      check('invalid and unrelated cursors never become the newest page',
        get(evidence+'?beforeOrder=01&beforeItem=2',c[1])[0]==400 and get(evidence+'?beforeOrder=99&beforeItem=99',c[1])[0]==404)
      before=state()
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--return-payment-evidence'],input=json.dumps([url,c[2:],{'orderId':order_id,'entryId':settle[1]['entryId']}]),text=True,timeout=100,check=True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--return-payment-evidence'],input=json.dumps([url,c[2:],{'orderId':order_id,'entryId':settle[1]['entryId'],'version':current_review['version'],'itemId':f_item['id']}]),text=True,timeout=100,check=True)
      check('browser evidence and retries do not change orders, inventory or money',state()==before)
+     final=get(evidence+'?includeAttestation=true',c[1])[1]['items'][0]['attestation']
+     check('the browser recorded only the new exact version and kept the old held snapshot',
+      final['state']=='recorded' and final['version']==current_review['version'] and
+      sql("SELECT string_agg(snapshot->'detail'->>'paymentState',',' ORDER BY attested_at) FROM finance.return_evidence_attestations")=='held,settled' and
+      attest(final['version'])==(200,final))
+
      sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
-     check('revoked Operator is denied previous evidence cursors',get(tail,c[1])[0]==403)
+     check('revoked Operator is denied previous evidence cursors and attestation replay',get(tail,c[1])[0]==403 and attest(final['version'])[0]==403)
      check('runtime may execute the scoped read but cannot access raw payment entries',
-      sql("SELECT has_function_privilege('scope_runtime','finance.read_return_payment_evidence(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE')")=='t')
+      sql("SELECT has_function_privilege('scope_runtime','finance.read_return_payment_evidence(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','finance.journal_entries','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','finance.return_evidence_attestations','SELECT,INSERT,UPDATE,DELETE')")=='t')
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     if sys.argv[1:]==['--return-review-upgrade-only']:

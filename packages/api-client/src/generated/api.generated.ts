@@ -1132,6 +1132,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/returns/{id}/items/{itemId}/evidence-attestation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Record that the active Operator reviewed this exact evidence version. This is not authorization for a refund or any financial change. */
+        put: operations["AttestReturnPaymentEvidence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2031,10 +2048,21 @@ export interface components {
             releaseEntryId: number | null;
             /** Format: int64 */
             settlementEntryId: number | null;
+            attestation?: components["schemas"]["ReturnEvidenceAttestation"];
         };
         ReturnPaymentEvidencePage: {
             items: components["schemas"]["ReturnPaymentEvidence"][];
             more: boolean;
+        };
+        ReturnEvidenceAttestation: {
+            version: string;
+            /** @enum {string} */
+            state: "pending" | "recorded" | "changed";
+            /** Format: date-time */
+            recordedAt: string | null;
+        };
+        AttestReturnEvidenceInput: {
+            version: string;
         };
     };
     responses: never;
@@ -7602,6 +7630,8 @@ export interface operations {
             query?: {
                 beforeOrder?: number;
                 beforeItem?: number;
+                /** @description Include the exact evidence version and any prior review status. */
+                includeAttestation?: boolean;
             };
             header?: never;
             path?: never;
@@ -7651,6 +7681,94 @@ export interface operations {
             };
             /** @description Cursor no longer identifies an inspected return */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    AttestReturnPaymentEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttestReturnEvidenceInput"];
+            };
+        };
+        responses: {
+            /** @description Immutable attestation on the current evidence version */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnEvidenceAttestation"];
+                };
+            };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Actor is not an active operator */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Cursor no longer identifies an inspected return */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Evidence changed before the review was recorded; read the current version */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

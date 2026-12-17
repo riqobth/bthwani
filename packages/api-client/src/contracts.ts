@@ -35,6 +35,7 @@ export type StoreSubmission=components['schemas']['StoreSubmission'];
 export type StoreReviewDecision=components['schemas']['StoreReviewDecision'];
 export type CreditWalletInput=components['schemas']['CreditWalletInput'];
 export type ReturnPaymentEvidence=components['schemas']['ReturnPaymentEvidence'];
+export type ReturnEvidenceAttestation=components['schemas']['ReturnEvidenceAttestation'];
 export type ReturnPaymentEvidencePage=components['schemas']['ReturnPaymentEvidencePage'];
 export type LedgerEntrySummary=components['schemas']['LedgerEntrySummary'];
 export type MerchantAccount=components['schemas']['MerchantAccount'];
