@@ -9580,6 +9580,10 @@
           "delivery"
         ]
       },
+      "DeliverySource": {
+        "type": "string",
+        "enum": ["bthwani", "store"]
+      },
       "DeliveryDestinationInput": {
         "type": "object",
         "additionalProperties": false,
@@ -9680,6 +9684,10 @@
           },
           "deliveryDestination": {
             "$ref": "#/components/schemas/DeliveryDestinationInput"
+          },
+          "deliverySource": {
+            "$ref": "#/components/schemas/DeliverySource",
+            "description": "Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients."
           }
         }
       },
@@ -9792,6 +9800,10 @@
           },
           "handoverMethod": {
             "$ref": "#/components/schemas/HandoverMethod"
+          },
+          "deliverySource": {
+            "$ref": "#/components/schemas/DeliverySource",
+            "description": "Captain pool selected for this delivery."
           },
           "deliveryDestination": {
             "$ref": "#/components/schemas/OrderDeliveryDestination"
@@ -11021,6 +11033,10 @@
           },
           "deliveryDestination": {
             "$ref": "#/components/schemas/DeliveryDestinationInput"
+          },
+          "deliverySource": {
+            "$ref": "#/components/schemas/DeliverySource",
+            "description": "Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients."
           }
         }
       },

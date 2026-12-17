@@ -106,7 +106,14 @@ async function verify() {
       await custPage.getByRole('button', { name: /^إضافة / }).first().click();
       const handoverChoice = custPage.getByTestId('checkout-handover-choice');
       await handoverChoice.waitFor();
-      await handoverChoice.getByRole('button', { name: 'توصيل', exact: true }).click();
+      const bthwaniCaptain = handoverChoice.getByRole('button', { name: 'كابتن بثواني', exact: true });
+      const storeCaptain = handoverChoice.getByRole('button', { name: 'كابتن المتجر', exact: true });
+      const customerPickup = handoverChoice.getByRole('button', { name: 'الاستلام من المتجر', exact: true });
+      assert.equal(await bthwaniCaptain.count(), 1);
+      assert.equal(await storeCaptain.count(), 1);
+      assert.equal(await customerPickup.count(), 1);
+      await bthwaniCaptain.click();
+      assert.equal(await bthwaniCaptain.getAttribute('aria-pressed'), 'true');
       await custPage.getByLabel('اسم المستلم').fill('سالم المتصفح');
       await custPage.getByLabel('عنوان التوصيل').fill('شارع المعلا 7');
       const orderRespPromise = custPage.waitForResponse(r => r.url() === `${url}/orders` && r.request().method() === 'POST');
@@ -115,6 +122,7 @@ async function verify() {
       assert.equal(orderResp.status(), 200);
       const createdOrder = await orderResp.json();
       assert.equal(createdOrder.handoverMethod, 'delivery');
+      assert.equal(createdOrder.deliverySource, 'bthwani');
       assert.equal(createdOrder.deliveryDestination?.recipientName, 'سالم المتصفح');
       await custPage.getByText(`توصيل إلى: ${areaLabel} · سالم المتصفح · شارع المعلا 7`, { exact: true }).waitFor();
       console.log('PASS Merchant assigns Store service areas and Customer filters, views, and checks out with delivery destination');

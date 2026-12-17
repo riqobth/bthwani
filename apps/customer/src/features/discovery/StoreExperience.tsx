@@ -5,7 +5,7 @@ import {useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Platform,View} from 'react-native';
 import {controlMetrics,motion} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import {validDraftText,type ActiveServiceArea,type DeliveryDestinationInput,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
+import {validDraftText,type ActiveServiceArea,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PublishedStore} from '@bthwani/api-client';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
 import {draftQuantity,reviewCart,type Cart,type DraftLine,type StoreCarts} from './cart';
 
@@ -188,13 +188,14 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
 }
 
-type CheckoutChoice={handoverMethod?:HandoverMethod;deliveryDestination?:DeliveryDestinationInput};
+type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput};
 
 function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onCheckout}:{
  review:Review;busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
+ const [deliverySource,setDeliverySource]=useState<DeliverySource>('bthwani');
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [address,setAddress]=useState('');
@@ -211,7 +212,7 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
   trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
   trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
  const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveAreaId!==undefined?
-  {handoverMethod:'delivery',deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
+  {handoverMethod:'delivery',deliverySource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup'}:{};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
   <Stack gap="xs">
@@ -242,10 +243,12 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
     <Row gap="sm" flexWrap="wrap">
+     <Button compact selected={effectiveMethod==='delivery'&&deliverySource==='bthwani'} variant={effectiveMethod==='delivery'&&deliverySource==='bthwani'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>
+     <Button compact selected={effectiveMethod==='delivery'&&deliverySource==='store'} variant={effectiveMethod==='delivery'&&deliverySource==='store'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>
      {store.pickupEnabled?<Button compact selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
-     <Button compact selected={effectiveMethod==='delivery'} variant={effectiveMethod==='delivery'?'primary':'secondary'}
-      disabled={busy} onPress={()=>setHandoverMethod('delivery')}>توصيل</Button>
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
      <Body color="muted">اختر منطقة التوصيل المخدومة وأدخل بيانات المستلم.</Body>

@@ -458,6 +458,14 @@ try:
         check("v58 adds owner-scoped bounded journey history without direct journey table access",result[0]==0 and version()=="58" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
         result=finish(start(migrations,59))
         check("v59 adds cursor-based history paging under the same owner and table boundaries",result[0]==0 and version()=="59" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        before_delivery_sources=committed_order_state()
+        result=finish(start(migrations,60))
+        check("v60 preserves existing order projections, stock and ledger while retaining existing Store Captain delivery routes",result[0]==0 and version()=="60" and before_delivery_sources[0]==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x)-'delivery_source' ORDER BY id),'[]'::jsonb) FROM commerce.orders x") and before_delivery_sources[1:]==committed_order_state()[1:] and sql("SELECT NOT EXISTS(SELECT FROM commerce.orders WHERE (handover_method='delivery' AND delivery_source IS DISTINCT FROM 'store') OR (handover_method IS DISTINCT FROM 'delivery' AND delivery_source IS NOT NULL))") == "t")
+        check("v60 exposes source-scoped reads and a least-privilege atomic checkout writer",sql("SELECT has_function_privilege('scope_runtime','commerce.create_order_with_delivery_source(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')") == "t")
+        with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
+            sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL routes platform and Store delivery offers to their selected Captain pools",sources.returncode==0)
+        check("delivery source fixture rolls back cleanly",financial_state()==before_handover_finance and sql("SELECT count(*) FROM geography.cities")=="0")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

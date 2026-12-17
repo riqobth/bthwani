@@ -38,6 +38,9 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery && total == 0 {
 		return false
 	}
+	if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodPickup && input.DeliverySource != nil {
+		return false
+	}
 	return true
 }
 

@@ -24,6 +24,8 @@ export { MAX_STORE_SERVICE_AREAS,isValidScheduleClosureDates,isValidServiceAreaI
 function reviewedOrder(value:unknown,body:Checkout):Order{
  const order=customerOrder(value);
  if(order.handoverMethod!==body.handoverMethod)throw new ServiceError(503);
+ const expectedSource=body.deliverySource??(body.handoverMethod==='delivery'?'store':undefined);
+ if(order.deliverySource!==expectedSource)throw new ServiceError(503);
  if((body.deliveryDestination===undefined)!==(order.deliveryDestination===undefined))throw new ServiceError(503);
  if(body.deliveryDestination&&order.deliveryDestination&&(
   order.deliveryDestination.serviceAreaId!==body.deliveryDestination.serviceAreaId||

@@ -19,6 +19,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
   <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
   {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
    order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+  {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
   <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
   {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}

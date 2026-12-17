@@ -45,6 +45,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
       {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body align="right">طريقة التسليم: الاستلام من المتجر</Body>:null}
+      {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
        <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}

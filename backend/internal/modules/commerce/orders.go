@@ -20,7 +20,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -61,6 +61,14 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			Address:       address,
 			RecipientName: recipient,
 		}
+	}
+	if sourceRaw, hasSource := fields["deliverySource"]; hasSource {
+		sourceStr, ok := sourceRaw.(string)
+		source := httpapi.DeliverySource(sourceStr)
+		if !ok || !source.Valid() || out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery {
+			return out, nil, nil, false
+		}
+		out.DeliverySource = &source
 	}
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
@@ -111,6 +119,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		StoreId:             storeID,
 		Items:               items,
 		HandoverMethod:      out.HandoverMethod,
+		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,
 	}, itemIDs, quantities, true
 }
@@ -137,6 +146,7 @@ func decodeOrderTransition(body io.Reader) (httpapi.OrderTransitionInputAction, 
 
 type orderHandover struct {
 	method          pgtype.Text
+	source          pgtype.Text
 	serviceAreaID   pgtype.Int8
 	cityName        pgtype.Text
 	serviceAreaName pgtype.Text
@@ -164,6 +174,10 @@ func buildOrder(id, storeID int64, status, currency, delivery string, totalMinor
 	if handover.method.Valid {
 		method := httpapi.HandoverMethod(handover.method.String)
 		order.HandoverMethod = &method
+		if method == httpapi.HandoverMethodDelivery && handover.source.Valid {
+			source := httpapi.DeliverySource(handover.source.String)
+			order.DeliverySource = &source
+		}
 		if method == httpapi.HandoverMethodDelivery && handover.serviceAreaID.Valid &&
 			handover.cityName.Valid && handover.serviceAreaName.Valid &&
 			handover.address.Valid && handover.recipientName.Valid {
@@ -200,7 +214,7 @@ func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id in
 		})
 	}
 	order := buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
-		method: o.HandoverMethod, serviceAreaID: o.DeliveryServiceAreaID,
+		method: o.HandoverMethod, source: o.DeliverySource, serviceAreaID: o.DeliveryServiceAreaID,
 		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
 		address: o.DeliveryAddress, recipientName: o.RecipientName,
 	})
@@ -230,7 +244,7 @@ func (a Commerce) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID,
 		})
 	}
 	return buildOrder(o.ID, o.StoreID, o.Status, o.Currency, o.DeliveryStatus, o.TotalMinor, o.Revision, lines, orderHandover{
-		method: o.HandoverMethod, serviceAreaID: o.DeliveryServiceAreaID,
+		method: o.HandoverMethod, source: o.DeliverySource, serviceAreaID: o.DeliveryServiceAreaID,
 		cityName: o.DeliveryCityName, serviceAreaName: o.DeliveryServiceAreaName,
 		address: o.DeliveryAddress, recipientName: o.RecipientName,
 	}), nil
@@ -266,7 +280,7 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 		order := buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
-			method: v.HandoverMethod, serviceAreaID: v.DeliveryServiceAreaID,
+			method: v.HandoverMethod, source: v.DeliverySource, serviceAreaID: v.DeliveryServiceAreaID,
 			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
 			address: v.DeliveryAddress, recipientName: v.RecipientName,
 		})
@@ -281,6 +295,15 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	if (input.HandoverMethod == nil) != (order.HandoverMethod == nil) ||
 		(input.HandoverMethod != nil && *input.HandoverMethod != *order.HandoverMethod) {
+		return false
+	}
+	inputSource := input.DeliverySource
+	if inputSource == nil && input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery {
+		legacyStoreSource := httpapi.DeliverySourceStore
+		inputSource = &legacyStoreSource
+	}
+	if (inputSource == nil) != (order.DeliverySource == nil) ||
+		(inputSource != nil && *inputSource != *order.DeliverySource) {
 		return false
 	}
 	if (input.DeliveryDestination == nil) != (order.DeliveryDestination == nil) {
@@ -350,10 +373,15 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 409)
 		return
 	}
-	var handoverMethod, deliveryAddress, recipientName pgtype.Text
+	var handoverMethod, deliveryAddress, recipientName, deliverySource pgtype.Text
 	var serviceAreaID pgtype.Int8
 	if input.HandoverMethod != nil {
 		handoverMethod = pgtype.Text{String: string(*input.HandoverMethod), Valid: true}
+	}
+	if input.DeliverySource != nil {
+		deliverySource = pgtype.Text{String: string(*input.DeliverySource), Valid: true}
+	} else if input.HandoverMethod != nil && *input.HandoverMethod == httpapi.HandoverMethodDelivery {
+		deliverySource = pgtype.Text{String: string(httpapi.DeliverySourceStore), Valid: true}
 	}
 	if input.DeliveryDestination != nil {
 		serviceAreaID = pgtype.Int8{Int64: input.DeliveryDestination.ServiceAreaId, Valid: true}
@@ -370,6 +398,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		ServiceAreaID:   serviceAreaID,
 		DeliveryAddress: deliveryAddress,
 		RecipientName:   recipientName,
+		DeliverySource:  deliverySource,
 	})
 	switch {
 	case err != nil:
@@ -543,7 +572,7 @@ func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int
 			})
 		}
 		out = append(out, buildOrder(v.ID, v.StoreID, v.Status, v.Currency, v.DeliveryStatus, v.TotalMinor, v.Revision, lines, orderHandover{
-			method: v.HandoverMethod, serviceAreaID: v.DeliveryServiceAreaID,
+			method: v.HandoverMethod, source: v.DeliverySource, serviceAreaID: v.DeliveryServiceAreaID,
 			cityName: v.DeliveryCityName, serviceAreaName: v.DeliveryServiceAreaName,
 			address: v.DeliveryAddress, recipientName: v.RecipientName,
 		}))

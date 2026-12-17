@@ -21,6 +21,7 @@ export type ReviewedCheckout=components['schemas']['ReviewedCheckoutInput'];
 export type Order=components['schemas']['Order'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type HandoverMethod=components['schemas']['HandoverMethod'];
+export type DeliverySource=components['schemas']['DeliverySource'];
 export type DeliveryDestinationInput=components['schemas']['DeliveryDestinationInput'];
 export type OrderDeliveryDestination=components['schemas']['OrderDeliveryDestination'];
 export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];

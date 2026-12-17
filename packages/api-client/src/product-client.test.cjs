@@ -979,10 +979,11 @@ test('checkout and orders enforce handover method and delivery destination snaps
   storeId:7,
   items:[{itemId:1,quantity:2,expected:{title:'خبز',unit:'رغيف',priceMinor:300,currency:'YER'}}],
   handoverMethod:'delivery',
+  deliverySource:'bthwani',
   deliveryDestination:destInput,
  };
  const deliveryOrder={
-  id:11,storeId:7,status:'pending',paymentStatus:'unpaid',handoverMethod:'delivery',deliveryDestination:destSnapshot,
+  id:11,storeId:7,status:'pending',paymentStatus:'unpaid',handoverMethod:'delivery',deliverySource:'bthwani',deliveryDestination:destSnapshot,
   currency:'YER',totalMinor:600,revision:'1',items:[paid],
  };
  let result=[];
@@ -991,6 +992,7 @@ test('checkout and orders enforce handover method and delivery destination snaps
   const api=client('browser');await api.list(browser);
   await assert.rejects(api.checkout(browser,{...deliveryBody,deliveryDestination:undefined}),rejected(400));
   await assert.rejects(api.checkout(browser,{...deliveryBody,handoverMethod:'pickup'}),rejected(400));
+  await assert.rejects(api.checkout(browser,{...deliveryBody,deliverySource:'unknown'}),rejected(400));
   await assert.rejects(api.checkout(browser,{...deliveryBody,deliveryDestination:{...destInput,address:' شارع'}}),rejected(400));
   await assert.rejects(api.checkout(browser,{...deliveryBody,items:[{itemId:2,quantity:1,expected:{title:'هدية',unit:'قطعة',priceMinor:0,currency:'YER'}}]}),rejected(400));
 
@@ -1000,7 +1002,14 @@ test('checkout and orders enforce handover method and delivery destination snaps
   result=deliveryOrder;
   assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);
 
-  result={...deliveryOrder,handoverMethod:'pickup',deliveryDestination:undefined};
+  result={...deliveryOrder,deliverySource:'store'};
+  const legacyBody={...deliveryBody};delete legacyBody.deliverySource;
+  assert.deepEqual(await api.checkout(browser,legacyBody),result);
+
+  result={...deliveryOrder,deliverySource:'store'};
+  assert.deepEqual(await api.checkout(browser,{...deliveryBody,deliverySource:'store'}),result);
+
+  result={...deliveryOrder,handoverMethod:'pickup',deliverySource:undefined,deliveryDestination:undefined};
   await assert.rejects(api.checkout(browser,deliveryBody),rejected(503));
   result={...deliveryOrder,deliveryDestination:{...destSnapshot,address:'عنوان مختلف'}};
   await assert.rejects(api.checkout(browser,deliveryBody),rejected(503));

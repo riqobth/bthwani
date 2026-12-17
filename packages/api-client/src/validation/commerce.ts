@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { DeliveryDestinationInput,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
+import type { DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReviewedCheckout } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
@@ -46,12 +46,15 @@ export function parseOrder(value:unknown):Order{
  const payment=value.paymentStatus;
  if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required'].includes(payment)))throw new ServiceError(503);
  const handoverMethod=value.handoverMethod;
+ const deliverySource=value.deliverySource;
+ if(deliverySource!==undefined&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(503);
  if(handoverMethod!==undefined&&(handoverMethod!=='pickup'&&handoverMethod!=='delivery'))throw new ServiceError(503);
+ if(handoverMethod!=='delivery'&&deliverySource!==undefined)throw new ServiceError(503);
  const hasDestination=value.deliveryDestination!==undefined;
  if(hasDestination&&handoverMethod!=='delivery')throw new ServiceError(503);
  if(handoverMethod==='delivery'&&!hasDestination)throw new ServiceError(503);
  const deliveryDestination=hasDestination?parseOrderDeliveryDestination(value.deliveryDestination):undefined;
- if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)||
+ if(Object.keys(value).length!==7+Number(delivery!==undefined)+Number(payment!==undefined)+Number(handoverMethod!==undefined)+Number(hasDestination)+Number(deliverySource!==undefined)||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.totalMinor)||
   typeof value.status!=='string'||!orderStatuses.has(value.status)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
@@ -66,6 +69,7 @@ export function parseOrder(value:unknown):Order{
   ...(payment===undefined?{}:{paymentStatus:payment as NonNullable<Order['paymentStatus']>}),
   ...(delivery===undefined?{}:{deliveryStatus:delivery as NonNullable<Order['deliveryStatus']>}),
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
+  ...(handoverMethod==='delivery'?{deliverySource:(deliverySource??'store') as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
   currency:value.currency,
   totalMinor:value.totalMinor,
@@ -92,7 +96,11 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   !isNonNilUuid(value.requestId)||!storeId(value.storeId)||!Array.isArray(value.items)||value.items.length<1||value.items.length>50)throw new ServiceError(status);
  const hasHandover=value.handoverMethod!==undefined;
  const hasDest=value.deliveryDestination!==undefined;
- if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest))throw new ServiceError(status);
+ const hasSource=value.deliverySource!==undefined;
+ const deliverySource=value.deliverySource;
+ if(hasSource&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(status);
+ if(value.handoverMethod!=='delivery'&&hasSource)throw new ServiceError(status);
+ if(Object.keys(value).length!==3+Number(hasHandover)+Number(hasDest)+Number(hasSource))throw new ServiceError(status);
  const handoverMethod=value.handoverMethod;
  if(hasHandover&&handoverMethod!=='pickup'&&handoverMethod!=='delivery')throw new ServiceError(status);
  if(hasDest&&handoverMethod!=='delivery')throw new ServiceError(status);
@@ -113,6 +121,7 @@ export function parseReviewedCheckout(value:unknown,status=503):ReviewedCheckout
   storeId:value.storeId,
   items:items.sort((a,b)=>a.itemId-b.itemId),
   ...(handoverMethod===undefined?{}:{handoverMethod:handoverMethod as HandoverMethod}),
+  ...(hasSource?{deliverySource:deliverySource as DeliverySource}:{}),
   ...(deliveryDestination===undefined?{}:{deliveryDestination}),
  };
 }

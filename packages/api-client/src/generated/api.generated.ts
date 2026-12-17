@@ -1140,6 +1140,8 @@ export interface components {
         };
         /** @enum {string} */
         HandoverMethod: "pickup" | "delivery";
+        /** @enum {string} */
+        DeliverySource: "bthwani" | "store";
         DeliveryDestinationInput: {
             /** Format: int64 */
             serviceAreaId: number;
@@ -1162,6 +1164,8 @@ export interface components {
             items: components["schemas"]["OrderItemInput"][];
             handoverMethod?: components["schemas"]["HandoverMethod"];
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
+            /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
+            deliverySource?: components["schemas"]["DeliverySource"];
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -1189,6 +1193,8 @@ export interface components {
             items: components["schemas"]["OrderLineItem"][];
             deliveryStatus?: components["schemas"]["DeliveryStatus"];
             handoverMethod?: components["schemas"]["HandoverMethod"];
+            /** @description Captain pool selected for this delivery. */
+            deliverySource?: components["schemas"]["DeliverySource"];
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
              * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
@@ -1517,6 +1523,8 @@ export interface components {
             items: components["schemas"]["ReviewedCheckoutItem"][];
             handoverMethod?: components["schemas"]["HandoverMethod"];
             deliveryDestination?: components["schemas"]["DeliveryDestinationInput"];
+            /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
+            deliverySource?: components["schemas"]["DeliverySource"];
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */

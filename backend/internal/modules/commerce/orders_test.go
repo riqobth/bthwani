@@ -20,10 +20,14 @@ func TestDecodeCreateOrder(t *testing.T) {
 		t.Fatalf("valid pickup order rejected: (%+v, %v)", got, ok)
 	}
 
-	validDelivery := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"handoverMethod":"delivery","deliveryDestination":{"serviceAreaId":5,"address":"شارع حدة مبنى 4","recipientName":"سعيد علي"},"items":[{"itemId":1,"quantity":1}]}`
+	validDelivery := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","storeId":10,"handoverMethod":"delivery","deliverySource":"bthwani","deliveryDestination":{"serviceAreaId":5,"address":"شارع حدة مبنى 4","recipientName":"سعيد علي"},"items":[{"itemId":1,"quantity":1}]}`
 	got, _, _, ok = decodeCreateOrder(strings.NewReader(validDelivery))
-	if !ok || got.HandoverMethod == nil || *got.HandoverMethod != httpapi.HandoverMethodDelivery || got.DeliveryDestination == nil || got.DeliveryDestination.ServiceAreaId != 5 || got.DeliveryDestination.Address != "شارع حدة مبنى 4" || got.DeliveryDestination.RecipientName != "سعيد علي" {
+	if !ok || got.HandoverMethod == nil || *got.HandoverMethod != httpapi.HandoverMethodDelivery || got.DeliverySource == nil || *got.DeliverySource != httpapi.DeliverySourceBthwani || got.DeliveryDestination == nil || got.DeliveryDestination.ServiceAreaId != 5 || got.DeliveryDestination.Address != "شارع حدة مبنى 4" || got.DeliveryDestination.RecipientName != "سعيد علي" {
 		t.Fatalf("valid delivery order rejected: (%+v, %v)", got, ok)
+	}
+	legacyDelivery := strings.Replace(validDelivery, `,"deliverySource":"bthwani"`, ``, 1)
+	if got, _, _, ok = decodeCreateOrder(strings.NewReader(legacyDelivery)); !ok || got.DeliverySource != nil {
+		t.Fatalf("legacy delivery without a source must retain the Store Captain default: (%+v, %v)", got, ok)
 	}
 
 	invalid := []string{
@@ -42,6 +46,8 @@ func TestDecodeCreateOrder(t *testing.T) {
 		strings.Replace(validPickup, `"pickup"`, `"courier"`, 1),
 		strings.Replace(validPickup, `"pickup"`, `"delivery"`, 1),
 		strings.Replace(validDelivery, `"delivery"`, `"pickup"`, 1),
+		strings.Replace(validDelivery, `"deliverySource":"bthwani"`, `"deliverySource":"unknown"`, 1),
+		strings.Replace(validPickup, `"handoverMethod":"pickup"`, `"handoverMethod":"pickup","deliverySource":"store"`, 1),
 		strings.Replace(validDelivery, `"serviceAreaId":5`, `"serviceAreaId":0`, 1),
 		strings.Replace(validDelivery, `"شارع حدة مبنى 4"`, `" شارع حدة"`, 1),
 		strings.Replace(validDelivery, `"سعيد علي"`, `"سعيد\nعلي"`, 1),
