@@ -584,6 +584,19 @@ try:
               and before_reservation_page==sql(reservation_snapshot))
         check("v82 exposes only scoped history",
               sql("SELECT has_function_privilege('scope_runtime','commerce.order_message_notification_history(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT')")=="t")
+        result=finish(start(migrations,83))
+        if result[0]: print("Support migration diagnostic",result[2][-2000:],flush=True)
+        check("v83 preserves obligations without inventing support cases",
+              result[0]==0 and version()=="83" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM support.cases")=="0")
+        check("v83 exposes scoped support commands without direct journal access",
+              sql("SELECT has_function_privilege('scope_runtime','support.create_case(uuid,bigint,uuid,text,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','support.actor(uuid,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.cases','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','support.messages','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,84))
+        if result[0]: print("Support activity migration diagnostic",result[2][-2000:],flush=True)
+        check("v84 preserves obligations and support access",
+              result[0]==0 and version()=="84" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.list_cases(uuid,boolean,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.messages','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

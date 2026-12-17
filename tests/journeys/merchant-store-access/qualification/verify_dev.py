@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
  raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only | --return-payment-evidence-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
@@ -277,7 +277,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -515,7 +515,7 @@ try:
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
-   if sys.argv[1:] in (['--order-readback-only'],['--order-history-browser-only']):
+   if sys.argv[1:] in (['--order-readback-only'],['--support-only'],['--order-history-browser-only']):
     stage='focused order readback/history setup'
     st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('second offer available for distinct order lines',st==200)
@@ -525,6 +525,58 @@ try:
      status,order=call(url,'/orders','POST',payload,token(buyer[1]))
      check(f'Customer creates scoped test order {i}',status==200 and order['status']=='pending')
      original.append(order)
+    if sys.argv[1:]==['--support-only']:
+     stage='order support authorization and recovery'
+     order_id=original[0]['id']
+     base='/me/support/cases'
+     op='/operator/support/cases'
+     payload={'orderId':order_id,'requestId':'f0830000-0000-4000-8000-000000000001','subject':'مشكلة الاختبار','body':'وصف المشكلة'}
+     create=lambda value:call(url,base,'POST',value,token(b[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      results=list(pool.map(create,[payload,payload]))
+     check('concurrent identical support creation returns one case',results[0]==results[1] and results[0][0]==200 and sql('SELECT count(*) FROM support.cases')=='1')
+     case_id=results[0][1]['id']; path=base+'/'+str(case_id); op_path=op+'/'+str(case_id)
+     check('conflicting create and foreign order are denied',create({**payload,'body':'تغيير'})[0]==409 and
+      create({**payload,'orderId':original[2]['id'],'requestId':'f0830000-0000-4000-8000-000000000002'})[0]==404)
+     check('case privacy and Operator authorization',get(path,c[1])[0]==404 and get(op_path,b[1])[0]==403 and
+      get(path,a[1])[0]==404 and call(url,path)[0]==401 and get(op_path,c[1])[0]==200)
+     reply={'requestId':'f0830000-0000-4000-8000-000000000003','body':'رد المشغل'}
+     send=lambda value:call(url,op_path+'/replies','POST',value,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      replies=list(pool.map(send,[reply,reply]))
+     check('concurrent replies are idempotent and visible to Customer',replies[0]==replies[1] and replies[0][0]==200 and
+      [m['role'] for m in get(path,b[1])[1]['items']]==['operator','customer'])
+     check('conflicting reply and malformed input rejected',send({**reply,'body':'تغيير'})[0]==409 and
+      send({**reply,'body':'سطر\nآخر'})[0]==400 and get(path+'?before=0',b[1])[0]==400)
+     for n in range(51):
+      result=call(url,path+'/replies','POST',{'requestId':f'f0830000-0000-4000-8000-{n+10:012d}','body':f'رد {n}'},token(b[1]))
+      assert result[0]==200
+     first=get(path,b[1])[1]
+     second=get(path+'?before='+str(first['items'][-1]['id']),b[1])[1]
+     check('case messages have bounded exclusive pages',first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==3 and second['items'][0]['id']<first['items'][-1]['id'])
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',None,token(c[1]))[0]==403)
+     sql("UPDATE operators.operators SET state='active' WHERE person_id=3")
+     resolved=call(url,op_path+'/resolve','POST',None,token(c[1]))
+     check('resolution is idempotent and does not mutate the order',resolved[0]==200 and resolved[1]['state']=='resolved' and
+      call(url,op_path+'/resolve','POST',None,token(c[1]))==resolved and get('/orders/'+str(order_id),b[1])[1]==original[0])
+     check('resolved cases reject new replies and preserve replay',send(reply)==replies[0] and
+      send({**reply,'requestId':'f0830000-0000-4000-8000-000000000099'})[0]==409 and
+      create(payload)[1]['state']=='resolved')
+     check('support lists remain scoped',len(get(base,b[1])[1]['items'])==1 and get(base,c[1])[1]['items']==[] and
+      len(get(op,c[1])[1]['items'])==1)
+     second=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000091','subject':'حالة ثانية'})
+     third=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000092','subject':'حالة ثالثة'})
+     second_id,third_id=second[1]['id'],third[1]['id']
+     reply_second=call(url,op+'/'+str(second_id)+'/replies','POST',{'requestId':'f0830000-0000-4000-8000-000000000093','body':'رد حديث'},token(c[1]))
+     activity=get(op,c[1])[1]['items']
+     check('older cases with new replies return to the top of the inbox',reply_second[0]==200 and
+      [x['id'] for x in activity][:2]==[second_id,third_id] and activity[0]['latestMessageId']==reply_second[1]['id'])
+     check('activity cursor excludes its boundary and preserves customer scope',
+      all(x['latestMessageId']<activity[0]['latestMessageId'] for x in get(op+'?before='+str(activity[0]['latestMessageId']),c[1])[1]['items']) and
+      get(base,a[1])[1]['items']==[])
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
     if sys.argv[1:]==['--order-history-browser-only']:
      stage='focused Customer order history'
      past=original[1]

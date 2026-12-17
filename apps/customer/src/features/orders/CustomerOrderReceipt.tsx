@@ -41,6 +41,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
     !entry||entry==='missing'?<Body role="status" align="right">هذا الطلب غير متاح لهذا الحساب.</Body>:
     <>
      <CustomerOrderSummary order={entry}/>
+     <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
     </>}
   </Stack>}/>;

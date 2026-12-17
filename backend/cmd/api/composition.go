@@ -11,6 +11,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/geography"
 	"github.com/riqobth/bthwani/backend/internal/modules/identity"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
+	"github.com/riqobth/bthwani/backend/internal/modules/support"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -23,6 +24,7 @@ type api struct {
 	*finance.Finance
 	*fulfillment.Fulfillment
 	*geography.Geography
+	*support.Support
 }
 
 var _ httpapi.ServerInterface = api{}
@@ -30,7 +32,7 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
-	return api{Identity: i, Merchants: m,
+	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),

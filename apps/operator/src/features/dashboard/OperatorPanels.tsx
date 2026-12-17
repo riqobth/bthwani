@@ -10,6 +10,7 @@ import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePane
 import { WalletCreditPanel } from "../finance/WalletCreditPanel";
 import { ServiceAreaPanel } from "../geography/ServiceAreaPanel";
 import { MerchantAdmissionPanel } from "../merchants/MerchantAdmissionPanel";
+import { SupportPanel } from "../support/SupportPanel";
 import { StoreReviewQueue } from "../stores/StoreReviewQueue";
 
 const BROWSER_SESSION: Session = { mode: "browser" };
@@ -38,6 +39,7 @@ export function OperatorPanels({
         tabPlacement={wide ? "start" : "top"}
         defaultActiveKey="stores"
         items={[
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {
             key: "stores",
             label: "مراجعة المتاجر",

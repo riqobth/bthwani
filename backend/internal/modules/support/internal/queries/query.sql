@@ -1,0 +1,12 @@
+-- name: CreateCase :one
+SELECT support.create_case(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(title)::text,sqlc.arg(message)::text)::jsonb AS result;
+-- name: ListCases :one
+SELECT support.list_cases(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: ReadCase :one
+SELECT support.read_case(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: ReplyCase :one
+SELECT support.reply(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
+-- name: ResolveCase :one
+SELECT support.resolve(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;

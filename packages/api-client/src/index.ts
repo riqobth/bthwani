@@ -8,6 +8,7 @@ import { fulfillmentOperations } from "./operations/fulfillment";
 import { identityOperations } from "./operations/identity";
 import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
+import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
 export type { OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
@@ -36,6 +37,7 @@ export function productClient(
     ...catalogOperations(context),
     ...ordersOperations(context),
     ...messageOperations(context),
+    ...supportOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
     ...financeOperations(context),
@@ -43,3 +45,5 @@ export function productClient(
     ...fulfillmentOperations(context),
   };
 }
+
+export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage } from "./operations/support";

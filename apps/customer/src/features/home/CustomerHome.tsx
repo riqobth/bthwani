@@ -16,6 +16,7 @@ import { Market } from "../discovery/Market";
 
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
 import { CustomerConversation } from "../orders/CustomerConversation";
+import { CustomerSupport } from "../support/CustomerSupport";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -73,7 +74,7 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,conversation } = useGlobalSearchParams<{order?:string;conversation?:string}>();
+  const { order,conversation,supportOrder } = useGlobalSearchParams<{order?:string;conversation?:string;supportOrder?:string}>();
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -133,6 +134,7 @@ export default function Customer() {
                   الرصيد المتاح {w.balanceMinor} {w.currency}
                 </Body>
               ))}
+              {reader.scope && supportOrder && /^[1-9][0-9]*$/.test(supportOrder) && Number.isSafeInteger(Number(supportOrder)) ? <CustomerSupport key={reader.scope+supportOrder} client={reader.client} session={reader.session} orderId={Number(supportOrder)}/> : null}
               {reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
@@ -142,6 +144,7 @@ export default function Customer() {
                   })}
                   onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
               ) : null}
+              {reader.scope && !supportOrder ? <CustomerSupport key={reader.scope} client={reader.client} session={reader.session}/> : null}
             </Stack>
           );
         })
