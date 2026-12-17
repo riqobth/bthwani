@@ -86,3 +86,9 @@ func TestCheckoutJourneyRouteRequiresLinkedCustomer(t *testing.T) {
 		})
 	}
 }
+
+func TestDeliveryAcceptsDeclineAsAnExplicitCommand(t *testing.T) {
+	if !httpapi.DeliveryInputAction("decline").Valid() {
+		t.Fatal("pre-custody decline is not admitted by the delivery contract")
+	}
+}

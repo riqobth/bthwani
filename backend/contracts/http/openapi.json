@@ -9834,6 +9834,7 @@
             "enum": [
               "request",
               "claim",
+              "decline",
               "pickup",
               "receive",
               "withdraw"

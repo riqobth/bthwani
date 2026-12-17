@@ -418,7 +418,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   delivery:(s:Session,id:number,body:DeliveryInput)=>bounded(async signal=>{
    if(!storeId(id)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
-      !['claim','pickup','request','withdraw','receive'].includes(body.action)||
+      !['claim','decline','pickup','request','withdraw','receive'].includes(body.action)||
       (body.action==='receive'?!proofPattern.test(body.handoffCode??''):body.handoffCode!==undefined))
     throw new ServiceError(400);
    const r=await api.POST('/orders/{id}/delivery',{signal,headers:writeHeaders(s),params:{path:{id}},body});

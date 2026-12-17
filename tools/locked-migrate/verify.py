@@ -452,6 +452,8 @@ try:
         result=finish(start(migrations,56))
         if result[0]:print("Store discovery migration diagnostic",result[2][-2000:],flush=True)
         check("v56 retains prior publication reach, orders and stock with no independent table access",result[0]==0 and version()=="56" and before_policy==committed_order_state() and sql("SELECT count(*) FROM merchants.direct_stores")==sql("SELECT count(*) FROM merchants.published_stores") and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_drafts','UPDATE,INSERT,DELETE')")=="t")
+        result=finish(start(migrations,57))
+        check("v57 changes only pre-authorization policy without rewriting custody, stock or money",result[0]==0 and version()=="57" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

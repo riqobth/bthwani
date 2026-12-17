@@ -1211,7 +1211,7 @@ export interface components {
         DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered" | "expired";
         DeliveryInput: {
             /** @enum {string} */
-            action: "request" | "claim" | "pickup" | "receive" | "withdraw";
+            action: "request" | "claim" | "decline" | "pickup" | "receive" | "withdraw";
             revision: string;
             /** @description Required only for receive. Read from the assigned Captain at handover. */
             handoffCode?: string;

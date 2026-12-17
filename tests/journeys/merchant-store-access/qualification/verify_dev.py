@@ -663,31 +663,43 @@ try:
    renewals=list(pool.map(lambda _:delivery(a,'request',6),range(2)))
   check('renewal produces one fresh offer',renewals==[(200,{'revision':'7'})]*2 and get('/orders/deliveries',cap1[1])[1][0]['offerSeconds']>0 and delivery(cap1,'claim',6)[0]==409)
   check('one hold after renewal',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_hold' AND reference_id={delivery_id}")=='1' and get('/wallet',a[1])[1][0]['balanceMinor']==100)
+  check('only an assigned Captain may decline before authorization',delivery(cap2,'decline',7)[0]==404 and delivery(cap1,'claim',7)==(200,{'revision':'8'}) and delivery(cap2,'decline',8)[0]==404)
+  decline_wallet=get('/wallet',a[1])
+  decline_stock=get(f'/public/stores/{pub_id}/items')[1]
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','decline'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=75,check=True)
+  check('Captain decline is idempotent, clears the assignment, and leaves the exact hold and stock intact',
+        delivery(cap1,'decline',8)==(200,{'revision':'9'}) and delivery(cap1,'decline',8)==(200,{'revision':'9'}) and
+        all(get('/orders/deliveries',who[1])==(200,[]) for who in (cap1,cap2)) and merchant_step('authorize',8)[0]==409 and
+        get('/wallet',a[1])==decline_wallet and get(f'/public/stores/{pub_id}/items')[1]==decline_stock and
+        sql(f"SELECT count(*) FROM fulfillment.events WHERE order_id={delivery_id} AND action='decline'")=='1')
+  check('Customer can request another Captain at a fresh revision',delivery(a,'request',9)==(200,{'revision':'10'}) and delivery(cap1,'claim',7)[0]==409)
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-   claims=list(pool.map(lambda who:delivery(who,'claim',7),[cap1,cap2]))
+   claims=list(pool.map(lambda who:delivery(who,'claim',10),[cap1,cap2]))
   check('exactly one Captain wins',sorted(r[0] for r in claims)==[200,404])
-  winner=claims.index((200,{'revision':'8'}))
+  winner=claims.index((200,{'revision':'11'}))
   captain,other=[cap1,cap2][winner],[cap2,cap1][winner]
   assigned_task=get('/orders/deliveries',captain[1])[1][0]
   check('accepted task has no deadline and exposes full destination',offer_deadline()=='' and 'offerSeconds' not in assigned_task and 'deliveryArea' not in assigned_task and assigned_task.get('deliveryDestination')==shipment['deliveryDestination'])
-  check('claim retry and pre-handoff restrictions',delivery(captain,'claim',7)==(200,{'revision':'8'}) and delivery(captain,'pickup',8)[0]==409 and merchant_step('complete',8)[0]==409)
+  check('claim retry and pre-handoff restrictions',delivery(captain,'claim',10)==(200,{'revision':'11'}) and delivery(captain,'pickup',11)[0]==409 and merchant_step('complete',11)[0]==409)
   sql(f"UPDATE fulfillment.memberships SET active=false WHERE person_id={7+winner}")
-  check('revocation blocks handoff',merchant_step('authorize',8)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
-  reoffered=merchant_step('reoffer',8)
+  check('revocation blocks handoff',merchant_step('authorize',11)[0]==409 and get('/orders/deliveries',captain[1])==(200,[]))
+  reoffered=merchant_step('reoffer',11)
   reoffer_tasks=get('/orders/deliveries',other[1])[1]
   check('reoffer hides private destination again before new claim',reoffered[1]['deliveryStatus']=='offered' and len(reoffer_tasks)==1 and reoffer_tasks[0].get('deliveryArea')==expected_area and 'deliveryDestination' not in reoffer_tasks[0])
-  check('new claim restores full destination',delivery(other,'claim',9)==(200,{'revision':'10'}))
+  check('new claim restores full destination',delivery(other,'claim',12)==(200,{'revision':'13'}))
   other_assigned=get('/orders/deliveries',other[1])[1][0]
   check('stop retains accepted assignment and destination',set_window(other,2 if winner==0 else 4,0)[0]==200 and other_assigned['stage']=='assigned' and other_assigned.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in other_assigned)
-  check('merchant authorizes pickup',merchant_step('authorize',10)[1]['deliveryStatus']=='authorized')
-  check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',11)[0]==409 and delivery(a,'receive',11,'00000000')[0]==409 and settle_delivery()[0]==409)
-  check('only assigned Captain can pick up',delivery(captain,'pickup',11)[0]==404 and delivery(other,'pickup',11)==(200,{'revision':'12'}))
-  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',12,'00000000')[0]==404 and merchant_step('complete',12)[0]==409 and merchant_step('reoffer',12)[0]==409)
+  check('merchant authorizes pickup',merchant_step('authorize',13)[1]['deliveryStatus']=='authorized')
+  check('no premature receipt, Customer withdrawal or settlement',delivery(a,'withdraw',14)[0]==409 and delivery(a,'receive',14,'00000000')[0]==409 and settle_delivery()[0]==409)
+  check('only assigned Captain can pick up',delivery(captain,'pickup',14)[0]==404 and delivery(other,'pickup',14)==(200,{'revision':'15'}))
+  check('customer sees custody and controls receipt',get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='picked_up' and delivery(b,'receive',15,'00000000')[0]==404 and merchant_step('complete',15)[0]==409 and merchant_step('reoffer',15)[0]==409)
+  check('assigned Captain cannot decline after custody',delivery(other,'decline',15)[0]==409)
   picked_task=get('/orders/deliveries',other[1])[1][0]
   proof=picked_task['handoffCode']
   check('handoff proof and destination scoped to current Captain',re.fullmatch('[0-9a-f]{8}',proof) and picked_task.get('deliveryDestination')==shipment['deliveryDestination'] and 'deliveryArea' not in picked_task and proof not in json.dumps(get(f'/orders/{delivery_id}',a[1])[1]) and get('/orders/deliveries',captain[1])==(200,[]))
   wrong='00000000' if proof!='00000000' else '11111111'
-  check('missing or invalid handoff cannot release custody',delivery(a,'receive',12)[0]==400 and delivery(a,'receive',12,wrong)[0]==409 and delivery(a,'receive',12,proof)[0]==409 and settle_delivery()[0]==409)
+  check('missing or invalid handoff cannot release custody',delivery(a,'receive',15)[0]==400 and delivery(a,'receive',15,wrong)[0]==409 and delivery(a,'receive',15,proof)[0]==409 and settle_delivery()[0]==409)
   time.sleep(3.1)
   stage='operator merchant and captain admission'
   check('runtime cannot write admissions directly',sql("SELECT NOT has_table_privilege('scope_runtime','merchants.merchants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','fulfillment.captains','INSERT,UPDATE,DELETE')")=='t')
@@ -898,7 +910,7 @@ try:
    call(url,f"/operator/service-areas/{geo_area_b['id']}",'PUT',{'name':geo_area_b['name'],'active':False,'revision':geo_area_b['revision']},token(op[1]))[0]==200 and
    call(url,f"/operator/service-areas/{geo_area_c['id']}",'PUT',{'name':geo_area_c['name'],'active':False,'revision':geo_area_c['revision']},token(op[1]))[0]==200 and
    call(url,f"/operator/cities/{geo_city['id']}",'PUT',{'name':geo_city['name'],'countryCode':'YE','active':False,'revision':geo_city['revision']},token(op[1]))[0]==200)
-  check('customer confirmation idempotent',delivery(a,'receive',12,proof)==delivery(a,'receive',12,proof)==(200,{'revision':'13'}))
+  check('customer confirmation idempotent',delivery(a,'receive',15,proof)==delivery(a,'receive',15,proof)==(200,{'revision':'16'}))
   check('delivery completion consumes its reservation exactly once',sql(f"SELECT state FROM inventory.reservations WHERE order_id={delivery_id}")=='consumed' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={delivery_id} AND kind='consume' AND available_before=available_after")=='1')
   check('delivery clears proof',sql(f"SELECT handoff_code IS NULL FROM fulfillment.deliveries WHERE order_id={delivery_id}")=='t')
   check('completed delivery leaves task board',get('/orders/deliveries',other[1])==(200,[]) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='delivered')
