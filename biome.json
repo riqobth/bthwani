@@ -10,7 +10,6 @@
     "includes": [
       "**",
       "!**/dist",
-      "!**/dist-web",
       "!**/coverage",
       "!packages/api-client/src/generated",
       "!pnpm-lock.yaml",

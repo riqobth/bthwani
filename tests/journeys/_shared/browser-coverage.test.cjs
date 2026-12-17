@@ -12,7 +12,7 @@ function fixture(t, role = 'operator') {
   const original = 'apps/' + role + '/src/example.tsx';
   const abs = path.join(root, original);
   const relative = role === 'operator' ? 'assets/app.js' : '_expo/static/js/web/app.js';
-  const file = path.join(root, 'apps', role, role === 'merchant' ? 'dist-web' : 'dist', relative);
+  const file = path.join(root, 'apps', role, 'dist', relative);
   fs.mkdirSync(path.dirname(abs), {recursive: true});
   fs.mkdirSync(path.dirname(file), {recursive: true});
   const text = 'export const answer: number = 42;\n';

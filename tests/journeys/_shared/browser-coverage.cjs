@@ -10,7 +10,7 @@ const roles = ['merchant', 'customer', 'captain', 'operator'];
 const hash = data => createHash('sha256').update(data).digest('hex');
 function buildRoot(root, role) {
   assert.ok(roles.includes(role), 'unknown browser coverage role');
-  return path.join(root, 'apps', role, role === 'merchant' ? 'dist-web' : 'dist');
+  return path.join(root, 'apps', role, 'dist');
 }
 function bundlePath(root, role, relative) {
   const dir = buildRoot(root, role);
