@@ -92,7 +92,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [selected,setSelected]=useState<Store|null>(null);
  const [profile,setProfile]=useState<DraftProfile|null>(null);
  const [availability,setAvailability]=useState<StoreAvailability|null>(null);
- const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]>([]);
+ const [activeServiceAreas,setActiveServiceAreas]=useState<ActiveServiceArea[]|null>(null);
  const [items,setItems]=useState<CatalogItem[]|null>(null);
  const [stockDetail,setStockDetail]=useState<StockDetail|null>(null);
  const [orders,setOrders]=useState<Order[]|null|'unavailable'>(null);
@@ -122,7 +122,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalPending(draft);
  }
  async function loadActiveServiceAreas(api:NonNullable<typeof client>){
-  try{setActiveServiceAreas(await api.listActiveServiceAreas())}catch{}
+  try{setActiveServiceAreas(await api.listActiveServiceAreas())}catch{setActiveServiceAreas(null)}
+ }
+ async function reloadActiveServiceAreas(){
+  if(!client||!session||!selected||busy||logoutPending)return;
+  setBusy(true);
+  try{await loadActiveServiceAreas(client)}finally{setBusy(false)}
  }
  async function restoreWork(s:Session,rows:Store[]){
   const scope=client?.context(s);
@@ -437,7 +442,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }finally{setBusy(false)}
  }
  async function saveAvailability(input:SetStoreAvailabilityInput){
-  if(!client||!session||!selected||busy||logoutPending)return;
+  if(!client||!session||!selected||busy||logoutPending||
+     (input.serviceAreaIds!==undefined&&activeServiceAreas===null))return;
   setBusy(true);setError('');setNotice('');
   const wasAccepting=availability?.acceptingOrders;
   try{
@@ -522,7 +528,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      }} save={saveProfile}/>:
       <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
      {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
-     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onSave={saveAvailability}/>:null}
+     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
      {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
      {orders?<OrdersPanel orders={orders==='unavailable'?null:orders} pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder}/>:null}
      {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}

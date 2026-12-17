@@ -105,15 +105,35 @@ async function verify() {
    await merchant.getByLabel('البريد الإلكتروني').fill(merchantLogin[0]);
    await merchant.getByLabel('كلمة المرور').fill(merchantLogin[1]);
    await merchant.getByText('دخول',{exact:true}).click();
+   const areaURL=url+'/public/service-areas';
+   await merchant.route(areaURL,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
    await merchant.getByText(storeName,{exact:true}).first().click();
    const sourcesGroup=merchant.getByTestId('delivery-source-settings');
+   const serviceAreas=merchant.getByTestId('service-areas-settings');
    await sourcesGroup.waitFor();
+   const missing=serviceAreas.getByText('تعذّر تحميل قائمة مناطق الخدمة.',{exact:true});
+   const empty=serviceAreas.getByText('لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.',{exact:true});
+   await missing.or(empty).waitFor();
+   assert.equal(await empty.count(),0,'an unavailable area directory is not empty');
+   assert.equal(await serviceAreas.getByRole('button',{name:/إزالة المنطقة رقم/}).count(),0);
+   assert.ok(await serviceAreas.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true}).isDisabled());
    const disableRes=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+review.storeId+'/availability'&&r.request().method()==='PUT');
    await sourcesGroup.getByText('كابتن المتجر',{exact:true}).click();
    await merchant.getByText('حفظ طرق الخدمة',{exact:true}).click();
-   const disabledJson=await (await disableRes).json();
+   const disabledResponse=await disableRes;
+   const disabledJson=await disabledResponse.json();
+   assert.ok(!Object.hasOwn(disabledResponse.request().postDataJSON(),'serviceAreaIds'));
    assert.equal(disabledJson.storeDeliveryEnabled,false);
    assert.equal(disabledJson.platformDeliveryEnabled,true);
+   assert.ok(disabledJson.serviceAreas.length>0);
+   const heldArea=disabledJson.serviceAreas[0];
+   await serviceAreas.getByText(`محفوظة: ${heldArea.cityName} — ${heldArea.serviceAreaName}`,{exact:true}).waitFor();
+   const recovered=merchant.waitForResponse(r=>r.url()===areaURL&&r.status()===200);
+   await serviceAreas.getByRole('button',{name:'إعادة تحميل مناطق الخدمة',exact:true}).click();
+   await recovered;
+   await serviceAreas.getByRole('button',{name:`${heldArea.cityName} — ${heldArea.serviceAreaName}`,exact:true,pressed:true}).waitFor();
+   await missing.waitFor({state:'detached'});
+   assert.ok(await serviceAreas.getByRole('button',{name:'حفظ مناطق التوصيل',exact:true}).isDisabled());
 
    const buyer=await open('customer',customer);
    await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
@@ -135,7 +155,7 @@ async function verify() {
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
    for(const page of [buyer,merchant])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   console.log('PASS Store delivery sources UI toggle and Customer filtering');
+   console.log('PASS Store sources and Customer filtering; the saved areas survive a directory outage');
    return;
   }
   if(process.argv[2]==='addresses'){
