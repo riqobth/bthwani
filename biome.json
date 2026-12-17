@@ -29,10 +29,30 @@
         "noReactNativeRawText": {
           "level": "error",
           "options": {
-            "skip": ["Body", "Title", "SectionTitle", "ItemTitle", "Button"]
+            "skip": [
+              "Body",
+              "Title",
+              "SectionTitle",
+              "ItemTitle",
+              "Button"
+            ]
           }
         }
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "apps/operator/**"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noReactNativeRawText": "off"
+          }
+        }
+      }
+    }
+  ]
 }

@@ -62,3 +62,10 @@ func TestDecodeReviewDecision(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeDirectOnlyPublication(t *testing.T) {
+	got, revision, ok := decodeReviewDecision(strings.NewReader(`{"decision":"publish_direct","revision":"8","note":""}`))
+	if !ok || got.Decision != "publish_direct" || revision != 8 {
+		t.Fatalf("direct-only publication rejected")
+	}
+}

@@ -61,3 +61,10 @@ SELECT commerce.close_checkout_attempt(sqlc.arg(subject)::uuid, sqlc.arg(request
 
 -- name: ListCheckoutAttempts :one
 SELECT commerce.list_checkout_attempts(sqlc.arg(subject)::uuid)::jsonb AS attempts;
+
+-- name: SaveCheckoutJourneyStore :one
+SELECT commerce.save_checkout_journey_store(sqlc.arg(subject)::uuid, sqlc.arg(journey_key)::uuid,
+ sqlc.arg(request_key)::uuid, sqlc.arg(reviewed)::jsonb)::bigint AS result;
+
+-- name: ReadCheckoutJourney :one
+SELECT commerce.read_checkout_journey(sqlc.arg(subject)::uuid, sqlc.narg(journey_key)::uuid)::jsonb AS journey;

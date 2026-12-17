@@ -41,6 +41,17 @@ async function verify() {
   };
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
+  if(process.argv[2]==='decline'){
+   await courier.getByText('انتظر إذن المتجر قبل استلام الطلب.',{exact:true}).waitFor();
+   await courier.getByText('لا أستطيع استلام الطلب',{exact:true}).click();
+   const decline=courier.waitForResponse(r=>r.url().endsWith('/delivery')&&r.request().method()==='POST'&&r.request().postDataJSON().action==='decline');
+   await courier.getByText('تأكيد ترك المهمة',{exact:true}).click();
+   assert.equal((await decline).status(),200);
+   await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
+   assert.equal(await courier.getByText(/Synthetic carrier street/).count(),0);
+   console.log('PASS actual Captain releases before Store authorization without retaining the private destination');
+   return;
+  }
   if(process.argv[2]==='renew'){
    await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
