@@ -175,8 +175,16 @@ func (a Commerce) ListCheckoutJourneys(w http.ResponseWriter, r *http.Request, p
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var before pgtype.UUID
+	if params.BeforeJourneyId != nil {
+		if *params.BeforeJourneyId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.UUID{Bytes: *params.BeforeJourneyId, Valid: true}
+	}
 	raw, err := a.queries.ListCheckoutJourneys(r.Context(), commercequeries.ListCheckoutJourneysParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestedLimit: int32(limit),
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestedLimit: int32(limit), BeforeJourney: before,
 	})
 	var journeys []json.RawMessage
 	if err != nil || json.Unmarshal(raw, &journeys) != nil || journeys == nil || len(journeys) > limit {

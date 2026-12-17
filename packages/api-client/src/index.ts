@@ -335,9 +335,10 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    if(new Set(stores.map(value=>value.requestId)).size!==stores.length)throw new ServiceError(503);
    return {journeyId:raw.journeyId,stores};
   }),
-  checkoutJourneyHistory:(s:Session)=>bounded(async signal=>{
+  checkoutJourneyHistory:(s:Session,beforeJourneyId?:string)=>bounded(async signal=>{
    if(!contexts.has(s))throw new ServiceError(400);
-   const r=await api.GET('/orders/checkout-journeys',{signal,headers:writeHeaders(s),params:{query:{limit:20}}});
+   if(beforeJourneyId!==undefined&&!isNonNilUuid(beforeJourneyId))throw new ServiceError(400);
+   const r=await api.GET('/orders/checkout-journeys',{signal,headers:writeHeaders(s),params:{query:{limit:20,...(beforeJourneyId?{beforeJourneyId}:{})}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data)||r.data.length>20)throw new ServiceError(503);
    return r.data.map(value=>{

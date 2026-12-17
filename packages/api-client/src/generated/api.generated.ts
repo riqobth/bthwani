@@ -2965,6 +2965,7 @@ export interface operations {
     ListCheckoutJourneys: {
         parameters: {
             query?: {
+                beforeJourneyId?: string;
                 limit?: number;
             };
             header?: never;

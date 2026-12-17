@@ -456,6 +456,8 @@ try:
         check("v57 changes only pre-authorization policy without rewriting custody, stock or money",result[0]==0 and version()=="57" and before_policy==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
         result=finish(start(migrations,58))
         check("v58 adds owner-scoped bounded journey history without direct journey table access",result[0]==0 and version()=="58" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,59))
+        check("v59 adds cursor-based history paging under the same owner and table boundaries",result[0]==0 and version()=="59" and sql("SELECT has_function_privilege('scope_runtime','commerce.list_checkout_journeys(uuid,integer,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.checkout_journeys','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

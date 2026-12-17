@@ -23,6 +23,8 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
+ const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;items:Awaited<ReturnType<Client['checkoutJourneyHistory']>>}>({owner,items:[]});
+ const olderHistory=olderHistoryState.owner===owner?olderHistoryState.items:[];
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
  const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
@@ -194,9 +196,16 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
   {shop===undefined&&scope&&journeyHistory.length>1?<Stack gap="xs" background="surface" padding="md" radius="card">
    <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
-   {journeyHistory.slice(1).map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
-    {new Date(item.createdAt).toLocaleString('ar-YE')} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
+   {[...journeyHistory.slice(1),...olderHistory].map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
+    {new Date(item.createdAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
    </Button>)}
+   {journeyHistory.length===20&&olderHistory.length%20===0?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
+    const before=[...olderHistory].at(-1)?.journeyId??journeyHistory.at(-1)?.journeyId;
+    if(!before)return 'لا توجد مراجعات أقدم.';
+    const page=await client.checkoutJourneyHistory(session,before);
+    setOlderHistoryState(current=>({owner:scope,items:[...(current.owner===scope?current.items:[]),...page]}));
+    return page.length?'تم تحميل مراجعات أقدم.':'لا توجد مراجعات أقدم.';
+   },'تعذر تحميل مراجعات أقدم.')}>تحميل مراجعات أقدم</Button>:null}
   </Stack>:null}
   {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">

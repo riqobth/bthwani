@@ -243,16 +243,18 @@ func (q *Queries) ListCheckoutAttempts(ctx context.Context, subject pgtype.UUID)
 }
 
 const listCheckoutJourneys = `-- name: ListCheckoutJourneys :one
-SELECT commerce.list_checkout_journeys($1::uuid, $2::integer)::jsonb AS journeys
+SELECT commerce.list_checkout_journeys($1::uuid, $2::integer,
+ $3::uuid)::jsonb AS journeys
 `
 
 type ListCheckoutJourneysParams struct {
 	Subject        pgtype.UUID
 	RequestedLimit int32
+	BeforeJourney  pgtype.UUID
 }
 
 func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJourneysParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, listCheckoutJourneys, arg.Subject, arg.RequestedLimit)
+	row := q.db.QueryRow(ctx, listCheckoutJourneys, arg.Subject, arg.RequestedLimit, arg.BeforeJourney)
 	var journeys []byte
 	err := row.Scan(&journeys)
 	return journeys, err
