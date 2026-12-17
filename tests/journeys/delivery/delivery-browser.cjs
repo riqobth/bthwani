@@ -79,6 +79,52 @@ async function verify() {
    await page.unroute(isTransition);
    console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
   };
+  if(process.argv[2]==='order-history'){
+   const buyer=await open('customer',customer);
+   const [currentId,pastId,otherId]=review;
+   const history=buyer.getByTestId('customer-order-history');
+   const row=id=>history.getByText(`طلب رقم ${id}`,{exact:true});
+   const filter=(label,pressed)=>history.getByRole('button',{name:label,exact:true,pressed});
+   await row(currentId).waitFor();
+   await row(pastId).waitFor();
+   assert.equal(await row(otherId).count(),0);
+   await filter('قيد التنفيذ',false).click();
+   assert.equal(await row(pastId).count(),0);
+   await row(currentId).waitFor();
+   await filter('الطلبات السابقة',false).click();
+   assert.equal(await row(currentId).count(),0);
+   await row(pastId).waitFor();
+
+   const ordersURL=url+'/orders';
+   const failRead=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+   await buyer.route(ordersURL,failRead);
+   const refresh=buyer.getByRole('button',{name:'تحديث الآن',exact:true});
+   await refresh.click();
+   await buyer.getByText(/تعذرت قراءة الطلبات/).waitFor();
+   assert.equal(await history.count(),0);
+   assert.equal(await buyer.getByText('لا توجد طلبات بعد.',{exact:true}).count(),0);
+   await buyer.unroute(ordersURL,failRead);
+   await refresh.click();
+   await filter('الطلبات السابقة',true).waitFor();
+   await row(pastId).waitFor();
+   assert.equal(await row(currentId).count(),0);
+
+   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+   const login=buyer.getByRole('button',{name:'دخول',exact:true});
+   await login.waitFor();
+   await buyer.getByLabel('البريد الإلكتروني').fill(captain[0]);
+   await buyer.getByLabel('كلمة المرور').fill(captain[1]);
+   await login.click();
+   await filter('كل الطلبات',true).waitFor();
+   await row(otherId).waitFor();
+   assert.equal(await row(pastId).count(),0);
+   assert.equal(await row(currentId).count(),0);
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   await buyer.setViewportSize({width:1280,height:800});
+   assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS Customer order filters, read recovery and account isolation');
+   return;
+  }
   if(process.argv[2]==='merchant-order-recovery'){
    const page=await open('merchant',merchantLogin);
    await page.getByText(storeName,{exact:true}).first().click();

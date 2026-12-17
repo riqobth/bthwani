@@ -16,3 +16,5 @@
 - Opening or paging through history does not submit an order. A closed attempt without a receipt remains distinct from a cancelled order.
 
 Customer and Merchant order readback must select each applicable order header and its saved item lines in the same database snapshot. List cost must not add a round trip for each extra order. Preserve existing HTTP shape and ordering, role and Store isolation, payment visibility, and the exact historical values.
+
+Customer order history lets customers alternate between all orders, current work, and terminal history without another request or any change to order state. A failed history read is not an empty filter. Keep the choice during an ordinary refresh and return to all orders after sign-out.

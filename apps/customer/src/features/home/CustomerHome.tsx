@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type {
   ActiveServiceArea,
   CustomerAddress,
@@ -13,7 +14,7 @@ import { AddressesPanel } from "../addresses/AddressesPanel";
 import { Market } from "../discovery/Market";
 import { useCartDraftBook } from "../discovery/useCartDraftBook";
 
-import { CustomerOrder } from "../orders/CustomerOrder";
+import { CustomerOrders, type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
   orders: Order[];
@@ -72,6 +73,7 @@ async function loadCustomer(
 }
 export default function Customer() {
   const draftBook = useCartDraftBook();
+  const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   return (
     <DeliveryBoard<Account>
       enrollmentRole="customer"
@@ -95,7 +97,7 @@ export default function Customer() {
         />
       )}
       load={loadCustomer}
-      onLogout={draftBook.forget}
+      onLogout={() => { draftBook.forget(); setOrderFilter("all"); }}
       render={(rows, send, busy, commit) =>
         rows.map(({ orders, wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
@@ -127,27 +129,9 @@ export default function Customer() {
                   الرصيد المتاح {w.balanceMinor} {w.currency}
                 </Body>
               ))}
-              {!orders.length && !unavailable.includes("الطلبات") ? (
-                <Body align="right">لا توجد طلبات بعد.</Body>
+              {!unavailable.includes("الطلبات") ? (
+                <CustomerOrders orders={orders} filter={orderFilter} onFilter={setOrderFilter} send={send} busy={busy} commit={commit} />
               ) : null}
-              {orders
-                .slice()
-                .reverse()
-                .map((order) => (
-                  <CustomerOrder
-                    key={
-                      order.id +
-                      ":" +
-                      order.revision +
-                      ":" +
-                      order.paymentStatus
-                    }
-                    order={order}
-                    send={send}
-                    busy={busy}
-                    commit={commit}
-                  />
-                ))}
             </Stack>
           );
         })

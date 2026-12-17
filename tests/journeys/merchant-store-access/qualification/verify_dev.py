@@ -6,8 +6,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -148,7 +148,7 @@ try:
    payload['serviceAreaIds']=[a['serviceAreaId'] for a in current['serviceAreas']]+[area['id']]
    check('Store covers both address qualification areas',call(url,path,'PUT',payload,token(merchant[1]))[0]==200)
    return f"{city['name']} — {area['name']}"
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -158,9 +158,8 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
-   if sys.argv[1:]==['--order-readback-only']:
-    stage='focused scoped order readback and query count'
-    sql('CREATE EXTENSION pg_stat_statements')
+   if sys.argv[1:] in (['--order-readback-only'],['--order-history-browser-only']):
+    stage='focused order readback/history setup'
     st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('second offer available for distinct order lines',st==200)
     original=[]
@@ -169,6 +168,17 @@ try:
      status,order=call(url,'/orders','POST',payload,token(buyer[1]))
      check(f'Customer creates scoped test order {i}',status==200 and order['status']=='pending')
      original.append(order)
+    if sys.argv[1:]==['--order-history-browser-only']:
+     stage='focused Customer order history'
+     past=original[1]
+     status,cancelled=call(url,f"/orders/{past['id']}/cancel",'POST',{'revision':past['revision']},token(b[1]))
+     check('Customer has a current and a cancelled order',status==200 and cancelled['status']=='cancelled')
+     ids=[o['id'] for o in original]
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],ids]),text=True,timeout=100,check=True)
+     check('authenticated order history filters and recovers without side effects',True)
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
+    sql('CREATE EXTENSION pg_stat_statements')
     def order_stat(prefix):
      return int(sql(f"SELECT coalesce(sum(calls),0) FROM pg_stat_statements WHERE userid=(SELECT oid FROM pg_roles WHERE rolname='scope_runtime') AND query LIKE '%commerce.{prefix}_order%'"))
     def scoped_read(path,buyer,prefix,expected):

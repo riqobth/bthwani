@@ -9,3 +9,5 @@ Use the synthetic Web qualification in [DEVELOPMENT](../../docs/DEVELOPMENT.md#c
 | T03 | Move that review behind twenty newer closed reviews and load the next page. | The original order ID and sibling closure render together, with zero new submissions or page errors at 390 px. |
 
 Run the isolated qualification with `--order-readback-only`: place three two-line orders for two Customers, compare list/detail bodies and exact order, deny foreign orders/Store reads, and use PostgreSQL statement stats to verify one order-data statement per scoped list/detail rather than a statement per order.
+
+In Chrome, view two orders belonging to the same synthetic Customer (one pending, one cancelled), switch between all, current and past, and ensure another account's order is never shown. Interrupt and recover the order read; preserve the chosen filter without presenting a false empty state.
