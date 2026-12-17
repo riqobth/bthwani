@@ -6,9 +6,12 @@ import { discoveryOperations } from "./operations/discovery";
 import { financeOperations } from "./operations/finance";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { identityOperations } from "./operations/identity";
+import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
+export type { OrderMessage, OrderMessagePage } from "./operations/messages";
+export { validOrderMessageBody } from "./operations/messages";
 export { ServiceError } from "./service-error";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
@@ -32,6 +35,7 @@ export function productClient(
     ...storesOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
+    ...messageOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
     ...financeOperations(context),

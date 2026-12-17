@@ -409,7 +409,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
       <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
      </Stack>:null}
-     {orders?<OrdersPanel key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
+     {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
       filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
       lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
       onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}

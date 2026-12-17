@@ -1483,3 +1483,26 @@ test('Merchant follow-up only accepts actionable owned orders; exact read surviv
   assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('order conversations validate scope, message shape and immutable command responses',async()=>{
+ const api=client('native');
+ const message={id:4,role:'customer',body:'مرحبا',sentAt:'2026-12-18T00:00:00Z'};
+ const key='f0800000-0000-4000-8000-000000000001';
+ try{
+  let requests=fixture({items:[message],more:false});
+  assert.deepEqual(await api.orderMessages(native,8),{items:[message],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/orders/8/conversation/messages');
+  requests=fixture(message);
+  assert.deepEqual(await api.sendOrderMessage(native,8,undefined,key,message.body),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:message.body});
+  await assert.rejects(api.sendOrderMessage(native,8,undefined,key,'line\nbreak'),rejected(400));
+  await assert.rejects(api.orderMessages(native,0),rejected(400));
+  for(const result of [{items:[message,message],more:false},{items:[],more:true},{items:[{...message,role:'operator'}],more:false}]){
+   fixture(result);await assert.rejects(api.orderMessages(native,8),rejected(503));
+  }
+  fixture({...message,role:'merchant'});
+  await assert.rejects(api.sendOrderMessage(native,8,undefined,key,message.body),rejected(503));
+  fixture({error:'denied'},404);
+  await assert.rejects(api.orderMessages(native,8,7),rejected(404));
+ }finally{global.fetch=originalFetch}
+});

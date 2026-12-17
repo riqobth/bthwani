@@ -156,6 +156,43 @@ async function verify() {
    await history.getByTestId('customer-order-lookup').waitFor();
 
    await filter('قيد التنفيذ',false).click();
+   const conversation=history.getByTestId(`customer-history-order-${currentId}`);
+   await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+   await conversation.getByText('رد اختبار التاجر',{exact:true}).waitFor();
+   await conversation.getByLabel('نص الرسالة',{exact:true}).fill('رسالة من التطبيق');
+   const messagePath=`/orders/${currentId}/conversation/messages`;
+   let attempts=0,originalCommand;
+   const loseMessage=async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    const command=route.request().postDataJSON();
+    if(++attempts===1){
+     originalCommand=command;
+     assert.equal((await route.fetch()).status(),200);
+     return route.abort();
+    }
+    assert.deepEqual(command,originalCommand);
+    return route.continue();
+   };
+   await buyer.route(u=>u.pathname===messagePath,loseMessage);
+   await conversation.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
+   await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
+   await conversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+   assert.equal(attempts,2);
+   const merchant=await open('merchant',merchantLogin);
+   await merchant.getByText(storeName,{exact:true}).first().click();
+   const merchantLookup=merchant.getByTestId('merchant-order-lookup');
+   await merchantLookup.getByLabel('رقم الطلب',{exact:true}).fill(String(currentId));
+   await merchantLookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
+   const merchantCard=merchant.getByText(new RegExp(`طلب #${currentId} —`)).locator('..');
+   await merchantCard.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+   await merchantCard.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+   await merchantCard.getByLabel('نص الرسالة',{exact:true}).fill('رد من التطبيق');
+   await merchantCard.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
+   await merchantCard.getByText('رد من التطبيق',{exact:true}).waitFor();
+   if(process.env.BTHWANI_CONVERSATION_SHOT){
+    await merchantCard.getByTestId(`order-conversation-${currentId}`).screenshot({path:process.env.BTHWANI_CONVERSATION_SHOT});
+   }
+   await merchant.close();
    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
    await buyer.waitForURL(u=>u.searchParams.get('order')===String(currentId));
    const receipt=buyer.getByTestId('customer-order-receipt');

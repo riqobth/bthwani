@@ -3,6 +3,7 @@ import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/ap
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
 import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
+import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
 import { CustomerOrder } from './CustomerOrder';
 
 const filters = [
@@ -68,6 +69,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   {page?.items.length===0?<Body align="right" role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
+   <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
   </Stack>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">

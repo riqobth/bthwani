@@ -303,6 +303,30 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 	return items, nil
 }
 
+const readOrderMessages = `-- name: ReadOrderMessages :one
+SELECT commerce.read_order_messages($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type ReadOrderMessagesParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) ReadOrderMessages(ctx context.Context, arg ReadOrderMessagesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderMessages,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readStoreOrders = `-- name: ReadStoreOrders :many
 WITH page AS MATERIALIZED (
     SELECT commerce.store_order_page_ids($3::uuid,$5::bigint,
@@ -493,6 +517,32 @@ func (q *Queries) SaveCheckoutJourneyStore(ctx context.Context, arg SaveCheckout
 		arg.Reviewed,
 	)
 	var result int64
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendOrderMessage = `-- name: SendOrderMessage :one
+SELECT commerce.send_order_message($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text)::jsonb AS result
+`
+
+type SendOrderMessageParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	RequestKey  pgtype.UUID
+	Message     string
+}
+
+func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendOrderMessage,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Message,
+	)
+	var result []byte
 	err := row.Scan(&result)
 	return result, err
 }

@@ -552,7 +552,57 @@ try:
      check('cursor errors are rejected rather than showing a false empty page',
        get(route+'?state=past&before=01',b[1])[0]==400 and get(route+'?state=all&before=',b[1])[0]==400 and get(route+'?state=unknown',b[1])[0]==400 and
        get(route+'?state=all&state=past',b[1])[0]==400 and get(route+f'?state=all&before={active_id}',b[1])==(200,{'items':[],'more':False}))
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id]]),text=True,timeout=100,check=True)
+     stage='order conversation authorization and replay'
+     customer_messages=f'/orders/{active_id}/conversation/messages'
+     store_messages=f'/stores/{f_store_id}/orders/{active_id}/messages'
+     message={'requestId':'f0800000-0000-4000-8000-000000000001','body':'رسالة اختبار العميل'}
+     send=lambda path,who,body=message:call(url,path,'POST',body,token(who[1]))
+     check('conversation begins empty and is scoped to its current participants',
+       get(customer_messages,b[1])==(200,{'items':[],'more':False}) and get(store_messages,a[1])==(200,{'items':[],'more':False}) and
+       get(customer_messages,c[1])[0]==404 and get(store_messages,b[1])[0]==404 and call(url,customer_messages)[0]==401)
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      repeated=list(pool.map(lambda _:send(customer_messages,b),range(2)))
+     check('concurrent identical messages produce one immutable record',
+       repeated[0]==repeated[1] and repeated[0][0]==200 and sql(f'SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}')=='1')
+     check('conflicting reuse, malformed text and closed orders are refused',
+       send(customer_messages,b,{**message,'body':'تغيير'})[0]==409 and
+       send(customer_messages,b,{**message,'body':'سطر\nآخر'})[0]==400 and
+       send(f'/orders/{old_id}/conversation/messages',b)[0]==409)
+     reply={**message,'requestId':'f0800000-0000-4000-8000-000000000002','body':'رد اختبار التاجر'}
+     check('Merchant reply is visible to the Customer in reverse order',
+       send(store_messages,a,reply)[0]==200 and [m['role'] for m in get(customer_messages,b[1])[1]['items']]==['merchant','customer'])
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
+     check('revoked Merchant cannot read or replay a message',get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404)
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
+     with sp.Popen(['docker','exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+                   stdin=sp.PIPE,stdout=sp.PIPE,text=True) as revoke:
+      revoke.stdin.write(f"BEGIN; UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}; SELECT pg_backend_pid();\n")
+      revoke.stdin.flush()
+      check('revocation acquired its transaction lock',bool(select.select([revoke.stdout],[],[],5)[0]))
+      holder=int(revoke.stdout.readline().strip())
+      with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+       pending=pool.submit(send,store_messages,a,{**reply,'requestId':'f0800000-0000-4000-8000-000000000003'})
+       try:
+        deadline=time.monotonic()+4
+        while not pending.done() and time.monotonic()<deadline:
+         if sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE {holder}=ANY(pg_blocking_pids(pid)))")=='t':break
+        else: raise AssertionError('message did not wait for grant revocation')
+       finally:revoke.communicate('COMMIT;\n',timeout=5)
+       check('committed revocation denies an in-flight message',revoke.returncode==0 and pending.result()[0]==404)
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
+     other_messages=f'/orders/{foreign_id}/conversation/messages'
+     for n in range(51):
+      status,_=send(other_messages,c,{'requestId':f'f0800000-0000-4000-8000-{n+100:012d}','body':f'رسالة الصفحة {n}'})
+      assert status==200
+     first=get(other_messages,c[1])[1]
+     second=get(other_messages+f"?before={first['items'][-1]['id']}",c[1])[1]
+     check('message history pages are bounded, exclusive and owner-scoped',
+       first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==1 and
+       second['items'][0]['id']<first['items'][-1]['id'] and get(other_messages,b[1])[0]==404 and
+       get(other_messages+'?before=0',c[1])[0]==400)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id],'متجر سريع']),text=True,timeout=130,check=True)
+     check('browser messages persist once per actor after a lost reply',
+       sql(f"SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}")=='4')
      check('authenticated order history filters and recovers without side effects',True)
      merchant_route=f'/stores/{f_store_id}/orders/page'
      check('Merchant only sees orders for an owned Store and a current scoped grant',

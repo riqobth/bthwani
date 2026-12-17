@@ -19,7 +19,8 @@
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-board": "./src/features/delivery-board/index.ts",
     "./components": "./src/components.tsx",
-    "./dev-session": "./src/features/dev-session.ts"
+    "./dev-session": "./src/features/dev-session.ts",
+    "./order-conversation": "./src/features/order-conversation/index.ts"
   },
   "peerDependencies": {
     "expo": "58.1.4"

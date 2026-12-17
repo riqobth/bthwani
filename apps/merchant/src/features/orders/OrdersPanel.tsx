@@ -2,8 +2,13 @@ import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import { useState } from 'react';
 import { Button, SectionTitle, Body, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import {parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
+import type { Session } from '@bthwani/api-client';
+import type { Client } from '@bthwani/ui-expo/delivery-board';
+import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
 
 type Props = {
+ client:Client;
+ session:Session;
  orders: Order[] | null;
  filter:OrderPageFilter;
  lookup:number|null;
@@ -38,7 +43,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
  delivered: 'أكّد العميل استلام الطلب'
 };
 
-export function OrdersPanel({ orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
@@ -98,6 +103,8 @@ export function OrdersPanel({ orders, filter, lookup, onLookup, onCloseLookup, o
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Body>
       ))}
+      <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
+       canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (
        <Stack gap="sm">
         <Body align="right" role="status">

@@ -563,6 +563,13 @@ try:
         if result[0]: print("Store order follow-up migration diagnostic",result[2][-2000:],flush=True)
         check("v79 derives follow-up without mutating orders, stock or money",result[0]==0 and version()=="79" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot))
         check("v79 keeps review and inspection tables private",sql("SELECT NOT has_table_privilege('scope_runtime','commerce.after_delivery_reviews','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.return_inspections','SELECT')")=="t")
+        result=finish(start(migrations,80))
+        if result[0]: print("Order conversation migration diagnostic",result[2][-2000:],flush=True)
+        check("v80 adds an empty conversation journal without changing existing obligations",
+              result[0]==0 and version()=="80" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_messages")=="0")
+        check("v80 exposes only scoped message operations",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.read_order_messages(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.send_order_message(uuid,bigint,bigint,uuid,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','commerce.order_message_actor(uuid,bigint,bigint)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
