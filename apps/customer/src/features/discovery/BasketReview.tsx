@@ -1,8 +1,9 @@
 import { useEffect,useState } from 'react';
 import { Body,Button,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { ServiceError } from '@bthwani/api-client';
+import { ServiceError,type PublishedStore } from '@bthwani/api-client';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { basketPage,inspectBasket } from './basket-review';
+import type { ReviewOutcome } from './basket-review-flow';
 import type { Cart, StoreCarts } from './cart';
 
 type Shop=Client['shop'];
@@ -13,11 +14,12 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
  const [read,setRead]=useState<{shop:Shop;attempt:number;result:Read}>();
  const result=read?.shop===shop&&read.attempt===attempt?read.result:undefined;
  useEffect(()=>{
+  if(busy)return;
   let active=true;
   const report=(result:Read)=>{if(active)setRead({shop,attempt,result})};
   void shop(id).then(report,error=>report(error instanceof ServiceError&&error.status===404?'not-found':'unavailable'));
   return ()=>{active=false};
- },[id,shop,attempt]);
+ },[id,shop,attempt,busy]);
  const review=result&&typeof result==='object'?inspectBasket(result.store,result.offers,cart):undefined;
  return <Stack testID={`basket-review-${id}`} gap="sm" padding="lg" radius="card" background="surface">
   <ItemTitle align="right">{result&&typeof result==='object'?result.store.name:`المتجر رقم ${id}`}</ItemTitle>
@@ -36,12 +38,22 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
  </Stack>;
 }
 
-export function BasketReview({carts,shop,busy,onOpen,onClose}:{carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void}){
+export function BasketReview({carts,shop,busy,onOpen,onClose,outcomes,stores}:{
+ carts:StoreCarts;shop:Shop;busy:boolean;onOpen:(id:number)=>void;onClose:()=>void;outcomes:ReviewOutcome[];stores:PublishedStore[];
+}){
  const [requested,setRequested]=useState(0);
  const {page,pages,count,entries}=basketPage(carts,requested);
+ const names=new Map(stores.map(store=>[store.id,store.name]));
  return <Stack gap="md" testID="basket-review">
   <SectionTitle align="right">مراجعة سلال المتاجر</SectionTitle>
   <Body align="right">لكل متجر طلب وتأكيد منفصلان. هذه المراجعة لا تحجز منتجات ولا تخصم أي مبلغ.</Body>
+  {outcomes.length>0?<Stack gap="sm">
+   <SectionTitle align="right">الطلبات المسجّلة أثناء هذه المراجعة</SectionTitle>
+   {outcomes.map(({storeId,orderId})=><Stack key={orderId} testID={`basket-review-order-${orderId}`} gap="xs" padding="md" radius="card" background="surface">
+    <ItemTitle align="right">{names.get(storeId)??`المتجر رقم ${storeId}`}</ItemTitle>
+    <Body align="right">سُجّل الطلب رقم {orderId}. راجع تفاصيله في طلباتي.</Body>
+   </Stack>)}
+  </Stack>:null}
   {count===0?<Body align="right">لا توجد سلال محفوظة.</Body>:null}
   {entries.map(([id,cart])=><BasketStatus key={id} id={Number(id)} cart={cart} shop={shop} busy={busy} onOpen={onOpen}/>)}
   {pages>1?<Row gap="sm" flexWrap="wrap" alignItems="center">

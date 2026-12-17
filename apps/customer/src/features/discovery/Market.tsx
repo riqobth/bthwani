@@ -9,6 +9,7 @@ import { MarketplaceResults,StoreCartShortcuts,StoreExperience } from './StoreEx
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 import type { CartDraftBook } from './useCartDraftBook';
 import { BasketReview } from './BasketReview';
+import { recordReviewOutcome,type BasketReviewFlow } from './basket-review-flow';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
@@ -21,7 +22,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
  const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
- const [reviewOwner,setReviewOwner]=useState<string>();
+ const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
  const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
@@ -33,7 +34,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const storeId=detail?.store.id;
  const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
  useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
- useEffect(()=>setReviewOwner(value=>value===owner?value:undefined),[owner]);
+ useEffect(()=>setReviewFlow(value=>value?.owner===owner?value:undefined),[owner]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
   return draftReady&&edit(owner,id,update);
  }
@@ -80,6 +81,8 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
      throw error;
     }
    }
+   const orderId=saved.id;
+   setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
    const retiredCart=updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
@@ -131,22 +134,29 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const unavailableId=unavailable?Number(shop):0;
  const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
  const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
- function openStore(id:number){setDiscard(undefined);setReviewOwner(undefined);router.setParams({shop:String(id)})}
- if(shop===undefined&&scope&&draftReady&&reviewOwner===scope)return <BasketReview key={scope} carts={storesForScope}
-  shop={api.shop} busy={busy} onOpen={openStore} onClose={()=>setReviewOwner(undefined)}/>;
+ const currentReview=scope&&draftReady&&reviewFlow?.owner===scope?reviewFlow:undefined;
+ function openCanonicalStore(id:number){setDiscard(undefined);router.setParams({shop:String(id)})}
+ function openStore(id:number){setReviewFlow(undefined);openCanonicalStore(id)}
+ function continueReview(id:number){
+  setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
+  openCanonicalStore(id);
+ }
+ if(shop===undefined&&currentReview)return <BasketReview key={currentReview.owner} carts={storesForScope}
+  shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
+  outcomes={currentReview.outcomes} stores={stores??[]}/>;
 
 
  return <Stack gap="lg">
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   <Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>كل المتاجر</Button>:null}
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
   </Row>
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
-   <Button variant="secondary" disabled={busy} onPress={()=>setReviewOwner(scope)}>مراجعة سلال المتاجر</Button>:null}
+   <Button variant="secondary" disabled={busy} onPress={()=>setReviewFlow({owner:scope,outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
     {canDiscard&&(confirmDiscard?<Stack gap="sm">

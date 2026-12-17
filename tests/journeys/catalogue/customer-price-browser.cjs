@@ -198,7 +198,8 @@ async function verify(){
    assert.equal(await quantity.inputValue(),'٣');
    assert.ok(await confirm.isEnabled());
    stage='preserve fixed-pack draft while browsing marketplace';
-   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   await page.getByRole('button',{name:'العودة إلى مراجعة السلال',exact:true}).click();
+   await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
    // The deliberately excluding search above remains active across Store navigation.
    await page.getByLabel('البحث في المتاجر').fill('');
    const savedCart=page.getByTestId(`market-store-${storeId}`).getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
@@ -240,7 +241,8 @@ async function verify(){
    await page.getByText('الإجمالي 975 YER',{exact:true}).waitFor();
    stage='review fixed-pack after price restoration';
    // Return the synthetic fixture to its original price and require review again.
-   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   await page.getByRole('button',{name:'العودة إلى مراجعة السلال',exact:true}).click();
+   await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
    await savedCart.waitFor();
    const restored=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor,currency,stockQty,available,revision:updated.revision}});
    assert.equal(restored.status(),200);
@@ -288,13 +290,28 @@ async function verify(){
     await pack.scrollIntoViewIfNeeded();
     await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'customer-cart-quantity.png')});
    }
-   stage='commit reviewed fixed-pack order';
+   stage='commit exactly one Store from the basket review';
+   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
+   await openReview();
+   await primaryReview.getByText('مجموع أصناف المتجر: 900 YER',{exact:true}).waitFor();
+   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   await primaryReview.getByRole('button',{name:'فتح سلة المتجر',exact:true}).click();
+   const siblingOutage=route=>route.fulfill({status:503,json:{code:'unavailable'}});
+   await page.route(secondRead,siblingOutage);
    const response=page.waitForResponse(r=>r.url()===url+'/orders'&&r.request().method()==='POST');
    await confirm.click();
    const result=await response;assert.equal(result.status(),200);
    const order=await result.json();
    assert.deepEqual(order.items,[{itemId:packId,title:'Synthetic fixed mass pack',unit:'عبوة 250 غ',unitPriceMinor:300,quantity:3,lineTotalMinor:900}]);
    assert.equal(order.totalMinor,900);assert.equal(order.paymentStatus,'unpaid');
+   await page.getByTestId(`basket-review-order-${order.id}`).waitFor();
+   await secondReview.getByText('تعذّر التحقق من هذا المتجر. لم تتغير سلته.',{exact:true}).waitFor();
+   await page.unroute(secondRead,siblingOutage);
+   await secondReview.getByRole('button',{name:'إعادة التحقق',exact:true}).click();
+   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   assert.equal(await primaryReview.count(),0);
+   assert.equal(packWrites.length,1);
+   console.log('PASS independent review reports the confirmed Store order and recovers the other unsubmitted basket without a second write');
    const card=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
    await card.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
    const publicItems=await (await page.request.get(url+'/public/stores/'+storeId+'/items')).json();
