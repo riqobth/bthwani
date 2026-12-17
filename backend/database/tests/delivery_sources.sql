@@ -27,6 +27,7 @@ DECLARE
     item_id bigint;
     bthwani_order bigint;
     store_order bigint;
+    proof text;
 BEGIN
     city_id := geography.create_city(op,'YE','مدينة المصدر');
     area_id := geography.create_service_area(op,city_id,'منطقة الاختبار');
@@ -49,7 +50,25 @@ BEGIN
     ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,2,'mark_ready') = 3;
     ASSERT fulfillment.act(cust,bthwani_order,3,'request',NULL) = 4;
     ASSERT (SELECT count(*) FROM fulfillment.captain_board WHERE order_id=bthwani_order) = 2;
+    ASSERT operators.set_merchant_state(op,8992,'suspended') = 8992;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order);
+    ASSERT fulfillment.act(platform_cap,bthwani_order,4,'claim',NULL) = 0;
+    ASSERT operators.set_merchant_state(op,8992,'active') = 8992;
+    ASSERT (SELECT count(*) FROM fulfillment.captain_board WHERE order_id=bthwani_order) = 2;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order
+        AND (delivery_address IS NOT NULL OR recipient_name IS NOT NULL OR handoff_code <> ''));
     ASSERT fulfillment.act(platform_cap,bthwani_order,4,'claim',NULL) = 5;
+    ASSERT fulfillment.act(store_cap,bthwani_order,4,'claim',NULL) = 0;
+    ASSERT fulfillment.set_availability(platform_cap,1,0) = 2;
+    ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,5,'authorize') = 6;
+    ASSERT fulfillment.act(platform_cap,bthwani_order,6,'pickup',NULL) = 7;
+    SELECT handoff_code INTO STRICT proof FROM fulfillment.captain_board
+        WHERE order_id=bthwani_order AND provider_subject=platform_cap AND delivery_address='شارع بثواني';
+    ASSERT length(proof) = 8;
+    ASSERT fulfillment.act(cust,bthwani_order,7,'receive',proof) = 8;
+    ASSERT fulfillment.act(cust,bthwani_order,7,'receive',proof) = 8;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order);
+    ASSERT fulfillment.set_availability(platform_cap,2,60) = 3;
 
     store_order := commerce.create_order_with_delivery_source(cust,target_store,'89930000-0000-4000-8000-000000000012',ARRAY[item_id]::bigint[],ARRAY[1],'delivery',area_id,'شارع المتجر','أحمد','store');
     ASSERT store_order > 0;
@@ -61,6 +80,30 @@ BEGIN
     ASSERT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order AND provider_subject=store_cap);
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order AND provider_subject=platform_cap);
     ASSERT (SELECT delivery_source FROM commerce.store_orders WHERE id=store_order) = 'store';
+
+    ASSERT fulfillment.act(platform_cap,store_order,4,'claim',NULL) = 0;
+    ASSERT fulfillment.act(store_cap,store_order,4,'claim',NULL) = 5;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,false) = 8994;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order);
+    ASSERT commerce.transition_store_order(merch,target_store,store_order,5,'authorize') = -1;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,true) = 8994;
+    ASSERT commerce.transition_store_order(merch,target_store,store_order,5,'authorize') = 6;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,false) = 8994;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order);
+    ASSERT fulfillment.act(store_cap,store_order,6,'pickup',NULL) = 0;
+    ASSERT commerce.transition_store_order(merch,target_store,store_order,6,'reoffer') = 7;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order);
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,true) = 8994;
+    ASSERT fulfillment.act(store_cap,store_order,7,'claim',NULL) = 8;
+    ASSERT commerce.transition_store_order(merch,target_store,store_order,8,'authorize') = 9;
+    ASSERT fulfillment.act(store_cap,store_order,9,'pickup',NULL) = 10;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,false) = 8994;
+    ASSERT commerce.transition_store_order(merch,target_store,store_order,10,'reoffer') = -1;
+    SELECT handoff_code INTO STRICT proof FROM fulfillment.captain_board
+        WHERE order_id=store_order AND provider_subject=store_cap AND stage='picked_up';
+    ASSERT length(proof) = 8;
+    ASSERT fulfillment.act(cust,store_order,10,'receive',proof) = 11;
+    ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=store_order);
 END;
 $$;
 ROLLBACK;

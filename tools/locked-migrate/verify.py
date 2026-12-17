@@ -462,6 +462,9 @@ try:
         result=finish(start(migrations,60))
         check("v60 preserves existing order projections, stock and ledger while retaining existing Store Captain delivery routes",result[0]==0 and version()=="60" and before_delivery_sources[0]==sql("SELECT COALESCE(jsonb_agg(to_jsonb(x)-'delivery_source' ORDER BY id),'[]'::jsonb) FROM commerce.orders x") and before_delivery_sources[1:]==committed_order_state()[1:] and sql("SELECT NOT EXISTS(SELECT FROM commerce.orders WHERE (handover_method='delivery' AND delivery_source IS DISTINCT FROM 'store') OR (handover_method IS DISTINCT FROM 'delivery' AND delivery_source IS NOT NULL))") == "t")
         check("v60 exposes source-scoped reads and a least-privilege atomic checkout writer",sql("SELECT has_function_privilege('scope_runtime','commerce.create_order_with_delivery_source(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT,INSERT,UPDATE,DELETE')") == "t")
+        before_eligibility=committed_order_state()
+        result=finish(start(migrations,61))
+        check("v61 preserves orders, stock, ledger and restricted transition access",result[0]==0 and version()=="61" and before_eligibility==committed_order_state() and sql("SELECT NOT has_function_privilege('scope_runtime','fulfillment.transition(uuid,bigint,bigint,text,bigint)','EXECUTE')")=="t")
         with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
             sources=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL routes platform and Store delivery offers to their selected Captain pools",sources.returncode==0)
