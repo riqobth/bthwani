@@ -1527,3 +1527,17 @@ test('order message notifications validate bounded pages and read acknowledgemen
   await assert.rejects(api.markMessagesRead(native,7,9,0),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('notification history rejects malformed and nonexclusive pages',async()=>{
+ const api=client('native');
+ const item={id:12,orderId:7,sentAt:'2026-12-18T00:00:00Z',read:true};
+ try{
+  const requests=fixture({items:[item],more:false});
+  assert.deepEqual(await api.messageHistory(native,9),{items:[item],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/9/order-message-history');
+  for(const value of [{...item,read:1},{...item,sentAt:'bad'},{...item,body:'private'}]){
+   fixture({items:[value],more:false});await assert.rejects(api.messageHistory(native),rejected(503));
+  }
+  fixture({items:[item],more:false});await assert.rejects(api.messageHistory(native,undefined,12),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

@@ -577,6 +577,13 @@ try:
               and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_message_reads")=="0")
         check("v81 exposes only scoped read operations",
               sql("SELECT has_function_privilege('scope_runtime','commerce.mark_order_messages_read(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.unread_order_messages(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_message_reads','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,82))
+        if result[0]: print("Message history migration diagnostic",result[2][-2000:],flush=True)
+        check("v82 adds only a notification history projection",
+              result[0]==0 and version()=="82" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot))
+        check("v82 exposes only scoped history",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.order_message_notification_history(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

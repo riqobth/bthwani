@@ -582,9 +582,14 @@ try:
      check('read positions are monotonic and cannot target another order',
        mark(read_path,b,incoming[0]['id'])[0]==200 and mark(read_path,b,incoming[1]['id'])[0]==200 and
        get(inbox,b[1])[1]['items']==[] and mark(f'/orders/{old_id}/conversation/read',b,incoming[0]['id'])[0]==404)
+     history='/me/order-message-history'
+     store_history=f'/stores/{f_store_id}/order-message-history'
+     check('notification history records read state without message bodies',
+       get(history,b[1])[1]['items'][0]=={'id':incoming[0]['id'],'orderId':active_id,'sentAt':incoming[0]['sentAt'],'read':True} and
+       get(store_history,a[1])[1]['items'][0]['read'] is False and get(history,c[1])[1]['items']==[])
      sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
      check('revoked Merchant cannot read, replay, or see notifications',
-       get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404 and get(store_inbox,a[1])[0]==404 and
+       get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404 and get(store_inbox,a[1])[0]==404 and get(store_history,a[1])[0]==404 and
        mark(f'/stores/{f_store_id}/orders/{active_id}/messages/read',a,incoming[0]['id'])[0]==404)
      sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
      with sp.Popen(['docker','exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
@@ -643,6 +648,12 @@ try:
      check('unread inbox pages are bounded and exclusive across orders',
        first_inbox['more'] and len(first_inbox['items'])==20 and not second_inbox['more'] and len(second_inbox['items'])==5 and
        second_inbox['items'][0]['latestId']<first_inbox['items'][-1]['latestId'] and get(inbox,c[1])[1]['items']==[])
+     first_history=get(history,b[1])[1]
+     next_history=get(history+f"?before={first_history['items'][-1]['id']}",b[1])[1]
+     check('notification history pages retain read state without crossing accounts',
+       first_history['more'] and len(first_history['items'])==20 and not next_history['more'] and
+       all(x['id']<first_history['items'][-1]['id'] for x in next_history['items']) and
+       get(history,c[1])[1]['items']==[] and get(store_history,b[1])[0]==404)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     sql('CREATE EXTENSION pg_stat_statements')

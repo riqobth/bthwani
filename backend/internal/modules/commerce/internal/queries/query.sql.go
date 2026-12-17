@@ -208,6 +208,24 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const orderMessageNotificationHistory = `-- name: OrderMessageNotificationHistory :one
+SELECT commerce.order_message_notification_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OrderMessageNotificationHistoryParams struct {
+	Subject     pgtype.UUID
+	TargetStore pgtype.Int8
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg OrderMessageNotificationHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderMessageNotificationHistory, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCheckoutJourney = `-- name: ReadCheckoutJourney :one
 SELECT commerce.read_checkout_journey($1::uuid, $2::uuid)::jsonb AS journey
 `

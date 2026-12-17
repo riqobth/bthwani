@@ -7,6 +7,8 @@ export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentA
 export type OrderMessagePage={items:OrderMessage[];more:boolean};
 export type OrderMessageNotification={orderId:number;latestId:number;count:number};
 export type OrderMessageNotifications={items:OrderMessageNotification[];more:boolean};
+export type OrderMessageHistoryItem={id:number;orderId:number;sentAt:string;read:boolean};
+export type OrderMessageHistory={items:OrderMessageHistoryItem[];more:boolean};
 
 export function validOrderMessageBody(body:string):boolean {
  const chars=Array.from(body);
@@ -27,6 +29,25 @@ export function messageOperations(context:ClientContext){
   if(!storeId(order)||(store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
  }
  return {
+  messageHistory:(session:Session,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessageHistory>=>{
+   if((store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const query=before===undefined?{}:{before};
+   const r=store===undefined?
+    await api.GET('/me/order-message-history',{signal,headers:writeHeaders(session),params:{query}}):
+    await api.GET('/stores/{id}/order-message-history',{signal,headers:writeHeaders(session),params:{path:{id:store},query}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>20||
+    typeof data.more!=='boolean'||(data.more&&data.items.length!==20))throw new ServiceError(503);
+   const items=data.items.map((v:unknown):OrderMessageHistoryItem=>{
+    if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||!storeId(v.orderId)||
+     typeof v.sentAt!=='string'||!Number.isFinite(Date.parse(v.sentAt))||typeof v.read!=='boolean')throw new ServiceError(503);
+    return {id:v.id,orderId:v.orderId,sentAt:v.sentAt,read:v.read};
+   });
+   if(new Set(items.map(i=>i.id)).size!==items.length||items.some((i,n)=>
+    (before!==undefined&&i.id>=before)||(n>0&&(items[n-1]?.id??0)<=i.id)))throw new ServiceError(503);
+   return {items,more:data.more};
+  }),
   messageNotifications:(session:Session,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessageNotifications>=>{
    if((store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
    const query=before===undefined?{}:{before};

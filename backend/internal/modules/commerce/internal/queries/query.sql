@@ -121,3 +121,7 @@ SELECT commerce.mark_order_messages_read(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: UnreadOrderMessages :one
 SELECT commerce.unread_order_messages(sqlc.arg(subject)::uuid,sqlc.narg(target_store)::bigint,
  sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OrderMessageNotificationHistory :one
+SELECT commerce.order_message_notification_history(sqlc.arg(subject)::uuid,sqlc.narg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
