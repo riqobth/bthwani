@@ -55,15 +55,25 @@ async function verify(){
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
   await buyer.reload();
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
-  await store.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
+  const followUp=store.getByRole('button',{name:'تحتاج متابعة',exact:true});
+  const past=store.getByRole('button',{name:'طلبات المتجر السابقة',exact:true});
+  const none=store.getByText('لا توجد طلبات تحتاج متابعة الآن.',{exact:true});
+  const orderRead='/stores/'+order.storeId+'/orders/'+order.id;
+  const storeOrder=store.getByText(new RegExp('طلب #'+order.id+' —')).locator('..');
+  await followUp.click();
   await store.getByText('بلاغ ما بعد التسليم: صنف تالف',{exact:true}).waitFor();
   await store.route(u=>u.pathname===ackPath,async route=>{
    assert.equal(route.request().method(),'PUT');
    assert.equal((await route.fetch()).status(),200);
    await route.abort();
   },{times:1});
+  const acknowledged=store.waitForResponse(r=>new URL(r.url()).pathname===orderRead&&r.request().method()==='GET'&&r.status()===200);
   await store.getByRole('button',{name:'تأكيد استلام البلاغ',exact:true}).click();
-  await store.getByText('تم تأكيد استلام البلاغ.',{exact:true}).waitFor();
+  assert.ok((await (await acknowledged).json()).afterDeliveryReview.acknowledgedAt);
+  await store.getByText('تم التحقق من استلام البلاغ.',{exact:true}).waitFor();
+  await none.waitFor();
+  await past.click();
+  await storeOrder.getByText('تم تأكيد استلام البلاغ.',{exact:true}).waitFor();
   await buyer.reload();
   await receipt.getByText('أكّد المتجر استلام البلاغ.',{exact:true}).waitFor();
   assert.equal(reports,1);assert.equal(acks,1);
@@ -85,17 +95,25 @@ async function verify(){
   await store.getByText(item.title+': استُلم 1 '+item.unit+' · بانتظار الفحص',{exact:true}).waitFor();
   await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · بانتظار الفحص',{exact:true}).waitFor();
+  await followUp.click();
+  await store.getByText(item.title+': استُلم 1 '+item.unit+' · بانتظار الفحص',{exact:true}).waitFor();
   await chooseLine.click();
   await store.getByRole('button',{name:'تالف',exact:true}).click();
   await loseReturnReply();
+  const inspected=store.waitForResponse(r=>new URL(r.url()).pathname===orderRead&&r.request().method()==='GET'&&r.status()===200);
   await store.getByRole('button',{name:'حفظ نتيجة الفحص',exact:true}).click();
+  assert.equal((await (await inspected).json()).returnedItems[0].condition,'damaged');
+  await store.getByText('تم التحقق من السجل بعد إعادة القراءة.',{exact:true}).waitFor();
+  await none.waitFor();
+  await past.click();
   await store.getByText(item.title+': استُلم 1 '+item.unit+' · تالف',{exact:true}).waitFor();
+  assert.ok(await store.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · نتيجة الفحص: تالف',{exact:true}).waitFor();
   assert.deepEqual(writes,[{action:'receive',quantity:1},{action:'inspect',condition:'damaged'}]);
-  console.log('PASS Merchant and Customer recover the recorded physical receipt and inspection without repeating writes');
+  console.log('PASS Merchant and Customer recover the recorded physical receipt and inspection without repeating writes, including when follow-up disappears');
   await coverage.finishAll();
   console.log('PASS Customer report and Merchant acknowledgement survive lost responses and reload without replay');
  }finally{await browser.close()}
 }
-verify().catch(e=>{console.error('After-delivery browser check:',e.stack.split('\n').filter(l=>l.includes('review-browser.cjs:')).join('\n'));process.exitCode=1});
+verify().catch(e=>{console.error('After-delivery browser check:',e.message.split('\n').slice(0,4).join('\n'),e.stack.split('\n').filter(l=>l.includes('review-browser.cjs:')).join('\n'));process.exitCode=1});

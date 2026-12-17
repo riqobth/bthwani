@@ -6,7 +6,7 @@ import subprocess
 
 
 JOURNEYS = (
-    ("after-delivery-review", r"apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74)_|tests/journeys/after-delivery/review-browser\.cjs"),
+    ("after-delivery-review", r"apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders|order_page)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74|79)_|tests/journeys/after-delivery/review-browser\.cjs"),
     ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
     ("stock-transfer", r"apps/merchant/src/features/catalog/(StockTransferPanel|StockDetailPanel|stock-transfer-)|backend/internal/modules/(catalog/stock_locations|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/000(71|72)_|tests/journeys/catalogue/stock-transfer-browser\.cjs"),
     ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/MerchantWorkspace\.tsx)|backend/internal/modules/commerce/(order_page|orders)\.go|backend/database/migrations/000(77|78)_|tests/journeys/delivery/delivery-browser\.cjs"),

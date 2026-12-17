@@ -444,6 +444,12 @@ try:
     check('older clients retain identical order shape and status',get(order_path,b[1])[1]=={k:v for k,v in customer.items() if k!='afterDeliveryReview'} and 'afterDeliveryReview' not in get(store_orders,a[1])[1][0])
     check('exact retries do not replace reason or acknowledgement',create(b)==(200,persisted) and create(b,'wrong_item')[0]==409 and acknowledge(a)==(200,persisted))
     check('foreign users are denied the current report or acknowledgement',get(order_path+'?includeAfterDeliveryReview=true',a[1])[0]==404 and get(store_orders+'?includeAfterDeliveryReview=true',b[1])[0]==404 and acknowledge(b)[0]==404)
+    store_follow_up=store_orders+'/page?state=follow_up'
+    store_exact=store_orders+f'/{order_id}'
+    check('follow-up is Merchant-only, and the exact owned read retains completed review facts',
+     get(store_follow_up,a[1])==(200,{'items':[],'more':False}) and get(store_follow_up,b[1])[0]==404 and
+     get('/orders/page?state=follow_up',b[1])[0]==400 and get(store_exact,b[1])[0]==404 and
+     get(store_exact,a[1])[1]['afterDeliveryReview']==persisted)
     returned=get(order_path+'?includeReturnInspection=true',b[1])[1]['returnedItems'][0]
     assert returned['quantity']==1 and returned['condition']=='damaged' and returned['inspectedAt']
     receipt={'action':'receive','quantity':1}; inspection={'action':'inspect','condition':'damaged'}
@@ -457,6 +463,7 @@ try:
      record_return({**receipt,'quantity':3})[0]==409 and record_return({'action':'inspect','condition':'damaged','quantity':1})[0]==400 and
      record_return(receipt,b)[0]==404 and get(order_path+'?includeReturnInspection=true',a[1])[0]==404)
     sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}")
+    check('revoking the Merchant grant hides follow-up and exact readback',get(store_follow_up,a[1])[0]==404 and get(store_exact,a[1])[0]==404)
     check('revoking the Merchant grant denies receipt, inspection, and acknowledgement replay',acknowledge(a)[0]==404 and record_return(receipt)[0]==404 and record_return(inspection)[0]==404)
     check('physical intake and inspection do not mutate orders, inventory, reservations or money',state()==before and sql('SELECT count(*) FROM commerce.return_inspections')=='1' and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='2')
     print('FOCUSED RESULT',checks,'checks passed',flush=True)

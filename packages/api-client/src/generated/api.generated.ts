@@ -1173,8 +1173,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Bounded, newest-first Merchant order board for one owned Store, including scoped reviews and inspected returns. */
+        /** @description Bounded, newest-first Merchant order board for one owned Store, including scoped reviews and inspected returns. Follow-up includes unacknowledged completed-order reports and received lines awaiting inspection. */
         get: operations["ListStoreOrderPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return one order from an owned Store with its scoped review and inspection evidence; independent of list membership. */
+        get: operations["GetStoreOrder"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7894,7 +7911,7 @@ export interface operations {
     ListStoreOrderPage: {
         parameters: {
             query: {
-                state: "all" | "active" | "past";
+                state: "all" | "active" | "past" | "follow_up";
                 before?: number;
             };
             header?: never;
@@ -7946,6 +7963,80 @@ export interface operations {
                 };
             };
             /** @description Store absent or not owned */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetStoreOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                orderId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Customer order detail */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authenticated identity has no local mapping */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Order absent or not accessible */
             404: {
                 headers: {
                     "Cache-Control"?: "no-store";

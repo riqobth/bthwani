@@ -418,6 +418,17 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    if(e instanceof ServiceError&&[401,403,404].includes(e.status))setError(explain(e));
   }finally{setBusy(false)}
  }
+ // A resolved item can leave the filtered page. Only an exact owned
+ // order read can establish the outcome of a command whose reply was lost.
+ async function recoverReviewOrder(api:ReturnType<typeof merchantClient>,s:Session,storeId:number,orderId:number){
+  const [order]=await Promise.allSettled([api.storeOrderByID(s,storeId,orderId),readOrderPage(api,s,storeId)]);
+  if(order.status==='rejected')throw order.reason;
+  return order.value??undefined;
+ }
+ async function refreshFollowUp(api:ReturnType<typeof merchantClient>,s:Session,storeId:number){
+  if(orderFilter!=='follow_up')return;
+  try{await readOrderPage(api,s,storeId)}catch{setOrders('unavailable')}
+ }
  async function acknowledgeReview(orderId:number){
   if(!client||!session||!selected||busy||logoutPending)return;
   const storeId=selected.id;
@@ -426,11 +437,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    const review=await client.acknowledgeAfterDeliveryReview(session,storeId,orderId);
    setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,afterDeliveryReview:review}:row):rows);
    setNotice('أكّدت استلام البلاغ دون تغيير الطلب أو الدفع.');
+   await refreshFollowUp(client,session,storeId);
   }catch{
    setOrders('unavailable');
    try{
-    const current=await readOrderPage(client,session,storeId);
-    if(current.some(row=>row.id===orderId&&row.afterDeliveryReview?.acknowledgedAt))setNotice('تم التحقق من استلام البلاغ.');
+    const current=await recoverReviewOrder(client,session,storeId,orderId);
+    if(current?.afterDeliveryReview?.acknowledgedAt)setNotice('تم التحقق من استلام البلاغ.');
     else setError('تعذّر تأكيد استلام البلاغ. راجع الطلب قبل المحاولة مجددًا.');
    }catch{setError('تعذّر التحقق من البلاغ. حدّث الطلبات قبل المحاولة مجددًا.')}
   }finally{setBusy(false)}
@@ -444,11 +456,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    setOrders(rows=>Array.isArray(rows)?rows.map(row=>row.id===orderId?{...row,
     returnedItems:[...(row.returnedItems??[]).filter(item=>item.itemId!==itemId),saved]}:row):rows);
    setNotice(input.action==='receive'?'تم تسجيل استلام المرتجع.':'تم تسجيل نتيجة الفحص.');
+   await refreshFollowUp(client,session,storeId);
   }catch{
    setOrders('unavailable');
    try{
-    const current=await readOrderPage(client,session,storeId);
-    const row=current.find(item=>item.id===orderId)?.returnedItems?.find(item=>item.itemId===itemId);
+    const current=await recoverReviewOrder(client,session,storeId,orderId);
+    const row=current?.returnedItems?.find(item=>item.itemId===itemId);
     if(row&&(input.action==='receive'?row.quantity===input.quantity:row.condition===input.condition))setNotice('تم التحقق من السجل بعد إعادة القراءة.');
     else setError('تعذّر تأكيد الإجراء. راجع حالة المرتجع قبل المحاولة مجددًا.');
    }catch{setError('تعذّر التحقق من سجل المرتجع. حدّث الطلبات قبل المحاولة.')}

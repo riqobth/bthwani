@@ -36,7 +36,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 };
 
 export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
- const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة']] as const;
+ const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
  function ask(order:Order,action:'reject'|'reoffer'){
   setConfirmation({id:order.id,revision:order.revision,action});
@@ -47,9 +47,10 @@ export function OrdersPanel({ orders, filter, onFilter, onOlder, onNewer, pickup
    <Row gap="sm" flexWrap="wrap">
     {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy} variant={id===filter?'tonal':'secondary'} onPress={()=>{if(id!==filter)onFilter(id)}}>{label}</Button>)}
    </Row>
+   {filter==='follow_up'?<Body align="right" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
    {orders===null?<Body align="right" role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
-    <Body align="right">{onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
+    <Body align="right">{onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
     orders.map(order => {
      const report=order.afterDeliveryReview;

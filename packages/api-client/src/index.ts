@@ -307,12 +307,21 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return rows;
   }),
   storeOrderPage:(s:Session,id:number,state:OrderPageFilter,before?:number)=>bounded(async(signal):Promise<OrderPage>=>{
-   if(!storeId(id)||!['all','active','past'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   if(!storeId(id)||!['all','active','past','follow_up'].includes(state)||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}/orders/page',{signal,headers:headers(s),params:{path:{id},query:{state,...(before===undefined?{}:{before})}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const page=parseOrderPage(r.data,state,before,parseOrder);
    if(page.items.some(order=>order.storeId!==id))throw new ServiceError(503);
    return page;
+  }),
+  storeOrderByID:(s:Session,id:number,orderId:number)=>bounded(async signal=>{
+   if(!storeId(id)||!storeId(orderId))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/orders/{orderId}',{signal,headers:headers(s),params:{path:{id,orderId}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const order=parseOrder(r.data);
+   if(order.id!==orderId||order.storeId!==id)throw new ServiceError(503);
+   return order;
   }),
   transitionStoreOrder:(s:Session,id:number,orderId:number,body:OrderTransitionInput)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(orderId)||!/^[1-9][0-9]{0,18}$/.test(body.revision)||
@@ -850,7 +859,8 @@ function parseOrderPage(value:unknown,state:OrderPageFilter,before:number|undefi
  let previous=before;
  for(const order of items){
   const active=order.status==='pending'||order.status==='accepted'||order.status==='ready';
-  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active))throw new ServiceError(503);
+  if((previous!==undefined&&order.id>=previous)||(state==='active'&&!active)||(state==='past'&&active)||
+     (state==='follow_up'&&!(order.afterDeliveryReview?.acknowledgedAt===null||order.returnedItems?.some(row=>row.inspectedAt===null))))throw new ServiceError(503);
   previous=order.id;
  }
  return {items,more:value.more};
