@@ -1412,6 +1412,17 @@ try:
    check('platform receipt resolves the saved checkout identity',status==200 and receipt['requestId']==platform_req['requestId'])
    received=receipt['order']
    check('platform handoff has one hold, one consumption and no remaining task',received['deliverySource']=='bthwani' and received['deliveryStatus']=='delivered' and received['paymentStatus']=='held' and get('/wallet',a[1])[1][0]['balanceMinor']==funded-150 and get('/orders/deliveries?includeDeliverySource=true',captain[1])==(200,[]) and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={received['id']} AND kind='consume'")=='1')
+   stage='Store delivery source configuration and enforcement'
+   avail_legacy=get(f'/stores/{pub_id}/availability',d[1])
+   avail_sources=get(f'/stores/{pub_id}/availability?includeDeliverySources=true',d[1])
+   check('availability projects delivery sources only on opt-in',avail_legacy[0]==200 and 'storeDeliveryEnabled' not in avail_legacy[1] and avail_sources[0]==200 and avail_sources[1]['storeDeliveryEnabled'] and avail_sources[1]['platformDeliveryEnabled'])
+   check('disabling both delivery sources returns 400',call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':False,'revision':avail_sources[1]['revision']},token(d[1]))[0]==400)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','sources'],input=json.dumps([url,a[2:],captain[2:],d[2:],platform_req,pub_store['name']]),text=True,timeout=110,check=True)
+   avail_after_toggle=get(f'/stores/{pub_id}/availability?includeDeliverySources=true',d[1])[1]
+   check('disabling store delivery blocks new store orders with 409',
+         call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':False,'platformDeliveryEnabled':True,'revision':avail_after_toggle['revision']},token(d[1]))[0]==200 and
+         call(url,'/orders','POST',{**zero_order(22,[(paid_id,1)]),**destination,'deliverySource':'store'},token(a[1]))[0]==409 and
+         call(url,f'/stores/{pub_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'storeDeliveryEnabled':True,'platformDeliveryEnabled':True,'revision':str(int(avail_after_toggle['revision'])+1)},token(d[1]))[0]==200)
    mixed_coverage([])
   check('no zero-valued financial posting created',sql("SELECT count(*) FROM finance.postings WHERE amount_minor=0")=='0')
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')

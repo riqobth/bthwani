@@ -1049,6 +1049,8 @@ export interface components {
             timeZone: "Asia/Aden";
             weeklyHours: components["schemas"]["WeeklyHours"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         StoreAvailability: {
             acceptingOrders: boolean;
@@ -1064,6 +1066,8 @@ export interface components {
             weeklyHours: components["schemas"]["WeeklyHours"];
             closedDates: components["schemas"]["StoreScheduleClosureDates"];
             serviceAreas?: components["schemas"]["ActiveServiceArea"][];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         SetStoreAvailabilityInput: {
             acceptingOrders: boolean;
@@ -1079,6 +1083,8 @@ export interface components {
             closedDates?: components["schemas"]["StoreScheduleClosureDates"];
             /** @description Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved. */
             serviceAreaIds?: components["schemas"]["ServiceAreaIdList"];
+            storeDeliveryEnabled?: boolean;
+            platformDeliveryEnabled?: boolean;
         };
         CatalogItem: {
             /** Format: int64 */
@@ -1994,6 +2000,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {
@@ -2070,6 +2078,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {
@@ -2298,6 +2308,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path?: never;
@@ -2332,6 +2344,8 @@ export interface operations {
             query?: {
                 /** @description Opt in to the serviceAreas projection; omission preserves the legacy response. */
                 includeServiceAreas?: boolean;
+                /** @description Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response. */
+                includeDeliverySources?: boolean;
             };
             header?: never;
             path: {

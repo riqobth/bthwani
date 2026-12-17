@@ -713,344 +713,362 @@
             }
           }
         },
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/DraftProfile"
-            }
-          }
-        }
-      }
-    }
-  },
-  "/stores/{id}/availability": {
-    "get": {
-      "operationId": "GetStoreAvailability",
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
+        "requestBody": {
           "required": true,
-          "schema": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        },
-        {
-          "name": "includeServiceAreas",
-          "in": "query",
-          "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-          "schema": {
-            "type": "boolean",
-            "default": false
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "description": "Store operating availability",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StoreAvailability"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "400": {
-          "description": "Invalid input",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "401": {
-          "description": "Missing, invalid, expired or revoked session",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "403": {
-          "description": "Authenticated identity has no local mapping",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "404": {
-          "description": "Store absent or inaccessible",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "503": {
-          "description": "Dependency unavailable; no protected data returned",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+                "$ref": "#/components/schemas/DraftProfile"
               }
             }
           }
         }
       }
     },
-    "put": {
-      "operationId": "SetStoreAvailability",
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
+    "/stores/{id}/availability": {
+      "get": {
+        "operationId": "GetStoreAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "includeServiceAreas",
+            "in": "query",
+            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "includeDeliverySources",
+            "in": "query",
+            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
-        },
-        {
-          "name": "includeServiceAreas",
-          "in": "query",
-          "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
-          "schema": {
-            "type": "boolean",
-            "default": false
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "description": "Updated store operating availability",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StoreAvailability"
+        ],
+        "responses": {
+          "200": {
+            "description": "Store operating availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAvailability"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "400": {
-          "description": "Invalid input",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "401": {
-          "description": "Missing, invalid, expired or revoked session",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "403": {
-          "description": "Authenticated identity is not an active merchant",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "404": {
-          "description": "Store absent or inaccessible",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "403": {
+            "description": "Authenticated identity has no local mapping",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "409": {
-          "description": "Stale revision",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "503": {
-          "description": "Dependency unavailable; no protected data returned",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "404": {
+            "description": "Store absent or inaccessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           }
         }
       },
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
+      "put": {
+        "operationId": "SetStoreAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/SetStoreAvailabilityInput"
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "includeServiceAreas",
+            "in": "query",
+            "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "includeDeliverySources",
+            "in": "query",
+            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated store operating availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAvailability"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Authenticated identity is not an active merchant",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Store absent or inaccessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStoreAvailabilityInput"
+              }
             }
           }
         }
       }
-    }
-  },
+    },
     "/operator/store-submissions": {
       "get": {
         "operationId": "ListStoreSubmissions",
@@ -1324,6 +1342,15 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "includeDeliverySources",
+            "in": "query",
+            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -1393,6 +1420,15 @@
             "name": "includeServiceAreas",
             "in": "query",
             "description": "Opt in to the serviceAreas projection; omission preserves the legacy response.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "includeDeliverySources",
+            "in": "query",
+            "description": "Opt in to storeDeliveryEnabled and platformDeliveryEnabled; omission preserves the legacy response.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -2623,114 +2659,117 @@
         "description": "Read the committed order for the authenticated customer and original checkout request ID without creating or changing an order. A 404 means no matching committed order is visible, not proof an earlier in-flight command failed. Reconcile only the same original intent."
       }
     },
-      "/orders/checkout-journeys": {
-        "get": {
-          "operationId": "ListCheckoutJourneys",
-          "parameters": [
-            {
-              "name": "beforeJourneyId",
-              "in": "query",
-              "schema": {"type": "string", "format": "uuid"}
+    "/orders/checkout-journeys": {
+      "get": {
+        "operationId": "ListCheckoutJourneys",
+        "parameters": [
+          {
+            "name": "beforeJourneyId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "default": 10
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent owner-scoped checkout journey history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "maxItems": 20,
+                  "items": {
+                    "$ref": "#/components/schemas/CheckoutJourneyHistory"
+                  }
+                }
+              }
             },
-            {
-              "name": "limit",
-              "in": "query",
-              "schema": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 20,
-                "default": 10
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
-          ],
-          "responses": {
-            "200": {
-              "description": "Recent owner-scoped checkout journey history",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "maxItems": 20,
-                    "items": {
-                      "$ref": "#/components/schemas/CheckoutJourneyHistory"
-                    }
-                  }
-                }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             },
-            "401": {
-              "description": "Missing, invalid, expired or revoked session",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
+              }
+            }
+          },
+          "403": {
+            "description": "Role is not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             },
-            "403": {
-              "description": "Role is not permitted",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             },
-            "503": {
-              "description": "Service unavailable",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/Error"
-                  }
-                }
-              },
-              "headers": {
-                "Cache-Control": {
-                  "schema": {
-                    "type": "string",
-                    "enum": [
-                      "no-store"
-                    ]
-                  }
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
               }
             }
           }
         }
-      },
+      }
+    },
     "/orders/checkout-journey": {
       "get": {
         "operationId": "GetCheckoutJourney",
@@ -9255,6 +9294,12 @@
             "items": {
               "$ref": "#/components/schemas/ActiveServiceArea"
             }
+          },
+          "storeDeliveryEnabled": {
+            "type": "boolean"
+          },
+          "platformDeliveryEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -9316,6 +9361,12 @@
             "items": {
               "$ref": "#/components/schemas/ActiveServiceArea"
             }
+          },
+          "storeDeliveryEnabled": {
+            "type": "boolean"
+          },
+          "platformDeliveryEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -9363,6 +9414,12 @@
           "serviceAreaIds": {
             "$ref": "#/components/schemas/ServiceAreaIdList",
             "description": "Replace the Store's target service areas using active Operator-managed IDs. When omitted, saved service areas are preserved."
+          },
+          "storeDeliveryEnabled": {
+            "type": "boolean"
+          },
+          "platformDeliveryEnabled": {
+            "type": "boolean"
           }
         }
       },
@@ -9613,7 +9670,10 @@
       },
       "DeliverySource": {
         "type": "string",
-        "enum": ["bthwani", "store"]
+        "enum": [
+          "bthwani",
+          "store"
+        ]
       },
       "DeliveryDestinationInput": {
         "type": "object",

@@ -875,38 +875,45 @@ test('reviewed mixed and free pickup orders preserve exact prices and payment se
 test('store operating availability and published store eligibility enforce contracts',async()=>{
  const week=[[],[],[],[],[],[],[]];
  const area={cityId:1,countryCode:'YE',cityName:'عدن',serviceAreaId:3,serviceAreaName:'المعلا'};
- const pubOpen={id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,serviceAreas:[]};
+ const pubOpen={id:7,name:'متجر التفاؤل',city:'صنعاء',address:'شارع حدة',activity:'بقالة',acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,serviceAreas:[]};
  const pubPaused={...pubOpen,id:8,acceptingOrders:false,pauseReason:'جرد المخزون',deliveryEnabled:false};
- const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
- const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
+ const availOpen={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'1'};
+ const availPaused={acceptingOrders:false,pauseReason:'جرد المخزون',pickupEnabled:true,deliveryEnabled:false,storeDeliveryEnabled:true,platformDeliveryEnabled:true,scheduleEnabled:false,openNow:true,timeZone:'Asia/Aden',weeklyHours:week,closedDates:[],serviceAreas:[],revision:'2'};
  try{
   fixture([{...pubOpen,serviceAreas:[area]},pubPaused]);
   assert.deepEqual(await client('browser').marketplace(),[{...pubOpen,serviceAreas:[area]},pubPaused]);
-  for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}],[{...pubOpen,serviceAreas:[{...area,countryCode:'ye'}]}],[{...pubOpen,serviceAreas:[area,area]}]]){
+  for(const bad of [[{...pubOpen,acceptingOrders:'yes'}],[{...pubOpen,pauseReason:'سبب'}],[{...pubOpen,pickupEnabled:false,deliveryEnabled:false}],[{...pubOpen,pickupEnabled:'yes'}],[{...pubOpen,extra:1}],[{...pubPaused,pauseReason:' محاط'}],[{...pubOpen,scheduleEnabled:false,openNow:false}],[{...pubOpen,scheduleEnabled:true,openNow:true}],[{...pubOpen,serviceAreas:[{...area,countryCode:'ye'}]}],[{...pubOpen,serviceAreas:[area,area]}],[{...pubOpen,storeDeliveryEnabled:'yes'}],[{...pubOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]]){
    fixture(bad);
    await assert.rejects(client('browser').marketplace(),rejected(503));
   }
 
   const legacyPublished={...pubOpen};
   delete legacyPublished.serviceAreas;
+  delete legacyPublished.storeDeliveryEnabled;
+  delete legacyPublished.platformDeliveryEnabled;
   fixture([legacyPublished]);
   assert.deepEqual(await client('browser').marketplace(),[pubOpen]);
 
   const legacyAvailability={...availOpen};
   delete legacyAvailability.serviceAreas;
+  delete legacyAvailability.storeDeliveryEnabled;
+  delete legacyAvailability.platformDeliveryEnabled;
   const legacyRead=fixture(legacyAvailability);
   assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
   assert.equal(new URL(legacyRead[0].url).searchParams.get('includeServiceAreas'),'true');
+  assert.equal(new URL(legacyRead[0].url).searchParams.get('includeDeliverySources'),'true');
   const oldWrite={...legacyAvailability,revision:'2'};
   fixture(oldWrite);
   const availabilityInput={acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1'};
   assert.deepEqual(await client('native').setStoreAvailability(native,7,availabilityInput),{...availOpen,revision:'2'});
   fixture(oldWrite);
   await assert.rejects(client('native').setStoreAvailability(native,7,{...availabilityInput,serviceAreaIds:[]}),rejected(503));
+  fixture(oldWrite);
+  await assert.rejects(client('native').setStoreAvailability(native,7,{...availabilityInput,storeDeliveryEnabled:false,platformDeliveryEnabled:true}),rejected(503));
 
   fixture(availOpen);
   assert.deepEqual(await client('native').storeAvailability(native,7),availOpen);
-  for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1},{...availOpen,closedDates:['2027-02-29']},{...availOpen,closedDates:['2027-01-01','2027-01-01']},{...availOpen,scheduleEnabled:false,openNow:false},{...availOpen,scheduleEnabled:true,openNow:true},{...availOpen,serviceAreas:[{...area,cityName:' عدن'}]},{...availOpen,serviceAreas:[area,area]}]){
+  for(const bad of [{...availOpen,pauseReason:'سبب'},{...availOpen,pickupEnabled:false,deliveryEnabled:false},{...availOpen,deliveryEnabled:'no'},{...availOpen,revision:'0'},{...availOpen,acceptingOrders:'yes'},{...availOpen,extra:1},{...availOpen,closedDates:['2027-02-29']},{...availOpen,closedDates:['2027-01-01','2027-01-01']},{...availOpen,scheduleEnabled:false,openNow:false},{...availOpen,scheduleEnabled:true,openNow:true},{...availOpen,serviceAreas:[{...area,cityName:' عدن'}]},{...availOpen,serviceAreas:[area,area]},{...availOpen,storeDeliveryEnabled:'yes'},{...availOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:false}]){
    fixture(bad);
    await assert.rejects(client('native').storeAvailability(native,7),rejected(503));
   }
@@ -923,6 +930,7 @@ test('store operating availability and published store eligibility enforce contr
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1',closedDates:['2027-01-01','2027-01-01']}),rejected(400));
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1',serviceAreaIds:[0]}),rejected(400));
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:false,pauseReason:'جرد',pickupEnabled:true,deliveryEnabled:true,revision:'1',serviceAreaIds:[3,3]}),rejected(400));
+  await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',storeDeliveryEnabled:false,platformDeliveryEnabled:false}),rejected(400));
   assert.equal(badReqs.length,0);
 
   assert.equal(isValidServiceAreaIds([]),true);
@@ -960,6 +968,9 @@ test('store operating availability and published store eligibility enforce contr
   const areasReq=fixture({...availOpen,serviceAreas:[area,area2],revision:'2'});
   assert.deepEqual(await client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',serviceAreaIds:[9,3]}),{...availOpen,serviceAreas:[area,area2],revision:'2'});
   assert.deepEqual(await areasReq[0].json(),{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',serviceAreaIds:[3,9]});
+  const sourcesReq=fixture({...availOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:true,revision:'2'});
+  assert.deepEqual(await client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',storeDeliveryEnabled:false,platformDeliveryEnabled:true}),{...availOpen,storeDeliveryEnabled:false,platformDeliveryEnabled:true,revision:'2'});
+  assert.deepEqual(await sourcesReq[0].json(),{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',storeDeliveryEnabled:false,platformDeliveryEnabled:true});
   fixture({...availOpen,serviceAreas:[area],revision:'2'});
   await assert.rejects(client('native').setStoreAvailability(native,7,{acceptingOrders:true,pauseReason:'',pickupEnabled:true,deliveryEnabled:true,revision:'1',serviceAreaIds:[3,9]}),rejected(503));
 

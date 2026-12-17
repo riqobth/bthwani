@@ -33,7 +33,7 @@ async function verify(){
   stage='reject invalid direct Store and recover from marketplace read failure';
   await navigate(`${url}/?shop=0`);
   await page.getByText('تعذّر عرض المتجر.',{exact:true}).waitFor();
-  await page.route(`${url}/public/stores?includeServiceAreas=true`,route=>route.abort(),{times:1});
+  await page.route(`${url}/public/stores?*`,route=>route.abort(),{times:1});
   await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
   await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).press('Enter');
@@ -160,7 +160,7 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await shortcuts.getByRole('button').count(),2);
    stage='review Store baskets independently before initiating checkout';
-   const secondRead=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true';
+   const secondRead=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
    const failedRead=page.waitForResponse(r=>r.url()===secondRead&&r.status()===503);
    await page.route(secondRead,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
    const reviewWrites=[];
@@ -421,7 +421,7 @@ async function verify(){
    await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
    assert.equal(await secondLine.inputValue(),'2');
    stage='restore owned basket independently of marketplace listing and recovery';
-   const directoryURL=url+'/public/stores?includeServiceAreas=true';
+   const directoryURL=url+'/public/stores?includeServiceAreas=true&includeDeliverySources=true';
    const withoutSecond=async route=>{
     const result=await route.fetch();
     assert.equal(result.status(),200);
@@ -452,7 +452,7 @@ async function verify(){
    await page.unroute(directoryURL,directoryOutage);
    console.log('PASS owned Orders and unlisted Store basket stay reachable without the public marketplace');
    stage='discard only an unavailable Store basket on explicit confirmation';
-   const secondProfileURL=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true';
+   const secondProfileURL=url+'/public/stores/'+secondStoreId+'?includeServiceAreas=true&includeDeliverySources=true';
    const temporary=route=>route.fulfill({status:503,json:{code:'unavailable'}});
    const removed=route=>route.fulfill({status:404,json:{code:'not_found'}});
    const discard=page.getByRole('button',{name:'إفراغ سلة المتجر غير المتاح',exact:true});
@@ -521,7 +521,7 @@ async function verify(){
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
    assert.equal(await acceptsNow.getAttribute('aria-pressed'),'true');
    const refreshMarket=page.getByRole('button',{name:'تحديث المتاجر',exact:true});
-   const marketRead=page.waitForResponse(r=>r.url()===url+'/public/stores?includeServiceAreas=true'&&r.request().method()==='GET');
+   const marketRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/public/stores'&&r.request().method()==='GET');
    await refreshMarket.click();
    assert.equal((await marketRead).status(),200);
    await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
@@ -546,7 +546,7 @@ async function verify(){
    latestAvail=await openSchedule.json();
    assert.equal(latestAvail.openNow,true);
    const storeURL=page.url();
-   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true';
+   const storeRead=url+'/public/stores/'+storeId+'?includeServiceAreas=true&includeDeliverySources=true';
    const checkoutWrites=[];
    const trackWrites=request=>{
     const pathname=new URL(request.url()).pathname;

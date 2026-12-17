@@ -39,6 +39,59 @@ async function verify() {
    await page.getByText('دخول',{exact:true}).click();
    return page;
   };
+  if(process.argv[2]==='sources'){
+   const merchantContext=await browser.newContext();
+   const merchant=await merchantContext.newPage({viewport:{width:390,height:844}});
+   const merchantRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/merchant/dist');
+   await merchant.route(url+'/**',route=>{
+    const pathname=new URL(route.request().url()).pathname;
+    if(pathname==='/')return route.fulfill({path:path.join(merchantRoot,'index.html')});
+    if(pathname.startsWith('/_expo/')||pathname.startsWith('/assets/')){
+     const file=path.resolve(merchantRoot,'.'+pathname);
+     assert.ok(file.startsWith(merchantRoot+path.sep));
+     return route.fulfill({path:file});
+    }
+    return route.continue();
+   });
+   await coverage.start(merchant,'merchant',url);
+   await merchant.goto(url);
+   await verifyBrandFont(merchant,'merchant');
+   await merchant.getByLabel('البريد الإلكتروني').fill(merchantLogin[0]);
+   await merchant.getByLabel('كلمة المرور').fill(merchantLogin[1]);
+   await merchant.getByText('دخول',{exact:true}).click();
+   await merchant.getByText(storeName,{exact:true}).first().click();
+   const sourcesGroup=merchant.getByTestId('delivery-source-settings');
+   await sourcesGroup.waitFor();
+   const disableRes=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+review.storeId+'/availability'&&r.request().method()==='PUT');
+   await sourcesGroup.getByText('كابتن المتجر',{exact:true}).click();
+   await merchant.getByText('حفظ طرق الخدمة',{exact:true}).click();
+   const disabledJson=await (await disableRes).json();
+   assert.equal(disabledJson.storeDeliveryEnabled,false);
+   assert.equal(disabledJson.platformDeliveryEnabled,true);
+
+   const buyer=await open('customer',customer);
+   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
+   const handoverGroup=buyer.getByTestId('checkout-handover-choice');
+   await handoverGroup.waitFor();
+   assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
+   assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),0);
+
+   const enableRes=merchant.waitForResponse(r=>new URL(r.url()).pathname==='/stores/'+review.storeId+'/availability'&&r.request().method()==='PUT');
+   await sourcesGroup.getByText('كابتن المتجر',{exact:true}).click();
+   await merchant.getByText('حفظ طرق الخدمة',{exact:true}).click();
+   const enabledJson=await (await enableRes).json();
+   assert.equal(enabledJson.storeDeliveryEnabled,true);
+   assert.equal(enabledJson.platformDeliveryEnabled,true);
+
+   await buyer.reload();
+   await handoverGroup.waitFor();
+   assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
+   assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
+   for(const page of [buyer,merchant])assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   console.log('PASS Store delivery sources UI toggle and Customer filtering');
+   return;
+  }
   const courier=await open('captain',captain);
   const buyer=await open('customer',customer);
   if(process.argv[2]==='platform'){

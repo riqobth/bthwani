@@ -219,3 +219,31 @@ func TestServiceAreasFromJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestDeliverySourcesDecodeAndProjection(t *testing.T) {
+	input, rev, ok := decodeSetStoreAvailability(strings.NewReader(
+		`{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","storeDeliveryEnabled":false,"platformDeliveryEnabled":true}`,
+	))
+	if !ok || rev != 3 || input.StoreDeliveryEnabled == nil || *input.StoreDeliveryEnabled ||
+		input.PlatformDeliveryEnabled == nil || !*input.PlatformDeliveryEnabled {
+		t.Fatalf("expected valid delivery sources decode, got ok=%v input=%+v", ok, input)
+	}
+
+	for _, bad := range []string{
+		`{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","storeDeliveryEnabled":"yes"}`,
+		`{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","platformDeliveryEnabled":1}`,
+		`{"acceptingOrders":true,"pauseReason":"","pickupEnabled":true,"deliveryEnabled":true,"revision":"3","storeDeliveryEnabled":false,"platformDeliveryEnabled":false}`,
+	} {
+		if _, _, ok := decodeSetStoreAvailability(strings.NewReader(bad)); ok {
+			t.Errorf("expected delivery sources decode failure for %s", bad)
+		}
+	}
+
+	if s, p := deliverySourcesProjection(true, false, nil); s != nil || p != nil {
+		t.Fatalf("expected nil projection when opt-in omitted, got s=%v p=%v", s, p)
+	}
+	flag := true
+	if s, p := deliverySourcesProjection(true, false, &flag); s == nil || !*s || p == nil || *p {
+		t.Fatalf("expected opt-in projection (true, false), got s=%v p=%v", s, p)
+	}
+}

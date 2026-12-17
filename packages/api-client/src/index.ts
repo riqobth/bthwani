@@ -275,7 +275,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    return saved;
   }),
   marketplace:()=>bounded(async signal=>{
-   const r=await api.GET('/public/stores',{signal,params:{query:{includeServiceAreas:true}}});
+   const r=await api.GET('/public/stores',{signal,params:{query:{includeServiceAreas:true,includeDeliverySources:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data))throw new ServiceError(503);
    const stores=r.data.map(parsePublished);
@@ -285,7 +285,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   shop:(id:number)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
    const params={path:{id}};
-   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
+   const [profile,items]=await Promise.all([api.GET('/public/stores/{id}',{signal,params:{...params,query:{includeServiceAreas:true,includeDeliverySources:true}}}),api.GET('/public/stores/{id}/items',{signal,params})]);
    for(const r of [profile,items])if(!r.response.ok)throw new ServiceError(r.response.status);
    const store=parsePublished(profile.data);
    if(store.id!==id||!Array.isArray(items.data))throw new ServiceError(503);
@@ -451,7 +451,7 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
   }),
   storeAvailability:(s:Session,id:number):Promise<StoreAvailability>=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/availability',{signal,headers:headers(s),params:{path:{id},query:{includeServiceAreas:true}}});
+   const r=await api.GET('/stores/{id}/availability',{signal,headers:headers(s),params:{path:{id},query:{includeServiceAreas:true,includeDeliverySources:true}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return parseStoreAvailability(r.data);
   }),
@@ -459,9 +459,14 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const hasWeeklySettings=body.scheduleEnabled!==undefined||body.weeklyHours!==undefined;
    const hasClosureSettings=body.closedDates!==undefined;
    const hasServiceAreas=body.serviceAreaIds!==undefined;
+   const hasStoreDelivery=body.storeDeliveryEnabled!==undefined;
+   const hasPlatformDelivery=body.platformDeliveryEnabled!==undefined;
    if(!storeId(id)||typeof body.acceptingOrders!=='boolean'||
     typeof body.pickupEnabled!=='boolean'||typeof body.deliveryEnabled!=='boolean'||
     (!body.pickupEnabled&&!body.deliveryEnabled)||
+    (hasStoreDelivery&&typeof body.storeDeliveryEnabled!=='boolean')||
+    (hasPlatformDelivery&&typeof body.platformDeliveryEnabled!=='boolean')||
+    (body.deliveryEnabled&&body.storeDeliveryEnabled===false&&body.platformDeliveryEnabled===false)||
     (hasWeeklySettings&&(typeof body.scheduleEnabled!=='boolean'||!isValidWeeklyHours(body.weeklyHours)))||
     (hasClosureSettings&&!isValidScheduleClosureDates(body.closedDates))||
     (hasServiceAreas&&!isValidServiceAreaIds(body.serviceAreaIds))||
@@ -470,18 +475,23 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
    const serviceAreaIds=body.serviceAreaIds?.slice().sort((left,right)=>left-right);
    const reason=optionalTrimmedText(body.pauseReason,200,false,400);
    if(body.acceptingOrders&&reason!=='')throw new ServiceError(400);
-   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id},query:{includeServiceAreas:true}},body:{
+   const r=await api.PUT('/stores/{id}/availability',{signal,headers:writeHeaders(s),params:{path:{id},query:{includeServiceAreas:true,includeDeliverySources:true}},body:{
     acceptingOrders:body.acceptingOrders,pauseReason:reason,
     pickupEnabled:body.pickupEnabled,deliveryEnabled:body.deliveryEnabled,revision:body.revision,
     ...(hasWeeklySettings?{scheduleEnabled:body.scheduleEnabled,weeklyHours:body.weeklyHours}:{}),
     ...(hasClosureSettings?{closedDates}:{}),
     ...(hasServiceAreas?{serviceAreaIds}:{}),
+    ...(hasStoreDelivery?{storeDeliveryEnabled:body.storeDeliveryEnabled}:{}),
+    ...(hasPlatformDelivery?{platformDeliveryEnabled:body.platformDeliveryEnabled}:{}),
    }});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(hasServiceAreas&&(!r.data||!Object.hasOwn(r.data,'serviceAreas')))throw new ServiceError(503);
+   if((hasStoreDelivery||hasPlatformDelivery)&&(!r.data||!Object.hasOwn(r.data,'storeDeliveryEnabled')||!Object.hasOwn(r.data,'platformDeliveryEnabled')))throw new ServiceError(503);
    const saved=parseStoreAvailability(r.data);
    if(saved.acceptingOrders!==body.acceptingOrders||saved.pauseReason!==reason||
     saved.pickupEnabled!==body.pickupEnabled||saved.deliveryEnabled!==body.deliveryEnabled||
+    (hasStoreDelivery&&saved.storeDeliveryEnabled!==body.storeDeliveryEnabled)||
+    (hasPlatformDelivery&&saved.platformDeliveryEnabled!==body.platformDeliveryEnabled)||
     (hasWeeklySettings&&(saved.scheduleEnabled!==body.scheduleEnabled||!body.weeklyHours||!sameWeeklyHours(saved.weeklyHours,body.weeklyHours)))||
     (hasClosureSettings&&JSON.stringify(saved.closedDates)!==JSON.stringify(closedDates))||
     (hasServiceAreas&&JSON.stringify(saved.serviceAreas.map(area=>area.serviceAreaId).sort((left,right)=>left-right))!==JSON.stringify(serviceAreaIds))||

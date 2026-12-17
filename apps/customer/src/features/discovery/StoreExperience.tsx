@@ -195,7 +195,9 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
- const [deliverySource,setDeliverySource]=useState<DeliverySource>('bthwani');
+ const storeDeliveryOk=store.deliveryEnabled&&store.storeDeliveryEnabled;
+ const platformDeliveryOk=store.deliveryEnabled&&store.platformDeliveryEnabled;
+ const [deliverySource,setDeliverySource]=useState<DeliverySource>(()=>platformDeliveryOk?'bthwani':'store');
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [address,setAddress]=useState('');
@@ -205,6 +207,7 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
+ const effectiveSource:DeliverySource=(deliverySource==='store'&&storeDeliveryOk)?'store':(deliverySource==='bthwani'&&platformDeliveryOk)?'bthwani':(platformDeliveryOk?'bthwani':'store');
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
@@ -212,7 +215,7 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
   trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
   trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
  const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveAreaId!==undefined?
-  {handoverMethod:'delivery',deliverySource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
+  {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup'}:{};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
   <Stack gap="xs">
@@ -243,10 +246,10 @@ function CartReview({review,busy,locked,signedIn,store,onRemove,onClear,onChecko
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
     <Row gap="sm" flexWrap="wrap">
-     <Button compact selected={effectiveMethod==='delivery'&&deliverySource==='bthwani'} variant={effectiveMethod==='delivery'&&deliverySource==='bthwani'?'primary':'secondary'}
-      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>
-     <Button compact selected={effectiveMethod==='delivery'&&deliverySource==='store'} variant={effectiveMethod==='delivery'&&deliverySource==='store'?'primary':'secondary'}
-      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>
+     {platformDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='bthwani'} variant={effectiveMethod==='delivery'&&effectiveSource==='bthwani'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('bthwani')}}>كابتن بثواني</Button>:null}
+     {storeDeliveryOk?<Button compact selected={effectiveMethod==='delivery'&&effectiveSource==='store'} variant={effectiveMethod==='delivery'&&effectiveSource==='store'?'primary':'secondary'}
+      disabled={busy} onPress={()=>{setHandoverMethod('delivery');setDeliverySource('store')}}>كابتن المتجر</Button>:null}
      {store.pickupEnabled?<Button compact selected={effectiveMethod==='pickup'} variant={effectiveMethod==='pickup'?'primary':'secondary'}
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
     </Row>
