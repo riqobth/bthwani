@@ -197,7 +197,7 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
  const storeDeliveryOk=store.deliveryEnabled&&store.storeDeliveryEnabled;
  const platformDeliveryOk=store.deliveryEnabled&&store.platformDeliveryEnabled;
- const [deliverySource,setDeliverySource]=useState<DeliverySource>(()=>platformDeliveryOk?'bthwani':'store');
+ const [deliverySource,setDeliverySource]=useState<DeliverySource>();
  const [selectedAreaId,setSelectedAreaId]=useState<number|undefined>(()=>store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const [recipientName,setRecipientName]=useState('');
  const [street,setStreet]=useState<{areaId:number;value:string}>();
@@ -206,7 +206,10 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
- const effectiveSource:DeliverySource=(deliverySource==='store'&&storeDeliveryOk)?'store':(deliverySource==='bthwani'&&platformDeliveryOk)?'bthwani':(platformDeliveryOk?'bthwani':'store');
+ const selectedSourceAvailable=deliverySource==='store'?storeDeliveryOk:platformDeliveryOk;
+ const effectiveSource=deliverySource===undefined?
+  (platformDeliveryOk?'bthwani':storeDeliveryOk?'store':undefined):
+  (selectedSourceAvailable?deliverySource:undefined);
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
  useEffect(()=>{
@@ -215,10 +218,10 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
  if(!review.lines.length)return null;
  const trimmedRecipient=recipientName.trim();
  const trimmedAddress=address.trim();
- const deliveryValid=effectiveAreaId!==undefined&&
+ const deliveryValid=effectiveSource!==undefined&&effectiveAreaId!==undefined&&
   trimmedRecipient.length>0&&Array.from(trimmedRecipient).length<=100&&validDraftText(trimmedRecipient)&&
   trimmedAddress.length>0&&Array.from(trimmedAddress).length<=240&&validDraftText(trimmedAddress);
- const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveAreaId!==undefined?
+ const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup'}:{};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
@@ -258,6 +261,9 @@ function CartReview({review,busy,locked,signedIn,store,savedAddresses,onRemove,o
       disabled={busy} onPress={()=>setHandoverMethod('pickup')}>الاستلام من المتجر</Button>:null}
     </Row>
     {effectiveMethod==='delivery'?<Stack gap="sm">
+     {effectiveSource===undefined?<Body role="alert" color="warning">
+      جهة التوصيل المختارة لم تعد متاحة. اختر طريقة تسليم متاحة.
+     </Body>:null}
      {signedIn&&savedAddresses.length>0?<Stack gap="xs" testID="checkout-saved-addresses">
       <Body color="muted">العناوين المحفوظة</Body>
       <Row gap="xs" flexWrap="wrap">

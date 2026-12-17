@@ -7,3 +7,5 @@
 | T03 | Qualify Chrome E2E at the coherent acceptance checkpoint using `verify_dev.py --runtime-only` with Merchant disabling `store` delivery, Customer seeing only `bthwani`, raw API `'store'` order returning 409, and Merchant re-enabling. | The affected delivery journey passes with zero page errors at mobile and desktop viewports. Reuse valid evidence during edits; run the full harness at applicable acceptance. |
 
 Exercise a temporary service-area directory failure in the existing Merchant sources Chrome scenario: previously assigned zones cannot be removed or overwritten, a separate service-method edit still persists, and targeted retry renders the unchanged assigned zone selected. Confirm Customer reflects each source toggle.
+
+While the Customer has an address and an explicitly selected Store Captain, disable that source in Merchant settings and refresh the Store. Verify the address stays, confirmation is blocked, and explicitly choosing BTHWANI Captain restores confirmation.
