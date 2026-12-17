@@ -7,8 +7,8 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only']):
- raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only]')
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only']):
+ raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
 pg='postgres@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328'
@@ -105,8 +105,9 @@ try:
   return sp.run([*migration,*args],env=migration_env,capture_output=True,text=True,timeout=100)
  version=lambda:sql('SELECT max(version_id) FROM public.goose_db_version WHERE is_applied')
  latest=max(int(path.name.split('_',1)[0]) for path in (P/'database/migrations').glob('*.sql'))
- check('runtime reaches latest migration',migrate().returncode==0 and version()==str(latest))
- check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate().stdout)
+ target=('71',) if sys.argv[1:]==['--pickup-upgrade-only'] else ()
+ check('runtime reaches requested migration',migrate(*target).returncode==0 and version()==(target[0] if target else str(latest)))
+ check('draft repeat is a no-op','MIGRATION_APPLIED_COUNT 0' in migrate(*target).stdout)
  stage='kratos config'
  with tempfile.TemporaryDirectory(prefix='bthwani-identity-fixture-') as td:
   t=pathlib.Path(td);t.chmod(0o755)
@@ -267,7 +268,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -385,6 +386,32 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
+   if sys.argv[1:]==['--pickup-upgrade-only']:
+    stage='v71 historical branch checkout before upgrade'
+    branch='d9720000-0000-4000-8000-000000000001'
+    store=f'/stores/{f_store_id}'
+    path=store+'/branches/'+branch
+    assert call(url,path,'PUT',{'name':'فرع قبل الترقية','address':'شارع قبل الترقية 1','serviceAreaId':f_zone['id'],'enabled':True,'pickupPublic':True,'revision':'0'},token(a[1]))[0]==200
+    payload={'requestId':'d9720000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'pickup',
+       'pickupSelection':{'branchId':branch,'revision':'1'},'items':[{'itemId':f_item['id'],'quantity':1}]}
+    st,original=call(url,'/orders','POST',payload,token(b[1]))
+    assert st==200
+    order_id=original['id']
+    scope=f"{store}/items/{f_item['id']}/stock/locations"
+    stock=sql(f"SELECT r.stock_id FROM inventory.reservations r JOIN inventory.stock s ON s.id=r.stock_id WHERE r.order_id={order_id} AND s.branch_id IS NULL AND r.state='held'")
+    check('v71 branch address order originally held unlocated Stock',original['pickupLocation']['branchId']==branch and bool(stock) and get(scope,a[1])[1]['availableQty']==9)
+    stage='v71 branch checkout upgrade and replay'
+    check('v72 migration succeeds on active historical branch checkout',migrate('72').returncode==0 and version()=='72')
+    check('historical branch checkout replays the same immutable result although branch Stock is empty',call(url,'/orders','POST',payload,token(b[1]))==(200,original) and
+        call(url,'/orders','POST',{**payload,'requestId':'d9720000-0000-4000-8000-000000000003'},token(b[1]))[0]==409 and
+        sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='reserve'")=='1')
+    check('upgrade preserves original allocation and cancellation restores only that original unlocated Stock',
+       sql(f"SELECT stock_id::text||':'||catalog_stock_id::text FROM commerce.order_items WHERE order_id={order_id}")==stock+':'+stock and
+       call(url,f"/orders/{order_id}/cancel",'POST',{'revision':original['revision']},token(b[1]))[0]==200 and
+       get(scope,a[1])[1]['availableQty']==10 and get(scope,a[1])[1]['branches'][0]['availableQty']==0 and
+       sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order_id} AND kind='release' AND stock_id='{stock}'")=='1')
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
    if sys.argv[1:]==['--wallet-recovery-only']:
     stage='focused wallet credit recovery through Chrome reload'
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--wallet-recovery'],input=json.dumps([url,c[2:],None,2]),text=True,timeout=95,check=True)

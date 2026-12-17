@@ -6,3 +6,5 @@
 - Test two Customers competing for the final units and zero-price fulfillment.
 - Test independent per-location client validation, generated contracts, and
   build the affected Web and Expo bundles.
+- Use a retained v71 order with a branch address and unlocated hold to verify
+  replay and cancellation after v72, independently of a new branch order.
