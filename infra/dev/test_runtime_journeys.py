@@ -1,0 +1,36 @@
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+import unittest
+from unittest.mock import patch
+
+from runtime_journeys import main, select
+
+
+class RuntimeJourneysTest(unittest.TestCase):
+    def test_narrow_owners_do_not_schedule_other_journeys(self):
+        self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/stock-transfer-slot.ts"]), ("stock-transfer",))
+        self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("order-history-browser",))
+        self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
+
+    def test_returns_and_shared_inputs(self):
+        self.assertEqual(
+            select(["backend/internal/modules/commerce/return_inspections.go"]),
+            ("after-delivery-review", "return-payment-evidence"),
+        )
+        for changed in (None, ["backend/contracts/http/openapi.json"],
+                        ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
+            with self.subTest(changed=changed):
+                self.assertEqual(select(changed), (
+                    "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser"))
+
+    def test_pr_cli_uses_the_exact_base_and_prints_only_owned_modes(self):
+        base = "a" * 40
+        result = StringIO()
+        with patch("runtime_journeys.subprocess.check_output", return_value=b"apps/merchant/src/features/catalog/StockTransferPanel.tsx\0") as diff:
+            with redirect_stdout(result):
+                main(["--base", base])
+            diff.assert_called_once_with(["git", "diff", "--name-only", "-z", base + "...HEAD"])
+        self.assertEqual(result.getvalue(), "stock-transfer\n")
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            main(["--base", "main"])

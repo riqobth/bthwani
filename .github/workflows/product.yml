@@ -63,6 +63,7 @@ jobs:
       run_runtime: ${{ steps.set.outputs.run_runtime }}
       run_postman: ${{ steps.set.outputs.run_postman }}
       run_browser: ${{ steps.set.outputs.run_browser }}
+      focused_journeys: ${{ steps.set.outputs.focused_journeys }}
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
       run_fast_check_only: ${{ steps.set.outputs.run_fast_check_only }}
       pr_base: ${{ steps.set.outputs.pr_base }}
@@ -81,13 +82,19 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           emit() {
+            local browser="$6" focused=""
+            if [ "$4" = true ] && { [ "$EVENT_NAME" != 'workflow_dispatch' ] || [ "$browser" = true ]; }; then
+              focused="$(python3 -B infra/dev/runtime_journeys.py --base "$8")"
+              if [ -n "$focused" ]; then browser=true; fi
+            fi
             {
               echo "run_backend=$1"
               echo "run_database=$2"
               echo "run_frontend=$3"
               echo "run_runtime=$4"
               echo "run_postman=$5"
-              echo "run_browser=$6"
+              echo "run_browser=$browser"
+              echo "focused_journeys=$focused"
               echo "run_typecheck_only=$7"
               echo "pr_base=$8"
               echo "run_fast_check_only=${9:-false}"
@@ -141,7 +148,8 @@ jobs:
           rp=false; rbr=false
           { [ "$rb" = true ] || [ "$rd" = true ]; } && rp=true
           { [ "$rf" = true ] || [ "$rr" = true ]; } && rbr=true
-          # Backend-only PRs run Postman contract verification without rebuilding non-Merchant browser bundles.
+          # Backend-only PRs default to Postman without the full browser bundle;
+          # emit enables the browser when a focused product journey is affected.
           if [ "$rf" = false ] && [ "$rb" = true ]; then rbr=false; fi
           emit "$rb" "$rd" "$rf" "$rr" "$rp" "$rbr" false "$PR_BASE"
       - name: Verify exact migration set before dependent jobs
@@ -363,6 +371,7 @@ jobs:
         if: needs.scope.outputs.run_runtime == 'true'
         env:
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
+          FOCUSED_JOURNEYS: ${{ needs.scope.outputs.focused_journeys }}
           RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
@@ -388,6 +397,11 @@ jobs:
           mkdir -p coverage/go-runtime
           GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
           if [ "$RUN_BROWSER" = true ]; then
+            # Capture real scoped journeys in the same qualified bundle and
+            # API coverage reports, without rebuilding either artifact.
+            for journey in $FOCUSED_JOURNEYS; do
+              GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py "--${journey}-only"
+            done
             node tests/journeys/_shared/browser-coverage.cjs coverage/browser.lcov
             test -s coverage/browser.lcov
           fi
