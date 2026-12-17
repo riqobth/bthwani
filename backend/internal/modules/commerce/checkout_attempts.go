@@ -42,11 +42,19 @@ func validReviewedCheckout(input httpapi.CreateOrderInput) bool {
 }
 
 func (a Commerce) SaveCheckoutAttempt(w http.ResponseWriter, r *http.Request) {
+	a.saveCheckoutAttempt(w, r, nil)
+}
+
+func (a Commerce) SaveCheckoutJourneyStore(w http.ResponseWriter, r *http.Request, params httpapi.SaveCheckoutJourneyStoreParams) {
+	a.saveCheckoutAttempt(w, r, &params.JourneyId)
+}
+
+func (a Commerce) saveCheckoutAttempt(w http.ResponseWriter, r *http.Request, journeyID *uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
-	if !httpapi.ValidJSONContentType(r) {
+	if !httpapi.ValidJSONContentType(r) || (journeyID != nil && *journeyID == uuid.Nil) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -60,9 +68,15 @@ func (a Commerce) SaveCheckoutAttempt(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	result, err := a.queries.SaveCheckoutAttempt(r.Context(), commercequeries.SaveCheckoutAttemptParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestKey: pgtype.UUID{Bytes: input.RequestId, Valid: true}, Reviewed: reviewed,
-	})
+	owner := pgtype.UUID{Bytes: subject, Valid: true}
+	requestKey := pgtype.UUID{Bytes: input.RequestId, Valid: true}
+	var result int64
+	if journeyID == nil {
+		result, err = a.queries.SaveCheckoutAttempt(r.Context(), commercequeries.SaveCheckoutAttemptParams{Subject: owner, RequestKey: requestKey, Reviewed: reviewed})
+	} else {
+		result, err = a.queries.SaveCheckoutJourneyStore(r.Context(), commercequeries.SaveCheckoutJourneyStoreParams{Subject: owner,
+			JourneyKey: pgtype.UUID{Bytes: *journeyID, Valid: true}, RequestKey: requestKey, Reviewed: reviewed})
+	}
 	switch {
 	case err != nil:
 		httpapi.WriteError(w, 503)
@@ -121,6 +135,31 @@ func (a Commerce) ListCheckoutAttempts(w http.ResponseWriter, r *http.Request) {
 		result = append(result, input)
 	}
 	httpapi.WriteJSON(w, 200, result)
+}
+
+func (a Commerce) GetCheckoutJourney(w http.ResponseWriter, r *http.Request, params httpapi.GetCheckoutJourneyParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	var key pgtype.UUID
+	if params.JourneyId != nil {
+		if *params.JourneyId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		key = pgtype.UUID{Bytes: *params.JourneyId, Valid: true}
+	}
+	raw, err := a.queries.ReadCheckoutJourney(r.Context(), commercequeries.ReadCheckoutJourneyParams{Subject: pgtype.UUID{Bytes: subject, Valid: true}, JourneyKey: key})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if bytes.Equal(raw, []byte("null")) {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
 
 func (a Commerce) CloseCheckoutAttempt(w http.ResponseWriter, r *http.Request, requestId uuid.UUID) {

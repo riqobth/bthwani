@@ -333,8 +333,10 @@ async function verify(){
    const firstReview={...result.request().postDataJSON(),requestId:randomUUID()};
    const browserWrites={Origin:url};
    const attemptsURL=url+'/orders/checkout-attempts';
+   const groupId=randomUUID();
+   const groupURL=url+'/orders/checkout-journey?journeyId='+groupId;
    for(const data of [firstReview,pendingReview]){
-    const prepared=await page.request.put(url+'/orders/checkout-attempt',{headers:browserWrites,data});
+    const prepared=await page.request.put(groupURL,{headers:browserWrites,data});
     assert.equal(prepared.status(),200);
    }
    const lost=await page.request.post(url+'/orders',{headers:browserWrites,data:firstReview});
@@ -354,6 +356,22 @@ async function verify(){
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
    assert.equal(packWrites.length,writesBeforeRecovery);
+   const group=(await (await page.request.get(url+'/orders/checkout-journey')).json());
+   assert.equal(group.journeyId,groupId);
+   assert.deepEqual(group.stores.find(x=>x.storeId===storeId),
+    {requestId:firstReview.requestId,storeId,state:'recorded',orderId:committedAfterLoss.id});
+   assert.deepEqual(group.stores.find(x=>x.storeId===secondStoreId),
+    {requestId:pendingReview.requestId,storeId:secondStoreId,state:'pending',orderId:null});
+   await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+   await page.getByTestId(`basket-review-order-${committedAfterLoss.id}`).waitFor();
+   const storedSibling=page.getByTestId('checkout-journey-'+pendingReview.requestId);
+   await storedSibling.getByText('محاولة محفوظة بانتظار المتابعة',{exact:false}).waitFor();
+   await storedSibling.getByRole('button',{name:'عرض المحاولة المحفوظة',exact:true}).click();
+   await page.getByText('المتجر رقم '+secondStoreId+'. سنستعلم عن النتيجة قبل إعادة الحجز.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'استعادة نتائج مراجعة السلال',exact:true}).click();
+   await page.getByTestId(`basket-review-order-${committedAfterLoss.id}`).waitFor();
+
+
    const siblingReceipt=await page.request.get(url+'/orders/requests/'+pendingReview.requestId);
    assert.equal(siblingReceipt.status(),404);
    const afterStock=await (await page.request.get(url+'/public/stores/'+secondStoreId+'/items')).json();

@@ -1089,15 +1089,25 @@ try:
   abandon_path=attempt_path+'/'+abandoned['requestId']+'/close'
   check('no active attempt before reviewed preparation',get(attempt_path,a[1])[0]==404)
   stage='independent Store checkout recovery'
+  journey_key='82010000-0000-4000-8000-000000000098'
+  journey_path='/orders/checkout-journey?journeyId='+journey_key
+  check('unknown checkout journey is owner-private, including latest',get('/orders/checkout-journey',a[1])[0]==404 and get(journey_path,b[1])[0]==404)
   second_pending={**abandoned,'storeId':pub_id+100000,'requestId':'82010000-0000-4000-8000-000000000091'}
   first_pending={**abandoned,'requestId':'82010000-0000-4000-8000-000000000090'}
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-   distinct=list(pool.map(lambda body:call(url,attempt_path,'PUT',body,token(a[1])),[first_pending,second_pending]))
+   distinct=list(pool.map(lambda body:call(url,journey_path,'PUT',body,token(a[1])),[first_pending,second_pending]))
   check('concurrent reviews for separate Stores both persist',distinct==[(200,first_pending),(200,second_pending)])
+  summaries=[{'storeId':item['storeId'],'requestId':item['requestId'],'state':'pending','orderId':None} for item in [first_pending,second_pending]]
+  expected_journey={'journeyId':journey_key,'stores':summaries}
+  check('one durable owner-owned journey retains the two original requests and does not reserve',get(journey_path,a[1])==(200,expected_journey) and get('/orders/checkout-journey',a[1])==(200,expected_journey) and attempt_effects()==before_attempt)
+  check('cannot attach a foreign command to a known journey or move an existing child',call(url,journey_path,'PUT',{**second_pending,'requestId':'82010000-0000-4000-8000-000000000095'},token(b[1]))[0]==409 and call(url,'/orders/checkout-journey?journeyId=82010000-0000-4000-8000-000000000097','PUT',first_pending,token(a[1]))[0]==409 and get(journey_path,b[1])[0]==404 and get('/orders/checkout-attempts',b[1])==(200,[]))
+
   check('owner can recover every active Store; other accounts see none',get('/orders/checkout-attempts',a[1])==(200,[first_pending,second_pending]) and get('/orders/checkout-attempts',b[1])==(200,[]) and call(url,'/orders/checkout-attempts')[0]==401)
   for pending,remaining in ((first_pending,[second_pending]),(second_pending,[])):
    check('explicit close retires only the selected Store command',call(url,attempt_path+'/'+pending['requestId']+'/close','POST',None,token(a[1]))==(200,{'requestId':pending['requestId']}) and get('/orders/checkout-attempts',a[1])==(200,remaining))
   check('independent preparation and closure leave order, inventory and money untouched',attempt_effects()==before_attempt)
+  check('both closures remain traceable without creating either order',get(journey_path,a[1])==(200,{'journeyId':journey_key,'stores':[{**item,'state':'closed'} for item in summaries]}))
+
   check('reviewed preparation requires a linked actor and reviewed lines',call(url,attempt_path,'PUT',abandoned)[0]==401 and call(url,attempt_path,'PUT',{**abandoned,'items':[{'itemId':8201,'quantity':1}]},token(a[1]))[0]==400)
   # Competing reviewed saves from the same actor must converge to exactly
   # one active identity; retries of the winner must remain exact.

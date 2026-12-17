@@ -11,10 +11,10 @@ import type { CartDraftBook } from './useCartDraftBook';
 import { BasketReview } from './BasketReview';
 import { recordReviewOutcome,type BasketReviewFlow } from './basket-review-flow';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
+type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
-export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBook}:Props){
+export function Market({api,scope,busy,commit,pending,journey,owner,canEditDraft,draftBook}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
@@ -76,11 +76,18 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
   }
   return ()=>{active=false};
  },[api,shop,refresh]);
+ function resumeJourney(){
+  if(!scope||!journey)return;
+  showRecovery(null);
+  setReviewFlow({owner:scope,journeyId:journey.journeyId,outcomes:journey.stores.flatMap(store=>
+   store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
+ }
  function reserve(body:ReviewedCheckout,reconcile=false){
   if(!scope)return;
   commit(async(client,session)=>{
    // Persist before sending a reservation. No automatic write on restart.
-   const reviewed=reconcile?body:await client.saveCheckoutAttempt(session,body);
+   const journeyId=reviewFlow?.owner===scope&&reviewFlow.selectedStore===body.storeId?reviewFlow.journeyId:undefined;
+   const reviewed=reconcile?body:await client.saveCheckoutAttempt(session,body,journeyId);
    const existing=reconcile?await client.checkoutReceipt(session,reviewed):null;
    let saved=existing;
    if(!saved){
@@ -111,6 +118,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
   <Button disabled={busy} onPress={()=>showRecovery(null)}>متابعة التسوق في متاجر أخرى</Button>
+  {journey?<Button disabled={busy} onPress={resumeJourney}>استعادة نتائج مراجعة السلال</Button>:null}
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body align="right" emphasis="strong">{i.expected.title}</Body>
    <Body align="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
@@ -155,12 +163,22 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
   setReviewFlow(value=>value&&value.owner===scope?{...value,selectedStore:id}:value);
   openCanonicalStore(id);
  }
- if(shop===undefined&&currentReview)return <BasketReview key={currentReview.owner} carts={storesForScope}
-  shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
-  outcomes={currentReview.outcomes} stores={stores??[]}/>;
+ if(shop===undefined&&currentReview)return <Stack gap="md">
+  {journey&&journey.journeyId===currentReview.journeyId?<Stack gap="sm" padding="md" radius="card" background="surface">
+   <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
+   {journey.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
+    <Body align="right">المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
+    {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
+   </Stack>)}
+  </Stack>:null}
+  <BasketReview key={currentReview.owner} carts={storesForScope}
+   shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
+   outcomes={currentReview.outcomes} stores={stores??[]}/>
+ </Stack>;
 
 
  return <Stack gap="lg">
+  {journey&&scope?<Button disabled={busy} onPress={resumeJourney}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})
   </Button>:null}
@@ -173,7 +191,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
   </Row>
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
-   <Button variant="secondary" disabled={busy} onPress={()=>setReviewFlow({owner:scope,outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
+   <Button variant="secondary" disabled={busy} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
     {canDiscard&&(confirmDiscard?<Stack gap="sm">

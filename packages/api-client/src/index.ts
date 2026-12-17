@@ -317,10 +317,31 @@ export function productClient(apiUrl:string,identityUrl:string,mode:Session['mod
       new Set(attempts.map(a=>a.requestId)).size!==attempts.length)throw new ServiceError(503);
    return attempts;
   }),
-  saveCheckoutAttempt:(s:Session,body:ReviewedCheckout)=>bounded(async signal=>{
-   if(!contexts.has(s))throw new ServiceError(400);
+  checkoutJourney:(s:Session,journeyId?:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||(journeyId!==undefined&&!isNonNilUuid(journeyId)))throw new ServiceError(400);
+   const r=await api.GET('/orders/checkout-journey',{signal,headers:writeHeaders(s),
+    params:{query:journeyId===undefined?{}:{journeyId}}});
+   if(r.response.status===404||r.response.status===400&&journeyId===undefined)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const raw=record(r.data)?r.data:undefined;
+   if(!raw||!isNonNilUuid(raw.journeyId)||journeyId!==undefined&&raw.journeyId!==journeyId.toLowerCase()||
+      !Array.isArray(raw.stores)||raw.stores.length>40)throw new ServiceError(503);
+   const stores=raw.stores.map(value=>{
+    if(!record(value)||!isNonNilUuid(value.requestId)||!storeId(value.storeId)||
+       value.state!=='pending'&&value.state!=='closed'&&value.state!=='recorded'||
+       (value.state==='recorded'?!storeId(value.orderId):value.orderId!==null))throw new ServiceError(503);
+    return {requestId:value.requestId,storeId:value.storeId,state:value.state,orderId:value.orderId};
+   });
+   if(new Set(stores.map(value=>value.requestId)).size!==stores.length)throw new ServiceError(503);
+   return {journeyId:raw.journeyId,stores};
+  }),
+  saveCheckoutAttempt:(s:Session,body:ReviewedCheckout,journeyId?:string)=>bounded(async signal=>{
+   if(!contexts.has(s)||(journeyId!==undefined&&!isNonNilUuid(journeyId)))throw new ServiceError(400);
    const reviewed=parseReviewedCheckout(body,400);
-   const r=await api.PUT('/orders/checkout-attempt',{signal,headers:writeHeaders(s),body:reviewed});
+   const headers=writeHeaders(s);
+   const r=journeyId===undefined?
+    await api.PUT('/orders/checkout-attempt',{signal,headers,body:reviewed}):
+    await api.PUT('/orders/checkout-journey',{signal,headers,body:reviewed,params:{query:{journeyId}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const saved=parseReviewedCheckout(r.data);
    if(JSON.stringify(saved)!==JSON.stringify(reviewed))throw new ServiceError(503);
