@@ -10,7 +10,7 @@ import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
 import type { CartDraftBook } from './useCartDraftBook';
 
 type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
-type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null};
+type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
 export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBook}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
@@ -19,10 +19,12 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  const [query,setQuery]=useState('');
  const [filters,setFilters]=useState<StoreFilters>({});
  const [refresh,setRefresh]=useState(0);
+ const [discard,setDiscard]=useState<{owner:string|undefined;id:number}>();
  const data=read?.shop===shop&&read?.api===api&&read.refresh===refresh?read.data:undefined;
  const stores=Array.isArray(data)?data:undefined;
- const detail=Array.isArray(data)?undefined:data;
- const error=data===null;
+ const detail=data&&typeof data==='object'&&!Array.isArray(data)?data:undefined;
+ const unavailable=data==='not-found';
+ const error=data===null||unavailable;
  const {drafts,memoryOnly,sync,edit}=draftBook;
  const draftReady=canEditDraft&&drafts.owner===owner;
  const storesForScope=visibleDrafts(drafts,owner,draftReady);
@@ -53,7 +55,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
    if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
    return api.shop(Number(shop));
   }
-  void load().then(show,()=>show(null));
+  void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
   if(shop===undefined){
    void api.listActiveServiceAreas().then(areas=>{if(active)setServiceAreas(areas)},()=>{if(active)setServiceAreas([])});
   }
@@ -123,6 +125,11 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
  }
  const matches=stores&&searchPublishedStores(stores,query,filters);
  const loading=data===undefined;
+ const unavailableId=unavailable?Number(shop):0;
+ const canDiscard=draftReady&&unavailableId>0&&Object.keys(storesForScope[unavailableId]??{}).length>0;
+ const confirmDiscard=discard?.id===unavailableId&&discard.owner===owner;
+ function openStore(id:number){setDiscard(undefined);router.setParams({shop:String(id)})}
+
  return <Stack gap="lg">
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   <Row gap="sm" flexWrap="wrap">
@@ -131,12 +138,17 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBo
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
   </Row>
+  {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
-    <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':'تعذّر عرض المتجر.'}</Body>
+    <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
+    {canDiscard&&(confirmDiscard?<Stack gap="sm">
+     <Body>يؤثر إفراغ السلة على هذا المتجر فقط. لا يغيّر أي طلب مسجّل.</Body>
+     <Button variant="danger" disabled={busy} onPress={()=>{updateCart(unavailableId,()=>({}));setDiscard(undefined)}}>تأكيد إفراغ السلة</Button>
+     <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
+    </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches&&stores?<><StoreCartShortcuts stores={stores} carts={storesForScope} busy={busy} onOpen={id=>router.setParams({shop:String(id)})}/>
-    <MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
-     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/></>:
+   shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
+    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
     busy={busy} locked={!draftReady} signedIn={!!scope} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}

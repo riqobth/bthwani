@@ -34,16 +34,17 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 export function StoreCartShortcuts({stores,carts,busy,onOpen}:{
  stores:PublishedStore[];carts:StoreCarts;busy:boolean;onOpen:(id:number)=>void;
 }){
- const entries=stores.flatMap(store=>{
-  const count=Object.keys(carts[store.id]??{}).length;
-  return count?[{store,count}]:[];
+ const names=new Map(stores.map(store=>[store.id,store.name]));
+ const entries=Object.entries(carts).flatMap(([key,cart])=>{
+  const id=Number(key),count=Object.keys(cart).length;
+  return count?[{id,count,name:names.get(id)??`المتجر رقم ${id}`}]:[];
  });
  return entries.length?<Stack gap="sm" testID="store-cart-shortcuts">
   <SectionTitle align="right">سلال المتاجر</SectionTitle>
   <Body align="right">تتم مراجعة كل سلة وطلبها من متجرها.</Body>
-  {entries.map(({store,count})=><Row key={store.id} gap="sm" alignItems="center" flexWrap="wrap">
+  {entries.map(({id,count,name})=><Row key={id} gap="sm" alignItems="center" flexWrap="wrap">
    <Body align="right">{count} أصناف</Body>
-   <Button variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>فتح سلة {store.name}</Button>
+   <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة {name}</Button>
   </Row>)}
  </Stack>:null;
 }
