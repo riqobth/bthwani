@@ -75,11 +75,14 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
      throw error;
     }
    }
-   // Closing only after authoritative success preserves unknown outcomes.
-   await client.closeCheckoutAttempt(session,reviewed.requestId);
+   // The order is authoritative. Failure to acknowledge attempt closure cannot
+   // undo it or keep its submitted basket available for a new purchase.
    updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
    setRefresh(n=>n+1);
-   return 'تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
+   const confirmed='تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
+   try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
+   catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
+   return confirmed;
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
