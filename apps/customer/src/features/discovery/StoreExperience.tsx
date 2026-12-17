@@ -31,6 +31,23 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
+export function StoreCartShortcuts({stores,carts,busy,onOpen}:{
+ stores:PublishedStore[];carts:StoreCarts;busy:boolean;onOpen:(id:number)=>void;
+}){
+ const entries=stores.flatMap(store=>{
+  const count=Object.keys(carts[store.id]??{}).length;
+  return count?[{store,count}]:[];
+ });
+ return entries.length?<Stack gap="sm" testID="store-cart-shortcuts">
+  <SectionTitle align="right">سلال المتاجر</SectionTitle>
+  <Body align="right">تتم مراجعة كل سلة وطلبها من متجرها.</Body>
+  {entries.map(({store,count})=><Row key={store.id} gap="sm" alignItems="center" flexWrap="wrap">
+   <Body align="right">{count} أصناف</Body>
+   <Button variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>فتح سلة {store.name}</Button>
+  </Row>)}
+ </Stack>:null;
+}
+
 export function MarketplaceResults({stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen}:{
  filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];carts:StoreCarts;query:string;busy:boolean;
@@ -73,7 +90,7 @@ export function MarketplaceResults({stores,serviceAreas,carts,query,busy,filters
    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
    {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
   </Stack>:null}
-  {stores.map(store=><Stack key={store.id} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
+  {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
    <Stack gap="xs">
     <ItemTitle>{store.name}</ItemTitle>
     <Body color="muted">{store.city} · {store.activity}</Body>

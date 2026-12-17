@@ -1290,7 +1290,16 @@ try:
    pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' else None
    if pack_id is not None:
     check('Merchant fixed pack stored as exact unit, count and price',len(packs)==1 and packs[0]['unit']=='عبوة 250 غ' and packs[0]['stockQty']==8 and packs[0]['priceMinor']==300)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id,pack_id,d[1]]),text=True,timeout=140,check=True)
+   second_cart=None
+   if pack_id is not None:
+    second_store_id=op_pub_store['id']
+    st,second_offer=call(url,f'/stores/{second_store_id}/items','POST',{
+     'requestId':'e3234567-1111-4111-8111-111111111111','title':'Synthetic second cart item','unit':'piece',
+     'priceMinor':37,'currency':'YER','stockQty':4,'available':True,
+    },token(d[1]))
+    check('second Store cart fixture has an independent available offer',st==200 and second_offer['storeId']==second_store_id and second_offer['stockQty']==4)
+    second_cart=[second_store_id,second_offer['id'],other[2:]]
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-price-browser.cjs'],input=json.dumps([url,a[2:],pub_id,paid_id,free_id,pack_id,d[1],second_cart]),text=True,timeout=165,check=True)
    created_browser=[o for o in get('/orders',a[1])[1] if o['id'] not in before_browser]
    browser_free=[o for o in created_browser if o['totalMinor']==0]
    browser_mixed=[o for o in created_browser if o['totalMinor']==150]

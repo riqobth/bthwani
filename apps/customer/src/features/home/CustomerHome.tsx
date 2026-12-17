@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { Market } from '../discovery/Market';
-import type { CartDrafts } from '../discovery/cart';
+import { useCartDraftBook } from '../discovery/useCartDraftBook';
 import { ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
 import type { Order, PublishedStore, WalletBalance, ReviewedCheckout, Session } from '@bthwani/api-client';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
@@ -13,11 +12,11 @@ async function loadCustomer(client:Client,session:Session):Promise<Account[]>{
  return [{orders,wallet,attempt,stores}];
 }
 export default function Customer(){
- const [drafts,setDrafts]=useState<CartDrafts>({owner:undefined,stores:{}});
+ const draftBook=useCartDraftBook();
  // biome-ignore lint/a11y/useValidAriaRole: DeliveryBoard role is an app domain prop, not an ARIA role
  return <DeliveryBoard<Account> role="customer" title="المتاجر" subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام." empty="لا توجد طلبات بعد."
-  market={(api,scope,busy,commit,rows,draftOwner,canEditDraft)=><Market pending={scope?rows?.[0]?.attempt??null:null} api={api} scope={scope} busy={busy} commit={commit} owner={draftOwner} canEditDraft={canEditDraft} drafts={drafts} setDrafts={setDrafts}/>}
-  load={loadCustomer}
+  market={(api,scope,busy,commit,rows,draftOwner,canEditDraft)=><Market pending={scope?rows?.[0]?.attempt??null:null} api={api} scope={scope} busy={busy} commit={commit} owner={draftOwner} canEditDraft={canEditDraft} draftBook={draftBook}/>}
+  load={loadCustomer} onLogout={draftBook.forget}
   render={(rows,send,busy,commit)=>rows.map(({orders,wallet,stores})=>{
    const storesById=new Map(stores.map(s=>[s.id,s]));
    return <Stack key="account" gap="md">

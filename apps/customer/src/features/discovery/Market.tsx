@@ -1,17 +1,18 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useState } from 'react';
 import { uuid } from 'expo';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Button, ItemTitle, Body, Loading, Row, Stack } from '@bthwani/ui-expo/components';
 import { ServiceError, type ActiveServiceArea, type ReviewedCheckout, type Offer, type PublishedStore } from '@bthwani/api-client';
-import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,adoptDraftOwner,visibleDrafts,updateDraft,type Cart,type CartDrafts } from './cart';
+import { draftQuantity,editLine,removeLine,reviewLine,reviewCart,visibleDrafts,type Cart } from './cart';
 import { searchPublishedStores,type StoreFilters } from './store-search';
-import { MarketplaceResults,StoreExperience } from './StoreExperience';
+import { MarketplaceResults,StoreCartShortcuts,StoreExperience } from './StoreExperience';
 import type { Client, Commit } from '@bthwani/ui-expo/delivery-board';
+import type { CartDraftBook } from './useCartDraftBook';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;drafts:CartDrafts;setDrafts:Dispatch<SetStateAction<CartDrafts>>};
+type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout|null;owner:string|undefined;canEditDraft:boolean;draftBook:CartDraftBook};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null};
 
-export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,setDrafts}:Props){
+export function Market({api,scope,busy,commit,pending,owner,canEditDraft,draftBook}:Props){
  const {shop}=useLocalSearchParams<{shop?:string}>();
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
@@ -22,15 +23,14 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  const stores=Array.isArray(data)?data:undefined;
  const detail=Array.isArray(data)?undefined:data;
  const error=data===null;
+ const {drafts,memoryOnly,sync,edit}=draftBook;
  const draftReady=canEditDraft&&drafts.owner===owner;
  const storesForScope=visibleDrafts(drafts,owner,draftReady);
  const storeId=detail?.store.id;
  const cart:Cart=storeId!==undefined&&String(storeId)===shop?storesForScope[storeId]??{}:{};
- // Keep the verified owner's in-memory draft across route and temporary read changes.
- // No read or edit while identity/data readiness is uncertain.
- useEffect(()=>setDrafts(prev=>adoptDraftOwner(prev,owner)),[owner,setDrafts]);
+ useEffect(()=>sync(owner,canEditDraft),[owner,canEditDraft,sync]);
  function updateCart(id:number,update:(current:Cart)=>Cart){
-  if(draftReady)setDrafts(prev=>updateDraft(prev,owner,id,update));
+  return draftReady&&edit(owner,id,update);
  }
  const retry=scope?pending:null;
  const [confirmClose,setConfirmClose]=useState(false);
@@ -77,9 +77,10 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
    }
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
-   updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
+   const retiredCart=updateCart(body.storeId,()=>({}));router.setParams({shop:undefined});
    setRefresh(n=>n+1);
    const confirmed='تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
+   if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
    try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
    catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
    return confirmed;
@@ -100,8 +101,9 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
   {confirmClose?<Stack gap="sm">
    <Body align="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
+    if(!updateCart(retry.storeId,()=>({})))return 'تعذّر حذف مسودة السلة من هذا الجهاز. أبقينا المحاولة للاسترجاع.';
     await client.closeCheckoutAttempt(session,retry.requestId);
-    setConfirmClose(false);updateCart(retry.storeId,()=>({}));setRefresh(n=>n+1);router.setParams({shop:undefined});
+    setConfirmClose(false);setRefresh(n=>n+1);router.setParams({shop:undefined});
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>
    <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
@@ -122,6 +124,7 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
  const matches=stores&&searchPublishedStores(stores,query,filters);
  const loading=data===undefined;
  return <Stack gap="lg">
+  {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
   <Row gap="sm" flexWrap="wrap">
    {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.setParams({shop:undefined})}>كل المتاجر</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
@@ -131,8 +134,9 @@ export function Market({api,scope,busy,commit,pending,owner,canEditDraft,drafts,
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':'تعذّر عرض المتجر.'}</Body>
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
-    filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/>:
+   shop===undefined&&matches&&stores?<><StoreCartShortcuts stores={stores} carts={storesForScope} busy={busy} onOpen={id=>router.setParams({shop:String(id)})}/>
+    <MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
+     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={id=>router.setParams({shop:String(id)})}/></>:
    detail&&String(detail.store.id)===shop?<StoreExperience store={detail.store} offers={offers} cart={cart} review={review}
     busy={busy} locked={!draftReady} signedIn={!!scope} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}

@@ -14,12 +14,13 @@ type Props<T> = {
  title:string;
  subtitle:string;
  empty:string;
+ onLogout?:()=>void;
  load:(client:Client,session:Session)=>Promise<T[]>;
  market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit)=>ReactNode;
 };
 
-export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market}:Props<T>){
+export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();
@@ -51,7 +52,7 @@ export function DeliveryBoard<T>({role,title,subtitle,empty,load,render,market}:
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
      </Stack>:null}
-     <Button disabled={busy} onPress={()=>act('logout')}>تسجيل الخروج</Button>
+     <Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>
     </>}
   </Stack>
  </ScrollView>;
