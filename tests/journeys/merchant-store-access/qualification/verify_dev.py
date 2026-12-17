@@ -201,7 +201,12 @@ try:
     payload={'requestId':'a0000000-0000-4000-8000-000000000003','storeId':f_store_id,'handoverMethod':'pickup','items':[{'itemId':f_item['id'],'quantity':1}]}
     status,order=call(url,'/orders','POST',payload,token(b[1]))
     check('Customer places one synthetic pickup order',status==200 and order['status']=='pending')
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],order,'متجر سريع']),text=True,timeout=100,check=True)
+    status,rejected_order=call(url,'/orders','POST',{**payload,'requestId':'a0000000-0000-4000-8000-000000000004'},token(b[1]))
+    check('A second pending order is available for Merchant rejection',status==200 and rejected_order['status']=='pending')
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],{'accept':order,'reject':rejected_order},'متجر سريع']),text=True,timeout=110,check=True)
+    status,rejected=get(f"/orders/{rejected_order['id']}",b[1])
+    check('Confirmed rejection advances only the rejected order once',status==200 and rejected['status']=='rejected' and int(rejected['revision'])==int(rejected_order['revision'])+1)
+    check('Confirmed rejection releases exactly its reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={rejected_order['id']} AND kind='release'")=='1')
     status,row=get(f"/orders/{order['id']}",b[1])
     check('Customer reads the same accepted order at the next revision',status==200 and row['status']=='accepted' and int(row['revision'])==int(order['revision'])+1)
     check('lost reply did not duplicate reservation',sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={order['id']} AND kind='reserve'")=='1')

@@ -29,15 +29,20 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 };
 
 export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransition }: Props) {
- const [confirmedReturn,setConfirmedReturn]=useState<{id:number;revision:string}>();
+ const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
+ function ask(order:Order,action:'reject'|'reoffer'){
+  setConfirmation({id:order.id,revision:order.revision,action});
+ }
  return (
   <Stack gap="md">
    <SectionTitle align="right">طلبات المتجر</SectionTitle>
-   <Button disabled={busy} onPress={onRefresh}>تحديث الطلبات والتوصيل</Button>
+   <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
    {orders===null?<Body align="right" role="alert" color="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Body>:orders.length === 0 ? (
     <Body align="right">لا توجد طلبات لهذا المتجر بعد.</Body>
    ) : (
-    orders.map(order => (
+    orders.map(order => {
+     const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
+     return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body align="right">
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
@@ -54,6 +59,20 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Body>
       ))}
+      {decision ? (
+       <Stack gap="sm">
+        <Body align="right" role="status">
+         {decision.action==='reject'?'سيُرفض هذا الطلب ويُحرَّر حجز منتجاته.':
+          order.deliveryStatus==='authorized'?'ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.':
+           'سيُلغى إسناد المهمة إلى الكابتن الحالي.'}
+        </Body>
+        <Button variant="danger" disabled={busy} onPress={()=>{
+         setConfirmation(undefined);
+         onTransition(order.id,{action:decision.action,revision:decision.revision});
+        }}>{decision.action==='reject'?'تأكيد رفض الطلب':order.deliveryStatus==='authorized'?'أؤكد أن الشحنة في المتجر':'تأكيد إلغاء الإسناد'}</Button>
+        <Button variant="ghost" disabled={busy} onPress={()=>setConfirmation(undefined)}>رجوع</Button>
+       </Stack>
+      ) : (
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {order.status === 'pending' ? (
         <>
@@ -66,7 +85,7 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
          </Button>
          <Button
           disabled={busy}
-          onPress={() => onTransition(order.id, { action: 'reject', revision: order.revision })}
+          onPress={() => ask(order,'reject')}
          >
           رفض الطلب
          </Button>
@@ -88,22 +107,13 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
           السماح بالاستلام
          </Button>
          <Button disabled={busy}
-          onPress={() => onTransition(order.id, { action: 'reoffer', revision: order.revision })}>
+          onPress={() => ask(order,'reoffer')}>
           إعادة عرض المهمة
          </Button>
         </>
        ) : null}
        {order.deliveryStatus === 'authorized' ? (
-        confirmedReturn?.id===order.id&&confirmedReturn.revision===order.revision ?
-        <Stack gap="sm">
-         <Body align="right">ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.</Body>
-         <Button disabled={busy} onPress={()=>{
-          setConfirmedReturn(undefined);
-          onTransition(order.id,{action:'reoffer',revision:order.revision});
-         }}>أؤكد أن الشحنة في المتجر</Button>
-         <Button disabled={busy} onPress={()=>setConfirmedReturn(undefined)}>رجوع</Button>
-        </Stack> :
-        <Button disabled={busy} onPress={()=>setConfirmedReturn({id:order.id,revision:order.revision})}>إلغاء إذن الاستلام</Button>
+        <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ?
@@ -119,8 +129,10 @@ export function OrdersPanel({ orders, pickupEnabled, busy, onRefresh, onTransiti
         </Button>
        ) : null}
       </Stack>
+      )}
      </Stack>
-    ))
+     );
+    })
    )}
   </Stack>
  );

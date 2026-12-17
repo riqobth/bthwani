@@ -20,6 +20,7 @@ export function nativeSessionFromToken(token:unknown):Extract<Session,{mode:'nat
 export { ServiceError } from './service-error';
 export { validDraftText } from './validation/primitives';
 export { parseIntegerInput } from './validation/integer-input';
+export { parseHandoffProofInput } from './validation/fulfillment';
 export { MAX_STORE_SERVICE_AREAS,isValidScheduleClosureDates,isValidServiceAreaIds,isValidWeeklyHours } from './validation/stores';
 
 function reviewedOrder(value:unknown,body:Checkout):Order{

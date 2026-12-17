@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {parseIntegerInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+const {parseIntegerInput,parseHandoffProofInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
 test('wire integer separates empty from exact zero and rejects non-integer syntax',()=>{
  for(const s of ['', ' ', '1e3','0x10','1.5','-1','+1','Infinity','2147483648','9007199254740993'])
   assert.equal(parseIntegerInput(s,0,2147483647),null,s);
@@ -17,4 +17,13 @@ test('positive money and identifier input preserves safe integer boundaries with
   assert.equal(parseIntegerInput(s,1,Number.MAX_SAFE_INTEGER),null,s);
  for(const s of ['9007199254740991','٩٠٠٧١٩٩٢٥٤٧٤٠٩٩١'])assert.equal(parseIntegerInput(s,1,Number.MAX_SAFE_INTEGER),Number.MAX_SAFE_INTEGER,s);
  assert.equal(parseIntegerInput('٢٥٠',1,Number.MAX_SAFE_INTEGER),250);
+});
+
+test('handoff input localizes only digits and hex case without changing proof length or dropping characters',()=>{
+ for(const input of ['ab91300f','aB٩١۳۰۰f','AB۹۱۳٠٠F']){
+  assert.equal(parseHandoffProofInput(input),'ab91300f',input);
+ }
+ for(const input of ['','ab91300','ab91300f ','ab91-00f','ab91\u200f00f','ag91300f','ａｂ91300f','ab91300ff']){
+  assert.equal(parseHandoffProofInput(input),null,input);
+ }
 });

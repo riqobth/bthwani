@@ -13,3 +13,5 @@ Commerce snapshots the choice on the order. Deriving it from membership would mi
 ## Legacy checkout reads
 
 [Migration 63](../../backend/database/migrations/00063_legacy_delivery_attempt_projection.sql) removes delivery source from the legacy projection alongside handover and destination. Opt-in retains the full original command.
+
+Keep the Merchant confirmation inline, scoped to the displayed order and revision. Use the existing Commerce transition, clear the confirmation on refresh, and never add another dispatch or inventory writer. The server still decides whether the action is valid.

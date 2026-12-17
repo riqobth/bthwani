@@ -1,7 +1,7 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import type { Order } from '@bthwani/api-client';
+import { parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
@@ -26,6 +26,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
  const {id,revision,deliveryStatus:stage}=order;
+ const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
  const canRequestDelivery=order.handoverMethod==='delivery';
  return <Stack radius="card" padding="lg" gap="md" background="surface">
@@ -53,9 +54,9 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
   {stage==='picked_up'?<>
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
-    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={v=>setCode(v.toLowerCase())}/>
-   <Button disabled={busy||!(/^[a-f0-9]{8}$/.test(code))} variant="primary"
-    onPress={()=>{send(id,{action:'receive',revision,handoffCode:code});setCode('')}}>تأكيد استلام الطلب</Button>
+    autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
+   <Button disabled={busy||provedCode===null} variant="primary"
+    onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}
  </Stack>;
 }

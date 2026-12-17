@@ -1,6 +1,7 @@
 import { ServiceError } from '../service-error';
 import type { CaptainTask, DeliveryAreaSnapshot, StoreCaptain } from '../contracts';
 import { record, storeId, trimmedText } from './primitives';
+import { normalizeDecimalDigits } from './integer-input';
 import { parseOrderDeliveryDestination } from './commerce';
 
 export function parseStoreCaptain(value:unknown):StoreCaptain{
@@ -15,6 +16,13 @@ export function parseStoreCaptains(value:unknown):StoreCaptain[]{
  return rows;
 }
 export const proofPattern=/^[0-9a-f]{8}$/;
+
+// Normalize only typed presentation characters. API payloads still require
+// the exact canonical eight-character proof; do not trim or drop characters.
+export function parseHandoffProofInput(value:string):string|null{
+ const proof=normalizeDecimalDigits(value).replace(/[A-F]/g,letter=>letter.toLowerCase());
+ return proofPattern.test(proof)?proof:null;
+}
 export function parseDeliveryAreaSnapshot(value:unknown):DeliveryAreaSnapshot{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==3||!storeId(value.serviceAreaId))throw new ServiceError(503);
  return {
