@@ -88,7 +88,33 @@ async function run(){
   const csv=Buffer.concat(parts).toString('utf8');
   assert.ok(csv.includes('title,unit,priceMinor,currency,stockQty,available'));
   assert.ok(csv.includes('500,YER,4,false'));
-  console.log('PASS reviewed CSV import, recovery and export preserve availability');
+  // Populate a second page using the same authorized Store API.
+  let last;
+  for(let n=1;n<=21;n++){
+   last=await request(m,origins.merchant,'POST','/stores/'+store.id+'/items',{
+    requestId:require('node:crypto').randomUUID(),title:'صنف اختبار '+n,unit:'حبة',
+    priceMinor:100,currency:'YER',stockQty:2,available:true
+   });
+  }
+  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/items/'+last.id+'/gtin',
+   {expected:'',gtin:'04006381333931'});
+  await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',name);
+  await m.getByText('الصفحة 1 من 2',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'الصفحة التالية',exact:true}).click();
+  await m.getByText('الصفحة 2 من 2',{exact:true}).waitFor();
+  await m.getByLabel('البحث في الكتالوج').fill('صنف اختبار 21');
+  if(process.env.BTHWANI_CATALOG_SCREENSHOT){await m.getByLabel('البحث في الكتالوج').scrollIntoViewIfNeeded();await m.screenshot({path:process.env.BTHWANI_CATALOG_SCREENSHOT});}
+  await m.getByRole('button',{name:'تحرير العرض — صنف اختبار 21',exact:true}).click();
+  assert.equal(await m.getByLabel('البحث في الكتالوج').isDisabled(),true);
+  await m.getByRole('button',{name:'إلغاء التحرير',exact:true}).click();
+  await m.getByRole('button',{name:'مسح البحث',exact:true}).click();
+  await m.getByRole('button',{name:'البحث بباركود المنتج',exact:true}).click();
+  await m.getByLabel('باركود المنتج').fill('4006381333931');
+  await m.getByRole('button',{name:'بحث في المتجر',exact:true}).click();
+  await m.getByRole('button',{name:'عرض مخزون صنف اختبار 21',exact:true}).click();
+  await m.getByText('الصفحة 2 من 2',{exact:true}).waitFor();
+  console.log('PASS catalogue import, recovery, export and paged navigation');
  }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

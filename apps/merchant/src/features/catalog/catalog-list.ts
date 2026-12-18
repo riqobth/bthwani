@@ -1,0 +1,22 @@
+import type {CatalogItem} from '@bthwani/api-client';
+
+export const catalogPageSize=20;
+
+// Ignore Arabic vowel marks and tatweel while keeping distinct letters intact.
+export function catalogSearchText(value:string){
+ return value.normalize('NFKC').toLowerCase().replace(/[\u0640\u064B-\u065F\u0670]/g,'').trim();
+}
+export function filterCatalog(items:readonly CatalogItem[],query:string){
+ const words=catalogSearchText(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return [...items];
+ return items.filter(item=>{
+  const text=catalogSearchText(item.title+' '+item.unit+' '+item.currency);
+  return words.every(word=>text.includes(word));
+ });
+}
+export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?:number|null){
+ const count=Math.max(1,Math.ceil(items.length/catalogPageSize));
+ const selected=selectedId==null?-1:items.findIndex(item=>item.id===selectedId);
+ const index=selected>=0?Math.floor(selected/catalogPageSize):Math.max(0,Math.min(page,count-1));
+ return {index,count,items:items.slice(index*catalogPageSize,(index+1)*catalogPageSize)};
+}
