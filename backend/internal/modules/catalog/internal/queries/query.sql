@@ -61,3 +61,13 @@ SELECT catalog.set_owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bi
  sqlc.arg(expected)::text,sqlc.arg(next_code)::text)::integer AS status;
 -- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(code)::text)::bigint AS item_id;
+
+-- name: OwnerImage :one
+SELECT coalesce(catalog.owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint),'\x'::bytea)::bytea AS content;
+-- name: SetOwnerImage :one
+SELECT catalog.set_owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,
+ sqlc.arg(expected)::text,sqlc.arg(content)::bytea)::integer AS status;
+-- name: PublicItemImages :one
+SELECT catalog.public_item_images(sqlc.arg(target_store)::bigint)::jsonb AS images;
+-- name: PublicItemImage :one
+SELECT coalesce(catalog.public_item_image(sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,sqlc.arg(version)::text),'\x'::bytea)::bytea AS content;

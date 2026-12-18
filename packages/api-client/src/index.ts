@@ -5,6 +5,8 @@ import { checkoutOperations } from "./operations/checkout";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { catalogImageOperations } from "./operations/catalog-images";
+export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
 export { normalizeGTIN } from "./operations/gtin";
 import { liveLocationOperations } from "./operations/live-location";
@@ -50,6 +52,7 @@ export function productClient(
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
     ...gtinOperations(context),
+    ...catalogImageOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
     ...checkoutOperations(context),

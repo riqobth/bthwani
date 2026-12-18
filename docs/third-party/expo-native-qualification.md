@@ -227,6 +227,15 @@ preserves the SKU, stock and offers. The camera closes when the catalogue is
 hidden or the app goes into the background. Native scanning requires a
 physical-device test. See [Expo Camera](https://docs.expo.dev/versions/v58.0.0/sdk/camera/).
 
+Merchant product images can be selected or captured, previewed and explicitly
+saved. The app resizes images before upload. The server accepts bounded JPEG
+or PNG, decodes and re-encodes to JPEG to remove metadata, and compares the
+previous image digest before replacement or removal. Images belong to a
+Store SKU. Public access is limited to published, available catalogue offers
+and the current digest. Customer Store pages load images on demand and retain
+a placeholder when unavailable. Camera, gallery and image rendering require
+physical-device verification. See [Expo ImagePicker](https://docs.expo.dev/versions/v58.0.0/sdk/imagepicker/).
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

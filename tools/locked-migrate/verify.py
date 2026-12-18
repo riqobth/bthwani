@@ -694,6 +694,14 @@ try:
         with (SOURCE.parent/"tests/catalog_gtins.sql").open() as fixture:
             gtin_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store GTIN validation, ownership and retries",gtin_fixture.returncode==0)
+        result=finish(start(migrations,99))
+        if result[0]: print("Catalog image migration diagnostic",result[2][-2000:],flush=True)
+        check("v99 preserves obligations and protects catalog images",
+              result[0]==0 and version()=="99" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.sku_images','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/catalog_images.sql").open() as fixture:
+            image_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Catalog images scope publication, ownership and replacement",image_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

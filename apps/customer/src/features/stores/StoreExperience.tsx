@@ -2,10 +2,10 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { type CustomerAddress,type Offer,type PublishedStore } from '@bthwani/api-client';
+import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useState,type ReactNode } from 'react';
+import { useEffect,useState,type ReactNode } from 'react';
 import { Image,View,useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -39,18 +39,21 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 
 type Review=ReturnType<typeof reviewCart>;
 type OfferCardProps={
- item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
+ imageUri?:string;item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;
 };
-function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove}:OfferCardProps){
+function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove}:OfferCardProps){
+ const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?draftQuantity(line):0;
  const max=Math.min(item.stockQty,10000);
  const theme=useDesignTheme();
  return <Stack testID={'market-offer-'+item.id} padding="md" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
   <Row gap="sm" alignItems="center">
-   <View style={{padding:12,borderRadius:14,backgroundColor:theme.tint}}>
-    <Feather name="package" size={24} color={theme.accent}/>
-   </View>
+   {imageUri&&failedImage!==imageUri?<Image source={{uri:imageUri}} accessibilityLabel={item.title}
+    onError={()=>setFailedImage(imageUri)} resizeMode="cover" style={{width:64,height:64,borderRadius:14}}/>:
+    <View style={{padding:12,borderRadius:14,backgroundColor:theme.tint}}>
+     <Feather name="package" size={24} color={theme.accent}/>
+    </View>}
    <Stack flex={1} gap="xs">
     <ItemTitle>{item.title}</ItemTitle>
     <Body color="muted">{item.unit}</Body>
@@ -84,12 +87,24 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
- favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({api,store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
+ api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [query,setQuery]=useState('');
+ const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function loadImages(){
+   try{const rows=await api.publicCatalogImages(store.id);if(live)setImages(rows);}
+   catch{if(live)setImages([]);}
+   if(live)timer=setTimeout(()=>void loadImages(),60000);
+  }
+  setImages([]);void loadImages();
+  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
+ },[api,store.id]);
  const {width}=useWindowDimensions();
  const wide=width>=1100;
  const theme=useDesignTheme();
@@ -144,7 +159,7 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
     </Stack>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
      {visible.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
-      <OfferCard item={item} line={cart[item.id]} issue={review.errors[item.id]}
+      <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>
      </View>)}

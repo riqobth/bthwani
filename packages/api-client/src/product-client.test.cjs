@@ -1818,3 +1818,22 @@ test('Store GTINs normalize check digits and scope writes',async()=>{
   await assert.rejects(c.setOwnerGTIN(native,7,8,'','4006381333932'),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('catalog images validate responses and keep public URLs scoped',async()=>{
+ const c=client('native'),digest='a'.repeat(64),base64='YWJjZA==';
+ try{
+  let requests=fixture({digest:'',base64:''});
+  assert.deepEqual(await c.ownerCatalogImage(native,7,8),{digest:'',base64:''});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/image');
+  requests=fixture({digest,base64});
+  assert.deepEqual(await c.setOwnerCatalogImage(native,7,8,'',base64),{digest,base64});
+  assert.deepEqual(await requests[0].json(),{expected:'',base64});
+  fixture([{itemId:8,digest}]);
+  assert.deepEqual(await c.publicCatalogImages(7),[{itemId:8,uri:'http://127.0.0.1:1/public/stores/7/items/8/images/'+digest}]);
+  fixture([{itemId:8,digest:'invalid'}]);
+  await assert.rejects(c.publicCatalogImages(7),rejected(503));
+  fixture({digest,base64:''});
+  await assert.rejects(c.ownerCatalogImage(native,7,8),rejected(503));
+  await assert.rejects(c.setOwnerCatalogImage(native,7,8,'invalid',base64),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

@@ -6,6 +6,7 @@ import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import type { CatalogAttempt } from './catalog-attempt';
+import {CatalogImageEditor} from './CatalogImageEditor';
 import {GTINEditor,GTINLookup,type GTINAccess} from './GTINPanel';
 import { CatalogDocumentImport } from './CatalogDocumentImport';
 import { FixedPackForm } from './FixedPackForm';
@@ -33,6 +34,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
  const [gtinItem,setGtinItem]=useState<number|null>(null);
+ const [imageItem,setImageItem]=useState<number|null>(null);
  const [sharedSource,setSharedSource]=useState<number|null>(sharedAttempt?.sourceItemId??null);
  const activeSharedSource=sharedAttempt?.sourceItemId??sharedSource;
  const [title,setTitle]=useState(privateAttempt?.title??'');
@@ -85,6 +87,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
       <Body align="right">
        المخزون: {item.stockQty} · {item.available ? 'متاح' : 'متوقف'}
       </Body>
+      {imageItem===item.id?<CatalogImageEditor access={gtinAccess} itemId={item.id} onClose={()=>setImageItem(null)}/>:
+       <Button variant="secondary" disabled={busy||imageItem!==null||!gtinAccess.active} onPress={()=>setImageItem(item.id)}>إدارة صورة المنتج</Button>}
       {gtinItem===item.id?<GTINEditor access={gtinAccess} itemId={item.id} onClose={()=>setGtinItem(null)}/>:
        <Button variant="secondary" disabled={busy||gtinItem!==null||!gtinAccess.active} onPress={()=>setGtinItem(item.id)}>إدارة الباركود</Button>}
       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
