@@ -20,3 +20,6 @@ SELECT support.add_note(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.ar
 SELECT support.unread_notifications(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
 -- name: ReadNotification :one
 SELECT support.read_notification(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::integer AS result;
+
+-- name: NotificationHistory :one
+SELECT support.notification_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;

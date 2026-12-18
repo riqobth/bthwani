@@ -97,6 +97,12 @@ await notification.waitFor();
 await notification.click();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
 await notification.waitFor({state:'detached'});
+await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
+const readHistory=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+ · مقروء')).first();
+await readHistory.waitFor();
+await readHistory.click();
+await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+
 await buyer.getByText('تحديث حالات الدعم',{exact:true}).click();
 await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();

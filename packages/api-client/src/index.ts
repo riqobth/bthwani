@@ -48,6 +48,6 @@ export function productClient(
   };
 }
 
-export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage, SupportNotification, SupportNotificationPage } from "./operations/support";
+export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage, SupportNotification, SupportNotificationPage, SupportNotificationHistoryItem, SupportNotificationHistoryPage } from "./operations/support";
 
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";

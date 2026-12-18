@@ -77,6 +77,22 @@ func (q *Queries) ListCases(ctx context.Context, arg ListCasesParams) ([]byte, e
 	return result, err
 }
 
+const notificationHistory = `-- name: NotificationHistory :one
+SELECT support.notification_history($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type NotificationHistoryParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) NotificationHistory(ctx context.Context, arg NotificationHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, notificationHistory, arg.Subject, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCase = `-- name: ReadCase :one
 SELECT support.read_case($1::uuid,$2::boolean,$3::bigint,$4::bigint)::jsonb AS result
 `

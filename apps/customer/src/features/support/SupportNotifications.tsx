@@ -1,10 +1,13 @@
 import {useEffect,useRef,useState} from 'react';
-import type {Session,SupportNotificationPage} from '@bthwani/api-client';
+import type {Session,SupportNotificationHistoryPage,SupportNotificationPage} from '@bthwani/api-client';
 import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
 export function SupportNotifications({client,session,onOpen,refresh}:{client:Client;session:Session;onOpen:(id:number)=>void;refresh:number}){
- const [page,setPage]=useState<SupportNotificationPage>();
+ const dateTime=useProductDateTime();
+ const [page,setPage]=useState<SupportNotificationPage|SupportNotificationHistoryPage>();
+ const [history,setHistory]=useState(false);
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
@@ -14,9 +17,9 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  useEffect(()=>{
   void version;void refresh;
   let live=true;setError('');setPage(undefined);
-  void client.supportNotifications(session,before).then(p=>{if(live)setPage(p)}).catch(()=>{if(live)setError('تعذّر تحميل إشعارات الدعم.')});
+  void (history?client.supportNotificationHistory(session,before):client.supportNotifications(session,before)).then(p=>{if(live)setPage(p)}).catch(()=>{if(live)setError('تعذّر تحميل إشعارات الدعم.')});
   return ()=>{live=false};
- },[client,session,before,version,refresh]);
+ },[client,session,before,version,refresh,history]);
  async function open(id:number,caseId:number){
   if(writing.current)return;
   writing.current=true;setBusy(true);setError('');
@@ -30,9 +33,10 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  }
  return <Stack gap="xs">
   <Button variant="ghost" disabled={busy} onPress={()=>{setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
+  <Button variant="ghost" disabled={busy} onPress={()=>{setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
   {error?<Body role="alert" align="right">{error}</Body>:null}
   {page?.items.map(n=><Button key={n.id} variant="secondary" disabled={busy} onPress={()=>void open(n.id,n.caseId)}>
-   {n.kind==='reply'?'رد جديد':'تم حل الحالة'} · حالة {n.caseId}
+   {n.kind==='reply'?(history?'رد الدعم':'رد جديد'):'تم حل الحالة'} · حالة {n.caseId}{'read' in n&&n.read?' · مقروء':''} · {dateTime(n.createdAt)}
   </Button>)}
   {back.length?<Button variant="ghost" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الإشعارات الأحدث</Button>:null}
   {page?.more?<Button variant="ghost" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الإشعارات الأقدم</Button>:null}

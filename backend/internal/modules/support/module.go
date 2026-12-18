@@ -302,3 +302,28 @@ func (s Support) ReadCustomerSupportNotification(w http.ResponseWriter, r *http.
 	}
 	httpapi.WriteJSON(w, 200, httpapi.SupportNotificationRead{Id: id})
 }
+
+func (s Support) ListCustomerSupportNotificationHistory(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportNotificationHistoryParams) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	cut, ok := cursor(r, p.Before)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.NotificationHistory(r.Context(), queries.NotificationHistoryParams{Subject: subject, BeforeID: cut})
+	respond(w, raw, err, func(raw []byte) bool {
+		var page httpapi.SupportNotificationHistoryPage
+		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+			return false
+		}
+		for i, n := range page.Items {
+			if !httpapi.ValidSafeID(n.Id) || !httpapi.ValidSafeID(n.CaseId) || !n.Kind.Valid() || n.CreatedAt.IsZero() || (p.Before != nil && n.Id >= *p.Before) || (i > 0 && page.Items[i-1].Id <= n.Id) {
+				return false
+			}
+		}
+		return true
+	})
+}

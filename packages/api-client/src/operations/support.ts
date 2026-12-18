@@ -6,6 +6,8 @@ import {isNonNilUuid,record,storeId,trimmedText} from '../validation/primitives'
 export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
 export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved';createdAt:string};
+export type SupportNotificationHistoryItem=SupportNotification&{read:boolean};
+export type SupportNotificationHistoryPage={items:SupportNotificationHistoryItem[];more:boolean};
 export type SupportNotificationPage={items:SupportNotification[];more:boolean};
 export type SupportNote={id:number;body:string;createdAt:string};
 export type SupportNotePage={items:SupportNote[];more:boolean};
@@ -71,6 +73,14 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    ids(undefined,before);const r=await api.GET('/me/support/notifications',{signal,headers:writeHeaders(s),params:{query:before===undefined?{}:{before}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return page(r.data,parseNotification,before);
+  }),
+  supportNotificationHistory:(s:Session,before?:number)=>bounded(async(signal):Promise<SupportNotificationHistoryPage>=>{
+   ids(undefined,before);const r=await api.GET('/me/support/notification-history',{signal,headers:writeHeaders(s),params:{query:before===undefined?{}:{before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return page(r.data,(v):SupportNotificationHistoryItem=>{
+    if(!record(v)||Object.keys(v).length!==5||typeof v.read!=='boolean')throw new ServiceError(503);
+    const {read,...notification}=v;return {...parseNotification(notification),read};
+   },before);
   }),
   readSupportNotification:(s:Session,id:number)=>bounded(async(signal)=>{
    ids(id);const r=await api.POST('/me/support/notifications/{id}/read',{signal,headers:writeHeaders(s),params:{path:{id}}});

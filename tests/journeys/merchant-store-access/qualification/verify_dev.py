@@ -624,6 +624,11 @@ try:
      mark=lambda who:call(url,notifications+'/'+str(alert)+'/read','POST',None,token(who))
      check('notification reads are private and idempotent',mark(c[1])[0]==404 and mark(b[1])[0]==200 and
       mark(b[1])[0]==200 and len(get(notifications,b[1])[1]['items'])==1 and get(notifications+'?before=0',b[1])[0]==400)
+     history='/me/support/notification-history'
+     history_items=get(history,b[1])[1]['items']
+     check('notification history retains read state and stays private',len(history_items)==2 and
+      history_items[0]['id']==alert and history_items[0]['read'] and not history_items[1]['read'] and
+      get(history,c[1])[1]['items']==[] and get(history+'?before=0',b[1])[0]==400)
      second=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000091','subject':'حالة ثانية'})
      third=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000092','subject':'حالة ثالثة'})
      second_id,third_id=second[1]['id'],third[1]['id']
@@ -642,6 +647,11 @@ try:
        FROM identity.identity_links l CROSS JOIN generate_series(1,51) WHERE l.person_id=3""")
      newest=get(notifications,b[1])[1]
      older=get(notifications+'?before='+str(newest['items'][-1]['id']),b[1])[1]
+     hist_new=get(history,b[1])[1]
+     hist_old=get(history+'?before='+str(hist_new['items'][-1]['id']),b[1])[1]
+     check('notification history pages retain read entries with exclusive cursors',hist_new['more'] and
+      len(hist_new['items'])==50 and not hist_old['more'] and any(n['read'] for n in hist_old['items']) and
+      all(n['id']<hist_new['items'][-1]['id'] for n in hist_old['items']))
      check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
       not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
