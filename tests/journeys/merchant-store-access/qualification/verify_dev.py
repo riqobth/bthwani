@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location')
+BATCHABLE_JOURNEYS=('catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1088,11 +1088,14 @@ try:
     st,wallet=get('/wallet',b[1])
     check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
     check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
-   elif mode=='live-location':
+   elif mode in ('live-location','mission-history'):
     stage='focused authorized live delivery location'
     check('synthetic Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
     check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
-    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200)
+    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
+    if mode=='mission-history':
+     status,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
+     check('synthetic history stock created',status==200)
     status,order=call(url,'/orders','POST',{'requestId':'b1020000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic delivery created',status==200)
     oid=order['id']
@@ -1104,6 +1107,45 @@ try:
     check('delivery prepared',step('accept',1)[0]==200 and step('mark_ready',2)[0]==200)
     check('Customer requests and Captain claims',delivery(b,'request',3)[0]==200 and delivery(c,'claim',4)[0]==200)
     check('Merchant authorizes pickup',step('authorize',5)[0]==200)
+    if mode=='mission-history':
+     history='/captain/mission-history'
+     check('uncompleted missions do not appear in history',get(history,c[1])==(200,{'items':[],'more':False}))
+     check('assigned Captain picks up',delivery(c,'pickup',6)[0]==200)
+     task=get('/orders/deliveries',c[1])[1][0]
+     status,_=call(url,f'/orders/{oid}/delivery','POST',{'action':'receive','revision':'7','handoffCode':task['handoffCode']},token(b[1]))
+     check('Customer confirms delivery',status==200)
+     status,page=get(history,c[1])
+     check('history contains only the Captain receipt projection',status==200 and not page['more'] and len(page['items'])==1 and
+       set(page['items'][0])=={'orderId','storeId','completedAt'} and page['items'][0]['orderId']==oid and page['items'][0]['storeId']==f_store_id)
+     check('history is scoped and cursors are exclusive',get(history,a[1])==(200,{'items':[],'more':False}) and
+       get(history,b[1])==(200,{'items':[],'more':False}) and call(url,history)[0]==401 and
+       get(history+'?before='+str(oid),c[1])==(200,{'items':[],'more':False}))
+     check('invalid history cursors are rejected',all(get(history+'?before='+v,c[1])[0]==400 for v in ('0','invalid','','01','1&before=2')))
+     for i in range(20):
+      def request_id(n):return f'b1050000-0000-4000-8000-{n:012d}'
+      status,extra=call(url,'/orders','POST',{'requestId':request_id(2+i*2),'storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+      assert status==200
+      extra_id=extra['id']
+      assert call(url,f'/orders/{extra_id}/pay','POST',{'requestId':request_id(3+i*2)},token(b[1]))[0]==200
+      def extra_step(action,rev):
+       return call(url,f'/stores/{f_store_id}/orders/{extra_id}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))[0]
+      def extra_delivery(who,action,rev):
+       return call(url,f'/orders/{extra_id}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))[0]
+      assert extra_step('accept',1)==extra_step('mark_ready',2)==200
+      assert extra_delivery(b,'request',3)==extra_delivery(c,'claim',4)==extra_step('authorize',5)==extra_delivery(c,'pickup',6)==200
+      proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
+      assert call(url,f'/orders/{extra_id}/delivery','POST',{'action':'receive','revision':'7','handoffCode':proof},token(b[1]))[0]==200
+     status,first_page=get(history,c[1])
+     status2,older=get(history+'?before='+str(first_page['items'][-1]['orderId']),c[1])
+     check('history pages are bounded and exclusive across completed deliveries',status==status2==200 and first_page['more'] and
+       len(first_page['items'])==20 and not older['more'] and len(older['items'])==1 and older['items'][0]['orderId']==oid and
+       all(row['orderId']>older['items'][0]['orderId'] for row in first_page['items']))
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-history-browser.cjs'],input=json.dumps([url,c[2:],first_page['items'][0]['orderId'],f_store_id,oid]),text=True,timeout=80,check=True)
+      check('Captain history browser shows authorized receipt',True)
+     check('revoked Captain cannot read completed history',call(url,'/operator/captains/3','PUT',{'active':False},token(c[1]))[0]==200 and
+       get(history,c[1])==(200,{'items':[],'more':False}))
+     return
     path=f'/delivery-locations/{oid}'
     key='b1020000-0000-4000-8000-000000000004'
     point={'sessionId':key,'latitude':12.8,'longitude':45.0}

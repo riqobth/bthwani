@@ -28,6 +28,44 @@ func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtyp
 	return i, err
 }
 
+const captainMissionHistory = `-- name: CaptainMissionHistory :many
+SELECT order_id,store_id,completed_at FROM fulfillment.captain_completed_missions
+WHERE provider_subject=$1::uuid
+  AND ($2::bigint IS NULL OR order_id<$2::bigint)
+ORDER BY order_id DESC LIMIT 21
+`
+
+type CaptainMissionHistoryParams struct {
+	Subject pgtype.UUID
+	Before  pgtype.Int8
+}
+
+type CaptainMissionHistoryRow struct {
+	OrderID     int64
+	StoreID     int64
+	CompletedAt pgtype.Timestamptz
+}
+
+func (q *Queries) CaptainMissionHistory(ctx context.Context, arg CaptainMissionHistoryParams) ([]CaptainMissionHistoryRow, error) {
+	rows, err := q.db.Query(ctx, captainMissionHistory, arg.Subject, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CaptainMissionHistoryRow
+	for rows.Next() {
+		var i CaptainMissionHistoryRow
+		if err := rows.Scan(&i.OrderID, &i.StoreID, &i.CompletedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const captainTasks = `-- name: CaptainTasks :many
 SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,

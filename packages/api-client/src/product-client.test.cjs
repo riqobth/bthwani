@@ -1823,6 +1823,24 @@ test('live location scopes writes and validates coordinates and responses',async
  }finally{global.fetch=originalFetch}
 });
 
+test('Captain mission history validates bounded exclusive pages',async()=>{
+ const c=client('native');
+ const row=id=>({orderId:id,storeId:3,completedAt:'2026-12-18T10:00:00Z'});
+ try{
+  let requests=fixture({items:[row(9),row(7)],more:false});
+  assert.deepEqual((await c.captainMissionHistory(native,10)).items,[row(9),row(7)]);
+  assert.equal(new URL(requests[0].url).searchParams.get('before'),'10');
+  fixture({items:[row(10)],more:false});
+  await assert.rejects(c.captainMissionHistory(native,10),rejected(503));
+  fixture({items:[row(7),row(9)],more:false});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
+  fixture({items:[{...row(7),address:'private'}],more:false});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
+  fixture({items:[row(7)],more:true});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
 test('Store GTINs normalize check digits and scope writes',async()=>{
  const {normalizeGTIN}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
  assert.equal(normalizeGTIN('4006381333931'),'04006381333931');

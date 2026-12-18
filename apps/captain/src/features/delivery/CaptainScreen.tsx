@@ -5,14 +5,16 @@ import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
 import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import type {CaptainTask,Session} from '@bthwani/api-client';
+import type {CaptainMissionHistoryPage,CaptainTask,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
 import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
+import {MissionHistory} from './MissionHistory';
 
-type Board={tasks:CaptainTask[];revision:string;start:number;expires:number};
-function Dispatch({board,send,busy,commit,session}:{board:Board;send:Send;busy:boolean;commit:Commit;session:Session}){
+type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
+type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage};
+function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session}){
  useEffect(()=>{
   void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
  },[board.tasks]);
@@ -73,15 +75,18 @@ export default function Captain(){
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
-  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading account={page==='account'}/></Stack>}
+  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/></Stack>}
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
-  workspacePage={page==='mission'} workspaceAccount={page==='account'}
+  workspacePage={page!=='account'} workspaceAccount={page==='account'}
   load={async(client,session)=>{
+   if(page==='history')return [{kind:'history',page:await client.captainMissionHistory(session)}];
    const start=performance.now();
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
-   return [{tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
+   return [{kind:'mission',tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
   }}
-  render={(rows,send,busy,commit,reader)=>page==='mission'?rows.map(board=>
-   <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>):null}/>;
+  render={(rows,send,busy,commit,reader)=>page==='history'?rows.map(board=>board.kind==='history'?
+   <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
+   page==='mission'?rows.map(board=>board.kind==='mission'?
+    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>:null):null}/>;
 }

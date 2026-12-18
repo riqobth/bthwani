@@ -735,6 +735,10 @@ try:
         if result[0]: print("Location stop migration diagnostic",result[2][-2000:],flush=True)
         check("v104 grants only scoped location stop execution",result[0]==0 and version()=="104"
               and sql("SELECT has_function_privilege('scope_runtime','fulfillment.clear_live_location_session(uuid,bigint,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.location_sessions','DELETE')")=="t")
+        result=finish(start(migrations,105))
+        if result[0]: print("Captain history migration diagnostic",result[2][-2000:],flush=True)
+        check("v105 exposes only the Captain history projection",result[0]==0 and version()=="105"
+              and sql("SELECT has_table_privilege('scope_runtime','fulfillment.captain_completed_missions','SELECT') AND NOT has_table_privilege('scope_runtime','fulfillment.deliveries','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
