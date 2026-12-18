@@ -2,12 +2,18 @@ import { Body, Button, Stack } from '@bthwani/ui-expo/components';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRef, useState } from 'react';
+import type { CreateCatalogItemInput } from '@bthwani/api-client';
+import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
+import type {catalogBatchSlot} from './catalog-batch-slot';
 import { type CatalogDocumentRow, parseCatalogDocument } from './catalog-document';
 import { shareCatalogTemplate } from './share-catalog-template';
 
-export function CatalogDocumentImport({ busy, onApply, onClose }: {
+export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, onClose }: {
   busy: boolean;
+  pending: boolean;
+  slot:ReturnType<typeof catalogBatchSlot>;
   onApply: (row: CatalogDocumentRow) => void;
+  onBatch: (inputs:readonly CreateCatalogItemInput[],confirmed:(input:CreateCatalogItemInput)=>void)=>Promise<'confirmed'|'rejected'|'unknown'>;
   onClose: () => void;
 }) {
   const [rows, setRows] = useState<(CatalogDocumentRow & { line: number })[]>([]);
@@ -15,6 +21,15 @@ export function CatalogDocumentImport({ busy, onApply, onClose }: {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [templateError, setTemplateError] = useState(false);
+  const [marked,setMarked]=useState<Set<number>>(new Set());
+  const [saved]=useState(()=>slot?slot.read():'unavailable');
+  const [batch,setBatch]=useState<CreateCatalogItemInput[]|null>(()=>saved&&saved!=='unavailable'?saved.commands:null);
+  const [completed,setCompleted]=useState(()=>saved&&saved!=='unavailable'?saved.completed:0);
+  const [running,setRunning]=useState(false);
+  const [outcome,setOutcome]=useState<'confirmed'|'rejected'|'unknown'|null>(null);
+  const executing=useRef(false);
+  const progress=useRef(completed);
+  const [storageError,setStorageError]=useState(saved==='unavailable');
   const selecting = useRef(false);
   async function select() {
     if (busy || selecting.current) return;
@@ -23,6 +38,7 @@ export function CatalogDocumentImport({ busy, onApply, onClose }: {
     setError(false);
     setRows([]);
     setSelected(null);
+    setMarked(new Set());
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['text/csv', 'text/plain', 'application/vnd.ms-excel'],
@@ -48,6 +64,23 @@ export function CatalogDocumentImport({ busy, onApply, onClose }: {
       setLoading(false);
     }
   }
+  async function importMarked(){
+    if(busy||executing.current||!slot||storageError||(!batch&&(pending||!marked.size||!supportsMerchantRequestId())))return;
+    const commands=batch??rows.filter(row=>marked.has(row.line)).map(({title,unit,priceMinor,currency,stockQty})=>({
+      requestId:merchantRequestId(),title,unit,priceMinor,currency,stockQty,available:true
+    }));
+    if(!batch&&!slot.start(commands)){setStorageError(true);return;}
+    executing.current=true;setRunning(true);setBatch(commands);setOutcome(null);
+    try{
+      const result=await onBatch(commands.slice(progress.current),()=>{
+        const next=progress.current+1;
+        if(!slot.advance(commands[0]!.requestId,next)){setStorageError(true);throw Error('checkpoint');}
+        progress.current=next;setCompleted(next);
+      });
+      setOutcome(result);
+    }catch{setOutcome('unknown')}
+    finally{executing.current=false;setRunning(false)}
+  }
   return <Stack gap="sm">
     <Body>اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
     <Body>title,unit,priceMinor,currency,stockQty</Body>
@@ -56,15 +89,36 @@ export function CatalogDocumentImport({ busy, onApply, onClose }: {
       void shareCatalogTemplate().catch(() => setTemplateError(true));
     }}>تنزيل أو مشاركة قالب CSV</Button>
     {templateError ? <Body>تعذر فتح القالب على هذا الجهاز. حاول مجددًا.</Body> : null}
-    <Button disabled={busy || loading} onPress={() => void select()}>اختيار ملف الأصناف</Button>
+    <Button disabled={busy || loading || pending || !!batch} onPress={() => void select()}>اختيار ملف الأصناف</Button>
     {error ? <Body>تعذر قراءة الملف. تحقق من الحجم والأعمدة والقيم الصحيحة ثم أعد المحاولة.</Body> : null}
-    {rows.map(row => <Button key={row.line} disabled={busy || loading}
-      onPress={() => setSelected(row)}>اختيار الصف {row.line - 1} — {row.title}</Button>)}
-    {selected ? <Stack gap="sm">
+    {storageError?<Body role="alert" color="danger">تعذر الوصول إلى نقطة استئناف الاستيراد. لم تبدأ أي عمليات إضافية. أعد فتح المستورد للتحقق.</Body>:null}
+    {batch&&!outcome&&completed<batch.length?<Body>توجد دفعة محفوظة للاستئناف من الصف التالي.</Body>:null}
+    {!batch&&rows.length>0?<Button disabled={busy||pending} onPress={()=>{setSelected(null);setMarked(new Set(rows.map(row=>row.line)))}}>تحديد جميع الصفوف</Button>:null}
+    {!batch?rows.map(row => <Button key={row.line} disabled={busy || loading || pending}
+      selected={marked.has(row.line)} variant={marked.has(row.line)?'tonal':'secondary'}
+      onPress={()=>{setSelected(null);setMarked(current=>{const next=new Set(current);if(next.has(row.line))next.delete(row.line);else next.add(row.line);return next})}}>
+      {row.line - 1} — {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty}
+    </Button>):null}
+    {!batch&&marked.size===1?<Button disabled={busy||pending} onPress={()=>setSelected(rows.find(row=>marked.has(row.line))??null)}>تعبئة نموذج صنف واحد</Button>:null}
+    {selected&&!batch ? <Stack gap="sm">
       <Body>سيستبدل اختيار {selected.title} بيانات نموذج الصنف الحالي. راجعها قبل إضافة المنتج.</Body>
       <Button disabled={busy || loading} onPress={() => onApply(selected)}>تأكيد تعبئة النموذج</Button>
       <Button onPress={() => setSelected(null)}>إلغاء الاختيار</Button>
     </Stack> : null}
-    <Button disabled={loading} onPress={onClose}>إغلاق استيراد المستند</Button>
+    {(marked.size>0||batch)?<Stack gap="sm">
+      <Body>{batch?`تم تأكيد ${completed} من ${batch.length} صنف.`:`الأصناف المحددة: ${marked.size}`}</Body>
+      {batch?.map((row,index)=><Body key={row.requestId} color={index<completed?'success':'text'}>
+        {index<completed?'مؤكد':'بانتظار التأكيد'} · {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty}
+      </Body>)}
+      {outcome==='unknown'?<Body role="status">تعذر تأكيد الصف التالي. أعد تأكيد الدفعة بالبيانات نفسها قبل المتابعة.</Body>:null}
+      {outcome==='rejected'?<Body role="status">رُفض الصف التالي. راجع الملف قبل بدء دفعة جديدة، مع استبعاد الصفوف المؤكدة.</Body>:null}
+      {outcome==='confirmed'||(batch&&completed===batch.length)?<Body role="status">اكتملت إضافة الأصناف المحددة.</Body>:
+       <Button variant="primary" disabled={busy||running||loading||storageError||(!batch&&pending)||outcome==='rejected'||!supportsMerchantRequestId()}
+        onPress={()=>void importMarked()}>{batch?'إعادة تأكيد المتبقي':'إضافة الأصناف المحددة'}</Button>}
+    </Stack>:null}
+    <Button disabled={loading||running||busy||(!!batch&&pending)} onPress={()=>{
+      if(batch&&(completed===batch.length||outcome==='rejected'))slot?.clear(batch[0]!.requestId);
+      onClose();
+    }}>إغلاق استيراد المستند</Button>
   </Stack>;
 }

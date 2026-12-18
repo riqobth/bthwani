@@ -1,7 +1,11 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { parseIntegerInput } from '@bthwani/api-client';
 import { Body,Button,Field,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useRef,useState } from 'react';
+import { useMemo,useRef,useState } from 'react';
+import {Platform} from 'react-native';
+import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
+import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
+import {catalogBatchSlot} from './catalog-batch-slot';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
@@ -26,10 +30,11 @@ type Props = {
  stockLocations: StockLocationActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => Promise<'confirmed'|'rejected'|'unknown'>;
+ onBatch: (inputs:readonly CreateCatalogItemInput[],confirmed:(input:CreateCatalogItemInput)=>void)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onUpdate }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onBatch, onUpdate }: Props) {
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -46,6 +51,15 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [documentForm,setDocumentForm]=useState(false);
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
+ const scope=gtinAccess.client.context(gtinAccess.session);
+ const batchSlot=useMemo(()=>{
+  if(!scope)return null;
+  try{
+   const environment=Platform.OS==='web'?undefined:nativeStockTransferEnvironment(
+    process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+   return catalogBatchSlot(scope,gtinAccess.storeId,Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage,environment);
+  }catch{return null}
+ },[scope,gtinAccess.storeId]);
 
  const parsedPrice=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER);
  const parsedStock=parseIntegerInput(stock,0,2147483647);
@@ -136,7 +150,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    <Stack gap="sm">
     <Body>إضافة صنف جديد</Body>
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setDocumentForm(true)}>اختيار مستند أصناف</Button>:null}
-    {!pending&&documentForm?<CatalogDocumentImport busy={formLocked} onClose={()=>setDocumentForm(false)}
+    {documentForm?<CatalogDocumentImport busy={busy||submitting||creationBlocked} pending={!!pending} slot={batchSlot} onBatch={onBatch} onClose={()=>setDocumentForm(false)}
      onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setDocumentForm(false)}}/>:null}
     <Field aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}

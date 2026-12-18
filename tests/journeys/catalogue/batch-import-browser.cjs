@@ -1,0 +1,69 @@
+// Synthetic local preview only. Supply origins and credentials on stdin.
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
+async function run(){
+ const {origins,merchant,operator}=JSON.parse(readFileSync(0,'utf8'));
+ const browser=await launchBrowser();
+ async function login(origin,[email,password]){
+   const page=await browser.newPage({viewport:{width:1250,height:900}});
+   await page.goto(origin);
+   await page.getByLabel('البريد الإلكتروني').fill(email);
+   await page.getByLabel('كلمة المرور').fill(password);
+   await page.getByRole('button',{name:'دخول',exact:true}).click();
+   return page;
+  }
+ async function request(page,origin,method,path,body){
+   const r=await page.request.fetch(origin+path,{method,headers:{Origin:origin},...(body?{data:body}:{})});
+   assert.equal(r.status(),200,method+' '+path);return r.json();
+  }
+ try{
+  const m=await login(origins.merchant,merchant);
+  await m.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
+  const name='متجر استيراد تجريبي '+Date.now();
+  const store=await request(m,origins.merchant,'POST','/stores',{name,requestId:require('node:crypto').randomUUID()});
+  const draft=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
+  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{...draft,city:'عدن',address:'شارع الاختبار',activity:'بقالة',stage:'submitted'});
+  const o=await login(origins.operator,operator);
+  await o.getByText('مركز العمليات',{exact:true}).first().waitFor();
+  const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
+  const sub=submissions.find(v=>v.id===store.id);assert.ok(sub);
+  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
+  await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',name);
+  await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
+  const chooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف الأصناف',exact:true}).click();
+  await (await chooser).setFiles({name:'catalog.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty\nخبز تجريبي,رغيف,250,YER,10\nحليب تجريبي,عبوة,500,YER,4\n')});
+  let writes=0;
+  const identities=[];
+  await m.route('**/stores/'+store.id+'/items',async route=>{
+   if(route.request().method()!=='POST'){await route.continue();return;}
+   writes++;
+   identities.push(route.request().postDataJSON().requestId);
+   if(writes===2){
+    const committed=await route.fetch();
+    assert.equal(committed.status(),200);
+    await route.abort('failed');
+   }else await route.continue();
+  });
+  await m.getByRole('button',{name:'تحديد جميع الصفوف',exact:true}).click();
+  await m.getByRole('button',{name:'إضافة الأصناف المحددة',exact:true}).click();
+  await m.getByText('تعذر تأكيد الصف التالي. أعد تأكيد الدفعة بالبيانات نفسها قبل المتابعة.',{exact:true}).waitFor();
+  await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',name);
+  await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
+  await m.getByText('توجد دفعة محفوظة للاستئناف من الصف التالي.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إعادة تأكيد المتبقي',exact:true}).click();
+  await m.getByText('اكتملت إضافة الأصناف المحددة.',{exact:true}).waitFor();
+  assert.equal(writes,3);
+  assert.equal(identities[1],identities[2]);
+  const items=await request(m,origins.merchant,'GET','/stores/'+store.id+'/items');
+  assert.equal(items.filter(i=>i.title==='خبز تجريبي'&&i.priceMinor===250&&i.stockQty===10).length,1);
+  assert.equal(items.filter(i=>i.title==='حليب تجريبي'&&i.priceMinor===500&&i.stockQty===4).length,1);
+  console.log('PASS reviewed CSV rows created in the selected Store');
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
