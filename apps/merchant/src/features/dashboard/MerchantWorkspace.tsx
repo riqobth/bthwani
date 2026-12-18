@@ -431,8 +431,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
   appearance={appearance} onAppearance={()=>setAppearance(appearance==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
-  notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
-   onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
+  notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
+   onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}

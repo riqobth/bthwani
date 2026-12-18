@@ -1,6 +1,6 @@
 import {useState,type ReactNode} from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import {Pressable,ScrollView,View} from 'react-native';
+import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {Store} from '@bthwani/api-client';
 import {spacing,radii} from '@bthwani/design-tokens';
 import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
@@ -10,7 +10,7 @@ import {searchStores} from '../stores/store-search';
 type Menu='stores'|'notifications'|'account'|null;
 export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onPersonalAppearance,onAppearance,onRefresh,onLogout,appearance,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;appearance:string;notifications?:ReactNode;
+ onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;appearance:string;notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
@@ -21,6 +21,36 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
   style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
   <Feather name={name} size={20} color={t.text}/>
  </Pressable>;
+ const panel=menu?<View style={[
+  {backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,padding:spacing.md,gap:spacing.sm},
+  Platform.OS==='web'?{position:'absolute',top:wide?60:menu==='stores'?112:54,right:spacing.md,
+   ...(menu==='stores'?{width:300,maxWidth:'95%'}:{left:spacing.md,right:undefined,width:320,maxWidth:'95%'}),
+   zIndex:40,elevation:12}:{margin:spacing.md}
+ ]}>
+   {menu==='stores'?<>
+    <Body emphasis="strong">تغيير المتجر</Body>
+    <Field aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث عن متجر" value={query} onChangeText={setQuery}/>
+    <ScrollView style={{maxHeight:280}} keyboardShouldPersistTaps="handled">
+     {searchStores(stores,query).map(store=><Button key={store.id} compact variant={store.id===selected?.id?'tonal':'ghost'}
+      selected={store.id===selected?.id} disabled={busy} onPress={()=>{
+       setMenu(null);if(store.id!==selected?.id)onSelect(store.id);
+      }}>{store.name}</Button>)}
+     {!searchStores(stores,query).length?<Body color="muted">لا توجد متاجر مطابقة.</Body>:null}
+    </ScrollView>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onManage()}}>إدارة متاجري</Button>
+   </>:menu==='account'?<>
+    <Body emphasis="strong">الحساب</Body>
+    <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
+    <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
+    <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{appearance==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onRefresh()}}>تحديث المتاجر</Button>
+    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
+   </>:<>
+    <Body emphasis="strong">الإشعارات</Body>
+    {notifications?notifications(()=>setMenu(null)):<Body color="muted">اختر متجراً لعرض إشعاراته.</Body>}
+   </>}
+   <Button compact variant="ghost" onPress={()=>setMenu(null)}>إغلاق</Button>
+  </View>:null;
  return <View style={{zIndex:30,elevation:8,backgroundColor:t.surface,borderRadius:radii.control}}>
   {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="sm">
    <View style={{flex:1}}/>
@@ -45,33 +75,11 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
    {wide?iconButton('bell','الإشعارات','notifications'):null}
    {wide?iconButton('user','الحساب','account'):null}
   </Stack>
-  {menu?<View style={{position:'absolute',top:wide?60:menu==='stores'?112:54,right:spacing.md,
-   ...(menu==='stores'?{width:300,maxWidth:'95%'}:{left:spacing.md,right:undefined,width:320,maxWidth:'95%'}),
-   backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,
-   padding:spacing.md,zIndex:40,elevation:12,gap:spacing.sm}}>
-   {menu==='stores'?<>
-    <Body emphasis="strong">تغيير المتجر</Body>
-    <Field aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث عن متجر" value={query} onChangeText={setQuery}/>
-    <ScrollView style={{maxHeight:280}} keyboardShouldPersistTaps="handled">
-     {searchStores(stores,query).map(store=><Button key={store.id} compact variant={store.id===selected?.id?'tonal':'ghost'}
-      selected={store.id===selected?.id} disabled={busy} onPress={()=>{
-       setMenu(null);if(store.id!==selected?.id)onSelect(store.id);
-      }}>{store.name}</Button>)}
-     {!searchStores(stores,query).length?<Body color="muted">لا توجد متاجر مطابقة.</Body>:null}
-    </ScrollView>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onManage()}}>إدارة متاجري</Button>
-   </>:menu==='account'?<>
-    <Body emphasis="strong">الحساب</Body>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{appearance==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onRefresh()}}>تحديث المتاجر</Button>
-    <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
-   </>:<>
-    <Body emphasis="strong">الإشعارات</Body>
-    {notifications??<Body color="muted">اختر متجراً لعرض إشعاراته.</Body>}
-   </>}
-   <Button compact variant="ghost" onPress={()=>setMenu(null)}>إغلاق</Button>
-  </View>:null}
+  {Platform.OS==='web'?panel:menu?<Modal transparent visible animationType="fade" onRequestClose={()=>toggle(menu)}>
+   <View style={{flex:1,justifyContent:'flex-end'}}>
+    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>toggle(menu)}/>
+    <ScrollView style={{maxHeight:"85%",flexGrow:0}} keyboardShouldPersistTaps="handled">{panel}</ScrollView>
+   </View>
+  </Modal>:null}
  </View>;
 }
