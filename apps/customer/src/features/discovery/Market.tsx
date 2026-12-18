@@ -206,6 +206,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
 
 
  return <Stack gap="lg">
+  {shop===undefined&&scope?<Button variant="secondary" disabled={busy} onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>:null}
   {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>

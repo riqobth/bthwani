@@ -116,6 +116,10 @@ const id=caseLabel.match(/حالة ([0-9]+)/)[1];
 await op.getByLabel('رقم حالة الدعم',{exact:true}).fill(id);
 await op.getByText('فتح الحالة بالرقم',{exact:true}).click();
 await op.getByText(title+' · طلب '+order.id,{exact:true}).waitFor();
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByText('دعم الطلبات والإشعارات',{exact:true}).click();
+await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
 }finally{await browser.close()}
 })().catch(e=>{console.error(e.message.replace(/[^\n]*password[^\n]*/gi,'[redacted]'));process.exitCode=1});
