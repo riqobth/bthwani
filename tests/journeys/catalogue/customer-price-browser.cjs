@@ -613,6 +613,7 @@ async function verify(){
    const scheduledResult=await scheduledCheckout;
    assert.equal(scheduledResult.status(),200);
    const scheduledOrder=await scheduledResult.json();
+   await customerTab('طلباتي');
    const scheduledCard=page.getByText('طلب رقم '+scheduledOrder.id,{exact:true}).locator('..');
    await scheduledCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
    await scheduledCard.getByText('إلغاء الطلب',{exact:true}).click();
