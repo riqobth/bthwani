@@ -1773,3 +1773,25 @@ test('Android push registration is scoped to native sessions and validates ackno
   await assert.rejects(api.registerPushDevice(native,id,'captain',token),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('live location scopes writes and validates coordinates and responses',async()=>{
+ const c=client('native'),key='12345678-1234-4234-8234-123456789abc';
+ try{
+  let requests=fixture({state:'started'});
+  await c.startLiveLocation(native,7,key);
+  assert.equal(requests[0].method,'POST');
+  assert.equal(new URL(requests[0].url).pathname,'/delivery-locations/7');
+  assert.deepEqual(await requests[0].json(),{sessionId:key});
+  requests=fixture({state:'saved'});
+  await c.writeLiveLocation(native,7,key,15,44);
+  assert.deepEqual(await requests[0].json(),{sessionId:key,latitude:15,longitude:44});
+  requests=fixture({latitude:15,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
+  assert.equal((await c.customerLiveLocation(native,7)).latitude,15);
+  await assert.rejects(c.writeLiveLocation(native,7,key,91,44),rejected(400));
+  assert.equal(requests.length,1);
+  fixture({latitude:91,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
+  await assert.rejects(c.customerLiveLocation(native,7),rejected(503));
+  fixture({state:'saved'});
+  await assert.rejects(c.clearLiveLocation(native,7),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

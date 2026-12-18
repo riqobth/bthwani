@@ -17859,6 +17859,188 @@
           }
         }
       }
+    },
+    "/delivery-locations/{id}": {
+      "get": {
+        "operationId": "GetCustomerLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "WriteCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "ClearCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "StartCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationStart"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22537,6 +22719,90 @@
               "registered",
               "removed"
             ]
+          }
+        }
+      },
+      "LiveLocationInput": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "sessionId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "format": "double"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LiveLocation": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LiveLocationState": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "cleared",
+              "started"
+            ]
+          }
+        }
+      },
+      "LiveLocationStart": {
+        "type": "object",
+        "required": [
+          "sessionId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

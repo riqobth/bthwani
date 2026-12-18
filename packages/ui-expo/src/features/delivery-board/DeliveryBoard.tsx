@@ -18,6 +18,7 @@ type Props<T> = {
  subtitle:string;
  empty:string;
  onLogout?:()=>void;
+ beforeLogout?:()=>Promise<void>;
  showAccountSecurity?:boolean;
  workspaceHeader?:ReactNode;
  workspaceSidebar?:ReactNode;
@@ -30,9 +31,9 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
-  act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
+  act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
  if(!visible)return null;
  return <View style={{flex:1,direction:"ltr",flexDirection:workspaceSidebar?"row-reverse":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration role={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor role={role} client={client} session={session}/>:null}{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"

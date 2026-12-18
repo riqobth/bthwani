@@ -94,6 +94,22 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 	return items, nil
 }
 
+const clearLiveLocation = `-- name: ClearLiveLocation :one
+SELECT fulfillment.clear_live_location($1::uuid,$2::bigint)::integer AS status
+`
+
+type ClearLiveLocationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ClearLiveLocation(ctx context.Context, arg ClearLiveLocationParams) (int32, error) {
+	row := q.db.QueryRow(ctx, clearLiveLocation, arg.Subject, arg.Target)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
 const deliveryAction = `-- name: DeliveryAction :one
 SELECT fulfillment.act($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision
@@ -183,6 +199,22 @@ func (q *Queries) ListStoreCaptains(ctx context.Context, arg ListStoreCaptainsPa
 	return items, nil
 }
 
+const readLiveLocation = `-- name: ReadLiveLocation :one
+SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location($1::uuid,$2::bigint) AS q
+`
+
+type ReadLiveLocationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadLiveLocation(ctx context.Context, arg ReadLiveLocationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readLiveLocation, arg.Subject, arg.Target)
+	var location []byte
+	err := row.Scan(&location)
+	return location, err
+}
+
 const setCaptainAvailability = `-- name: SetCaptainAvailability :one
 SELECT fulfillment.set_availability($1::uuid, $2::bigint,
  $3::integer)::bigint AS revision
@@ -223,4 +255,47 @@ func (q *Queries) SetStoreCaptain(ctx context.Context, arg SetStoreCaptainParams
 	var person_id int64
 	err := row.Scan(&person_id)
 	return person_id, err
+}
+
+const startLiveLocation = `-- name: StartLiveLocation :one
+SELECT fulfillment.start_live_location($1::uuid,$2::bigint,$3::uuid)::integer AS status
+`
+
+type StartLiveLocationParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	SessionKey pgtype.UUID
+}
+
+func (q *Queries) StartLiveLocation(ctx context.Context, arg StartLiveLocationParams) (int32, error) {
+	row := q.db.QueryRow(ctx, startLiveLocation, arg.Subject, arg.Target, arg.SessionKey)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
+const writeLiveLocation = `-- name: WriteLiveLocation :one
+SELECT fulfillment.write_live_location($1::uuid,$2::bigint,$3::uuid,
+ $4::double precision,$5::double precision)::integer AS status
+`
+
+type WriteLiveLocationParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	SessionKey pgtype.UUID
+	Latitude   float64
+	Longitude  float64
+}
+
+func (q *Queries) WriteLiveLocation(ctx context.Context, arg WriteLiveLocationParams) (int32, error) {
+	row := q.db.QueryRow(ctx, writeLiveLocation,
+		arg.Subject,
+		arg.Target,
+		arg.SessionKey,
+		arg.Latitude,
+		arg.Longitude,
+	)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
 }

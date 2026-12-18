@@ -5,6 +5,7 @@ import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
+import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import { CustomerOrder } from './CustomerOrder';
 
 const filters = [
@@ -71,6 +72,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   {page?.items.length===0?<Body align="right" role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
+   {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
+    <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
   </Stack>)}

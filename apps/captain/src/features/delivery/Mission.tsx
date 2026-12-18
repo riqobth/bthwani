@@ -3,11 +3,22 @@ import {TaskLocation} from './TaskLocation';
 import Feather from '@expo/vector-icons/Feather';
 import {Button,ItemTitle,Body,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import type {CaptainTask} from '@bthwani/api-client';
+import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
+import type {CaptainTask,Session} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
-export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;busy:boolean;seconds:number}){
+export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+ const tracked=useTracking();
+ const [trackingBusy,setTrackingBusy]=useState(false);
+ const [trackingError,setTrackingError]=useState('');
+ async function toggleTracking(){
+  if(trackingBusy||session.mode!=='native')return;
+  setTrackingBusy(true);setTrackingError('');
+  try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
+  catch{setTrackingError('تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
+  finally{setTrackingBusy(false);}
+ }
  const [show,setShow]=useState(false);
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
@@ -47,6 +58,11 @@ export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;bus
    </Stack>:null}
   </Stack>:null}
   {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
+   {trackingAvailable&&session.mode==='native'?<>
+    <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
+    <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>
+    {trackingError?<Body role="status" color="warning">{trackingError}</Body>:null}
+   </>:null}
    <Button variant="secondary" disabled={busy} onPress={()=>setShowLocation(!showLocation)}>{showLocation?'إغلاق الخريطة':'عرض موقعي على الخريطة'}</Button>
    {showLocation?<TaskLocation/>:null}
   </Stack>:null}

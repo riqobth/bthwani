@@ -24,7 +24,7 @@ function connect(){
  }catch{return null}
 }
 
-export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>){
+export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>,beforeLogout?:()=>Promise<void>){
  const client=useMemo(connect,[]);
  const stored=useMemo(()=>nativeDevelopmentSession(role),[role]);
  const [session,setSession]=useState<Session|null>(()=>Platform.OS==='web'?{mode:'browser'}:stored.read());
@@ -84,6 +84,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    }else if(kind==='logout'&&session){
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
+    if(beforeLogout)await beforeLogout();
     await unlinkPushDevice(client,session,role);
     await client.logout(session);
     setSession(null);setLogoutPending(false);setEmail('');

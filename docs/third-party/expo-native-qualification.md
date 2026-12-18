@@ -194,6 +194,29 @@ The local PostgreSQL fixture checks recipient scope, lease/retry behavior,
 registration removal and Captain offers. Provider outcomes are tested against
 a local HTTP server. Physical delivery remains unverified.
 
+Captain location sharing is available by explicit opt-in during authorized
+or picked-up missions on native devices. The Expo task requests foreground
+and background permissions and uses a visible Android foreground service.
+Only the assigned active Captain can start a server session or publish to it.
+The server retains one latest point per order, limits updates to one per five
+seconds, and rejects writes after the 12-hour session expires. The customer
+can request the latest point for their own order for up to 90 seconds after
+its last update. Completion removes the point and session. Stop and logout
+clear local credentials and attempt server revocation. A failed revocation
+can leave the server session active until completion or expiry, with the
+last point no longer visible after 90 seconds.
+
+The native task stores the session token in device SecureStore only during
+sharing, scoped to the configured API and identity origins. iOS uses
+after-first-unlock device-only access for screen-off execution. The app does
+not queue historical coordinates or retry old points. Browser clients cannot
+share background location. Network loss, OS suspension, permissions, device
+restart and battery behavior require physical-device qualification. The
+customer map and native background execution have not been verified on a
+device. Expo documents platform and termination limitations in
+[Location](https://docs.expo.dev/versions/v58.0.0/sdk/location/) and
+[TaskManager](https://docs.expo.dev/versions/v58.0.0/sdk/task-manager/).
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

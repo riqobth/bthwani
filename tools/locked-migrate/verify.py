@@ -678,6 +678,14 @@ try:
         with (SOURCE.parent/"tests/android_push.sql").open() as fixture:
             push_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Android push scopes recipients, leases and removes registrations",push_fixture.returncode==0)
+        result=finish(start(migrations,97))
+        if result[0]: print("Live location migration diagnostic",result[2][-2000:],flush=True)
+        check("v97 preserves obligations and protects live locations",
+              result[0]==0 and version()=="97" and before_eligibility==committed_order_state()
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.write_live_location(uuid,bigint,uuid,double precision,double precision)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.live_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/captain_live_location.sql").open() as fixture:
+            location_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain live location enforces consent sessions and recipient scope",location_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

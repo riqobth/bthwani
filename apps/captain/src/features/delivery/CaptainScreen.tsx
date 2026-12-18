@@ -1,16 +1,20 @@
 import {useEffect,useState} from 'react';
+import {reconcileTracking,stopTracking} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
 import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import type {CaptainTask} from '@bthwani/api-client';
+import type {CaptainTask,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 
 type Board={tasks:CaptainTask[];revision:string;start:number;expires:number};
-function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;commit:Commit}){
+function Dispatch({board,send,busy,commit,session}:{board:Board;send:Send;busy:boolean;commit:Commit;session:Session}){
+ useEffect(()=>{
+  void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
+ },[board.tasks]);
  const {expires}=board;
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{
@@ -35,7 +39,7 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack flex={1} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
-    {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>):
+    {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
      <Stack background="surface" padding="xl" radius="card" gap="sm">
       <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
        <Feather name="navigation" size={26} color={theme.accent}/>
@@ -54,7 +58,7 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
-     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>):
+     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
       <Stack background="surface" padding="lg" radius="card" gap="xs">
        <Body emphasis="strong">لا توجد عروض الآن</Body>
        <Body color="muted">تظهر العروض الجديدة عند توفرها أثناء استقبال العروض.</Body>
@@ -68,7 +72,7 @@ export default function Captain(){
  const [page,setPage]=useState<CaptainPage>('mission');
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
- return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
+ return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
   workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading account={page==='account'}/></Stack>}
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
@@ -78,6 +82,6 @@ export default function Captain(){
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
    return [{tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
   }}
-  render={(rows,send,busy,commit)=>page==='mission'?rows.map(board=>
-   <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit}/>):null}/>;
+  render={(rows,send,busy,commit,reader)=>page==='mission'?rows.map(board=>
+   <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>):null}/>;
 }

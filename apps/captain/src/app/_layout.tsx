@@ -1,3 +1,4 @@
+import '../features/delivery/live-location';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';

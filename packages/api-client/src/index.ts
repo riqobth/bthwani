@@ -5,6 +5,7 @@ import { checkoutOperations } from "./operations/checkout";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { liveLocationOperations } from "./operations/live-location";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { identitySessionOperations } from "./operations/identity-sessions";
 export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
@@ -45,6 +46,7 @@ export function productClient(
     ...ordersOperations(context),
     ...messageOperations(context),
     ...pushDeviceOperations(context),
+    ...liveLocationOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
     ...checkoutOperations(context),
