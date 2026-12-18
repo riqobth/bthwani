@@ -90,7 +90,7 @@ export function CartReview({review,offers,busy,locked,signedIn,store,savedAddres
  const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
- return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="xl" gap="lg">
+ return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
    <Body color="muted">{review.lines.length} أصناف</Body>
