@@ -93,7 +93,10 @@ def verify_remaining():
 
 try:
  stage='network'; docker('network','create',net); network=True
- stage='postgres'; stats_args=('postgres','-c','shared_preload_libraries=pg_stat_statements') if sys.argv[1:]==['--order-readback-only'] else (); launch(db,'--network',net,'--network-alias','db','-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg,*stats_args)
+ # Focused journeys use fresh disposable data and do not restart Postgres.
+ # Preserve disk-backed behavior for full runtime and upgrade qualification.
+ db_storage=('--tmpfs','/var/lib/postgresql:rw,size=256m') if sys.argv[1:] in (['--order-readback-only'],['--support-only']) else ()
+ stage='postgres'; stats_args=('postgres','-c','shared_preload_libraries=pg_stat_statements') if sys.argv[1:]==['--order-readback-only'] else (); launch(db,'--network',net,'--network-alias','db',*db_storage,'-p','127.0.0.1::5432','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=kratos',pg,*stats_args)
  wait(lambda: docker('exec',db,'pg_isready','-h','127.0.0.1','-U','postgres','-d','kratos'))
  dp=port(db,5432)
  sql('CREATE DATABASE stores','postgres')
