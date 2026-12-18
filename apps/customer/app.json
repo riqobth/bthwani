@@ -21,6 +21,11 @@
         "cameraPermission": "يسمح استخدام الكاميرا بالتقاط صورة للمرفقات.",
         "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل."
       }],
+      ["expo-camera", {
+        "cameraPermission": "يسمح استخدام الكاميرا بمسح رمز تسليم الطلب.",
+        "recordAudioAndroid": false,
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل."
+      }],
       ["expo-location", {
         "locationWhenInUsePermission": "يسمح موقعك بتحديد عنوان الخدمة.",
         "locationAlwaysPermission": false,

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import { parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
+import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
@@ -27,6 +28,7 @@ export function CustomerOrderSummary({order}:{order:Order}){
 export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:boolean;commit:Commit}){
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
+ const [scanning,setScanning]=useState(false);
  const {id,revision,deliveryStatus:stage}=order;
  const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
@@ -57,6 +59,9 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
    <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
     autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
+   {deliveryScannerAvailable?(scanning?<DeliveryCodeScanner orderId={id}
+    onCode={value=>{setCode(value);setScanning(false)}} onClose={()=>setScanning(false)}/>:<Button
+     variant="secondary" disabled={busy} onPress={()=>setScanning(true)}>مسح رمز التسليم بالكاميرا</Button>):null}
    <Button disabled={busy||provedCode===null} variant="primary"
     onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}

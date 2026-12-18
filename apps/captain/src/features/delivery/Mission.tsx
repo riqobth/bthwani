@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {TaskLocation} from './TaskLocation';
+import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
 import {Button,ItemTitle,Body,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -78,7 +79,10 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
   {stage==='authorized'?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>:null}
   {stage==='picked_up'?<Stack gap="sm">
    <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
-   {show?<ItemTitle align="center" direction="ltr" emphasis="code">{task.handoffCode}</ItemTitle>:null}
+   {show?<Stack alignItems="center" gap="sm">
+    <DeliveryCodeQR orderId={orderId} code={task.handoffCode??''}/>
+    <ItemTitle align="center" direction="ltr" emphasis="code">{task.handoffCode}</ItemTitle>
+   </Stack>:null}
    <Button disabled={busy} onPress={()=>setShow(!show)}>{show?'إخفاء الرمز':'عرض رمز التسليم'}</Button>
   </Stack>:null}
  </Stack>;

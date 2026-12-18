@@ -18,7 +18,7 @@ not a requirement for this product.
 | `expo-audio` | `~58.0.12` | Yes | Yes | Yes | Explicit voice recording and playback |
 | `expo-notifications` | `~58.1.12` | Yes | Yes | Yes | Device notifications |
 | `expo-haptics` | `~58.0.8` | Yes | Yes | Yes | Optional tactile feedback |
-| `expo-camera` | `~58.0.15` | No | Yes | Yes | Barcode, QR and proof capture |
+| `expo-camera` | `~58.0.15` | Yes | Yes | Yes | Customer delivery QR, Merchant GTIN; Captain capture remains unimplemented |
 | `expo-task-manager` | `~58.0.16` | No | No | Yes | Background location tasks |
 | `expo-video` | `~58.0.14` | Yes | Yes | No | Approved short media and previews |
 | `expo-sharing` | `~58.0.24` | Yes | Yes | No | User-initiated document sharing |
@@ -36,8 +36,8 @@ Captain location sharing uses TaskManager. Haptic confirmation is used after
 successful user actions.
 
 Some installed capabilities still lack a product consumer. In particular,
-short-form video has no approved media playback journey, Merchant map
-selection is not implemented, and Captain camera/QR and photo proof are not
+short-form video has no implemented publication/playback journey, Merchant map
+selection is not implemented, and Captain camera capture and photo proof are not
 implemented. Customer and Captain image picking also lack a current feature.
 Qualify their owning journeys or remove unused native modules and permission
 configuration before the final build decision. Adding a native module later
@@ -327,3 +327,35 @@ process was not running at the time of inspection. The installed clients
 therefore cannot qualify the current native features. A compatible new
 development binary is required for affected native verification. No remote
 build was started.
+
+### Delivery code scanning
+
+Captain can explicitly reveal the existing delivery code as a QR. Customer can
+scan it for the selected order on Android or iOS, review the populated code,
+and explicitly confirm receipt. Manual entry remains available. The QR contains
+the order ID and proof only. The server remains responsible for verifying the
+proof and current order revision.
+
+The implementation uses [qrcode-generator 2.0.4](https://github.com/kazuhikoarase/qrcode-generator)
+(MIT) for encoding and React Native views for rendering. The installed package
+and its integrity are pinned in the workspace lock. A vector rendering
+dependency was evaluated and omitted because its transitive CSS parser had
+published advisories. The QR uses fixed light-theme design roles for contrast.
+Device scanning, camera permission recovery and rendering performance remain
+unverified on a compatible binary.
+
+Local Android and Web JavaScript exports, Expo dependency checks, native
+configuration introspection, archive checks and Android/iOS source generation
+passed. The production dependency audit still reports two moderate advisories
+for minimatch through Expo fingerprint tooling. No high or critical advisories
+were reported in that audit. Track upstream resolution and avoid processing
+untrusted glob patterns with that dependency. No remote build was run.
+
+### Cloud configuration readback
+
+On 2026-12-18, read-only checks reported billing enabled and the Maps SDK for
+Android, Firebase and FCM APIs enabled in the development project. Each local
+Firebase file matched its application package. EAS reported both required
+development variable names for all three projects. Values were not printed or
+retrieved. API enablement does not verify delivery authorization or establish
+a zero-cost limit. No messages were sent, IAM policies changed, or builds started.
