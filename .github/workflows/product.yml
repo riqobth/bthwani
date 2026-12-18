@@ -169,6 +169,15 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
+      - &go-cache
+        name: Cache Go module and build stores
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
       - name: Verify development and generated SQL inputs
         run: |
           mkdir -p coverage
@@ -235,6 +244,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - *source-checkout
+      - *go-cache
       - name: Exercise PostgreSQL upgrades, locking and recovery
         working-directory: tools/locked-migrate
         env:
@@ -307,6 +317,8 @@ jobs:
         if: *with-analysis-toolchain
         name: Install locked client dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
+      - if: needs.scope.outputs.run_runtime == 'true'
+        <<: *go-cache
       - name: Check affected frontend or local tooling and selective Biome lint
         if: needs.scope.outputs.run_frontend == 'true'
         env:
@@ -395,13 +407,13 @@ jobs:
             node tests/journeys/_shared/browser-coverage.cjs --prepare
           fi
           mkdir -p coverage/go-runtime
-          GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          if [ "$RUN_BROWSER" = true ] && [ -n "$FOCUSED_JOURNEYS" ]; then
+            journey_csv="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
+            GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only --with-journeys "$journey_csv"
+          else
+            GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+          fi
           if [ "$RUN_BROWSER" = true ]; then
-            # Capture real scoped journeys in the same qualified bundle and
-            # API coverage reports, without rebuilding either artifact.
-            for journey in $FOCUSED_JOURNEYS; do
-              GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py "--${journey}-only"
-            done
             node tests/journeys/_shared/browser-coverage.cjs coverage/browser.lcov
             test -s coverage/browser.lcov
           fi

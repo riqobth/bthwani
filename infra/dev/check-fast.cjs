@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
+const CLIENT_TESTS = new Set(require('./client-tests.json').client);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
   'pnpm-lock.yaml',
@@ -233,7 +234,7 @@ function planChecks(files, options = {}) {
   // A test-only edit cannot change another test's production dependencies.
   // Keep source edits on the full client suite until their consumers are known.
   const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
-    files.every(file => new RegExp(String.raw`^(?:apps/customer/src/features/(?:cart/(?:cart|cart-checkpoint)|checkout/(?:basket-review|basket-review-flow)|discovery/(?:store-search|offer-search))|apps/merchant/src/features/(?:catalog/(?:catalog-attempt|fixed-pack|catalog-document)|inventory/stock-transfer-slot|stores/store-search|auth/browser-session)|apps/captain/src/features/delivery/stop-location|packages/api-client/src/(?:delivery-code|product-client|integer-input)|packages/ui-expo/src/(?:features/(?:enrollment/account-enrollment|delivery-board/board-polling|foreground-alerts/alert-state)|dev-session-state|date-time/format))\.test\.cjs$`).test(file))
+    files.every(file => CLIENT_TESTS.has(file))
     ? files : null;
   const steps = [];
   if (lintFiles.length) {
