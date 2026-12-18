@@ -1,9 +1,12 @@
 {
   "client": [
     "packages/api-client/src/delivery-code.test.cjs",
+    "apps/captain/src/features/delivery/mission-priority.test.cjs",
     "apps/captain/src/features/delivery/stop-location.test.cjs",
     "packages/api-client/src/product-client.test.cjs",
     "packages/api-client/src/integer-input.test.cjs",
+    "apps/operator/src/ui/navigation-search.test.cjs",
+    "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",
     "apps/merchant/src/features/catalog/catalog-batch-slot.test.cjs",
     "apps/merchant/src/features/inventory/stock-transfer-slot.test.cjs",

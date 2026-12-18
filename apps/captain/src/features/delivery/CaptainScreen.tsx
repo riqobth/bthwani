@@ -8,6 +8,7 @@ import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainTask,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
+import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 
 type Board={tasks:CaptainTask[];revision:string;start:number;expires:number};
@@ -28,9 +29,8 @@ function Dispatch({board,send,busy,commit,session}:{board:Board;send:Send;busy:b
   return ()=>{if(timer!==undefined)clearTimeout(timer)};
  },[expires]);
  const minutes=Math.max(0,Math.ceil((expires-now)/60000));
- const secondsLeft=(task:CaptainTask)=>Math.ceil((Math.min(expires,board.start+(task.offerSeconds??0)*1000)-now)/1000);
- const tasks=board.tasks.filter(t=>t.stage!=='offered'||secondsLeft(t)>0)
-  .sort((a,b)=>Number(a.stage==='offered')-Number(b.stage==='offered'));
+ const secondsLeft=(task:CaptainTask)=>offerSecondsLeft(task,board.start,expires,now);
+ const tasks=prioritizeMissions(board.tasks,board.start,expires,now);
  const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();

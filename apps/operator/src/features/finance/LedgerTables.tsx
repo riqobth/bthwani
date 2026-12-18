@@ -1,6 +1,8 @@
-import {Card,Table,Tag,Typography} from 'antd';
+import {Card,Input,Space,Table,Tag,Typography} from 'antd';
+import {useState} from 'react';
 import type {ColumnsType} from 'antd/es/table';
 import type {LedgerAccount,LedgerEntrySummary} from '@bthwani/api-client';
+import {matchesOperatorSearch} from '../../ui/navigation-search';
 const OWNER_LABELS: Record<LedgerAccount['ownerType'], string> = {
   platform: 'منصة',
   customer: 'عميل',
@@ -23,6 +25,11 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
 };
 
 export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean}){
+  const [accountQuery,setAccountQuery]=useState('');
+  const [entryQuery,setEntryQuery]=useState('');
+  const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesOperatorSearch(query,values);
+  const visibleAccounts=accounts.filter(a=>matches(accountQuery,[a.id,a.ownerId,a.currency,OWNER_LABELS[a.ownerType],KIND_LABELS[a.accountKind]]));
+  const visibleEntries=entries.filter(e=>matches(entryQuery,[e.entryId,e.referenceId,e.currency,REF_LABELS[e.referenceType].text]));
   const accountColumns: ColumnsType<LedgerAccount> = [
     { title: 'رقم الحساب', dataIndex: 'id', key: 'id', width: 110 },
     {
@@ -68,30 +75,36 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
 
  return (<>
       <Card size="small" title="حسابات دفتر الأستاذ">
+        <Space direction="vertical" style={{width:'100%'}}>
+        <Input aria-label="البحث في الحسابات المحمّلة" placeholder="البحث في الحسابات المحمّلة" allowClear value={accountQuery} onChange={e=>setAccountQuery(e.target.value)}/>
         <Table<LedgerAccount>
           rowKey="id"
           columns={accountColumns}
-          dataSource={accounts}
+          dataSource={visibleAccounts}
           loading={loading}
-          pagination={false}
+          pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false}}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Typography.Text type="secondary">لا توجد حسابات مالية مسجلة بعد.</Typography.Text>,
+            emptyText: <Typography.Text type="secondary">{accountQuery?'لا توجد حسابات مطابقة للبحث.':'لا توجد حسابات مالية مسجلة بعد.'}</Typography.Text>,
           }}
         />
+        </Space>
       </Card>
       <Card size="small" title="آخر القيود المحاسبية">
+        <Space direction="vertical" style={{width:'100%'}}>
+        <Input aria-label="البحث في القيود المحمّلة" placeholder="البحث في القيود المحمّلة" allowClear value={entryQuery} onChange={e=>setEntryQuery(e.target.value)}/>
         <Table<LedgerEntrySummary>
           rowKey="entryId"
           columns={entryColumns}
-          dataSource={entries}
+          dataSource={visibleEntries}
           loading={loading}
-          pagination={false}
+          pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false}}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Typography.Text type="secondary">لا توجد قيود محاسبية مسجلة بعد.</Typography.Text>,
+            emptyText: <Typography.Text type="secondary">{entryQuery?'لا توجد قيود مطابقة للبحث.':'لا توجد قيود محاسبية مسجلة بعد.'}</Typography.Text>,
           }}
         />
+        </Space>
       </Card>
  </>);
 }

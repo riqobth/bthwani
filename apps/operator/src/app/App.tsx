@@ -2,6 +2,8 @@ import { layout,spacing } from '@bthwani/design-tokens';
 import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
 import {OperatorIcon} from '../ui/OperatorIcon';
+import {matchesOperatorSearch} from '../ui/navigation-search';
+import {parseIntegerInput} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
@@ -99,6 +101,7 @@ export function App() {
      children:group.items.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>})),
     }))}/>
   </div>;
+  const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
   return (
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
@@ -111,9 +114,9 @@ export function App() {
          {!screens.lg?<Button aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
           options={[
-           ...(/^[1-9][0-9]*$/.test(search.trim())&&Number.isSafeInteger(Number(search.trim()))?[{value:"case:"+search.trim(),label:"فتح حالة الدعم #"+search.trim()}]:[]),
-           ...links.filter(([,label])=>search&&label.includes(search.trim())).map(([key,label])=>({value:'section:'+key,label})),
-           ...submissions.filter(s=>search&&[s.name,s.city,String(s.id)].some(v=>v.includes(search.trim()))).slice(0,8)
+           ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
+           ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
+           ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
             .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city})),
           ]}
           onSelect={value=>{

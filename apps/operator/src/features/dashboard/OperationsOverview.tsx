@@ -67,7 +67,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
       <div className="operator-metric-value">{reading||loading?'…':m.value??'—'}</div></div>
      <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
     </div>
-    <Button className="operator-metric-link" type="link" onClick={()=>onNavigate(m.target)}>عرض القسم</Button>
+    <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}

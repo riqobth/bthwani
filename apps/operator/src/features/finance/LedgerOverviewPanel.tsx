@@ -1,4 +1,5 @@
 import {LedgerTables} from './LedgerTables';
+import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {CommissionSettings} from './CommissionSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
@@ -33,6 +34,8 @@ export function LedgerOverviewPanel({
   const [entries, setEntries] = useState<LedgerEntrySummary[]>([]);
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
+  const [queueQuery,setQueueQuery]=useState('');
+  const visibleUnsettled=unsettled.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
   const [unknownSettlements, setUnknownSettlements] = useState<number[]>([]);
@@ -225,15 +228,17 @@ export function LedgerOverviewPanel({
         </Button>
       </div>
       <Card role="region" aria-label="طلبات مكتملة بانتظار التسوية" size="small" title="طلبات مكتملة بانتظار التسوية">
+        <Input aria-label="البحث في طلبات التسوية المحمّلة" placeholder="رقم الطلب أو المتجر أو العملة" allowClear
+          value={queueQuery} onChange={e=>setQueueQuery(e.target.value)}/>
         <Table<UnsettledOrder>
           rowKey="orderId"
           columns={unsettledColumns}
-          dataSource={unsettled}
+          dataSource={visibleUnsettled}
           loading={loading}
-          pagination={false}
+          pagination={{pageSize:10,hideOnSinglePage:true,showSizeChanger:false}}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: <Typography.Text type="secondary">لا توجد طلبات بانتظار التسوية حاليًا.</Typography.Text>,
+            emptyText: <Typography.Text type="secondary">{queueQuery?'لا توجد طلبات مطابقة للبحث.':'لا توجد طلبات بانتظار التسوية حاليًا.'}</Typography.Text>,
           }}
         />
       </Card>
