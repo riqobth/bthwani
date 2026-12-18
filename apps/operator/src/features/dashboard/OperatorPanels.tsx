@@ -3,8 +3,8 @@ import {
   type StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
-import { Card, Space, Tabs, Typography } from "antd";
-import { spacing } from "@bthwani/design-tokens";
+import { Tabs } from "antd";
+import { OperationsOverview } from "./OperationsOverview";
 import { PasswordPanel } from "../auth/PasswordPanel";
 import { CaptainAdmissionPanel } from "../captains/CaptainAdmissionPanel";
 import { LedgerOverviewPanel } from "../finance/LedgerOverviewPanel";
@@ -17,7 +17,8 @@ import { StoreReviewModeration } from "../stores/StoreReviewModeration";
 import { StoreReviewQueue } from "../stores/StoreReviewQueue";
 
 const BROWSER_SESSION: Session = { mode: "browser" };
-const sectionDescriptions: Record<string,string> = {
+export const sectionDescriptions: Record<string,string> = {
+ overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
@@ -33,7 +34,8 @@ type Props = {
   client: ReturnType<typeof productClient>;
   submissions: StoreSubmission[];
   loadingQueue: boolean;
-  wide: boolean;
+  activeKey: string;
+  onNavigate: (key:string)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -42,18 +44,18 @@ export function OperatorPanels({
   client,
   submissions,
   loadingQueue,
-  wide,
+  activeKey,
+  onNavigate,
   onReload,
   onUnauthorized,
   onForbidden,
 }: Props) {
   const loadQueue = onReload;
   return (
-    <Card>
-      <Tabs
-        tabPlacement={wide ? "start" : "top"}
-        defaultActiveKey="stores"
+    <Tabs
+        activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
+          {key:"overview",label:"مركز العمليات",children:<OperationsOverview submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -145,15 +147,10 @@ export function OperatorPanels({
             ),
           },
         ].map(item=>({...item,children:
-          <Space direction="vertical" size="middle" style={{width:"100%"}}>
-            <div>
-              <Typography.Title level={3} style={{marginTop:0,marginBottom:spacing.xs}}>{item.label}</Typography.Title>
-              <Typography.Text type="secondary">{sectionDescriptions[item.key]}</Typography.Text>
-            </div>
+          <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>
             {item.children}
-          </Space>
+          </div>
         }))}
       />
-    </Card>
   );
 }

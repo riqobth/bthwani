@@ -19,3 +19,13 @@
   font-style: normal;
   font-display: swap;
 }
+
+.operator-menu-icon { margin-inline-end: 8px; }
+@media (max-width: 600px) {
+  .operator-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .operator-metric .ant-card-body { padding: 10px !important; }
+  .operator-metric-icon { display: none !important; }
+  .operator-metric-label { font-size: 12px; }
+  .operator-metric-link { padding: 0 !important; font-size: 12px; }
+  .operator-header { gap: 8px !important; }
+}

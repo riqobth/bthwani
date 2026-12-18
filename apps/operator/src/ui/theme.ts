@@ -29,6 +29,7 @@ export function operatorTheme(mode:ThemeName,reducedMotion:boolean):ThemeConfig 
    motion:!reducedMotion,motionDurationFast:motion.fast+'ms',motionDurationMid:motion.standard+'ms',motionDurationSlow:motion.slow+'ms',
   },
   components:{
+   Menu:{darkItemBg:t.brand,darkSubMenuItemBg:t.brand,darkItemSelectedBg:t.brandActive,darkItemSelectedColor:t.onBrand,darkItemColor:t.onBrandMuted,darkItemHoverBg:t.brandActive,darkItemHoverColor:t.onBrand},
    Button:{primaryColor:t.onAction,defaultBg:t.surface,defaultColor:t.text,defaultBorderColor:t.controlBorder},
    Layout:{bodyBg:t.canvas,headerBg:t.surface,siderBg:t.surface},
    Input:{activeBorderColor:t.focus,hoverBorderColor:t.focus,activeShadow:'0 0 0 2px '+t.focus},
