@@ -2,53 +2,39 @@
 # Compile and test shared client behavior and Merchant features at their owners.
 set -eu
 cd "$(dirname "$0")/../../../.."
-mode="${1:-all}"
-case "$mode" in
-    all|client|theme|focused) ;;
-    *) echo 'usage: verify-client.sh [all|client|theme|focused TEST...]' >&2; exit 2 ;;
-esac
-NODE_BIN="${BTHWANI_NODE:-node}"
-# Native Node LCOV uses the emitted source maps to identify the original TS files.
-run_tests() {
-    report="$1"; shift
-    if [ -n "${BTHWANI_COVERAGE_DIR:-}" ]; then
-        mkdir -p "$BTHWANI_COVERAGE_DIR"
-        "$NODE_BIN" --enable-source-maps --test --experimental-test-coverage \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=lcov --test-reporter-destination="$BTHWANI_COVERAGE_DIR/$report.lcov" "$@"
-    else
-        "$NODE_BIN" --test "$@"
-    fi
-}
-if [ "$mode" != theme ]; then
-    client_tests="$("$NODE_BIN" -e 'console.log(require("./infra/dev/client-tests.json").client.join(" "))')"
-    if [ "$mode" = focused ]; then
-        shift
-        [ "$#" -gt 0 ] || { echo 'focused requires test paths' >&2; exit 2; }
-        for test in "$@"; do
-            case " $client_tests " in *" $test "*) ;; *) echo "Unknown client test: $test" >&2; exit 2;; esac
-        done
-        client_tests="$*"
-    fi
-    # The workspace package must also be emitted for compiled consumers.
-    roots="packages/api-client/src/index.ts"
-    for test in $client_tests; do
-        case "$test" in
-            packages/api-client/src/*) ;;
-            *) roots="$roots ${test%.test.cjs}.ts" ;;
-        esac
-    done
-    # Content-addressed compilation cache: reuse valid TypeScript output when sources and toolchain match.
-    out="$("$NODE_BIN" -e '
+exec "${BTHWANI_NODE:-node}" -e '
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
-const { execFileSync } = require("node:child_process");
+const { execFileSync, spawnSync } = require("node:child_process");
 
 const root = process.cwd();
-const roots = process.argv.slice(1).sort();
-const tscFlags = "--ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap";
-const tsPkg = JSON.parse(fs.readFileSync(path.join(root, "apps/merchant/node_modules/typescript/package.json"), "utf8"));
+const args = process.argv.slice(1);
+const mode = args[0] || "all";
+if (!["all", "client", "theme", "focused"].includes(mode)) {
+  console.error("usage: verify-client.sh [all|client|theme|focused TEST...]");
+  process.exit(2);
+}
+
+const manifest = JSON.parse(fs.readFileSync(path.join(root, "infra/dev/client-tests.json"), "utf8"));
+const covDir = process.env.BTHWANI_COVERAGE_DIR || "";
+
+function runTests(report, files) {
+  const testArgs = ["--test", ...files];
+  if (covDir) {
+    fs.mkdirSync(covDir, { recursive: true });
+    testArgs.unshift(
+      "--enable-source-maps",
+      "--experimental-test-coverage",
+      "--test-reporter=spec",
+      "--test-reporter-destination=stdout",
+      "--test-reporter=lcov",
+      `--test-reporter-destination=${path.join(covDir, report + ".lcov")}`
+    );
+  }
+  const res = spawnSync(process.execPath, testArgs, { cwd: root, stdio: "inherit" });
+  if (res.status !== 0) process.exit(res.status ?? 1);
+}
 
 function collectTsFiles(dir) {
   const results = [];
@@ -66,89 +52,114 @@ function collectTsFiles(dir) {
   return results;
 }
 
-const inputDirs = new Set([path.join(root, "packages/api-client/src")]);
-for (const r of roots) {
-  inputDirs.add(path.dirname(path.join(root, r)));
-  if (r.startsWith("packages/ui-expo/")) {
-    inputDirs.add(path.join(root, "packages/ui-expo/src"));
-  }
-}
-const tsFiles = [...new Set([...inputDirs].flatMap(collectTsFiles))].sort();
-const hash = crypto.createHash("sha256");
-hash.update("ts:" + tsPkg.version + "\0flags:" + tscFlags + "\0roots:" + roots.join(",") + "\0");
-for (const f of tsFiles) {
-  hash.update(path.relative(root, f) + "\0");
-  hash.update(fs.readFileSync(f));
-}
-const digest = hash.digest("hex");
-const cacheBase = path.join(root, ".nx/bthwani-client-test");
-fs.mkdirSync(cacheBase, { recursive: true });
-const targetDir = path.join(cacheBase, digest);
-const readyMarker = path.join(targetDir, ".ready");
-
-if (process.env.BTHWANI_NO_CLIENT_CACHE !== "1" && fs.existsSync(readyMarker)) {
-  const now = new Date();
-  try { fs.utimesSync(targetDir, now, now); } catch {}
-  process.stdout.write(targetDir);
-  process.exit(0);
-}
-
-const tmpDir = fs.mkdtempSync(path.join(cacheBase, ".tmp-"));
-try {
-  execFileSync(
-    path.join(root, "apps/merchant/node_modules/.bin/tsc"),
-    [
-      "--ignoreConfig", "--module", "Node16", "--target", "ES2022",
-      "--strict", "--skipLibCheck", "--esModuleInterop",
-      "--rootDir", ".", "--sourceMap", "--outDir", tmpDir, ...roots
-    ],
-    { cwd: root, stdio: "inherit" }
-  );
-  // Resolve compiled consumers against the same emitted API client instance.
-  // A private package scope prevents Node self-reference to the source package.
-  fs.writeFileSync(path.join(tmpDir, "package.json"), "{\"private\":true,\"type\":\"commonjs\"}\n");
-  const pkgDir = path.join(tmpDir, "node_modules/@bthwani/api-client");
-  fs.mkdirSync(pkgDir, { recursive: true });
-  fs.writeFileSync(
-    path.join(pkgDir, "package.json"),
-    "{\"name\":\"@bthwani/api-client\",\"main\":\"../../../packages/api-client/src/index.js\"}\n"
-  );
-  const openapiFetchSrc = path.join(root, "packages/api-client/node_modules/openapi-fetch");
-  if (fs.existsSync(openapiFetchSrc)) {
-    fs.symlinkSync(openapiFetchSrc, path.join(tmpDir, "node_modules/openapi-fetch"), "dir");
-  }
-  fs.writeFileSync(path.join(tmpDir, ".ready"), digest + "\n");
-  try {
-    fs.renameSync(tmpDir, targetDir);
-  } catch {
-    if (!fs.existsSync(readyMarker)) {
-      fs.rmSync(targetDir, { recursive: true, force: true });
-      fs.renameSync(tmpDir, targetDir);
+function ensureCompiledClient(clientTests) {
+  const roots = ["packages/api-client/src/index.ts"];
+  for (const t of clientTests) {
+    if (!t.startsWith("packages/api-client/src/")) {
+      roots.push(t.replace(/\.test\.cjs$/, ".ts"));
     }
   }
-} finally {
-  fs.rmSync(tmpDir, { recursive: true, force: true });
+  roots.sort();
+  const tscFlags = "--ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap";
+  const tsPkg = JSON.parse(fs.readFileSync(path.join(root, "apps/merchant/node_modules/typescript/package.json"), "utf8"));
+  const inputDirs = new Set([path.join(root, "packages/api-client/src")]);
+  for (const r of roots) {
+    inputDirs.add(path.dirname(path.join(root, r)));
+    if (r.startsWith("packages/ui-expo/")) {
+      inputDirs.add(path.join(root, "packages/ui-expo/src"));
+    }
+  }
+  const tsFiles = [...new Set([...inputDirs].flatMap(collectTsFiles))].sort();
+  const hash = crypto.createHash("sha256");
+  hash.update("ts:" + tsPkg.version + "\0flags:" + tscFlags + "\0roots:" + roots.join(",") + "\0");
+  for (const f of tsFiles) {
+    hash.update(path.relative(root, f) + "\0");
+    hash.update(fs.readFileSync(f));
+  }
+  const digest = hash.digest("hex");
+  const cacheBase = path.join(root, ".nx/bthwani-client-test");
+  fs.mkdirSync(cacheBase, { recursive: true });
+  const targetDir = path.join(cacheBase, digest);
+  const readyMarker = path.join(targetDir, ".ready");
+
+  if (process.env.BTHWANI_NO_CLIENT_CACHE !== "1" && fs.existsSync(readyMarker)) {
+    const now = new Date();
+    try { fs.utimesSync(targetDir, now, now); } catch {}
+    return targetDir;
+  }
+
+  const tmpDir = fs.mkdtempSync(path.join(cacheBase, ".tmp-"));
+  try {
+    execFileSync(
+      path.join(root, "apps/merchant/node_modules/.bin/tsc"),
+      [
+        "--ignoreConfig", "--module", "Node16", "--target", "ES2022",
+        "--strict", "--skipLibCheck", "--esModuleInterop",
+        "--rootDir", ".", "--sourceMap", "--outDir", tmpDir, ...roots
+      ],
+      { cwd: root, stdio: "inherit" }
+    );
+    fs.writeFileSync(path.join(tmpDir, "package.json"), "{\"private\":true,\"type\":\"commonjs\"}\n");
+    const pkgDir = path.join(tmpDir, "node_modules/@bthwani/api-client");
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(pkgDir, "package.json"),
+      "{\"name\":\"@bthwani/api-client\",\"main\":\"../../../packages/api-client/src/index.js\"}\n"
+    );
+    const openapiFetchSrc = path.join(root, "packages/api-client/node_modules/openapi-fetch");
+    if (fs.existsSync(openapiFetchSrc)) {
+      fs.symlinkSync(openapiFetchSrc, path.join(tmpDir, "node_modules/openapi-fetch"), "dir");
+    }
+    fs.writeFileSync(path.join(tmpDir, ".ready"), digest + "\n");
+    try {
+      fs.renameSync(tmpDir, targetDir);
+    } catch {
+      if (!fs.existsSync(readyMarker)) {
+        fs.rmSync(targetDir, { recursive: true, force: true });
+        fs.renameSync(tmpDir, targetDir);
+      }
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  try {
+    const entries = fs.readdirSync(cacheBase, { withFileTypes: true })
+      .filter(e => e.isDirectory() && !e.name.startsWith(".tmp-"))
+      .map(e => ({ full: path.join(cacheBase, e.name), mtime: fs.statSync(path.join(cacheBase, e.name)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    for (const stale of entries.slice(4)) {
+      fs.rmSync(stale.full, { recursive: true, force: true });
+    }
+  } catch {}
+  return targetDir;
 }
 
-// Prune oldest cache entries beyond the 4 most recent.
-try {
-  const entries = fs.readdirSync(cacheBase, { withFileTypes: true })
-    .filter(e => e.isDirectory() && !e.name.startsWith(".tmp-"))
-    .map(e => ({ name: e.name, full: path.join(cacheBase, e.name), mtime: fs.statSync(path.join(cacheBase, e.name)).mtimeMs }))
-    .sort((a, b) => b.mtime - a.mtime);
-  for (const stale of entries.slice(4)) {
-    fs.rmSync(stale.full, { recursive: true, force: true });
+if (mode === "theme") {
+  runTests("theme", manifest.theme);
+} else {
+  let clientTests = manifest.client;
+  if (mode === "focused") {
+    const requested = args.slice(1);
+    if (!requested.length) {
+      console.error("focused requires test paths");
+      process.exit(2);
+    }
+    const allowed = new Set(manifest.client);
+    for (const t of requested) {
+      if (!allowed.has(t)) {
+        console.error("Unknown client test: " + t);
+        process.exit(2);
+      }
+    }
+    clientTests = requested;
   }
-} catch {}
-
-process.stdout.write(targetDir);
-' $roots)"
-    export BTHWANI_CLIENT_TEST_OUTPUT="$out"
-    run_tests client $client_tests
-fi
-
-if [ "$mode" = all ] || [ "$mode" = theme ]; then
-    # Verify contrast and canonical product-owned theme semantics.
-    theme_tests="$("$NODE_BIN" -e 'console.log(require("./infra/dev/client-tests.json").theme.join(" "))')"
-    run_tests theme $theme_tests
-fi
+  process.env.BTHWANI_CLIENT_TEST_OUTPUT = ensureCompiledClient(clientTests);
+  if (mode === "all" && !covDir) {
+    runTests("all", [...clientTests, ...manifest.theme]);
+  } else {
+    runTests("client", clientTests);
+    if (mode === "all") runTests("theme", manifest.theme);
+  }
+}
+' "$@"

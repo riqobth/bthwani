@@ -37,28 +37,41 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  # Generate validates the SQL; dev also compares the emitted files to the snapshot.
  "$BTHWANI_SQLC" generate
  "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
- "$BTHWANI_GO" test -mod=readonly -count=1 ./...
- "$BTHWANI_GO" build -mod=readonly -o bthwani-api ./cmd/api
 )
 "$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
-sh tests/journeys/merchant-store-access/qualification/verify-client.sh
-printf '%s\n' '=== actual Web export ==='
-NX_DAEMON=false NX_NO_CLOUD=true NX_NO_CLOUD_TELEMETRY=true NX_TUI=false \
- "$BTHWANI_PNPM" exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
-printf '%s\n' '=== native bundle verification checks ==='
-python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
-python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
+
+printf '%s\n' '=== parallel Go build/test and Web export pipelines ==='
+(
+ (
+  cd backend
+  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
+  "$BTHWANI_GO" build -mod=readonly -o bthwani-api ./cmd/api
+ )
+ (
+  cd tools/locked-migrate
+  "$BTHWANI_GO" mod verify
+  "$BTHWANI_GO" build -mod=readonly -o locked-migrate .
+ )
+) &
+go_pid=$!
+
+(
+ sh tests/journeys/merchant-store-access/qualification/verify-client.sh
+ NX_DAEMON=false NX_NO_CLOUD=true NX_NO_CLOUD_TELEMETRY=true NX_TUI=false \
+  "$BTHWANI_PNPM" exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
+ python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
+ python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
+) &
+web_pid=$!
+
+wait "$go_pid"
+wait "$web_pid"
+
 case "${BTHWANI_NATIVE_BUNDLES:-0}" in
  1) python3 -B tests/journeys/merchant-store-access/qualification/verify_native_bundles.py ;;
  0) printf '%s\n' 'NOT RUN optional native target exports (BTHWANI_NATIVE_BUNDLES unset or 0)' ;;
  *) printf '%s\n' 'BTHWANI_NATIVE_BUNDLES must be 0 or 1' >&2; exit 2 ;;
 esac
-printf '%s\n' '=== native locked migration executor ==='
-(
- cd tools/locked-migrate
- "$BTHWANI_GO" mod verify
- "$BTHWANI_GO" build -mod=readonly -o locked-migrate .
-)
 export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
 printf '%s\n' '=== integrated real runtime verification ==='
 if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then

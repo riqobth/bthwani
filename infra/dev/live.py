@@ -120,7 +120,7 @@ def active(name):
     return sp.run(["systemctl", "--user", "is-active", "--quiet", unit(name)]).returncode == 0
 
 
-def start(name, cwd, command, extra):
+def start(name, cwd, command, extra, wait_ready=True):
     action = service_start_action(active(name), ready(*services[name]))
     if action == "restart":
         # An owned supervisor can remain active after its child failed to build.
@@ -142,12 +142,13 @@ def start(name, cwd, command, extra):
             "--working-directory", cwd, "-p", "EnvironmentFile=" + str(settings),
             "-p", "TimeoutStopSec=10", *command)
         launched = True
-    try:
-        wait(*services[name])
-    except BaseException:
-        if launched and active(name):
-            sp.run(["systemctl", "--user", "stop", unit(name)], check=False)
-        raise
+    if wait_ready:
+        try:
+            wait(*services[name])
+        except BaseException:
+            if launched and active(name):
+                sp.run(["systemctl", "--user", "stop", unit(name)], check=False)
+            raise
     return launched
 
 
@@ -384,17 +385,20 @@ def up(selected_roles):
             if role == "operator":
                 did_launch = start(role, app_dir,
                                    [ui_bin, "--host", "127.0.0.1", "--port", str(app_config["ui_port"]), "--strictPort"],
-                                   {"PATH": common["PATH"]})
+                                   {"PATH": common["PATH"]}, wait_ready=False)
             else:
                 did_launch = start(role, app_dir,
                                    [ui_bin, "start", "--dev-client", "--localhost",
                                     "--port", str(app_config["ui_port"]), "--max-workers", "2"],
                                    {"PATH": common["PATH"], "EXPO_NO_TELEMETRY": "1", "EXPO_OFFLINE": "1",
                                     "EXPO_NO_DOTENV": "1",
-                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity})
+                                    "EXPO_PUBLIC_API_URL": api, "EXPO_PUBLIC_IDENTITY_URL": identity},
+                                   wait_ready=False)
             if did_launch:
                 launched_roles.append(role)
-            wait(gateway_port, "/", 200, host=app_config["host"])
+        for role in selected_roles:
+            wait(*services[role])
+            wait(gateway_port, "/", 200, host=apps[role]["host"])
     except BaseException:
         for role in launched_roles:
             if active(role):
