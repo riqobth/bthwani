@@ -11,7 +11,7 @@ import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type En
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Modal,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
-import { AgreementPanel } from '../agreements/AgreementPanel';
+import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
@@ -109,6 +109,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [stockDetail,setStockDetail]=useState<StockInspection|null>(null);
  const [captains,setCaptains]=useState<StoreCaptain[]|null>(null);
  const [wallets,setWallets]=useState<WalletBalance[]>([]);
+ const [walletState,setWalletState]=useState<'ready'|'unavailable'>('unavailable');
  const [agreements,setAgreements]=useState<{storeId:number;versions:MerchantAgreementVersion[]}|null>(null);
  const [notice,setNotice]=useState('');
 
@@ -194,11 +195,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
  function clearSelection(){setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){autoSelected.current=null;preferredStore.current=null;setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){autoSelected.current=null;preferredStore.current=null;setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
-   if(e.status===403){rememberCatalogue(null);clearData();setWallets([]);setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
+   if(e.status===403){rememberCatalogue(null);clearData();setWallets([]);setWalletState('unavailable');setQuery('');return 'الحساب غير مخوّل لإدارة المتاجر.';}
    if(e.status===404){clearData();return 'المتجر غير متاح لهذا الحساب. حدّث القائمة.';}
    if(e.status===400)return 'تحقق من بيانات تسجيل الدخول ثم أعد المحاولة.';
   }
@@ -206,16 +207,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function loadAccount(s:Session){
   if(!client)return;
-  setAccount(undefined);setWallets([]);
+  setAccount(undefined);setWallets([]);setWalletState('unavailable');
   const profile=await readAccount(client,s);
   setAccount(profile);
   if(!profile)return;
   const rows=await client.list(s);setStores(rows);
-  try{setWallets(await client.merchantWallets(s))}catch{}
+  try{setWallets(await client.merchantWallets(s));setWalletState('ready')}catch{setWallets([]);setWalletState('unavailable')}
   await restoreWork(s,rows);
  }
  async function signIn(register=false){
-  if(!client||busy)return;setBusy(true);setError('');clearData();setAccount(undefined);setWallets([]);setQuery('');
+  if(!client||busy)return;setBusy(true);setError('');clearData();setAccount(undefined);setWallets([]);setWalletState('unavailable');setQuery('');
   try{
    const s=await (register?client.register(identifier.trim(),password):client.login(identifier.trim(),password));
    if(s.mode==='native')remember(s);setIdentifier('');setSession(s);
@@ -225,7 +226,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  }
  async function enroll(action:EnrollmentAction){
   if(!client||!session||busy||logoutPending)return;
-  setBusy(true);setError('');setAccount(undefined);clearData();setWallets([]);
+  setBusy(true);setError('');setAccount(undefined);clearData();setWallets([]);setWalletState('unavailable');
   try{await performEnrollment(client,session,'merchant',action);await loadAccount(session)}
   catch(e){setError(explain(e))}
   finally{setBusy(false)}
@@ -272,6 +273,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   if(id===0){clearSelection();return;}
   preferredStore.current=id;
   void detail(id);
+ }
+ async function refreshWallets(){
+  if(!client||!session||busy||logoutPending)return;
+  setBusy(true);
+  try{setWallets(await client.merchantWallets(session));setWalletState('ready')}
+  catch{setWallets([]);setWalletState('unavailable')}
+  finally{setBusy(false)}
  }
  async function loadAgreements(){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -401,7 +409,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   }finally{setBusy(false)}
  }
  async function logout(){
-  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);
+  if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);setWalletState('unavailable');
   storedSession.remember(null);
   try{await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
@@ -435,7 +443,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
-    {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
     {!logoutPending&&account?<Stack gap="lg">
      {selected?<Stack gap="lg">
       {!wide?header:null}
@@ -492,7 +499,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='finance'}>
-         {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
+         <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}
+          versions={agreements?.storeId===selected.id?agreements.versions:null} onLoad={loadAgreements} onConsent={consentAgreement}/>
         </SectionContent>
         <SectionContent active={section==='captains'}>
          {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
