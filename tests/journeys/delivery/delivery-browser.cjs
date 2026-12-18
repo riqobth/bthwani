@@ -80,7 +80,7 @@ async function verify() {
    await page.unroute(isTransition);
    console.log('PASS Merchant distinguishes order outage and reads committed acceptance without replay');
   };
-  if(process.argv[2]==='order-history'){
+  if(['order-history','order-history-with-conversation'].includes(process.argv[2])){
    const buyer=await open('customer',customer);
    const [currentId,pastId,otherId,olderId]=review;
    const history=buyer.getByTestId('customer-order-history');
@@ -156,80 +156,82 @@ async function verify() {
    await history.getByTestId('customer-order-lookup').waitFor();
 
    await filter('قيد التنفيذ',false).click();
-   const conversation=history.getByTestId(`customer-history-order-${currentId}`);
-   await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
-   await conversation.getByText('رد اختبار التاجر',{exact:true}).waitFor();
-   await conversation.getByLabel('نص الرسالة',{exact:true}).fill('رسالة من التطبيق');
-   const messagePath=`/orders/${currentId}/conversation/messages`;
-   let attempts=0,originalCommand;
-   const loseMessage=async route=>{
-    if(route.request().method()!=='POST')return route.continue();
-    const command=route.request().postDataJSON();
-    if(++attempts===1){
-     originalCommand=command;
-     assert.equal((await route.fetch()).status(),200);
-     return route.abort();
+   if(process.argv[2]==='order-history-with-conversation'){
+    const conversation=history.getByTestId(`customer-history-order-${currentId}`);
+    await conversation.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await conversation.getByText('رد اختبار التاجر',{exact:true}).waitFor();
+    await conversation.getByLabel('نص الرسالة',{exact:true}).fill('رسالة من التطبيق');
+    const messagePath=`/orders/${currentId}/conversation/messages`;
+    let attempts=0,originalCommand;
+    const loseMessage=async route=>{
+     if(route.request().method()!=='POST')return route.continue();
+     const command=route.request().postDataJSON();
+     if(++attempts===1){
+      originalCommand=command;
+      assert.equal((await route.fetch()).status(),200);
+      return route.abort();
+     }
+     assert.deepEqual(command,originalCommand);
+     return route.continue();
+    };
+    await buyer.route(u=>u.pathname===messagePath,loseMessage);
+    await conversation.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
+    await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
+    await conversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    assert.equal(attempts,2);
+    const merchant=await open('merchant',merchantLogin);
+    await merchant.getByText(storeName,{exact:true}).first().click();
+    const merchantLookup=merchant.getByTestId('merchant-order-lookup');
+    await merchantLookup.getByLabel('رقم الطلب',{exact:true}).fill(String(currentId));
+    await merchantLookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
+    const merchantCard=merchant.getByText(new RegExp(`طلب #${currentId} —`)).locator('..');
+    await merchantCard.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
+    await merchantCard.getByText('رسالة من التطبيق',{exact:true}).waitFor();
+    await merchantCard.getByLabel('نص الرسالة',{exact:true}).fill('رد من التطبيق');
+    await merchantCard.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
+    await merchantCard.getByText('رد من التطبيق',{exact:true}).waitFor();
+    await merchantCard.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+    await merchantCard.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
+    await merchant.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+    const merchantHistory=merchant.getByTestId('order-notification-history');
+    await merchantHistory.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} · مقروءة`)}).click();
+    await merchantCard.getByRole('button',{name:'محادثة الطلب',exact:true}).waitFor();
+    if(process.env.BTHWANI_CONVERSATION_SHOT){
+     await merchantCard.getByTestId(`order-conversation-${currentId}`).screenshot({path:process.env.BTHWANI_CONVERSATION_SHOT});
     }
-    assert.deepEqual(command,originalCommand);
-    return route.continue();
-   };
-   await buyer.route(u=>u.pathname===messagePath,loseMessage);
-   await conversation.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
-   await conversation.getByRole('button',{name:'إعادة محاولة الرسالة نفسها',exact:true}).click();
-   await conversation.getByText('رسالة من التطبيق',{exact:true}).waitFor();
-   assert.equal(attempts,2);
-   const merchant=await open('merchant',merchantLogin);
-   await merchant.getByText(storeName,{exact:true}).first().click();
-   const merchantLookup=merchant.getByTestId('merchant-order-lookup');
-   await merchantLookup.getByLabel('رقم الطلب',{exact:true}).fill(String(currentId));
-   await merchantLookup.getByRole('button',{name:'البحث برقم الطلب',exact:true}).click();
-   const merchantCard=merchant.getByText(new RegExp(`طلب #${currentId} —`)).locator('..');
-   await merchantCard.getByRole('button',{name:'محادثة الطلب',exact:true}).click();
-   await merchantCard.getByText('رسالة من التطبيق',{exact:true}).waitFor();
-   await merchantCard.getByLabel('نص الرسالة',{exact:true}).fill('رد من التطبيق');
-   await merchantCard.getByRole('button',{name:'إرسال الرسالة',exact:true}).click();
-   await merchantCard.getByText('رد من التطبيق',{exact:true}).waitFor();
-   await merchantCard.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
-   await merchantCard.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
-   await merchant.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
-   const merchantHistory=merchant.getByTestId('order-notification-history');
-   await merchantHistory.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} · مقروءة`)}).click();
-   await merchantCard.getByRole('button',{name:'محادثة الطلب',exact:true}).waitFor();
-   if(process.env.BTHWANI_CONVERSATION_SHOT){
-    await merchantCard.getByTestId(`order-conversation-${currentId}`).screenshot({path:process.env.BTHWANI_CONVERSATION_SHOT});
+    await merchant.close();
+    const inbox=buyer.getByTestId('order-message-notifications');
+    await inbox.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} ·`)}).click({timeout:30000});
+    await buyer.waitForURL(u=>u.searchParams.get('conversation')===String(currentId));
+    await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
+    const readPath=`/orders/${currentId}/conversation/read`;
+    let readAttempts=0,readCommand;
+    await buyer.route(u=>u.pathname===readPath,async route=>{
+     const command=route.request().postDataJSON();
+     if(++readAttempts===1){
+      readCommand=command;
+      assert.equal((await route.fetch()).status(),200);
+      return route.abort();
+     }
+     assert.deepEqual(command,readCommand);
+     return route.continue();
+    });
+    await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+    await buyer.getByText('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
+    await buyer.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
+    assert.equal(readAttempts,2);
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await history.waitFor();
+    await buyer.route(u=>u.pathname==='/me/order-message-history',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await buyer.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
+    await buyer.getByText('تعذّر تحميل سجل الإشعارات.',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'تحديث السجل',exact:true}).click();
+    await buyer.getByTestId('order-notification-history').getByRole('button',{name:new RegExp(`طلب رقم ${currentId} · مقروءة`)}).first().click();
+    await buyer.waitForURL(u=>u.searchParams.get('conversation')===String(currentId));
+    await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
+    await history.waitFor();
    }
-   await merchant.close();
-   const inbox=buyer.getByTestId('order-message-notifications');
-   await inbox.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} ·`)}).click({timeout:30000});
-   await buyer.waitForURL(u=>u.searchParams.get('conversation')===String(currentId));
-   await buyer.getByText('رد من التطبيق',{exact:true}).waitFor();
-   const readPath=`/orders/${currentId}/conversation/read`;
-   let readAttempts=0,readCommand;
-   await buyer.route(u=>u.pathname===readPath,async route=>{
-    const command=route.request().postDataJSON();
-    if(++readAttempts===1){
-     readCommand=command;
-     assert.equal((await route.fetch()).status(),200);
-     return route.abort();
-    }
-    assert.deepEqual(command,readCommand);
-    return route.continue();
-   });
-   await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
-   await buyer.getByText('لم يتأكد تحديث حالة القراءة. يمكنك إعادة المحاولة.',{exact:true}).waitFor();
-   await buyer.getByRole('button',{name:'تحديد الرسائل كمقروءة',exact:true}).click();
-   await buyer.getByText('تم تحديد الرسائل المعروضة وما قبلها كمقروءة.',{exact:true}).waitFor();
-   assert.equal(readAttempts,2);
-   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
-   await history.waitFor();
-   await buyer.route(u=>u.pathname==='/me/order-message-history',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
-   await buyer.getByRole('button',{name:'سجل إشعارات الرسائل',exact:true}).click();
-   await buyer.getByText('تعذّر تحميل سجل الإشعارات.',{exact:true}).waitFor();
-   await buyer.getByRole('button',{name:'تحديث السجل',exact:true}).click();
-   await buyer.getByTestId('order-notification-history').getByRole('button',{name:new RegExp(`طلب رقم ${currentId} · مقروءة`)}).first().click();
-   await buyer.waitForURL(u=>u.searchParams.get('conversation')===String(currentId));
-   await buyer.getByRole('button',{name:'العودة إلى طلباتي',exact:true}).click();
-   await history.waitFor();
    await history.getByTestId(`customer-history-order-${currentId}`).getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
    await buyer.waitForURL(u=>u.searchParams.get('order')===String(currentId));
    const receipt=buyer.getByTestId('customer-order-receipt');
@@ -1113,7 +1115,7 @@ async function verify() {
    await buyer.getByLabel('البريد الإلكتروني').fill(email);
    await buyer.getByLabel('كلمة المرور').fill(password);
    await buyer.getByText('دخول',{exact:true}).click();
-   await buyer.getByText('طلباتي',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
   };
   await click('تسجيل الخروج');
   await buyer.getByText('دخول',{exact:true}).waitFor();

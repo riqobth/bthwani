@@ -886,7 +886,7 @@ try:
        first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==1 and
        second['items'][0]['id']<first['items'][-1]['id'] and get(other_messages,b[1])[0]==404 and
        get(other_messages+'?before=0',c[1])[0]==400)
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id],'متجر سريع']),text=True,timeout=130,check=True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history-with-conversation'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id],'متجر سريع']),text=True,timeout=130,check=True)
      check('browser messages persist once per actor after a lost reply',
        sql(f"SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}")=='4')
      check('messages acknowledged in both apps no longer appear as unread',

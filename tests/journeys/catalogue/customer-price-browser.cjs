@@ -447,7 +447,7 @@ async function verify(){
    const orderWrites=packWrites.length;
    await navigate(url);
    await page.getByText('تعذّر عرض المتاجر.',{exact:true}).waitFor();
-   await page.getByText('طلباتي',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'طلباتي',exact:true}).waitFor();
    await secondShortcut.waitFor();
    await secondShortcut.click();
    await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
