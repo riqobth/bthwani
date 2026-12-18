@@ -643,6 +643,9 @@ importers:
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)
+      expo-notifications:
+        specifier: ~58.1.12
+        version: 58.1.12(929516b0856855d05f81c28cf364ad98)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(c830f1b9d341f9843a21b908514e2908)

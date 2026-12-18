@@ -8,6 +8,7 @@ import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-
 import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+import { ForegroundAlertMonitor, ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Modal,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
@@ -422,6 +423,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas" direction="rtl">
+ {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor role="merchant" client={client} session={session} storeId={selected.id}/>:null}
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
   padding={session?(wide?'xl':'md'):(wide?'xxl':'lg')} gap={session?'lg':'xl'}>
@@ -528,6 +530,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
        <Stack background="surface" radius="card" padding="lg" gap="md">
         <Button compact variant="ghost" onPress={()=>setSecurityOpen(false)}>إغلاق</Button>
+        <ForegroundAlertSettings role="merchant"/>
         <PasswordPanel key={client.context(session)} client={client} session={session}/>
        </Stack>
       </ScrollView>

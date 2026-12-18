@@ -161,6 +161,15 @@ This does not implement support-case or Captain voice messages. Audio follows
 the existing order-message retention; a separate retention and deletion
 policy has not been established.
 
+Native device alerts can be enabled per app on the device. While the app
+is open, Customer observes order messages and support updates, Merchant
+observes messages for the selected Store, and Captain observes new offers.
+The initial snapshot is silent and repeated events are deduplicated.
+Notifications contain generic text only. The inbox remains the source of
+truth if local delivery fails. This feature does not provide FCM/APNs
+delivery when the app is backgrounded or closed. Web retains the in-app inbox.
+Physical notification behavior remains unverified.
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains
