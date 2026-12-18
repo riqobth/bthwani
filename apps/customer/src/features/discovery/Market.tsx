@@ -43,10 +43,10 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  const previousJourneys=[...journeyHistory,...olderHistory].filter(item=>item.journeyId!==journey?.journeyId);
  const scopedRead=read?.shop===shop&&read?.api===api?read:undefined;
  const data=scopedRead?.refresh===refresh?scopedRead.data:undefined;
- const stores=Array.isArray(data)?data:undefined;
  // Keep the same Store mounted during its refresh so the draft isn't reset.
  // This snapshot can never authorize checkout and is discarded on failure.
  const displayed=data===undefined?scopedRead?.data:data;
+ const stores=Array.isArray(displayed)?displayed:undefined;
  const detail=displayed&&typeof displayed==='object'&&!Array.isArray(displayed)?displayed:undefined;
  const unavailable=data==='not-found';
  const error=data===null||unavailable;

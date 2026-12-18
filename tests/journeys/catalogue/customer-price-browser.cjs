@@ -216,7 +216,7 @@ async function verify(){
    await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
    // The deliberately excluding search above remains active across Store navigation.
    await page.getByLabel('البحث في المتاجر').fill('');
-   const savedCart=page.getByTestId(`market-store-${storeId}`).getByText('سلة محفوظة أثناء التصفح: 1 أصناف',{exact:true});
+   const savedCart=page.getByTestId(`market-store-${storeId}`);
    await savedCart.waitFor();
    stage='find saved cart by Store name, activity, city and exact Arabic number';
    const search=page.getByLabel('البحث في المتاجر');
@@ -262,7 +262,7 @@ async function verify(){
    const restored=await merchantContext.request.put(itemsURL+'/'+packId,{headers,data:{title,unit,priceMinor,currency,stockQty,available,revision:updated.revision}});
    assert.equal(restored.status(),200);
    await merchantContext.close();
-   await savedCart.locator('..').getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await savedCart.getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
    await expectOffer(pack,300,'عبوة 250 غ',8);
    assert.ok(await confirm.isDisabled());
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();

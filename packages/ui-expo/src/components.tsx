@@ -41,28 +41,28 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
   default:return {fill:pressed?t.control:t.surface,text:t.text,border:t.controlBorder,focus:t.focus};
  }
 }
-type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;expanded?:boolean;variant?:Variant;compact?:boolean;flex?:number;'aria-label'?:string};
-export function Button({children,onPress,disabled=false,selected,expanded,variant='secondary',compact=false,flex,'aria-label':label}:ButtonProps){
+type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;expanded?:boolean;variant?:Variant;compact?:boolean;touchTarget?:boolean;flex?:number;'aria-label'?:string};
+export function Button({children,onPress,disabled=false,selected,expanded,variant='secondary',compact=false,touchTarget=false,flex,'aria-label':label}:ButtonProps){
  const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
  return <Pressable {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} aria-expanded={expanded} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
   onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
   style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
-   minHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
+   minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
    borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
    alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,
   }}}>
   {({pressed})=><Text style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
  </Pressable>;
 }
-type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:'center';disabled?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
-export function Field({align,disabled=false,flex,minWidth,label,error,hint,...props}:FieldProps){
+type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:'center';disabled?:boolean;touchTarget?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
+export function Field({align,disabled=false,touchTarget=false,flex,minWidth,label,error,hint,...props}:FieldProps){
  const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
  const input=<TextInput {...props} {...(Platform.OS==='web'?{disabled}: {})} editable={!disabled}
   accessibilityLabel={props.accessibilityLabel??props['aria-label']??label}
   accessibilityHint={error??hint??props.accessibilityHint}
   aria-disabled={disabled} accessibilityState={{disabled}} placeholderTextColor={t.muted}
   onFocus={e=>{setFocus(true);props.onFocus?.(e)}} onBlur={e=>{setFocus(false);props.onBlur?.(e)}}
-  style={[typeStyle('body'),{minHeight:Platform.OS==='web'?40:controlMetrics.minHeight,minWidth,flex:label||error||hint?undefined:flex,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:Platform.OS==='web'?spacing.sm:controlMetrics.paddingVertical,textAlign:align,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
+  style={[typeStyle('body'),{minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?40:controlMetrics.minHeight,minWidth:touchTarget?Math.max(minWidth??0,controlMetrics.minWidth):minWidth,flex:label||error||hint?undefined:flex,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:Platform.OS==='web'?spacing.sm:controlMetrics.paddingVertical,textAlign:align,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
  if(!label&&!error&&!hint)return input;
  return <View style={{gap:spacing.xs,flex,minWidth}}>
   {label?<Text style={[typeStyle('strong'),{color:t.text}]}>{label}</Text>:null}
