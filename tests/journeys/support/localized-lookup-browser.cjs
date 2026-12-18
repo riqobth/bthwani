@@ -29,6 +29,10 @@ async function run(){
   await open.click();await cr;
   const op=await login('operator',operator);
   await openOperatorSection(op,'دعم الطلبات');
+  const search=op.getByLabel('البحث في حالات الصفحة',{exact:true});
+  await search.fill('لا توجد حالة بهذا العنوان 987654321');
+  await op.getByText('لا توجد حالات مطابقة في هذه الصفحة.',{exact:true}).waitFor();
+  await search.fill('');
   await op.getByLabel('رقم حالة الدعم',{exact:true}).fill('۱۲');
   const or=op.waitForRequest(r=>r.method()==='GET'&&r.url().includes('/operator/support/cases/12'));
   await op.getByRole('button',{name:'فتح الحالة بالرقم',exact:true}).click();await or;

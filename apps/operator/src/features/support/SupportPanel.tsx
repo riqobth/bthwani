@@ -4,12 +4,14 @@ import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,
 
 import {EscalationPanel} from './EscalationPanel';
 import {InternalNotes} from './InternalNotes';
+import {matchesOperatorSearch} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
+ const [query,setQuery]=useState('');
  const [list,setList]=useState<SupportCaseList>();
  const [detail,setDetail]=useState<SupportCasePage>();
  const [before,setBefore]=useState<number>();
@@ -83,6 +85,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
+ const visibleCases=list?.items.filter(c=>!query.trim()||matchesOperatorSearch(query,[
+  c.id,c.orderId,c.subject,c.state==='open'?'مفتوحة':'محلولة',
+ ]));
  return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
    <Button disabled={busy} onClick={()=>setVersion(v=>v+1)}>تحديث</Button>
@@ -95,6 +100,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   </Space>:null}
   {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||lookupId===null} onClick={()=>{if(lookupId!==null)select(lookupId)}}>فتح الحالة بالرقم</Button></Space>:null}
+  {!selected?<Input.Search aria-label="البحث في حالات الصفحة" placeholder="البحث في حالات الصفحة بالعنوان أو رقم الطلب" allowClear
+   value={query} onChange={e=>setQuery(e.target.value)}/>:null}
   {!selected&&lookup.trim()&&lookupId===null?<Typography.Text type="danger" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Typography.Text>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
@@ -114,13 +121,13 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     <Input.TextArea aria-label="سبب الحل" value={explanation} disabled={busy||resolutionLocked} onChange={e=>setExplanation(e.target.value)}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  list?list.items.length?<div className="operator-case-list">
+  list?visibleCases?.length?<div className="operator-case-list">
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
-   {list.items.map(c=><div className="operator-case-row" key={c.id}>
+   {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
     <div><Typography.Text>طلب #{c.orderId}</Typography.Text><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
-  </div>:<Typography.Text type="secondary">لا توجد حالات دعم ضمن هذا التصنيف.</Typography.Text>:!error?'جارٍ التحميل…':null}
+  </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}
  </Space></Card>;
 }
