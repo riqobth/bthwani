@@ -217,6 +217,16 @@ device. Expo documents platform and termination limitations in
 [Location](https://docs.expo.dev/versions/v58.0.0/sdk/location/) and
 [TaskManager](https://docs.expo.dev/versions/v58.0.0/sdk/task-manager/).
 
+Merchant catalogue supports explicit GTIN assignment and Store-scoped lookup.
+The native camera scans EAN-8, EAN-13, UPC-A and ITF-14. Manual entry remains
+available on Web and when camera permission is denied. Check digits are
+validated and identifiers are normalized to 14 digits. A Store cannot assign
+the same GTIN to two different SKUs. Updates compare the previous identifier
+and can be safely reread after an uncertain response. Removing an identifier
+preserves the SKU, stock and offers. The camera closes when the catalogue is
+hidden or the app goes into the background. Native scanning requires a
+physical-device test. See [Expo Camera](https://docs.expo.dev/versions/v58.0.0/sdk/camera/).
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

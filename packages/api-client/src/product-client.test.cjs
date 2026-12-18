@@ -1795,3 +1795,26 @@ test('live location scopes writes and validates coordinates and responses',async
   await assert.rejects(c.clearLiveLocation(native,7),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('Store GTINs normalize check digits and scope writes',async()=>{
+ const {normalizeGTIN}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ assert.equal(normalizeGTIN('4006381333931'),'04006381333931');
+ assert.equal(normalizeGTIN('036000291452'),'00036000291452');
+ assert.equal(normalizeGTIN('96385074'),'00000096385074');
+ assert.equal(normalizeGTIN('4006381333932'),null);
+ assert.equal(normalizeGTIN('00000000'),null);
+ const c=client('native');
+ try{
+  let requests=fixture({gtin:''});
+  assert.equal(await c.ownerGTIN(native,7,8),'');
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/gtin');
+  requests=fixture({gtin:'04006381333931'});
+  await c.setOwnerGTIN(native,7,8,'','04006381333931');
+  assert.deepEqual(await requests[0].json(),{expected:'',gtin:'04006381333931'});
+  requests=fixture({itemIds:[8]});
+  assert.deepEqual(await c.findOwnerGTIN(native,7,'04006381333931'),[8]);
+  fixture({itemIds:[8,8]});
+  await assert.rejects(c.findOwnerGTIN(native,7,'04006381333931'),rejected(503));
+  await assert.rejects(c.setOwnerGTIN(native,7,8,'','4006381333932'),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

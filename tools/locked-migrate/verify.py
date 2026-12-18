@@ -686,6 +686,14 @@ try:
         with (SOURCE.parent/"tests/captain_live_location.sql").open() as fixture:
             location_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Captain live location enforces consent sessions and recipient scope",location_fixture.returncode==0)
+        result=finish(start(migrations,98))
+        if result[0]: print("GTIN migration diagnostic",result[2][-2000:],flush=True)
+        check("v98 preserves obligations and protects SKU identifiers",
+              result[0]==0 and version()=="98" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.sku_gtins','SELECT,INSERT,UPDATE,DELETE')")== "t")
+        with (SOURCE.parent/"tests/catalog_gtins.sql").open() as fixture:
+            gtin_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store GTIN validation, ownership and retries",gtin_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

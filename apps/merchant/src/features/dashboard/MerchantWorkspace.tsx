@@ -424,8 +424,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas" direction="rtl">
- {session&&client&&!logoutPending?<PushDeviceRegistration role="merchant" client={client} session={session}/>:null}
- {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor role="merchant" client={client} session={session} storeId={selected.id}/>:null}
+ {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
+ {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
   padding={session?(wide?'xl':'md'):(wide?'xxl':'lg')} gap={session?'lg':'xl'}>
@@ -486,7 +486,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
-         {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
           <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
           <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
          </Stack>}
@@ -532,8 +532,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
        <Stack background="surface" radius="card" padding="lg" gap="md">
         <Button compact variant="ghost" onPress={()=>setSecurityOpen(false)}>إغلاق</Button>
-        <PushDeviceSettings role="merchant" client={client} session={session}/>
-        <ForegroundAlertSettings role="merchant"/>
+        <PushDeviceSettings appRole="merchant" client={client} session={session}/>
+        <ForegroundAlertSettings appRole="merchant"/>
         <PasswordPanel key={client.context(session)} client={client} session={session}/>
        </Stack>
       </ScrollView>

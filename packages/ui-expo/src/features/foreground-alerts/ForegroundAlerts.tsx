@@ -33,7 +33,7 @@ function initialize(role: Role) {
   return work;
 }
 
-export function ForegroundAlertSettings({ role }: { role: Role }) {
+export function ForegroundAlertSettings({ appRole:role }: { appRole: Role }) {
   const on = useSyncExternalStore(subscribe, () => enabled[role], () => false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -62,8 +62,8 @@ export function ForegroundAlertSettings({ role }: { role: Role }) {
   </Stack>;
 }
 
-export function ForegroundAlertMonitor({ role, client, session, storeId }: {
-  role: Role; client: Client; session: Session; storeId?: number;
+export function ForegroundAlertMonitor({ appRole:role, client, session, storeId }: {
+  appRole: Role; client: Client; session: Session; storeId?: number;
 }) {
   const on = useSyncExternalStore(subscribe, () => enabled[role], () => false);
   useEffect(() => { if (available) void initialize(role); }, [role]);

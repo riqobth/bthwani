@@ -18041,6 +18041,180 @@
           }
         }
       }
+    },
+    "/stores/{id}/items/{itemId}/gtin": {
+      "get": {
+        "operationId": "GetOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTIN"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "SetOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTIN"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnerGTIN"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/gtin/{code}": {
+      "get": {
+        "operationId": "FindOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{14}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTINMatches"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22803,6 +22977,55 @@
           "sessionId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "OwnerGTIN": {
+        "type": "object",
+        "required": [
+          "gtin"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "gtin": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          }
+        }
+      },
+      "SetOwnerGTIN": {
+        "type": "object",
+        "required": [
+          "expected",
+          "gtin"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          },
+          "gtin": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          }
+        }
+      },
+      "OwnerGTINMatches": {
+        "type": "object",
+        "required": [
+          "itemIds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
           }
         }
       }

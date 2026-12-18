@@ -73,7 +73,7 @@ export async function unlinkPushDevice(client: Client, session: Session, role: P
   } catch { /* An unlinked device expires after 30 days without refresh. */ }
 }
 
-export function PushDeviceSettings({ role, client, session }: { role: PushRole; client: Client; session: Session }) {
+export function PushDeviceSettings({ appRole:role, client, session }: { appRole: PushRole; client: Client; session: Session }) {
   const on = useSyncExternalStore(subscribe, () => enabled[role], () => false);
   const active = usePushRegistered(role);
   const [busy, setBusy] = useState(false);
@@ -110,7 +110,7 @@ export function PushDeviceSettings({ role, client, session }: { role: PushRole; 
   </Stack>;
 }
 
-export function PushDeviceRegistration({ role, client, session }: { role: PushRole; client: Client; session: Session }) {
+export function PushDeviceRegistration({ appRole:role, client, session }: { appRole: PushRole; client: Client; session: Session }) {
   const on = useSyncExternalStore(subscribe, () => enabled[role], () => false);
   useEffect(() => { if (pushAvailable && session.mode === 'native') void initialize(role); }, [role, session]);
   useEffect(() => {
