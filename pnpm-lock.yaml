@@ -634,6 +634,12 @@ importers:
       expo:
         specifier: 58.1.4
         version: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-audio:
+        specifier: ~58.0.12
+        version: 58.0.12(2616b18336480c4b7b84d4d872a01da7)
+      expo-file-system:
+        specifier: ~58.0.18
+        version: 58.0.18(c830f1b9d341f9843a21b908514e2908)
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)

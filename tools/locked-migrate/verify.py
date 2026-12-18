@@ -660,6 +660,15 @@ try:
         with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
             pickup_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL captures pickup locations and restricts them to assigned Captains",pickup_fixture.returncode==0)
+        result=finish(start(migrations,95))
+        if result[0]: print("Order voice migration diagnostic",result[2][-2000:],flush=True)
+        check("v95 preserves obligations and protects private audio",
+              result[0]==0 and version()=="95" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM commerce.order_message_audio")=="0"
+              and sql("SELECT has_function_privilege('scope_runtime','commerce.send_order_audio(uuid,bigint,bigint,uuid,text,bytea)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.read_order_audio(uuid,bigint,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_message_audio','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/order_voice_messages.sql").open() as fixture:
+            voice_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("private voice messages authorize, replay and reject conflicts",voice_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

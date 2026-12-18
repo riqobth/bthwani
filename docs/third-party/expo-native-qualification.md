@@ -149,6 +149,18 @@ or implement background tracking. Permission denial and location errors
 are handled. TypeScript and local Android JavaScript and web exports
 passed. Native map rendering on a device remains unverified.
 
+Customer and Merchant order conversations support explicit voice recording,
+local preview, deletion before sending, and authorized playback. Recordings
+are limited to 1 MiB, with a 30-second recording timer. The server checks
+the container signature and stores audio under the existing order conversation
+authorization. Retry uses the original request ID and exact bytes. Audio
+is fetched on demand and is not included in message list responses.
+The recording stops on app backgrounding. Device microphone, playback,
+browser codec support and interrupted recording still require device testing.
+This does not implement support-case or Captain voice messages. Audio follows
+the existing order-message retention; a separate retention and deletion
+policy has not been established.
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

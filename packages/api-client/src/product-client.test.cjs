@@ -1727,3 +1727,28 @@ test('password changes do not proceed without a valid flow and browser CSRF data
   assert.equal(calls,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('private order audio validates scope, response and immutable send',async()=>{
+ const api=client('native');
+ const key='f0800000-0000-4000-8000-000000000001';
+ const audio={mediaType:'audio/mp4',base64:'AAAAGGZ0eXBtcDQy'};
+ const message={id:4,role:'customer',body:'رسالة صوتية',sentAt:'2026-12-18T00:00:00Z',audio:true};
+ try{
+  let requests=fixture(message);
+  assert.deepEqual(await api.sendOrderAudio(native,8,undefined,key,audio),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:'رسالة صوتية',audioType:audio.mediaType,audioBase64:audio.base64});
+  requests=fixture(audio);
+  assert.deepEqual(await api.orderAudio(native,8,7,4),audio);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/messages/4/audio');
+  await assert.rejects(api.orderAudio(native,8,undefined,0),rejected(400));
+  await assert.rejects(api.sendOrderAudio(native,8,undefined,key,{...audio,base64:'!'}),rejected(400));
+  fixture({...message,audio:false});
+  await assert.rejects(api.orderMessages(native,8),rejected(503));
+  fixture({...message,audio:undefined});
+  await assert.rejects(api.sendOrderAudio(native,8,undefined,key,audio),rejected(503));
+  fixture({...audio,mediaType:'text/plain'});
+  await assert.rejects(api.orderAudio(native,8,undefined,4),rejected(503));
+  fixture({error:'not_found'},404);
+  await assert.rejects(api.orderAudio(native,8,undefined,4),rejected(404));
+ }finally{global.fetch=originalFetch}
+});

@@ -17645,6 +17645,129 @@
         ],
         "security": []
       }
+    },
+    "/orders/{id}/conversation/messages/{messageId}/audio": {
+      "get": {
+        "operationId": "GetCustomerOrderAudio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order voice message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/audio": {
+      "get": {
+        "operationId": "GetStoreOrderAudio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order voice message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21310,6 +21433,12 @@
           "sentAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "audio": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       },
@@ -21349,6 +21478,19 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "audioType": {
+            "type": "string",
+            "enum": [
+              "audio/mp4",
+              "audio/webm",
+              "audio/ogg"
+            ]
+          },
+          "audioBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
           }
         }
       },
@@ -22242,6 +22384,29 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240
+          }
+        }
+      },
+      "OrderAudio": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mediaType",
+          "base64"
+        ],
+        "properties": {
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "audio/mp4",
+              "audio/webm",
+              "audio/ogg"
+            ]
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
           }
         }
       }
