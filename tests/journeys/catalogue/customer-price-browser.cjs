@@ -687,7 +687,7 @@ async function verify(){
     assert.equal(await offersPickup.getAttribute('aria-pressed'),'false');
     await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
     await offersDelivery.click();
-    await page.getByText('لا توجد مناطق توصيل متاحة حاليًا.',{exact:true}).waitFor();
+    assert.equal(await offersDelivery.getAttribute('aria-pressed'),'false');
     await acceptsNow.click();
     await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
     await acceptsNow.click();
