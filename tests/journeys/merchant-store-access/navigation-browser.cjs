@@ -1,0 +1,41 @@
+// Synthetic local Merchant workspace. Credentials are supplied on stdin.
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+async function run(){
+ const [url,email,password]=JSON.parse(readFileSync(0,'utf8'));
+ assert.match(url,/^http:\/\/merchant\.localhost:[0-9]+$/);
+ const browser=await launchBrowser();
+ try{
+  for(const width of [430,1200]){
+   const page=await browser.newPage({viewport:{width,height:850}});
+   await page.goto(url);
+   await page.getByLabel('البريد الإلكتروني').fill(email);
+   await page.getByLabel('كلمة المرور').fill(password);
+   await page.getByRole('button',{name:'دخول',exact:true}).click();
+   const button=name=>page.getByRole('button',{name,exact:true});
+   await button('نظرة عامة').waitFor();
+   if(width===430){
+    await button('المزيد').click();
+    await button('إعدادات المتجر').click();
+    assert.equal(await button('المزيد').getAttribute('aria-pressed'),'true');
+    assert.equal(await button('إعدادات المتجر').count(),0);
+    await button('المزيد').focus();
+    await page.keyboard.press('Enter');
+    await button('إعدادات المتجر').waitFor();
+    assert.equal(await button('إعدادات المتجر').getAttribute('aria-pressed'),'true');
+    assert.equal(await button('المزيد').getAttribute('aria-expanded'),'true');
+    if(process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
+   }else{
+    await button('إعدادات المتجر').click();
+    assert.equal(await button('إعدادات المتجر').getAttribute('aria-pressed'),'true');
+   }
+   await page.emulateMedia({colorScheme:'dark'});
+   await button('الطلبات').click();
+   if(width===430)assert.equal(await button('المزيد').getAttribute('aria-pressed'),'false');
+   await page.close();
+  }
+  console.log('Merchant navigation passed at narrow and wide widths');
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
