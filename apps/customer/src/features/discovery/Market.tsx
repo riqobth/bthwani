@@ -22,7 +22,7 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 
 export function Market({api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id}=useGlobalSearchParams<{shop?:string;id?:string}>();
+ const {shop:legacyShop,id,cart:cartPage}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string}>();
  const shop=id??legacyShop;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
@@ -138,6 +138,9 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
    return confirmed;
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
+ // Opening the cart tab starts from the cart overview.
+ // biome-ignore lint/correctness/useExhaustiveDependencies: navigation to the cart clears the transient review view.
+ useEffect(()=>{if(cartPage==='1')setReviewFlow(undefined)},[cartPage]);
  const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle align="right">محاولة شراء محفوظة</ItemTitle>
@@ -195,6 +198,24 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ if(shop===undefined&&cartPage==='1'&&!currentReview)return <Stack gap="lg">
+  <Stack gap="xs">
+   <ItemTitle>سلتي</ItemTitle>
+   <Body color="muted">راجع سلال المتاجر وافتح كل متجر لتعديل أصنافه.</Body>
+  </Stack>
+  {Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
+   <BasketReview carts={storesForScope} shop={api.shop} busy={busy} onOpen={openStore}
+    onClose={()=>router.replace('/')} outcomes={[]} stores={stores??[]}/>:
+   <Stack background="surface" radius="card" padding="lg" gap="sm">
+    <Body color="muted">سلتك فارغة حالياً.</Body>
+    <Button variant="primary" onPress={()=>router.replace('/')}>تصفح المتاجر</Button>
+   </Stack>}
+  {scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
+   <Button variant="primary" disabled={busy||!canCheckout} onPress={()=>{setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]});router.replace('/')}}>مراجعة سلال المتاجر</Button>:null}
+  {activeAttempts.length>0?<Button disabled={busy||!canCheckout} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
+   المحاولات المحفوظة ({activeAttempts.length})
+  </Button>:null}
+ </Stack>;
  if(shop===undefined&&currentReview)return <Stack gap="md">
   {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
    <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
