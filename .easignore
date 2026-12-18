@@ -1,0 +1,43 @@
+# local secrets / generated dependencies
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+__pycache__/
+*.pyc
+.expo/
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+credentials.json
+apps/*/google-services.json
+apps/*/GoogleService-Info.plist
+apps/*/.native-dev.json
+.DS_Store
+
+/backend/tmp/
+/tools/locked-migrate/locked-migrate
+
+/backend/bthwani-api
+/backend/probe-api
+
+
+/backend/idstore-config-*/
+
+# Sonar local analysis metadata
+.scannerwork/
+
+# Nx local task results and graph metadata
+.nx/
+
+# Local repository metadata and analysis outputs are not build inputs.
+/.git
+/.nx
+/.scannerwork
+/.postman
+/coverage
+**/.impeccable

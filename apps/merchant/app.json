@@ -15,7 +15,7 @@
       ["expo-image-picker", {
         "photosPermission": "يسمح الوصول إلى الصور باختيار صور المنتجات والمتجر.",
         "cameraPermission": "يسمح استخدام الكاميرا بالتقاط صور المنتجات.",
-        "microphonePermission": "يسمح الميكروفون بتسجيل الصوت مع الفيديو."
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل."
       }],
       ["expo-camera", {
         "cameraPermission": "يسمح استخدام الكاميرا بمسح باركود المنتجات.",
@@ -32,6 +32,7 @@
       "expo-notifications"
     ],
     "android": { "package": "com.bthwani.merchant.dev" },
+    "ios": { "bundleIdentifier": "com.bthwani.merchant.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "f08c1bcf-143b-4a31-975e-c89fb9dc7da9" } },
     "web": {"bundler": "metro", "output": "single"}

@@ -107,6 +107,20 @@ iOS configurations. Only Captain includes background location permissions.
 Autolinking resolved audio, maps and document picker for Android and Apple
 in each app. Web exports passed for all three apps.
 
+Run `pnpm run check:expo-native` for local Android/iOS configuration
+introspection and address formatting checks. The check verifies application
+identifiers, development APK profiles, microphone permissions and that only
+Captain enables background location. The iOS development bundle identifiers
+match the Android package names. Apple signing and registration still need
+qualification.
+
+Run `pnpm run check:eas-archive` with the authenticated EAS CLI to inspect
+the three local archive copies. This command does not start a build or upload
+an archive. It checks required workspace inputs and rejects local credentials,
+repository metadata and analysis outputs. The root `.easignore` controls
+the archive. EAS file variables supply Android Firebase configuration during
+the eventual build. See [Expo archive inspection](https://docs.expo.dev/build-reference/easignore/).
+
 Native builds and physical device behavior remain unverified. After
 implementing the owning journeys, qualify uploads, recording, permission
 denial, screen-off tracking, battery use, reconnect, notification delivery
@@ -141,6 +155,13 @@ application TypeScript and the client qualification tests. Merchant CSV
 selection validates a bounded UTF-8 document and lets the merchant confirm
 one row into the existing product form. It does not upload the document or
 perform bulk creation. Device selection remains to be verified.
+
+Customer saved addresses and checkout, and the Merchant Store draft, offer
+an optional native street suggestion. The user initiates foreground location
+and device reverse geocoding, then explicitly accepts the editable result.
+The selected service area is unchanged. The app does not save coordinates
+through this feature. Web retains manual entry. Geocoder coverage and accuracy
+in Yemen require device verification.
 
 Captain active missions offer an explicit foreground location request and
 native Google Maps or Apple Maps view. Web displays the coordinates.

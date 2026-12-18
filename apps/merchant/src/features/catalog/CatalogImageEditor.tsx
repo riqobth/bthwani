@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {Image,Platform} from 'react-native';
+import {Platform} from 'react-native';
+import {Image} from 'expo-image';
 import {ServiceError} from '@bthwani/api-client';
 import {Body,Button,Stack} from '@bthwani/ui-expo/components';
 import {pickCatalogImage} from './pick-catalog-image';
@@ -41,7 +42,7 @@ export function CatalogImageEditor({access,itemId,onClose}:{access:GTINAccess;it
  const preview=draft??saved?.base64;
  return <Stack gap="sm">
   <Body color="muted">تظهر الصورة للعملاء عندما يكون العرض منشورًا ومتاحًا. تأكد من حقك في استخدامها.</Body>
-  {preview?<Image accessibilityLabel="معاينة صورة المنتج" source={{uri:'data:image/jpeg;base64,'+preview}} resizeMode="contain" style={{width:'100%',height:180}}/>:null}
+  {preview?<Image accessibilityLabel="معاينة صورة المنتج" source={{uri:'data:image/jpeg;base64,'+preview}} contentFit="contain" cachePolicy="none" style={{width:'100%',height:180}}/>:null}
   {saved?<Stack gap="sm">
    <Button variant="secondary" disabled={busy||!access.active} onPress={()=>void pick(false)}>اختيار صورة</Button>
    {Platform.OS!=='web'?<Button variant="secondary" disabled={busy||!access.active} onPress={()=>void pick(true)}>التقاط صورة</Button>:null}

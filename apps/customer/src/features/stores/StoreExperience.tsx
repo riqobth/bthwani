@@ -7,6 +7,7 @@ import { controlMetrics } from '@bthwani/design-tokens';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useEffect,useState,type ReactNode } from 'react';
 import { Image,View,useWindowDimensions } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
@@ -49,8 +50,8 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
  const theme=useDesignTheme();
  return <Stack testID={'market-offer-'+item.id} padding="md" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
   <Row gap="sm" alignItems="center">
-   {imageUri&&failedImage!==imageUri?<Image source={{uri:imageUri}} accessibilityLabel={item.title}
-    onError={()=>setFailedImage(imageUri)} resizeMode="cover" style={{width:64,height:64,borderRadius:14}}/>:
+   {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
+    onError={()=>setFailedImage(imageUri)} contentFit="cover" cachePolicy="none" style={{width:64,height:64,borderRadius:14}}/>:
     <View style={{padding:12,borderRadius:14,backgroundColor:theme.tint}}>
      <Feather name="package" size={24} color={theme.accent}/>
     </View>}

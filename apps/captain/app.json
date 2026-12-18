@@ -19,7 +19,7 @@
       ["expo-image-picker", {
         "photosPermission": "يسمح الوصول إلى الصور باختيار مرفقات المهمة.",
         "cameraPermission": "يسمح استخدام الكاميرا بتوثيق التسليم.",
-        "microphonePermission": "يسمح الميكروفون بتسجيل الصوت مع الفيديو."
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل."
       }],
       ["expo-camera", {
         "cameraPermission": "يسمح استخدام الكاميرا بمسح الرموز وتوثيق التسليم.",
@@ -36,6 +36,7 @@
       "expo-notifications"
     ],
     "android": { "package": "com.bthwani.captain.dev" },
+    "ios": { "bundleIdentifier": "com.bthwani.captain.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "72508149-d26c-4f3b-b2b6-9e2703216f0d" } },
     "web": {

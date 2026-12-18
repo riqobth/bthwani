@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Body, Button, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
@@ -187,6 +188,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
      )}
      <Field align="right" aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
      <Field align="right" aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
+     {serviceAreaId!==undefined?<AddressLocation key={String(editingId)+':'+serviceAreaId} disabled={busy} onApply={setAddress}/>:null}
      <Button
       compact
       selected={isDefault}

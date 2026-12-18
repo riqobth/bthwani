@@ -4,6 +4,7 @@
 import { validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-tokens';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { useEffect,useRef,useState } from 'react';
 import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
@@ -159,6 +160,8 @@ export function CartReview({review,offers,busy,locked,signedIn,store,savedAddres
      </Row>
      <Field align="right" aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
      <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+     {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
+      onApply={value=>setStreet({areaId:effectiveAreaId,value})}/>:null}
     </Stack>:null}
    </Stack>:null}
    {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">

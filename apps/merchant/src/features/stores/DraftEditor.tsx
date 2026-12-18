@@ -1,4 +1,5 @@
 import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
+import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import {useWindowDimensions} from 'react-native';
 import type { DraftProfile } from '@bthwani/api-client';
 
@@ -29,6 +30,7 @@ export function DraftEditor({profile,busy,change,save}:Props){
     {published?'منشور · بيانات المتجر للعرض فقط':submitted?'بانتظار المراجعة · اسحب الطلب لتعديل البيانات.':'مسودة · أكمل الحقول الأربعة قبل الإرسال للمراجعة.'}
    </Body>
   </Stack>
+  {!locked?<AddressLocation disabled={busy} onApply={address=>change({...profile,address})}/>:null}
   <Stack flexDirection={width>=850?'row':'column'} flexWrap="wrap" gap="md">
    {fields.map(([key,label,limit])=><Stack key={key} gap="xs" {...(width>=850?{width:'48%'}:{})}>
     <Body align="right" emphasis="strong">{label}</Body>
