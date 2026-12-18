@@ -93,6 +93,23 @@ func (q *Queries) NotificationHistory(ctx context.Context, arg NotificationHisto
 	return result, err
 }
 
+const operatorQueue = `-- name: OperatorQueue :one
+SELECT support.operator_queue($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type OperatorQueueParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	FilterState string
+}
+
+func (q *Queries) OperatorQueue(ctx context.Context, arg OperatorQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorQueue, arg.Subject, arg.BeforeID, arg.FilterState)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCase = `-- name: ReadCase :one
 SELECT support.read_case($1::uuid,$2::boolean,$3::bigint,$4::bigint)::jsonb AS result
 `

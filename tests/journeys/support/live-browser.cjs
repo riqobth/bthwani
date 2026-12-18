@@ -111,6 +111,9 @@ assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2)
 assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);
 assert.equal(await buyer.getByLabel('ملاحظة داخلية',{exact:true}).count(),0);
 await op.getByText('كل الحالات',{exact:true}).click();
+await op.getByText('الحالات المفتوحة',{exact:true}).click();
+await op.getByText('الحالات المحلولة',{exact:true}).click();
+
 const caseLabel=await op.getByText(new RegExp('حالة [0-9]+ · '+title)).first().innerText();
 const id=caseLabel.match(/حالة ([0-9]+)/)[1];
 await op.getByLabel('رقم حالة الدعم',{exact:true}).fill(id);

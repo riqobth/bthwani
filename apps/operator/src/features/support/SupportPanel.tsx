@@ -6,6 +6,7 @@ import {InternalNotes} from './InternalNotes';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void}){
+ const [filter,setFilter]=useState<'all'|'open'|'resolved'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
  const [list,setList]=useState<SupportCaseList>();
@@ -32,11 +33,11 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh server read.
  useEffect(()=>{
   const n=++sequence.current;setList(undefined);setDetail(undefined);setError('');
-  const load=selected?client.supportCase(session,selected,true,before):client.supportCases(session,true,before);
+  const load=selected?client.supportCase(session,selected,true,before):client.supportCases(session,true,before,filter);
   void load.then(p=>{if(n===sequence.current){if('case' in p)setDetail(p);else setList(p)}})
    .catch(e=>{if(n===sequence.current)failure(e)});
   return ()=>{sequence.current++};
- },[client,session,selected,before,version]);
+ },[client,session,selected,before,version,filter]);
  function select(id?:number){
   if(writing.current)return;
   const saved=id?pending.current.get(id):undefined;
@@ -78,6 +79,10 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
    {back.length?<Button disabled={busy} onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
    {page?.more&&tail?<Button disabled={busy} onClick={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
   </Space>
+  {!selected?<Space wrap>
+   {(['all','open','resolved'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
+    onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':'الحالات المحلولة'}</Button>)}
+  </Space>:null}
   {!selected?<Space wrap><Input aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||!Number.isSafeInteger(lookupId)} onClick={()=>select(lookupId)}>فتح الحالة بالرقم</Button></Space>:null}
   {error?<Alert type="error" title={error}/>:null}

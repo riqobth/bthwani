@@ -73,7 +73,7 @@ func cursor(r *http.Request, before *int64) (pgtype.Int8, bool) {
 	}
 	return pgtype.Int8{Int64: *before, Valid: true}, true
 }
-func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, before *int64) {
+func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, before *int64, state string) {
 	subject, ok := s.subject(w, r, operator)
 	if !ok {
 		return
@@ -83,14 +83,24 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := s.queries.ListCases(r.Context(), queries.ListCasesParams{Subject: subject, AsOperator: operator, BeforeID: cut})
+	var raw []byte
+	var err error
+	if operator {
+		if len(r.URL.Query()["state"]) > 1 || (state != "all" && state != "open" && state != "resolved") {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = s.queries.OperatorQueue(r.Context(), queries.OperatorQueueParams{Subject: subject, BeforeID: cut, FilterState: state})
+	} else {
+		raw, err = s.queries.ListCases(r.Context(), queries.ListCasesParams{Subject: subject, AsOperator: false, BeforeID: cut})
+	}
 	respond(w, raw, err, func(raw []byte) bool {
 		var p httpapi.SupportCaseList
 		if json.Unmarshal(raw, &p) != nil || p.Items == nil || len(p.Items) > 50 || (p.More && len(p.Items) != 50) {
 			return false
 		}
 		for i, c := range p.Items {
-			if !validCase(c) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
+			if !validCase(c) || (operator && state != "all" && string(c.State) != state) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
 				return false
 			}
 		}
@@ -169,10 +179,14 @@ func (s Support) reply(w http.ResponseWriter, r *http.Request, operator bool, id
 	respond(w, raw, err, messageResult)
 }
 func (s Support) ListCustomerSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportCasesParams) {
-	s.list(w, r, false, p.Before)
+	s.list(w, r, false, p.Before, "all")
 }
 func (s Support) ListOperatorSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorSupportCasesParams) {
-	s.list(w, r, true, p.Before)
+	state := "all"
+	if p.State != nil {
+		state = string(*p.State)
+	}
+	s.list(w, r, true, p.Before, state)
 }
 func (s Support) ReadCustomerSupportCase(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ReadCustomerSupportCaseParams) {
 	s.read(w, r, false, id, p.Before)

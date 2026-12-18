@@ -627,6 +627,12 @@ try:
               result[0]==0 and version()=="89" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','support.notification_history(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.notifications','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,90))
+        if result[0]: print("Support queue migration diagnostic",result[2][-2000:],flush=True)
+        check("v90 preserves obligations and scopes Operator queue",
+              result[0]==0 and version()=="90" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.operator_queue(uuid,bigint,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.cases','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

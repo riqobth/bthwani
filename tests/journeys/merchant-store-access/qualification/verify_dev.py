@@ -643,6 +643,13 @@ try:
      legacy=get(base+'/'+str(third_id),b[1])[1]['case']
      check('legacy resolutions remain unknown and cannot be rewritten',legacy['resolution'] is None and
       call(url,op+'/'+str(third_id)+'/resolve','POST',{'explanation':'سبب جديد'},token(c[1]))[0]==409)
+     open_queue=get(op+'?state=open',c[1])[1]['items']
+     resolved_queue=get(op+'?state=resolved',c[1])[1]['items']
+     check('Operator queue filters by current state and denies invalid or unauthorized requests',
+      [n['id'] for n in open_queue]==[second_id] and {n['id'] for n in resolved_queue}=={case_id,third_id} and
+      get(op+'?state=invalid',c[1])[0]==400 and get(op+'?state=open&state=resolved',c[1])[0]==400 and get(op+'?state=open',b[1])[0]==403)
+     filtered=get(op+'?state=resolved&before='+str(resolved_queue[0]['latestMessageId']),c[1])[1]['items']
+     check('filtered queue uses exclusive activity cursor',len(filtered)==1 and filtered[0]['latestMessageId']<resolved_queue[0]['latestMessageId'])
      sql(f"""SELECT count(support.reply(l.provider_subject,true,{second_id},gen_random_uuid(),'رد اختبار'))
        FROM identity.identity_links l CROSS JOIN generate_series(1,51) WHERE l.person_id=3""")
      newest=get(notifications,b[1])[1]

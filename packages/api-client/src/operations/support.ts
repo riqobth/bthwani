@@ -42,11 +42,15 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
  }
  function key(v:string){if(!isNonNilUuid(v)||v!==v.toLowerCase())throw new ServiceError(400)}
  return {
-  supportCases:(s:Session,operator=false,before?:number)=>bounded(async(signal):Promise<SupportCaseList>=>{
-   ids(undefined,before);const params={query:before===undefined?{}:{before}};const headers=writeHeaders(s);
-   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params}):await api.GET('/me/support/cases',{signal,headers,params});
+  supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved')=>bounded(async(signal):Promise<SupportCaseList>=>{
+   ids(undefined,before);
+   if(state!==undefined&&(!operator||!['all','open','resolved'].includes(state)))throw new ServiceError(400);
+   const params={query:before===undefined?{}:{before}};const headers=writeHeaders(s);
+   const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   return page(r.data,parseCase,before,c=>c.latestMessageId);
+   const result=page(r.data,parseCase,before,c=>c.latestMessageId);
+   if(state&&state!=='all'&&result.items.some(c=>c.state!==state))throw new ServiceError(503);
+   return result;
   }),
   supportCase:(s:Session,id:number,operator=false,before?:number)=>bounded(async(signal):Promise<SupportCasePage>=>{
    ids(id,before);const params={path:{id},query:before===undefined?{}:{before}};const headers=writeHeaders(s);

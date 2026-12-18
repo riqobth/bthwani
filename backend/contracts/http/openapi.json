@@ -14008,6 +14008,19 @@
               "maximum": 9007199254740991
             },
             "description": "Exclusive latest message ID for activity ordering"
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "open",
+                "resolved"
+              ]
+            },
+            "description": "Filter the Operator queue by case state"
           }
         ]
       }

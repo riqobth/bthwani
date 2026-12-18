@@ -23,3 +23,6 @@ SELECT support.read_notification(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigin
 
 -- name: NotificationHistory :one
 SELECT support.notification_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OperatorQueue :one
+SELECT support.operator_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;

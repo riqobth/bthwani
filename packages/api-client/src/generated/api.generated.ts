@@ -9750,6 +9750,8 @@ export interface operations {
             query?: {
                 /** @description Exclusive latest message ID for activity ordering */
                 before?: number;
+                /** @description Filter the Operator queue by case state */
+                state?: "all" | "open" | "resolved";
             };
             header?: never;
             path?: never;
