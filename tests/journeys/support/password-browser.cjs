@@ -45,11 +45,17 @@ const assert=require('node:assert/strict');
      assert.ok(height>0.85*(await page.evaluate(()=>window.innerHeight)),'workspace uses available viewport');
     };
     await checkHeight();
-    await page.getByRole('button',{name:'طلباتي',exact:true}).click();
+    const ordersLink=page.getByRole('button',{name:'طلباتي',exact:true});
+    const marketLink=page.getByRole('button',{name:'العودة إلى المتاجر',exact:true});
+    await ordersLink.click();
+    await page.waitForURL(u=>u.pathname==='/'&&u.searchParams.get('orders')==='1');
+    // The filter is shared by both screens. Wait for the actual destination.
+    await marketLink.waitFor();
     await page.getByRole('button',{name:'قيد التنفيذ',exact:true}).waitFor();
-    assert.equal(await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).count(),0);
-    await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
-    await page.getByText('تغيير كلمة المرور',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).waitFor({state:'detached'});
+    await marketLink.click();
+    await page.waitForURL(u=>u.pathname==='/'&&!u.searchParams.has('orders'));
+    await ordersLink.waitFor();
     await coverage.finish(page);
     await coverage.start(page,app,url);
     await page.goto(url+'/store/'+storeId);
@@ -119,4 +125,8 @@ const assert=require('node:assert/strict');
    console.log('PASS browser password change and reauthentication',app);
   }
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
-})().catch(e=>{console.error(e.message);process.exitCode=1});
+})().catch(e=>{
+ const frames=String(e.stack??'').split('\n').filter(line=>line.includes('password-browser.cjs:'));
+ console.error('Account security browser check failed',frames.join('\n'));
+ process.exitCode=1;
+});

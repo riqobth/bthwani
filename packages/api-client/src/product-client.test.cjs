@@ -1643,3 +1643,87 @@ test('discovery contracts isolate private and public review and favorite results
   assert.equal(denied.length,7);
  }finally{global.fetch=originalFetch;}
 });
+
+test('account session list fails closed on other identities, malformed dates and invalid pagination',async t=>{
+ const api=client('browser');
+ const id='10000000-0000-4000-8000-000000000001';
+ const identity={id:'10000000-0000-4000-8000-000000000002'};
+ const me={id,identity};
+ const nextId='10000000-0000-4000-8000-000000000003';
+ const session={id:nextId,identity,authenticated_at:'2026-01-01T00:00:00Z',expires_at:'2026-01-02T00:00:00Z'};
+ function responses(...entries){
+  const calls=[];
+  global.fetch=async(input,init)=>{
+   calls.push([String(input),init]);
+   const [body,status=200]=entries.shift();
+   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+  };
+  return calls;
+ }
+ try{
+  for(const cursor of ['0','001','201','x']){
+   const calls=responses();
+   await assert.rejects(api.accountSessions(browser,cursor),rejected(400));
+   assert.equal(calls.length,0);
+  }
+  for(const [name,entries] of [
+   ['session lookup closed',[[{},401]]],
+   ['invalid current record',[[null]]],
+   ['malformed current session ID',[[{...me,id:'not-an-id'}]]],
+   ['unverified identity',[[{...me,identity:{id:'not-an-id'}}]]],
+   ['list outage',[[me],[{},503]]],
+   ['non-list readback',[[me],[{}]]],
+   ['another identity on the same page',[[me],[[{...session,identity:{id:nextId}}]]]],
+   ['missing row identity',[[me],[[{...session,identity:null}]]]],
+   ['malformed listed session ID',[[me],[[{...session,id:'not-an-id'}]]]],
+   ['invalid issued date',[[me],[[{...session,authenticated_at:'invalid'}]]]],
+   ['invalid expiration date',[[me],[[{...session,expires_at:null}]]]]
+  ]){
+   await t.test(name,async()=>{
+    const calls=responses(...entries);
+    const status=entries[0][1]===401?401:503;
+    await assert.rejects(api.accountSessions(browser),rejected(status));
+    assert.equal(calls.length,entries.length);
+   });
+  }
+  responses([me],[Array.from({length:5},(_,i)=>({...session,id:'10000000-0000-4000-8000-'+String(i+10).padStart(12,'0')}))]);
+  await assert.rejects(api.accountSessions(browser,'200'),rejected(503));
+  const calls=responses([me],[[{...session,id},session]]);
+  assert.deepEqual(await api.accountSessions(browser,'2'),{items:[{id:nextId,authenticatedAt:session.authenticated_at,expiresAt:session.expires_at}]});
+  assert.equal(new URL(calls[1][0]).searchParams.get('page'),'2');
+  assert.equal(calls[1][1].credentials,'same-origin');
+  const blocked=responses();
+  await assert.rejects(api.revokeAccountSession(browser,'wrong-id'),rejected(400));
+  assert.equal(blocked.length,0);
+  responses([{},403]);
+  await assert.rejects(api.revokeAccountSession(browser,nextId),rejected(403));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('password changes do not proceed without a valid flow and browser CSRF data',async t=>{
+ const api=client('browser');
+ const id='10000000-0000-4000-8000-000000000001';
+ try{
+  for(const [name,body,status,want] of [
+   ['requires reauthentication',{},403,403],
+   ['rejects malformed flow ID',{id:'not-a-flow'},200,503],
+   ['requires a browser form',{id},200,503],
+   ['requires browser CSRF token',{id,ui:{nodes:[]}},200,503],
+   ['requires nonnumeric CSRF token',{id,ui:{nodes:[{attributes:{name:'csrf_token',value:4}}]}},200,503]
+  ]){
+   await t.test(name,async()=>{
+    const calls=[];
+    global.fetch=async(input,init)=>{
+     calls.push([input,init]);
+     return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+    };
+    await assert.rejects(api.changePassword(browser,'synthetic-pass'),rejected(want));
+    assert.equal(calls.length,1,'invalid settings flow must not submit a password');
+   });
+  }
+  let calls=0;
+  global.fetch=async()=>{calls++;return new Response('{}')};
+  await assert.rejects(api.changePassword(browser,''),rejected(400));
+  assert.equal(calls,0);
+ }finally{global.fetch=originalFetch;}
+});
