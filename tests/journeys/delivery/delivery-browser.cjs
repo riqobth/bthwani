@@ -199,6 +199,7 @@ async function verify() {
     if(process.env.BTHWANI_CONVERSATION_SHOT){
      await merchantCard.getByTestId(`order-conversation-${currentId}`).screenshot({path:process.env.BTHWANI_CONVERSATION_SHOT});
     }
+    await coverage.finish(merchant);
     await merchant.close();
     const inbox=buyer.getByTestId('order-message-notifications');
     await inbox.getByRole('button',{name:new RegExp(`طلب رقم ${currentId} ·`)}).click({timeout:30000});
