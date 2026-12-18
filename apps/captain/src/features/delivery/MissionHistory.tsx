@@ -1,13 +1,15 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
+import {searchMissionHistoryPage} from './mission-history-search';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 export function MissionHistory({client,session,initialPage}:{client:ReturnType<typeof productClient>;session:Session;initialPage:CaptainMissionHistoryPage}){
  const formatDate=useProductDateTime();
  const theme=useDesignTheme();
+ const [query,setQuery]=useState('');
  const [cursors,setCursors]=useState<number[]>([]);
  const [revision,setRevision]=useState(0);
  const before=cursors.at(-1);
@@ -22,6 +24,7 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
  },[client,session,before,revision]);
  const initial=before===undefined&&revision===0;
  const page=initial?initialPage:current?.page;
+ const visible=page?searchMissionHistoryPage(page.items,query):[];
  const next=page?.more?page.items.at(-1)?.orderId:undefined;
  return <Stack gap="md" testID="captain-mission-history">
   <SectionTitle>المهام المكتملة</SectionTitle>
@@ -34,7 +37,12 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
     <Body emphasis="strong" role="status">لا توجد مهام مكتملة في هذه الصفحة.</Body>
     <Body color="muted">ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب.</Body>
    </Stack>:null}
-  {page?.items.map(item=><Stack key={item.orderId} background="surface" radius="card" padding="lg" gap="xs">
+  {page?.items.length?<Stack gap="xs">
+   <Field label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} onChangeText={setQuery} keyboardType="numeric"/>
+   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
+   {query&&!visible.length?<Body role="status">لا توجد مهام مطابقة في هذه الصفحة.</Body>:null}
+  </Stack>:null}
+  {visible.map(item=><Stack key={item.orderId} background="surface" radius="card" padding="lg" gap="xs">
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Feather name="check-circle" size={22} color={theme.accent}/>
     <Body emphasis="strong">طلب رقم {item.orderId} · متجر رقم {item.storeId}</Body>
@@ -42,9 +50,9 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
    <Body color="muted">اكتمل في {formatDate(item.completedAt)}</Body>
   </Stack>)}
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {cursors.length?<Button variant="secondary" onPress={()=>setCursors(v=>v.slice(0,-1))}>الصفحة الأحدث</Button>:null}
-   {next!==undefined?<Button variant="secondary" onPress={()=>setCursors(v=>[...v,next])}>مهام أقدم</Button>:null}
-   <Button variant="ghost" onPress={()=>setRevision(v=>v+1)}>تحديث سجل المهام</Button>
+   {cursors.length?<Button variant="secondary" onPress={()=>{setQuery('');setCursors(v=>v.slice(0,-1))}}>الصفحة الأحدث</Button>:null}
+   {next!==undefined?<Button variant="secondary" onPress={()=>{setQuery('');setCursors(v=>v.at(-1)===next?v:[...v,next])}}>مهام أقدم</Button>:null}
+   <Button variant="ghost" onPress={()=>{setQuery('');setRevision(v=>v+1)}}>تحديث سجل المهام</Button>
   </Stack>
  </Stack>;
 }

@@ -6,7 +6,7 @@ import subprocess
 
 
 JOURNEYS = (
-    ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|CaptainNavigation|CaptainScreen)\.|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
+    ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
     ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/live-location|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104)_|tests/journeys/delivery/live-location-browser\.cjs"),
     ("catalog-batch", r"apps/merchant/src/features/catalog/(CatalogDocumentImport|catalog-batch-slot|catalog-attempt|catalog-document|catalog-export|CatalogExportPanel|share-catalog-template(?:\.native)?|CatalogPanel|useMerchantCatalog|catalog-list|GTINPanel)\.|tests/journeys/catalogue/batch-import-browser\.cjs"),
     ("store-appearance", r"apps/merchant/src/features/stores/StoreAppearanceEditor\.tsx|apps/merchant/src/features/dashboard/MerchantHeader\.tsx|apps/merchant/src/features/appearance/PersonalAppearanceEditor\.tsx|apps/operator/src/features/stores/StoreAppearancePanel\.tsx|apps/customer/src/features/stores/StoreExperience\.tsx|backend/internal/modules/merchants/appearance|backend/database/migrations/00101_|tests/journeys/store-appearance/"),
