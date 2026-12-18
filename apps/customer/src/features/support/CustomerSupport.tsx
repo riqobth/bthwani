@@ -2,7 +2,7 @@ import {uuid} from 'expo';
 import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
-import {ServiceError,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
+import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
@@ -65,7 +65,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.');
   }finally{writing.current=false;setBusy(false)}
  }
- const lookupId=/^[1-9][0-9]*$/.test(lookup)?Number(lookup):NaN;
+ const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;
  const tail=page?.items.at(-1);
  return <Stack gap="md" padding="md" background="surface" radius="card" testID="customer-support">
@@ -77,7 +77,8 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
   {orderId&&!creating?<Button disabled={busy} onPress={()=>reset(undefined,true)}>فتح حالة للطلب {orderId}</Button>:null}
   {!creating&&!selected?<Stack gap="xs">
    <Field label="رقم حالة الدعم" value={lookup} onChangeText={setLookup} keyboardType="number-pad" disabled={busy}/>
-   <Button variant="secondary" disabled={busy||!Number.isSafeInteger(lookupId)} onPress={()=>reset(lookupId)}>فتح الحالة بالرقم</Button>
+   {lookup.trim()&&lookupId===null?<Body role="alert" color="warning">أدخل رقم حالة صحيحًا أكبر من صفر.</Body>:null}
+   <Button variant="secondary" disabled={busy||lookupId===null} onPress={()=>{if(lookupId!==null)reset(lookupId)}}>فتح الحالة بالرقم</Button>
   </Stack>:null}
   {notice?<Body role="status">{notice}</Body>:null}
   {error?<><Body role="alert">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></>:null}

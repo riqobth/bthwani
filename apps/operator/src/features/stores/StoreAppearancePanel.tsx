@@ -1,17 +1,17 @@
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Input,Select,Space,Typography} from 'antd';
-import {defaultStoreAppearance,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
+import {defaultStoreAppearance,parseIntegerInput,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
 import {StoreHeaderWeb} from '@bthwani/brand/store-header-web';
 
 export function StoreAppearancePanel({client,session}:{client:ReturnType<typeof productClient>;session:Session}){
  const [input,setInput]=useState('');
  const [id,setId]=useState<number>();
- const valid=/^[1-9][0-9]*$/.test(input)&&Number.isSafeInteger(Number(input));
+ const selectedId=parseIntegerInput(input,1,Number.MAX_SAFE_INTEGER);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Card title="اختيار المتجر"><Space wrap>
-   <Input aria-label="رقم المتجر" value={input} onChange={e=>setInput(e.target.value)} onPressEnter={()=>{if(valid)setId(Number(input))}}/>
-   <Button type="primary" disabled={!valid} onClick={()=>setId(Number(input))}>فتح المظهر</Button>
-  </Space></Card>
+   <Input aria-label="رقم المتجر" inputMode="numeric" value={input} onChange={e=>setInput(e.target.value)} onPressEnter={()=>{if(selectedId!==null)setId(selectedId)}}/>
+   <Button type="primary" disabled={selectedId===null} onClick={()=>{if(selectedId!==null)setId(selectedId)}}>فتح المظهر</Button>
+  </Space>{input.trim()&&selectedId===null?<Typography.Text type="danger" role="alert">أدخل رقم متجر صحيحًا أكبر من صفر.</Typography.Text>:null}</Card>
   {id?<Editor key={id} client={client} session={session} id={id}/>:null}
  </Space>;
 }

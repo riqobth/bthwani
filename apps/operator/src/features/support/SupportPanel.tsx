@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
-import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
+import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
 import {InternalNotes} from './InternalNotes';
@@ -81,7 +81,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    if(e instanceof ServiceError&&[401,403].includes(e.status))failure(e);
   }finally{writing.current=false;setBusy(false)}
  }
- const lookupId=/^[1-9][0-9]*$/.test(lookup)?Number(lookup):NaN;
+ const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;const tail=page?.items.at(-1);
  return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
@@ -94,7 +94,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
     onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':value==='resolved'?'الحالات المحلولة':'الحالات المصعّدة'}</Button>)}
   </Space>:null}
   {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
-   <Button disabled={busy||!Number.isSafeInteger(lookupId)} onClick={()=>select(lookupId)}>فتح الحالة بالرقم</Button></Space>:null}
+   <Button disabled={busy||lookupId===null} onClick={()=>{if(lookupId!==null)select(lookupId)}}>فتح الحالة بالرقم</Button></Space>:null}
+  {!selected&&lookup.trim()&&lookupId===null?<Typography.Text type="danger" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Typography.Text>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
