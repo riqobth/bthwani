@@ -369,6 +369,30 @@ func (q *Queries) ReadOrderAudio(ctx context.Context, arg ReadOrderAudioParams) 
 	return result, err
 }
 
+const readOrderDocument = `-- name: ReadOrderDocument :one
+SELECT commerce.read_order_document($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type ReadOrderDocumentParams struct {
+	Subject       pgtype.UUID
+	TargetOrder   int64
+	TargetStore   pgtype.Int8
+	TargetMessage int64
+}
+
+func (q *Queries) ReadOrderDocument(ctx context.Context, arg ReadOrderDocumentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderDocument,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.TargetMessage,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readOrderMessages = `-- name: ReadOrderMessages :one
 SELECT commerce.read_order_messages($1::uuid,$2::bigint,
  $3::bigint,$4::bigint)::jsonb AS result
@@ -608,6 +632,32 @@ func (q *Queries) SendOrderAudio(ctx context.Context, arg SendOrderAudioParams) 
 		arg.TargetStore,
 		arg.RequestKey,
 		arg.Media,
+		arg.Content,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const sendOrderDocument = `-- name: SendOrderDocument :one
+SELECT commerce.send_order_document($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::bytea)::jsonb AS result
+`
+
+type SendOrderDocumentParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	RequestKey  pgtype.UUID
+	Content     []byte
+}
+
+func (q *Queries) SendOrderDocument(ctx context.Context, arg SendOrderDocumentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendOrderDocument,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.RequestKey,
 		arg.Content,
 	)
 	var result []byte

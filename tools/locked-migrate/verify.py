@@ -702,6 +702,14 @@ try:
         with (SOURCE.parent/"tests/catalog_images.sql").open() as fixture:
             image_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Catalog images scope publication, ownership and replacement",image_fixture.returncode==0)
+        result=finish(start(migrations,100))
+        if result[0]: print("Order document migration diagnostic",result[2][-2000:],flush=True)
+        check("v100 preserves obligations and protects order documents",
+              result[0]==0 and version()=="100" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_message_documents','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/order_documents.sql").open() as fixture:
+            document_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Order documents enforce participant scope and exact retries",document_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

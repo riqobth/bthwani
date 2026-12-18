@@ -637,6 +637,9 @@ importers:
       expo-audio:
         specifier: ~58.0.12
         version: 58.0.12(2616b18336480c4b7b84d4d872a01da7)
+      expo-document-picker:
+        specifier: ~58.0.5
+        version: 58.0.5(c830f1b9d341f9843a21b908514e2908)
       expo-file-system:
         specifier: ~58.0.18
         version: 58.0.18(c830f1b9d341f9843a21b908514e2908)
@@ -649,6 +652,9 @@ importers:
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(c830f1b9d341f9843a21b908514e2908)
+      expo-sharing:
+        specifier: ~58.0.24
+        version: 58.0.24(929516b0856855d05f81c28cf364ad98)
       react:
         specifier: 19.3.0
         version: 19.3.0

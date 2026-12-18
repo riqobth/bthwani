@@ -4,7 +4,8 @@ import { ServiceError } from '../service-error';
 import { record,storeId } from '../validation/primitives';
 
 export type OrderAudio={mediaType:'audio/mp4'|'audio/webm'|'audio/ogg';base64:string};
-export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;audio?:true};
+export type OrderDocument={base64:string};
+export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string;audio?:true;document?:true};
 export type OrderMessagePage={items:OrderMessage[];more:boolean};
 export type OrderMessageNotification={orderId:number;latestId:number;count:number};
 export type OrderMessageNotifications={items:OrderMessageNotification[];more:boolean};
@@ -24,11 +25,24 @@ export function validOrderAudio(value:unknown):value is OrderAudio {
   typeof value.base64==='string'&&value.base64.length>=16&&value.base64.length<=1398104&&
   value.base64.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(value.base64);
 }
+export function validOrderDocument(value:unknown):value is OrderDocument {
+ if(!record(value)||Object.keys(value).length!==1||typeof value.base64!=='string')return false;
+ const s=value.base64;
+ if(s.length<16||s.length>1398104||s.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))return false;
+ try{
+  const head=atob(s.slice(0,8));
+  const tail=atob(s.slice(Math.max(0,s.length-1368)));
+  const size=s.length/4*3-(s.endsWith('==')?2:s.endsWith('=')?1:0);
+  return size>=12&&size<=1048576&&head.startsWith('%PDF-')&&tail.includes('%%EOF');
+ }catch{return false}
+}
 function parseMessage(value:unknown):OrderMessage {
- if(!record(value)||Object.keys(value).length!==(value.audio===true?5:4)||(value.audio!==undefined&&value.audio!==true)||!storeId(value.id)||
+ if(!record(value)||Object.keys(value).length!==(value.audio===true||value.document===true?5:4)||(value.audio!==undefined&&value.audio!==true)||
+  (value.document!==undefined&&value.document!==true)||(value.audio===true&&value.document===true)||!storeId(value.id)||
   (value.role!=='customer'&&value.role!=='merchant')||typeof value.body!=='string'||!validOrderMessageBody(value.body)||
   typeof value.sentAt!=='string'||!Number.isFinite(Date.parse(value.sentAt)))throw new ServiceError(503);
- return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt,...(value.audio===true?{audio:true as const}:{})};
+ return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt,...(value.audio===true?{audio:true as const}:{}),
+  ...(value.document===true?{document:true as const}:{})};
 }
 export function messageOperations(context:ClientContext){
  const {api,writeHeaders,bounded}=context;
@@ -105,6 +119,28 @@ export function messageOperations(context:ClientContext){
    if(!validOrderAudio(r.data))throw new ServiceError(503);
    return r.data;
   }),
+  orderDocument:(session:Session,order:number,store:number|undefined,message:number)=>bounded(async(signal):Promise<OrderDocument>=>{
+   validScope(order,store,message);
+   const r=store===undefined?
+    await api.GET('/orders/{id}/conversation/messages/{messageId}/document',{signal,headers:writeHeaders(session),params:{path:{id:order,messageId:message}}}):
+    await api.GET('/stores/{id}/orders/{orderId}/messages/{messageId}/document',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order,messageId:message}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!validOrderDocument(r.data))throw new ServiceError(503);
+   return r.data;
+  }),
+  sendOrderDocument:(session:Session,order:number,store:number|undefined,requestId:string,document:OrderDocument)=>bounded(async(signal)=>{
+   validScope(order,store);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||
+    requestId==='00000000-0000-0000-0000-000000000000'||!validOrderDocument(document))throw new ServiceError(400);
+   const body={requestId,body:'مستند PDF',documentBase64:document.base64};
+   const r=store===undefined?
+    await api.POST('/orders/{id}/conversation/messages',{signal,headers:writeHeaders(session),params:{path:{id:order}},body}):
+    await api.POST('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const message=parseMessage(r.data);
+   if(!message.document||message.body!==body.body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
+   return message;
+  }),
   sendOrderAudio:(session:Session,order:number,store:number|undefined,requestId:string,audio:OrderAudio)=>bounded(async(signal)=>{
    validScope(order,store);
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||
@@ -128,7 +164,7 @@ export function messageOperations(context:ClientContext){
     await api.POST('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body:input});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const message=parseMessage(r.data);
-   if(message.audio||message.body!==body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
+   if(message.audio||message.document||message.body!==body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
    return message;
   })
  };

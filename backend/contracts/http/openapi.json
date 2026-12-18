@@ -18439,6 +18439,129 @@
           }
         }
       }
+    },
+    "/orders/{id}/conversation/messages/{messageId}/document": {
+      "get": {
+        "operationId": "GetCustomerOrderDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order PDF document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/document": {
+      "get": {
+        "operationId": "GetStoreOrderDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order PDF document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22110,6 +22233,12 @@
             "enum": [
               true
             ]
+          },
+          "document": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       },
@@ -22159,6 +22288,11 @@
             ]
           },
           "audioBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          },
+          "documentBase64": {
             "type": "string",
             "minLength": 16,
             "maxLength": 1398104
@@ -23303,6 +23437,20 @@
             "digest": {
               "type": "string"
             }
+          }
+        }
+      },
+      "OrderDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base64"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
           }
         }
       }

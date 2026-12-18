@@ -133,3 +133,11 @@ SELECT commerce.send_order_audio(sqlc.arg(subject)::uuid,sqlc.arg(target_order):
 -- name: ReadOrderAudio :one
 SELECT commerce.read_order_audio(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;
+
+-- name: SendOrderDocument :one
+SELECT commerce.send_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(content)::bytea)::jsonb AS result;
+
+-- name: ReadOrderDocument :one
+SELECT commerce.read_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;

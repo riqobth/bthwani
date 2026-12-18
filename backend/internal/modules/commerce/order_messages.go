@@ -46,7 +46,8 @@ func writeMessageResult(w http.ResponseWriter, raw []byte, err error, page bool)
 		return
 	}
 	validMessage := func(m httpapi.OrderMessage) bool {
-		return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && (m.Audio == nil || bool(*m.Audio)) && validMessageBody(m.Body) && !m.SentAt.IsZero()
+		return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && (m.Audio == nil || bool(*m.Audio)) &&
+			(m.Document == nil || bool(*m.Document)) && (m.Audio == nil || m.Document == nil) && validMessageBody(m.Body) && !m.SentAt.IsZero()
 	}
 	if page {
 		var p httpapi.OrderMessagePage
@@ -99,7 +100,7 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 1400000,
-		[]string{"requestId", "body"}, []string{"audioType", "audioBase64"})
+		[]string{"requestId", "body"}, []string{"audioType", "audioBase64", "documentBase64"})
 	requestID, idOK := fields["requestId"].(string)
 	body, bodyOK := fields["body"].(string)
 	key, err := uuid.Parse(requestID)
@@ -109,6 +110,20 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 	}
 	media, hasMedia := fields["audioType"]
 	encoded, hasAudio := fields["audioBase64"]
+	if document, hasDocument := fields["documentBase64"]; hasDocument {
+		value, valueOK := document.(string)
+		content, decodeErr := base64.StdEncoding.Strict().DecodeString(value)
+		if hasMedia || hasAudio || !valueOK || body != "مستند PDF" || decodeErr != nil ||
+			!validOrderDocument(content) || base64.StdEncoding.EncodeToString(content) != value {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err := a.queries.SendOrderDocument(r.Context(), commercequeries.SendOrderDocumentParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetOrder: order, TargetStore: store,
+			RequestKey: pgtype.UUID{Bytes: key, Valid: true}, Content: content})
+		writeMessageResult(w, raw, err, false)
+		return
+	}
 	if hasMedia || hasAudio {
 		mediaType, mediaOK := media.(string)
 		audio, audioOK := encoded.(string)
@@ -130,7 +145,7 @@ func (a Commerce) sendMessage(w http.ResponseWriter, r *http.Request, order int6
 		RequestKey: pgtype.UUID{Bytes: key, Valid: true}, Message: body})
 	if err == nil {
 		var message httpapi.OrderMessage
-		if json.Unmarshal(raw, &message) == nil && message.Audio != nil {
+		if json.Unmarshal(raw, &message) == nil && (message.Audio != nil || message.Document != nil) {
 			httpapi.WriteError(w, 409)
 			return
 		}

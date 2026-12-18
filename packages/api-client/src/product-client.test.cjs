@@ -1728,6 +1728,28 @@ test('password changes do not proceed without a valid flow and browser CSRF data
  }finally{global.fetch=originalFetch;}
 });
 
+test('private order documents validate scope, format and immutable send',async()=>{
+ const api=client('native');
+ const key='f0800000-0000-4000-8000-000000000001';
+ const document={base64:Buffer.from('%PDF-1.7 synthetic %%EOF').toString('base64')};
+ const message={id:4,role:'customer',body:'مستند PDF',sentAt:'2026-12-18T00:00:00Z',document:true};
+ try{
+  let requests=fixture(message);
+  assert.deepEqual(await api.sendOrderDocument(native,8,undefined,key,document),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:'مستند PDF',documentBase64:document.base64});
+  requests=fixture(document);
+  assert.deepEqual(await api.orderDocument(native,8,7,4),document);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/messages/4/document');
+  await assert.rejects(api.sendOrderDocument(native,8,undefined,key,{base64:'AAAAAAAAAAAAAAAA'}),rejected(400));
+  fixture({...message,audio:true});
+  await assert.rejects(api.sendOrderDocument(native,8,undefined,key,document),rejected(503));
+  fixture({base64:'not valid'});
+  await assert.rejects(api.orderDocument(native,8,undefined,4),rejected(503));
+  fixture({error:'not_found'},404);
+  await assert.rejects(api.orderDocument(native,8,undefined,4),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
+
 test('private order audio validates scope, response and immutable send',async()=>{
  const api=client('native');
  const key='f0800000-0000-4000-8000-000000000001';

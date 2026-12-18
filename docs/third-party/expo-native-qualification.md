@@ -236,6 +236,16 @@ and the current digest. Customer Store pages load images on demand and retain
 a placeholder when unavailable. Camera, gallery and image rendering require
 physical-device verification. See [Expo ImagePicker](https://docs.expo.dev/versions/v58.0.0/sdk/imagepicker/).
 
+Customer and Merchant order conversations accept explicitly selected PDF
+documents up to 1 MiB. Only participants authorized for that order can read
+or send them. Exact retries reuse the original message and conflicting
+requests are rejected. Documents are downloaded or shared only on request.
+The server checks size and PDF markers. These checks do not establish that
+a PDF is safe to open. The app does not render or execute its contents.
+Native selection, sharing and platform cache behavior still need device
+verification. See [Expo DocumentPicker](https://docs.expo.dev/versions/v58.0.0/sdk/document-picker/)
+and [Expo Sharing](https://docs.expo.dev/versions/v58.0.0/sdk/sharing/).
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

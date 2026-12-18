@@ -2,6 +2,23 @@ package commerce
 
 import "testing"
 
+func TestOrderDocumentSignaturesAndBounds(t *testing.T) {
+	for _, tc := range []struct {
+		content []byte
+		valid   bool
+	}{
+		{[]byte("%PDF-1.7 synthetic %%EOF"), true},
+		{[]byte("%PDF-1.7 missing trailer"), false},
+		{[]byte("not a PDF %%EOF"), false},
+		{[]byte("%PDF-%%EOF"), false},
+		{make([]byte, 1048577), false},
+	} {
+		if validOrderDocument(tc.content) != tc.valid {
+			t.Errorf("unexpected validity for %d bytes", len(tc.content))
+		}
+	}
+}
+
 func TestMessageBodyValidation(t *testing.T) {
 	for _, body := range []string{"مرحبا", "hello world", string(make([]byte, 1001)), " text", "text ", "\ufefftext", "line\nbreak", "\x00", "\x7f", string([]byte{0xff})} {
 		want := body == "مرحبا" || body == "hello world"

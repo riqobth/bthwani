@@ -1,12 +1,14 @@
 import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderMessagePage,type Session } from '@bthwani/api-client';
+import { ServiceError,validOrderMessageBody,type OrderAudio,type OrderDocument,type OrderMessagePage,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
 import { VoicePlayback, VoiceRecorder } from './VoiceMessage';
+import {pickOrderDocument} from './document-file';
+import {shareOrderDocument} from './share-document';
 import type { Client } from '../delivery-board';
 
-type Pending={requestId:string;body:string;audio?:OrderAudio};
+type Pending={requestId:string;body:string;audio?:OrderAudio;document?:OrderDocument};
 // Keep uncertain commands across board refreshes without storing message text
 // on the device. A new authenticated session cannot access the old map.
 const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
@@ -17,8 +19,10 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
  const [open,setOpen]=useState(initialOpen);
  const pendingKey=String(storeId??'customer')+':'+orderId;
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
- const [draft,setDraft]=useState(()=>pending?.audio?'':pending?.body??'');
+ const [draft,setDraft]=useState(()=>pending?.audio||pending?.document?'':pending?.body??'');
  const [audio,setAudio]=useState<OrderAudio|null>(()=>pending?.audio??null);
+ const [document,setDocument]=useState<OrderDocument|null>(()=>pending?.document??null);
+ const [picking,setPicking]=useState(false);
  const remember=useCallback((command:Pending|null)=>{
   let commands=pendingBySession.get(session);
   if(!commands){commands=new Map();pendingBySession.set(session,commands)}
@@ -59,15 +63,17 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
   return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
  },[open,sending,client,session,orderId,storeId,before,key,remember]);
  async function send(){
-  if(writing.current||recording||!canSend&&!pending)return;
+  if(writing.current||recording||picking||!canSend&&!pending)return;
   const body=draft.trim();
-  if(!pending&&!audio&&!validOrderMessageBody(body))return;
-  const command:Pending=pending??(audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio}:{requestId:uuid.v4(),body});
+  if(!pending&&!audio&&!document&&!validOrderMessageBody(body))return;
+  const command:Pending=pending??(audio?{requestId:uuid.v4(),body:'رسالة صوتية',audio}:
+   document?{requestId:uuid.v4(),body:'مستند PDF',document}:{requestId:uuid.v4(),body});
  writing.current=true;remember(command);setSending(true);setNotice('');
   try{
-   if(command.audio)await client.sendOrderAudio(session,orderId,storeId,command.requestId,command.audio);
+   if(command.document)await client.sendOrderDocument(session,orderId,storeId,command.requestId,command.document);
+   else if(command.audio)await client.sendOrderAudio(session,orderId,storeId,command.requestId,command.audio);
    else await client.sendOrderMessage(session,orderId,storeId,command.requestId,command.body);
-   remember(null);if(command.audio)setAudio(null);else setDraft('');setNotice('تم تسجيل الرسالة.');
+   remember(null);if(command.document)setDocument(null);else if(command.audio)setAudio(null);else setDraft('');setNotice('تم تسجيل الرسالة.');
    setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }catch(error){
    if(error instanceof ServiceError&&[400,401,403,404,409].includes(error.status)){
@@ -75,6 +81,13 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الرسالة نفسها للتحقق منها.');
    setVersion(n=>n+1);
   }finally{writing.current=false;setSending(false)}
+ }
+ async function selectDocument(){
+  if(picking||sending||recording||pending)return;
+  setPicking(true);setNotice('');
+  try{const doc=await pickOrderDocument();if(doc)setDocument(doc)}
+  catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 1 ميغابايت.')}
+  finally{setPicking(false)}
  }
  async function markRead(throughId:number){
   if(marking||writing.current)return;
@@ -100,6 +113,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
       <Body align="right" emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
       <Body align="right">{message.body}</Body>
       {message.audio?<MessageAudio client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
+      {message.document?<MessageDocument client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
       <Body align="right" color="muted">{formatDate(message.sentAt)}</Body>
      </Stack>)}
      {before===undefined&&page.items[0]?<Button variant="ghost" disabled={marking||sending}
@@ -115,7 +129,14 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
      </Row>
     </>}
    {(canSend||pending)&&page!==undefined&&page!=='unavailable'?<>
-    {!pending&&!audio?<VoiceRecorder disabled={sending} onReady={setAudio} onBusy={setRecording}/>:null}
+    {!pending&&!audio&&!document?<VoiceRecorder disabled={sending||picking} onReady={setAudio} onBusy={setRecording}/>:null}
+    {!pending&&!audio&&!document?<Button variant="secondary" disabled={sending||recording||picking}
+     onPress={()=>void selectDocument()}>اختيار مستند PDF</Button>:null}
+    {document?<Stack gap="sm">
+     <Body align="right">تم اختيار مستند PDF للمحادثة.</Body>
+     <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال المستند</Button>
+     <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setDocument(null)}>حذف المستند المختار</Button>
+    </Stack>:null}
     {audio?<Stack gap="sm">
      <VoicePlayback audio={audio}/>
      <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال التسجيل الصوتي</Button>
@@ -123,10 +144,28 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
     </Stack>:null}
     <Field align="right" aria-label="نص الرسالة" label="نص الرسالة" value={draft} onChangeText={setDraft}
      maxLength={1000} disabled={sending||!!pending}/>
-    {!audio||pending?<Button variant="primary" disabled={sending||recording||(!pending&&!validOrderMessageBody(draft.trim()))}
+    {(!audio&&!document)||pending?<Button variant="primary" disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
      onPress={()=>void send()}>{pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}</Button>:null}
    </>:null}
   </Stack>:null}
+ </Stack>;
+}
+
+function MessageDocument({client,session,orderId,storeId,messageId}:{
+ client:Client;session:Session;orderId:number;storeId?:number;messageId:number;
+}){
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState(false);
+ async function share(){
+  if(busy)return;
+  setBusy(true);setError(false);
+  try{await shareOrderDocument(await client.orderDocument(session,orderId,storeId,messageId))}
+  catch{setError(true)}
+  finally{setBusy(false)}
+ }
+ return <Stack gap="xs">
+  <Button disabled={busy} onPress={()=>void share()}>تنزيل أو مشاركة المستند</Button>
+  {error?<Body role="alert">تعذّر تحميل المستند أو مشاركته.</Body>:null}
  </Stack>;
 }
 
