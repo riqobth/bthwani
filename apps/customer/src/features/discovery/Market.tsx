@@ -1,4 +1,5 @@
 import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
+import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
@@ -19,6 +20,7 @@ type Props={session:Session|undefined;api:Client;scope:string|undefined;busy:boo
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
 export function Market({api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+ const formatDate=useProductDateTime();
  const {shop:legacyShop,id}=useGlobalSearchParams<{shop?:string;id?:string}>();
  const shop=id??legacyShop;
  const [read,setRead]=useState<StoreRead>();
@@ -223,7 +225,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
   {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="xs" background="surface" padding="md" radius="card">
    <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
    {previousJourneys.map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
-    {new Date(item.createdAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
+    {formatDate(item.createdAt)} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
    </Button>)}
    {journeyHistory.length===20&&!olderPage?.exhausted?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
     const before=olderHistory.at(-1)?.journeyId??historyCursor;

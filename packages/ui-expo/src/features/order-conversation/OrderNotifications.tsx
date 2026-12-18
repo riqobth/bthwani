@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
 import type {Session,OrderMessageNotifications,OrderMessageHistory} from '@bthwani/api-client';
+import {useProductDateTime} from '../../date-time/provider';
 import {Body,Button,Row,Stack} from '../../components';
 import type {Client} from '../delivery-board';
 
@@ -7,7 +8,8 @@ type Props={
  client:Client;session:Session;storeId?:number;onOpen:(id:number)=>void;busy?:boolean;
 };
 export function OrderNotifications(props:Props){
- return <Stack gap="sm"><UnreadOrderNotifications {...props}/><NotificationHistory {...props}/></Stack>;
+ const formatDate=useProductDateTime();
+ return <Stack gap="sm"><UnreadOrderNotifications {...props}/><NotificationHistory {...props} formatDate={formatDate}/></Stack>;
 }
 function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Props){
  const [before,setBefore]=useState<number>();
@@ -51,7 +53,7 @@ function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Pro
  </Stack>;
 }
 
-function NotificationHistory({client,session,storeId,onOpen,busy=false}:Props){
+function NotificationHistory({client,session,storeId,onOpen,busy=false,formatDate}:Props & {formatDate:(value:string)=>string}){
  const [open,setOpen]=useState(false);
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);
@@ -77,7 +79,7 @@ function NotificationHistory({client,session,storeId,onOpen,busy=false}:Props){
     page==='unavailable'?<Body role="alert" color="warning" align="right">تعذّر تحميل سجل الإشعارات.</Body>:
     !page.items.length?<Body align="right">لا توجد إشعارات رسائل في السجل.</Body>:
     page.items.map(item=><Button key={item.id} variant={item.read?'secondary':'tonal'} disabled={busy} onPress={()=>onOpen(item.orderId)}>
-     { `طلب رقم ${item.orderId} · ${item.read?'مقروءة':'غير مقروءة'} · ${new Date(item.sentAt).toLocaleString('ar-YE')}` }
+     { `طلب رقم ${item.orderId} · ${item.read?'مقروءة':'غير مقروءة'} · ${formatDate(item.sentAt)}` }
     </Button>)}
    <Row gap="sm" flexWrap="wrap">
     <Button variant="ghost" onPress={()=>setVersion(n=>n+1)}>تحديث السجل</Button>

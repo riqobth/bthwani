@@ -2,6 +2,7 @@ import { uuid } from 'expo';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { ServiceError,validOrderMessageBody,type OrderMessagePage,type Session } from '@bthwani/api-client';
 import { Body,Button,Field,Row,Stack } from '../../components';
+import {useProductDateTime} from '../../date-time/provider';
 import type { Client } from '../delivery-board';
 
 type Pending={requestId:string;body:string};
@@ -11,6 +12,7 @@ const pendingBySession=new WeakMap<Session,Map<string,Pending>>();
 export function OrderConversation({client,session,orderId,storeId,canSend,initialOpen=false}:{
  client:Client;session:Session;orderId:number;storeId?:number;canSend:boolean;initialOpen?:boolean;
 }){
+ const formatDate=useProductDateTime();
  const [open,setOpen]=useState(initialOpen);
  const pendingKey=String(storeId??'customer')+':'+orderId;
  const [pending,setPending]=useState<Pending|null>(()=>pendingBySession.get(session)?.get(pendingKey)??null);
@@ -93,7 +95,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
       background={message.role===(storeId===undefined?'customer':'merchant')?'tint':'surface'}>
       <Body align="right" emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
       <Body align="right">{message.body}</Body>
-      <Body align="right" color="muted">{new Date(message.sentAt).toLocaleString('ar-YE')}</Body>
+      <Body align="right" color="muted">{formatDate(message.sentAt)}</Body>
      </Stack>)}
      {before===undefined&&page.items[0]?<Button variant="ghost" disabled={marking||sending}
       onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد الرسائل كمقروءة</Button>:null}
