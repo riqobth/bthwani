@@ -110,6 +110,24 @@ func (q *Queries) ClearLiveLocation(ctx context.Context, arg ClearLiveLocationPa
 	return status, err
 }
 
+const clearLiveLocationSession = `-- name: ClearLiveLocationSession :one
+SELECT fulfillment.clear_live_location_session($1::uuid,$2::bigint,
+ $3::uuid)::integer AS status
+`
+
+type ClearLiveLocationSessionParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	SessionKey pgtype.UUID
+}
+
+func (q *Queries) ClearLiveLocationSession(ctx context.Context, arg ClearLiveLocationSessionParams) (int32, error) {
+	row := q.db.QueryRow(ctx, clearLiveLocationSession, arg.Subject, arg.Target, arg.SessionKey)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
 const deliveryAction = `-- name: DeliveryAction :one
 SELECT fulfillment.act($1::uuid, $2::bigint,
  $3::bigint, $4::text, $5::text)::bigint AS revision

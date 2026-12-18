@@ -1813,6 +1813,11 @@ test('live location scopes writes and validates coordinates and responses',async
   assert.equal(requests.length,1);
   fixture({latitude:91,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
   await assert.rejects(c.customerLiveLocation(native,7),rejected(503));
+  requests=fixture({state:'cleared'});
+  await c.clearLiveLocation(native,7,key);
+  assert.equal(new URL(requests[0].url).searchParams.get('sessionId'),key);
+  await assert.rejects(c.clearLiveLocation(native,7,'invalid'),rejected(400));
+  assert.equal(requests.length,1);
   fixture({state:'saved'});
   await assert.rejects(c.clearLiveLocation(native,7),rejected(503));
  }finally{global.fetch=originalFetch}

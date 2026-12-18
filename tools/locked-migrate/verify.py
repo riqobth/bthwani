@@ -731,6 +731,10 @@ try:
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity scopes counts to authorized Stores and the requested period",activity_fixture.returncode==0)
+        result=finish(start(migrations,104))
+        if result[0]: print("Location stop migration diagnostic",result[2][-2000:],flush=True)
+        check("v104 grants only scoped location stop execution",result[0]==0 and version()=="104"
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.clear_live_location_session(uuid,bigint,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.location_sessions','DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -48,3 +48,7 @@ SELECT fulfillment.clear_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target):
 
 -- name: StartLiveLocation :one
 SELECT fulfillment.start_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid)::integer AS status;
+
+-- name: ClearLiveLocationSession :one
+SELECT fulfillment.clear_live_location_session(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(session_key)::uuid)::integer AS status;

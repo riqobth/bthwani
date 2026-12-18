@@ -1115,9 +1115,22 @@ try:
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/live-location-browser.cjs'],input=json.dumps([url,b[2:],oid]),text=True,timeout=80,check=True)
      check('Customer tracking shows and hides authorized location',True)
+    newer='b1020000-0000-4000-8000-000000000005'
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     start_new=pool.submit(call,url,path,'POST',{'sessionId':newer},token(c[1]))
+     stop_old=pool.submit(call,url,path+'?sessionId='+key,'DELETE',headers=token(c[1]))
+     check('new sharing and old stop can race safely',start_new.result()[0]==200 and stop_old.result()[0]==200 and get(path,b[1])[0]==404)
+    check('new session writes a fresh point',call(url,path,'PUT',{**point,'sessionId':newer,'latitude':12.9},token(c[1]))[0]==200)
+    check('late stop from an older session cannot clear the new point',call(url,path+'?sessionId='+key,'DELETE',headers=token(c[1]))[0]==200 and
+      get(path,b[1])[1]['latitude']==12.9 and call(url,path,'PUT',point,token(c[1]))[0]==404)
+    check('invalid session stop is rejected without clearing the point',call(url,path+'?sessionId=invalid','DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId=','DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId='+key+'&sessionId='+newer,'DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId=00000000-0000-0000-0000-000000000000','DELETE',headers=token(c[1]))[0]==400 and get(path,b[1])[0]==200)
     sql(f"UPDATE fulfillment.live_locations SET updated_at=clock_timestamp()-interval '91 seconds' WHERE order_id={oid}")
     check('stale location is unavailable',get(path,b[1])[0]==404)
-    check('sharing stops and cannot be resumed by an old write',call(url,path,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',point,token(c[1]))[0]==404 and get(path,b[1])[0]==404)
+    check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
+      call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)

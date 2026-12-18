@@ -12751,7 +12751,9 @@ export interface operations {
     };
     ClearCaptainLiveLocation: {
         parameters: {
-            query?: never;
+            query?: {
+                sessionId?: string;
+            };
             header?: never;
             path: {
                 id: number;

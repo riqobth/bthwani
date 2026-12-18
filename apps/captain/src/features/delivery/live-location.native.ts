@@ -44,7 +44,7 @@ async function stopInternal(expectedSession?:string){
   clearStorage:()=>SecureStore.deleteItemAsync(key,options),
   stopNative:async()=>{if(await Location.hasStartedLocationUpdatesAsync(task))await Location.stopLocationUpdatesAsync(task)},
   nativeStopped:()=>update(null),
-  clearRemote:async()=>{if(saved){const {client,session}=connection(saved);await client.clearLiveLocation(session,saved.orderId)}}
+  clearRemote:async()=>{if(saved){const {client,session}=connection(saved);await client.clearLiveLocation(session,saved.orderId,saved.sessionId)}}
  });
 }
 export function stopTracking(){return serial(stopInternal);}
@@ -75,7 +75,7 @@ export function startTracking(id:number,token:string){return serial(async()=>{
   update(id);
  }catch{
   await SecureStore.deleteItemAsync(key,options);
-  try{await client.clearLiveLocation(session,id)}catch{}
+  try{await client.clearLiveLocation(session,id,saved.sessionId)}catch{}
   throw new Error('location');
  }
 });}
