@@ -5,6 +5,7 @@ import { performEnrollment,type AccountState,type EnrollmentAction,type Enrollme
 import { startBoardPolling } from './board-polling';
 import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { nativeDevelopmentSession } from '../dev-session';
+import {confirmationFeedback} from '../feedback/confirmation';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -90,6 +91,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
     setSession(null);setLogoutPending(false);setEmail('');
    }else if(write){
     const result=await write();setRows(null);
+    if(kind==='delivery')confirmationFeedback();
     setMessage(kind==='order'||kind==='enroll'?result:receipt?'تم تأكيد الاستلام.':'تم تحديث حالة التوصيل.');
    }
   }catch(e){

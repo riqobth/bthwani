@@ -28,6 +28,22 @@ These modules are installed and linked. They do not yet provide complete
 product journeys. The owning features still need platform adapters, API
 contracts and permission handling. Avoid requesting permissions at startup.
 
+Current source consumers include Customer and Merchant order audio and PDF
+sharing, Merchant catalogue image selection and barcode scanning, Customer
+catalogue image rendering, and Customer and Captain native delivery maps.
+Customer and Merchant address suggestions use foreground location.
+Captain location sharing uses TaskManager. Haptic confirmation is used after
+successful user actions.
+
+Some installed capabilities still lack a product consumer. In particular,
+short-form video has no approved media playback journey, Merchant map
+selection is not implemented, and Captain camera/QR and photo proof are not
+implemented. Customer and Captain image picking also lack a current feature.
+Qualify their owning journeys or remove unused native modules and permission
+configuration before the final build decision. Adding a native module later
+requires another native build. Do not interpret successful source generation
+as proof of these features.
+
 ## Native configuration
 
 Audio recording is foreground-only. Microphone permission is requested when
@@ -169,6 +185,12 @@ and device reverse geocoding, then explicitly accepts the editable result.
 The selected service area is unchanged. The app does not save coordinates
 through this feature. Web retains manual entry. Geocoder coverage and accuracy
 in Yemen require device verification.
+
+Native haptics confirm user-initiated delivery transitions, recorded Customer
+checkout and Merchant product image changes. They run after server
+confirmation and cannot affect the result. Web uses visual feedback only.
+Device behavior remains unverified. Android uses the system confirmation
+effect. See [Expo Haptics](https://docs.expo.dev/versions/v58.0.0/sdk/haptics/).
 
 Captain active missions offer an explicit foreground location request and
 native Google Maps or Apple Maps view. Web displays the coordinates.

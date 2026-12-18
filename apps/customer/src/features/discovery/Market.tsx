@@ -1,5 +1,6 @@
 import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
+import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
@@ -124,6 +125,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
     }
    }
    const orderId=saved.id;
+   confirmationFeedback();
    setRecentReceipt({scope,id:orderId});
    setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot

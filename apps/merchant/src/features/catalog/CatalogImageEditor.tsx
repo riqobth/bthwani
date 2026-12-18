@@ -3,6 +3,7 @@ import {Platform} from 'react-native';
 import {Image} from 'expo-image';
 import {ServiceError} from '@bthwani/api-client';
 import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import {pickCatalogImage} from './pick-catalog-image';
 import type {GTINAccess} from './GTINPanel';
 
@@ -34,7 +35,7 @@ export function CatalogImageEditor({access,itemId,onClose}:{access:GTINAccess;it
   if(content===undefined)return;
   setBusy(true);setMessage('');
   try{const next=await client.setOwnerCatalogImage(session,storeId,itemId,saved.digest,content);
-   if(alive.current){setSaved(next);setDraft(undefined);setMessage(remove?'أزيلت الصورة.':'حُفظت صورة المنتج.');}}
+   if(alive.current){confirmationFeedback();setSaved(next);setDraft(undefined);setMessage(remove?'أزيلت الصورة.':'حُفظت صورة المنتج.');}}
   catch(e){if(alive.current){setSaved(undefined);setDraft(undefined);
    setMessage(e instanceof ServiceError&&e.status===409?'تغيرت الصورة. أعد القراءة.':'لم يتأكد الحفظ. أعد القراءة قبل المحاولة.');}}
   finally{if(alive.current)setBusy(false)}
