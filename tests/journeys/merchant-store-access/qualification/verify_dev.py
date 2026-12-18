@@ -326,8 +326,21 @@ try:
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
       st,flow=call(kurl,'/self-service/login/api');assert st==200
       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
+      check('native selective revocation preserves current and foreign sessions',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      st,flow=call(kurl,'/self-service/login/api');assert st==200
+      st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
       check('native revocation preserves current session and revokes other',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      ids=[]
+      for _ in range(6):
+       st,flow=call(kurl,'/self-service/login/api');assert st==200
+       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+       ids.append(extra['session']['id'])
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/session-list-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],ids,call(kurl,'/sessions/whoami',headers=token(a[1]))[1]['id']]),text=True,timeout=30,check=True)
+      check('foreign session remains valid after denied revocation',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+
 
      def verify_password(who,password):
       st,flow=call(kurl,'/self-service/login/api')

@@ -37,24 +37,50 @@ const assert=require('node:assert/strict');
    await page.getByLabel('البريد الإلكتروني').waitFor();
    await login(next);
    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
-   const flow=await (await fetch(kurl+'/self-service/login/api')).json();
-   const loginResponse=await fetch(kurl+'/self-service/login?flow='+flow.id,{
-    method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-    body:JSON.stringify({method:'password',identifier:email,password:next})
-   });
-   assert.equal(loginResponse.status,200);
-   const other=(await loginResponse.json()).session_token;
-   const who=()=>fetch(kurl+'/sessions/whoami',{headers:{'X-Session-Token':other}});
-   assert.equal((await who()).status,200);
+   const otherLogin=async()=>{
+    const flow=await (await fetch(kurl+'/self-service/login/api')).json();
+    const response=await fetch(kurl+'/self-service/login?flow='+flow.id,{
+     method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+     body:JSON.stringify({method:'password',identifier:email,password:next})
+    });
+    assert.equal(response.status,200);
+    return await response.json();
+   }
+   const target=await otherLogin(), other=await otherLogin();
+   const who=token=>fetch(kurl+'/sessions/whoami',{headers:{'X-Session-Token':token}});
+   assert.equal((await who(target.session_token)).status,200);
    if(app==='operator')await page.getByText('أمان الحساب',{exact:true}).click();
+   const current=await (await page.request.get(url+'/sessions/whoami')).json();
+   assert.deepEqual(Object.keys(current).sort(),['id','identity']);
+   assert.deepEqual(Object.keys(current.identity),['id']);
+   let listed;
+   await page.route('**/sessions?*',async route=>{
+    const response=await route.fetch();listed=await response.json();
+    for(const row of listed){assert.deepEqual(Object.keys(row).sort(),['authenticated_at','expires_at','id','identity']);assert.deepEqual(Object.keys(row.identity),['id'])}
+    return route.fulfill({response});
+   });
+   await page.getByText('عرض الجلسات الأخرى',{exact:true}).click();
+   await page.getByText('إنهاء هذه الجلسة',{exact:true}).first().waitFor();
+   if(process.env.BTHWANI_SESSION_SCREENSHOT_DIR&&['customer','operator'].includes(app))
+    await page.screenshot({path:path.join(process.env.BTHWANI_SESSION_SCREENSHOT_DIR,app+'-sessions.png'),fullPage:true});
+   const index=listed.filter(row=>row.id!==current.id).findIndex(row=>row.id===target.session.id);
+   assert.ok(index>=0);
+   await page.getByText('إنهاء هذه الجلسة',{exact:true}).nth(index).click();
+   await page.getByText('إلغاء',{exact:true}).click();
+   assert.equal((await who(target.session_token)).status,200);
+   await page.getByText('إنهاء هذه الجلسة',{exact:true}).nth(index).click();
+   await page.getByText('تأكيد إنهاء الجلسة',{exact:true}).click();
+   await page.getByText('تم إنهاء الجلسة المحددة.',{exact:true}).waitFor();
+   assert.equal((await who(target.session_token)).status,401);
+   assert.equal((await who(other.session_token)).status,200);
    await page.getByText('إنهاء الجلسات الأخرى',{exact:true}).click();
    await page.getByText('إلغاء',{exact:true}).click();
-   assert.equal((await who()).status,200);
+   assert.equal((await who(other.session_token)).status,200);
    await page.getByText('إنهاء الجلسات الأخرى',{exact:true}).click();
    await page.getByText('تأكيد إنهاء الجلسات الأخرى',{exact:true}).click();
    await page.getByText('تم إنهاء الجلسات الأخرى. بقيت هذه الجلسة مفتوحة.',{exact:true}).waitFor();
-   assert.equal((await who()).status,401);
-   await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   assert.equal((await who(other.session_token)).status,401);
+   assert.equal((await page.request.get(url+'/sessions/whoami')).status(),200);
    await page.close();
    console.log('PASS browser password change and reauthentication',app);
   }

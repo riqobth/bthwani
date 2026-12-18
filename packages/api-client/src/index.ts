@@ -6,6 +6,8 @@ import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fulfillmentOperations } from "./operations/fulfillment";
+import { identitySessionOperations } from "./operations/identity-sessions";
+export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
 import { identityOperations } from "./operations/identity";
 import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
@@ -47,6 +49,7 @@ export function productClient(
     ...favoriteOperations(context),
     ...financeOperations(context),
     ...identityOperations(context),
+    ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };
 }

@@ -1,6 +1,7 @@
 import {useRef,useState} from 'react';
 import {ServiceError,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,Stack} from '../../components';
+import {AccountSessions} from './AccountSessions';
 import type {Client} from './useDeliveryBoard';
 
 export function PasswordPanel({client,session}:{client:Client;session:Session}){
@@ -42,5 +43,6 @@ export function PasswordPanel({client,session}:{client:Client;session:Session}){
    <Button variant="danger" disabled={busy} onPress={()=>void revoke()}>تأكيد إنهاء الجلسات الأخرى</Button>
    <Button variant="ghost" disabled={busy} onPress={()=>setConfirmRevoke(false)}>إلغاء</Button>
   </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setConfirmRevoke(true)}>إنهاء الجلسات الأخرى</Button>}
+  <AccountSessions client={client} session={session}/>
  </Stack>;
 }

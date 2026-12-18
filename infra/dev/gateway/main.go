@@ -126,6 +126,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/me/", ap)
 	mux.Handle("/public/", ap)
 	mux.Handle("/sessions", ap)
+	mux.Handle("/sessions/", ap)
 	mux.Handle("/self-service/login/browser", ap)
 	mux.Handle("/self-service/login", ap)
 	mux.Handle("/self-service/registration/browser", ap)

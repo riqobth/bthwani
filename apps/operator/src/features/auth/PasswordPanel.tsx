@@ -1,3 +1,4 @@
+import {AccountSessions} from './AccountSessions';
 import {useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,Space} from 'antd';
 import {ServiceError,type productClient,type Session} from '@bthwani/api-client';
@@ -40,5 +41,6 @@ export function PasswordPanel({client,session}:{client:ReturnType<typeof product
    <Button danger disabled={busy} onClick={()=>void revoke()}>تأكيد إنهاء الجلسات الأخرى</Button>
    <Button disabled={busy} onClick={()=>setConfirmRevoke(false)}>إلغاء</Button>
   </Space>:<Button disabled={busy} onClick={()=>setConfirmRevoke(true)}>إنهاء الجلسات الأخرى</Button>}
+  <AccountSessions client={client} session={session}/>
  </Space></Card>;
 }
