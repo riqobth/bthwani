@@ -1,4 +1,4 @@
-import {Image,View} from 'react-native';
+import {Image,View,useWindowDimensions} from 'react-native';
 import type {Order} from '@bthwani/api-client';
 import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -8,6 +8,8 @@ const bakeryImage=require('../../../assets/bakery-dashboard.png');
 
 export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder}:{wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void}){
  const t=useDesignTheme();
+ const {width,fontScale}=useWindowDimensions();
+ const compact=width/Math.max(1,fontScale)<540;
  const bakery=/مخبز|مخابز|أفران|فرن/.test(activity);
  const rows=Array.isArray(orders)?orders:[];
  const counts=[['طلبات الصفحة الحالية',rows.length],['بانتظار القبول',rows.filter(o=>o.status==='pending').length],['قيد التحضير',rows.filter(o=>o.status==='accepted').length]] as const;
@@ -21,11 +23,18 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder}:{w
    {bakery?<Image source={bakeryImage} resizeMode="cover" accessibilityLabel="صورة توضيحية لمخبز"
     style={{width:wide?'42%':'100%',height:wide?144:90}}/>:null}
   </View>
-  {Array.isArray(orders)?<Stack flexDirection="row" gap={wide?'md':'sm'}>
-   {counts.map(([label,count])=><Stack key={label} flex={1} background="surface" radius="control" padding={wide?'lg':'sm'} gap="xs">
-    <Body color="muted">{label}</Body><SectionTitle>{count}</SectionTitle>
-   </Stack>)}
-  </Stack>:null}
+  {Array.isArray(orders)?compact?
+   <Stack testID="merchant-overview-counts" background="surface" radius="control" padding="md" gap="sm">
+    {counts.map(([label,count],index)=><Stack key={label} flexDirection="row" alignItems="center" gap="sm"
+     borderTopWidth={index?1:0} borderColor="border" padding="sm">
+     <Stack flex={1}><Body color="muted">{label}</Body></Stack><SectionTitle>{count}</SectionTitle>
+    </Stack>)}
+   </Stack>:
+   <Stack testID="merchant-overview-counts" flexDirection="row" gap="md">
+    {counts.map(([label,count])=><Stack key={label} flex={1} background="surface" radius="control" padding="lg" gap="xs">
+     <Body color="muted">{label}</Body><SectionTitle>{count}</SectionTitle>
+    </Stack>)}
+   </Stack>:null}
   {Array.isArray(orders)&&rows.length>0?<Stack background="surface" radius="control" padding="lg" gap="md">
    <SectionTitle>توزيع طلبات الصفحة</SectionTitle>
    <View style={{height:18,flexDirection:'row',borderRadius:9,overflow:'hidden',backgroundColor:t.control}}>
