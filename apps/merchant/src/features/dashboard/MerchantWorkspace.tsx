@@ -1,6 +1,7 @@
 import {StoreAppearanceEditor} from '../stores/StoreAppearanceEditor';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
+import {StoreSettingsNavigation,type StoreSettingsSection} from './StoreSettingsNavigation';
 import {PersonalAppearanceEditor} from '../appearance/PersonalAppearanceEditor';
 import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
 import {WorkspaceNavigation,StoreChooserNavigation,type WorkspaceSection} from './WorkspaceNavigation';
@@ -180,7 +181,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setDraftName(unresolved.draft.name);
  }
  const [section,setSection]=useState<WorkspaceSection>('overview');
- const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'|'appearance' >('details');
+ const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
  const theme=useDesignTheme();
  const [securityOpen,setSecurityOpen]=useState(false);
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
@@ -474,11 +475,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            <Title>إعدادات المتجر</Title>
            <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
           </Stack>
-          <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع'],['appearance','مظهر المتجر']] as const).map(([id,label])=>
-            <Button key={id} compact selected={settingsSection===id} variant={settingsSection===id?'tonal':'ghost'}
-             onPress={()=>setSettingsSection(id)}>{label}</Button>)}
-          </Stack>
+          <StoreSettingsNavigation section={settingsSection} onChange={setSettingsSection}/>
           <SectionContent active={settingsSection==='details'}>
            {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
             const scope=client?.context(session);

@@ -24,6 +24,12 @@ async function run(){
    if(width===430){
     await button('المزيد').click();
     await button('إعدادات المتجر').click();
+    const settings=page.getByTestId('store-settings-navigation');
+    const details=await settings.getByRole('button',{name:'بيانات المتجر'}).boundingBox();
+    const operations=await settings.getByRole('button',{name:'استقبال الطلبات'}).boundingBox();
+    const hours=await settings.getByRole('button',{name:'ساعات العمل'}).boundingBox();
+    assert.ok(details&&operations&&hours);
+    assert.ok(Math.abs(details.y-operations.y)<5&&hours.y>details.y);
     assert.equal(await button('المزيد').getAttribute('aria-pressed'),'true');
     assert.equal(await button('إعدادات المتجر').count(),0);
     await button('المزيد').focus();
