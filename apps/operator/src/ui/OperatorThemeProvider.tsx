@@ -23,6 +23,7 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
  useEffect(()=>{
   const root=document.documentElement;
   root.style.colorScheme=mode;
+  root.style.setProperty("--operator-border",themes[mode].border);
   document.body.style.backgroundColor=themes[mode].canvas;
   document.body.style.color=themes[mode].text;
  },[mode]);

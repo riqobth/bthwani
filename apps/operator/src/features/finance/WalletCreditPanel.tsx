@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Descriptions, Form, Input, Space } from 'antd';
+import { Alert, Button, Card, Descriptions, Form, Input, Space, Typography } from 'antd';
 import {
   ServiceError,
   parseIntegerInput,
@@ -151,12 +151,13 @@ export function WalletCreditPanel({
   }
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%', maxWidth: 520 }}>
-      <Card title="شحن محفظة عميل">
+    <div className="operator-wallet-layout">
+      <Card title="بيانات شحن محفظة العميل">
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {pending?<Alert type="warning" showIcon title="محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث."/>:null}
           {!storageKey&&error?<Button onClick={()=>setRecover(n=>n+1)}>إعادة التحقق من الحساب</Button>:null}
+          <Typography.Text type="secondary">تحقق من رقم الشخص والمبلغ والعملة قبل تسجيل الشحن.</Typography.Text>
           <Form layout="vertical" onFinish={() => void handleSubmit()}>
             <Form.Item label="رقم الشخص" htmlFor="wallet-person-id" required>
               <Input
@@ -196,6 +197,9 @@ export function WalletCreditPanel({
           </Form>
         </Space>
       </Card>
+      <Card title="قبل الشحن" className="operator-wallet-help">
+       <Typography.Paragraph>أدخل المبلغ بالوحدة الصغرى للعملة المحددة. عند عدم تأكيد العملية، أعد المحاولة بالبيانات الأصلية.</Typography.Paragraph>
+      </Card>
       {receipt ? (
         <Card size="small">
           <Alert
@@ -212,6 +216,6 @@ export function WalletCreditPanel({
           </Descriptions>
         </Card>
       ) : null}
-    </Space>
+    </div>
   );
 }

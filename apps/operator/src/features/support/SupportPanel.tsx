@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Alert,Button,Card,Input,Space,Typography,Popconfirm} from 'antd';
+import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
@@ -75,8 +75,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  }
  const lookupId=/^[1-9][0-9]*$/.test(lookup)?Number(lookup):NaN;
  const page=detail??list;const tail=page?.items.at(-1);
- return <Card title="دعم الطلبات"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
-  <Space wrap><Button disabled={busy} onClick={()=>select()}>كل الحالات</Button>
+ return <Card title={selected?"تفاصيل حالة الدعم":"حالات الدعم"}><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <Space wrap>{selected?<Button disabled={busy} onClick={()=>select()}>العودة إلى الحالات</Button>:null}
    <Button disabled={busy} onClick={()=>setVersion(v=>v+1)}>تحديث</Button>
    {back.length?<Button disabled={busy} onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
    {page?.more&&tail?<Button disabled={busy} onClick={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
@@ -85,14 +85,14 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
    {(['all','open','resolved','escalated'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
     onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':value==='resolved'?'الحالات المحلولة':'الحالات المصعّدة'}</Button>)}
   </Space>:null}
-  {!selected?<Space wrap><Input aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
+  {!selected?<Space wrap><Input placeholder="رقم حالة الدعم" inputMode="numeric" aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||!Number.isSafeInteger(lookupId)} onClick={()=>select(lookupId)}>فتح الحالة بالرقم</Button></Space>:null}
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
-   {[...detail.items].reverse().map(m=><Card size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'}>{m.body}</Card>)}
+   {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{new Date(m.createdAt).toLocaleString('ar')}</Typography.Text>}>{m.body}</Card>)}
    <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
@@ -105,6 +105,13 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
     <Input.TextArea aria-label="سبب الحل" value={explanation} disabled={busy||resolutionLocked} onChange={e=>setExplanation(e.target.value)}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
-  list?list.items.length?list.items.map(c=><Button key={c.id} disabled={busy} onClick={()=>select(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):'لا توجد حالات دعم.':!error?'جارٍ التحميل…':null}
+  list?list.items.length?<div className="operator-case-list">
+   <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
+   {list.items.map(c=><div className="operator-case-row" key={c.id}>
+    <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
+    <div><Typography.Text>طلب #{c.orderId}</Typography.Text><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
+    <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
+   </div>)}
+  </div>:<Typography.Text type="secondary">لا توجد حالات دعم ضمن هذا التصنيف.</Typography.Text>:!error?'جارٍ التحميل…':null}
  </Space></Card>;
 }
