@@ -236,7 +236,7 @@ async function verify() {
     const restored = page.waitForResponse(r=>r.url()===url+'/stores'&&r.request().method()==='GET');
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await restored;
-    await page.getByText('إعادة تأكيد الطلب نفسه', { exact: true }).click();
+    await page.getByRole('button',{name:'إعادة تأكيد الطلب نفسه',exact:true}).click();
     await page.getByText(name, { exact: true }).first().waitFor();
     assert.equal(requests.length, 2);
     assert.deepEqual(requests[0], requests[1]);

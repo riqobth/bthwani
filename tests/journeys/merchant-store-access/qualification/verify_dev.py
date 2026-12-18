@@ -2475,10 +2475,11 @@ try:
    for n in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml'):shutil.copy2(ROOT/n,edit/n)
    for n in ('app.json','package.json','tsconfig.json'):shutil.copy2(APP/n,ui/n)
    shutil.copytree(APP/'src',ui/'src')
+   if (APP/'assets').is_dir():shutil.copytree(APP/'assets',ui/'assets')
    for folder in ('packages','apps/customer','apps/captain','apps/operator'):
     shutil.copytree(ROOT/folder,edit/folder,ignore=shutil.ignore_patterns('node_modules','.expo','dist*'))
    import struct,zlib
-   (ui/'assets').mkdir()
+   (ui/'assets').mkdir(exist_ok=True)
    def pngchunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
    png=b'\x89PNG\r\n\x1a\n'+pngchunk(b'IHDR',struct.pack('>IIBBBBB',2,2,8,2,0,0,0))+pngchunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77\x11\x88\x77'*2))+pngchunk(b'IEND',b'')
    (ui/'assets/qualification.png').write_bytes(png)

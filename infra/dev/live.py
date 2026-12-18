@@ -47,6 +47,12 @@ def run(*args, **kwargs):
     return sp.run(args, check=True, **kwargs)
 
 
+def write_if_changed(path, content):
+    data = content.encode()
+    if not path.exists() or path.read_bytes() != data:
+        path.write_bytes(data)
+
+
 def config():
     path = state / "local.json"
     if not path.exists():
@@ -54,8 +60,8 @@ def config():
             json.dump({k: secrets.token_hex(16) for k in
                        ["admin", "runtime", "kratos", "cookie", "cipher", "password"]}, f)
     keys = json.loads(path.read_text())
-    (state / "password").write_text(keys["admin"])
-    (state / "init.sql").write_text(
+    write_if_changed(state / "password", keys["admin"])
+    write_if_changed(state / "init.sql",
         f"CREATE ROLE scope_runtime LOGIN PASSWORD '{keys['runtime']}';\n"
         f"CREATE ROLE identity_runtime LOGIN PASSWORD '{keys['kratos']}';\n"
         "CREATE DATABASE kratos OWNER identity_runtime;\n"
@@ -71,12 +77,14 @@ def config():
     folder = state / "identity"
     folder.mkdir(exist_ok=True)
     folder.chmod(0o755)
-    (folder / "kratos.json").write_text(json.dumps(cfg))
-    shutil.copyfile("infra/dev/identity/identity.schema.json", folder / "identity.schema.json")
+    write_if_changed(folder / "kratos.json", json.dumps(cfg))
+    write_if_changed(folder / "identity.schema.json",
+                     Path("infra/dev/identity/identity.schema.json").read_text())
     # Container users need read access inside their individual mounts.
     # The enclosing state directory stays private to the host user.
     for file in [state / "password", state / "init.sql", *folder.iterdir()]:
-        file.chmod(0o644)
+        if file.stat().st_mode & 0o777 != 0o644:
+            file.chmod(0o644)
     return keys
 
 

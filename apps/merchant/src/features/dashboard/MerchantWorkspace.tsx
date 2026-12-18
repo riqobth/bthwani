@@ -257,14 +257,15 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  // Select an authorized store once per session, and retain the user's choice on refresh.
  // biome-ignore lint/correctness/useExhaustiveDependencies: detail uses the current authenticated workspace
  useEffect(()=>{
-  if(!client||!session||!account||busy||selected||!stores.length)return;
+  // Recover an uncertain creation before opening a Store from the refreshed list.
+  if(!client||!session||!account||busy||selected||unresolved||pending||!stores.length)return;
   const scope=client.context(session)??null;
   if(!scope)return;
   if(autoSelected.current===scope)return;
   autoSelected.current=scope;
   const target=stores.find(store=>store.id===preferredStore.current)??stores[0];
   if(target)void detail(target.id);
- },[client,session,account,busy,selected,stores]);
+ },[client,session,account,busy,selected,stores,unresolved,pending]);
  function switchStore(id:number){
   if(busy||id===selected?.id)return;
   if(edit&&selected&&edit.id===selected.id){setPendingSwitch(id);return;}
@@ -521,8 +522,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
       {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm" maxWidth={wide?480:undefined}>
        <SectionTitle>متجر جديد</SectionTitle>
-       <Field aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
-       <Button variant="primary" disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
+       <Field aria-label="اسم المتجر الجديد" value={pending?.name??draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+       <Button variant="primary" disabled={busy||!canCreate||(!pending&&!draftName.trim())} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
       </Stack>:account.merchantState==='active'?<Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
       </Stack>
      </Stack>}
