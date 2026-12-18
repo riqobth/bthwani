@@ -8,7 +8,7 @@ export type StoreAppearance=components['schemas']['StoreAppearance'];
 export type StoreAppearanceState=components['schemas']['StoreAppearanceState'];
 export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange'];
 export function validStoreAppearance(v:unknown):v is StoreAppearance{
- if(!record(v)||Object.keys(v).length!==2||!['classic','featured'].includes(String(v.template))||
+ if(!record(v)||Object.keys(v).length!==2||(v.template!=='classic'&&v.template!=='featured')||
   typeof v.accent!=='string'||!/^#[0-9A-F]{6}$/.test(v.accent))return false;
  const channels=[1,3,5].map(i=>parseInt((v.accent as string).slice(i,i+2),16)/255)
   .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);

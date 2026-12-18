@@ -1859,3 +1859,15 @@ test('catalog images validate responses and keep public URLs scoped',async()=>{
   await assert.rejects(c.setOwnerCatalogImage(native,7,8,'invalid',base64),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('appearance responses reject malformed and unexpected fields',async()=>{
+ const c=client('browser');
+ try{
+  fixture({template:['classic'],accent:'#176344'});
+  await assert.rejects(c.publicStoreAppearance(7),rejected(503));
+  fixture({accent:'#176344',personalAllowed:true,unexpected:true});
+  await assert.rejects(c.applicationAppearance('merchant'),rejected(503));
+  fixture({template:'classic',accent:'#176344'});
+  assert.deepEqual(await c.publicStoreAppearance(7),{template:'classic',accent:'#176344'});
+ }finally{global.fetch=originalFetch}
+});
