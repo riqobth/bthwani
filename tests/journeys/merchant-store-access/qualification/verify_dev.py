@@ -615,6 +615,15 @@ try:
       create(payload)[1]['state']=='resolved')
      check('support lists remain scoped',len(get(base,b[1])[1]['items'])==1 and get(base,c[1])[1]['items']==[] and
       len(get(op,c[1])[1]['items'])==1)
+     notifications='/me/support/notifications'
+     alerts=get(notifications,b[1])[1]
+     check('only public operator events notify the owning Customer once',len(alerts['items'])==2 and
+      [n['kind'] for n in alerts['items']]==['resolved','reply'] and all(n['caseId']==case_id for n in alerts['items']) and
+      get(notifications,c[1])[1]['items']==[] and get(notifications,a[1])[1]['items']==[])
+     alert=alerts['items'][0]['id']
+     mark=lambda who:call(url,notifications+'/'+str(alert)+'/read','POST',None,token(who))
+     check('notification reads are private and idempotent',mark(c[1])[0]==404 and mark(b[1])[0]==200 and
+      mark(b[1])[0]==200 and len(get(notifications,b[1])[1]['items'])==1 and get(notifications+'?before=0',b[1])[0]==400)
      second=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000091','subject':'حالة ثانية'})
      third=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000092','subject':'حالة ثالثة'})
      second_id,third_id=second[1]['id'],third[1]['id']
@@ -629,6 +638,12 @@ try:
      legacy=get(base+'/'+str(third_id),b[1])[1]['case']
      check('legacy resolutions remain unknown and cannot be rewritten',legacy['resolution'] is None and
       call(url,op+'/'+str(third_id)+'/resolve','POST',{'explanation':'سبب جديد'},token(c[1]))[0]==409)
+     sql(f"""SELECT count(support.reply(l.provider_subject,true,{second_id},gen_random_uuid(),'رد اختبار'))
+       FROM identity.identity_links l CROSS JOIN generate_series(1,51) WHERE l.person_id=3""")
+     newest=get(notifications,b[1])[1]
+     older=get(notifications+'?before='+str(newest['items'][-1]['id']),b[1])[1]
+     check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
+      not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     if sys.argv[1:]==['--order-history-browser-only']:

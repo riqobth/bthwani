@@ -117,6 +117,22 @@ func (q *Queries) ReadNotes(ctx context.Context, arg ReadNotesParams) ([]byte, e
 	return result, err
 }
 
+const readNotification = `-- name: ReadNotification :one
+SELECT support.read_notification($1::uuid,$2::bigint)::integer AS result
+`
+
+type ReadNotificationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadNotification(ctx context.Context, arg ReadNotificationParams) (int32, error) {
+	row := q.db.QueryRow(ctx, readNotification, arg.Subject, arg.Target)
+	var result int32
+	err := row.Scan(&result)
+	return result, err
+}
+
 const replyCase = `-- name: ReplyCase :one
 SELECT support.reply($1::uuid,$2::boolean,$3::bigint,
  $4::uuid,$5::text)::jsonb AS result
@@ -155,6 +171,22 @@ type ResolveCaseParams struct {
 
 func (q *Queries) ResolveCase(ctx context.Context, arg ResolveCaseParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, resolveCase, arg.Subject, arg.Target, arg.Explanation)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const unreadNotifications = `-- name: UnreadNotifications :one
+SELECT support.unread_notifications($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type UnreadNotificationsParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) UnreadNotifications(ctx context.Context, arg UnreadNotificationsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, unreadNotifications, arg.Subject, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

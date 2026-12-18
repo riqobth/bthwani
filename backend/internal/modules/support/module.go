@@ -51,7 +51,7 @@ func respond(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bo
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
 func validCase(c httpapi.SupportCase) bool {
-	return httpapi.ValidSafeID(c.Id) && httpapi.ValidSafeID(c.OrderId) && httpapi.ValidSafeID(c.LatestMessageId) && (c.Resolution == nil || (c.State == httpapi.Resolved && httpapi.ValidTextField(*c.Resolution, 1000))) && c.State.Valid() && !c.CreatedAt.IsZero() && httpapi.ValidTextField(c.Subject, 120)
+	return httpapi.ValidSafeID(c.Id) && httpapi.ValidSafeID(c.OrderId) && httpapi.ValidSafeID(c.LatestMessageId) && (c.Resolution == nil || (c.State == httpapi.SupportCaseStateResolved && httpapi.ValidTextField(*c.Resolution, 1000))) && c.State.Valid() && !c.CreatedAt.IsZero() && httpapi.ValidTextField(c.Subject, 120)
 }
 func validMessage(m httpapi.SupportMessage) bool {
 	return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && !m.CreatedAt.IsZero() && httpapi.ValidTextField(m.Body, 1000)
@@ -252,4 +252,53 @@ func (s Support) AddOperatorSupportNote(w http.ResponseWriter, r *http.Request, 
 	}
 	raw, err := s.queries.AddNote(r.Context(), queries.AddNoteParams{Subject: subject, Target: id, RequestKey: key, Message: f["body"]})
 	respond(w, raw, err, noteResult)
+}
+
+func (s Support) ListCustomerSupportNotifications(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportNotificationsParams) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	cut, ok := cursor(r, p.Before)
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.UnreadNotifications(r.Context(), queries.UnreadNotificationsParams{Subject: subject, BeforeID: cut})
+	respond(w, raw, err, func(raw []byte) bool {
+		var page httpapi.SupportNotificationPage
+		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+			return false
+		}
+		for i, n := range page.Items {
+			if !httpapi.ValidSafeID(n.Id) || !httpapi.ValidSafeID(n.CaseId) || !n.Kind.Valid() || n.CreatedAt.IsZero() || (p.Before != nil && n.Id >= *p.Before) || (i > 0 && page.Items[i-1].Id <= n.Id) {
+				return false
+			}
+		}
+		return true
+	})
+}
+func (s Support) ReadCustomerSupportNotification(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := s.subject(w, r, false)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	status, err := s.queries.ReadNotification(r.Context(), queries.ReadNotificationParams{Subject: subject, Target: id})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if status != 200 {
+		if status == 404 {
+			httpapi.WriteError(w, 404)
+		} else {
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	httpapi.WriteJSON(w, 200, httpapi.SupportNotificationRead{Id: id})
 }

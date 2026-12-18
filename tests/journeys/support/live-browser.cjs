@@ -91,6 +91,12 @@ await op.route('**/operator/support/cases/*/resolve',async route=>{
 await op.locator('.ant-popconfirm-buttons button').last().click();
 await op.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
 assert.equal(resolutionCalls,1);
+await buyer.getByText('تحديث إشعارات الدعم',{exact:true}).click();
+const notification=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+')).first();
+await notification.waitFor();
+await notification.click();
+await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+await notification.waitFor({state:'detached'});
 await buyer.getByText('تحديث حالات الدعم',{exact:true}).click();
 await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();

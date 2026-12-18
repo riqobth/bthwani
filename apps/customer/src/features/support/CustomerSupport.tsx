@@ -1,4 +1,5 @@
 import {uuid} from 'expo';
+import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
@@ -20,7 +21,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const writing=useRef(false);
- const key=creating?'create:'+orderId:'reply:'+selected;
+ const key=creating?`create:${orderId}`:`reply:${selected}`;
  const [command,setCommand]=useState<Command|null>(()=>pending.get(session)?.get(key)??null);
  const [subject,setSubject]=useState(command?.subject??'');
  const [body,setBody]=useState(command?.body??'');
@@ -33,7 +34,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
   const next=create?'create:'+orderId:'reply:'+id;
   const saved=pending.get(session)?.get(next)??null;
   setSelected(id);setCreating(create);setCommand(saved);setSubject(saved?.subject??'');setBody(saved?.body??'');
-  setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');
+  setBefore(undefined);setBack([]);setDetail(undefined);setList(undefined);setError('');setNotice('');setVersion(v=>v+1);
  }
  // biome-ignore lint/correctness/useExhaustiveDependencies: version explicitly requests a fresh server read.
  useEffect(()=>{
@@ -69,6 +70,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
  const tail=page?.items.at(-1);
  return <Stack gap="md" padding="md" background="surface" radius="card" testID="customer-support">
   <ItemTitle align="right">دعم الطلبات</ItemTitle>
+  {!creating?<SupportNotifications client={client} session={session} onOpen={id=>reset(id)} refresh={version}/>:null}
   <Button variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
   {!creating?<Button variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
   {orderId?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى الصفحة الرئيسية</Button>:null}

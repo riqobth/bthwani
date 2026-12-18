@@ -615,6 +615,12 @@ try:
               result[0]==0 and version()=="87" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','discovery.favorite_state(uuid,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_favorites','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,88))
+        if result[0]: print("Support notification migration diagnostic",result[2][-2000:],flush=True)
+        check("v88 preserves obligations and protects notification journal",
+              result[0]==0 and version()=="88" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.unread_notifications(uuid,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','support.read_notification(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.notifications','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.notify_reply()','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

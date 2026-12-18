@@ -5,6 +5,8 @@ import {isNonNilUuid,record,storeId,trimmedText} from '../validation/primitives'
 
 export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
+export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved';createdAt:string};
+export type SupportNotificationPage={items:SupportNotification[];more:boolean};
 export type SupportNote={id:number;body:string;createdAt:string};
 export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
@@ -15,6 +17,10 @@ function parseCase(v:unknown):SupportCase{
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
  if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
  return {id:v.id,orderId:v.orderId,subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
+}
+function parseNotification(v:unknown):SupportNotification{
+ if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||!storeId(v.caseId)||(v.kind!=='reply'&&v.kind!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
+ return {id:v.id,caseId:v.caseId,kind:v.kind,createdAt:v.createdAt};
 }
 function parseNote(v:unknown):SupportNote{
  if(!record(v)||Object.keys(v).length!==3||!storeId(v.id)||!date(v.createdAt))throw new ServiceError(503);
@@ -60,6 +66,16 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    const r=operator?await api.POST('/operator/support/cases/{id}/replies',opts):await api.POST('/me/support/cases/{id}/replies',opts);
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const m=parseMessage(r.data);if(m.body!==body||m.role!==(operator?'operator':'customer'))throw new ServiceError(503);return m;
+  }),
+  supportNotifications:(s:Session,before?:number)=>bounded(async(signal):Promise<SupportNotificationPage>=>{
+   ids(undefined,before);const r=await api.GET('/me/support/notifications',{signal,headers:writeHeaders(s),params:{query:before===undefined?{}:{before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return page(r.data,parseNotification,before);
+  }),
+  readSupportNotification:(s:Session,id:number)=>bounded(async(signal)=>{
+   ids(id);const r=await api.POST('/me/support/notifications/{id}/read',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!record(r.data)||Object.keys(r.data).length!==1||r.data.id!==id)throw new ServiceError(503);
   }),
   supportNotes:(s:Session,id:number,before?:number)=>bounded(async(signal):Promise<SupportNotePage>=>{
    ids(id,before);const r=await api.GET('/operator/support/cases/{id}/notes',{signal,headers:writeHeaders(s),params:{path:{id},query:before===undefined?{}:{before}}});
