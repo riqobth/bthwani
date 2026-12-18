@@ -293,6 +293,20 @@ test('a feature-only edit does not run the theme suite', () => {
   assert.deepEqual(step.args, ['test:client', 'client']);
 });
 
+test('client test-only edits compile and run only their selected tests', () => {
+  const tests = [
+    'apps/customer/src/features/cart/cart.test.cjs',
+    'apps/merchant/src/features/catalog/catalog-attempt.test.cjs',
+  ];
+  const step = planChecks(tests).find(x => x.id === 'client');
+  assert.deepEqual(step.args, ['test:client', 'focused', ...tests]);
+  assert.deepEqual(planChecks(tests).map(x => x.id), ['biome', 'client']);
+  const mixed = planChecks([...tests, 'apps/customer/src/features/cart/cart.ts']);
+  assert.deepEqual(mixed.find(x => x.id === 'client').args, ['test:client', 'client']);
+  const unknown = planChecks(['packages/ui-expo/src/new.test.cjs']);
+  assert.deepEqual(unknown.find(x => x.id === 'client').args, ['test:client', 'client']);
+});
+
 test('large failure output keeps the opening error and final result without dumping repeated lines', async () => {
   const result = await spawnStep({
     cmd: process.execPath,

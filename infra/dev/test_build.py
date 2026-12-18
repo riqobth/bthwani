@@ -104,6 +104,11 @@ class SqlcReuseTests(unittest.TestCase):
         self.config.write_bytes(known)
         self.assertEqual(self.run_and_count(), 0)
 
+    def test_reuse_does_not_copy_database(self):
+        self.assertEqual(self.run_and_count(), 1)
+        with patch.object(build.shutil, "copytree", side_effect=AssertionError("unexpected staging")):
+            self.assertEqual(self.run_and_count(), 0)
+
     def test_missing_or_modified_output_regenerates(self):
         self.assertEqual(self.run_and_count(), 1)
         self.output().unlink()

@@ -230,6 +230,11 @@ function planChecks(files, options = {}) {
       !isSafeNonCode(file),
   );
 
+  // A test-only edit cannot change another test's production dependencies.
+  // Keep source edits on the full client suite until their consumers are known.
+  const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
+    files.every(file => new RegExp(String.raw`^(?:apps/customer/src/features/(?:cart/(?:cart|cart-checkpoint)|checkout/(?:basket-review|basket-review-flow)|discovery/(?:store-search|offer-search))|apps/merchant/src/features/(?:catalog/(?:catalog-attempt|fixed-pack|catalog-document)|inventory/stock-transfer-slot|stores/store-search|auth/browser-session)|apps/captain/src/features/delivery/stop-location|packages/api-client/src/(?:delivery-code|product-client|integer-input)|packages/ui-expo/src/(?:features/(?:enrollment/account-enrollment|delivery-board/board-polling|foreground-alerts/alert-state)|dev-session-state|date-time/format))\.test\.cjs$`).test(file))
+    ? files : null;
   const steps = [];
   if (lintFiles.length) {
     steps.push({
@@ -247,7 +252,7 @@ function planChecks(files, options = {}) {
       args: ['check:docs'],
     });
   }
-  if (unknownChanged || files.some(workspaceFile)) {
+  if (unknownChanged || (!focusedClientTests && files.some(workspaceFile))) {
     steps.push({
       id: 'workspace',
       label: 'Workspace guard',
@@ -293,10 +298,11 @@ function planChecks(files, options = {}) {
       id: 'client',
       label: suite === 'all' ? 'Client & theme tests' : suite === 'client' ? 'Client tests' : 'Theme tests',
       cmd: 'pnpm',
-      args: suite === 'all' ? ['test:client'] : ['test:client', suite],
+      args: focusedClientTests ? ['test:client', 'focused', ...focusedClientTests]
+        : suite === 'all' ? ['test:client'] : ['test:client', suite],
     });
   }
-  if (unknownChanged || files.some(jsWorkspaceFile)) {
+  if (unknownChanged || (!focusedClientTests && files.some(jsWorkspaceFile))) {
     steps.push({
       id: 'typecheck',
       label: 'Nx affected typecheck',
