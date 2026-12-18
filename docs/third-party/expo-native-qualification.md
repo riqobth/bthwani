@@ -121,6 +121,13 @@ repository metadata and analysis outputs. The root `.easignore` controls
 the archive. EAS file variables supply Android Firebase configuration during
 the eventual build. See [Expo archive inspection](https://docs.expo.dev/build-reference/easignore/).
 
+With local Firebase and Maps configuration present, run
+`pnpm run check:expo-prebuild` to generate Android and iOS native sources
+in temporary archive copies. It checks the generated location permissions,
+microphone explanation and Android Maps/Firebase configuration. It removes
+the temporary copies afterward. It does not compile, sign or submit apps.
+Native compilation and physical-device behavior remain unverified.
+
 Native builds and physical device behavior remain unverified. After
 implementing the owning journeys, qualify uploads, recording, permission
 denial, screen-off tracking, battery use, reconnect, notification delivery
