@@ -129,9 +129,10 @@ Local equivalents are ignored by Git. The shared Expo configuration checks
 the Firebase package ID and refuses an Android EAS build without both
 inputs. Never commit service account credentials or API key material.
 
-Billing is not linked. Google Maps requires an appropriately billed project
-and the enabled SDK. Linking billing and authorizing costs require an owner
-decision. FCM server delivery credentials and iOS APNs configuration remain
+Google Cloud reported billing enabled for the development project on
+2026-12-18. Billing can incur charges for billable usage. Google Maps
+requires an appropriately billed project and the enabled SDK. FCM server
+delivery credentials and iOS APNs configuration remain
 unprovisioned. Android registration alone does not establish push delivery.
 See [Google Maps setup](https://developers.google.com/maps/documentation/android-sdk/get-api-key).
 
@@ -140,6 +141,13 @@ application TypeScript and the client qualification tests. Merchant CSV
 selection validates a bounded UTF-8 document and lets the merchant confirm
 one row into the existing product form. It does not upload the document or
 perform bulk creation. Device selection remains to be verified.
+
+Captain active missions offer an explicit foreground location request and
+native Google Maps or Apple Maps view. Web displays the coordinates.
+This is a point-in-time view. It does not publish location to the server
+or implement background tracking. Permission denial and location errors
+are handled. TypeScript and local Android JavaScript and web exports
+passed. Native map rendering on a device remains unverified.
 
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,

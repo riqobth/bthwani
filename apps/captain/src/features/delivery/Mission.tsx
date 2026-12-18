@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {TaskLocation} from './TaskLocation';
 import Feather from '@expo/vector-icons/Feather';
 import {Button,ItemTitle,Body,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -8,6 +9,7 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
 export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;busy:boolean;seconds:number}){
  const [show,setShow]=useState(false);
+ const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
@@ -43,6 +45,10 @@ export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;bus
      <Body color="muted">{task.deliveryDestination.recipientName} · {task.deliveryDestination.address}</Body>
     </Stack>
    </Stack>:null}
+  </Stack>:null}
+  {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
+   <Button variant="secondary" disabled={busy} onPress={()=>setShowLocation(!showLocation)}>{showLocation?'إغلاق الخريطة':'عرض موقعي على الخريطة'}</Button>
+   {showLocation?<TaskLocation/>:null}
   </Stack>:null}
   {stage==='offered'?<Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>:null}
   {stage==='assigned'?<Stack gap="sm">
