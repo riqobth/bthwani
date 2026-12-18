@@ -1345,9 +1345,25 @@ try:
       DELETE FROM commerce.orders WHERE customer_person_id=8999 AND store_id={pub_id};
       DELETE FROM identity.people WHERE id=8999;
       COMMIT;""")
+  def qualify_catalogue_and_affiliation():
+   # Use a fresh person. Other journeys preserve inactive Store memberships,
+   # and the Add control correctly refuses a second link for those people.
+   person_id=int(sql("WITH fresh AS (INSERT INTO identity.people (id) SELECT max(id)+1 FROM identity.people RETURNING id) SELECT id FROM fresh"))
+   operator_path=f'/operator/captains/{person_id}'
+   store_path=f'/stores/{pub_id}/captains/{person_id}'
+   eligible={'personId':person_id,'active':True}
+   check('fresh synthetic Captain is eligible and not affiliated',
+         call(url,operator_path,'PUT',{'active':True},token(op[1]))==(200,eligible) and
+         all(row['personId']!=person_id for row in get(f'/stores/{pub_id}/captains',d[1])[1]))
+   catalogue_browser(person_id)
+   check('actual Merchant exact captain input links only intended person',
+         {**eligible,'captainActive':True} in get(f'/stores/{pub_id}/captains',d[1])[1])
+   check('isolated affiliation fixture deactivated',
+         call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
+         call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
   if sys.argv[1:]==['--catalogue-browser-only']:
    stage='focused catalogue creation remount journey'
-   catalogue_browser(None)
+   qualify_catalogue_and_affiliation()
    check('focused catalogue creation remount journey',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
@@ -2060,10 +2076,7 @@ try:
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
   if os.environ.get('BTHWANI_BROWSER')=='1':
-   check('synthetic captain eligible for exact affiliation browser journey',call(url,'/operator/captains/20','PUT',{'active':True},token(op[1]))==(200,{'personId':20,'active':True}))
-   catalogue_browser(20)
-   check('actual Merchant exact captain input links only intended person',any(c=={'personId':20,'active':True,'captainActive':True} for c in get(f'/stores/{pub_id}/captains',d[1])[1]))
-   check('exact affiliation browser fixture restored',call(url,f'/stores/{pub_id}/captains/20','PUT',{'active':False},token(d[1]))==(200,{'personId':20,'active':False,'captainActive':True}) and call(url,'/operator/captains/20','PUT',{'active':False},token(op[1]))==(200,{'personId':20,'active':False}))
+   qualify_catalogue_and_affiliation()
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
    check('actual Merchant browser confirms immutable synthetic agreement',True)

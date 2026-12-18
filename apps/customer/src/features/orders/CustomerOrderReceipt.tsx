@@ -13,7 +13,7 @@ export function openOrderReceipt(id:number){
 }
 
 function OrdersLink(){
- return <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى طلباتي</Button>;
+ return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>العودة إلى طلباتي</Button>;
 }
 
 export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()=>void}){

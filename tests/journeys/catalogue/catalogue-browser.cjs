@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {readFileSync}=require('node:fs');
@@ -18,7 +19,7 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  const select=()=>page.getByText(storeName,{exact:true}).first().click();
+  const select=()=>openMerchantSection(page,'المنتجات والمخزون',storeName);
   await select();
   const itemsURL=`${url}/stores/${storeId}/items`;
   const title=`Synthetic catalogue attempt ${Date.now()}`;
@@ -363,6 +364,7 @@ async function verify(){
   console.log('PASS actual Merchant converts exact mass/volume packs, refuses remainders and creates reviewed fixed sale unit');
   if(typeof captainId==='number'){
    stage='exact captain membership';
+   await openMerchantSection(page,'الكباتن');
    const writes=[];
    const target=`/stores/${storeId}/captains/${captainId}`;
    page.on('request',request=>{

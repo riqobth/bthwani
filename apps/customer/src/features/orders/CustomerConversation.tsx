@@ -14,7 +14,7 @@ export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()
    throw error;
   }
  },[id]);
- const back=()=>router.replace('/');
+ const back=()=>router.replace({pathname:'/',params:{orders:'1'}});
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md"><Body role="alert">رابط المحادثة غير صالح.</Body><Button onPress={back}>العودة إلى طلباتي</Button></Stack>;
  return <DeliveryBoard<Order|'missing'|'unavailable'> enrollmentRole="customer" title="محادثة الطلب"
   subtitle="الرسائل المرتبطة بالطلب." empty="الطلب غير متاح لهذا الحساب." load={load} onLogout={onLogout}

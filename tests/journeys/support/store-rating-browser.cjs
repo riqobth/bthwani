@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -11,7 +12,7 @@ const assert=require('node:assert/strict');
  try{
   const page=await browser.newPage();
   await serveFixtureRole(page,url,'customer');
-  await page.goto(url);
+  await page.goto(url+'/?account=1');
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByText('دخول',{exact:true}).click();
@@ -54,7 +55,7 @@ const assert=require('node:assert/strict');
   await op.getByLabel('البريد الإلكتروني').fill(operatorCreds[0]);
   await op.getByLabel('كلمة المرور').fill(operatorCreds[1]);
   await op.getByRole('button',{name:'دخول'}).click();
-  await op.getByRole('tab',{name:'مراجعات المتاجر',exact:true}).click();
+  await openOperatorSection(op,'مراجعات المتاجر');
   const card=op.locator('.ant-card').filter({hasText:'تجربة متجر جيدة'}).last();
   if(process.env.BTHWANI_REVIEW_SCREENSHOT)await card.screenshot({path:process.env.BTHWANI_REVIEW_SCREENSHOT});
   await card.getByLabel('سبب القرار الداخلي',{exact:true}).fill('مراجعة موثقة');

@@ -23,18 +23,22 @@ async function verify(){
   await page.getByLabel('كلمة المرور').fill(password);
   const button=page.getByRole('button',{name:'دخول',exact:true});
   await button.waitFor();
+  await expectTone(page,button,'دخول',expected,expectedText);
+ }
+ async function expectTone(page,button,label,expected,expectedText){
   const element=await button.elementHandle();
-  await page.waitForFunction(({element,expected,expectedText})=>{
-   const labels=[...element.querySelectorAll('*')].filter(node=>node.textContent.trim()==='دخول');
+  await page.waitForFunction(({element,label,expected,expectedText})=>{
+   const labels=[...element.querySelectorAll('*')].filter(node=>node.textContent.trim()===label);
    return getComputedStyle(element).backgroundColor===expected&&labels.some(node=>getComputedStyle(node).color===expectedText);
-  },{element,expected,expectedText},{timeout:10000});
+  },{element,label,expected,expectedText},{timeout:10000});
  }
  try{
   const dark=await browser.newContext({colorScheme:'dark',reducedMotion:'reduce'});
   const darkPage=await dark.newPage();
   await coverage.start(darkPage, 'merchant', url);
   await darkPage.goto(url);
-  await verifyAction(darkPage,'dark');
+  // Merchant Web starts light even with a dark browser preference.
+  await verifyAction(darkPage,'light');
   await coverage.finish(darkPage);
   await dark.close();
   const context=await browser.newContext({colorScheme:'light',reducedMotion:'reduce'});
@@ -42,7 +46,7 @@ async function verify(){
   await coverage.start(page, 'merchant', url);
   await page.goto(url);
   await verifyAction(page,'light');
-  console.log('PASS Merchant primary action resolves canonical brand color in light and dark Web contexts');
+  console.log('PASS Merchant Web sign-in uses canonical light colors in both browser contexts');
   await page.getByText('إنشاء حساب جديد',{exact:true}).click();
   await page.getByText('إكمال إنشاء الحساب',{exact:true}).waitFor();
   assert.equal((await context.request.get(url+'/me')).status(),404);
@@ -54,14 +58,21 @@ async function verify(){
   assert.equal(person.merchantState,'none');
   assert.equal(person.captainState,'none');
   assert.equal(person.isOperator,false);
-  await page.getByText('إرسال طلب الانضمام كتاجر',{exact:true}).click();
+  const account=page.getByRole('button',{name:'الحساب',exact:true});
+  await account.click();
+  await page.getByRole('button',{name:'المظهر الداكن',exact:true}).click();
+  const enrollLabel='إرسال طلب الانضمام كتاجر';
+  const enroll=page.getByRole('button',{name:enrollLabel,exact:true});
+  await expectTone(page,enroll,enrollLabel,rgb(themes.dark.surface),rgb(themes.dark.text));
+  await enroll.click();
   const pending=page.getByText('طلب الانضمام قيد المراجعة.',{exact:false});
   await pending.waitFor();
   assert.deepEqual(await (await context.request.get(url+'/me')).json(),{...person,merchantState:'pending'});
   assert.equal(await page.getByText('إنشاء مسودة',{exact:true}).count(),0);
   await page.reload();
   await pending.waitFor();
-  await page.getByText('تسجيل الخروج',{exact:true}).click();
+  await account.click();
+  await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
   await page.getByLabel('البريد الإلكتروني').waitFor();
   assert.equal((await context.request.get(url+'/me')).status(),401);
   console.log('PASS sandboxed Merchant self-service UI, explicit enrollment, pending role readback and logout');
