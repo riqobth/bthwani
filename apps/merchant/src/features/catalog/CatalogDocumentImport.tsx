@@ -25,9 +25,11 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
   const [saved]=useState(()=>slot?slot.read():'unavailable');
   const [batch,setBatch]=useState<CreateCatalogItemInput[]|null>(()=>saved&&saved!=='unavailable'?saved.commands:null);
   const [completed,setCompleted]=useState(()=>saved&&saved!=='unavailable'?saved.completed:0);
+  const [skipped,setSkipped]=useState<number[]>(()=>saved&&saved!=='unavailable'?saved.skipped??[]:[]);
   const [running,setRunning]=useState(false);
   const [outcome,setOutcome]=useState<'confirmed'|'rejected'|'unknown'|null>(null);
   const executing=useRef(false);
+  const rejectedIndex=useRef<number|null>(null);
   const progress=useRef(completed);
   const [storageError,setStorageError]=useState(saved==='unavailable');
   const selecting = useRef(false);
@@ -77,9 +79,18 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
         if(!slot.advance(commands[0]!.requestId,next)){setStorageError(true);throw Error('checkpoint');}
         progress.current=next;setCompleted(next);
       });
+      rejectedIndex.current=result==='rejected'?progress.current:null;
       setOutcome(result);
     }catch{setOutcome('unknown')}
     finally{executing.current=false;setRunning(false)}
+  }
+  function skipRejected(){
+    if(outcome!=='rejected'||!batch||!slot||executing.current||busy||rejectedIndex.current!==progress.current)return;
+    const index=progress.current;
+    if(!slot.skip(batch[0]!.requestId,index)){setStorageError(true);return;}
+    rejectedIndex.current=null;
+    setSkipped(current=>[...current,index]);
+    progress.current=index+1;setCompleted(index+1);setOutcome(null);
   }
   return <Stack gap="sm">
     <Body>اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
@@ -106,18 +117,21 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
       <Button onPress={() => setSelected(null)}>إلغاء الاختيار</Button>
     </Stack> : null}
     {(marked.size>0||batch)?<Stack gap="sm">
-      <Body>{batch?`تم تأكيد ${completed} من ${batch.length} صنف.`:`الأصناف المحددة: ${marked.size}`}</Body>
+      <Body>{batch?`تم تأكيد ${completed-skipped.length} من ${batch.length} صنف. تم تجاوز ${skipped.length}.`:`الأصناف المحددة: ${marked.size}`}</Body>
       {batch?.map((row,index)=><Body key={row.requestId} color={index<completed?'success':'text'}>
-        {index<completed?'مؤكد':'بانتظار التأكيد'} · {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty} · {row.available?'متاح':'متوقف'}
+        {skipped.includes(index)?'تم التجاوز':index<completed?'مؤكد':'بانتظار التأكيد'} · {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty} · {row.available?'متاح':'متوقف'}
       </Body>)}
       {outcome==='unknown'?<Body role="status">تعذر تأكيد الصف التالي. أعد تأكيد الدفعة بالبيانات نفسها قبل المتابعة.</Body>:null}
-      {outcome==='rejected'?<Body role="status">رُفض الصف التالي. راجع الملف قبل بدء دفعة جديدة، مع استبعاد الصفوف المؤكدة.</Body>:null}
-      {outcome==='confirmed'||(batch&&completed===batch.length)?<Body role="status">اكتملت إضافة الأصناف المحددة.</Body>:
+      {outcome==='rejected'?<Stack gap="sm">
+        <Body role="status">رُفض الصف التالي. يمكنك تجاوزه ومتابعة بقية الصفوف. لن يُنشأ هذا الصنف.</Body>
+        <Button disabled={busy||running||storageError} onPress={skipRejected}>تجاوز الصف المرفوض</Button>
+      </Stack>:null}
+      {outcome==='confirmed'||(batch&&completed===batch.length)?<Body role="status">{skipped.length?'انتهت الدفعة مع تجاوز الصفوف المرفوضة.':'اكتملت إضافة الأصناف المحددة.'}</Body>:
        <Button variant="primary" disabled={busy||running||loading||storageError||(!batch&&pending)||outcome==='rejected'||!supportsMerchantRequestId()}
         onPress={()=>void importMarked()}>{batch?'إعادة تأكيد المتبقي':'إضافة الأصناف المحددة'}</Button>}
     </Stack>:null}
     <Button disabled={loading||running||busy||(!!batch&&pending)} onPress={()=>{
-      if(batch&&(completed===batch.length||outcome==='rejected'))slot?.clear(batch[0]!.requestId);
+      if(batch&&completed===batch.length)slot?.clear(batch[0]!.requestId);
       onClose();
     }}>إغلاق استيراد المستند</Button>
   </Stack>;

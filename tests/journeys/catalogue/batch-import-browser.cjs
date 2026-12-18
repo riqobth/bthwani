@@ -2,16 +2,24 @@
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 async function run(){
- const {origins,merchant,operator}=JSON.parse(readFileSync(0,'utf8'));
+ const input=JSON.parse(readFileSync(0,'utf8'));
+ const fixture=process.argv[2]==='--fixture';
+ const [url,merchantCreds,operatorCreds]=fixture?input:[];
+ const {origins,merchant,operator}=fixture?{origins:{merchant:url,operator:url},merchant:merchantCreds,operator:operatorCreds}:input;
+ const coverage=new BrowserCoverage();
  const browser=await launchBrowser();
- async function login(origin,[email,password]){
+ async function login(role,origin,[email,password]){
    const page=await browser.newPage({viewport:{width:1250,height:900}});
+   if(fixture)await serveFixtureRole(page,origin,role);
    await page.goto(origin);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
+   if(fixture)await coverage.start(page,role,origin);
    return page;
   }
  async function request(page,origin,method,path,body){
@@ -19,13 +27,13 @@ async function run(){
    assert.equal(r.status(),200,method+' '+path);return r.json();
   }
  try{
-  const m=await login(origins.merchant,merchant);
+  const m=await login('merchant',origins.merchant,merchant);
   await m.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
   const name='متجر استيراد تجريبي '+Date.now();
   const store=await request(m,origins.merchant,'POST','/stores',{name,requestId:require('node:crypto').randomUUID()});
   const draft=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
   await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{...draft,city:'عدن',address:'شارع الاختبار',activity:'بقالة',stage:'submitted'});
-  const o=await login(origins.operator,operator);
+  const o=await login('operator',origins.operator,operator);
   await o.getByText('مركز العمليات',{exact:true}).first().waitFor();
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
   const sub=submissions.find(v=>v.id===store.id);assert.ok(sub);
@@ -36,7 +44,7 @@ async function run(){
   const chooser=m.waitForEvent('filechooser');
   await m.getByRole('button',{name:'اختيار ملف الأصناف',exact:true}).click();
   await (await chooser).setFiles({name:'catalog.csv',mimeType:'text/csv',buffer:Buffer.from(
-   'title,unit,priceMinor,currency,stockQty,available\nخبز تجريبي,رغيف,250,YER,10,true\nحليب تجريبي,عبوة,500,YER,4,false\n')});
+   'title,unit,priceMinor,currency,stockQty,available\nخبز تجريبي,رغيف,250,YER,10,true\nحليب تجريبي,عبوة,500,YER,4,false\nصنف مرفوض,حبة,100,YER,1,true\nتمر تجريبي,حبة,300,YER,5,true\n')});
   let writes=0;
   const identities=[];
   await m.route('**/stores/'+store.id+'/items',async route=>{
@@ -47,7 +55,8 @@ async function run(){
     const committed=await route.fetch();
     assert.equal(committed.status(),200);
     await route.abort('failed');
-   }else await route.continue();
+   }else if(writes===4){await route.fulfill({status:400,contentType:'application/json',body:'{}'});}
+   else await route.continue();
   });
   await m.getByRole('button',{name:'تحديد جميع الصفوف',exact:true}).click();
   await m.getByRole('button',{name:'إضافة الأصناف المحددة',exact:true}).click();
@@ -57,10 +66,18 @@ async function run(){
   await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
   await m.getByText('توجد دفعة محفوظة للاستئناف من الصف التالي.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إعادة تأكيد المتبقي',exact:true}).click();
-  await m.getByText('اكتملت إضافة الأصناف المحددة.',{exact:true}).waitFor();
-  assert.equal(writes,3);
+  await m.getByRole('button',{name:'تجاوز الصف المرفوض',exact:true}).click();
+  await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',name);
+  await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
+  await m.getByText(/تم التجاوز · صنف مرفوض/).waitFor();
+  await m.getByRole('button',{name:'إعادة تأكيد المتبقي',exact:true}).click();
+  await m.getByText('انتهت الدفعة مع تجاوز الصفوف المرفوضة.',{exact:true}).waitFor();
+  assert.equal(writes,5);
   assert.equal(identities[1],identities[2]);
   const items=await request(m,origins.merchant,'GET','/stores/'+store.id+'/items');
+  assert.equal(items.filter(i=>i.title==='صنف مرفوض').length,0);
+  assert.equal(items.filter(i=>i.title==='تمر تجريبي').length,1);
   assert.equal(items.filter(i=>i.title==='خبز تجريبي'&&i.priceMinor===250&&i.stockQty===10).length,1);
   assert.equal(items.filter(i=>i.title==='حليب تجريبي'&&i.priceMinor===500&&i.stockQty===4&&!i.available).length,1);
   await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
@@ -72,6 +89,6 @@ async function run(){
   assert.ok(csv.includes('title,unit,priceMinor,currency,stockQty,available'));
   assert.ok(csv.includes('500,YER,4,false'));
   console.log('PASS reviewed CSV import, recovery and export preserve availability');
- }finally{await browser.close()}
+ }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,7 +1,7 @@
 import type {CreateCatalogItemInput} from '@bthwani/api-client';
 import type {StockTransferStorage} from '../inventory/stock-transfer-slot';
 
-export type CatalogBatch={commands:CreateCatalogItemInput[];completed:number};
+export type CatalogBatch={commands:CreateCatalogItemInput[];completed:number;skipped?:number[]};
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 function validText(value:string,max:number){
  const chars=Array.from(value);
@@ -23,13 +23,14 @@ export function catalogBatchSlot(scope:string,storeId:number,storage:StockTransf
  if(!/^[a-f0-9]{64}$/.test(scope)||!Number.isSafeInteger(storeId)||storeId<1)return null;
  const key='bthwani.merchant.catalog-batch.v1.'+(environment?environment+'.':'')+scope+'.'+storeId;
  const rowKey=(id:string,index:number)=>key+'.'+id+'.'+index;
- type Manifest={id:string;count:number;completed:number};
+ type Manifest={id:string;count:number;completed:number;skipped?:number[]};
  function manifest():Manifest|null{
   const raw=storage.read(key);
   if(!raw)return null;
   const m=JSON.parse(raw) as Manifest;
   if(!m||!uuid.test(m.id)||!Number.isInteger(m.count)||m.count<1||m.count>100||
-   !Number.isInteger(m.completed)||m.completed<0||m.completed>m.count)throw Error('invalid');
+   !Number.isInteger(m.completed)||m.completed<0||m.completed>m.count||
+   (m.skipped!==undefined&&(!Array.isArray(m.skipped)||m.skipped.some((n,i)=>!Number.isInteger(n)||n<0||n>=m.completed||(i>0&&n<=m.skipped![i-1]!)))))throw Error('invalid');
   return m;
  }
  function read():CatalogBatch|null|'unavailable'{
@@ -43,7 +44,7 @@ export function catalogBatchSlot(scope:string,storeId:number,storage:StockTransf
     commands.push(row);
    }
    if(commands[0]?.requestId!==m.id||new Set(commands.map(c=>c.requestId)).size!==m.count)return 'unavailable';
-   return {commands,completed:m.completed};
+   return {commands,completed:m.completed,...(m.skipped?.length?{skipped:m.skipped}:{})};
   }catch{return 'unavailable'}
  }
  function start(commands:CreateCatalogItemInput[]){
@@ -63,6 +64,15 @@ export function catalogBatchSlot(scope:string,storeId:number,storage:StockTransf
    storage.write(key,JSON.stringify({...m,completed}));return true;
   }catch{return false}
  }
+ // Only the UI may call this after a definitive rejection and explicit confirmation.
+ function skip(id:string,completed:number){
+  try{
+   const m=manifest();
+   if(!m||m.id!==id||completed!==m.completed||completed>=m.count)return false;
+   storage.write(key,JSON.stringify({...m,completed:completed+1,skipped:[...(m.skipped??[]),completed]}));
+   return true;
+  }catch{return false}
+ }
  function clear(id:string){
   try{
    const m=manifest();if(!m||m.id!==id)return false;
@@ -71,5 +81,5 @@ export function catalogBatchSlot(scope:string,storeId:number,storage:StockTransf
    return true;
   }catch{return false}
  }
- return {read,start,advance,clear};
+ return {read,start,advance,skip,clear};
 }

@@ -38,3 +38,20 @@ test('damaged storage and interrupted writes cannot start an unsafe batch',()=>{
  data.set(rowKey,'broken');
  assert.equal(slot.read(),'unavailable');
 });
+test('explicit skips preserve the processed prefix and confirmed receipts across reload',()=>{
+ const {storage,data}=fixture();
+ const slot=catalogBatchSlot(scope,7,storage);
+ assert.ok(slot.start(rows));
+ assert.equal(slot.skip(rows[1].requestId,0),false);
+ assert.ok(slot.skip(rows[0].requestId,0));
+ assert.equal(slot.skip(rows[0].requestId,0),false);
+ const restored=catalogBatchSlot(scope,7,storage);
+ assert.deepEqual(restored.read(),{commands:rows,completed:1,skipped:[0]});
+ assert.ok(restored.advance(rows[0].requestId,2));
+ assert.equal(restored.skip(rows[0].requestId,2),false);
+ assert.deepEqual(restored.read(),{commands:rows,completed:2,skipped:[0]});
+ const manifest=[...data.keys()].find(k=>!k.endsWith('.0')&&!k.endsWith('.1'));
+ const value=JSON.parse(data.get(manifest));
+ data.set(manifest,JSON.stringify({...value,skipped:[0,0]}));
+ assert.equal(restored.read(),'unavailable');
+});

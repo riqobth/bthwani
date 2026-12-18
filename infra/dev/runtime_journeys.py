@@ -6,6 +6,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("catalog-batch", r"apps/merchant/src/features/catalog/(CatalogDocumentImport|catalog-batch-slot|catalog-attempt|catalog-document|catalog-export|CatalogExportPanel)\.|tests/journeys/catalogue/batch-import-browser\.cjs"),
     ("store-appearance", r"apps/merchant/src/features/stores/StoreAppearanceEditor\.tsx|apps/operator/src/features/stores/StoreAppearancePanel\.tsx|apps/customer/src/features/stores/StoreExperience\.tsx|backend/internal/modules/merchants/appearance|backend/database/migrations/00101_|tests/journeys/store-appearance/"),
     ("after-delivery-review", r"apps/customer/src/features/stores/(StoreReviews|StoreRating)\.tsx|apps/operator/src/features/stores/StoreReviewModeration\.tsx|backend/internal/modules/discovery/|packages/api-client/src/operations/store-reviews\.ts|backend/database/migrations/000(92|93)_|tests/journeys/support/store-rating-browser\.cjs|apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders|order_page|order_commands|order_inputs|order_projection)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74|79)_|tests/journeys/after-delivery/review-browser\.cjs"),
     ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
