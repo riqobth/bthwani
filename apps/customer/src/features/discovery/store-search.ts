@@ -1,12 +1,6 @@
 import { parseIntegerInput, type PublishedStore } from '@bthwani/api-client';
 
-// Normalize only for discovery. Keep labels, checkout identities and links intact.
-export function searchText(value: string) {
- return value.normalize('NFC').toLowerCase()
-  .replace(/\u0640/g, '')
-  .replace(/[\u064b-\u0652\u0670]/g, '')
-  .replace(/[أإآٱ]/g, 'ا');
-}
+import {searchText} from '../../search-text';
 
 export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; activity?: string };
 

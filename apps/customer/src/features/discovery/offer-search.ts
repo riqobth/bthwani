@@ -1,5 +1,5 @@
 import {parseIntegerInput,type Offer} from '@bthwani/api-client';
-import {searchText} from './store-search';
+import {searchText} from '../../search-text';
 
 export function searchStoreOffers(offers:Offer[],query:string):Offer[]{
  const text=query.trim();

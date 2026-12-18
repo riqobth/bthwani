@@ -1,4 +1,5 @@
 import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
+import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
 import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
@@ -7,6 +8,7 @@ import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-con
 import {router} from 'expo-router';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 import { CustomerOrder } from './CustomerOrder';
+import {searchOrderPage} from './order-page-search';
 
 const filters = [
  ['all', 'كل الطلبات', 'لا توجد طلبات بعد.'],
@@ -21,6 +23,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;
 }){
  const [lookup,setLookup]=useState('');
+ const [query,setQuery]=useState('');
  const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const [retry,setRetry]=useState(0);
  const [read,setRead]=useState<PageRead>();
@@ -51,6 +54,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  },[client,session,filter,before,key,busy]);
 
  const page=current&&current!=='unavailable'?current:undefined;
+ const visible=page?searchOrderPage(page.items,query):[];
+ const visibleIds=new Set(visible.map(order=>order.id));
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
@@ -70,13 +75,21 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>
   </Stack>:null}
   {page?.items.length===0?<Body role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
-  {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
+  {page?.items.length?<Stack gap="xs">
+   <Field label="البحث في طلبات الصفحة" value={query} onChangeText={setQuery}/>
+   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
+   {query&&!visible.length?<Body role="status">لا توجد طلبات مطابقة في هذه الصفحة.</Body>:null}
+  </Stack>:null}
+  {page?.items.map(order=><View key={order.id} style={{display:visibleIds.has(order.id)?'flex':'none'}}
+   accessibilityElementsHidden={!visibleIds.has(order.id)} importantForAccessibility={visibleIds.has(order.id)?'auto':'no-hide-descendants'}>
+   <Stack gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
-  </Stack>)}
+   </Stack>
+  </View>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">
    {before!==undefined?<Button disabled={busy} variant="ghost" onPress={()=>setCursors(value=>value.slice(0,-1))}>الصفحة الأحدث</Button>:null}
    {next!==undefined?<Button disabled={busy} onPress={()=>setCursors(value=>value.at(-1)===next?value:[...value,next])}>عرض طلبات أقدم</Button>:null}
