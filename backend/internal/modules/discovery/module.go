@@ -112,7 +112,7 @@ func (d Discovery) orderRating(w http.ResponseWriter, r *http.Request, id int64,
 	respond(w, raw, err, func(raw []byte) bool {
 		var v httpapi.OrderStoreRating
 		return json.Unmarshal(raw, &v) == nil && v.OrderId == id && httpapi.ValidSafeID(v.StoreId) &&
-			(v.Score == nil || (*v.Score >= 1 && *v.Score <= 5)) && (!desired.Valid || (v.Score != nil && int32(*v.Score) == desired.Int32))
+			(v.Score == nil || (*v.Score >= 1 && *v.Score <= 5)) && (!desired.Valid || (v.Score != nil && *v.Score == int(desired.Int32)))
 	})
 }
 func (d Discovery) GetOrderStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
@@ -124,12 +124,12 @@ func (d Discovery) SetOrderStoreRating(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	fields, ok := httpapi.DecodeObjectFields(r.Body, 1024, "score")
-	score, valid := httpapi.ParseStrictInt64(fields["score"], 1, 5)
+	score, valid := httpapi.ParseStrictInt32(fields["score"], 1, 5)
 	if !ok || !valid {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	d.orderRating(w, r, id, pgtype.Int4{Int32: int32(score), Valid: true})
+	d.orderRating(w, r, id, pgtype.Int4{Int32: score, Valid: true})
 }
 func (d Discovery) GetPublishedStoreRating(w http.ResponseWriter, r *http.Request, id int64) {
 	if !httpapi.ValidSafeID(id) {
