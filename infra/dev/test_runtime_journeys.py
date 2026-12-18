@@ -9,6 +9,8 @@ from runtime_journeys import main, select
 class RuntimeJourneysTest(unittest.TestCase):
     def test_narrow_owners_do_not_schedule_other_journeys(self):
         self.assertEqual(select(["apps/merchant/src/features/catalog/CatalogDocumentImport.tsx"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/share-catalog-template.native.ts"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("catalog-batch", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
