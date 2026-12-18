@@ -20,7 +20,7 @@ export function fulfillmentOperations(context: ClientContext) {
         const r = await api.GET("/orders/deliveries", {
           signal,
           headers: writeHeaders(s),
-          params: { query: { includeDeliverySource: true } },
+          params: { query: { includeDeliverySource: true, includePickupLocation: true } },
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseTasks(r.data);

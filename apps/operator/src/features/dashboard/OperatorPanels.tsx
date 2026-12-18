@@ -3,16 +3,32 @@ import {
   type StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
-import { Card, Tabs } from "antd";
+import { Card, Space, Tabs, Typography } from "antd";
+import { spacing } from "@bthwani/design-tokens";
+import { PasswordPanel } from "../auth/PasswordPanel";
 import { CaptainAdmissionPanel } from "../captains/CaptainAdmissionPanel";
 import { LedgerOverviewPanel } from "../finance/LedgerOverviewPanel";
 import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePanel";
 import { WalletCreditPanel } from "../finance/WalletCreditPanel";
 import { ServiceAreaPanel } from "../geography/ServiceAreaPanel";
 import { MerchantAdmissionPanel } from "../merchants/MerchantAdmissionPanel";
+import { SupportPanel } from "../support/SupportPanel";
+import { StoreReviewModeration } from "../stores/StoreReviewModeration";
 import { StoreReviewQueue } from "../stores/StoreReviewQueue";
 
 const BROWSER_SESSION: Session = { mode: "browser" };
+const sectionDescriptions: Record<string,string> = {
+  security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
+  "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
+  support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
+  stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
+  wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
+  merchants:"تابع قبول التجار وحالة حساباتهم.",
+  captains:"تابع قبول الكباتن وحالة عملهم.",
+  ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
+  "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
+  geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
+};
 type Props = {
   client: ReturnType<typeof productClient>;
   submissions: StoreSubmission[];
@@ -38,6 +54,9 @@ export function OperatorPanels({
         tabPlacement={wide ? "start" : "top"}
         defaultActiveKey="stores"
         items={[
+          {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
+          {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {
             key: "stores",
             label: "مراجعة المتاجر",
@@ -125,7 +144,15 @@ export function OperatorPanels({
               />
             ),
           },
-        ]}
+        ].map(item=>({...item,children:
+          <Space direction="vertical" size="middle" style={{width:"100%"}}>
+            <div>
+              <Typography.Title level={3} style={{marginTop:0,marginBottom:spacing.xs}}>{item.label}</Typography.Title>
+              <Typography.Text type="secondary">{sectionDescriptions[item.key]}</Typography.Text>
+            </div>
+            {item.children}
+          </Space>
+        }))}
       />
     </Card>
   );

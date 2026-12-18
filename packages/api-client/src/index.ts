@@ -3,12 +3,21 @@ import type { Session } from "./contracts";
 import { catalogOperations } from "./operations/catalog";
 import { checkoutOperations } from "./operations/checkout";
 import { discoveryOperations } from "./operations/discovery";
+import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fulfillmentOperations } from "./operations/fulfillment";
+import { identitySessionOperations } from "./operations/identity-sessions";
+export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
 import { identityOperations } from "./operations/identity";
+import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
+import { storeReviewOperations } from "./operations/store-reviews";
+import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
+export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
+export type { OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
+export { validOrderMessageBody } from "./operations/messages";
 export { ServiceError } from "./service-error";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
@@ -32,10 +41,19 @@ export function productClient(
     ...storesOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
+    ...messageOperations(context),
+    ...supportOperations(context),
+    ...storeReviewOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
+    ...favoriteOperations(context),
     ...financeOperations(context),
     ...identityOperations(context),
+    ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
   };
 }
+
+export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage, SupportEscalation, SupportNotification, SupportNotificationPage, SupportNotificationHistoryItem, SupportNotificationHistoryPage } from "./operations/support";
+
+export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";

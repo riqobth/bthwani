@@ -1,8 +1,10 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
-import { ServiceError } from '@bthwani/api-client';
-import { Body, Button, Row, Stack } from '@bthwani/ui-expo/components';
+import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
+import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
+import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
+import {router} from 'expo-router';
 import { CustomerOrder } from './CustomerOrder';
 
 const filters = [
@@ -13,10 +15,12 @@ const filters = [
 export type OrderFilter = CustomerOrderFilter;
 type PageRead={key:string;result:CustomerOrderPage|'unavailable'};
 
-export function CustomerOrders({client,session,filter,onFilter,onReceipt,send,busy,commit}:{
- client:Client;session:Session;filter:OrderFilter;onFilter:(next:OrderFilter)=>void;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;
+export function CustomerOrders({client,session,filter,onFilter,cursors,setCursors,onReceipt,send,busy,commit}:{
+ client:Client;session:Session;filter:OrderFilter;onFilter:(next:OrderFilter)=>void;
+ cursors:number[];setCursors:Dispatch<SetStateAction<number[]>>;onReceipt:(id:number)=>void;send:Send;busy:boolean;commit:Commit;
 }){
- const [cursors,setCursors]=useState<number[]>([]);
+ const [lookup,setLookup]=useState('');
+ const orderNumber=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const [retry,setRetry]=useState(0);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
@@ -48,6 +52,13 @@ export function CustomerOrders({client,session,filter,onFilter,onReceipt,send,bu
  const page=current&&current!=='unavailable'?current:undefined;
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
+  <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
+  <Stack gap="xs" testID="customer-order-lookup">
+   <Field label="رقم الطلب" aria-label="رقم الطلب" align="right" keyboardType="numeric"
+    value={lookup} onChangeText={setLookup} disabled={busy}/>
+   <Button variant="secondary" disabled={busy||orderNumber===null}
+    onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
+  </Stack>
   <Row gap="xs" flexWrap="wrap">
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
@@ -60,6 +71,7 @@ export function CustomerOrders({client,session,filter,onFilter,onReceipt,send,bu
   {page?.items.length===0?<Body align="right" role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
+   <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
   </Stack>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">

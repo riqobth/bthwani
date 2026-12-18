@@ -6,15 +6,17 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { ServiceError } from "@bthwani/api-client";
-import { Body,ItemTitle,Stack } from "@bthwani/ui-expo/components";
+import { Body,Button,ItemTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
-import { useGlobalSearchParams } from "expo-router";
+import { router,useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
 
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
+import { CustomerConversation } from "../orders/CustomerConversation";
+import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -71,22 +73,33 @@ async function loadCustomer(
 export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
-  const { order } = useGlobalSearchParams<{order?:string}>();
-  const onLogout=()=>{draftBook.forget();setOrderFilter("all");};
+  const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
+  const { order,orders,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;conversation?:string;supportOrder?:string;support?:string}>();
+  const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
+  if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
+  if(supportOrder!==undefined){
+    const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;
+    if(!Number.isSafeInteger(id))return <Body role="alert">رابط دعم الطلب غير صالح.</Body>;
+    return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
+  }
+  if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
+
 
   return (
-    <DeliveryBoard<Account>
+    <DeliveryBoard<Account> showAccountSecurity
       enrollmentRole="customer"
-      title="المتاجر"
-      subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام."
+      title={orders==='1'?'طلباتي':'المتاجر'}
+      subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft) => (
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'?
+        <Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button> : (
         <Market
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
           journeyHistory={scope ? (rows?.[0]?.journeyHistory ?? []) : []}
           api={api}
+          session={scope?session:undefined}
           scope={scope}
           busy={busy}
           commit={commit}
@@ -103,15 +116,15 @@ export default function Customer() {
         rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              <AddressesPanel
+              {orders!=='1'?<AddressesPanel
                 addresses={addresses}
                 addressesReady={addressesReady}
                 serviceAreas={serviceAreas}
                 serviceAreasReady={serviceAreasReady}
                 busy={busy}
                 commit={commit}
-              />
-              <ItemTitle align="right">طلباتي</ItemTitle>
+              />:null}
+              {orders!=='1'?<ItemTitle align="right">طلباتي</ItemTitle>:null}
               {unavailable.length ? (
                 <Stack
                   gap="xs"
@@ -131,7 +144,13 @@ export default function Customer() {
                 </Body>
               ))}
               {reader.scope ? (
-                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter} onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
+                <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
+                  cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
+                  setCursors={update=>setOrderPages(previous=>{
+                    const cursors=previous&&previous.scope===reader.scope?previous.cursors:[];
+                    return {scope:reader.scope!,cursors:typeof update==='function'?update(cursors):update};
+                  })}
+                  onReceipt={openOrderReceipt} send={send} busy={busy} commit={commit} />
               ) : null}
             </Stack>
           );

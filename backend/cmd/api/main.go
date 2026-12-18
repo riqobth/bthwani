@@ -1,15 +1,20 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httputil"
 	"os"
 	"os/signal"
+	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -17,6 +22,59 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
+
+var sessionID = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+type sessionIdentity struct {
+	ID string `json:"id"`
+}
+type browserSession struct {
+	ID              string          `json:"id"`
+	Identity        sessionIdentity `json:"identity"`
+	AuthenticatedAt string          `json:"authenticated_at,omitempty"`
+	ExpiresAt       string          `json:"expires_at,omitempty"`
+}
+
+// Limit browser session responses to the fields required by account security.
+func minimizeSessionResponse(r *http.Response) error {
+	if r.StatusCode != http.StatusOK || r.Request.Method != http.MethodGet ||
+		(r.Request.URL.Path != "/sessions" && r.Request.URL.Path != "/sessions/whoami") {
+		return nil
+	}
+	defer r.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(r.Body, 1<<20+1))
+	if err != nil || len(raw) > 1<<20 {
+		return errors.New("invalid session response")
+	}
+	var value any
+	if r.Request.URL.Path == "/sessions" {
+		var rows []browserSession
+		if err = json.Unmarshal(raw, &rows); err != nil || len(rows) > 100 {
+			return errors.New("invalid session list")
+		}
+		value = rows
+	} else {
+		var row browserSession
+		if err = json.Unmarshal(raw, &row); err != nil {
+			return errors.New("invalid session")
+		}
+		value = struct {
+			ID       string          `json:"id"`
+			Identity sessionIdentity `json:"identity"`
+		}{row.ID, row.Identity}
+	}
+	body, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	r.ContentLength = int64(len(body))
+	r.Header.Set("Content-Length", strconv.Itoa(len(body)))
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Del("ETag")
+	r.Header.Del("Link")
+	return nil
+}
 
 func browserOriginAllowed(value, local string, origins []string) bool {
 	if len(origins) == 0 {
@@ -64,7 +122,10 @@ func main() {
 		r.SetURL(target)
 		r.SetXForwarded()
 	}, ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) { httpapi.WriteError(w, 503) },
-		ModifyResponse: func(r *http.Response) error { r.Header.Set("Cache-Control", "no-store"); return nil }}
+		ModifyResponse: func(r *http.Response) error {
+			r.Header.Set("Cache-Control", "no-store")
+			return minimizeSessionResponse(r)
+		}}
 	mux := http.NewServeMux()
 	mux.Handle("/stores", productRoutes)
 	mux.Handle("/stores/", productRoutes)
@@ -82,17 +143,29 @@ func main() {
 			httpapi.WriteError(w, 401)
 			return
 		}
-		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 ||
+		if r.Method != "GET" && (len(r.Header.Values("Origin")) != 1 ||
 			!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
 			httpapi.WriteError(w, 403)
 			return
 		}
 		proxy.ServeHTTP(w, r)
 	}
+	mux.HandleFunc("GET /sessions", browserProxy)
+	mux.HandleFunc("GET /sessions/whoami", browserProxy)
+	mux.HandleFunc("DELETE /sessions", browserProxy)
+	mux.HandleFunc("DELETE /sessions/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if !sessionID.MatchString(r.PathValue("id")) {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		browserProxy(w, r)
+	})
 	mux.HandleFunc("GET /self-service/login/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/login", browserProxy)
 	mux.HandleFunc("GET /self-service/registration/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/registration", browserProxy)
+	mux.HandleFunc("GET /self-service/settings/browser", browserProxy)
+	mux.HandleFunc("POST /self-service/settings", browserProxy)
 	mux.HandleFunc("GET /self-service/logout/browser", browserProxy)
 	mux.HandleFunc("GET /self-service/logout", browserProxy)
 	if webRoot := os.Getenv("BTHWANI_API_WEB_ROOT"); webRoot != "" {

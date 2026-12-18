@@ -1,4 +1,7 @@
+import {useCalendars} from 'expo-localization';
+import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
 import Customer from '../features/home/CustomerHome';
@@ -8,11 +11,17 @@ function AppRoutes() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
       <Customer />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />
+      {/* The workspace owns the visible screen across Store routes. Keep the
+          router mounted without taking space from the workspace. */}
+      <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.canvas } }} />
+      </View>
     </SafeAreaView>
   );
 }
 
 export default function Layout() {
-  return <ThemeProvider><AppRoutes /></ThemeProvider>;
+  const [calendar]=useCalendars();
+  return <ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider><AppRoutes /></ThemeProvider></ProductTimeProvider>;
 }

@@ -15,7 +15,7 @@ import (
 
 var handoffPattern = regexp.MustCompile("^[0-9a-f]{8}$")
 
-func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource bool) httpapi.CaptainTask {
+func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, includePickup bool) httpapi.CaptainTask {
 	task := httpapi.CaptainTask{
 		OrderId:  row.OrderID,
 		StoreId:  row.StoreID,
@@ -49,6 +49,12 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource bool
 	if row.Stage == "picked_up" && row.HandoffCode != "" {
 		task.HandoffCode = &row.HandoffCode
 	}
+	if includePickup && (row.Stage == "assigned" || row.Stage == "authorized") &&
+		row.PickupStoreName != "" && row.PickupCity != "" && row.PickupAddress != "" {
+		task.PickupLocation = &httpapi.CaptainPickupLocation{
+			Name: row.PickupStoreName, City: row.PickupCity, Address: row.PickupAddress,
+		}
+	}
 	return task
 }
 
@@ -64,8 +70,9 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 	}
 	tasks := make([]httpapi.CaptainTask, 0, len(rows))
 	includeSource := params.IncludeDeliverySource != nil && *params.IncludeDeliverySource
+	includePickup := params.IncludePickupLocation != nil && *params.IncludePickupLocation
 	for _, row := range rows {
-		tasks = append(tasks, buildCaptainTask(row, includeSource))
+		tasks = append(tasks, buildCaptainTask(row, includeSource, includePickup))
 	}
 	httpapi.WriteJSON(w, 200, tasks)
 }

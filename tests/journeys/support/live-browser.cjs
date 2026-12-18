@@ -1,0 +1,161 @@
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const fs=require('fs');const assert=require('assert/strict');
+(async()=>{
+const fixture=process.argv[2]==='--fixture'?JSON.parse(fs.readFileSync(0,'utf8')):null;
+const root=process.env.BTHWANI_SYNTHETIC_LOGIN_DIR;
+const port=process.env.BTHWANI_PREVIEW_PORT||'60279';
+if(!fixture&&(!root||!/^\d+$/.test(port)))throw new Error('Synthetic preview configuration required');
+const origin=role=>fixture?.[0]||'http://'+role+'.localhost:'+port;
+const title='مشكلة اختبار الدعم '+require('crypto').randomUUID();
+const coverage=new BrowserCoverage();
+const browser=await launchBrowser();
+try{
+const login=async(role)=>{
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const [email,password]=fixture?fixture[role==='customer'?1:2]:fs.readFileSync(root+'/'+role+'.txt','utf8').trim().split('\n');
+ if(fixture){
+  await serveFixtureRole(page,origin(role),role);
+  await coverage.start(page,role,origin(role));
+ }
+ await page.goto(origin(role));
+ await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
+ await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
+ await page.getByText('دخول',{exact:true}).click();
+ await page.getByText('تسجيل الخروج',{exact:true}).waitFor({timeout:30000});
+ return page;
+};
+const buyer=await login('customer');const op=await login('operator');
+const request=buyer.context().request;
+const response=await request.get(origin('customer')+'/orders/page?state=all');
+assert.equal(response.status(),200);
+const orders=await response.json();assert.ok(orders.items.length,'synthetic Customer needs an order');
+const order=fixture?orders.items.find(item=>item.id===fixture[3]):orders.items[0];
+assert.ok(order,'Expected synthetic order for the signed-in Customer');
+await buyer.goto(origin('customer')+'/?order='+order.id);
+await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
+await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
+await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
+let createKey,createCalls=0;
+await buyer.route('**/me/support/cases',async route=>{
+ if(route.request().method()!=='POST')return route.continue();
+ createCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(createCalls===1){
+  createKey=key;
+  assert.equal((await route.fetch()).status(),200);
+  return route.abort();
+ }
+ assert.equal(key,createKey);
+ return route.continue();
+});
+await buyer.getByText('إرسال الحالة',{exact:true}).click();
+await buyer.getByText('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.',{exact:true}).waitFor();
+await buyer.getByText('إعادة محاولة الإرسال',{exact:true}).click();
+await buyer.getByText('سُجّلت حالة الدعم.',{exact:true}).waitFor();
+await op.getByRole('tab',{name:'دعم الطلبات',exact:true}).click();
+await op.getByRole('button',{name:new RegExp(title+'.*طلب '+order.id)}).click();
+await op.getByRole('heading',{name:title+' · طلب '+order.id,exact:true}).waitFor();
+await op.getByText('لا توجد ملاحظات داخلية.',{exact:true}).waitFor();
+const noteInput=op.getByRole('textbox',{name:'ملاحظة داخلية',exact:true});
+let noteKey,noteCalls=0;
+await op.route('**/operator/support/cases/*/notes',async route=>{
+ if(route.request().method()!=='POST')return route.continue();
+ noteCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(noteCalls===1){noteKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
+ assert.equal(key,noteKey);return route.continue();
+});
+await noteInput.click();
+await noteInput.pressSequentially('ملاحظة تحقيق خاصة');
+assert.equal(await noteInput.inputValue(),'ملاحظة تحقيق خاصة','the note draft must remain in the selected case');
+await op.getByRole('button',{name:'حفظ ملاحظة داخلية',exact:true}).click();
+await op.getByText('لم يتأكد التسجيل. أعد محاولة الملاحظة نفسها.',{exact:true}).waitFor();
+await op.getByText('إعادة محاولة الملاحظة',{exact:true}).click();
+await op.getByText('سُجّلت الملاحظة الداخلية.',{exact:true}).waitFor();
+await op.getByText('ملاحظة تحقيق خاصة',{exact:true}).waitFor();
+await op.getByLabel('الرد',{exact:true}).fill('رد المشغل للاختبار');
+let replyKey,replyCalls=0;
+await op.route('**/operator/support/cases/*/replies',async route=>{
+ replyCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(replyCalls===1){
+  replyKey=key;
+  assert.equal((await route.fetch()).status(),200);
+  return route.abort();
+ }
+ assert.equal(key,replyKey);
+ return route.continue();
+});
+await op.getByText('إرسال الرد',{exact:true}).click();
+await op.getByText('لم يتأكد الإرسال. أعد محاولة الرد نفسه.',{exact:true}).waitFor();
+await op.getByText('إعادة محاولة الرد',{exact:true}).click();
+await op.getByText('سُجّل الرد.',{exact:true}).waitFor();
+if(process.env.BTHWANI_BROWSER_SCREENSHOT){
+ await op.locator('.ant-card').filter({hasText:'التصعيد الداخلي'}).last().screenshot({path:process.env.BTHWANI_BROWSER_SCREENSHOT});
+}
+await op.getByLabel('سبب التصعيد',{exact:true}).fill('تصعيد داخلي للاختبار');
+let escalationKey,escalationCalls=0;
+await op.route('**/operator/support/cases/*/escalation',async route=>{
+ if(route.request().method()!=='POST')return route.continue();
+ escalationCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(escalationCalls===1){escalationKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
+ assert.equal(key,escalationKey);return route.continue();
+});
+await op.getByText('تصعيد الحالة',{exact:true}).click();
+await op.getByText('لم يتأكد التسجيل. أعد محاولة التصعيد نفسه.',{exact:true}).waitFor();
+await op.getByText('إعادة محاولة التصعيد',{exact:true}).click();
+await op.getByText('سُجّل التصعيد الداخلي.',{exact:true}).waitFor();
+assert.equal(escalationCalls,2);
+await op.getByLabel('سبب الحل',{exact:true}).fill('تم توضيح حالة الطلب للعميل');
+await op.getByText('حل الحالة',{exact:true}).click();
+await op.getByText('حل الحالة وإيقاف الردود؟',{exact:true}).waitFor();
+let resolutionCalls=0;
+await op.route('**/operator/support/cases/*/resolve',async route=>{
+ resolutionCalls++;
+ assert.equal(route.request().postDataJSON().explanation,'تم توضيح حالة الطلب للعميل');
+ assert.equal((await route.fetch()).status(),200);
+ return route.abort();
+});
+await op.locator('.ant-popconfirm-buttons button').last().click();
+await op.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+assert.equal(resolutionCalls,1);
+await buyer.getByText('تحديث إشعارات الدعم',{exact:true}).click();
+const notification=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+')).first();
+await notification.waitFor();
+await notification.click();
+await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+await notification.waitFor({state:'detached'});
+await buyer.getByText('سجل إشعارات الدعم',{exact:true}).click();
+const readHistory=buyer.getByText(new RegExp('تم حل الحالة · حالة [0-9]+ · مقروء')).first();
+await readHistory.waitFor();
+await readHistory.click();
+await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+
+await buyer.getByText('تحديث حالات الدعم',{exact:true}).click();
+await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor();
+await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
+await buyer.getByText(title+' · محلولة',{exact:true}).waitFor();
+assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2);
+assert.equal(await buyer.getByText('تصعيد داخلي للاختبار',{exact:true}).count(),0);
+assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);
+assert.equal(await buyer.getByLabel('ملاحظة داخلية',{exact:true}).count(),0);
+await op.getByText('كل الحالات',{exact:true}).click();
+await op.getByText('الحالات المفتوحة',{exact:true}).click();
+await op.getByText('الحالات المصعّدة',{exact:true}).click();
+await op.getByText('الحالات المحلولة',{exact:true}).click();
+
+const caseLabel=await op.getByText(new RegExp('حالة [0-9]+ · '+title)).first().innerText();
+const id=caseLabel.match(/حالة ([0-9]+)/)[1];
+await op.getByLabel('رقم حالة الدعم',{exact:true}).fill(id);
+await op.getByText('فتح الحالة بالرقم',{exact:true}).click();
+await op.getByText(title+' · طلب '+order.id,{exact:true}).waitFor();
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+await buyer.getByText('دعم الطلبات والإشعارات',{exact:true}).click();
+await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
+await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
+console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
+}finally{try{await coverage.finishAll()}finally{await browser.close()}}
+})().catch(e=>{console.error(e.message.replace(/[^\n]*password[^\n]*/gi,'[redacted]'));process.exitCode=1});

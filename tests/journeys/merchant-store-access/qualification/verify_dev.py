@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--account-security-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
  raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only | --return-payment-evidence-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
@@ -277,7 +277,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--account-security-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -287,6 +287,81 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if sys.argv[1:] in (['--favorites-only'],['--account-security-only']):
+    if sys.argv[1:]==['--favorites-only']:
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
+     stage='private Store favorites'
+     base='/me/favorite-stores'; path=base+'/'+str(f_store_id)
+     put=lambda who:call(url,path,'PUT',None,token(who[1]))
+     remove=lambda who:call(url,path,'DELETE',None,token(who[1]))
+     check('favorite requires authentication and starts unsaved',call(url,path)[0]==401 and get(path,b[1])==(200,{'storeId':f_store_id,'saved':False}))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      saved=list(pool.map(put,[b,b]))
+     check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
+      get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
+     check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
+     sql(f'UPDATE merchants.store_drafts SET marketplace_eligible=false WHERE store_id={f_store_id}')
+     check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
+      get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
+     sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
+     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and get(path,b[1])[0]==404 and put(b)[0]==404)
+     sql(f"UPDATE merchants.merchants SET state='active' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
+     check('restored Store returns to favorites and exclusive cursor works',get(path,b[1])[1]['saved'] and
+      get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)
+     check('removal is idempotent and no Store existence is disclosed on delete',remove(b)==remove(b) and
+      not get(path,b[1])[1]['saved'] and call(url,base+'/9007199254740991','DELETE',None,token(b[1]))[0]==200)
+    if sys.argv[1:]==['--account-security-only'] or os.environ.get('BTHWANI_PASSWORD_BROWSER')=='1':
+     stage='synthetic password change'
+     check('browser revocation rejects missing and foreign origins',
+      call(url,'/sessions','DELETE')[0]==403 and call(url,'/sessions','DELETE',headers={'Origin':'https://example.invalid'})[0]==403)
+     check('browser proxy rejects native token even with allowed origin',
+      call(url,'/sessions','DELETE',headers={'Origin':url,**token(b[1])})[0]==401)
+
+     new=secrets.token_urlsafe(30)
+     d=register(4)
+     with tempfile.TemporaryDirectory(prefix='bthwani-password-client-') as td:
+      out=pathlib.Path(td)
+      compiler=ROOT/'apps/merchant/node_modules/.bin/tsc'
+      run(str(compiler),'--ignoreConfig','--module','Node16','--target','ES2022','--strict','--skipLibCheck','--esModuleInterop','--rootDir',str(ROOT/'packages/api-client/src'),'--outDir',str(out),str(ROOT/'packages/api-client/src/index.ts'))
+      (out/'package.json').write_text('{"type":"commonjs"}')
+      (out/'node_modules').symlink_to(ROOT/'packages/api-client/node_modules',target_is_directory=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
+      st,flow=call(kurl,'/self-service/login/api');assert st==200
+      st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],{'id':extra['session']['id']}]),text=True,timeout=30,check=True)
+      check('native selective revocation preserves current and foreign sessions',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      st,flow=call(kurl,'/self-service/login/api');assert st==200
+      st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      check('native revocation preserves current session and revokes other',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      ids=[]
+      for _ in range(6):
+       st,flow=call(kurl,'/self-service/login/api');assert st==200
+       st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+       ids.append(extra['session']['id'])
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/session-list-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],ids,call(kurl,'/sessions/whoami',headers=token(a[1]))[1]['id']]),text=True,timeout=30,check=True)
+      check('foreign session remains valid after denied revocation',call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+
+
+     def verify_password(who,password):
+      st,flow=call(kurl,'/self-service/login/api')
+      assert st==200
+      st,result=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':who[2],'password':password})
+      return st,result
+     check('native new password authenticates same identity',verify_password(b,new)[1]['session']['identity']['id']==b[0])
+     check('old native password rejected',verify_password(b,b[3])[0] in (400,401))
+     nexts=[secrets.token_urlsafe(30) for _ in range(4)]
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-browser.cjs'],
+      input=json.dumps([url,kurl,f_store_id,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
+     for who,password in zip([b,a,c,d],nexts):
+      check('browser new password authenticates same identity',verify_password(who,password)[1]['session']['identity']['id']==who[0])
+     check('old browser password rejected',verify_password(b,new)[0] in (400,401))
+    print('FOCUSED RESULT',checks,'checks passed',flush=True)
+    raise SystemExit(0)
+
    if sys.argv[1:] in (['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
     stage='paid synthetic completion and review'
     store=f'/stores/{f_store_id}'
@@ -302,6 +377,11 @@ try:
     create=lambda who,reason='damaged_item':call(url,review_path,'PUT',{'reason':reason},token(who[1]))
     acknowledge=lambda who:call(url,ack,'PUT',{'action':'acknowledge'},token(who[1]))
     check('incomplete order cannot be reported and has no review',create(b)[0]==409 and acknowledge(a)[0]==404)
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     rating_path=f'/me/order-store-ratings/{order_id}'
+     check('incomplete orders cannot receive Store ratings',
+      get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
+
     credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
     assert call(url,'/operator/wallets/credit','POST',credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
@@ -310,6 +390,53 @@ try:
      st,done=call(url,store_orders+f'/{order_id}/transition','POST',{'action':action,'revision':revision},token(a[1]))
      assert st==200
     assert done['status']=='completed'
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     rating=f'/me/order-store-ratings/{order_id}'
+     public=f'/public/stores/{f_store_id}/rating'
+     check('completed order rating is private and public summary starts empty',
+      get(rating,b[1])==(200,{'orderId':order_id,'storeId':f_store_id,'score':None}) and
+      get(rating,a[1])[0]==404 and call(url,rating)[0]==401 and get(public)==(200,{'storeId':f_store_id,'count':0,'total':0}))
+     check('rating rejects foreign orders and invalid scores',
+      call(url,rating,'PUT',{'score':4},token(a[1]))[0]==404 and
+      call(url,rating,'PUT',{'score':0},token(b[1]))[0]==400 and
+      call(url,rating,'PUT',{'score':6},token(b[1]))[0]==400)
+     rating_browser=any(os.environ.get(flag)=='1' for flag in ('BTHWANI_BROWSER','BTHWANI_RATING_BROWSER'))
+     if rating_browser:
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/store-rating-browser.cjs'],
+       input=json.dumps([url,*b[2:],order_id,f_store_id,c[2:]]),text=True,timeout=100,check=True)
+     rate=lambda score:call(url,rating,'PUT',{'score':score},token(b[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      ratings=list(pool.map(rate,[4,4]))
+     check('rating replay is idempotent and a conflicting score is rejected',
+      ratings[0]==ratings[1] and ratings[0][0]==200 and rate(5)[0]==409 and
+      get(public)==(200,{'storeId':f_store_id,'count':1,'total':4}) and get(rating,b[1])[1]['score']==4)
+
+     review=f'/me/store-reviews/{order_id}'
+     public_reviews=f'/public/stores/{f_store_id}/reviews'
+     body='تجربة متجر جيدة'
+     submit=lambda who,text:call(url,review,'POST',{'body':text},token(who[1]))
+     check('written review rejects foreign access and invalid text',
+      get(review,a[1])[0]==404 and submit(a,body)[0]==404 and submit(b,'سطر\nآخر')[0]==400 and
+      get('/operator/store-reviews',b[1])[0]==403)
+     submitted=submit(b,body)
+     check('written review retries preserve the original content',submitted[0]==200 and
+      submit(b,body)[0]==200 and submit(b,'تغيير')[0]==409)
+     if not rating_browser:
+      check('pending review is private until moderation',submitted[1]['state']=='pending' and get(public_reviews)[1]['items']==[])
+     # The browser may already have completed moderation.
+     rows=get('/operator/store-reviews',c[1])[1]['items']
+     review_id=int(sql(f'SELECT id FROM discovery.store_reviews WHERE order_id={order_id}'))
+     decision_path=f'/operator/store-reviews/{review_id}/decision'
+     decide=lambda decision,note:call(url,decision_path,'POST',{'decision':decision,'note':note},token(c[1]))
+     if rows:
+      check('Operator sees the exact pending review',rows[0]['id']==review_id and rows[0]['body']==body and rows[0]['score']==4)
+     decision=decide('published','مراجعة موثقة')
+     check('moderation is attributable, idempotent and public without identity',
+      decision[0]==200 and decide('published','مراجعة موثقة')==decision and decide('rejected','سبب آخر')[0]==409 and
+      get(public_reviews)[1]['items'][0]['body']==body and
+      set(get(public_reviews)[1]['items'][0])=={'id','score','body','publishedAt'} and
+      get(review,b[1])[1]['state']=='published' and sql('SELECT count(*) FROM discovery.store_reviews')=='1')
+
     def state():
      return sql("""SELECT md5(concat_ws('|',
        (SELECT jsonb_agg(to_jsonb(o) ORDER BY id) FROM commerce.orders o),
@@ -466,6 +593,25 @@ try:
     check('revoking the Merchant grant hides follow-up and exact readback',get(store_follow_up,a[1])[0]==404 and get(store_exact,a[1])[0]==404)
     check('revoking the Merchant grant denies receipt, inspection, and acknowledgement replay',acknowledge(a)[0]==404 and record_return(receipt)[0]==404 and record_return(inspection)[0]==404)
     check('physical intake and inspection do not mutate orders, inventory, reservations or money',state()==before and sql('SELECT count(*) FROM commerce.return_inspections')=='1' and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='2')
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     second_rating=f'/me/order-store-ratings/{missing_id}'
+     second_review=f'/me/store-reviews/{missing_id}'
+     assert call(url,second_rating,'PUT',{'score':2},token(b[1]))[0]==200
+     assert call(url,second_review,'POST',{'body':'مراجعة مرفوضة للاختبار'},token(b[1]))[0]==200
+     pending=get('/operator/store-reviews',c[1])[1]['items']
+     check('pending moderation queue is scoped and contains the second review',
+      len(pending)==1 and pending[0]['orderId']==missing_id and get('/operator/store-reviews',b[1])[0]==403)
+     reject_path=f"/operator/store-reviews/{pending[0]['id']}/decision"
+     rejection={'decision':'rejected','note':'بيانات غير مناسبة للنشر'}
+     rejected=call(url,reject_path,'POST',rejection,token(c[1]))
+     check('rejection is private, replayable and never published',
+      rejected[0]==200 and call(url,reject_path,'POST',rejection,token(c[1]))==rejected and
+      get(second_review,b[1])[1]['state']=='rejected' and
+      all(v['body']!='مراجعة مرفوضة للاختبار' for v in get(public_reviews)[1]['items']))
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('suspended Operator cannot read or replay moderation',
+      get('/operator/store-reviews',c[1])[0]==403 and call(url,reject_path,'POST',rejection,token(c[1]))[0]==403)
+
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
    if sys.argv[1:]==['--stock-transfer-only']:
@@ -515,7 +661,7 @@ try:
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
-   if sys.argv[1:] in (['--order-readback-only'],['--order-history-browser-only']):
+   if sys.argv[1:] in (['--order-readback-only'],['--support-only'],['--favorites-only'],['--order-history-browser-only']):
     stage='focused order readback/history setup'
     st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('second offer available for distinct order lines',st==200)
@@ -525,6 +671,136 @@ try:
      status,order=call(url,'/orders','POST',payload,token(buyer[1]))
      check(f'Customer creates scoped test order {i}',status==200 and order['status']=='pending')
      original.append(order)
+    if sys.argv[1:]==['--support-only']:
+     stage='order support authorization and recovery'
+     order_id=original[0]['id']
+     base='/me/support/cases'
+     op='/operator/support/cases'
+     payload={'orderId':order_id,'requestId':'f0830000-0000-4000-8000-000000000001','subject':'مشكلة الاختبار','body':'وصف المشكلة'}
+     create=lambda value:call(url,base,'POST',value,token(b[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      results=list(pool.map(create,[payload,payload]))
+     check('concurrent identical support creation returns one case',results[0]==results[1] and results[0][0]==200 and sql('SELECT count(*) FROM support.cases')=='1')
+     case_id=results[0][1]['id']; path=base+'/'+str(case_id); op_path=op+'/'+str(case_id)
+     check('conflicting create and foreign order are denied',create({**payload,'body':'تغيير'})[0]==409 and
+      create({**payload,'orderId':original[2]['id'],'requestId':'f0830000-0000-4000-8000-000000000002'})[0]==404)
+     check('case privacy and Operator authorization',get(path,c[1])[0]==404 and get(op_path,b[1])[0]==403 and
+      get(path,a[1])[0]==404 and call(url,path)[0]==401 and get(op_path,c[1])[0]==200)
+     reply={'requestId':'f0830000-0000-4000-8000-000000000003','body':'رد المشغل'}
+     send=lambda value:call(url,op_path+'/replies','POST',value,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      replies=list(pool.map(send,[reply,reply]))
+     check('concurrent replies are idempotent and visible to Customer',replies[0]==replies[1] and replies[0][0]==200 and
+      [m['role'] for m in get(path,b[1])[1]['items']]==['operator','customer'])
+     check('conflicting reply and malformed input rejected',send({**reply,'body':'تغيير'})[0]==409 and
+      send({**reply,'body':'سطر\nآخر'})[0]==400 and get(path+'?before=0',b[1])[0]==400)
+     for n in range(51):
+      result=call(url,path+'/replies','POST',{'requestId':f'f0830000-0000-4000-8000-{n+10:012d}','body':f'رد {n}'},token(b[1]))
+      assert result[0]==200
+     first=get(path,b[1])[1]
+     second=get(path+'?before='+str(first['items'][-1]['id']),b[1])[1]
+     check('case messages have bounded exclusive pages',first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==3 and second['items'][0]['id']<first['items'][-1]['id'])
+     notes=op_path+'/notes'
+     note={'requestId':'f0860000-0000-4000-8000-000000000001','body':'ملاحظة خاصة'}
+     add=lambda value:call(url,notes,'POST',value,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      notes_result=list(pool.map(add,[note,note]))
+     check('internal notes are idempotent and private to active Operators',notes_result[0]==notes_result[1] and notes_result[0][0]==200 and
+      get(notes,b[1])[0]==403 and call(url,notes,'POST',note,token(b[1]))[0]==403 and
+      get(path,b[1])[1]['items'][0]['body']!='ملاحظة خاصة' and 'ملاحظة خاصة' not in json.dumps(get(path,b[1])[1],ensure_ascii=False))
+     check('internal note conflicts and unknown cases are denied',add({**note,'body':'تغيير'})[0]==409 and
+      get(op+'/9007199254740991/notes',c[1])[0]==404)
+     for n in range(51):
+      assert add({'requestId':f'f0860000-0000-4000-8000-{n+10:012d}','body':f'ملاحظة {n}'})[0]==200
+     first_notes=get(notes,c[1])[1]
+     older_notes=get(notes+'?before='+str(first_notes['items'][-1]['id']),c[1])[1]
+     check('internal notes paginate with an exclusive cursor',first_notes['more'] and len(first_notes['items'])==50 and
+      len(older_notes['items'])==2 and not older_notes['more'])
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('suspended Operator cannot read or write notes',get(notes,c[1])[0]==403 and add(note)[0]==403)
+     check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',{'explanation':'تم توضيح الطلب'},token(c[1]))[0]==403)
+     sql("UPDATE operators.operators SET state='active' WHERE person_id=3")
+     escalation=op_path+'/escalation'
+     intent={'requestId':'f0910000-0000-4000-8000-000000000001','reason':'تحتاج مراجعة إضافية'}
+     escalate=lambda data:call(url,escalation,'POST',data,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      escalated=list(pool.map(escalate,[intent,intent]))
+     check('escalation is private, attributable and idempotent',escalated[0]==escalated[1] and escalated[0][0]==200 and
+      escalated[0][1]['actorId']==3 and get(escalation,c[1])==escalated[0] and get(escalation,b[1])[0]==403 and
+      call(url,escalation,'POST',intent,token(b[1]))[0]==403 and 'تحتاج مراجعة إضافية' not in json.dumps(get(path,b[1])[1],ensure_ascii=False))
+     check('escalated queue and conflicting escalation are scoped',
+      [n['id'] for n in get(op+'?state=escalated',c[1])[1]['items']]==[case_id] and
+      escalate({**intent,'reason':'تغيير'})[0]==409)
+     resolve=lambda note:call(url,op_path+'/resolve','POST',{'explanation':note},token(c[1]))
+     check('resolution requires a valid public explanation',call(url,op_path+'/resolve','POST',None,token(c[1]))[0]==400 and
+      resolve('سطر\nآخر')[0]==400 and resolve(' ')[0]==400)
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      outcomes=list(pool.map(resolve,['تم توضيح الطلب','تمت المراجعة']))
+     check('competing resolutions record exactly one explanation',sorted(x[0] for x in outcomes)==[200,409])
+     resolved=next(x for x in outcomes if x[0]==200)
+     resolution_text=resolved[1]['resolution']
+     check('resolution is idempotent and does not mutate the order',resolved[1]['state']=='resolved' and
+      resolve(resolution_text)==resolved and get(path,b[1])[1]['case']['resolution']==resolution_text and get('/orders/'+str(order_id),b[1])[1]==original[0])
+     check('resolution removes escalation from active queue and preserves replay',
+      get(op+'?state=escalated',c[1])[1]['items']==[] and escalate(intent)==escalated[0])
+     check('resolved cases retain private notes but reject new notes',get(notes,c[1])[0]==200 and add(note)==notes_result[0] and
+      add({**note,'requestId':'f0860000-0000-4000-8000-000000000099'})[0]==409)
+     check('resolved cases reject new replies and preserve replay',send(reply)==replies[0] and
+      send({**reply,'requestId':'f0830000-0000-4000-8000-000000000099'})[0]==409 and
+      create(payload)[1]['state']=='resolved')
+     check('support lists remain scoped',len(get(base,b[1])[1]['items'])==1 and get(base,c[1])[1]['items']==[] and
+      len(get(op,c[1])[1]['items'])==1)
+     notifications='/me/support/notifications'
+     alerts=get(notifications,b[1])[1]
+     check('only public operator events notify the owning Customer once',len(alerts['items'])==2 and
+      [n['kind'] for n in alerts['items']]==['resolved','reply'] and all(n['caseId']==case_id for n in alerts['items']) and
+      get(notifications,c[1])[1]['items']==[] and get(notifications,a[1])[1]['items']==[])
+     alert=alerts['items'][0]['id']
+     mark=lambda who:call(url,notifications+'/'+str(alert)+'/read','POST',None,token(who))
+     check('notification reads are private and idempotent',mark(c[1])[0]==404 and mark(b[1])[0]==200 and
+      mark(b[1])[0]==200 and len(get(notifications,b[1])[1]['items'])==1 and get(notifications+'?before=0',b[1])[0]==400)
+     history='/me/support/notification-history'
+     history_items=get(history,b[1])[1]['items']
+     check('notification history retains read state and stays private',len(history_items)==2 and
+      history_items[0]['id']==alert and history_items[0]['read'] and not history_items[1]['read'] and
+      get(history,c[1])[1]['items']==[] and get(history+'?before=0',b[1])[0]==400)
+     second=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000091','subject':'حالة ثانية'})
+     third=create({**payload,'requestId':'f0830000-0000-4000-8000-000000000092','subject':'حالة ثالثة'})
+     second_id,third_id=second[1]['id'],third[1]['id']
+     reply_second=call(url,op+'/'+str(second_id)+'/replies','POST',{'requestId':'f0830000-0000-4000-8000-000000000093','body':'رد حديث'},token(c[1]))
+     activity=get(op,c[1])[1]['items']
+     check('older cases with new replies return to the top of the inbox',reply_second[0]==200 and
+      [x['id'] for x in activity][:2]==[second_id,third_id] and activity[0]['latestMessageId']==reply_second[1]['id'])
+     check('activity cursor excludes its boundary and preserves customer scope',
+      all(x['latestMessageId']<activity[0]['latestMessageId'] for x in get(op+'?before='+str(activity[0]['latestMessageId']),c[1])[1]['items']) and
+      get(base,a[1])[1]['items']==[])
+     sql(f"UPDATE support.cases SET state='resolved',resolved_by=3,resolved_at=now() WHERE id={third_id}")
+     legacy=get(base+'/'+str(third_id),b[1])[1]['case']
+     check('legacy resolutions remain unknown and cannot be rewritten',legacy['resolution'] is None and
+      call(url,op+'/'+str(third_id)+'/resolve','POST',{'explanation':'سبب جديد'},token(c[1]))[0]==409)
+     open_queue=get(op+'?state=open',c[1])[1]['items']
+     resolved_queue=get(op+'?state=resolved',c[1])[1]['items']
+     check('Operator queue filters by current state and denies invalid or unauthorized requests',
+      [n['id'] for n in open_queue]==[second_id] and {n['id'] for n in resolved_queue}=={case_id,third_id} and
+      get(op+'?state=invalid',c[1])[0]==400 and get(op+'?state=open&state=resolved',c[1])[0]==400 and get(op+'?state=open',b[1])[0]==403)
+     filtered=get(op+'?state=resolved&before='+str(resolved_queue[0]['latestMessageId']),c[1])[1]['items']
+     check('filtered queue uses exclusive activity cursor',len(filtered)==1 and filtered[0]['latestMessageId']<resolved_queue[0]['latestMessageId'])
+     sql(f"""SELECT count(support.reply(l.provider_subject,true,{second_id},gen_random_uuid(),'رد اختبار'))
+       FROM identity.identity_links l CROSS JOIN generate_series(1,51) WHERE l.person_id=3""")
+     newest=get(notifications,b[1])[1]
+     older=get(notifications+'?before='+str(newest['items'][-1]['id']),b[1])[1]
+     hist_new=get(history,b[1])[1]
+     hist_old=get(history+'?before='+str(hist_new['items'][-1]['id']),b[1])[1]
+     check('notification history pages retain read entries with exclusive cursors',hist_new['more'] and
+      len(hist_new['items'])==50 and not hist_old['more'] and any(n['read'] for n in hist_old['items']) and
+      all(n['id']<hist_new['items'][-1]['id'] for n in hist_old['items']))
+     check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
+      not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
+     print('FOCUSED RESULT',checks,'checks passed',flush=True)
+     raise SystemExit(0)
     if sys.argv[1:]==['--order-history-browser-only']:
      stage='focused Customer order history'
      past=original[1]
@@ -552,7 +828,77 @@ try:
      check('cursor errors are rejected rather than showing a false empty page',
        get(route+'?state=past&before=01',b[1])[0]==400 and get(route+'?state=all&before=',b[1])[0]==400 and get(route+'?state=unknown',b[1])[0]==400 and
        get(route+'?state=all&state=past',b[1])[0]==400 and get(route+f'?state=all&before={active_id}',b[1])==(200,{'items':[],'more':False}))
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id]]),text=True,timeout=100,check=True)
+     stage='order conversation authorization and replay'
+     customer_messages=f'/orders/{active_id}/conversation/messages'
+     store_messages=f'/stores/{f_store_id}/orders/{active_id}/messages'
+     message={'requestId':'f0800000-0000-4000-8000-000000000001','body':'رسالة اختبار العميل'}
+     send=lambda path,who,body=message:call(url,path,'POST',body,token(who[1]))
+     check('conversation begins empty and is scoped to its current participants',
+       get(customer_messages,b[1])==(200,{'items':[],'more':False}) and get(store_messages,a[1])==(200,{'items':[],'more':False}) and
+       get(customer_messages,c[1])[0]==404 and get(store_messages,b[1])[0]==404 and call(url,customer_messages)[0]==401)
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      repeated=list(pool.map(lambda _:send(customer_messages,b),range(2)))
+     check('concurrent identical messages produce one immutable record',
+       repeated[0]==repeated[1] and repeated[0][0]==200 and sql(f'SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}')=='1')
+     check('conflicting reuse, malformed text and closed orders are refused',
+       send(customer_messages,b,{**message,'body':'تغيير'})[0]==409 and
+       send(customer_messages,b,{**message,'body':'سطر\nآخر'})[0]==400 and
+       send(f'/orders/{old_id}/conversation/messages',b)[0]==409)
+     reply={**message,'requestId':'f0800000-0000-4000-8000-000000000002','body':'رد اختبار التاجر'}
+     check('Merchant reply is visible to the Customer in reverse order',
+       send(store_messages,a,reply)[0]==200 and [m['role'] for m in get(customer_messages,b[1])[1]['items']]==['merchant','customer'])
+     inbox='/me/order-message-notifications'
+     store_inbox=f'/stores/{f_store_id}/order-message-notifications'
+     incoming=get(customer_messages,b[1])[1]['items']
+     mark=lambda path,who,through:call(url,path,'POST',{'throughId':through},token(who[1]))
+     read_path=f'/orders/{active_id}/conversation/read'
+     check('unread notifications are isolated by role and current Store grant',
+       get(inbox,b[1])[1]['items'][0]['count']==1 and get(store_inbox,a[1])[1]['items'][0]['count']==1 and
+       get(store_inbox,b[1])[0]==404 and get(inbox,c[1])[1]['items']==[])
+     check('read positions are monotonic and cannot target another order',
+       mark(read_path,b,incoming[0]['id'])[0]==200 and mark(read_path,b,incoming[1]['id'])[0]==200 and
+       get(inbox,b[1])[1]['items']==[] and mark(f'/orders/{old_id}/conversation/read',b,incoming[0]['id'])[0]==404)
+     history='/me/order-message-history'
+     store_history=f'/stores/{f_store_id}/order-message-history'
+     check('notification history records read state without message bodies',
+       get(history,b[1])[1]['items'][0]=={'id':incoming[0]['id'],'orderId':active_id,'sentAt':incoming[0]['sentAt'],'read':True} and
+       get(store_history,a[1])[1]['items'][0]['read'] is False and get(history,c[1])[1]['items']==[])
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
+     check('revoked Merchant cannot read, replay, or see notifications',
+       get(store_messages,a[1])[0]==404 and send(store_messages,a,reply)[0]==404 and get(store_inbox,a[1])[0]==404 and get(store_history,a[1])[0]==404 and
+       mark(f'/stores/{f_store_id}/orders/{active_id}/messages/read',a,incoming[0]['id'])[0]==404)
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
+     with sp.Popen(['docker','exec','-i',db,'psql','-XqAt','-v','ON_ERROR_STOP=1','-U','postgres','-d','stores'],
+                   stdin=sp.PIPE,stdout=sp.PIPE,text=True) as revoke:
+      revoke.stdin.write(f"BEGIN; UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}; SELECT pg_backend_pid();\n")
+      revoke.stdin.flush()
+      check('revocation acquired its transaction lock',bool(select.select([revoke.stdout],[],[],5)[0]))
+      holder=int(revoke.stdout.readline().strip())
+      with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+       pending=pool.submit(send,store_messages,a,{**reply,'requestId':'f0800000-0000-4000-8000-000000000003'})
+       try:
+        deadline=time.monotonic()+4
+        while not pending.done() and time.monotonic()<deadline:
+         if sql(f"SELECT EXISTS(SELECT FROM pg_stat_activity WHERE {holder}=ANY(pg_blocking_pids(pid)))")=='t':break
+        else: raise AssertionError('message did not wait for grant revocation')
+       finally:revoke.communicate('COMMIT;\n',timeout=5)
+       check('committed revocation denies an in-flight message',revoke.returncode==0 and pending.result()[0]==404)
+     sql(f'UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=1 AND store_id={f_store_id}')
+     other_messages=f'/orders/{foreign_id}/conversation/messages'
+     for n in range(51):
+      status,_=send(other_messages,c,{'requestId':f'f0800000-0000-4000-8000-{n+100:012d}','body':f'رسالة الصفحة {n}'})
+      assert status==200
+     first=get(other_messages,c[1])[1]
+     second=get(other_messages+f"?before={first['items'][-1]['id']}",c[1])[1]
+     check('message history pages are bounded, exclusive and owner-scoped',
+       first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==1 and
+       second['items'][0]['id']<first['items'][-1]['id'] and get(other_messages,b[1])[0]==404 and
+       get(other_messages+'?before=0',c[1])[0]==400)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','order-history-with-conversation'],input=json.dumps([url,b[2:],c[2:],a[2:],[active_id,8124,foreign_id,old_id],'متجر سريع']),text=True,timeout=130,check=True)
+     check('browser messages persist once per actor after a lost reply',
+       sql(f"SELECT count(*) FROM commerce.order_messages WHERE order_id={active_id}")=='4')
+     check('messages acknowledged in both apps no longer appear as unread',
+       get(inbox,b[1])[1]['items']==[] and all(x['orderId']!=active_id for x in get(store_inbox,a[1])[1]['items']))
      check('authenticated order history filters and recovers without side effects',True)
      merchant_route=f'/stores/{f_store_id}/orders/page'
      check('Merchant only sees orders for an owned Store and a current scoped grant',
@@ -570,6 +916,20 @@ try:
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-pages'],
       input=json.dumps([url,b[2:],c[2:],a[2:],{'storeId':f_store_id,'newest':8124,'older':8104,'active':active_id},'متجر سريع']),text=True,timeout=90,check=True)
      check('authenticated Merchant pages recover from an unavailable read',True)
+     sql(f"""INSERT INTO commerce.order_messages(order_id,sender_id,sender_role,request_id,body)
+       SELECT o.id,1,'merchant',gen_random_uuid(),'رسالة تاريخية تجريبية'
+       FROM commerce.orders o WHERE o.id BETWEEN 8100 AND 8124 AND o.store_id={f_store_id}""")
+     first_inbox=get(inbox,b[1])[1]
+     second_inbox=get(inbox+f"?before={first_inbox['items'][-1]['latestId']}",b[1])[1]
+     check('unread inbox pages are bounded and exclusive across orders',
+       first_inbox['more'] and len(first_inbox['items'])==20 and not second_inbox['more'] and len(second_inbox['items'])==5 and
+       second_inbox['items'][0]['latestId']<first_inbox['items'][-1]['latestId'] and get(inbox,c[1])[1]['items']==[])
+     first_history=get(history,b[1])[1]
+     next_history=get(history+f"?before={first_history['items'][-1]['id']}",b[1])[1]
+     check('notification history pages retain read state without crossing accounts',
+       first_history['more'] and len(first_history['items'])==20 and not next_history['more'] and
+       all(x['id']<first_history['items'][-1]['id'] for x in next_history['items']) and
+       get(history,c[1])[1]['items']==[] and get(store_history,b[1])[0]==404)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     sql('CREATE EXTENSION pg_stat_statements')
@@ -1241,8 +1601,15 @@ try:
   check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
   check('other customer cannot renew',delivery(b,'request',6)[0]==404)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or sys.argv[1:]==['--captain-offer-clock-only']:
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
-   check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']=='7')
+   focused=sys.argv[1:]==['--captain-offer-clock-only']
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew-pickup' if focused else 'renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
+   check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']==('8' if focused else '7'))
+   if focused:
+    pickup=get('/orders/deliveries?includePickupLocation=true',cap1[1])[1][0]['pickupLocation']
+    check('assigned pickup location matches the published Store',pickup=={k:expected_pub[k] for k in ('name','city','address')})
+    check('pickup location remains opt-in and scoped to the assigned Captain',
+          'pickupLocation' not in get('/orders/deliveries',cap1[1])[1][0]
+          and get('/orders/deliveries?includePickupLocation=true',cap2[1])==(200,[]))
   if sys.argv[1:]==['--captain-offer-clock-only']:
    check('clock adjustment does not duplicate payment hold',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_hold' AND reference_id={delivery_id}")=='1')
    print('FOCUSED RESULT',checks,'checks passed',flush=True)

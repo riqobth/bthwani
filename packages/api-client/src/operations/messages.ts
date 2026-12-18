@@ -1,0 +1,106 @@
+import type { ClientContext } from '../client-context';
+import type { Session } from '../contracts';
+import { ServiceError } from '../service-error';
+import { record,storeId } from '../validation/primitives';
+
+export type OrderMessage={id:number;role:'customer'|'merchant';body:string;sentAt:string};
+export type OrderMessagePage={items:OrderMessage[];more:boolean};
+export type OrderMessageNotification={orderId:number;latestId:number;count:number};
+export type OrderMessageNotifications={items:OrderMessageNotification[];more:boolean};
+export type OrderMessageHistoryItem={id:number;orderId:number;sentAt:string;read:boolean};
+export type OrderMessageHistory={items:OrderMessageHistoryItem[];more:boolean};
+
+export function validOrderMessageBody(body:string):boolean {
+ const chars=Array.from(body);
+ return chars.length>0&&chars.length<=1000&&body.trim()===body&&chars.every(char=>{
+  const code=char.codePointAt(0)??0;
+  return code>=32&&(code<127||code>159);
+ });
+}
+function parseMessage(value:unknown):OrderMessage {
+ if(!record(value)||Object.keys(value).length!==4||!storeId(value.id)||
+  (value.role!=='customer'&&value.role!=='merchant')||typeof value.body!=='string'||!validOrderMessageBody(value.body)||
+  typeof value.sentAt!=='string'||!Number.isFinite(Date.parse(value.sentAt)))throw new ServiceError(503);
+ return {id:value.id,role:value.role,body:value.body,sentAt:value.sentAt};
+}
+export function messageOperations(context:ClientContext){
+ const {api,writeHeaders,bounded}=context;
+ function validScope(order:number,store?:number,before?:number){
+  if(!storeId(order)||(store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+ }
+ return {
+  messageHistory:(session:Session,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessageHistory>=>{
+   if((store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const query=before===undefined?{}:{before};
+   const r=store===undefined?
+    await api.GET('/me/order-message-history',{signal,headers:writeHeaders(session),params:{query}}):
+    await api.GET('/stores/{id}/order-message-history',{signal,headers:writeHeaders(session),params:{path:{id:store},query}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>20||
+    typeof data.more!=='boolean'||(data.more&&data.items.length!==20))throw new ServiceError(503);
+   const items=data.items.map((v:unknown):OrderMessageHistoryItem=>{
+    if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||!storeId(v.orderId)||
+     typeof v.sentAt!=='string'||!Number.isFinite(Date.parse(v.sentAt))||typeof v.read!=='boolean')throw new ServiceError(503);
+    return {id:v.id,orderId:v.orderId,sentAt:v.sentAt,read:v.read};
+   });
+   if(new Set(items.map(i=>i.id)).size!==items.length||items.some((i,n)=>
+    (before!==undefined&&i.id>=before)||(n>0&&(items[n-1]?.id??0)<=i.id)))throw new ServiceError(503);
+   return {items,more:data.more};
+  }),
+  messageNotifications:(session:Session,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessageNotifications>=>{
+   if((store!==undefined&&!storeId(store))||(before!==undefined&&!storeId(before)))throw new ServiceError(400);
+   const query=before===undefined?{}:{before};
+   const r=store===undefined?
+    await api.GET('/me/order-message-notifications',{signal,headers:writeHeaders(session),params:{query}}):
+    await api.GET('/stores/{id}/order-message-notifications',{signal,headers:writeHeaders(session),params:{path:{id:store},query}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>20||
+    typeof data.more!=='boolean'||(data.more&&data.items.length!==20))throw new ServiceError(503);
+   const items=data.items.map((v:unknown):OrderMessageNotification=>{
+    if(!record(v)||Object.keys(v).length!==3||!storeId(v.orderId)||!storeId(v.latestId)||!storeId(v.count))throw new ServiceError(503);
+    return {orderId:v.orderId,latestId:v.latestId,count:v.count};
+   });
+   if(new Set(items.map(i=>i.orderId)).size!==items.length||items.some((i,n)=>
+    (before!==undefined&&i.latestId>=before)||(n>0&&(items[n-1]?.latestId??0)<=i.latestId)))throw new ServiceError(503);
+   return {items,more:data.more};
+  }),
+  markMessagesRead:(session:Session,order:number,store:number|undefined,throughId:number)=>bounded(async(signal)=>{
+   validScope(order,store,throughId);
+   const body={throughId};
+   const r=store===undefined?
+    await api.POST('/orders/{id}/conversation/read',{signal,headers:writeHeaders(session),params:{path:{id:order}},body}):
+    await api.POST('/stores/{id}/orders/{orderId}/messages/read',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!record(r.data)||r.data.throughId!==throughId||Object.keys(r.data).length!==1)throw new ServiceError(503);
+  }),
+  orderMessages:(session:Session,order:number,store?:number,before?:number)=>bounded(async(signal):Promise<OrderMessagePage>=>{
+   validScope(order,store,before);
+   const query=before===undefined?{}:{before};
+   const r=store===undefined?
+    await api.GET('/orders/{id}/conversation/messages',{signal,headers:writeHeaders(session),params:{path:{id:order},query}}):
+    await api.GET('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order},query}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!record(data)||Object.keys(data).length!==2||!Array.isArray(data.items)||data.items.length>50||typeof data.more!=='boolean'||
+    (data.more&&data.items.length!==50))throw new ServiceError(503);
+   const items=data.items.map(parseMessage);
+   if(items.some((m,i)=>(before!==undefined&&m.id>=before)||(i>0&&(items[i-1]?.id??0)<=m.id)))throw new ServiceError(503);
+   return {items,more:data.more};
+  }),
+  sendOrderMessage:(session:Session,order:number,store:number|undefined,requestId:string,body:string)=>bounded(async(signal)=>{
+   validScope(order,store);
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId)||
+    requestId==='00000000-0000-0000-0000-000000000000'||!validOrderMessageBody(body))throw new ServiceError(400);
+   const input={requestId,body};
+   const r=store===undefined?
+    await api.POST('/orders/{id}/conversation/messages',{signal,headers:writeHeaders(session),params:{path:{id:order}},body:input}):
+    await api.POST('/stores/{id}/orders/{orderId}/messages',{signal,headers:writeHeaders(session),params:{path:{id:store,orderId:order}},body:input});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const message=parseMessage(r.data);
+   if(message.body!==body||message.role!==(store===undefined?'customer':'merchant'))throw new ServiceError(503);
+   return message;
+  })
+ };
+}

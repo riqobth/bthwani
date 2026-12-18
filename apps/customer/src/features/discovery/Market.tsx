@@ -1,4 +1,5 @@
-import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type ReviewedCheckout } from '@bthwani/api-client';
+import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
+import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
@@ -10,14 +11,17 @@ import type { CartDraftBook } from '../cart/useCartDraftBook';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
+import { StoreRatingSummary } from '../stores/StoreRating';
 import { StoreExperience } from '../stores/StoreExperience';
+import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 
-type Props={api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
-export function Market({api,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+export function Market({api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+ const formatDate=useProductDateTime();
  const {shop:legacyShop,id}=useGlobalSearchParams<{shop?:string;id?:string}>();
  const shop=id??legacyShop;
  const [read,setRead]=useState<StoreRead>();
@@ -203,6 +207,8 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
 
 
  return <Stack gap="lg">
+  {shop===undefined&&scope?<Button variant="secondary" disabled={busy} onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>طلباتي</Button>:null}
+  {shop===undefined&&scope?<Button variant="secondary" disabled={busy} onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>:null}
   {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
@@ -215,13 +221,14 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
   </Row>
+  {shop===undefined&&scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore}/>:null}
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
   {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="xs" background="surface" padding="md" radius="card">
    <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
    {previousJourneys.map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
-    {new Date(item.createdAt).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
+    {formatDate(item.createdAt)} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
    </Button>)}
    {journeyHistory.length===20&&!olderPage?.exhausted?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
     const before=olderHistory.at(-1)?.journeyId??historyCursor;
@@ -244,7 +251,7 @@ export function Market({api,scope,busy,commit,pending,journey,journeyHistory,own
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
-    <StoreExperience key={owner} store={detail.store} offers={offers} cart={cart} review={review}
+    <StoreExperience key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={offers} cart={cart} review={review}
     busy={busy||loading} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
     onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}
     onReview={item=>updateCart(detail.store.id,prev=>reviewLine(prev,item))}

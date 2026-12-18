@@ -13,7 +13,7 @@ parseCaptainAccounts,
 parseMerchantAccount,
 parseMerchantAccounts,
 } from "../validation/identity";
-import { storeId } from "../validation/primitives";
+import { record,storeId } from "../validation/primitives";
 export function identityOperations(context: ClientContext) {
   const {
     api,
@@ -26,6 +26,7 @@ export function identityOperations(context: ClientContext) {
     register,
     detail,
     logout,
+    identityUrl,credentials,requireSession,
   } = context;
   return {
     operatorMerchants: (s: Session) =>
@@ -86,6 +87,39 @@ export function identityOperations(context: ClientContext) {
           throw new ServiceError(503);
         return saved;
       }),
+    revokeOtherSessions:(s:Session)=>bounded(async(signal)=>{
+      requireSession(s);
+      const headers:Record<string,string>=s.mode==='native'?{'X-Session-Token':s.token}:{};
+      const result=await fetch(identityUrl+'/sessions',{
+       signal,method:'DELETE',credentials,redirect:'error',headers:{Accept:'application/json',...headers}
+      });
+      if(!result.ok)throw new ServiceError(result.status);
+    }),
+    changePassword:(s:Session,password:string)=>bounded(async(signal)=>{
+      requireSession(s);
+      if(!password||password.length>1024)throw new ServiceError(400);
+      const native=s.mode==='native';
+      const headers:Record<string,string>={Accept:'application/json',...(native?{'X-Session-Token':s.token}:{})};
+      const flow=await fetch(identityUrl+'/self-service/settings/'+(native?'api':'browser'),{
+       signal,credentials,redirect:'error',headers
+      });
+      if(!flow.ok)throw new ServiceError(flow.status);
+      const data:unknown=await flow.json();
+      if(!record(data)||typeof data.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data.id))throw new ServiceError(503);
+      const body:Record<string,unknown>={method:'password',password};
+      if(!native){
+       if(!record(data.ui)||!Array.isArray(data.ui.nodes))throw new ServiceError(503);
+       const csrf=data.ui.nodes.find((n:unknown)=>record(n)&&record(n.attributes)&&n.attributes.name==='csrf_token');
+       if(!record(csrf)||!record(csrf.attributes)||typeof csrf.attributes.value!=='string')throw new ServiceError(503);
+       body.csrf_token=csrf.attributes.value;
+      }
+      const result=await fetch(identityUrl+'/self-service/settings?flow='+encodeURIComponent(data.id),{
+       signal,method:'POST',credentials,redirect:'error',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(body)
+      });
+      if(!result.ok)throw new ServiceError(result.status);
+      const response:unknown=await result.json();
+      if(!record(response)||response.state!=='success')throw new ServiceError(503);
+    }),
     register: (email: string, password: string) =>
       bounded((signal) => register(email, password, signal)),
     me: (s: Session) =>

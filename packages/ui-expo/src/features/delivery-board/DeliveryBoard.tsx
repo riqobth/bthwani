@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
 import { Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
+import { PasswordPanel } from './PasswordPanel';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
 import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliveryBoard';
@@ -15,12 +16,13 @@ type Props<T> = {
  subtitle:string;
  empty:string;
  onLogout?:()=>void;
+ showAccountSecurity?:boolean;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
- market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean)=>ReactNode;
+ market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,showAccountSecurity}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();
@@ -34,7 +36,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <Body align="right" color="onBrandMuted">{subtitle}</Body>
    </Stack>
    {message?<Body role="alert" align="right" color="warning">{message}</Body>:null}
-   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session))):null}
+   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined):null}
    {!client?<Body align="right">تحقّق من إعدادات الاتصال بالخدمة.</Body>:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body align="right" emphasis="strong">الدخول إلى حسابك</Body>
@@ -51,6 +53,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
+      {showAccountSecurity?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
      </Stack>:null}
      <Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>
     </>}

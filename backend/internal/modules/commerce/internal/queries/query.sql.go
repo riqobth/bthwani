@@ -184,6 +184,48 @@ func (q *Queries) ListCheckoutJourneys(ctx context.Context, arg ListCheckoutJour
 	return journeys, err
 }
 
+const markOrderMessagesRead = `-- name: MarkOrderMessagesRead :one
+SELECT commerce.mark_order_messages_read($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::integer AS result
+`
+
+type MarkOrderMessagesReadParams struct {
+	Subject        pgtype.UUID
+	TargetOrder    int64
+	TargetStore    pgtype.Int8
+	ThroughMessage int64
+}
+
+func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessagesReadParams) (int32, error) {
+	row := q.db.QueryRow(ctx, markOrderMessagesRead,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.ThroughMessage,
+	)
+	var result int32
+	err := row.Scan(&result)
+	return result, err
+}
+
+const orderMessageNotificationHistory = `-- name: OrderMessageNotificationHistory :one
+SELECT commerce.order_message_notification_history($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type OrderMessageNotificationHistoryParams struct {
+	Subject     pgtype.UUID
+	TargetStore pgtype.Int8
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) OrderMessageNotificationHistory(ctx context.Context, arg OrderMessageNotificationHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderMessageNotificationHistory, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const readCheckoutJourney = `-- name: ReadCheckoutJourney :one
 SELECT commerce.read_checkout_journey($1::uuid, $2::uuid)::jsonb AS journey
 `
@@ -301,6 +343,30 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 		return nil, err
 	}
 	return items, nil
+}
+
+const readOrderMessages = `-- name: ReadOrderMessages :one
+SELECT commerce.read_order_messages($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint)::jsonb AS result
+`
+
+type ReadOrderMessagesParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) ReadOrderMessages(ctx context.Context, arg ReadOrderMessagesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readOrderMessages,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const readStoreOrders = `-- name: ReadStoreOrders :many
@@ -497,6 +563,32 @@ func (q *Queries) SaveCheckoutJourneyStore(ctx context.Context, arg SaveCheckout
 	return result, err
 }
 
+const sendOrderMessage = `-- name: SendOrderMessage :one
+SELECT commerce.send_order_message($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text)::jsonb AS result
+`
+
+type SendOrderMessageParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	TargetStore pgtype.Int8
+	RequestKey  pgtype.UUID
+	Message     string
+}
+
+func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sendOrderMessage,
+		arg.Subject,
+		arg.TargetOrder,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order($1::uuid, $2::bigint,
  $3::bigint, $4::bigint, $5::text)::bigint AS revision
@@ -521,4 +613,22 @@ func (q *Queries) TransitionStoreOrder(ctx context.Context, arg TransitionStoreO
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const unreadOrderMessages = `-- name: UnreadOrderMessages :one
+SELECT commerce.unread_order_messages($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type UnreadOrderMessagesParams struct {
+	Subject     pgtype.UUID
+	TargetStore pgtype.Int8
+	BeforeID    pgtype.Int8
+}
+
+func (q *Queries) UnreadOrderMessages(ctx context.Context, arg UnreadOrderMessagesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, unreadOrderMessages, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

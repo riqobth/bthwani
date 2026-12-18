@@ -105,3 +105,23 @@ SELECT commerce.ack_after_delivery_review(sqlc.arg(subject)::uuid,sqlc.arg(targe
 SELECT commerce.record_return_inspection(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_order)::bigint,sqlc.arg(target_item)::bigint,sqlc.arg(action)::text,
  sqlc.narg(units)::integer,sqlc.narg(condition)::text)::jsonb AS record;
+
+-- name: ReadOrderMessages :one
+SELECT commerce.read_order_messages(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendOrderMessage :one
+SELECT commerce.send_order_message(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: MarkOrderMessagesRead :one
+SELECT commerce.mark_order_messages_read(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(through_message)::bigint)::integer AS result;
+
+-- name: UnreadOrderMessages :one
+SELECT commerce.unread_order_messages(sqlc.arg(subject)::uuid,sqlc.narg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OrderMessageNotificationHistory :one
+SELECT commerce.order_message_notification_history(sqlc.arg(subject)::uuid,sqlc.narg(target_store)::bigint,
+ sqlc.narg(before_id)::bigint)::jsonb AS result;

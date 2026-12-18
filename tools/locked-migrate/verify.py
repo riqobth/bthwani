@@ -563,6 +563,103 @@ try:
         if result[0]: print("Store order follow-up migration diagnostic",result[2][-2000:],flush=True)
         check("v79 derives follow-up without mutating orders, stock or money",result[0]==0 and version()=="79" and before_eligibility==committed_order_state() and before_reservation_page==sql(reservation_snapshot))
         check("v79 keeps review and inspection tables private",sql("SELECT NOT has_table_privilege('scope_runtime','commerce.after_delivery_reviews','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.return_inspections','SELECT')")=="t")
+        result=finish(start(migrations,80))
+        if result[0]: print("Order conversation migration diagnostic",result[2][-2000:],flush=True)
+        check("v80 adds an empty conversation journal without changing existing obligations",
+              result[0]==0 and version()=="80" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_messages")=="0")
+        check("v80 exposes only scoped message operations",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.read_order_messages(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.send_order_message(uuid,bigint,bigint,uuid,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','commerce.order_message_actor(uuid,bigint,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,81))
+        if result[0]: print("Message read migration diagnostic",result[2][-2000:],flush=True)
+        check("v81 preserves obligations and starts without invented read positions",
+              result[0]==0 and version()=="81" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM commerce.order_message_reads")=="0")
+        check("v81 exposes only scoped read operations",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.mark_order_messages_read(uuid,bigint,bigint,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.unread_order_messages(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_message_reads','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,82))
+        if result[0]: print("Message history migration diagnostic",result[2][-2000:],flush=True)
+        check("v82 adds only a notification history projection",
+              result[0]==0 and version()=="82" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot))
+        check("v82 exposes only scoped history",
+              sql("SELECT has_function_privilege('scope_runtime','commerce.order_message_notification_history(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_messages','SELECT')")=="t")
+        result=finish(start(migrations,83))
+        if result[0]: print("Support migration diagnostic",result[2][-2000:],flush=True)
+        check("v83 preserves obligations without inventing support cases",
+              result[0]==0 and version()=="83" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot) and sql("SELECT count(*) FROM support.cases")=="0")
+        check("v83 exposes scoped support commands without direct journal access",
+              sql("SELECT has_function_privilege('scope_runtime','support.create_case(uuid,bigint,uuid,text,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','support.actor(uuid,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.cases','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','support.messages','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,84))
+        if result[0]: print("Support activity migration diagnostic",result[2][-2000:],flush=True)
+        check("v84 preserves obligations and support access",
+              result[0]==0 and version()=="84" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.list_cases(uuid,boolean,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.messages','SELECT')")=="t")
+        result=finish(start(migrations,85))
+        if result[0]: print("Support explanation migration diagnostic",result[2][-2000:],flush=True)
+        check("v85 preserves obligations and exposes only explained resolution",
+              result[0]==0 and version()=="85" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.resolve(uuid,bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','support.resolve(uuid,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,86))
+        if result[0]: print("Support notes migration diagnostic",result[2][-2000:],flush=True)
+        check("v86 preserves obligations and protects internal notes",
+              result[0]==0 and version()=="86" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.read_notes(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.internal_notes','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.note_json(support.internal_notes)','EXECUTE')")=="t")
+        result=finish(start(migrations,87))
+        if result[0]: print("Store favorites migration diagnostic",result[2][-2000:],flush=True)
+        check("v87 preserves obligations and protects Customer favorites",
+              result[0]==0 and version()=="87" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','discovery.favorite_state(uuid,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_favorites','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,88))
+        if result[0]: print("Support notification migration diagnostic",result[2][-2000:],flush=True)
+        check("v88 preserves obligations and protects notification journal",
+              result[0]==0 and version()=="88" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.unread_notifications(uuid,bigint)','EXECUTE') AND has_function_privilege('scope_runtime','support.read_notification(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.notifications','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.notify_reply()','EXECUTE')")=="t")
+        result=finish(start(migrations,89))
+        if result[0]: print("Support history migration diagnostic",result[2][-2000:],flush=True)
+        check("v89 preserves obligations and scopes notification history",
+              result[0]==0 and version()=="89" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.notification_history(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.notifications','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,90))
+        if result[0]: print("Support queue migration diagnostic",result[2][-2000:],flush=True)
+        check("v90 preserves obligations and scopes Operator queue",
+              result[0]==0 and version()=="90" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.operator_queue(uuid,bigint,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.cases','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,91))
+        if result[0]: print("Support escalation migration diagnostic",result[2][-2000:],flush=True)
+        check("v91 preserves obligations and protects escalation records",
+              result[0]==0 and version()=="91" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.escalate(uuid,bigint,uuid,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.escalations','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.escalation_json(support.escalations)','EXECUTE')")=="t")
+        result=finish(start(migrations,92))
+        if result[0]: print("Store rating migration diagnostic",result[2][-2000:],flush=True)
+        check("v92 preserves obligations and protects Store ratings",
+              result[0]==0 and version()=="92" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','discovery.order_store_rating(uuid,bigint,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_ratings','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        result=finish(start(migrations,93))
+        if result[0]: print("Store review migration diagnostic",result[2][-2000:],flush=True)
+        check("v93 preserves obligations and protects review moderation",
+              result[0]==0 and version()=="93" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','discovery.decide_review(uuid,bigint,text,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_reviews','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','discovery.review_json(discovery.store_reviews,text)','EXECUTE')")=="t")
+        result=finish(start(migrations,94))
+        if result[0]: print("Pickup location migration diagnostic",result[2][-2000:],flush=True)
+        check("v94 preserves existing obligations without inventing pickup locations",
+              result[0]==0 and version()=="94" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM fulfillment.pickup_locations")=="0"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','fulfillment.pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
+            pickup_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL captures pickup locations and restricts them to assigned Captains",pickup_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

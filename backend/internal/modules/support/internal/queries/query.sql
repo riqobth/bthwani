@@ -1,0 +1,33 @@
+-- name: CreateCase :one
+SELECT support.create_case(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,sqlc.arg(request_key)::uuid,
+ sqlc.arg(title)::text,sqlc.arg(message)::text)::jsonb AS result;
+-- name: ListCases :one
+SELECT support.list_cases(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: ReadCase :one
+SELECT support.read_case(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: ReplyCase :one
+SELECT support.reply(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.arg(target)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
+-- name: ResolveCase :one
+SELECT support.resolve(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(explanation)::text)::jsonb AS result;
+
+-- name: ReadNotes :one
+SELECT support.read_notes(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: AddNote :one
+SELECT support.add_note(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
+
+-- name: UnreadNotifications :one
+SELECT support.unread_notifications(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: ReadNotification :one
+SELECT support.read_notification(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::integer AS result;
+
+-- name: NotificationHistory :one
+SELECT support.notification_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: OperatorQueue :one
+SELECT support.operator_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;
+
+-- name: ReadEscalation :one
+SELECT support.read_escalation(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+-- name: Escalate :one
+SELECT support.escalate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;

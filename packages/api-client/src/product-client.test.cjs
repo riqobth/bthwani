@@ -330,10 +330,17 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   const assignedWithDest={orderId:9,storeId:7,stage:'assigned',revision:'5',deliveryDestination:destination};
   fixture([assignedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[assignedWithDest]);
+  const pickupLocation={name:'Store',city:'Aden',address:'Main Street'};
+  fixture([{...assignedWithDest,pickupLocation}]);
+  assert.deepEqual(await client('browser').captainTasks(s),[{...assignedWithDest,pickupLocation}]);
   const pickedWithDest={...task,deliveryDestination:destination,deliverySource:'store'};
   fixture([pickedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[pickedWithDest]);
   for(const invalid of [
+   {...offer,pickupLocation},
+   {...task,pickupLocation},
+   {...assignedWithDest,pickupLocation:{...pickupLocation,address:''}},
+   {...assignedWithDest,pickupLocation:{...pickupLocation,extra:'x'}},
    {...offer,deliverySource:'other'},
    {...offer,deliverySource:null},
    {...offer,deliverySource:'store',handoffCode:'0abdc987'},
@@ -1482,4 +1489,241 @@ test('Merchant follow-up only accepts actionable owned orders; exact read surviv
   await assert.rejects(api.storeOrderByID(native,7,0),rejected(400));
   assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
+});
+
+test('order conversations validate scope, message shape and immutable command responses',async()=>{
+ const api=client('native');
+ const message={id:4,role:'customer',body:'مرحبا',sentAt:'2026-12-18T00:00:00Z'};
+ const key='f0800000-0000-4000-8000-000000000001';
+ try{
+  let requests=fixture({items:[message],more:false});
+  assert.deepEqual(await api.orderMessages(native,8),{items:[message],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/orders/8/conversation/messages');
+  requests=fixture(message);
+  assert.deepEqual(await api.sendOrderMessage(native,8,undefined,key,message.body),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:message.body});
+  await assert.rejects(api.sendOrderMessage(native,8,undefined,key,'line\nbreak'),rejected(400));
+  await assert.rejects(api.orderMessages(native,0),rejected(400));
+  for(const result of [{items:[message,message],more:false},{items:[],more:true},{items:[{...message,role:'operator'}],more:false}]){
+   fixture(result);await assert.rejects(api.orderMessages(native,8),rejected(503));
+  }
+  fixture({...message,role:'merchant'});
+  await assert.rejects(api.sendOrderMessage(native,8,undefined,key,message.body),rejected(503));
+  fixture({error:'denied'},404);
+  await assert.rejects(api.orderMessages(native,8,7),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
+
+test('order message notifications validate bounded pages and read acknowledgement',async()=>{
+ const api=client('native');
+ try{
+  const item={orderId:7,latestId:12,count:2};
+  let requests=fixture({items:[item],more:false});
+  assert.deepEqual(await api.messageNotifications(native,9),{items:[item],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/9/order-message-notifications');
+  for(const page of [{items:[item,item],more:false},{items:[{...item,count:0}],more:false},{items:[],more:true}]){
+   fixture(page);await assert.rejects(api.messageNotifications(native),rejected(503));
+  }
+  fixture({items:[item],more:false});
+  await assert.rejects(api.messageNotifications(native,undefined,12),rejected(503));
+  requests=fixture({throughId:12});
+  await api.markMessagesRead(native,7,undefined,12);
+  assert.deepEqual(await requests[0].json(),{throughId:12});
+  fixture({throughId:11});
+  await assert.rejects(api.markMessagesRead(native,7,9,12),rejected(503));
+  await assert.rejects(api.markMessagesRead(native,7,9,0),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
+
+test('notification history rejects malformed and nonexclusive pages',async()=>{
+ const api=client('native');
+ const item={id:12,orderId:7,sentAt:'2026-12-18T00:00:00Z',read:true};
+ try{
+  const requests=fixture({items:[item],more:false});
+  assert.deepEqual(await api.messageHistory(native,9),{items:[item],more:false});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/9/order-message-history');
+  for(const value of [{...item,read:1},{...item,sentAt:'bad'},{...item,body:'private'}]){
+   fixture({items:[value],more:false});await assert.rejects(api.messageHistory(native),rejected(503));
+  }
+  fixture({items:[item],more:false});await assert.rejects(api.messageHistory(native,undefined,12),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('support reads and receipts reject mismatched authority and invalid page boundaries',async t=>{
+ const api=client('browser');
+ const createdAt='2026-01-01T00:00:00Z';
+ const open={id:9,orderId:8,subject:'Missing item',state:'open',createdAt,latestMessageId:7,resolution:null};
+ const resolved={...open,state:'resolved',resolution:'Checked with the Store'};
+ const requestId='10000000-0000-4000-8000-000000000001';
+ const operatorReply={id:11,role:'operator',body:'Checked with the Store',createdAt};
+ const notice={id:11,caseId:9,kind:'reply',createdAt};
+ const escalation={caseId:9,actorId:4,reason:'Review',createdAt};
+ try{
+  for(const [label,invoke,payload] of [
+   ['another case',()=>api.supportCase(browser,9),{case:{...open,id:10},items:[],more:false}],
+   ['private draft in an open case',()=>api.supportCases(browser),{items:[{...open,resolution:'Draft'}],more:false}],
+   ['wrong queue state',()=>api.supportCases(browser,true,undefined,'resolved'),{items:[open],more:false}],
+   ['duplicate latest activity',()=>api.supportCases(browser),{items:[open,{...open,id:10}],more:false}],
+   ['partial page with a next cursor',()=>api.supportNotes(browser,9),{items:[],more:true}],
+   ['history repeats the cursor',()=>api.supportNotificationHistory(browser,11),{items:[{...notice,read:true}],more:false}],
+   ['history has no boolean read status',()=>api.supportNotificationHistory(browser),{items:[{...notice,read:1}],more:false}],
+   ['write acknowledged another notification',()=>api.readSupportNotification(browser,11),{id:12}],
+   ['case created with a different order',()=>api.createSupportCase(browser,8,requestId,open.subject,'Text'),{...open,orderId:12}],
+   ['response claims another actor',()=>api.replySupportCase(browser,9,false,requestId,operatorReply.body),operatorReply],
+   ['response changed investigation note',()=>api.addSupportNote(browser,9,requestId,'Expected'),{id:7,body:'Different',createdAt}],
+   ['response changed escalation reason',()=>api.escalateSupportCase(browser,9,requestId,'Expected'),escalation],
+   ['resolution explanation disagrees',()=>api.resolveSupportCase(browser,9,'Expected'),resolved]
+  ]){
+   await t.test(label,async()=>{
+    const requests=fixture(payload);
+    await assert.rejects(invoke(),rejected(503));
+    assert.equal(requests.length,1,'reject the response without replaying the request');
+   });
+  }
+  const blocked=fixture(null);
+  await assert.rejects(api.supportCases(browser,false,undefined,'resolved'),rejected(400));
+  await assert.rejects(api.supportCase(browser,9,false,0),rejected(400));
+  await assert.rejects(api.replySupportCase(browser,9,true,'not-a-request-id','Text'),rejected(400));
+  assert.equal(blocked.length,0);
+  fixture({code:'not_found'},404);
+  assert.equal(await api.supportEscalation(browser,9),null);
+  fixture({code:'unavailable'},503);
+  await assert.rejects(api.supportEscalation(browser,9),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('discovery contracts isolate private and public review and favorite results',async t=>{
+ const api=client('browser');
+ const createdAt='2026-01-01T00:00:00Z';
+ const customer={orderId:9,state:'pending',body:'Good'};
+ const row={id:12,orderId:9,storeId:8,score:4,body:'Good',state:'pending',createdAt};
+ const publicRow={id:12,score:4,body:'Good',publishedAt:createdAt};
+ const favorite={storeId:8,saved:true};
+ const favoriteRow={storeId:8,name:'Example'};
+ try{
+  for(const [label,invoke,value] of [
+   ['customer review state cannot inherit text from a different order',()=>api.customerStoreReview(browser,9),{...customer,orderId:10}],
+   ['unknown review state',()=>api.customerStoreReview(browser,9),{...customer,state:'hidden'}],
+   ['unsent review contains text',()=>api.customerStoreReview(browser,9),{...customer,state:'none'}],
+   ['pending review lacks body',()=>api.customerStoreReview(browser,9),{...customer,body:null}],
+   ['submit receipt changed body',()=>api.customerStoreReview(browser,9,'Original'),customer],
+   ['moderation decision disagrees with request',()=>api.decideStoreReview(browser,12,'rejected','Reason'),{...row,state:'published'}],
+   ['moderation receipt refers to another review',()=>api.decideStoreReview(browser,12,'rejected','Reason'),{...row,id:13,state:'rejected'}],
+   ['moderated entry appears in pending queue',()=>api.operatorStoreReviews(browser),{items:[{...row,state:'published'}],more:false}],
+   ['invalid score or date in public reviews',()=>api.publicStoreReviews(8),{items:[{...publicRow,score:5.5}],more:false}],
+   ['public review must not leak actor details',()=>api.publicStoreReviews(8),{items:[{...publicRow,orderId:9}],more:false}],
+   ['public cursor is exclusive',()=>api.publicStoreReviews(8,12),{items:[publicRow],more:false}],
+   ['public page size claims impossible continuation',()=>api.publicStoreReviews(8),{items:[publicRow],more:true}],
+   ['saved flag is not a boolean',()=>api.favoriteStore(browser,8),{...favorite,saved:'true'}],
+   ['favorite refers to another store',()=>api.favoriteStore(browser,8),{...favorite,storeId:9}],
+   ['remove receipt still says saved',()=>api.setFavoriteStore(browser,8,false),favorite],
+   ['private favorite page is ordered and unique',()=>api.favoriteStores(browser),{items:[favoriteRow,favoriteRow],more:false}],
+   ['favorite cursor cannot be included',()=>api.favoriteStores(browser,8),{items:[favoriteRow],more:false}],
+   ['unexpected metadata on a favorite row',()=>api.favoriteStores(browser),{items:[{...favoriteRow,owner:9}],more:false}]
+  ]){
+   await t.test(label,async()=>{
+    const requests=fixture(value);
+    await assert.rejects(invoke(),rejected(503));
+    assert.equal(requests.length,1);
+   });
+  }
+  const blocked=fixture(null);
+  await assert.rejects(api.favoriteStores(browser,0),rejected(400));
+  await assert.rejects(api.operatorStoreReviews(browser,0),rejected(400));
+  await assert.rejects(api.decideStoreReview(browser,12,'published',' '),rejected(400));
+  assert.equal(blocked.length,0);
+  const denied=fixture({code:'forbidden'},403);
+  await assert.rejects(api.favoriteStore(browser,8),rejected(403));
+  await assert.rejects(api.setFavoriteStore(browser,8,true),rejected(403));
+  await assert.rejects(api.favoriteStores(browser),rejected(403));
+  await assert.rejects(api.customerStoreReview(browser,9,'Good'),rejected(403));
+  await assert.rejects(api.decideStoreReview(browser,12,'published','Reason'),rejected(403));
+  await assert.rejects(api.operatorStoreReviews(browser),rejected(403));
+  await assert.rejects(api.publicStoreReviews(8),rejected(403));
+  assert.equal(denied.length,7);
+ }finally{global.fetch=originalFetch;}
+});
+
+test('account session list fails closed on other identities, malformed dates and invalid pagination',async t=>{
+ const api=client('browser');
+ const id='10000000-0000-4000-8000-000000000001';
+ const identity={id:'10000000-0000-4000-8000-000000000002'};
+ const me={id,identity};
+ const nextId='10000000-0000-4000-8000-000000000003';
+ const session={id:nextId,identity,authenticated_at:'2026-01-01T00:00:00Z',expires_at:'2026-01-02T00:00:00Z'};
+ function responses(...entries){
+  const calls=[];
+  global.fetch=async(input,init)=>{
+   calls.push([String(input),init]);
+   const [body,status=200]=entries.shift();
+   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+  };
+  return calls;
+ }
+ try{
+  for(const cursor of ['0','001','201','x']){
+   const calls=responses();
+   await assert.rejects(api.accountSessions(browser,cursor),rejected(400));
+   assert.equal(calls.length,0);
+  }
+  for(const [name,entries] of [
+   ['session lookup closed',[[{},401]]],
+   ['invalid current record',[[null]]],
+   ['malformed current session ID',[[{...me,id:'not-an-id'}]]],
+   ['unverified identity',[[{...me,identity:{id:'not-an-id'}}]]],
+   ['list outage',[[me],[{},503]]],
+   ['non-list readback',[[me],[{}]]],
+   ['another identity on the same page',[[me],[[{...session,identity:{id:nextId}}]]]],
+   ['missing row identity',[[me],[[{...session,identity:null}]]]],
+   ['malformed listed session ID',[[me],[[{...session,id:'not-an-id'}]]]],
+   ['invalid issued date',[[me],[[{...session,authenticated_at:'invalid'}]]]],
+   ['invalid expiration date',[[me],[[{...session,expires_at:null}]]]]
+  ]){
+   await t.test(name,async()=>{
+    const calls=responses(...entries);
+    const status=entries[0][1]===401?401:503;
+    await assert.rejects(api.accountSessions(browser),rejected(status));
+    assert.equal(calls.length,entries.length);
+   });
+  }
+  responses([me],[Array.from({length:5},(_,i)=>({...session,id:'10000000-0000-4000-8000-'+String(i+10).padStart(12,'0')}))]);
+  await assert.rejects(api.accountSessions(browser,'200'),rejected(503));
+  const calls=responses([me],[[{...session,id},session]]);
+  assert.deepEqual(await api.accountSessions(browser,'2'),{items:[{id:nextId,authenticatedAt:session.authenticated_at,expiresAt:session.expires_at}]});
+  assert.equal(new URL(calls[1][0]).searchParams.get('page'),'2');
+  assert.equal(calls[1][1].credentials,'same-origin');
+  const blocked=responses();
+  await assert.rejects(api.revokeAccountSession(browser,'wrong-id'),rejected(400));
+  assert.equal(blocked.length,0);
+  responses([{},403]);
+  await assert.rejects(api.revokeAccountSession(browser,nextId),rejected(403));
+ }finally{global.fetch=originalFetch;}
+});
+
+test('password changes do not proceed without a valid flow and browser CSRF data',async t=>{
+ const api=client('browser');
+ const id='10000000-0000-4000-8000-000000000001';
+ try{
+  for(const [name,body,status,want] of [
+   ['requires reauthentication',{},403,403],
+   ['rejects malformed flow ID',{id:'not-a-flow'},200,503],
+   ['requires a browser form',{id},200,503],
+   ['requires browser CSRF token',{id,ui:{nodes:[]}},200,503],
+   ['requires nonnumeric CSRF token',{id,ui:{nodes:[{attributes:{name:'csrf_token',value:4}}]}},200,503]
+  ]){
+   await t.test(name,async()=>{
+    const calls=[];
+    global.fetch=async(input,init)=>{
+     calls.push([input,init]);
+     return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+    };
+    await assert.rejects(api.changePassword(browser,'synthetic-pass'),rejected(want));
+    assert.equal(calls.length,1,'invalid settings flow must not submit a password');
+   });
+  }
+  let calls=0;
+  global.fetch=async()=>{calls++;return new Response('{}')};
+  await assert.rejects(api.changePassword(browser,''),rejected(400));
+  assert.equal(calls,0);
+ }finally{global.fetch=originalFetch;}
 });

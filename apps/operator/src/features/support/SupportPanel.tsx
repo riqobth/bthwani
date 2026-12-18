@@ -1,0 +1,110 @@
+import {useEffect,useRef,useState} from 'react';
+import {Alert,Button,Card,Input,Space,Typography,Popconfirm} from 'antd';
+import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
+
+import {EscalationPanel} from './EscalationPanel';
+import {InternalNotes} from './InternalNotes';
+
+type Client=ReturnType<typeof productClient>;
+export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void}){
+ const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
+ const [selected,setSelected]=useState<number>();
+ const [lookup,setLookup]=useState('');
+ const [list,setList]=useState<SupportCaseList>();
+ const [detail,setDetail]=useState<SupportCasePage>();
+ const [before,setBefore]=useState<number>();
+ const [back,setBack]=useState<(number|undefined)[]>([]);
+ const [version,setVersion]=useState(0);
+ const [body,setBody]=useState('');
+ const [explanation,setExplanation]=useState('');
+ const [resolutionLocked,setResolutionLocked]=useState(false);
+ const [error,setError]=useState('');
+ const [notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false);
+ const pending=useRef(new Map<number,{requestId:string;body:string}>());
+ const escalations=useRef(new Map<number,{requestId:string;reason:string}>());
+ const notePending=useRef(new Map<number,{requestId:string;body:string}>());
+ const [locked,setLocked]=useState(false);
+ const writing=useRef(false);
+ const sequence=useRef(0);
+ function failure(e:unknown){
+  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
+  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  setError('تعذّر تحميل الحالة. أعد القراءة.');
+ }
+ // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh server read.
+ useEffect(()=>{
+  const n=++sequence.current;setList(undefined);setDetail(undefined);setError('');
+  const load=selected?client.supportCase(session,selected,true,before):client.supportCases(session,true,before,filter);
+  void load.then(p=>{if(n===sequence.current){if('case' in p)setDetail(p);else setList(p)}})
+   .catch(e=>{if(n===sequence.current)failure(e)});
+  return ()=>{sequence.current++};
+ },[client,session,selected,before,version,filter]);
+ function select(id?:number){
+  if(writing.current)return;
+  const saved=id?pending.current.get(id):undefined;
+  setSelected(id);setExplanation('');setResolutionLocked(false);setBefore(undefined);setBack([]);setBody(saved?.body??'');setLocked(!!saved);setNotice('');setError('');
+ }
+ async function reply(){
+  if(!selected||writing.current)return;
+  const text=body.trim();if(!validOrderMessageBody(text))return;
+  const command=pending.current.get(selected)??{requestId:crypto.randomUUID(),body:text};
+  pending.current.set(selected,command);setLocked(true);writing.current=true;setBusy(true);setNotice('');
+  try{
+   await client.replySupportCase(session,selected,true,command.requestId,command.body);
+   pending.current.delete(selected);setLocked(false);setBody('');setBefore(undefined);setBack([]);setVersion(v=>v+1);setNotice('سُجّل الرد.');
+  }catch(e){
+   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status)){
+    pending.current.delete(selected);setLocked(false);setNotice('تعذّر إرسال الرد. حدّث الحالة.');
+    if(e.status===401||e.status===403)failure(e);
+   }else setNotice('لم يتأكد الإرسال. أعد محاولة الرد نفسه.');
+  }finally{writing.current=false;setBusy(false)}
+ }
+ async function resolve(){
+  if(!selected||writing.current||locked)return;
+  const note=explanation.trim();if(!validOrderMessageBody(note))return;
+  writing.current=true;setBusy(true);setResolutionLocked(true);setNotice('');
+  try{
+   await client.resolveSupportCase(session,selected,note);
+   setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
+  }catch(e){
+   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
+   setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
+   if(e instanceof ServiceError&&[401,403].includes(e.status))failure(e);
+  }finally{writing.current=false;setBusy(false)}
+ }
+ const lookupId=/^[1-9][0-9]*$/.test(lookup)?Number(lookup):NaN;
+ const page=detail??list;const tail=page?.items.at(-1);
+ return <Card title="دعم الطلبات"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
+  <Space wrap><Button disabled={busy} onClick={()=>select()}>كل الحالات</Button>
+   <Button disabled={busy} onClick={()=>setVersion(v=>v+1)}>تحديث</Button>
+   {back.length?<Button disabled={busy} onClick={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
+   {page?.more&&tail?<Button disabled={busy} onClick={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
+  </Space>
+  {!selected?<Space wrap>
+   {(['all','open','resolved','escalated'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
+    onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':value==='resolved'?'الحالات المحلولة':'الحالات المصعّدة'}</Button>)}
+  </Space>:null}
+  {!selected?<Space wrap><Input aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
+   <Button disabled={busy||!Number.isSafeInteger(lookupId)} onClick={()=>select(lookupId)}>فتح الحالة بالرقم</Button></Space>:null}
+  {error?<Alert type="error" title={error}/>:null}
+  {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
+  {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
+   <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
+   {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
+   {[...detail.items].reverse().map(m=><Card size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'}>{m.body}</Card>)}
+   <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
+    pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+   <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
+    pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+   {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
+    <Space><Button type="primary" disabled={busy||resolutionLocked||!body.trim()} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
+    </Space>
+    <Typography.Text>سبب الحل الظاهر للعميل</Typography.Text>
+    <Typography.Text type="secondary">حتى 1000 حرف دون فواصل أسطر.</Typography.Text>
+    <Input.TextArea aria-label="سبب الحل" value={explanation} disabled={busy||resolutionLocked} onChange={e=>setExplanation(e.target.value)}/>
+    <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
+  </>:!error?'جارٍ التحميل…':null:
+  list?list.items.length?list.items.map(c=><Button key={c.id} disabled={busy} onClick={()=>select(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):'لا توجد حالات دعم.':!error?'جارٍ التحميل…':null}
+ </Space></Card>;
+}

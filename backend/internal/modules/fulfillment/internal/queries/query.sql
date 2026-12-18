@@ -2,7 +2,10 @@
 SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, delivery_source,
        delivery_service_area_id, delivery_city_name, delivery_service_area_name,
        coalesce(delivery_address, '')::text AS delivery_address,
-       coalesce(recipient_name, '')::text AS recipient_name
+       coalesce(recipient_name, '')::text AS recipient_name,
+       coalesce(pickup_store_name, '')::text AS pickup_store_name,
+       coalesce(pickup_city, '')::text AS pickup_city,
+       coalesce(pickup_address, '')::text AS pickup_address
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
 
