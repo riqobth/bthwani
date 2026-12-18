@@ -18,6 +18,8 @@ type Props<T> = {
  onLogout?:()=>void;
  showAccountSecurity?:boolean;
  workspaceHeader?:ReactNode;
+ workspaceSidebar?:ReactNode;
+ compactRefresh?:boolean;
  workspaceFooter?:ReactNode;
  workspacePage?:boolean;
  workspaceAccount?:boolean;
@@ -26,12 +28,12 @@ type Props<T> = {
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,showAccountSecurity,workspaceHeader,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();
  if(!visible)return null;
- return <View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
+ return <View style={{flex:1,direction:"ltr",flexDirection:workspaceSidebar?"row-reverse":"column"}}>{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:workspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
   <Stack width="100%" maxWidth={workspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {workspaceHeader??<Stack background="brand" radius="panel" padding="xl" gap="sm">
@@ -53,7 +55,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     </Stack>:
     <>
      {!logoutPending&&(!workspaceHeader||workspacePage||workspaceAccount)?<Stack gap="md">
-      <Button disabled={busy} onPress={refreshNow}>تحديث الآن</Button>
+      <View style={compactRefresh?{alignItems:"flex-start",direction:"rtl"}:undefined}><Button compact={compactRefresh} disabled={busy} onPress={refreshNow}>تحديث الآن</Button></View>
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
@@ -62,5 +64,5 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
      {!workspaceHeader||workspaceAccount?<Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>:null}
     </>}
   </Stack>
- </ScrollView>{workspaceFooter}</View>;
+ </ScrollView>{workspaceFooter}</View></View>;
 }

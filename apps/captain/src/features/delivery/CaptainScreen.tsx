@@ -1,14 +1,17 @@
+import {useEffect,useState} from 'react';
+import {useWindowDimensions,View} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import { useEffect, useState } from 'react';
-import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import type { CaptainTask } from '@bthwani/api-client';
-import { DeliveryBoard, type Send, type Commit } from '@bthwani/ui-expo/delivery-board';
-
-import { Mission } from './Mission';
+import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import type {CaptainTask} from '@bthwani/api-client';
+import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
+import {Mission} from './Mission';
+import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 
 type Board={tasks:CaptainTask[];revision:string;start:number;expires:number};
 function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;commit:Commit}){
- const {revision,expires}=board;
+ const {expires}=board;
  const [now,setNow]=useState(()=>performance.now());
  useEffect(()=>{
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -24,21 +27,57 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
  const secondsLeft=(task:CaptainTask)=>Math.ceil((Math.min(expires,board.start+(task.offerSeconds??0)*1000)-now)/1000);
  const tasks=board.tasks.filter(t=>t.stage!=='offered'||secondsLeft(t)>0)
   .sort((a,b)=>Number(a.stage==='offered')-Number(b.stage==='offered'));
- return <Stack gap="md">
-  <AvailabilityControl minutes={minutes} revision={revision} busy={busy} commit={commit}/>
-  {!tasks.length?<Body align="right">لا توجد مهام متاحة حاليًا.</Body>:null}
-  {tasks.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>)}
+ const active=tasks.filter(t=>t.stage!=='offered'),offers=tasks.filter(t=>t.stage==='offered');
+ const wide=useWindowDimensions().width>=1100;
+ const theme=useDesignTheme();
+ return <Stack gap="lg">
+  <AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>
+  <Stack flexDirection={wide?'row':'column'} gap="lg">
+   <Stack flex={1} gap="md">
+    <SectionTitle>المهمة الحالية</SectionTitle>
+    {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>):
+     <Stack background="surface" padding="xl" radius="card" gap="sm">
+      <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
+       <Feather name="navigation" size={26} color={theme.accent}/>
+       <Body color="accent" emphasis="strong">مسار المهمة</Body>
+      </Stack>
+      <Body emphasis="strong">لا توجد مهمة جارية</Body>
+      <Body color="muted">ستظهر تفاصيل الاستلام والتسليم هنا بعد قبول مهمة.</Body>
+      <Stack gap="md" padding="md">
+       {([['shopping-bag','استلام الطلب من المتجر'],['map-pin','التوجه إلى العميل'],['check-circle','تأكيد التسليم']] as const).map(([icon,label])=>
+        <Stack key={icon} flexDirection="row" alignItems="center" gap="md">
+         <Feather name={icon} size={22} color={theme.accent}/><Body color="muted">{label}</Body>
+        </Stack>)}
+      </Stack>
+     </Stack>}
+   </Stack>
+   <View style={{flex:wide?0.7:undefined,minWidth:0}}>
+    <Stack gap="md">
+     <SectionTitle>العروض المتاحة</SectionTitle>
+     {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy}/>):
+      <Stack background="surface" padding="lg" radius="card" gap="xs">
+       <Body emphasis="strong">لا توجد عروض الآن</Body>
+       <Body color="muted">تظهر العروض الجديدة عند توفرها أثناء استقبال العروض.</Body>
+      </Stack>}
+    </Stack>
+   </View>
+  </Stack>
  </Stack>;
 }
-
 export default function Captain(){
- return <DeliveryBoard<Board> showAccountSecurity enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل المتاحة من بثواني والمتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
+ const [page,setPage]=useState<CaptainPage>('mission');
+ const wide=useWindowDimensions().width>=840;
+ const nav=<CaptainNavigation page={page} onPage={setPage}/>;
+ return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
+  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading account={page==='account'}/></Stack>}
+  workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
+  workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
+  workspacePage={page==='mission'} workspaceAccount={page==='account'}
   load={async(client,session)=>{
-   // Apply server durations to a monotonic request start, not the device wall clock.
    const start=performance.now();
    const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
    return [{tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
   }}
-  render={(rows,send,busy,commit)=>rows.map(board=>
-   <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit}/>)}/>;
+  render={(rows,send,busy,commit)=>page==='mission'?rows.map(board=>
+   <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit}/>):null}/>;
 }
