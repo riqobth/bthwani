@@ -74,3 +74,13 @@ SELECT merchants.save_pickup_branch(sqlc.arg(subject)::uuid,sqlc.arg(target_stor
 
 -- name: PublicPickupLocations :one
 SELECT merchants.public_pickup_locations(sqlc.arg(target_store)::bigint)::jsonb AS locations;
+
+-- name: ReadStoreAppearance :one
+SELECT merchants.read_appearance(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(operator_mode)::boolean)::jsonb AS result;
+
+-- name: ChangeStoreAppearance :one
+SELECT merchants.change_appearance(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(operator_mode)::boolean,
+ sqlc.arg(expected)::bigint,sqlc.arg(command)::text,sqlc.narg(value)::jsonb,sqlc.narg(restore)::bigint)::jsonb AS result;
+
+-- name: PublicStoreAppearance :one
+SELECT merchants.public_appearance(sqlc.arg(target)::bigint)::jsonb AS result;

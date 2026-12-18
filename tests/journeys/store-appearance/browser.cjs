@@ -1,0 +1,68 @@
+// Runs against an authorized synthetic local profile. Credentials arrive on stdin.
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {openMerchantSettings}=require('../_shared/merchant-navigation.cjs');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+async function run(){
+ const input=JSON.parse(readFileSync(0,'utf8'));
+ const fixture=process.argv[2]==='--fixture';
+ const [url,merchantCreds,operatorCreds]=fixture?input:[];
+ const {origins,merchant,operator}=fixture?{origins:{merchant:url,operator:url,customer:url},merchant:merchantCreds,operator:operatorCreds}:input;
+ const coverage=new BrowserCoverage();
+ const browser=await launchBrowser();
+ try{
+  const login=async(role,origin,[email,password])=>{
+   const page=await browser.newPage({viewport:{width:1200,height:850}});
+   if(fixture)await serveFixtureRole(page,origin,role);
+   await page.goto(origin);
+   await page.getByLabel('البريد الإلكتروني').fill(email);
+   await page.getByLabel('كلمة المرور').fill(password);
+   await page.getByRole('button',{name:'دخول',exact:true}).click();
+   if(fixture)await coverage.start(page,role,origin);
+   return page;
+  }
+  const request=async(page,origin,method,path,body)=>{
+   const r=await page.request.fetch(origin+path,{method,headers:{Origin:origin},...(body?{data:body}:{})});
+   assert.equal(r.status(),200,method+' '+path);
+   return r.json();
+  }
+  const m=await login('merchant',origins.merchant,merchant);
+  await m.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
+  const name='متجر اختبار المظهر '+Date.now();
+  const store=await request(m,origins.merchant,'POST','/stores',{name,requestId:require('node:crypto').randomUUID()});
+  const profile=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
+  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{...profile,city:'عدن',address:'شارع الاختبار',activity:'بقالة',stage:'submitted'});
+  const o=await login('operator',origins.operator,operator);
+  await o.getByText('مركز العمليات',{exact:true}).first().waitFor();
+  const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
+  const sub=submissions.find(v=>v.id===store.id);
+  assert.ok(sub,'submitted store');
+  await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
+  await m.reload();
+  await openMerchantSettings(m,'المظهر',name);
+  await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'بارز',exact:true}).click();
+  await m.getByLabel('اللون بصيغة HEX').fill('#2455E6');
+  await m.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
+  await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
+  await m.getByText('أُرسلت للمراجعة.',{exact:true}).waitFor();
+  await o.getByText('مظهر المتاجر',{exact:true}).first().click();
+  await o.getByLabel('رقم المتجر').fill(String(store.id));
+  await o.getByRole('button',{name:'فتح المظهر',exact:true}).click();
+  await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();
+  await o.getByText('تمت العملية.',{exact:true}).waitFor();
+  const customer=await browser.newPage();
+  if(fixture){await serveFixtureRole(customer,origins.customer,'customer');await coverage.start(customer,'customer',origins.customer);}
+  await customer.goto(origins.customer+'/store/'+store.id);
+  await customer.getByText(name,{exact:true}).first().waitFor();
+  const published=await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public');
+  assert.deepEqual(published,{template:'featured',accent:'#2455E6'});
+  const header=customer.getByText(name,{exact:true}).first().locator('xpath=../..');
+  assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 85, 230)');
+  console.log('PASS Merchant draft, Operator publication and Customer rendered appearance');
+ }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

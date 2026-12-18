@@ -18562,6 +18562,233 @@
           }
         }
       }
+    },
+    "/stores/{id}/appearance": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetMerchantStoreAppearance",
+        "responses": {
+          "200": {
+            "description": "Store appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ChangeMerchantStoreAppearance",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreAppearanceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Store appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      }
+    },
+    "/operator/stores/{id}/appearance": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetOperatorStoreAppearance",
+        "responses": {
+          "200": {
+            "description": "Store appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ChangeOperatorStoreAppearance",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreAppearanceChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Store appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      }
+    },
+    "/stores/{id}/appearance/public": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetPublicStoreAppearance",
+        "responses": {
+          "200": {
+            "description": "Store appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAppearance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -23451,6 +23678,89 @@
             "type": "string",
             "minLength": 16,
             "maxLength": 1398104
+          }
+        }
+      },
+      "StoreAppearance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "template",
+          "accent"
+        ],
+        "properties": {
+          "template": {
+            "type": "string",
+            "enum": [
+              "classic",
+              "featured"
+            ]
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          }
+        }
+      },
+      "StoreAppearanceState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "state",
+          "draft",
+          "publishedRevision",
+          "history"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "submitted",
+              "published"
+            ]
+          },
+          "draft": {
+            "$ref": "#/components/schemas/StoreAppearance"
+          },
+          "publishedRevision": {
+            "type": "string",
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StoreAppearanceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "command"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "command": {
+            "type": "string",
+            "pattern": "^(save|submit|publish|return|restore)$"
+          },
+          "value": {
+            "$ref": "#/components/schemas/StoreAppearance"
+          },
+          "restoreRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
           }
         }
       }

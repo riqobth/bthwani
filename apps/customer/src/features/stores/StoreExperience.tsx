@@ -1,3 +1,5 @@
+import {StoreHeader} from '@bthwani/ui-expo/store-header';
+import {type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
@@ -94,6 +96,15 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [query,setQuery]=useState('');
+ const [appearance,setAppearance]=useState<{id:number;value:StoreAppearance}|null>();
+ const [appearanceRetry,setAppearanceRetry]=useState(0);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: appearanceRetry explicitly retries the appearance read.
+ useEffect(()=>{
+  let active=true;
+  void api.publicStoreAppearance(store.id).then(value=>{if(active)setAppearance({id:store.id,value})},()=>{if(active)setAppearance(null)});
+  return ()=>{active=false};
+ },[api,store.id,appearanceRetry]);
+
  const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
  useEffect(()=>{
   let live=true;
@@ -115,15 +126,11 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
    <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
     <Stack flex={1} gap="sm">
-     <Row alignItems="center" gap="md">
-      <View style={{backgroundColor:theme.tint,borderRadius:18,padding:16}}>
-       <Feather name="shopping-bag" size={28} color={theme.accent}/>
-      </View>
-      <Stack flex={1} gap="xs">
-       <SectionTitle>{store.name}</SectionTitle>
+     {appearance?.id===store.id?<StoreHeader name={store.name} subtitle={store.activity+' · '+store.city}
+      appearance={appearance.value}/>:<Stack gap="xs"><SectionTitle>{store.name}</SectionTitle>
        <Body color="muted">{store.activity} · {store.city}</Body>
-      </Stack>
-     </Row>
+       {appearance===null?<Button variant="ghost" onPress={()=>setAppearanceRetry(n=>n+1)}>إعادة تحميل المظهر</Button>:null}
+      </Stack>}
      <Body color="muted">{store.address}</Body>
      {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
      <Row gap="xs" flexWrap="wrap">

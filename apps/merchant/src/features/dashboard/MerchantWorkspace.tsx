@@ -1,3 +1,4 @@
+import {StoreAppearanceEditor} from '../stores/StoreAppearanceEditor';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
 import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -171,7 +172,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setDraftName(unresolved.draft.name);
  }
  const [section,setSection]=useState<WorkspaceSection>('overview');
- const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'>('details');
+ const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'|'appearance'>('details');
  const theme=useDesignTheme();
  const [securityOpen,setSecurityOpen]=useState(false);
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
@@ -466,7 +467,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
           </Stack>
           <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع']] as const).map(([id,label])=>
+           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع'],['appearance','المظهر']] as const).map(([id,label])=>
             <Button key={id} compact selected={settingsSection===id} variant={settingsSection===id?'tonal':'ghost'}
              onPress={()=>setSettingsSection(id)}>{label}</Button>)}
           </Stack>
@@ -480,6 +481,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           <SectionContent active={settingsSection==='operations'||settingsSection==='hours'||settingsSection==='delivery'}>
           {availability?<AvailabilityPanel key={selected.id} section={settingsSection==='hours'||settingsSection==='delivery'?settingsSection:'operations'}
            availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
+          </SectionContent>
+          <SectionContent active={settingsSection==='appearance'}>
+           {settingsSection==='appearance'&&client&&session?<StoreAppearanceEditor key={selected.id} client={client} session={session} id={selected.id} name={selected.name}/>:null}
           </SectionContent>
           <SectionContent active={settingsSection==='branches'}>
            {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:<Body>بيانات الفروع غير متاحة حاليًا.</Body>}

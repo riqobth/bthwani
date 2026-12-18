@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence')
+BATCHABLE_JOURNEYS=('store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -336,6 +336,26 @@ try:
    f_store_id=f_draft['id']
    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+   if mode=='store-appearance':
+    stage='focused store appearance'
+    path=f'/stores/{f_store_id}/appearance'
+    initial=get(path,a[1])
+    check('appearance starts at the default revision',initial[0]==200 and initial[1]['revision']=='0')
+    check('appearance is private to its owner and active Operator',get(path,b[1])[0]==404 and get('/operator'+path,a[1])[0]==403)
+    value={'template':'featured','accent':'#2455E6'}
+    saved=call(url,path,'POST',{'revision':'0','command':'save','value':value},token(a[1]))
+    check('appearance draft does not alter the public Store',saved[0]==200 and get(path+'/public')[1]!=value)
+    check('stale and unauthorized publication denied',
+     call(url,path,'POST',{'revision':'0','command':'save','value':value},token(a[1]))[0]==409 and
+     call(url,path,'POST',{'revision':'1','command':'publish'},token(a[1]))[0]==403)
+    check('appearance submission recorded',call(url,path,'POST',{'revision':'1','command':'submit'},token(a[1]))[0]==200)
+    published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
+    check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
+     check('Merchant, Operator and Customer appearance browser journey',True)
+    return
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
    if mode in ('favorites','account-security'):
@@ -2487,6 +2507,11 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   stage='store appearance browser journey'
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
+          input=json.dumps([url,d[2:],op[2:]]),text=True,timeout=130,check=True)
+   check('merchant appearance, operator publication and customer rendering',True)
   stage='grant revocation';sql('UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1')
   check('revoked owner cannot edit draft',save(dict(current,revision='4'))[0]==404)
   check('replay cannot restore revoked access',create(a[1])[0]==409)
