@@ -2,11 +2,12 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm} from 'antd';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
+import {EscalationPanel} from './EscalationPanel';
 import {InternalNotes} from './InternalNotes';
 
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void}){
- const [filter,setFilter]=useState<'all'|'open'|'resolved'>('all');
+ const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
  const [list,setList]=useState<SupportCaseList>();
@@ -21,6 +22,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const pending=useRef(new Map<number,{requestId:string;body:string}>());
+ const escalations=useRef(new Map<number,{requestId:string;reason:string}>());
  const notePending=useRef(new Map<number,{requestId:string;body:string}>());
  const [locked,setLocked]=useState(false);
  const writing=useRef(false);
@@ -80,8 +82,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
    {page?.more&&tail?<Button disabled={busy} onClick={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
   </Space>
   {!selected?<Space wrap>
-   {(['all','open','resolved'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
-    onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':'الحالات المحلولة'}</Button>)}
+   {(['all','open','resolved','escalated'] as const).map(value=><Button key={value} type={filter===value?'primary':'default'} aria-pressed={filter===value} disabled={busy}
+    onClick={()=>{setFilter(value);setBefore(undefined);setBack([])}}>{value==='all'?'جميع الحالات':value==='open'?'الحالات المفتوحة':value==='resolved'?'الحالات المحلولة':'الحالات المصعّدة'}</Button>)}
   </Space>:null}
   {!selected?<Space wrap><Input aria-label="رقم حالة الدعم" value={lookup} onChange={e=>setLookup(e.target.value)}/>
    <Button disabled={busy||!Number.isSafeInteger(lookupId)} onClick={()=>select(lookupId)}>فتح الحالة بالرقم</Button></Space>:null}
@@ -91,6 +93,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'}>{m.body}</Card>)}
+   <EscalationPanel key={'escalation-'+detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
+    pending={escalations.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>

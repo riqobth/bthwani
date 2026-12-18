@@ -26,3 +26,8 @@ SELECT support.notification_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)
 
 -- name: OperatorQueue :one
 SELECT support.operator_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;
+
+-- name: ReadEscalation :one
+SELECT support.read_escalation(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+-- name: Escalate :one
+SELECT support.escalate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;

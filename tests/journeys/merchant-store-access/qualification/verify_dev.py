@@ -598,6 +598,17 @@ try:
      check('suspended Operator cannot read or write notes',get(notes,c[1])[0]==403 and add(note)[0]==403)
      check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',{'explanation':'تم توضيح الطلب'},token(c[1]))[0]==403)
      sql("UPDATE operators.operators SET state='active' WHERE person_id=3")
+     escalation=op_path+'/escalation'
+     intent={'requestId':'f0910000-0000-4000-8000-000000000001','reason':'تحتاج مراجعة إضافية'}
+     escalate=lambda data:call(url,escalation,'POST',data,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      escalated=list(pool.map(escalate,[intent,intent]))
+     check('escalation is private, attributable and idempotent',escalated[0]==escalated[1] and escalated[0][0]==200 and
+      escalated[0][1]['actorId']==3 and get(escalation,c[1])==escalated[0] and get(escalation,b[1])[0]==403 and
+      call(url,escalation,'POST',intent,token(b[1]))[0]==403 and 'تحتاج مراجعة إضافية' not in json.dumps(get(path,b[1])[1],ensure_ascii=False))
+     check('escalated queue and conflicting escalation are scoped',
+      [n['id'] for n in get(op+'?state=escalated',c[1])[1]['items']]==[case_id] and
+      escalate({**intent,'reason':'تغيير'})[0]==409)
      resolve=lambda note:call(url,op_path+'/resolve','POST',{'explanation':note},token(c[1]))
      check('resolution requires a valid public explanation',call(url,op_path+'/resolve','POST',None,token(c[1]))[0]==400 and
       resolve('سطر\nآخر')[0]==400 and resolve(' ')[0]==400)
@@ -608,6 +619,8 @@ try:
      resolution_text=resolved[1]['resolution']
      check('resolution is idempotent and does not mutate the order',resolved[1]['state']=='resolved' and
       resolve(resolution_text)==resolved and get(path,b[1])[1]['case']['resolution']==resolution_text and get('/orders/'+str(order_id),b[1])[1]==original[0])
+     check('resolution removes escalation from active queue and preserves replay',
+      get(op+'?state=escalated',c[1])[1]['items']==[] and escalate(intent)==escalated[0])
      check('resolved cases retain private notes but reject new notes',get(notes,c[1])[0]==200 and add(note)==notes_result[0] and
       add({**note,'requestId':'f0860000-0000-4000-8000-000000000099'})[0]==409)
      check('resolved cases reject new replies and preserve replay',send(reply)==replies[0] and

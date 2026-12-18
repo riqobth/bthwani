@@ -60,6 +60,29 @@ func (q *Queries) CreateCase(ctx context.Context, arg CreateCaseParams) ([]byte,
 	return result, err
 }
 
+const escalate = `-- name: Escalate :one
+SELECT support.escalate($1::uuid,$2::bigint,$3::uuid,$4::text)::jsonb AS result
+`
+
+type EscalateParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Reason     string
+}
+
+func (q *Queries) Escalate(ctx context.Context, arg EscalateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, escalate,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Reason,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCases = `-- name: ListCases :one
 SELECT support.list_cases($1::uuid,$2::boolean,$3::bigint)::jsonb AS result
 `
@@ -128,6 +151,22 @@ func (q *Queries) ReadCase(ctx context.Context, arg ReadCaseParams) ([]byte, err
 		arg.Target,
 		arg.BeforeID,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readEscalation = `-- name: ReadEscalation :one
+SELECT support.read_escalation($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReadEscalationParams struct {
+	Subject pgtype.UUID
+	Target  int64
+}
+
+func (q *Queries) ReadEscalation(ctx context.Context, arg ReadEscalationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readEscalation, arg.Subject, arg.Target)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -86,7 +86,7 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 	var raw []byte
 	var err error
 	if operator {
-		if len(r.URL.Query()["state"]) > 1 || (state != "all" && state != "open" && state != "resolved") {
+		if len(r.URL.Query()["state"]) > 1 || (state != "all" && state != "open" && state != "resolved" && state != "escalated") {
 			httpapi.WriteError(w, 400)
 			return
 		}
@@ -100,7 +100,7 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 			return false
 		}
 		for i, c := range p.Items {
-			if !validCase(c) || (operator && state != "all" && string(c.State) != state) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
+			if !validCase(c) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
 				return false
 			}
 		}
@@ -339,5 +339,47 @@ func (s Support) ListCustomerSupportNotificationHistory(w http.ResponseWriter, r
 			}
 		}
 		return true
+	})
+}
+
+func escalationResult(raw []byte) bool {
+	var e httpapi.SupportEscalation
+	return json.Unmarshal(raw, &e) == nil && httpapi.ValidSafeID(e.CaseId) && httpapi.ValidSafeID(e.ActorId) &&
+		!e.CreatedAt.IsZero() && httpapi.ValidTextField(e.Reason, 1000)
+}
+func (s Support) ReadOperatorSupportEscalation(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := s.subject(w, r, true)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.ReadEscalation(r.Context(), queries.ReadEscalationParams{Subject: subject, Target: id})
+	respond(w, raw, err, func(raw []byte) bool {
+		var e httpapi.SupportEscalation
+		return escalationResult(raw) && json.Unmarshal(raw, &e) == nil && e.CaseId == id
+	})
+}
+func (s Support) EscalateOperatorSupportCase(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := s.subject(w, r, true)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, ok := httpapi.DecodeStringFields(r.Body, 8192, "requestId", "reason")
+	key, keyOK := requestKey(f["requestId"])
+	if !ok || !keyOK || !httpapi.ValidTextField(f["reason"], 1000) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.Escalate(r.Context(), queries.EscalateParams{Subject: subject, Target: id, RequestKey: key, Reason: f["reason"]})
+	respond(w, raw, err, func(raw []byte) bool {
+		var e httpapi.SupportEscalation
+		return escalationResult(raw) && json.Unmarshal(raw, &e) == nil && e.CaseId == id && e.Reason == f["reason"]
 	})
 }

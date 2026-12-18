@@ -78,6 +78,23 @@ await op.getByText('إرسال الرد',{exact:true}).click();
 await op.getByText('لم يتأكد الإرسال. أعد محاولة الرد نفسه.',{exact:true}).waitFor();
 await op.getByText('إعادة محاولة الرد',{exact:true}).click();
 await op.getByText('سُجّل الرد.',{exact:true}).waitFor();
+if(process.env.BTHWANI_BROWSER_SCREENSHOT){
+ await op.locator('.ant-card').filter({hasText:'التصعيد الداخلي'}).last().screenshot({path:process.env.BTHWANI_BROWSER_SCREENSHOT});
+}
+await op.getByLabel('سبب التصعيد',{exact:true}).fill('تصعيد داخلي للاختبار');
+let escalationKey,escalationCalls=0;
+await op.route('**/operator/support/cases/*/escalation',async route=>{
+ if(route.request().method()!=='POST')return route.continue();
+ escalationCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(escalationCalls===1){escalationKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
+ assert.equal(key,escalationKey);return route.continue();
+});
+await op.getByText('تصعيد الحالة',{exact:true}).click();
+await op.getByText('لم يتأكد التسجيل. أعد محاولة التصعيد نفسه.',{exact:true}).waitFor();
+await op.getByText('إعادة محاولة التصعيد',{exact:true}).click();
+await op.getByText('سُجّل التصعيد الداخلي.',{exact:true}).waitFor();
+assert.equal(escalationCalls,2);
 await op.getByLabel('سبب الحل',{exact:true}).fill('تم توضيح حالة الطلب للعميل');
 await op.getByText('حل الحالة',{exact:true}).click();
 await op.getByText('حل الحالة وإيقاف الردود؟',{exact:true}).waitFor();
@@ -108,10 +125,12 @@ await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
 await buyer.getByText(title+' · محلولة',{exact:true}).waitFor();
 assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2);
+assert.equal(await buyer.getByText('تصعيد داخلي للاختبار',{exact:true}).count(),0);
 assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);
 assert.equal(await buyer.getByLabel('ملاحظة داخلية',{exact:true}).count(),0);
 await op.getByText('كل الحالات',{exact:true}).click();
 await op.getByText('الحالات المفتوحة',{exact:true}).click();
+await op.getByText('الحالات المصعّدة',{exact:true}).click();
 await op.getByText('الحالات المحلولة',{exact:true}).click();
 
 const caseLabel=await op.getByText(new RegExp('حالة [0-9]+ · '+title)).first().innerText();

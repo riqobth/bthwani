@@ -9,6 +9,7 @@ export type SupportNotification={id:number;caseId:number;kind:'reply'|'resolved'
 export type SupportNotificationHistoryItem=SupportNotification&{read:boolean};
 export type SupportNotificationHistoryPage={items:SupportNotificationHistoryItem[];more:boolean};
 export type SupportNotificationPage={items:SupportNotification[];more:boolean};
+export type SupportEscalation={caseId:number;actorId:number;reason:string;createdAt:string};
 export type SupportNote={id:number;body:string;createdAt:string};
 export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
@@ -19,6 +20,10 @@ function parseCase(v:unknown):SupportCase{
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
  if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
  return {id:v.id,orderId:v.orderId,subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
+}
+function parseEscalation(v:unknown,id:number):SupportEscalation{
+ if(!record(v)||Object.keys(v).length!==4||v.caseId!==id||!storeId(v.actorId)||!date(v.createdAt))throw new ServiceError(503);
+ return {caseId:id,actorId:v.actorId,reason:trimmedText(v.reason,1000,503),createdAt:v.createdAt};
 }
 function parseNotification(v:unknown):SupportNotification{
  if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||!storeId(v.caseId)||(v.kind!=='reply'&&v.kind!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
@@ -42,14 +47,14 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
  }
  function key(v:string){if(!isNonNilUuid(v)||v!==v.toLowerCase())throw new ServiceError(400)}
  return {
-  supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved')=>bounded(async(signal):Promise<SupportCaseList>=>{
+  supportCases:(s:Session,operator=false,before?:number,state?:'all'|'open'|'resolved'|'escalated')=>bounded(async(signal):Promise<SupportCaseList>=>{
    ids(undefined,before);
-   if(state!==undefined&&(!operator||!['all','open','resolved'].includes(state)))throw new ServiceError(400);
+   if(state!==undefined&&(!operator||!['all','open','resolved','escalated'].includes(state)))throw new ServiceError(400);
    const params={query:before===undefined?{}:{before}};const headers=writeHeaders(s);
    const r=operator?await api.GET('/operator/support/cases',{signal,headers,params:{query:{...params.query,...(state?{state}:{})}}}):await api.GET('/me/support/cases',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const result=page(r.data,parseCase,before,c=>c.latestMessageId);
-   if(state&&state!=='all'&&result.items.some(c=>c.state!==state))throw new ServiceError(503);
+   if(state&&state!=='all'&&result.items.some(c=>c.state!==(state==='escalated'?'open':state)))throw new ServiceError(503);
    return result;
   }),
   supportCase:(s:Session,id:number,operator=false,before?:number)=>bounded(async(signal):Promise<SupportCasePage>=>{
@@ -90,6 +95,18 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    ids(id);const r=await api.POST('/me/support/notifications/{id}/read',{signal,headers:writeHeaders(s),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!record(r.data)||Object.keys(r.data).length!==1||r.data.id!==id)throw new ServiceError(503);
+  }),
+  supportEscalation:(s:Session,id:number)=>bounded(async(signal):Promise<SupportEscalation|null>=>{
+   ids(id);const r=await api.GET('/operator/support/cases/{id}/escalation',{signal,headers:writeHeaders(s),params:{path:{id}}});
+   if(r.response.status===404)return null;
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   return parseEscalation(r.data,id);
+  }),
+  escalateSupportCase:(s:Session,id:number,requestId:string,reason:string)=>bounded(async(signal)=>{
+   ids(id);key(requestId);trimmedText(reason,1000,400);
+   const r=await api.POST('/operator/support/cases/{id}/escalation',{signal,headers:writeHeaders(s),params:{path:{id}},body:{requestId,reason}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const e=parseEscalation(r.data,id);if(e.reason!==reason)throw new ServiceError(503);return e;
   }),
   supportNotes:(s:Session,id:number,before?:number)=>bounded(async(signal):Promise<SupportNotePage>=>{
    ids(id,before);const r=await api.GET('/operator/support/cases/{id}/notes',{signal,headers:writeHeaders(s),params:{path:{id},query:before===undefined?{}:{before}}});
