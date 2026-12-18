@@ -141,3 +141,6 @@ SELECT commerce.send_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_orde
 -- name: ReadOrderDocument :one
 SELECT commerce.read_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;
+
+-- name: StoreOrderActivity :one
+SELECT commerce.store_order_activity(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS activity;

@@ -691,6 +691,22 @@ func (q *Queries) SendOrderMessage(ctx context.Context, arg SendOrderMessagePara
 	return result, err
 }
 
+const storeOrderActivity = `-- name: StoreOrderActivity :one
+SELECT commerce.store_order_activity($1::uuid,$2::bigint)::jsonb AS activity
+`
+
+type StoreOrderActivityParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeOrderActivity, arg.Subject, arg.StoreID)
+	var activity []byte
+	err := row.Scan(&activity)
+	return activity, err
+}
+
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order($1::uuid, $2::bigint,
  $3::bigint, $4::bigint, $5::text)::bigint AS revision

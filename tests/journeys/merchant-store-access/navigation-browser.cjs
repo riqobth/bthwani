@@ -15,12 +15,13 @@ async function run(){
    await page.getByRole('button',{name:'دخول',exact:true}).click();
    const button=name=>page.getByRole('button',{name,exact:true});
    await button('نظرة عامة').waitFor();
-   const counts=page.getByTestId('merchant-overview-counts');
-   const first=await counts.getByText('طلبات الصفحة الحالية',{exact:true}).boundingBox();
-   const second=await counts.getByText('بانتظار القبول',{exact:true}).boundingBox();
-   assert.ok(first&&second);
-   if(width===430)assert.ok(second.y>first.y);
-   else assert.ok(Math.abs(second.y-first.y)<5);
+   const counts=page.getByTestId('merchant-store-order-activity');
+   await counts.getByText(/إجمالي الطلبات/).waitFor();
+   const first=await counts.getByTestId('activity-status-pending').boundingBox();
+   const second=await counts.getByTestId('activity-status-accepted').boundingBox();
+   const third=await counts.getByTestId('activity-status-ready').boundingBox();
+   assert.ok(first&&second&&third);
+   assert.ok(Math.abs(second.y-first.y)<5&&third.y>first.y);
    if(width===430){
     await button('المزيد').click();
     await button('إعدادات المتجر').click();

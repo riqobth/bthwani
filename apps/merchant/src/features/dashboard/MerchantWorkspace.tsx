@@ -465,7 +465,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy}/>:null}
        <Stack {...(wide?{flex:1}:{})} gap="lg">
         {wide?header:null}
-        {section==='overview'?<MerchantOverview wide={wide} activity={profile?.activity??''} orders={orders}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}

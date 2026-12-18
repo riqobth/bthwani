@@ -1871,3 +1871,23 @@ test('appearance responses reject malformed and unexpected fields',async()=>{
   assert.deepEqual(await c.publicStoreAppearance(7),{template:'classic',accent:'#176344'});
  }finally{global.fetch=originalFetch}
 });
+
+test('Store activity validates scope, period and counts and preserves denial',async()=>{
+ const api=client('native');
+ const activity={storeId:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts:{pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0}};
+ try{
+  const calls=fixture(activity);
+  assert.deepEqual(await api.storeOrderActivity(native,7),activity);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/order-activity');
+  for(const invalid of [{...activity,storeId:8},{...activity,from:'invalid'},
+   {...activity,until:'2026-12-09T00:00:00Z'},
+   {...activity,counts:{...activity.counts,pending:-1}},
+   {...activity,counts:{...activity.counts,extra:1}},{...activity,extra:true}]){
+   fixture(invalid);await assert.rejects(api.storeOrderActivity(native,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(api.storeOrderActivity(native,7),rejected(404));
+  const blocked=fixture(activity);await assert.rejects(api.storeOrderActivity(native,0),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});

@@ -28,6 +28,7 @@ export type CustomerOrderPage=OrderPage;
 export type OrderPageFilter=NonNullable<paths['/stores/{id}/orders/page']['get']['parameters']['query']>['state'];
 export type CustomerOrderFilter=NonNullable<paths['/orders/page']['get']['parameters']['query']>['state'];
 export type Order=components['schemas']['Order'];
+export type StoreOrderActivity=components['schemas']['StoreOrderActivity'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type HandoverMethod=components['schemas']['HandoverMethod'];
 export type DeliverySource=components['schemas']['DeliverySource'];
