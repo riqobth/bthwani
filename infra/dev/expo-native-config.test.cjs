@@ -1,0 +1,40 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const nativeConfig = require('./expo-native-config.cjs');
+
+test('validates Android Firebase configuration and requires build inputs', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'bthwani-expo-config-'));
+  const keys = ['GOOGLE_SERVICES_JSON', 'GOOGLE_MAPS_ANDROID_API_KEY', 'EAS_BUILD_PLATFORM'];
+  const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const config = { android: { package: 'com.bthwani.test', config: { other: true } } };
+  try {
+    for (const key of keys) delete process.env[key];
+    assert.equal(nativeConfig(config, directory).android.googleServicesFile, undefined);
+    process.env.EAS_BUILD_PLATFORM = 'android';
+    assert.throws(() => nativeConfig(config, directory), /require Firebase/);
+    const file = path.join(directory, 'google-services.json');
+    fs.writeFileSync(file, JSON.stringify({ client: [{ client_info: {
+      android_client_info: { package_name: 'com.bthwani.wrong' }
+    } }] }));
+    process.env.GOOGLE_MAPS_ANDROID_API_KEY = 'test-key';
+    assert.throws(() => nativeConfig(config, directory), /does not match/);
+    fs.writeFileSync(file, JSON.stringify({ client: [{ client_info: {
+      android_client_info: { package_name: 'com.bthwani.test' }
+    } }] }));
+    const result = nativeConfig(config, directory);
+    assert.equal(result.android.googleServicesFile, file);
+    assert.equal(result.android.config.googleMaps.apiKey, 'test-key');
+    assert.equal(result.android.config.other, true);
+    process.env.GOOGLE_SERVICES_JSON = file;
+    assert.equal(nativeConfig(config, '/missing').android.googleServicesFile, file);
+  } finally {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key];
+      else process.env[key] = saved[key];
+    }
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});

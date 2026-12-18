@@ -6,6 +6,7 @@ import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import type { CatalogAttempt } from './catalog-attempt';
+import { CatalogDocumentImport } from './CatalogDocumentImport';
 import { FixedPackForm } from './FixedPackForm';
 import { OfferEditForm,type OfferUpdateOutcome } from './OfferEditForm';
 import { SharedOfferForm } from './SharedOfferForm';
@@ -37,6 +38,7 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
  const [currency,setCurrency]=useState(privateAttempt?.currency??'YER');
  const [stock,setStock]=useState(privateAttempt?String(privateAttempt.stockQty):'1');
  const [packForm,setPackForm]=useState(false);
+ const [documentForm,setDocumentForm]=useState(false);
  const [submitting,setSubmitting]=useState(false);
  const submittingRef=useRef(false);
 
@@ -123,8 +125,11 @@ export function CatalogPanel({ items, busy, pending, creationBlocked, detail, on
    )}
    <Stack gap="sm">
     <Body align="right">إضافة صنف جديد</Body>
+    {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setDocumentForm(true)}>اختيار مستند أصناف</Button>:null}
+    {!pending&&documentForm?<CatalogDocumentImport busy={formLocked} onClose={()=>setDocumentForm(false)}
+     onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setDocumentForm(false)}}/>:null}
     <Field align="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
-    {!pending&&!packForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
+    {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
     {!pending&&packForm?<FixedPackForm busy={formLocked} currency={currency.trim()} onClose={()=>setPackForm(false)}
      onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setStock(String(pack.stockQty));setPackForm(false)}}/>:null}
     <Field align="right" aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />

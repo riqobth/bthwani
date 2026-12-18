@@ -114,6 +114,39 @@ and map rendering. EAS development profiles exist. Verify project ownership,
 archive contents, credentials and authorized costs before a remote build.
 Changing native modules or their configuration requires a new build.
 
+## Development cloud configuration
+
+A separate Google Cloud project with Firebase enabled was created for native
+development. Android Firebase apps are registered for the Customer, Merchant
+and Captain development package IDs. Firebase and Google Cloud share the
+same project. Each Android Maps key is restricted to its package, the
+existing EAS signing certificate and the Maps SDK for Android API. Recheck
+restrictions when signing credentials change.
+
+The three EAS development environments contain `GOOGLE_SERVICES_JSON` as a
+secret file and `GOOGLE_MAPS_ANDROID_API_KEY` as a sensitive variable.
+Local equivalents are ignored by Git. The shared Expo configuration checks
+the Firebase package ID and refuses an Android EAS build without both
+inputs. Never commit service account credentials or API key material.
+
+Billing is not linked. Google Maps requires an appropriately billed project
+and the enabled SDK. Linking billing and authorizing costs require an owner
+decision. FCM server delivery credentials and iOS APNs configuration remain
+unprovisioned. Android registration alone does not establish push delivery.
+See [Google Maps setup](https://developers.google.com/maps/documentation/android-sdk/get-api-key).
+
+Local checks include `node --test infra/dev/expo-native-config.test.cjs`,
+application TypeScript and the client qualification tests. Merchant CSV
+selection validates a bounded UTF-8 document and lets the merchant confirm
+one row into the existing product form. It does not upload the document or
+perform bulk creation. Device selection remains to be verified.
+
+No EAS remote build has been started. Before requesting one, finish the
+affected product journeys and their backend authorization, data handling,
+failure recovery and local verification. Device-only behavior remains
+unverified until a suitable native binary is available. Remote build
+authorization and costs must be reviewed separately.
+
 ## References
 
 - [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/)
