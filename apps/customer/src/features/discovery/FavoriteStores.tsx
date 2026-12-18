@@ -25,7 +25,7 @@ export function FavoriteButton({client,session,id}:{client:Client;session:Sessio
  }
  return <Stack gap="xs">
   {saved!==undefined?<Button variant="secondary" selected={saved} disabled={busy} onPress={()=>void change()}>{saved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>:null}
-  {error?<><Body role="alert" align="right">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button></>:null}
+  {error?<><Body role="alert">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button></>:null}
  </Stack>;
 }
 export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client:Client;session:Session;onOpen:(id:number)=>void;initialOpen?:boolean}){

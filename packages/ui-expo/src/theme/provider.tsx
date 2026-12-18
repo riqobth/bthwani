@@ -1,5 +1,5 @@
-import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
-import {Platform,useColorScheme} from 'react-native';
+import {createContext,useContext,useState,type ReactNode} from 'react';
+import {useColorScheme} from 'react-native';
 import {useFonts} from 'expo-font';
 import {themes,font,typography,type DesignTheme as Theme} from '@bthwani/design-tokens';
 
@@ -28,11 +28,5 @@ export function ThemeProvider({children,initialAppearance='system'}:{children:Re
  const scheme=useColorScheme();
  const [appearance,setAppearance]=useState<Appearance>(initialAppearance);
  const [fontsReady]=useFonts(fontAssets);
- useEffect(()=>{
-  if(Platform.OS==='web'&&typeof document!=='undefined'){
-   document.documentElement.lang='ar';
-   document.documentElement.dir='rtl';
-  }
- },[]);
  return <DesignContext.Provider value={{theme:(appearance==='system'?scheme:appearance)==='dark'?themes.dark:themes.light,fontsReady,appearance,setAppearance}}>{children}</DesignContext.Provider>;
 }

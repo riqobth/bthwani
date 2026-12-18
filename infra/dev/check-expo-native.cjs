@@ -19,6 +19,10 @@ for(const role of roles){
   .map(p=>p.$?.['android:name']));
  const info=mods?.ios?.infoPlist;
  assert.ok(info,role+': missing iOS introspection');
+ const application=mods?.android?.manifest?.manifest?.application?.[0]?.$;
+ assert.equal(application?.['android:supportsRtl'],'true',role+': native RTL support');
+ assert.equal(info.ExpoLocalization_forcesRTL,true,role+': Arabic layout');
+ assert.deepEqual(info.CFBundleLocalizations,['ar'],role+': supported language');
  assert.equal(config.android?.package,'com.bthwani.'+role+'.dev');
  assert.equal(config.ios?.bundleIdentifier,'com.bthwani.'+role+'.dev');
  for(const permission of ['RECORD_AUDIO','ACCESS_FINE_LOCATION'])

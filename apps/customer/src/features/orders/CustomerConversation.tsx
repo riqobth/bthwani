@@ -22,7 +22,7 @@ export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()
   render={([order],_send,_busy,_commit,reader)=><Stack gap="md">
    {order==='unavailable'?<Body role="alert">تعذّر تحميل الطلب. حدّث المحاولة.</Body>:
     !order||order==='missing'?<Body>الطلب غير متاح لهذا الحساب.</Body>:<>
-     <Body align="right" emphasis="strong">طلب رقم {order.id}</Body>
+     <Body emphasis="strong">طلب رقم {order.id}</Body>
      <OrderConversation client={reader.client} session={reader.session} orderId={order.id} initialOpen
       canSend={['pending','accepted','ready'].includes(order.status)}/>
     </>}

@@ -33,13 +33,13 @@ export function PasswordPanel({client,session}:{client:Client;session:Session}){
  }
  return <Stack gap="sm" padding="md" background="surface" radius="card">
   <Button variant="ghost" expanded={open} disabled={busy} onPress={()=>{setOpen(v=>!v);setPassword('');setConfirm('');setShown(false);setMessage('')}}>تغيير كلمة المرور</Button>
-  {message?<Body role="status" align="right">{message}</Body>:null}
+  {message?<Body role="status">{message}</Body>:null}
   {open?<><Field label="كلمة المرور الجديدة" secureTextEntry={!shown} autoComplete="new-password" value={password} onChangeText={setPassword} disabled={busy}/>
    <Field label="تأكيد كلمة المرور الجديدة" secureTextEntry={!shown} autoComplete="new-password" value={confirm} onChangeText={setConfirm} disabled={busy}/>
    <Button variant="ghost" disabled={busy} onPress={()=>setShown(v=>!v)}>{shown?"إخفاء كلمة المرور":"إظهار كلمة المرور"}</Button>
    <Button disabled={busy||!password||password!==confirm} onPress={()=>void save()}>حفظ كلمة المرور</Button></>:null}
   {confirmRevoke?<Stack gap="sm">
-   <Body align="right">سيتم إنهاء جميع الجلسات الأخرى لحسابك. هل تريد المتابعة؟</Body>
+   <Body>سيتم إنهاء جميع الجلسات الأخرى لحسابك. هل تريد المتابعة؟</Body>
    <Button variant="danger" disabled={busy} onPress={()=>void revoke()}>تأكيد إنهاء الجلسات الأخرى</Button>
    <Button variant="ghost" disabled={busy} onPress={()=>setConfirmRevoke(false)}>إلغاء</Button>
   </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setConfirmRevoke(true)}>إنهاء الجلسات الأخرى</Button>}

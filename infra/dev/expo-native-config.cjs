@@ -21,6 +21,13 @@ module.exports = function nativeConfig(config, appDirectory) {
   }
   return {
     ...config,
+    // Arabic is the product language. Let Expo configure native RTL before
+    // React Native initializes its layout engine.
+    plugins: [
+      ...(config.plugins ?? []).filter(plugin =>
+        (Array.isArray(plugin) ? plugin[0] : plugin) !== 'expo-localization'),
+      ['expo-localization', { supportsRTL: true, forcesRTL: true, supportedLocales: ['ar'] }],
+    ],
     android: {
       ...config.android,
       ...(hasServices ? { googleServicesFile: servicesFile } : {}),

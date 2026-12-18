@@ -56,9 +56,9 @@ export function ForegroundAlertSettings({ appRole:role }: { appRole: Role }) {
     finally { setBusy(false); }
   }
   return <Stack gap="sm">
-    <Body align="right">إعداد هذا الجهاز لتنبيهات التطبيق عند فتحه فقط. لا تصل هذه التنبيهات عند إغلاقه.</Body>
+    <Body>إعداد هذا الجهاز لتنبيهات التطبيق عند فتحه فقط. لا تصل هذه التنبيهات عند إغلاقه.</Body>
     <Button disabled={busy} onPress={() => void toggle()}>{on ? 'إيقاف التنبيهات أثناء الفتح' : 'تفعيل التنبيهات أثناء الفتح'}</Button>
-    {message ? <Body role="status" align="right">{message}</Body> : null}
+    {message ? <Body role="status">{message}</Body> : null}
   </Stack>;
 }
 

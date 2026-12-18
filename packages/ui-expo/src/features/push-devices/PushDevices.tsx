@@ -103,7 +103,7 @@ export function PushDeviceSettings({ appRole:role, client, session }: { appRole:
     finally { setBusy(false); }
   }
   return <Stack gap="sm">
-    <Body align="right">إشعارات Android في الخلفية للرسائل وعروض الكابتن. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.</Body>
+    <Body>إشعارات Android في الخلفية للرسائل وعروض الكابتن. يطبق الجهاز قيوده على التسليم. تتطلب إعداد خادم FCM. إعداد هذا الجهاز مستقل عن الحساب.</Body>
     <Body color="muted">{on ? active ? 'الجهاز مسجّل' : 'بانتظار تسجيل الجهاز' : 'غير مفعّلة'}</Body>
     <Button disabled={busy} onPress={() => void toggle()}>{on ? 'إيقاف إشعارات الخلفية' : 'تفعيل إشعارات الخلفية'}</Button>
     {message ? <Body role="status">{message}</Body> : null}

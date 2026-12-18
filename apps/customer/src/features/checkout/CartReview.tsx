@@ -158,14 +158,14 @@ export function CartReview({review,offers,busy,locked,signedIn,store,savedAddres
        </Button>;
       })}
      </Row>
-     <Field align="right" aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
-     <Field align="right" aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
+     <Field aria-label="اسم المستلم" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName}/>
+     <Field aria-label="عنوان التوصيل" placeholder="عنوان التوصيل" maxLength={240} value={address} disabled={busy||effectiveAreaId===undefined} onChangeText={value=>{if(effectiveAreaId!==undefined)setStreet({areaId:effectiveAreaId,value})}}/>
      {effectiveAreaId!==undefined?<AddressLocation key={effectiveAreaId} disabled={busy}
       onApply={value=>setStreet({areaId:effectiveAreaId,value})}/>:null}
     </Stack>:null}
    </Stack>:null}
    {effectiveMethod==='pickup'&&(branches.length>0||pickupSelection)?<Stack gap="sm" testID="checkout-pickup-branches">
-    <Body emphasis="strong" align="right">مكان الاستلام</Body>
+    <Body emphasis="strong">مكان الاستلام</Body>
     {stalePickup?<Body role="alert" color="warning">تغيّر فرع الاستلام المختار. اختر موقعًا متاحًا قبل التأكيد.</Body>:null}
     <Button compact selected={!pickupSelection} disabled={busy} onPress={()=>setPickupSelection(undefined)}>عنوان المتجر الأصلي</Button>
     {branches.map(location=><Button key={location.branchId} compact disabled={busy}

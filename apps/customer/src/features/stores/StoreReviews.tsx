@@ -22,7 +22,7 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
   {open?<>{error?<><Body role="alert">تعذّر تحميل المراجعات.</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة المحاولة</Button></>:
    !page?<Body role="status">جارٍ التحميل…</Body>:!page.items.length?<Body>لا توجد مراجعات منشورة بعد.</Body>:
    page.items.map(v=><Stack key={v.id} gap="xs" padding="sm" background="surface" radius="card">
-    <Body emphasis="strong">{v.score} من 5 · {date(v.publishedAt)}</Body><Body align="right">{v.body}</Body>
+    <Body emphasis="strong">{v.score} من 5 · {date(v.publishedAt)}</Body><Body>{v.body}</Body>
    </Stack>)}
    {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>المراجعات الأحدث</Button>:null}
    {page?.more?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>المراجعات الأقدم</Button>:null}
@@ -52,15 +52,15 @@ export function CustomerReviewPanel({client,session,id}:{client:Client;session:S
   }finally{writing.current=false;setBusy(false)}
  }
  return <Stack gap="sm" padding="md" background="surface" radius="card">
-  <Body emphasis="strong" align="right">مراجعتك النصية للمتجر</Body>
+  <Body emphasis="strong">مراجعتك النصية للمتجر</Body>
   {error?<Body role="alert">{error}</Body>:null}
   {!review?<Button variant="ghost" onPress={()=>{setError('');setVersion(v=>v+1)}}>تحديث المراجعة</Button>:
    review.state!=='none'?<>
     <Body role="status">{review.state==='pending'?'بانتظار مراجعة المشغل':review.state==='published'?'نُشرت المراجعة':'لم تُنشر المراجعة'}</Body>
-    <Body align="right">{review.body}</Body>
+    <Body>{review.body}</Body>
    </>:confirm?<>
-    <Body align="right">ستظهر هذه المراجعة للزوار بعد موافقة المشغل. لا تضف بيانات شخصية. لا يمكن تعديلها بعد الإرسال.</Body>
-    <Body align="right">{body}</Body>
+    <Body>ستظهر هذه المراجعة للزوار بعد موافقة المشغل. لا تضف بيانات شخصية. لا يمكن تعديلها بعد الإرسال.</Body>
+    <Body>{body}</Body>
     <Button disabled={busy} onPress={()=>void submit()}>{uncertain?'إعادة محاولة المراجعة':'تأكيد إرسال المراجعة'}</Button>
     {!uncertain?<Button variant="ghost" disabled={busy} onPress={()=>setConfirm(false)}>رجوع</Button>:null}
    </>:<>

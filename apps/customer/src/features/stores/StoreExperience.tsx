@@ -69,7 +69,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
     <Button compact variant="tonal" aria-label={'إضافة '+item.title} disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
     <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
-     <Field aria-label={'كمية '+item.title} align="center" direction="ltr" keyboardType="numeric"
+     <Field aria-label={'كمية '+item.title} align="center" keyboardType="numeric"
       value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
     </View>
     <Button compact variant="tonal" aria-label={'إنقاص '+item.title} disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>

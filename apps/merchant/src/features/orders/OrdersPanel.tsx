@@ -53,12 +53,12 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
  }
  return (
   <Stack gap="md">
-   <SectionTitle align="right">طلبات المتجر</SectionTitle>
+   <SectionTitle>طلبات المتجر</SectionTitle>
    <Row gap="sm" flexWrap="wrap">
     {filters.map(([id,label])=><Button key={id} selected={id===filter&&lookup===null} disabled={busy} variant={id===filter&&lookup===null?'tonal':'secondary'} onPress={()=>{if(id!==filter||lookup!==null){setLookupText('');onFilter(id)}}}>{label}</Button>)}
    </Row>
    <Stack gap="xs" testID="merchant-order-lookup">
-    <Field aria-label="رقم الطلب" placeholder="رقم الطلب" align="right" keyboardType="numeric"
+    <Field aria-label="رقم الطلب" placeholder="رقم الطلب" keyboardType="numeric"
      value={lookupText} onChangeText={setLookupText} disabled={busy}/>
     <Row gap="sm" flexWrap="wrap">
      <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
@@ -67,39 +67,39 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
      {lookup!==null?<Button variant="ghost" disabled={busy} onPress={()=>{setLookupText('');onCloseLookup()}}>العودة إلى قائمة الطلبات</Button>:null}
     </Row>
    </Stack>
-   {lookup!==null?<Body align="right" role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
-    filter==='follow_up'?<Body align="right" color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
+   {lookup!==null?<Body role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
+    filter==='follow_up'?<Body color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
-   {orders===null?<Body align="right" role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
-    <Body align="right">{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
+   {orders===null?<Body role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
+    <Body>{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
     orders.map(order => {
      const report=order.afterDeliveryReview;
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-      <Body align="right">
+      <Body>
        طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
       </Body>
-      {order.totalMinor===0?<Body align="right">لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
-      {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-       order.handoverMethod==='pickup'?<Body align="right">{order.pickupLocation?
+      {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
+      {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+       order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
-      {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
+      {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
       {order.deliveryStatus ? (
-       <Body align="right">{deliveryLabel[order.deliveryStatus]}</Body>
+       <Body>{deliveryLabel[order.deliveryStatus]}</Body>
       ) : null}
       {report?<Stack gap="xs" padding="sm" borderWidth={1} borderColor="border" radius="medium">
-       <Body align="right">بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]}</Body>
-       {report.acknowledgedAt?<Body align="right" role="status">تم تأكيد استلام البلاغ.</Body>:<>
-        <Body align="right">التأكيد للاستلام فقط؛ لا يوافق على إرجاع أو استرداد.</Body>
+       <Body>بلاغ ما بعد التسليم: {{missing_item:'صنف ناقص',wrong_item:'صنف مختلف',damaged_item:'صنف تالف'}[report.reason]}</Body>
+       {report.acknowledgedAt?<Body role="status">تم تأكيد استلام البلاغ.</Body>:<>
+        <Body>التأكيد للاستلام فقط؛ لا يوافق على إرجاع أو استرداد.</Body>
         <Button disabled={busy} onPress={()=>onAcknowledgeReview(order.id)}>تأكيد استلام البلاغ</Button>
        </>}
       </Stack>:null}
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       {order.items.map(line => (
-       <Body key={line.itemId} align="right">
+       <Body key={line.itemId}>
         • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
        </Body>
       ))}
@@ -107,7 +107,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (
        <Stack gap="sm">
-        <Body align="right" role="status">
+        <Body role="status">
          {decision.action==='reject'?'سيُرفض هذا الطلب ويُحرَّر حجز منتجاته.':
           order.deliveryStatus==='authorized'?'ألغِ إذن الاستلام فقط إذا كانت الشحنة لا تزال في المتجر.':
            'سيُلغى إسناد المهمة إلى الكابتن الحالي.'}
@@ -163,9 +163,9 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
         order.handoverMethod === 'delivery' ?
-        <Body align="right" color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
+        <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
         order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
-        <Body align="right" color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
+        <Body color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
         <Button
          variant="primary"
          disabled={busy}

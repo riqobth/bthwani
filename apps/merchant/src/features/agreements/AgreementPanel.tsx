@@ -33,7 +33,7 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
     <Body color="muted">فترة السريان بتوقيت عدن</Body>
     <Body>من {dateLabel(v.effectiveFrom)}</Body>
     <Body>حتى {dateLabel(v.effectiveUntil)} (غير مشمول)</Body>
-    <Body color="muted" direction="ltr"> {v.versionId}</Body>
+    <Body color="muted"> {v.versionId}</Body>
    </Stack>
    {!v.consented&&Date.parse(v.effectiveUntil)>Date.now()?(confirm===v.versionId?<Stack gap="sm" background="control" padding="md" radius="control">
     <Body emphasis="strong">تأكيد الموافقة على هذه النسخة التجريبية</Body>

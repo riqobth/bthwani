@@ -108,20 +108,20 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
  return <Stack gap="sm" testID={`order-conversation-${orderId}`}>
   <Button variant="ghost" expanded={open} onPress={()=>{setRecording(false);setOpen(v=>!v)}}>{open?'إغلاق محادثة الطلب':'محادثة الطلب'}</Button>
   {open?<Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-   {notice?<Body align="right" role="status">{notice}</Body>:null}
-   {page===undefined?<Body align="right" role="status">جارٍ قراءة المحادثة…</Body>:
+   {notice?<Body role="status">{notice}</Body>:null}
+   {page===undefined?<Body role="status">جارٍ قراءة المحادثة…</Body>:
     page==='unavailable'?<Stack gap="xs">
-     <Body align="right" role="alert">تعذّرت قراءة المحادثة.</Body>
+     <Body role="alert">تعذّرت قراءة المحادثة.</Body>
      <Button disabled={sending} onPress={()=>setVersion(n=>n+1)}>إعادة القراءة</Button>
     </Stack>:<>
-     {!page.items.length?<Body align="right">لا توجد رسائل في هذه الصفحة.</Body>:null}
+     {!page.items.length?<Body>لا توجد رسائل في هذه الصفحة.</Body>:null}
      {[...page.items].reverse().map(message=><Stack key={message.id} gap="xs" padding="sm" radius="medium"
       background={message.role===(storeId===undefined?'customer':'merchant')?'tint':'surface'}>
-      <Body align="right" emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
-      <Body align="right">{message.body}</Body>
+      <Body emphasis="strong">{message.role==='customer'?'العميل':'التاجر'}</Body>
+      <Body>{message.body}</Body>
       {message.audio?<MessageAudio client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
       {message.document?<MessageDocument client={client} session={session} orderId={orderId} storeId={storeId} messageId={message.id}/>:null}
-      <Body align="right" color="muted">{formatDate(message.sentAt)}</Body>
+      <Body color="muted">{formatDate(message.sentAt)}</Body>
      </Stack>)}
      {before===undefined&&page.items[0]?<Button variant="ghost" disabled={marking||sending}
       onPress={()=>{if(page.items[0])void markRead(page.items[0].id)}}>تحديد الرسائل كمقروءة</Button>:null}
@@ -140,7 +140,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
     {!pending&&!audio&&!document?<Button variant="secondary" disabled={sending||recording||picking}
      onPress={()=>void selectDocument()}>اختيار مستند PDF</Button>:null}
     {document?<Stack gap="sm">
-     <Body align="right">تم اختيار مستند PDF للمحادثة.</Body>
+     <Body>تم اختيار مستند PDF للمحادثة.</Body>
      <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال المستند</Button>
      <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setDocument(null)}>حذف المستند المختار</Button>
     </Stack>:null}
@@ -149,7 +149,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
      <Button disabled={sending||!!pending} onPress={()=>void send()}>إرسال التسجيل الصوتي</Button>
      <Button variant="ghost" disabled={sending||!!pending} onPress={()=>setAudio(null)}>حذف التسجيل</Button>
     </Stack>:null}
-    <Field align="right" aria-label="نص الرسالة" label="نص الرسالة" value={draft} onChangeText={setDraft}
+    <Field aria-label="نص الرسالة" label="نص الرسالة" value={draft} onChangeText={setDraft}
      maxLength={1000} disabled={sending||!!pending}/>
     {(!audio&&!document)||pending?<Button variant="primary" disabled={sending||recording||picking||(!pending&&!validOrderMessageBody(draft.trim()))}
      onPress={()=>void send()}>{pending?'إعادة محاولة الرسالة نفسها':'إرسال الرسالة'}</Button>:null}

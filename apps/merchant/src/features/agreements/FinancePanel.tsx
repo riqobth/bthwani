@@ -23,7 +23,7 @@ export function FinancePanel({wallets,walletState,busy,onWallets,versions,onLoad
     wallets.length? <Stack flexDirection="row" flexWrap="wrap" gap="md">
      {wallets.map(w=><Stack key={w.accountId} background="control" radius="control" padding="md" gap="xs">
       <Body color="muted">الرصيد · {w.currency}</Body>
-      <Body emphasis="strong" direction="ltr">{w.balanceMinor.toLocaleString('en-US')} {w.currency}</Body>
+      <Body emphasis="strong">{w.balanceMinor.toLocaleString('en-US')} {w.currency}</Body>
       <Body color="muted">بالوحدات النقدية الصغرى</Body>
      </Stack>)}
     </Stack>:<Body color="muted">لا توجد محافظ معروضة لهذا الحساب.</Body>}

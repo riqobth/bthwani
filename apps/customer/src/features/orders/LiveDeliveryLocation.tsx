@@ -41,7 +41,7 @@ export function LiveDeliveryLocation({client,session,id}:{client:Client;session:
   {open&&point?<>
    <Body color="muted">آخر تحديث {new Date(point.updatedAt).toLocaleTimeString('ar')}</Body>
    <LiveLocationMap coordinate={point}/>
-   <Body direction="ltr">{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Body>
+   <Body>{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Body>
   </>:null}
  </Stack>;
 }

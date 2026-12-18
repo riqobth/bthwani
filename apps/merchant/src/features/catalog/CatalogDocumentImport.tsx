@@ -49,19 +49,19 @@ export function CatalogDocumentImport({ busy, onApply, onClose }: {
     }
   }
   return <Stack gap="sm">
-    <Body align="right">اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
-    <Body align="left">title,unit,priceMinor,currency,stockQty</Body>
+    <Body>اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
+    <Body>title,unit,priceMinor,currency,stockQty</Body>
     <Button disabled={busy || loading} onPress={() => {
       setTemplateError(false);
       void shareCatalogTemplate().catch(() => setTemplateError(true));
     }}>تنزيل أو مشاركة قالب CSV</Button>
-    {templateError ? <Body align="right">تعذر فتح القالب على هذا الجهاز. حاول مجددًا.</Body> : null}
+    {templateError ? <Body>تعذر فتح القالب على هذا الجهاز. حاول مجددًا.</Body> : null}
     <Button disabled={busy || loading} onPress={() => void select()}>اختيار ملف الأصناف</Button>
-    {error ? <Body align="right">تعذر قراءة الملف. تحقق من الحجم والأعمدة والقيم الصحيحة ثم أعد المحاولة.</Body> : null}
+    {error ? <Body>تعذر قراءة الملف. تحقق من الحجم والأعمدة والقيم الصحيحة ثم أعد المحاولة.</Body> : null}
     {rows.map(row => <Button key={row.line} disabled={busy || loading}
       onPress={() => setSelected(row)}>اختيار الصف {row.line - 1} — {row.title}</Button>)}
     {selected ? <Stack gap="sm">
-      <Body align="right">سيستبدل اختيار {selected.title} بيانات نموذج الصنف الحالي. راجعها قبل إضافة المنتج.</Body>
+      <Body>سيستبدل اختيار {selected.title} بيانات نموذج الصنف الحالي. راجعها قبل إضافة المنتج.</Body>
       <Button disabled={busy || loading} onPress={() => onApply(selected)}>تأكيد تعبئة النموذج</Button>
       <Button onPress={() => setSelected(null)}>إلغاء الاختيار</Button>
     </Stack> : null}

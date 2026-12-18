@@ -49,7 +49,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
    <Feather name="shopping-bag" size={30} color={t.action}/>
    <Stack gap="none">
     <Body emphasis="strong" color="accent">بثواني</Body>
-    <Body direction="ltr" align="center" emphasis="wordmark" color="accent">BTHWANI</Body>
+    <Body align="center" emphasis="wordmark" color="accent">BTHWANI</Body>
    </Stack>
   </Stack>
   <Links page={page} mobile={false} cartCount={cartCount}/>

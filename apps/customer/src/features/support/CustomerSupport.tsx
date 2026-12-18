@@ -69,7 +69,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
  const page=detail??list;
  const tail=page?.items.at(-1);
  return <Stack gap="md" padding="md" background="surface" radius="card" testID="customer-support">
-  <ItemTitle align="right">دعم الطلبات</ItemTitle>
+  <ItemTitle>دعم الطلبات</ItemTitle>
   {!creating?<SupportNotifications client={client} session={session} onOpen={id=>reset(id)} refresh={version}/>:null}
   <Button variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
   {!creating?<Button variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
@@ -79,15 +79,15 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
    <Field label="رقم حالة الدعم" value={lookup} onChangeText={setLookup} keyboardType="number-pad" disabled={busy}/>
    <Button variant="secondary" disabled={busy||!Number.isSafeInteger(lookupId)} onPress={()=>reset(lookupId)}>فتح الحالة بالرقم</Button>
   </Stack>:null}
-  {notice?<Body role="status" align="right">{notice}</Body>:null}
-  {error?<><Body role="alert" align="right">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></>:null}
-  {creating?<Body align="right">حالة دعم للطلب {orderId}</Body>:selected?
-   detail?<><Body align="right" emphasis="strong">{detail.case.subject} · {detail.case.state==='open'?'مفتوحة':'محلولة'}</Body>
-    {detail.case.state==='resolved'?<Body align="right">سبب الحل · {detail.case.resolution??'غير مسجل'}</Body>:null}
+  {notice?<Body role="status">{notice}</Body>:null}
+  {error?<><Body role="alert">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></>:null}
+  {creating?<Body>حالة دعم للطلب {orderId}</Body>:selected?
+   detail?<><Body emphasis="strong">{detail.case.subject} · {detail.case.state==='open'?'مفتوحة':'محلولة'}</Body>
+    {detail.case.state==='resolved'?<Body>سبب الحل · {detail.case.resolution??'غير مسجل'}</Body>:null}
     {[...detail.items].reverse().map(m=><Stack key={m.id} gap="xs" padding="sm" radius="medium" background={m.role==='customer'?'tint':'surface'}>
-     <Body align="right" emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body align="right">{m.body}</Body>
+     <Body emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body>{m.body}</Body>
     </Stack>)}</>:!error?<Body role="status">جارٍ التحميل…</Body>:null:
-   list?list.items.length?list.items.map(c=><Button key={c.id} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):<Body align="right">لا توجد حالات دعم.</Body>:!error?<Body role="status">جارٍ التحميل…</Body>:null}
+   list?list.items.length?list.items.map(c=><Button key={c.id} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):<Body>لا توجد حالات دعم.</Body>:!error?<Body role="status">جارٍ التحميل…</Body>:null}
   {!creating&&page?<Stack gap="xs">
    {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
    {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}

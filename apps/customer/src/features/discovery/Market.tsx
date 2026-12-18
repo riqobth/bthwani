@@ -144,26 +144,26 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  useEffect(()=>{if(cartPage==='1')setReviewFlow(undefined)},[cartPage]);
  const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
-  <ItemTitle align="right">محاولة شراء محفوظة</ItemTitle>
+  <ItemTitle>محاولة شراء محفوظة</ItemTitle>
   {receiptLink}
-  <Body align="right">المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
+  <Body>المتجر رقم {retry.storeId}. سنستعلم عن النتيجة قبل إعادة الحجز.</Body>
   {activeAttempts.filter(attempt=>attempt.requestId!==retry.requestId).map(attempt=>
    <Button key={attempt.requestId} disabled={busy} onPress={()=>showRecovery(attempt.requestId)}>محاولة المتجر رقم {attempt.storeId}</Button>)}
   <Button disabled={busy} onPress={()=>showRecovery(null)}>متابعة التسوق في متاجر أخرى</Button>
   {journey?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
-   <Body align="right" emphasis="strong">{i.expected.title}</Body>
-   <Body align="right">{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
+   <Body emphasis="strong">{i.expected.title}</Body>
+   <Body>{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
   </Stack>)}
-  <Body align="right">الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Body>
-  {retry.handoverMethod==='delivery'?<Body align="right">جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body align="right" color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
-  {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body align="right">توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
-   retry.handoverMethod==='pickup'?<Body align="right">{retry.pickupSelection?'فرع استلام محفوظ لهذه المحاولة. راجع العنوان المثبت في الإيصال بعد التأكيد.':'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
-  {recoveryBlocked?<Body align="right" color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
+  <Body>الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Body>
+  {retry.handoverMethod==='delivery'?<Body>جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
+  {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
+  {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body>توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:
+   retry.handoverMethod==='pickup'?<Body>{retry.pickupSelection?'فرع استلام محفوظ لهذه المحاولة. راجع العنوان المثبت في الإيصال بعد التأكيد.':'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
+  {recoveryBlocked?<Body color="warning" role="alert">لا يمكن متابعة الحجز بهذه المراجعة. يمكنك إنهاء المحاولة ثم مراجعة طلب جديد.</Body>:
    <Button variant="primary" disabled={busy} onPress={()=>reserve(retry,true)}>متابعة الحجز السابق</Button>}
   {confirmClose?<Stack gap="sm">
-   <Body align="right">إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
+   <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
     if(!updateCart(retry.storeId,()=>({})))return 'تعذّر حذف مسودة السلة من هذا الجهاز. أبقينا المحاولة للاسترجاع.';
     await client.closeCheckoutAttempt(session,retry.requestId);
@@ -228,7 +228,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
   {scope&&previousJourneys.length>0?<Stack gap="md" background="surface" padding="lg" radius="card" borderWidth={1} borderColor="border">
    <Row alignItems="center" gap="sm">
     <Stack flex={1} gap="xs">
-     <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
+     <ItemTitle>مراجعات السلال السابقة</ItemTitle>
      <Body color="muted">استعرض نتائج المراجعات المحفوظة واستعدها عند الحاجة.</Body>
     </Stack>
     <Button compact variant="tonal" expanded={historyOpen}
@@ -244,7 +244,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
       <Stack flex={1} gap="xs">
        <Body emphasis="strong">{formatDate(item.createdAt)}</Body>
        <Body color="muted">{recorded} طلبات مسجلة · {pendingCount} قيد المتابعة · {closed} منتهية</Body>
-       <Body color="muted" direction="ltr">#{item.journeyId.slice(0,8)}</Body>
+       <Body color="muted">#{item.journeyId.slice(0,8)}</Body>
       </Stack>
       <Button compact variant="ghost" disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>عرض المراجعة</Button>
      </Row>;
@@ -265,9 +265,9 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  </Stack>;
  if(shop===undefined&&currentReview)return <Stack gap="md">
   {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
-   <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
+   <ItemTitle>حالة متاجر هذه المراجعة</ItemTitle>
    {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
-    <Body align="right">المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
+    <Body>المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
     {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
    </Stack>)}
   </Stack>:null}

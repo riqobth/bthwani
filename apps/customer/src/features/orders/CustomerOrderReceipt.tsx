@@ -29,7 +29,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
  },[id]);
 
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md">
-  <Body role="alert" align="right">رابط الطلب غير صالح.</Body>
+  <Body role="alert">رابط الطلب غير صالح.</Body>
   <OrdersLink/>
  </Stack>;
 
@@ -38,8 +38,8 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
   empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink/>}
   load={load} onLogout={onLogout}
   render={([entry],_send,busy,commit,reader)=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
-   {entry==='unavailable'?<Body role="status" align="right">تعذّر تحميل الإيصال. حاول التحديث.</Body>:
-    !entry||entry==='missing'?<Body role="status" align="right">هذا الطلب غير متاح لهذا الحساب.</Body>:
+   {entry==='unavailable'?<Body role="status">تعذّر تحميل الإيصال. حاول التحديث.</Body>:
+    !entry||entry==='missing'?<Body role="status">هذا الطلب غير متاح لهذا الحساب.</Body>:
     <>
      <CustomerOrderSummary order={entry}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
@@ -61,16 +61,16 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
  const [reason,setReason]=useState<AfterDeliveryReason>();
  const report=order.afterDeliveryReview;
  if(report)return <Stack gap="xs">
-  <Body align="right">بلاغ الطلب: {reasonLabel[report.reason]}</Body>
-  <Body align="right" role="status">{report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}</Body>
-  {order.returnedItems?.map(row=><Body key={row.itemId} align="right">
+  <Body>بلاغ الطلب: {reasonLabel[report.reason]}</Body>
+  <Body role="status">{report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}</Body>
+  {order.returnedItems?.map(row=><Body key={row.itemId}>
    {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?' · نتيجة الفحص: '+conditionLabel[row.condition]:' · بانتظار الفحص'}
   </Body>)}
-  <Body align="right" color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
+  <Body color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
  </Stack>;
  if(!open)return <Button disabled={busy} variant="secondary" onPress={()=>setOpen(true)}>الإبلاغ عن مشكلة في الطلب</Button>;
  return <Stack gap="sm">
-  <Body align="right">اختر المشكلة التي وجدتها بعد استلام الطلب. سيصل البلاغ إلى المتجر دون تعديل الطلب أو الدفع.</Body>
+  <Body>اختر المشكلة التي وجدتها بعد استلام الطلب. سيصل البلاغ إلى المتجر دون تعديل الطلب أو الدفع.</Body>
   {(Object.keys(reasonLabel) as AfterDeliveryReason[]).map(value=><Button key={value}
    disabled={busy} selected={reason===value} variant={reason===value?'primary':'secondary'}
    onPress={()=>setReason(value)}>{reasonLabel[value]}</Button>)}

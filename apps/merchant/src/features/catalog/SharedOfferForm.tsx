@@ -20,11 +20,11 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
   }finally{submittingRef.current=false;setSubmitting(false)}
  }
  return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-  <Body align="right">عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
-  <Body align="right">يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
-  <Field aria-label="سعر العرض المشترك" align="right" direction="ltr" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>
-  <Body align="right">{pending?.currency??item.currency}</Body>
-  {pending&&!submitting?<Body align="right">لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Body>:null}
+  <Body>عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
+  <Body>يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
+  <Field aria-label="سعر العرض المشترك" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>
+  <Body>{pending?.currency??item.currency}</Body>
+  {pending&&!submitting?<Body>لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Body>:null}
   <Button disabled={busy||submitting||(!pending&&!valid)} onPress={()=>void submit()}>{pending?'إعادة تأكيد العرض نفسه':'حفظ العرض المشترك'}</Button>
   <Button disabled={busy||submitting||!!pending} onPress={onClose}>إلغاء إنشاء العرض</Button>
  </Stack>

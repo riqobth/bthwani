@@ -50,7 +50,7 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
     <Body color="muted">أدخل رقم شخص كابتن مسجل ومفعّل لدى الإدارة.</Body>
    </Stack>
    <Stack flexDirection={width>=850?'row':'column'} alignItems={width>=850?'center':'stretch'} gap="sm">
-    <Field flex={1} align="right" direction="ltr" aria-label="رقم الكابتن" placeholder="رقم الكابتن"
+    <Field flex={1} aria-label="رقم الكابتن" placeholder="رقم الكابتن"
      keyboardType="number-pad" value={personInput} disabled={busy} onChangeText={value=>{setPersonInput(value);setInputError('')}}/>
     <Button variant="primary" disabled={busy||!personInput.trim()} onPress={()=>void handleAdd()}>إضافة كابتن للمتجر</Button>
    </Stack>

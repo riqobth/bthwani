@@ -81,7 +81,7 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
    <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
    {show?<Stack alignItems="center" gap="sm">
     <DeliveryCodeQR orderId={orderId} code={task.handoffCode??''}/>
-    <ItemTitle align="center" direction="ltr" emphasis="code">{task.handoffCode}</ItemTitle>
+    <ItemTitle align="center" emphasis="code">{task.handoffCode}</ItemTitle>
    </Stack>:null}
    <Button disabled={busy} onPress={()=>setShow(!show)}>{show?'إخفاء الرمز':'عرض رمز التسليم'}</Button>
   </Stack>:null}

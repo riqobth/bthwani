@@ -19,9 +19,9 @@ export type ReadStockHistory={
 export function StockDetailPanel({result,busy,onReload,onClose,history,locations}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions}){
  const detail=typeof result==='object'?result:null;
  return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-  <SectionTitle align="right">تفاصيل المخزون</SectionTitle>
-  {result==='loading'?<Body align="right" role="status">جارٍ تحميل تفاصيل المخزون.</Body>:null}
-  {result==='unavailable'?<Body align="right" role="alert" color="warning">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Body>:null}
+  <SectionTitle>تفاصيل المخزون</SectionTitle>
+  {result==='loading'?<Body role="status">جارٍ تحميل تفاصيل المخزون.</Body>:null}
+  {result==='unavailable'?<Body role="alert" color="warning">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Body>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
    <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} busy={busy}/>
@@ -56,19 +56,19 @@ function StockSnapshot({detail,busy,history}:{detail:StockDetail;busy:boolean;hi
  const movementTail=movements.at(-1)?.id;
  const reservationTail=reservations.at(-1)?.orderId;
  return <>
-  <Body align="right">المتاح: {detail.availableQty} · المحجوز: {detail.heldQty} · {detail.unit}</Body>
-  <Body align="right">هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>
-  <Body align="right">{reservation.page?'الحجوزات الأقدم':'أحدث الحجوزات'}</Body>
-  {reservations.length===0?<Body align="right">لا توجد حجوزات مسجلة.</Body>:reservations.map(r=>
-   <Body key={r.orderId} align="right">طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}{r.origin==='legacy_snapshot'?' · التزام سابق':''}</Body>)}
-  {reservation.failed?<Body align="right" role="alert" color="warning">تعذّر عرض الحجوزات الأقدم. أعد المحاولة.</Body>:null}
+  <Body>المتاح: {detail.availableQty} · المحجوز: {detail.heldQty} · {detail.unit}</Body>
+  <Body>هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>
+  <Body>{reservation.page?'الحجوزات الأقدم':'أحدث الحجوزات'}</Body>
+  {reservations.length===0?<Body>لا توجد حجوزات مسجلة.</Body>:reservations.map(r=>
+   <Body key={r.orderId}>طلب {r.orderId} · {states[r.state]} · {r.quantity} {r.unit}{r.origin==='legacy_snapshot'?' · التزام سابق':''}</Body>)}
+  {reservation.failed?<Body role="alert" color="warning">تعذّر عرض الحجوزات الأقدم. أعد المحاولة.</Body>:null}
   {(reservation.page?.more??detail.moreReservations)&&reservationTail?<Button disabled={busy} onPress={()=>reservation.load(reservationTail)}>عرض حجوزات أقدم</Button>:null}
   {reservation.page?<Button disabled={busy} onPress={reservation.reset}>العودة إلى أحدث الحجوزات</Button>:null}
-  <Body align="right">{movement.page?'حركات المخزون الأقدم':'أحدث حركات المخزون'}</Body>
-  {movements.map(m=><Body key={m.id} align="right">
+  <Body>{movement.page?'حركات المخزون الأقدم':'أحدث حركات المخزون'}</Body>
+  {movements.map(m=><Body key={m.id}>
    {kinds[m.kind]} · {m.kind==='unit_recount'?'السابق: '+m.availableBefore+' '+m.previousUnit+' · الحالي: '+m.availableAfter+' '+m.unit:(m.availableBefore===null?'':m.availableBefore+' ← ')+m.availableAfter+' '+m.unit}{m.orderId===null?'':' · طلب '+m.orderId}{m.origin==='legacy_baseline'?' · رصيد عند الترحيل':''}
   </Body>)}
-  {movement.failed?<Body align="right" role="alert" color="warning">تعذّر عرض الحركات الأقدم. أعد المحاولة.</Body>:null}
+  {movement.failed?<Body role="alert" color="warning">تعذّر عرض الحركات الأقدم. أعد المحاولة.</Body>:null}
   {(movement.page?.more??detail.moreMovements)&&movementTail?<Button disabled={busy} onPress={()=>movement.load(movementTail)}>عرض حركات أقدم</Button>:null}
   {movement.page?<Button disabled={busy} onPress={movement.reset}>العودة إلى أحدث الحركات</Button>:null}
  </>

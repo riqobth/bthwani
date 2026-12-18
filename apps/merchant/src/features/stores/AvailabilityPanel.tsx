@@ -161,16 +161,15 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
  return (
   <Stack gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
    <Visible active={section==='operations'}><Stack gap="md">
-   <SectionTitle align="right">حالة استقبال الطلبات</SectionTitle>
+   <SectionTitle>حالة استقبال الطلبات</SectionTitle>
    {availability.acceptingOrders ? (
     <>
-     <Body align="right" color={availability.scheduleEnabled && !availability.openNow ? 'warning' : 'success'} emphasis="strong">
+     <Body color={availability.scheduleEnabled && !availability.openNow ? 'warning' : 'success'} emphasis="strong">
       {availability.scheduleEnabled && !availability.openNow
        ? 'الاستقبال اليدوي مفتوح، لكن جدول العمل مغلق الآن.'
        : 'المتجر يستقبل الطلبات حاليًا'}
      </Body>
      <Field
-      align="right"
       aria-label="سبب الإيقاف المؤقت (اختياري)"
       placeholder="سبب الإيقاف المؤقت (اختياري)"
       maxLength={200}
@@ -195,11 +194,11 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
     </>
    ) : (
     <>
-     <Body align="right" color="warning" emphasis="strong">
+     <Body color="warning" emphasis="strong">
       استقبال الطلبات متوقف مؤقتًا
      </Body>
      {availability.pauseReason ? (
-      <Body align="right" color="muted">
+      <Body color="muted">
        السبب الحالي: {availability.pauseReason}
       </Body>
      ) : null}
@@ -222,7 +221,7 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
    </Stack></Visible>
    <Visible active={section==='delivery'}><Stack gap="md">
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
-    <Body align="right" emphasis="strong">
+    <Body emphasis="strong">
      طرق الخدمة المتاحة
     </Body>
     <Row gap="sm" flexWrap="wrap">
@@ -249,7 +248,7 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
     </Row>
     {deliveryEnabled ? (
      <Stack gap="xs" testID="delivery-source-settings">
-      <Body align="right" color="muted">جهات التوصيل المفعّلة</Body>
+      <Body color="muted">جهات التوصيل المفعّلة</Body>
       <Row gap="sm" flexWrap="wrap">
        <Button
         flex={1}
@@ -275,7 +274,7 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
      </Stack>
     ) : null}
     {methodWarning ? (
-     <Body align="right" role="alert" color="warning">
+     <Body role="alert" color="warning">
       {methodWarning}
      </Body>
     ) : null}
@@ -301,13 +300,13 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
    <Visible active={section==='hours'}><Stack gap="md">
    <Stack gap="md" borderTopWidth={1} borderColor="border" padding="sm" testID="weekly-hours-settings">
     <Stack gap="xs">
-     <SectionTitle align="right">ساعات العمل الأسبوعية</SectionTitle>
-     <Body align="right" color="muted">تُحتسب الفترات بتوقيت عدن. أضِف كل فترة ضمن يوم بدايتها حتى إن امتدت إلى اليوم التالي.</Body>
-     <Body align="right" color={scheduleEnabled ? 'accent' : 'muted'}>
+     <SectionTitle>ساعات العمل الأسبوعية</SectionTitle>
+     <Body color="muted">تُحتسب الفترات بتوقيت عدن. أضِف كل فترة ضمن يوم بدايتها حتى إن امتدت إلى اليوم التالي.</Body>
+     <Body color={scheduleEnabled ? 'accent' : 'muted'}>
       {scheduleEnabled ? 'الجدول مفعّل ويحدد استقبال الطلبات الجديدة.' : 'الجدول غير مفعّل؛ الساعات المحفوظة لا توقف استقبال الطلبات.'}
      </Body>
      {availability.scheduleEnabled ? (
-      <Body align="right" role="status" color={availability.openNow ? 'success' : 'warning'}>
+      <Body role="status" color={availability.openNow ? 'success' : 'warning'}>
        {availability.openNow ? 'الجدول مفتوح الآن حسب توقيت عدن.' : 'الجدول مغلق الآن؛ لن تُقبل طلبات جديدة حتى بداية فترة العمل.'}
       </Body>
      ) : null}
@@ -333,24 +332,23 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
      </Button>
     </Row>
     {scheduleEnabled && weeklyHours.every(day => day.length === 0) ? (
-     <Body align="right" role="status" color="warning">لا توجد فترات محفوظة؛ سيبقى المتجر مغلقًا أمام الطلبات الجديدة طوال الأسبوع.</Body>
+     <Body role="status" color="warning">لا توجد فترات محفوظة؛ سيبقى المتجر مغلقًا أمام الطلبات الجديدة طوال الأسبوع.</Body>
     ) : null}
     {dayNames.map((dayName, day) => {
      const periods = weeklyHours[day] ?? [];
      return <Stack key={dayName} gap="sm" padding="sm" radius="control" background="surface" borderWidth={1} borderColor="border" testID={`weekly-hours-day-${day}`}>
       <Row alignItems="center" gap="sm">
-       <Body align="right" emphasis="strong">{dayName}</Body>
+       <Body emphasis="strong">{dayName}</Body>
        <Button compact variant="ghost" disabled={busy || periods.length >= 8} onPress={() => addPeriod(day)}>
         إضافة فترة
        </Button>
       </Row>
-      {!periods.length ? <Body align="right" color="muted">لا تبدأ فترات في هذا اليوم.</Body> : null}
+      {!periods.length ? <Body color="muted">لا تبدأ فترات في هذا اليوم.</Body> : null}
       {periods.map((period, index) => (
        <Stack key={period.key} gap="xs">
         <Row alignItems="center" gap="xs" flexWrap="wrap">
          <Field
           flex={1}
-          direction="ltr"
           align="center"
           aria-label={`${dayName} الفترة ${index + 1} وقت الفتح`}
           placeholder="09:00"
@@ -362,7 +360,6 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
          <Body color="muted">إلى</Body>
          <Field
           flex={1}
-          direction="ltr"
           align="center"
           aria-label={`${dayName} الفترة ${index + 1} وقت الإغلاق`}
           placeholder="17:00 أو 24:00"
@@ -375,12 +372,12 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
           حذف
          </Button>
         </Row>
-        {period.closesAt === '24:00' ? <Body align="right" color="muted">24:00 تعني نهاية هذا اليوم.</Body> : null}
+        {period.closesAt === '24:00' ? <Body color="muted">24:00 تعني نهاية هذا اليوم.</Body> : null}
        </Stack>
       ))}
      </Stack>;
     })}
-    {!hoursValid ? <Body align="right" role="alert" color="danger">أدخل أوقاتًا بصيغة HH:MM، واجعل الفترات غير متداخلة حتى عند امتدادها إلى اليوم التالي.</Body> : null}
+    {!hoursValid ? <Body role="alert" color="danger">أدخل أوقاتًا بصيغة HH:MM، واجعل الفترات غير متداخلة حتى عند امتدادها إلى اليوم التالي.</Body> : null}
     <Button
      variant="primary"
      disabled={busy || !hoursChanged || !hoursValid}
@@ -397,12 +394,11 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
     </Button>
    </Stack>
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="schedule-closure-settings">
-    <SectionTitle align="right">إغلاقات استثنائية</SectionTitle>
-    <Body align="right" color="muted">أضف التواريخ التي سيغلق فيها المتجر. تُحتسب حسب تقويم عدن وتتجاوز الجدول الأسبوعي عند تفعيله.</Body>
+    <SectionTitle>إغلاقات استثنائية</SectionTitle>
+    <Body color="muted">أضف التواريخ التي سيغلق فيها المتجر. تُحتسب حسب تقويم عدن وتتجاوز الجدول الأسبوعي عند تفعيله.</Body>
     <Row gap="sm" flexWrap="wrap">
      <Field
       flex={1}
-      direction="ltr"
       align="center"
       aria-label="تاريخ الإغلاق الاستثنائي بصيغة YYYY-MM-DD"
       placeholder="YYYY-MM-DD"
@@ -416,16 +412,16 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
      </Button>
     </Row>
     {closedDateInput && !canAddClosure ? (
-     <Body align="right" role="alert" color="danger">أدخل تاريخًا صحيحًا غير مكرر بصيغة YYYY-MM-DD.</Body>
+     <Body role="alert" color="danger">أدخل تاريخًا صحيحًا غير مكرر بصيغة YYYY-MM-DD.</Body>
     ) : null}
     {closedDates.length ? closedDates.map(date => (
      <Row key={date} alignItems="center" gap="sm" testID={`schedule-closure-${date}`}>
-      <Body direction="ltr" align="left">{date}</Body>
+      <Body>{date}</Body>
       <Button compact variant="danger" disabled={busy} onPress={() => setClosedDates(current => current.filter(value => value !== date))}>
        حذف
       </Button>
      </Row>
-    )) : <Body align="right" color="muted">لا توجد تواريخ إغلاق استثنائية محفوظة.</Body>}
+    )) : <Body color="muted">لا توجد تواريخ إغلاق استثنائية محفوظة.</Body>}
     <Button
      variant="primary"
      disabled={busy || !closuresChanged || !isValidScheduleClosureDates(closedDates)}
@@ -443,21 +439,21 @@ export function AvailabilityPanel({ section, availability, activeServiceAreas, b
    </Stack></Visible>
    <Visible active={section==='delivery'}>
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="service-areas-settings">
-    <SectionTitle align="right">مناطق التوصيل المخدومة</SectionTitle>
-    <Body align="right" color="muted">تحديد المناطق يعلن نطاق التوصيل المستهدف للمتجر، ولا يُنشئ حدودًا جغرافية أو تفويضًا تلقائيًا للتوصيل.</Body>
+    <SectionTitle>مناطق التوصيل المخدومة</SectionTitle>
+    <Body color="muted">تحديد المناطق يعلن نطاق التوصيل المستهدف للمتجر، ولا يُنشئ حدودًا جغرافية أو تفويضًا تلقائيًا للتوصيل.</Body>
     {unavailableSelections.length > 0 ? <Stack gap="xs">
-     <Body align="right" color="warning">بعض المناطق المختارة غير ظاهرة في القائمة الحالية. أزلها قبل حفظ التعديلات.</Body>
+     <Body color="warning">بعض المناطق المختارة غير ظاهرة في القائمة الحالية. أزلها قبل حفظ التعديلات.</Body>
      {unavailableSelections.map(id => <Button key={id} disabled={busy} variant="ghost" onPress={() => toggleServiceArea(id)}>إزالة المنطقة رقم {id}</Button>)}
     </Stack> : null}
-    {areaLimitReached && activeServiceAreas!==null ? <Body align="right" color="warning">الحد الأقصى {MAX_STORE_SERVICE_AREAS} منطقة. أزل إحدى المناطق لإضافة غيرها.</Body> : null}
+    {areaLimitReached && activeServiceAreas!==null ? <Body color="warning">الحد الأقصى {MAX_STORE_SERVICE_AREAS} منطقة. أزل إحدى المناطق لإضافة غيرها.</Body> : null}
     {activeServiceAreas===null ? (
      <Stack gap="xs">
-      <Body align="right" role="alert" color="warning">تعذّر تحميل قائمة مناطق الخدمة.</Body>
-      {availability.serviceAreas.map(area=><Body key={area.serviceAreaId} align="right">محفوظة: {area.cityName} — {area.serviceAreaName}</Body>)}
+      <Body role="alert" color="warning">تعذّر تحميل قائمة مناطق الخدمة.</Body>
+      {availability.serviceAreas.map(area=><Body key={area.serviceAreaId}>محفوظة: {area.cityName} — {area.serviceAreaName}</Body>)}
       <Button variant="ghost" disabled={busy} onPress={onRetryAreas}>إعادة تحميل مناطق الخدمة</Button>
      </Stack>
     ) : !activeServiceAreas.length ? (
-     <Body align="right" color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
+     <Body color="muted">لا توجد مناطق خدمة مفعّلة من التشغيل حاليًا.</Body>
     ) : (
      <Row gap="sm" flexWrap="wrap">
       {activeServiceAreas.map(area => {

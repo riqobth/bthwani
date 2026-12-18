@@ -72,19 +72,19 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
 
  return (
   <Stack gap="md">
-   <SectionTitle align="right">الكتالوج والأسعار</SectionTitle>
+   <SectionTitle>الكتالوج والأسعار</SectionTitle>
    <GTINLookup access={gtinAccess} items={items} onStock={onStock}/>
-   {creationBlocked?<Body align="right">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
-   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body align="right">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
+   {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
+   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body>لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
    {items.length === 0 ? (
-    <Body align="right">لا توجد أصناف في هذا المتجر بعد.</Body>
+    <Body>لا توجد أصناف في هذا المتجر بعد.</Body>
    ) : (
     items.map(item => (
      <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-      <Body align="right">
+      <Body>
        {item.title} — {item.unit} ({item.priceMinor} {item.currency})
       </Body>
-      <Body align="right">
+      <Body>
        المخزون: {item.stockQty} · {item.available ? 'متاح' : 'متوقف'}
       </Body>
       {imageItem===item.id?<CatalogImageEditor access={gtinAccess} itemId={item.id} onClose={()=>setImageItem(null)}/>:
@@ -134,19 +134,19 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     ))
    )}
    <Stack gap="sm">
-    <Body align="right">إضافة صنف جديد</Body>
+    <Body>إضافة صنف جديد</Body>
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setDocumentForm(true)}>اختيار مستند أصناف</Button>:null}
     {!pending&&documentForm?<CatalogDocumentImport busy={formLocked} onClose={()=>setDocumentForm(false)}
      onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setDocumentForm(false)}}/>:null}
-    <Field align="right" aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
+    <Field aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
     {!pending&&packForm?<FixedPackForm busy={formLocked} currency={currency.trim()} onClose={()=>setPackForm(false)}
      onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setStock(String(pack.stockQty));setPackForm(false)}}/>:null}
-    <Field align="right" aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
-    <Field align="right" direction="ltr" aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
-    <Field align="right" direction="ltr" aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
-    <Field align="right" direction="ltr" aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
-    {privateAttempt&&!submitting?<Body align="right">لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}
+    <Field aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
+    <Field aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
+    <Field aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
+    <Field aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
+    {privateAttempt&&!submitting?<Body>لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}
     <Button disabled={!canSubmit} onPress={()=>void submitNew()}>
      {privateAttempt?'إعادة تأكيد إضافة المنتج':'إضافة منتج'}
     </Button>

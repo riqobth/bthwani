@@ -126,7 +126,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
      background="surface" borderWidth={1} borderColor="border" gap="sm"
      {...(wide?{width:'24%'}:{width:'100%'})}>
-     <View style={{flexDirection:wide?'column':'row-reverse',gap:8,overflow:'hidden'}}>
+     <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
       {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} resizeMode="cover"
        accessibilityLabel={`صورة توضيحية لنشاط ${store.activity}`}
        style={{width:wide?'100%':110,height:wide?110:86,borderRadius:10}}/>:

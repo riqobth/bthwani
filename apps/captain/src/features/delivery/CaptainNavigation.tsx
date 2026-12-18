@@ -16,7 +16,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
    <Feather name={icon} size={22} color={wide?t.onBrand:page===id?t.accent:t.muted}/>
    <Body color={wide?'onBrand':page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}</Body>
   </Pressable>;
- if(wide)return <Stack flex={1} background="brand" padding="lg" gap="lg" direction="rtl" >
+ if(wide)return <Stack flex={1} background="brand" padding="lg" gap="lg" >
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <Feather name="navigation" size={28} color={t.brandHighlight}/>
    <Stack gap="none"><Body color="onBrand" emphasis="wordmark">بثواني</Body><Body color="onBrandMuted">للكابتن</Body></Stack>
@@ -39,7 +39,7 @@ export function CaptainHeading({account}:{account:boolean}){
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const t=useDesignTheme();
- return <Stack background="surface" direction="rtl" flexDirection="row" padding="xs" gap="sm">
+ return <Stack background="surface" flexDirection="row" padding="xs" gap="sm">
   {links.map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
    accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
    style={{flex:1,minHeight:52,borderRadius:12,alignItems:'center',justifyContent:'center',gap:2,backgroundColor:page===id?t.tint:'transparent'}}>

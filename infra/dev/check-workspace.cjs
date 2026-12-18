@@ -17,6 +17,24 @@ function sources(dir) {
   return /\.(ts|tsx|mts|cts)$/.test(entry.name) ? [p] : [];
  });
 }
+// Layout direction belongs to the platform configuration and document root.
+function directionOverrides(file, text) {
+ const tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true), violations=[];
+ function visit(node) {
+  if(ts.isJsxAttribute(node)&&(['direction','dir','writingDirection'].includes(node.name.getText(tree))||
+    (node.name.getText(tree)==='align'&&node.initializer&&ts.isStringLiteral(node.initializer)&&['left','right'].includes(node.initializer.text))))
+   violations.push(node.name.getText(tree));
+  if(ts.isPropertyAssignment(node)){
+   const name=node.name.getText(tree).replace(/^[\x27\x22]|[\x27\x22]$/g,'');
+   if(name==='writingDirection'||(name==='textAlign'&&ts.isStringLiteralLike(node.initializer)&&['left','right'].includes(node.initializer.text))||(name==='direction'&&ts.isStringLiteralLike(node.initializer)&&['rtl','ltr'].includes(node.initializer.text)))
+    violations.push(name);
+  }
+  if(ts.isIdentifier(node)&&node.text==='I18nManager')violations.push(node.text);
+  ts.forEachChild(node,visit);
+ }
+ visit(tree);
+ return violations;
+}
 function imports(file, text) {
  const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
  const found = [];
@@ -161,6 +179,8 @@ function check() {
   if(u.kind==='apps')for(const cycle of sourceCycles(sources(u.dir)))fail(label,'source dependency cycle: '+cycle.map(f=>path.relative(root,f)).join(' -> '));
   for(const f of sources(u.dir)){
    const text=fs.readFileSync(f,'utf8');
+   if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui-expo')
+    for(const override of directionOverrides(f,text))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
    if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
    for(const spec of imports(f,text)){
     const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
@@ -192,5 +212,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles};
+module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles};
 if(require.main===module)check();

@@ -55,7 +55,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  return <Stack gap="md" testID="customer-order-history">
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <Stack gap="xs" testID="customer-order-lookup">
-   <Field label="رقم الطلب" aria-label="رقم الطلب" align="right" keyboardType="numeric"
+   <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     value={lookup} onChangeText={setLookup} disabled={busy}/>
    <Button variant="secondary" disabled={busy||orderNumber===null}
     onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
@@ -64,12 +64,12 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
-  {current===undefined?<Body align="right" role="status">جارٍ تحميل الطلبات…</Body>:null}
+  {current===undefined?<Body role="status">جارٍ تحميل الطلبات…</Body>:null}
   {current==='unavailable'?<Stack gap="sm">
-   <Body align="right" role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
+   <Body role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>
   </Stack>:null}
-  {page?.items.length===0?<Body align="right" role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
+  {page?.items.length===0?<Body role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
   {page?.items.map(order=><Stack key={order.id} gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
    {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?

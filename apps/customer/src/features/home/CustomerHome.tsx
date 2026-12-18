@@ -141,14 +141,14 @@ export default function Customer() {
                   padding="md"
                   radius="card"
                 >
-                  <Body align="right" role="status">
+                  <Body role="status">
                     تعذرت قراءة {unavailable.join("، ")}. البيانات المتاحة أدناه
                     ما زالت معروضة. استخدم تحديث الآن لإعادة القراءة.
                   </Body>
                 </Stack>
               ) : null}
               {account==='1'?wallet.map((w) => (
-                <Body key={w.accountId} align="right">
+                <Body key={w.accountId}>
                   الرصيد المتاح {w.balanceMinor} {w.currency}
                 </Body>
               )):null}

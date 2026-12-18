@@ -25,7 +25,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:Wo
    backgroundColor:section===id?(mobile?t.tint:t.brandActive):pressed?t.brandActive:undefined
   })}>
   <Feather name={icon} size={mobile?20:19} color={mobile?t.accent:t.onBrand}/>
-  <Body align={mobile?'center':'right'} emphasis={section===id?'strong':undefined}
+  <Body align={mobile?'center':undefined} emphasis={section===id?'strong':undefined}
    color={mobile?'accent':'onBrand'}>{mobile&&id==='catalog'?'المنتجات':label}</Body>
  </Pressable>;
  if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">

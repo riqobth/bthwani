@@ -423,21 +423,21 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
- return <Stack flex={1} background="canvas" direction="rtl">
+ return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
   padding={session?(wide?'xl':'md'):(wide?'xxl':'lg')} gap={session?'lg':'xl'}>
  {!session?<Stack gap="sm">
-  <Title align="right">بثواني للأعمال</Title>
-  <Body align="right">سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body>
+  <Title>بثواني للأعمال</Title>
+  <Body>سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body>
  </Stack>:null}
  <Stack gap="lg" padding={session?'none':wide?'xl':'lg'} borderWidth={session?0:1} borderColor="border" radius={session?'none':'card'}>
-  {!client?<Body align="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
-   restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:
+  {!client?<Body>عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
+   restoreState==='checking'?<Body>جارٍ التحقق من الجلسة.</Body>:
    restoreState==='unavailable'?<Stack gap="md">
-    <Body align="right" accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
+    <Body accessibilityRole="alert">تعذر التحقق من الجلسة. لم يتم تأكيد انتهاء تسجيل الدخول.</Body>
     <Button disabled={busy} onPress={retryRestore}>إعادة التحقق من الجلسة</Button>
    </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
@@ -521,7 +521,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
       {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm" maxWidth={wide?480:undefined}>
        <SectionTitle>متجر جديد</SectionTitle>
-       <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+       <Field aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
        <Button variant="primary" disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
       </Stack>:account.merchantState==='active'?<Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
       </Stack>
@@ -551,7 +551,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     </Modal>
    </Stack>}
    {busy?<Loading aria-label="جارٍ التحميل"/>:null}
-   {error?<Body accessibilityRole="alert" align="right">{error}</Body>:null}
+   {error?<Body accessibilityRole="alert">{error}</Body>:null}
  </Stack>
  </Stack>
  </ScrollView>

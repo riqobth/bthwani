@@ -22,6 +22,7 @@
     "@types/react": "19.3.3"
   },
   "exports": {
+    "./direction": "./src/direction/PlatformDirection.tsx",
     "./theme": "./src/theme/provider.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-board": "./src/features/delivery-board/index.ts",

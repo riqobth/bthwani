@@ -24,6 +24,9 @@ def run(command: list[str], cwd: Path, env: dict[str, str]) -> None:
 
 def verify_native(app: Path, role: str) -> None:
     manifest = ET.parse(app / "android/app/src/main/AndroidManifest.xml")
+    application = manifest.find("application")
+    if application is None or application.get(ANDROID + "supportsRtl") != "true":
+        raise RuntimeError(f"{role}: Android RTL support missing")
     permissions = {p.get(ANDROID + "name") for p in manifest.findall("uses-permission")}
     if ("android.permission.ACCESS_BACKGROUND_LOCATION" in permissions) != (role == "captain"):
         raise RuntimeError(f"{role}: Android background location mismatch")
@@ -34,6 +37,8 @@ def verify_native(app: Path, role: str) -> None:
         raise RuntimeError(f"{role}: missing Android Firebase configuration")
     plist = next((app / "ios").glob("*/Info.plist"))
     info = plistlib.loads(plist.read_bytes())
+    if not info.get("ExpoLocalization_forcesRTL") or info.get("CFBundleLocalizations") != ["ar"]:
+        raise RuntimeError(f"{role}: iOS Arabic RTL configuration missing")
     if ("location" in info.get("UIBackgroundModes", [])) != (role == "captain"):
         raise RuntimeError(f"{role}: iOS background location mismatch")
     if not info.get("NSMicrophoneUsageDescription"):

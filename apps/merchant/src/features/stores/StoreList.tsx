@@ -26,7 +26,7 @@ export function StoreList({stores,query,wide,busy,error,onQueryChange,onClearQue
    <Body color="muted">اختر متجراً لعرض طلباته وإدارته.</Body>
   </Stack>
   {stores.length>0?<Stack maxWidth={wide?480:undefined} gap="sm">
-   <Field align="right" aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
+   <Field aria-label="البحث في المتاجر المصرح بها" placeholder="ابحث بالاسم أو المعرف" value={query} onChangeText={onQueryChange} disabled={busy}/>
    {query?<Stack alignItems="flex-start"><Button compact variant="ghost" disabled={busy} onPress={onClearQuery}>مسح البحث</Button></Stack>:null}
   </Stack>:null}
   <Stack gap="md">

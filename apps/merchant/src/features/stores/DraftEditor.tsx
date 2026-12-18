@@ -25,18 +25,18 @@ export function DraftEditor({profile,busy,change,save}:Props){
  const complete=fields.every(([key])=>profile[key].trim());
  return <Stack gap="lg" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
   <Stack gap="xs">
-   <SectionTitle align="right">بيانات المتجر</SectionTitle>
-   <Body align="right" color={published?'success':submitted?'warning':'muted'}>
+   <SectionTitle>بيانات المتجر</SectionTitle>
+   <Body color={published?'success':submitted?'warning':'muted'}>
     {published?'منشور · بيانات المتجر للعرض فقط':submitted?'بانتظار المراجعة · اسحب الطلب لتعديل البيانات.':'مسودة · أكمل الحقول الأربعة قبل الإرسال للمراجعة.'}
    </Body>
   </Stack>
   {!locked?<AddressLocation disabled={busy} onApply={address=>change({...profile,address})}/>:null}
   <Stack flexDirection={width>=850?'row':'column'} flexWrap="wrap" gap="md">
    {fields.map(([key,label,limit])=><Stack key={key} gap="xs" {...(width>=850?{width:'48%'}:{})}>
-    <Body align="right" emphasis="strong">{label}</Body>
+    <Body emphasis="strong">{label}</Body>
     {locked?<Stack background="control" radius="control" padding="md">
-     <Body align="right" color={profile[key]?'text':'muted'}>{profile[key]||'غير محدد'}</Body>
-    </Stack>:<Field align="right" aria-label={label} value={profile[key]} maxLength={limit}
+     <Body color={profile[key]?'text':'muted'}>{profile[key]||'غير محدد'}</Body>
+    </Stack>:<Field aria-label={label} value={profile[key]} maxLength={limit}
      disabled={busy} onChangeText={value=>change({...profile,[key]:value})}/>}
    </Stack>)}
   </Stack>

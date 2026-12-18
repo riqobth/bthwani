@@ -28,11 +28,11 @@ export function AddressLocation({disabled,onApply}:{disabled:boolean;onApply:(ad
   finally{running.current=false;if(active.current)setBusy(false);}
  }
  return <Stack gap="xs">
-  <Body align="right" color="muted">عند الطلب يُستخدم موقعك لدى خدمة خرائط الجهاز لاقتراح عنوان شارع.</Body>
+  <Body color="muted">عند الطلب يُستخدم موقعك لدى خدمة خرائط الجهاز لاقتراح عنوان شارع.</Body>
   <Button variant="secondary" disabled={disabled||busy} onPress={()=>void locate()}>اقتراح عنوان من موقعي</Button>
-  {message?<Body align="right" role="status">{message}</Body>:null}
+  {message?<Body role="status">{message}</Body>:null}
   {suggestion?<Stack gap="xs">
-   <Body align="right">العنوان المقترح · {suggestion}</Body>
+   <Body>العنوان المقترح · {suggestion}</Body>
    <Button disabled={disabled||busy} onPress={()=>{onApply(suggestion);setSuggestion(null)}}>استخدام العنوان المقترح</Button>
    <Button variant="ghost" onPress={()=>setSuggestion(null)}>تجاهل الاقتراح</Button>
   </Stack>:null}
