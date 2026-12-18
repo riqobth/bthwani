@@ -10,3 +10,8 @@ SELECT support.reply(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc
  sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
 -- name: ResolveCase :one
 SELECT support.resolve(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(explanation)::text)::jsonb AS result;
+
+-- name: ReadNotes :one
+SELECT support.read_notes(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.narg(before_id)::bigint)::jsonb AS result;
+-- name: AddNote :one
+SELECT support.add_note(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;

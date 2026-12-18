@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography,Popconfirm} from 'antd';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
+import {InternalNotes} from './InternalNotes';
+
 type Client=ReturnType<typeof productClient>;
 export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void}){
  const [selected,setSelected]=useState<number>();
@@ -18,6 +20,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
  const pending=useRef(new Map<number,{requestId:string;body:string}>());
+ const notePending=useRef(new Map<number,{requestId:string;body:string}>());
  const [locked,setLocked]=useState(false);
  const writing=useRef(false);
  const sequence=useRef(0);
@@ -83,6 +86,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'}>{m.body}</Card>)}
+   <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
+    pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
     <Space><Button type="primary" disabled={busy||resolutionLocked||!body.trim()} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
     </Space>

@@ -47,6 +47,20 @@ await buyer.getByText('إعادة محاولة الإرسال',{exact:true}).cli
 await buyer.getByText('سُجّلت حالة الدعم.',{exact:true}).waitFor();
 await op.getByText('دعم الطلبات',{exact:true}).first().click();
 await op.getByText(new RegExp(title+'.*طلب '+order.id)).first().click();
+await op.getByLabel('ملاحظة داخلية',{exact:true}).fill('ملاحظة تحقيق خاصة');
+let noteKey,noteCalls=0;
+await op.route('**/operator/support/cases/*/notes',async route=>{
+ if(route.request().method()!=='POST')return route.continue();
+ noteCalls++;
+ const key=route.request().postDataJSON().requestId;
+ if(noteCalls===1){noteKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
+ assert.equal(key,noteKey);return route.continue();
+});
+await op.getByText('حفظ ملاحظة داخلية',{exact:true}).click();
+await op.getByText('لم يتأكد التسجيل. أعد محاولة الملاحظة نفسها.',{exact:true}).waitFor();
+await op.getByText('إعادة محاولة الملاحظة',{exact:true}).click();
+await op.getByText('سُجّلت الملاحظة الداخلية.',{exact:true}).waitFor();
+await op.getByText('ملاحظة تحقيق خاصة',{exact:true}).waitFor();
 await op.getByLabel('الرد',{exact:true}).fill('رد المشغل للاختبار');
 let replyKey,replyCalls=0;
 await op.route('**/operator/support/cases/*/replies',async route=>{
@@ -81,7 +95,9 @@ await buyer.getByText('تحديث حالات الدعم',{exact:true}).click();
 await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
 await buyer.getByText(title+' · محلولة',{exact:true}).waitFor();
-assert.equal(createCalls,2);assert.equal(replyCalls,2);
+assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2);
+assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);
+assert.equal(await buyer.getByLabel('ملاحظة داخلية',{exact:true}).count(),0);
 await op.getByText('كل الحالات',{exact:true}).click();
 const caseLabel=await op.getByText(new RegExp('حالة [0-9]+ · '+title)).first().innerText();
 const id=caseLabel.match(/حالة ([0-9]+)/)[1];

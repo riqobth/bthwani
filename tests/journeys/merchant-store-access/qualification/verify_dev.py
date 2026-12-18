@@ -554,7 +554,24 @@ try:
      first=get(path,b[1])[1]
      second=get(path+'?before='+str(first['items'][-1]['id']),b[1])[1]
      check('case messages have bounded exclusive pages',first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==3 and second['items'][0]['id']<first['items'][-1]['id'])
+     notes=op_path+'/notes'
+     note={'requestId':'f0860000-0000-4000-8000-000000000001','body':'ملاحظة خاصة'}
+     add=lambda value:call(url,notes,'POST',value,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      notes_result=list(pool.map(add,[note,note]))
+     check('internal notes are idempotent and private to active Operators',notes_result[0]==notes_result[1] and notes_result[0][0]==200 and
+      get(notes,b[1])[0]==403 and call(url,notes,'POST',note,token(b[1]))[0]==403 and
+      get(path,b[1])[1]['items'][0]['body']!='ملاحظة خاصة' and 'ملاحظة خاصة' not in json.dumps(get(path,b[1])[1],ensure_ascii=False))
+     check('internal note conflicts and unknown cases are denied',add({**note,'body':'تغيير'})[0]==409 and
+      get(op+'/9007199254740991/notes',c[1])[0]==404)
+     for n in range(51):
+      assert add({'requestId':f'f0860000-0000-4000-8000-{n+10:012d}','body':f'ملاحظة {n}'})[0]==200
+     first_notes=get(notes,c[1])[1]
+     older_notes=get(notes+'?before='+str(first_notes['items'][-1]['id']),c[1])[1]
+     check('internal notes paginate with an exclusive cursor',first_notes['more'] and len(first_notes['items'])==50 and
+      len(older_notes['items'])==2 and not older_notes['more'])
      sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('suspended Operator cannot read or write notes',get(notes,c[1])[0]==403 and add(note)[0]==403)
      check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',{'explanation':'تم توضيح الطلب'},token(c[1]))[0]==403)
      sql("UPDATE operators.operators SET state='active' WHERE person_id=3")
      resolve=lambda note:call(url,op_path+'/resolve','POST',{'explanation':note},token(c[1]))
@@ -564,9 +581,11 @@ try:
       outcomes=list(pool.map(resolve,['تم توضيح الطلب','تمت المراجعة']))
      check('competing resolutions record exactly one explanation',sorted(x[0] for x in outcomes)==[200,409])
      resolved=next(x for x in outcomes if x[0]==200)
-     note=resolved[1]['resolution']
+     resolution_text=resolved[1]['resolution']
      check('resolution is idempotent and does not mutate the order',resolved[1]['state']=='resolved' and
-      resolve(note)==resolved and get(path,b[1])[1]['case']['resolution']==note and get('/orders/'+str(order_id),b[1])[1]==original[0])
+      resolve(resolution_text)==resolved and get(path,b[1])[1]['case']['resolution']==resolution_text and get('/orders/'+str(order_id),b[1])[1]==original[0])
+     check('resolved cases retain private notes but reject new notes',get(notes,c[1])[0]==200 and add(note)==notes_result[0] and
+      add({**note,'requestId':'f0860000-0000-4000-8000-000000000099'})[0]==409)
      check('resolved cases reject new replies and preserve replay',send(reply)==replies[0] and
       send({**reply,'requestId':'f0830000-0000-4000-8000-000000000099'})[0]==409 and
       create(payload)[1]['state']=='resolved')

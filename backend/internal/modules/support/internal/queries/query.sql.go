@@ -11,6 +11,29 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addNote = `-- name: AddNote :one
+SELECT support.add_note($1::uuid,$2::bigint,$3::uuid,$4::text)::jsonb AS result
+`
+
+type AddNoteParams struct {
+	Subject    pgtype.UUID
+	Target     int64
+	RequestKey pgtype.UUID
+	Message    string
+}
+
+func (q *Queries) AddNote(ctx context.Context, arg AddNoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, addNote,
+		arg.Subject,
+		arg.Target,
+		arg.RequestKey,
+		arg.Message,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createCase = `-- name: CreateCase :one
 SELECT support.create_case($1::uuid,$2::bigint,$3::uuid,
  $4::text,$5::text)::jsonb AS result
@@ -72,6 +95,23 @@ func (q *Queries) ReadCase(ctx context.Context, arg ReadCaseParams) ([]byte, err
 		arg.Target,
 		arg.BeforeID,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readNotes = `-- name: ReadNotes :one
+SELECT support.read_notes($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type ReadNotesParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReadNotes(ctx context.Context, arg ReadNotesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readNotes, arg.Subject, arg.Target, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -46,4 +46,4 @@ export function productClient(
   };
 }
 
-export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage } from "./operations/support";
+export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage } from "./operations/support";

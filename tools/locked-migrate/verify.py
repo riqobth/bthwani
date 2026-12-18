@@ -603,6 +603,12 @@ try:
               result[0]==0 and version()=="85" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','support.resolve(uuid,bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','support.resolve(uuid,bigint)','EXECUTE')")=="t")
+        result=finish(start(migrations,86))
+        if result[0]: print("Support notes migration diagnostic",result[2][-2000:],flush=True)
+        check("v86 preserves obligations and protects internal notes",
+              result[0]==0 and version()=="86" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.read_notes(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.internal_notes','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.note_json(support.internal_notes)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -203,3 +203,53 @@ func (s Support) ResolveOperatorSupportCase(w http.ResponseWriter, r *http.Reque
 	raw, err := s.queries.ResolveCase(r.Context(), queries.ResolveCaseParams{Subject: subject, Target: id, Explanation: fields["explanation"]})
 	respond(w, raw, err, caseResult)
 }
+
+func validNote(n httpapi.SupportNote) bool {
+	return httpapi.ValidSafeID(n.Id) && !n.CreatedAt.IsZero() && httpapi.ValidTextField(n.Body, 1000)
+}
+func noteResult(raw []byte) bool {
+	var n httpapi.SupportNote
+	return json.Unmarshal(raw, &n) == nil && validNote(n)
+}
+func (s Support) ListOperatorSupportNotes(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ListOperatorSupportNotesParams) {
+	subject, ok := s.subject(w, r, true)
+	if !ok {
+		return
+	}
+	cut, ok := cursor(r, p.Before)
+	if !ok || !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.ReadNotes(r.Context(), queries.ReadNotesParams{Subject: subject, Target: id, BeforeID: cut})
+	respond(w, raw, err, func(raw []byte) bool {
+		var page httpapi.SupportNotePage
+		if json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) > 50 || (page.More && len(page.Items) != 50) {
+			return false
+		}
+		for i, n := range page.Items {
+			if !validNote(n) || (p.Before != nil && n.Id >= *p.Before) || (i > 0 && page.Items[i-1].Id <= n.Id) {
+				return false
+			}
+		}
+		return true
+	})
+}
+func (s Support) AddOperatorSupportNote(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := s.subject(w, r, true)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	f, ok := httpapi.DecodeStringFields(r.Body, 8192, "requestId", "body")
+	key, keyOK := requestKey(f["requestId"])
+	if !ok || !keyOK || !httpapi.ValidTextField(f["body"], 1000) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.AddNote(r.Context(), queries.AddNoteParams{Subject: subject, Target: id, RequestKey: key, Message: f["body"]})
+	respond(w, raw, err, noteResult)
+}
