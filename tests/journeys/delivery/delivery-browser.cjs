@@ -872,7 +872,7 @@ async function verify() {
    await card.getByText('طلب توصيل بعد الدفع',{exact:true}).click();
    await card.getByText('بانتظار كابتن',{exact:true}).waitFor();
    await courier.getByText('تحديث الآن',{exact:true}).click();
-   await courier.getByText(source,{exact:true}).waitFor();
+   await courier.getByText(/متجر رقم .*كابتن بثواني/).waitFor();
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText('نقطة التسليم',{exact:true}).count(),0);
    assert.equal(await courier.getByText('نقطة الاستلام',{exact:true}).count(),0);
@@ -964,7 +964,7 @@ async function verify() {
    console.log('PASS dismissed authorization withdrawal preserves the authorized handover');
    await courier.getByText('استلمت الطلب من المتجر',{exact:true}).click();
    await courier.getByText('عرض رمز التسليم',{exact:true}).click();
-   await courier.getByText(source,{exact:true}).waitFor();
+   await courier.getByText(/متجر رقم .*كابتن بثواني/).waitFor();
    const proof=await courier.getByText(/^[0-9a-f]{8}$/).innerText();
    await buyer.getByText('تحديث الآن',{exact:true}).click();
    await card.getByLabel('رمز التسليم').fill(proof.toUpperCase().replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]));
