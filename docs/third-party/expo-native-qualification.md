@@ -346,10 +346,7 @@ unverified on a compatible binary.
 
 Local Android and Web JavaScript exports, Expo dependency checks, native
 configuration introspection, archive checks and Android/iOS source generation
-passed. The production dependency audit still reports two moderate advisories
-for minimatch through Expo fingerprint tooling. No high or critical advisories
-were reported in that audit. Track upstream resolution and avoid processing
-untrusted glob patterns with that dependency. No remote build was run.
+passed. No remote build was run.
 
 ### Cloud configuration readback
 
@@ -359,3 +356,16 @@ Firebase file matched its application package. EAS reported both required
 development variable names for all three projects. Values were not printed or
 retrieved. API enablement does not verify delivery authorization or establish
 a zero-cost limit. No messages were sent, IAM policies changed, or builds started.
+
+### Fingerprint tooling dependency
+
+The Expo fingerprint dependency requested minimatch 10.2.6, affected by
+[globparts amplification](https://github.com/advisories/GHSA-g3hv-75wg-m249)
+and [incorrect escaping](https://github.com/advisories/GHSA-c859-jr93-m5j4).
+The workspace overrides only the fingerprint owner to minimatch 11.0.10.
+This crosses a major version and should be removed when Expo supplies a
+compatible patched dependency. On 2026-12-18, full and production pnpm audits
+reported zero advisories. Android/iOS fingerprint source inventories and hashes
+were unchanged for all three applications across the override. Local source
+generation and configuration checks also passed. Requalify fingerprint
+behavior when changing Expo or this override.
