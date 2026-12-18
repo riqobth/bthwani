@@ -87,6 +87,14 @@ export function identityOperations(context: ClientContext) {
           throw new ServiceError(503);
         return saved;
       }),
+    revokeOtherSessions:(s:Session)=>bounded(async(signal)=>{
+      requireSession(s);
+      const headers:Record<string,string>=s.mode==='native'?{'X-Session-Token':s.token}:{};
+      const result=await fetch(identityUrl+'/sessions',{
+       signal,method:'DELETE',credentials,redirect:'error',headers:{Accept:'application/json',...headers}
+      });
+      if(!result.ok)throw new ServiceError(result.status);
+    }),
     changePassword:(s:Session,password:string)=>bounded(async(signal)=>{
       requireSession(s);
       if(!password||password.length>1024)throw new ServiceError(400);

@@ -310,6 +310,11 @@ try:
      not get(path,b[1])[1]['saved'] and call(url,base+'/9007199254740991','DELETE',None,token(b[1]))[0]==200)
     if os.environ.get('BTHWANI_PASSWORD_BROWSER')=='1':
      stage='synthetic password change'
+     check('browser revocation rejects missing and foreign origins',
+      call(url,'/sessions','DELETE')[0]==403 and call(url,'/sessions','DELETE',headers={'Origin':'https://example.invalid'})[0]==403)
+     check('browser proxy rejects native token even with allowed origin',
+      call(url,'/sessions','DELETE',headers={'Origin':url,**token(b[1])})[0]==401)
+
      new=secrets.token_urlsafe(30)
      d=register(4)
      with tempfile.TemporaryDirectory(prefix='bthwani-password-client-') as td:
@@ -319,6 +324,11 @@ try:
       (out/'package.json').write_text('{"type":"commonjs"}')
       (out/'node_modules').symlink_to(ROOT/'packages/api-client/node_modules',target_is_directory=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
+      st,flow=call(kurl,'/self-service/login/api');assert st==200
+      st,extra=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':d[2],'password':d[3]});assert st==200
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,d[1],None]),text=True,timeout=30,check=True)
+      check('native revocation preserves current session and revokes other',call(kurl,'/sessions/whoami',headers=token(d[1]))[0]==200 and call(kurl,'/sessions/whoami',headers=token(extra['session_token']))[0]==401 and call(kurl,'/sessions/whoami',headers=token(a[1]))[0]==200)
+
      def verify_password(who,password):
       st,flow=call(kurl,'/self-service/login/api')
       assert st==200
@@ -328,7 +338,7 @@ try:
      check('old native password rejected',verify_password(b,b[3])[0] in (400,401))
      nexts=[secrets.token_urlsafe(30) for _ in range(4)]
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-browser.cjs'],
-      input=json.dumps([url,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
+      input=json.dumps([url,kurl,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
      for who,password in zip([b,a,c,d],nexts):
       check('browser new password authenticates same identity',verify_password(who,password)[1]['session']['identity']['id']==who[0])
      check('old browser password rejected',verify_password(b,new)[0] in (400,401))

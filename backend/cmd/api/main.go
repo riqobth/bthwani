@@ -82,13 +82,14 @@ func main() {
 			httpapi.WriteError(w, 401)
 			return
 		}
-		if r.Method == "POST" && (len(r.Header.Values("Origin")) != 1 ||
+		if r.Method != "GET" && (len(r.Header.Values("Origin")) != 1 ||
 			!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins)) {
 			httpapi.WriteError(w, 403)
 			return
 		}
 		proxy.ServeHTTP(w, r)
 	}
+	mux.HandleFunc("DELETE /sessions", browserProxy)
 	mux.HandleFunc("GET /self-service/login/browser", browserProxy)
 	mux.HandleFunc("POST /self-service/login", browserProxy)
 	mux.HandleFunc("GET /self-service/registration/browser", browserProxy)
