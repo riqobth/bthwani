@@ -9,6 +9,7 @@ import { useState,type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { draftQuantity,reviewCart,type Cart,type DraftLine } from '../cart/cart';
+import { searchStoreOffers } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
 
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -73,6 +74,8 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
+ const [query,setQuery]=useState('');
+ const visible=searchStoreOffers(offers,query);
  return <Stack gap="lg">
   <Stack radius="panel" background="surface" padding="xl" gap="xs">
    <SectionTitle>{store.name}</SectionTitle>
@@ -94,7 +97,13 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
   </Stack>:null}
   {!offers.length?<Stack background="surface" radius="card" padding="xl"><Body align="center">لا توجد منتجات متاحة حاليًا.</Body></Stack>:<Stack gap="md">
    <ItemTitle>المنتجات المتاحة</ItemTitle>
-   {offers.map(item=><OfferCard key={item.id} item={item} line={cart[item.id]} issue={review.errors[item.id]}
+   <Field label="البحث في منتجات المتجر" value={query} onChangeText={setQuery} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
+   {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
+    <Body role="status" color="muted">النتائج {visible.length} من {offers.length}</Body>
+    <Button variant="ghost" onPress={()=>setQuery('')}>مسح بحث المنتجات</Button>
+   </Row>:null}
+   {!visible.length?<Body role="status">لا توجد منتجات مطابقة للبحث.</Body>:null}
+   {visible.map(item=><OfferCard key={item.id} item={item} line={cart[item.id]} issue={review.errors[item.id]}
     busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
     onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
   </Stack>}
