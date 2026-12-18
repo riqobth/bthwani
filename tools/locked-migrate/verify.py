@@ -597,6 +597,12 @@ try:
               result[0]==0 and version()=="84" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','support.list_cases(uuid,boolean,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.messages','SELECT')")=="t")
+        result=finish(start(migrations,85))
+        if result[0]: print("Support explanation migration diagnostic",result[2][-2000:],flush=True)
+        check("v85 preserves obligations and exposes only explained resolution",
+              result[0]==0 and version()=="85" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','support.resolve(uuid,bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','support.resolve(uuid,bigint)','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -555,11 +555,18 @@ try:
      second=get(path+'?before='+str(first['items'][-1]['id']),b[1])[1]
      check('case messages have bounded exclusive pages',first['more'] and len(first['items'])==50 and not second['more'] and len(second['items'])==3 and second['items'][0]['id']<first['items'][-1]['id'])
      sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
-     check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',None,token(c[1]))[0]==403)
+     check('suspended Operator cannot read or write',get(op_path,c[1])[0]==403 and send(reply)[0]==403 and call(url,op_path+'/resolve','POST',{'explanation':'تم توضيح الطلب'},token(c[1]))[0]==403)
      sql("UPDATE operators.operators SET state='active' WHERE person_id=3")
-     resolved=call(url,op_path+'/resolve','POST',None,token(c[1]))
-     check('resolution is idempotent and does not mutate the order',resolved[0]==200 and resolved[1]['state']=='resolved' and
-      call(url,op_path+'/resolve','POST',None,token(c[1]))==resolved and get('/orders/'+str(order_id),b[1])[1]==original[0])
+     resolve=lambda note:call(url,op_path+'/resolve','POST',{'explanation':note},token(c[1]))
+     check('resolution requires a valid public explanation',call(url,op_path+'/resolve','POST',None,token(c[1]))[0]==400 and
+      resolve('سطر\nآخر')[0]==400 and resolve(' ')[0]==400)
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      outcomes=list(pool.map(resolve,['تم توضيح الطلب','تمت المراجعة']))
+     check('competing resolutions record exactly one explanation',sorted(x[0] for x in outcomes)==[200,409])
+     resolved=next(x for x in outcomes if x[0]==200)
+     note=resolved[1]['resolution']
+     check('resolution is idempotent and does not mutate the order',resolved[1]['state']=='resolved' and
+      resolve(note)==resolved and get(path,b[1])[1]['case']['resolution']==note and get('/orders/'+str(order_id),b[1])[1]==original[0])
      check('resolved cases reject new replies and preserve replay',send(reply)==replies[0] and
       send({**reply,'requestId':'f0830000-0000-4000-8000-000000000099'})[0]==409 and
       create(payload)[1]['state']=='resolved')
@@ -575,6 +582,10 @@ try:
      check('activity cursor excludes its boundary and preserves customer scope',
       all(x['latestMessageId']<activity[0]['latestMessageId'] for x in get(op+'?before='+str(activity[0]['latestMessageId']),c[1])[1]['items']) and
       get(base,a[1])[1]['items']==[])
+     sql(f"UPDATE support.cases SET state='resolved',resolved_by=3,resolved_at=now() WHERE id={third_id}")
+     legacy=get(base+'/'+str(third_id),b[1])[1]['case']
+     check('legacy resolutions remain unknown and cannot be rewritten',legacy['resolution'] is None and
+      call(url,op+'/'+str(third_id)+'/resolve','POST',{'explanation':'سبب جديد'},token(c[1]))[0]==409)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     if sys.argv[1:]==['--order-history-browser-only']:

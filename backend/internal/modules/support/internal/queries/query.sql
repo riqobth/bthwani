@@ -9,4 +9,4 @@ SELECT support.read_case(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,
 SELECT support.reply(sqlc.arg(subject)::uuid,sqlc.arg(as_operator)::boolean,sqlc.arg(target)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(message)::text)::jsonb AS result;
 -- name: ResolveCase :one
-SELECT support.resolve(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
+SELECT support.resolve(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(explanation)::text)::jsonb AS result;

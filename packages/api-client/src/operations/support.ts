@@ -3,15 +3,16 @@ import type {Session} from '../contracts';
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,record,storeId,trimmedText} from '../validation/primitives';
 
-export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number};
+export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
 export type SupportCaseList={items:SupportCase[];more:boolean};
 export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean};
 function date(v:unknown):v is string{return typeof v==='string'&&Number.isFinite(Date.parse(v))}
 function parseCase(v:unknown):SupportCase{
- if(!record(v)||Object.keys(v).length!==6||!storeId(v.id)||!storeId(v.orderId)||
+ if(!record(v)||Object.keys(v).length!==7||!storeId(v.id)||!storeId(v.orderId)||
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);
- return {id:v.id,orderId:v.orderId,subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId};
+ if(v.state==='open'&&v.resolution!==null)throw new ServiceError(503);
+ return {id:v.id,orderId:v.orderId,subject:trimmedText(v.subject,120,503),state:v.state,createdAt:v.createdAt,latestMessageId:v.latestMessageId,resolution:v.resolution===null?null:trimmedText(v.resolution,1000,503)};
 }
 function parseMessage(v:unknown):SupportMessage{
  if(!record(v)||Object.keys(v).length!==4||!storeId(v.id)||(v.role!=='customer'&&v.role!=='operator')||!date(v.createdAt))throw new ServiceError(503);
@@ -54,10 +55,10 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const m=parseMessage(r.data);if(m.body!==body||m.role!==(operator?'operator':'customer'))throw new ServiceError(503);return m;
   }),
-  resolveSupportCase:(s:Session,id:number)=>bounded(async(signal)=>{
-   ids(id);const r=await api.POST('/operator/support/cases/{id}/resolve',{signal,headers:writeHeaders(s),params:{path:{id}}});
+  resolveSupportCase:(s:Session,id:number,explanation:string)=>bounded(async(signal)=>{
+   ids(id);trimmedText(explanation,1000,400);const r=await api.POST('/operator/support/cases/{id}/resolve',{signal,headers:writeHeaders(s),params:{path:{id}},body:{explanation}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const c=parseCase(r.data);if(c.id!==id||c.state!=='resolved')throw new ServiceError(503);return c;
+   const c=parseCase(r.data);if(c.id!==id||c.state!=='resolved'||c.resolution!==explanation)throw new ServiceError(503);return c;
   })
  };
 }

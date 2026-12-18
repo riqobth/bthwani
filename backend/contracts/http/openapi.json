@@ -14509,7 +14509,17 @@
               "maximum": 9007199254740991
             }
           }
-        ]
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupportResolve"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -18339,7 +18349,8 @@
           "subject",
           "state",
           "createdAt",
-          "latestMessageId"
+          "latestMessageId",
+          "resolution"
         ],
         "properties": {
           "id": {
@@ -18375,6 +18386,12 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          },
+          "resolution": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 1000
           }
         }
       },
@@ -18504,6 +18521,20 @@
           },
           "more": {
             "type": "boolean"
+          }
+        }
+      },
+      "SupportResolve": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "explanation"
+        ],
+        "properties": {
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
           }
         }
       }

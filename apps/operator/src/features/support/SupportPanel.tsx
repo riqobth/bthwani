@@ -12,6 +12,8 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  const [back,setBack]=useState<(number|undefined)[]>([]);
  const [version,setVersion]=useState(0);
  const [body,setBody]=useState('');
+ const [explanation,setExplanation]=useState('');
+ const [resolutionLocked,setResolutionLocked]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [busy,setBusy]=useState(false);
@@ -35,7 +37,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  function select(id?:number){
   if(writing.current)return;
   const saved=id?pending.current.get(id):undefined;
-  setSelected(id);setBefore(undefined);setBack([]);setBody(saved?.body??'');setLocked(!!saved);setNotice('');setError('');
+  setSelected(id);setExplanation('');setResolutionLocked(false);setBefore(undefined);setBack([]);setBody(saved?.body??'');setLocked(!!saved);setNotice('');setError('');
  }
  async function reply(){
   if(!selected||writing.current)return;
@@ -54,10 +56,16 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
  }
  async function resolve(){
   if(!selected||writing.current||locked)return;
-  writing.current=true;setBusy(true);setNotice('');
-  try{await client.resolveSupportCase(session,selected);setVersion(v=>v+1);setNotice('حُلّت الحالة.');}
-  catch(e){setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');if(e instanceof ServiceError&&[401,403].includes(e.status))failure(e)}
-  finally{writing.current=false;setBusy(false)}
+  const note=explanation.trim();if(!validOrderMessageBody(note))return;
+  writing.current=true;setBusy(true);setResolutionLocked(true);setNotice('');
+  try{
+   await client.resolveSupportCase(session,selected,note);
+   setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
+  }catch(e){
+   if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
+   setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
+   if(e instanceof ServiceError&&[401,403].includes(e.status))failure(e);
+  }finally{writing.current=false;setBusy(false)}
  }
  const lookupId=/^[1-9][0-9]*$/.test(lookup)?Number(lookup):NaN;
  const page=detail??list;const tail=page?.items.at(-1);
@@ -73,10 +81,15 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
+   {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'}>{m.body}</Card>)}
-   {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked} onChange={e=>setBody(e.target.value)}/>
-    <Space><Button type="primary" disabled={busy||!body.trim()} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
-    <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked}>حل الحالة</Button></Popconfirm></Space></>:null}
+   {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
+    <Space><Button type="primary" disabled={busy||resolutionLocked||!body.trim()} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
+    </Space>
+    <Typography.Text>سبب الحل الظاهر للعميل</Typography.Text>
+    <Typography.Text type="secondary">حتى 1000 حرف دون فواصل أسطر.</Typography.Text>
+    <Input.TextArea aria-label="سبب الحل" value={explanation} disabled={busy||resolutionLocked} onChange={e=>setExplanation(e.target.value)}/>
+    <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
   list?list.items.length?list.items.map(c=><Button key={c.id} disabled={busy} onClick={()=>select(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):'لا توجد حالات دعم.':!error?'جارٍ التحميل…':null}
  </Space></Card>;

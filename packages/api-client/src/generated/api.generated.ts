@@ -2418,6 +2418,7 @@ export interface components {
             createdAt: string;
             /** Format: int64 */
             latestMessageId: number;
+            resolution: string | null;
         };
         SupportMessage: {
             /** Format: int64 */
@@ -2449,6 +2450,9 @@ export interface components {
             case: components["schemas"]["SupportCase"];
             items: components["schemas"]["SupportMessage"][];
             more: boolean;
+        };
+        SupportResolve: {
+            explanation: string;
         };
     };
     responses: never;
@@ -9852,7 +9856,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportResolve"];
+            };
+        };
         responses: {
             /** @description Support result */
             200: {

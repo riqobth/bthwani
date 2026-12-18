@@ -81,6 +81,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
   {error?<><Body role="alert" align="right">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></>:null}
   {creating?<Body align="right">حالة دعم للطلب {orderId}</Body>:selected?
    detail?<><Body align="right" emphasis="strong">{detail.case.subject} · {detail.case.state==='open'?'مفتوحة':'محلولة'}</Body>
+    {detail.case.state==='resolved'?<Body align="right">سبب الحل · {detail.case.resolution??'غير مسجل'}</Body>:null}
     {[...detail.items].reverse().map(m=><Stack key={m.id} gap="xs" padding="sm" radius="medium" background={m.role==='customer'?'tint':'surface'}>
      <Body align="right" emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body align="right">{m.body}</Body>
     </Stack>)}</>:!error?<Body role="status">جارٍ التحميل…</Body>:null:

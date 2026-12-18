@@ -51,7 +51,7 @@ func respond(w http.ResponseWriter, raw []byte, err error, valid func([]byte) bo
 	httpapi.WriteJSON(w, 200, json.RawMessage(raw))
 }
 func validCase(c httpapi.SupportCase) bool {
-	return httpapi.ValidSafeID(c.Id) && httpapi.ValidSafeID(c.OrderId) && httpapi.ValidSafeID(c.LatestMessageId) && c.State.Valid() && !c.CreatedAt.IsZero() && httpapi.ValidTextField(c.Subject, 120)
+	return httpapi.ValidSafeID(c.Id) && httpapi.ValidSafeID(c.OrderId) && httpapi.ValidSafeID(c.LatestMessageId) && (c.Resolution == nil || (c.State == httpapi.Resolved && httpapi.ValidTextField(*c.Resolution, 1000))) && c.State.Valid() && !c.CreatedAt.IsZero() && httpapi.ValidTextField(c.Subject, 120)
 }
 func validMessage(m httpapi.SupportMessage) bool {
 	return httpapi.ValidSafeID(m.Id) && m.Role.Valid() && !m.CreatedAt.IsZero() && httpapi.ValidTextField(m.Body, 1000)
@@ -191,10 +191,15 @@ func (s Support) ResolveOperatorSupportCase(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if !httpapi.ValidSafeID(id) {
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := s.queries.ResolveCase(r.Context(), queries.ResolveCaseParams{Subject: subject, Target: id})
+	fields, valid := httpapi.DecodeStringFields(r.Body, 8192, "explanation")
+	if !valid || !httpapi.ValidTextField(fields["explanation"], 1000) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := s.queries.ResolveCase(r.Context(), queries.ResolveCaseParams{Subject: subject, Target: id, Explanation: fields["explanation"]})
 	respond(w, raw, err, caseResult)
 }

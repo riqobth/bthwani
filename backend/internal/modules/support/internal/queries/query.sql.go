@@ -104,16 +104,17 @@ func (q *Queries) ReplyCase(ctx context.Context, arg ReplyCaseParams) ([]byte, e
 }
 
 const resolveCase = `-- name: ResolveCase :one
-SELECT support.resolve($1::uuid,$2::bigint)::jsonb AS result
+SELECT support.resolve($1::uuid,$2::bigint,$3::text)::jsonb AS result
 `
 
 type ResolveCaseParams struct {
-	Subject pgtype.UUID
-	Target  int64
+	Subject     pgtype.UUID
+	Target      int64
+	Explanation string
 }
 
 func (q *Queries) ResolveCase(ctx context.Context, arg ResolveCaseParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, resolveCase, arg.Subject, arg.Target)
+	row := q.db.QueryRow(ctx, resolveCase, arg.Subject, arg.Target, arg.Explanation)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
