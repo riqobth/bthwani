@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence')
+BATCHABLE_JOURNEYS=('catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1088,6 +1088,36 @@ try:
     st,wallet=get('/wallet',b[1])
     check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
     check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+   elif mode=='live-location':
+    stage='focused authorized live delivery location'
+    check('synthetic Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
+    check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':1000,'currency':'YER'},token(c[1]))[0]==200)
+    status,order=call(url,'/orders','POST',{'requestId':'b1020000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+    check('synthetic delivery created',status==200)
+    oid=order['id']
+    check('synthetic delivery paid',call(url,f'/orders/{oid}/pay','POST',{'requestId':'b1020000-0000-4000-8000-000000000003'},token(b[1]))[0]==200)
+    def step(action,rev):
+     return call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))
+    def delivery(who,action,rev):
+     return call(url,f'/orders/{oid}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))
+    check('delivery prepared',step('accept',1)[0]==200 and step('mark_ready',2)[0]==200)
+    check('Customer requests and Captain claims',delivery(b,'request',3)[0]==200 and delivery(c,'claim',4)[0]==200)
+    check('Merchant authorizes pickup',step('authorize',5)[0]==200)
+    path=f'/delivery-locations/{oid}'
+    key='b1020000-0000-4000-8000-000000000004'
+    point={'sessionId':key,'latitude':12.8,'longitude':45.0}
+    check('location unavailable before consent',get(path,b[1])[0]==404 and call(url,path,'PUT',point,token(c[1]))[0]==404)
+    check('only assigned Captain may start sharing',call(url,path,'POST',{'sessionId':key},token(a[1]))[0]==404 and call(url,path,'POST',{'sessionId':key},token(c[1]))[0]==200)
+    check('assigned Captain writes location',call(url,path,'PUT',point,token(c[1]))[0]==200)
+    status,location=get(path,b[1])
+    check('only owning Customer can read location',status==200 and location['latitude']==12.8 and location['longitude']==45.0 and get(path,a[1])[0]==404 and get(path,c[1])[0]==404 and call(url,path)[0]==401)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/live-location-browser.cjs'],input=json.dumps([url,b[2:],oid]),text=True,timeout=80,check=True)
+     check('Customer tracking shows and hides authorized location',True)
+    sql(f"UPDATE fulfillment.live_locations SET updated_at=clock_timestamp()-interval '91 seconds' WHERE order_id={oid}")
+    check('stale location is unavailable',get(path,b[1])[0]==404)
+    check('sharing stops and cannot be resumed by an old write',call(url,path,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',point,token(c[1]))[0]==404 and get(path,b[1])[0]==404)
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
