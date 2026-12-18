@@ -10,7 +10,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
  const {width}=useWindowDimensions(),t=useDesignTheme();
  const wide=width>=840;
  const link=(id:CaptainPage,label:string,icon:typeof links[number][2])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
-  accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
+  aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
   style={{minHeight:48,paddingHorizontal:16,borderRadius:12,flexDirection:'row',alignItems:'center',gap:12,
    backgroundColor:page===id?(wide?t.brandActive:t.tint):'transparent'}}>
    <Feather name={icon} size={22} color={wide?t.onBrand:page===id?t.accent:t.muted}/>
@@ -29,7 +29,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
    <View style={{flex:1}}/>
 
   </Stack>
-  {page==='account'?<Pressable accessibilityRole="button" onPress={()=>onPage('mission')}><Body color="accent">العودة إلى المهمة</Body></Pressable>:null}
+  {page==='account'?<Pressable accessibilityRole="button" accessibilityLabel="العودة إلى المهمة" onPress={()=>onPage('mission')}><Body color="accent">العودة إلى المهمة</Body></Pressable>:null}
  </Stack>;
 }
 export function CaptainHeading({account}:{account:boolean}){
@@ -41,7 +41,7 @@ export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainP
  const t=useDesignTheme();
  return <Stack background="surface" flexDirection="row" padding="xs" gap="sm">
   {links.map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
-   accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
+   aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
    style={{flex:1,minHeight:52,borderRadius:12,alignItems:'center',justifyContent:'center',gap:2,backgroundColor:page===id?t.tint:'transparent'}}>
    <Feather name={icon} size={22} color={page===id?t.accent:t.muted}/>
    <Body color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
