@@ -28,8 +28,8 @@ export function FavoriteButton({client,session,id}:{client:Client;session:Sessio
   {error?<><Body role="alert" align="right">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button></>:null}
  </Stack>;
 }
-export function FavoriteStores({client,session,onOpen}:{client:Client;session:Session;onOpen:(id:number)=>void}){
- const [open,setOpen]=useState(false);
+export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client:Client;session:Session;onOpen:(id:number)=>void;initialOpen?:boolean}){
+ const [open,setOpen]=useState(initialOpen);
  const [page,setPage]=useState<FavoriteStorePage>();
  const [before,setBefore]=useState<number>();
  const [back,setBack]=useState<(number|undefined)[]>([]);

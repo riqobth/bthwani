@@ -75,9 +75,9 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,cart,account,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;account?:string;conversation?:string;supportOrder?:string;support?:string}>();
+  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string}>();
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
-  const page=account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':'market';
+  const page=account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;

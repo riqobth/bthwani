@@ -1,12 +1,28 @@
+import {useEffect,useState} from 'react';
 import {type ActiveServiceArea,type PublishedStore} from '@bthwani/api-client';
 import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
+import {router} from 'expo-router';
 import {Image,Pressable,View,useWindowDimensions} from 'react-native';
 import {type StoreCarts} from '../cart/cart';
 import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
 
-const illustration=require('../../../assets/market-illustration.png');
+const foodWide=require('../../../assets/market-food-wide.png');
+const foodMobile=require('../../../assets/market-food-mobile.png');
+const categoryImages={
+ produce:require('../../../assets/category-produce.png'),
+ bakery:require('../../../assets/category-bakery.png'),
+ restaurant:require('../../../assets/category-restaurant.png'),
+ grocery:require('../../../assets/category-grocery.png'),
+};
+function categoryImage(activity:string){
+ if(/مخبز|مخابز|حلويات|فرن/.test(activity))return categoryImages.bakery;
+ if(/مطعم|مأكولات/.test(activity))return categoryImages.restaurant;
+ if(/خضار|فواكه/.test(activity))return categoryImages.produce;
+ if(/سوبر|بقالة|ماركت/.test(activity))return categoryImages.grocery;
+ return undefined;
+}
 type Icon=React.ComponentProps<typeof Feather>['name'];
 function activityIcon(activity:string):Icon{
  if(/مخبز|مخابز|حلويات|فرن/.test(activity))return 'coffee';
@@ -17,13 +33,15 @@ function activityIcon(activity:string):Icon{
  return 'grid';
 }
 
-export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing}:{
- onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
+export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,openLocation}:{
+ openLocation:boolean;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
+ const [filtersOpen,setFiltersOpen]=useState(openLocation);
+ useEffect(()=>{if(openLocation)setFiltersOpen(true)},[openLocation]);
  const t=useDesignTheme();
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
@@ -31,20 +49,26 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
  const areaLabel=selectedArea?`${selectedArea.cityName} — ${selectedArea.serviceAreaName}`:filters.serviceAreaId!==undefined?'منطقة الخدمة المختارة غير ظاهرة حاليًا':'';
  const filterSummary=[methodLabel,filters.acceptingNow?'يستقبل الطلبات الآن':'',areaLabel,filters.activity].filter(Boolean).join(' · ');
  return <Stack gap="lg">
-  <View style={{overflow:'hidden',borderRadius:20,backgroundColor:t.surface,flexDirection:wide?'row':'column'}}>
-   <Stack flex={1} padding={wide?'xxl':'lg'} gap="sm">
-    <Body color="accent" emphasis="strong">سوق بثواني</Body>
-    <Title>اكتشف متاجرك القريبة</Title>
-    <Body color="muted">تصفح المتاجر والمنتجات واختر الاستلام أو التوصيل حسب المتاح.</Body>
+  {!browseOnly?<View style={{overflow:'hidden',borderRadius:20,backgroundColor:t.highlight,flexDirection:'row',minHeight:wide?250:160}}>
+   <View style={{width:wide?'45%':'58%',justifyContent:'center'}}>
+   <Stack padding={wide?'xl':'sm'} gap="sm">
+    {wide?<Title color="brand">اكتشف متاجرك القريبة</Title>:<SectionTitle color="brand">اكتشف متاجرك القريبة</SectionTitle>}
+    {wide?<Body color="onHighlight">مقاضي يومية، منتجات طازجة ومتاجر ومطاعم في مكان واحد.</Body>:null}
+    <View style={{alignSelf:'flex-start'}}>
+     <Button compact variant="primary" onPress={()=>router.replace({pathname:'/',params:{browse:'1'}})}>تسوق الآن</Button>
+    </View>
    </Stack>
-   <Image source={illustration} accessibilityLabel="صورة توضيحية للمخبوزات" resizeMode="cover"
-    style={{width:wide?'42%':'100%',height:wide?180:120}}/>
-  </View>
+   </View>
+   <Image source={wide?foodWide:foodMobile} resizeMode="cover" accessibilityLabel="صورة توضيحية للمقاضي الطازجة"
+    style={{width:wide?'55%':'42%',height:wide?250:165}}/>
+  </View>:null}
   <Stack gap="sm">
-   <SectionTitle>البحث في المتاجر</SectionTitle>
-   <Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/>
+   <Row alignItems="center" gap="sm">
+    <View style={{flex:1}}><Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
+    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>setFiltersOpen(v=>!v)}>تصفية</Button>
+   </Row>
   </Stack>
-  {categories.length>0?<Stack gap="sm">
+  {!browseOnly&&categories.length>0?<Stack gap="sm">
    <SectionTitle>الأقسام</SectionTitle>
    <Row gap="sm" flexWrap="wrap">
     {['',...categories].map(category=>{
@@ -53,13 +77,15 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
       onPress={()=>onFilters({...filters,activity:category||undefined})}
       style={{backgroundColor:selected?t.tint:t.surface,borderColor:selected?t.accent:t.border,borderWidth:1,
        borderRadius:14,padding:12,minWidth:88,alignItems:'center',gap:6}}>
-      <Feather name={activityIcon(category)} size={23} color={t.accent}/>
+      {categoryImage(category)?<Image source={categoryImage(category)} resizeMode="cover"
+       accessibilityLabel="صورة توضيحية للقسم" style={{width:56,height:38,borderRadius:8}}/>:
+       <Feather name={activityIcon(category)} size={23} color={t.accent}/>}
       <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
      </Pressable>
     })}
    </Row>
   </Stack>:null}
-  <Stack gap="sm">
+  {filtersOpen?<Stack gap="sm">
    <Body emphasis="strong">تصفية حسب الخدمة</Body>
    <Row gap="sm" flexWrap="wrap">
     {(['pickup','delivery'] as const).map(method=>{
@@ -72,6 +98,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     <Button compact selected={!!filters.acceptingNow} variant={filters.acceptingNow?'tonal':'secondary'}
      onPress={()=>onFilters({...filters,acceptingNow:!filters.acceptingNow})}>يستقبل الطلبات الآن</Button>
    </Row>
+   {serviceAreas.length===0?<Body color="muted">لا توجد مناطق توصيل معروضة حالياً.</Body>:null}
    {serviceAreas.length>0?<Row gap="sm" flexWrap="wrap">
     {serviceAreas.map(area=>{
      const selected=filters.serviceAreaId===area.serviceAreaId;
@@ -85,7 +112,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     <Body role="status" color="muted">{filterSummary} ({stores.length})</Body>
     <Button compact variant="ghost" onPress={()=>onFilters({})}>إلغاء التصفية</Button>
    </Row>:null}
-  </Stack>
+  </Stack>:null}
   <Stack gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
@@ -96,29 +123,28 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
    </Stack>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
-    {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} padding="lg" radius="card"
-     background="surface" borderWidth={1} borderColor="border" gap="md" {...(wide?{flex:1,minWidth:280,flexBasis:300}:{})}>
-     <Row alignItems="center" gap="sm">
-      <View style={{backgroundColor:t.tint,borderRadius:14,padding:12}}>
-       <Feather name={activityIcon(store.activity)} size={25} color={t.accent}/>
-      </View>
-      <Stack flex={1} gap="xs">
+    {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
+     background="surface" borderWidth={1} borderColor="border" gap="sm"
+     {...(wide?{width:'24%'}:{width:'100%'})}>
+     <View style={{flexDirection:wide?'column':'row-reverse',gap:8,overflow:'hidden'}}>
+      {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} resizeMode="cover"
+       accessibilityLabel={`صورة توضيحية لنشاط ${store.activity}`}
+       style={{width:wide?'100%':110,height:wide?110:86,borderRadius:10}}/>:
+       <View style={{backgroundColor:t.tint,padding:12,alignSelf:'flex-start',borderRadius:12}}>
+        <Feather name={activityIcon(store.activity)} size={25} color={t.accent}/>
+       </View>}
+      <Stack flex={1} padding="sm" gap="xs">
+       <View style={{alignSelf:'flex-start'}}>
+        <Body color="accent" background="tint" radius="small" padding="xs">{store.activity}</Body>
+       </View>
        <ItemTitle>{store.name}</ItemTitle>
-       <Body color="muted">{store.city} · {store.activity}</Body>
+       <Body color="muted">{store.city}</Body>
       </Stack>
-     </Row>
-     <Row gap="xs" flexWrap="wrap">
-      {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs">استلام من المتجر</Body>:null}
-      {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs">توصيل</Body>:null}
-     </Row>
-     {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(a=>`${a.cityName} — ${a.serviceAreaName}`).join(' · ')}</Body>:null}
-     {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
-     {!acceptsOrders(store)?<Stack background="warningSurface" radius="small" padding="sm" gap="xs">
-      <Body color="warning" emphasis="strong">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>
-      {!store.acceptingOrders&&store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}
-     </Stack>:null}
-     {Object.keys(carts[store.id]??{}).length?<Body color="accent">سلة محفوظة أثناء التصفح: {Object.keys(carts[store.id]??{}).length} أصناف</Body>:null}
-     <Button variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
+     </View>
+     <Stack padding="sm" gap="sm">
+      {!acceptsOrders(store)?<Body color="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>:null}
+      <Button compact variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
+     </Stack>
     </Stack>)}
    </View>
   </Stack>

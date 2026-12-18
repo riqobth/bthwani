@@ -5,7 +5,6 @@ import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
 import { router,useGlobalSearchParams } from 'expo-router';
 import { useEffect,useState } from 'react';
-import { StoreCartShortcuts } from '../cart/StoreCartShortcuts';
 import { draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import { BasketReview } from '../checkout/BasketReview';
@@ -22,7 +21,7 @@ type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedSt
 
 export function Market({api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
- const {shop:legacyShop,id,cart:cartPage}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string}>();
+ const {shop:legacyShop,id,cart:cartPage,browse,favorites,location}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string}>();
  const shop=id??legacyShop;
  const [read,setRead]=useState<StoreRead>();
  const [serviceAreas,setServiceAreas]=useState<ActiveServiceArea[]>([]);
@@ -198,6 +197,14 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  }
  const selectedJourney=currentReview&&journey?.journeyId===currentReview.journeyId?journey:
   previousJourneys.find(item=>item.journeyId===currentReview?.journeyId);
+ if(shop===undefined&&favorites==='1')return <Stack gap="lg">
+  <ItemTitle>المتاجر المفضلة</ItemTitle>
+  {scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore} initialOpen/>:
+   <Stack background="surface" padding="lg" radius="card" gap="sm">
+    <Body color="muted">سجّل الدخول لعرض متاجرك المفضلة.</Body>
+    <Button variant="primary" onPress={()=>router.replace({pathname:'/',params:{account:'1'}})}>تسجيل الدخول</Button>
+   </Stack>}
+ </Stack>;
  if(shop===undefined&&cartPage==='1'&&!currentReview)return <Stack gap="lg">
   <Stack gap="xs">
    <ItemTitle>سلتي</ItemTitle>
@@ -212,41 +219,11 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
    </Stack>}
   {scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="primary" disabled={busy||!canCheckout} onPress={()=>{setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]});router.replace('/')}}>مراجعة سلال المتاجر</Button>:null}
-  {activeAttempts.length>0?<Button disabled={busy||!canCheckout} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
-   المحاولات المحفوظة ({activeAttempts.length})
-  </Button>:null}
- </Stack>;
- if(shop===undefined&&currentReview)return <Stack gap="md">
-  {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
-   <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
-   {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
-    <Body align="right">المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
-    {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
-   </Stack>)}
-  </Stack>:null}
-  <BasketReview key={currentReview.owner} carts={storesForScope}
-   shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
-   outcomes={currentReview.outcomes} stores={stores??[]}/>
- </Stack>;
-
-
- return <Stack gap="lg">
-  {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})
   </Button>:null}
-  {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
-  {shop!==undefined?<Row gap="sm" flexWrap="wrap">
-   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
-   <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
-    {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
-   </Button>
-  </Row>:null}
-  {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
-  {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
-   <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
-  {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="md" background="surface" padding="lg" radius="card" borderWidth={1} borderColor="border">
+  {scope&&previousJourneys.length>0?<Stack gap="md" background="surface" padding="lg" radius="card" borderWidth={1} borderColor="border">
    <Row alignItems="center" gap="sm">
     <Stack flex={1} gap="xs">
      <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
@@ -282,6 +259,31 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
     },'تعذر تحميل مراجعات أقدم.')}>تحميل مراجعات أقدم</Button>:null}
    </>:null}
   </Stack>:null}
+
+ </Stack>;
+ if(shop===undefined&&currentReview)return <Stack gap="md">
+  {selectedJourney?<Stack gap="sm" padding="md" radius="card" background="surface">
+   <ItemTitle align="right">حالة متاجر هذه المراجعة</ItemTitle>
+   {selectedJourney.stores.map(store=><Stack key={store.requestId} testID={'checkout-journey-'+store.requestId} gap="xs">
+    <Body align="right">المتجر رقم {store.storeId}: {store.state==='recorded'?'طلب مسجّل':store.state==='closed'?'أُنهيت المحاولة دون طلب':'محاولة محفوظة بانتظار المتابعة'}</Body>
+    {store.state==='pending'?<Button disabled={busy} onPress={()=>showRecovery(store.requestId)}>عرض المحاولة المحفوظة</Button>:null}
+   </Stack>)}
+  </Stack>:null}
+  <BasketReview key={currentReview.owner} carts={storesForScope}
+   shop={api.shop} busy={busy} onOpen={continueReview} onClose={()=>setReviewFlow(undefined)}
+   outcomes={currentReview.outcomes} stores={stores??[]}/>
+ </Stack>;
+
+
+ return <Stack gap="lg">
+  {shop===undefined?receiptLink:null}
+  {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
+  {shop!==undefined?<Row gap="sm" flexWrap="wrap">
+   {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
+   <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
+    {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
+   </Button>
+  </Row>:null}
   {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
@@ -291,7 +293,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults openLocation={location==='1'} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
@@ -303,6 +305,5 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
     onClear={()=>updateCart(detail.store.id,()=>({}))}
     onCheckout={choice=>{if(!loading)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
-  {shop===undefined&&scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore}/>:null}
  </Stack>;
 }
