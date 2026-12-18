@@ -20,3 +20,11 @@ export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?
  const index=selected>=0?Math.floor(selected/catalogPageSize):Math.max(0,Math.min(page,count-1));
  return {index,count,items:items.slice(index*catalogPageSize,(index+1)*catalogPageSize)};
 }
+
+export type CatalogOrder='original'|'name'|'quantity';
+const catalogCollator=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
+export function orderCatalog(items:readonly CatalogItem[],order:CatalogOrder){
+ if(order==='original')return [...items];
+ return [...items].sort((a,b)=>
+  (order==='quantity'?a.stockQty-b.stockQty:catalogCollator.compare(a.title,b.title))||a.id-b.id);
+}

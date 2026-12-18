@@ -18,3 +18,24 @@ test('pages clamp after filtering and keep active editors reachable',()=>{
  assert.equal(catalogPage([],2).index,0);
  assert.equal(catalogPage(rows.slice(0,2),2).index,0);
 });
+
+test('ordering is deterministic and leaves source offers unchanged',()=>{
+ const {orderCatalog}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/merchant/src/features/catalog/catalog-list.js'));
+ const offers=[{id:3,title:'تمر',stockQty:2},{id:1,title:'خبز',stockQty:2},{id:2,title:'أرز',stockQty:0}];
+ const original=structuredClone(offers);
+ assert.deepEqual(orderCatalog(offers,'quantity').map(x=>x.id),[2,1,3]);
+ assert.deepEqual(orderCatalog(offers,'name').map(x=>x.id),[2,3,1]);
+ assert.deepEqual(orderCatalog(offers,'original'),original);
+ assert.deepEqual(offers,original);
+});
+
+test('selected barcode result follows sorted pages after clearing search',()=>{
+ const {orderCatalog}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/merchant/src/features/catalog/catalog-list.js'));
+ const offers=rows.map(row=>({...row,stockQty:44-row.id}));
+ const sorted=orderCatalog(offers,'quantity');
+ const page=Math.floor(sorted.findIndex(row=>row.id===1)/20);
+ assert.equal(page,2);
+ assert.equal(catalogPage(sorted,page).items.at(-1).id,1);
+});
