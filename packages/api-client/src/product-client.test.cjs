@@ -1591,3 +1591,55 @@ test('support reads and receipts reject mismatched authority and invalid page bo
   await assert.rejects(api.supportEscalation(browser,9),rejected(503));
  }finally{global.fetch=originalFetch;}
 });
+
+test('discovery contracts isolate private and public review and favorite results',async t=>{
+ const api=client('browser');
+ const createdAt='2026-01-01T00:00:00Z';
+ const customer={orderId:9,state:'pending',body:'Good'};
+ const row={id:12,orderId:9,storeId:8,score:4,body:'Good',state:'pending',createdAt};
+ const publicRow={id:12,score:4,body:'Good',publishedAt:createdAt};
+ const favorite={storeId:8,saved:true};
+ const favoriteRow={storeId:8,name:'Example'};
+ try{
+  for(const [label,invoke,value] of [
+   ['customer review state cannot inherit text from a different order',()=>api.customerStoreReview(browser,9),{...customer,orderId:10}],
+   ['unknown review state',()=>api.customerStoreReview(browser,9),{...customer,state:'hidden'}],
+   ['unsent review contains text',()=>api.customerStoreReview(browser,9),{...customer,state:'none'}],
+   ['pending review lacks body',()=>api.customerStoreReview(browser,9),{...customer,body:null}],
+   ['submit receipt changed body',()=>api.customerStoreReview(browser,9,'Original'),customer],
+   ['moderation decision disagrees with request',()=>api.decideStoreReview(browser,12,'rejected','Reason'),{...row,state:'published'}],
+   ['moderation receipt refers to another review',()=>api.decideStoreReview(browser,12,'rejected','Reason'),{...row,id:13,state:'rejected'}],
+   ['moderated entry appears in pending queue',()=>api.operatorStoreReviews(browser),{items:[{...row,state:'published'}],more:false}],
+   ['invalid score or date in public reviews',()=>api.publicStoreReviews(8),{items:[{...publicRow,score:5.5}],more:false}],
+   ['public review must not leak actor details',()=>api.publicStoreReviews(8),{items:[{...publicRow,orderId:9}],more:false}],
+   ['public cursor is exclusive',()=>api.publicStoreReviews(8,12),{items:[publicRow],more:false}],
+   ['public page size claims impossible continuation',()=>api.publicStoreReviews(8),{items:[publicRow],more:true}],
+   ['saved flag is not a boolean',()=>api.favoriteStore(browser,8),{...favorite,saved:'true'}],
+   ['favorite refers to another store',()=>api.favoriteStore(browser,8),{...favorite,storeId:9}],
+   ['remove receipt still says saved',()=>api.setFavoriteStore(browser,8,false),favorite],
+   ['private favorite page is ordered and unique',()=>api.favoriteStores(browser),{items:[favoriteRow,favoriteRow],more:false}],
+   ['favorite cursor cannot be included',()=>api.favoriteStores(browser,8),{items:[favoriteRow],more:false}],
+   ['unexpected metadata on a favorite row',()=>api.favoriteStores(browser),{items:[{...favoriteRow,owner:9}],more:false}]
+  ]){
+   await t.test(label,async()=>{
+    const requests=fixture(value);
+    await assert.rejects(invoke(),rejected(503));
+    assert.equal(requests.length,1);
+   });
+  }
+  const blocked=fixture(null);
+  await assert.rejects(api.favoriteStores(browser,0),rejected(400));
+  await assert.rejects(api.operatorStoreReviews(browser,0),rejected(400));
+  await assert.rejects(api.decideStoreReview(browser,12,'published',' '),rejected(400));
+  assert.equal(blocked.length,0);
+  const denied=fixture({code:'forbidden'},403);
+  await assert.rejects(api.favoriteStore(browser,8),rejected(403));
+  await assert.rejects(api.setFavoriteStore(browser,8,true),rejected(403));
+  await assert.rejects(api.favoriteStores(browser),rejected(403));
+  await assert.rejects(api.customerStoreReview(browser,9,'Good'),rejected(403));
+  await assert.rejects(api.decideStoreReview(browser,12,'published','Reason'),rejected(403));
+  await assert.rejects(api.operatorStoreReviews(browser),rejected(403));
+  await assert.rejects(api.publicStoreReviews(8),rejected(403));
+  assert.equal(denied.length,7);
+ }finally{global.fetch=originalFetch;}
+});
