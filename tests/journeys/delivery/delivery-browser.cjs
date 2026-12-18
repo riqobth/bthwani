@@ -695,7 +695,7 @@ async function verify() {
    await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
 
    // One-tap saved address fill at checkout.
-   await buyer.getByTestId('market-store-'+review.storeId).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+   await buyer.goto(url+'/store/'+review.storeId);
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
    await buyer.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
