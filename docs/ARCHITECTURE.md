@@ -4,6 +4,8 @@
 
 Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one Go module, one transactional SQL database and minimal runnable processes initially (API; worker only when required). This is a qualified starting direction, not a mandate to rewrite external components or to implement every domain up front. No mandatory microservices, DB-per-domain, parallel runtime, global abstraction, mass reference import or scaffolding. Separate processes only for proven responsibility, security, lifecycle or scale benefit.
 
+Prefer capabilities already provided by the selected platform, framework or qualified dependencies. Check the actual behavior against the intended use before adding a dependency, wrapper or custom implementation. Keep shared configuration and behavior at their existing owner. Add custom behavior for a demonstrated gap or a clear overall benefit, and verify it with affected consumers.
+
 ## Selected technical foundations
 
 Use these designated defaults for new implementation, rather than reopen a technology contest for each feature. Selection is not dependency admission or a claim of operational acceptance. Pin supported exact versions, direct/transitive rights, checksums or resolved lock evidence at the real build owners once the applicable slice qualifies them. A material incompatibility, unsupported/security-sensitive version or demonstrably superior fit warrants a reviewed change; do not silently substitute a parallel stack.
