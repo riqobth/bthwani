@@ -63,3 +63,20 @@ test('activity selection combines with search and resets without changing store 
  assert.deepEqual(searchPublishedStores(rows,'7',{activity:'بقالة'}),[]);
  assert.strictEqual(searchPublishedStores(rows,'',{}),rows);
 });
+
+test('marketplace pages are stable, bounded and prioritize currently orderable stores',()=>{
+ const {browsePublishedStores}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/customer/src/features/discovery/store-search.js'));
+ const stores=Array.from({length:25},(_,i)=>({
+  id:i+1,name:'متجر '+(i+1),acceptingOrders:i%2===0,pickupEnabled:true,scheduleEnabled:false,
+ }));
+ const copy=structuredClone(stores);
+ const first=browsePublishedStores(stores,'available',0);
+ assert.equal(first.count,25);
+ assert.equal(first.pages,3);
+ assert.ok(first.items.every(s=>s.acceptingOrders));
+ assert.equal(browsePublishedStores(stores,'name',99).items.length,1);
+ assert.equal(browsePublishedStores(stores,'original',-1).page,0);
+ assert.deepEqual(browsePublishedStores([], 'name',3),{count:0,pages:1,page:0,items:[]});
+ assert.deepEqual(stores,copy);
+});

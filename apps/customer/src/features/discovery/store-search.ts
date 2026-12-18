@@ -36,3 +36,15 @@ export function searchPublishedStores(stores: PublishedStore[], query: string, f
   return terms.every(term => fields.some(field => field.includes(term)));
  });
 }
+
+export type StoreOrder='original'|'name'|'available';
+export const storePageSize=12;
+const storeNames=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
+export function browsePublishedStores(stores:PublishedStore[],order:StoreOrder,requested:number){
+ const ordered=order==='original'?[...stores]:[...stores].sort((a,b)=>
+  (order==='available'?Number(acceptsOrders(b))-Number(acceptsOrders(a)):0)||
+  storeNames.compare(a.name,b.name)||a.id-b.id);
+ const pages=Math.max(1,Math.ceil(ordered.length/storePageSize));
+ const page=Math.max(0,Math.min(Math.trunc(requested)||0,pages-1));
+ return {count:ordered.length,pages,page,items:ordered.slice(page*storePageSize,(page+1)*storePageSize)};
+}
