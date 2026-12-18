@@ -1,30 +1,25 @@
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 (async()=>{
  const [url,kurl,storeId,customer,merchant,operator,captain]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage=new BrowserCoverage();
  const browser=await launchBrowser();
  try{
   for(const [app,credentials] of [['customer',customer],['merchant',merchant],['operator',operator],['captain',captain]]){
    const [email,password,next]=credentials;
    const page=await browser.newPage();
-   const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps',app,'dist');
-   await page.route(url+'/**',route=>{
-    const p=new URL(route.request().url()).pathname;
-    if(p==='/'||/^\/store\/[1-9][0-9]*$/.test(p))return route.fulfill({path:path.join(root,'index.html')});
-    if(p.startsWith('/_expo/')||p.startsWith('/assets/')){
-     const file=path.resolve(root,'.'+p);assert.ok(file.startsWith(root+path.sep));
-     return route.fulfill({path:file});
-    }
-    return route.continue();
-   });
+   await serveFixtureRole(page,url,app);
    const login=async(pw)=>{
     await page.getByLabel('البريد الإلكتروني').fill(email);
     await page.getByLabel('كلمة المرور',{exact:true}).fill(pw);
     await page.getByText('دخول',{exact:true}).click();
    };
+   await coverage.start(page,app,url);
    await page.goto(url);await login(password);
    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
    if(app==='merchant'){
@@ -55,6 +50,8 @@ const assert=require('node:assert/strict');
     assert.equal(await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).count(),0);
     await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
     await page.getByText('تغيير كلمة المرور',{exact:true}).waitFor();
+    await coverage.finish(page);
+    await coverage.start(page,app,url);
     await page.goto(url+'/store/'+storeId);
     await page.getByText('متجر سريع',{exact:true}).first().waitFor();
     await page.getByText('كل المتاجر',{exact:true}).click();
@@ -117,8 +114,9 @@ const assert=require('node:assert/strict');
    await page.getByText('تم إنهاء الجلسات الأخرى. بقيت هذه الجلسة مفتوحة.',{exact:true}).waitFor();
    assert.equal((await who(other.session_token)).status,401);
    assert.equal((await page.request.get(url+'/sessions/whoami')).status(),200);
+   await coverage.finish(page);
    await page.close();
    console.log('PASS browser password change and reauthentication',app);
   }
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

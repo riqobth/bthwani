@@ -1,17 +1,25 @@
-const {chromium}=require('playwright');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const fs=require('fs');const assert=require('assert/strict');
 (async()=>{
-const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
+const fixture=process.argv[2]==='--fixture'?JSON.parse(fs.readFileSync(0,'utf8')):null;
 const root=process.env.BTHWANI_SYNTHETIC_LOGIN_DIR;
-if(!root)throw new Error('Set BTHWANI_SYNTHETIC_LOGIN_DIR to the local synthetic preview login directory');
 const port=process.env.BTHWANI_PREVIEW_PORT||'60279';
-if(!/^\d+$/.test(port))throw new Error('Invalid preview port');
+if(!fixture&&(!root||!/^\d+$/.test(port)))throw new Error('Synthetic preview configuration required');
+const origin=role=>fixture?.[0]||'http://'+role+'.localhost:'+port;
 const title='مشكلة اختبار الدعم '+require('crypto').randomUUID();
+const coverage=new BrowserCoverage();
+const browser=await launchBrowser();
 try{
 const login=async(role)=>{
  const page=await browser.newPage({viewport:{width:390,height:844}});
- const [email,password]=fs.readFileSync(root+'/'+role+'.txt','utf8').trim().split('\n');
- await page.goto('http://'+role+'.localhost:'+port);
+ const [email,password]=fixture?fixture[role==='customer'?1:2]:fs.readFileSync(root+'/'+role+'.txt','utf8').trim().split('\n');
+ if(fixture){
+  await serveFixtureRole(page,origin(role),role);
+  await coverage.start(page,role,origin(role));
+ }
+ await page.goto(origin(role));
  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
  await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
  await page.getByText('دخول',{exact:true}).click();
@@ -20,11 +28,12 @@ const login=async(role)=>{
 };
 const buyer=await login('customer');const op=await login('operator');
 const request=buyer.context().request;
-const response=await request.get('http://customer.localhost:'+port+'/orders/page?state=all');
+const response=await request.get(origin('customer')+'/orders/page?state=all');
 assert.equal(response.status(),200);
 const orders=await response.json();assert.ok(orders.items.length,'synthetic Customer needs an order');
-const order=orders.items[0];
-await buyer.goto('http://customer.localhost:'+port+'/?order='+order.id);
+const order=fixture?orders.items.find(item=>item.id===fixture[3]):orders.items[0];
+assert.ok(order,'Expected synthetic order for the signed-in Customer');
+await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
@@ -143,5 +152,5 @@ await buyer.getByText('دعم الطلبات والإشعارات',{exact:true})
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
-}finally{await browser.close()}
+}finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message.replace(/[^\n]*password[^\n]*/gi,'[redacted]'));process.exitCode=1});

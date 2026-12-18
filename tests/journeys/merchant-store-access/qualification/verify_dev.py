@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+if sys.argv[1:] not in ([],['--runtime-only'],['--catalogue-browser-only'],['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--account-security-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--captain-offer-clock-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
  raise SystemExit('Usage: verify_dev.py [--runtime-only | --catalogue-browser-only | --addresses-browser-only | --delivery-sources-only | --merchant-orders-only | --order-readback-only | --order-history-browser-only | --branches-only | --pickup-branch-only | --settlement-only | --wallet-recovery-only | --captain-offer-clock-only | --stock-transfer-only | --pickup-upgrade-only | --after-delivery-review-only | --return-review-upgrade-only | --return-payment-evidence-only]')
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
@@ -277,7 +277,7 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
-  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
+  if sys.argv[1:] in (['--addresses-browser-only'],['--delivery-sources-only'],['--merchant-orders-only'],['--order-readback-only'],['--support-only'],['--favorites-only'],['--account-security-only'],['--order-history-browser-only'],['--branches-only'],['--pickup-branch-only'],['--settlement-only'],['--wallet-recovery-only'],['--stock-transfer-only'],['--pickup-upgrade-only'],['--after-delivery-review-only'],['--return-review-upgrade-only'],['--return-payment-evidence-only']):
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
@@ -287,28 +287,32 @@ try:
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
-   if sys.argv[1:]==['--favorites-only']:
-    stage='private Store favorites'
-    base='/me/favorite-stores'; path=base+'/'+str(f_store_id)
-    put=lambda who:call(url,path,'PUT',None,token(who[1]))
-    remove=lambda who:call(url,path,'DELETE',None,token(who[1]))
-    check('favorite requires authentication and starts unsaved',call(url,path)[0]==401 and get(path,b[1])==(200,{'storeId':f_store_id,'saved':False}))
-    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-     saved=list(pool.map(put,[b,b]))
-    check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
-     get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
-    check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
-    sql(f'UPDATE merchants.store_drafts SET marketplace_eligible=false WHERE store_id={f_store_id}')
-    check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
-     get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
-    sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
-    check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and get(path,b[1])[0]==404 and put(b)[0]==404)
-    sql(f"UPDATE merchants.merchants SET state='active' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
-    check('restored Store returns to favorites and exclusive cursor works',get(path,b[1])[1]['saved'] and
-     get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)
-    check('removal is idempotent and no Store existence is disclosed on delete',remove(b)==remove(b) and
-     not get(path,b[1])[1]['saved'] and call(url,base+'/9007199254740991','DELETE',None,token(b[1]))[0]==200)
-    if os.environ.get('BTHWANI_PASSWORD_BROWSER')=='1':
+   if sys.argv[1:] in (['--favorites-only'],['--account-security-only']):
+    if sys.argv[1:]==['--favorites-only']:
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
+     stage='private Store favorites'
+     base='/me/favorite-stores'; path=base+'/'+str(f_store_id)
+     put=lambda who:call(url,path,'PUT',None,token(who[1]))
+     remove=lambda who:call(url,path,'DELETE',None,token(who[1]))
+     check('favorite requires authentication and starts unsaved',call(url,path)[0]==401 and get(path,b[1])==(200,{'storeId':f_store_id,'saved':False}))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      saved=list(pool.map(put,[b,b]))
+     check('concurrent saves are idempotent and private',saved[0]==saved[1] and saved[0][1]['saved'] and
+      get(base,b[1])[1]['items'][0]['storeId']==f_store_id and get(base,c[1])[1]['items']==[])
+     check('another Customer cannot remove the saved Store',remove(c)[0]==200 and get(path,b[1])[1]['saved'])
+     sql(f'UPDATE merchants.store_drafts SET marketplace_eligible=false WHERE store_id={f_store_id}')
+     check('direct-only published Stores remain eligible for favorites',get('/public/stores')[1]==[] and get(path,b[1])[1]['saved'] and
+      get(base,b[1])[1]['items'][0]['name']=='متجر سريع' and get('/public/stores/'+str(f_store_id))[0]==200)
+     sql(f"UPDATE merchants.merchants SET state='suspended' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
+     check('unavailable Stores are hidden without losing private preference',get(base,b[1])[1]['items']==[] and get(path,b[1])[0]==404 and put(b)[0]==404)
+     sql(f"UPDATE merchants.merchants SET state='active' WHERE id=(SELECT merchant_id FROM merchants.store_owners WHERE store_id={f_store_id})")
+     check('restored Store returns to favorites and exclusive cursor works',get(path,b[1])[1]['saved'] and
+      get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)
+     check('removal is idempotent and no Store existence is disclosed on delete',remove(b)==remove(b) and
+      not get(path,b[1])[1]['saved'] and call(url,base+'/9007199254740991','DELETE',None,token(b[1]))[0]==200)
+    if sys.argv[1:]==['--account-security-only'] or os.environ.get('BTHWANI_PASSWORD_BROWSER')=='1':
      stage='synthetic password change'
      check('browser revocation rejects missing and foreign origins',
       call(url,'/sessions','DELETE')[0]==403 and call(url,'/sessions','DELETE',headers={'Origin':'https://example.invalid'})[0]==403)
@@ -396,7 +400,8 @@ try:
       call(url,rating,'PUT',{'score':4},token(a[1]))[0]==404 and
       call(url,rating,'PUT',{'score':0},token(b[1]))[0]==400 and
       call(url,rating,'PUT',{'score':6},token(b[1]))[0]==400)
-     if os.environ.get('BTHWANI_RATING_BROWSER')=='1':
+     rating_browser=any(os.environ.get(flag)=='1' for flag in ('BTHWANI_BROWSER','BTHWANI_RATING_BROWSER'))
+     if rating_browser:
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/store-rating-browser.cjs'],
        input=json.dumps([url,*b[2:],order_id,f_store_id,c[2:]]),text=True,timeout=100,check=True)
      rate=lambda score:call(url,rating,'PUT',{'score':score},token(b[1]))
@@ -416,7 +421,7 @@ try:
      submitted=submit(b,body)
      check('written review retries preserve the original content',submitted[0]==200 and
       submit(b,body)[0]==200 and submit(b,'تغيير')[0]==409)
-     if os.environ.get('BTHWANI_RATING_BROWSER')!='1':
+     if not rating_browser:
       check('pending review is private until moderation',submitted[1]['state']=='pending' and get(public_reviews)[1]['items']==[])
      # The browser may already have completed moderation.
      rows=get('/operator/store-reviews',c[1])[1]['items']
@@ -791,6 +796,9 @@ try:
       all(n['id']<hist_new['items'][-1]['id'] for n in hist_old['items']))
      check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
       not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
+       input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
      print('FOCUSED RESULT',checks,'checks passed',flush=True)
      raise SystemExit(0)
     if sys.argv[1:]==['--order-history-browser-only']:

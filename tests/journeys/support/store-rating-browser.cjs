@@ -1,28 +1,22 @@
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
-const path=require('node:path');
 const assert=require('node:assert/strict');
 (async()=>{
  const [url,email,password,id,storeId,operatorCreds]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const coverage=new BrowserCoverage();
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage();
-  const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps/customer/dist');
-  await page.route(url+'/**',route=>{
-   const p=new URL(route.request().url()).pathname;
-   if(p==='/'||p==='/store/'+storeId)return route.fulfill({path:path.join(root,'index.html')});
-   if(p.startsWith('/_expo/')||p.startsWith('/assets/')){
-    const file=path.resolve(root,'.'+p);assert.ok(file.startsWith(root+path.sep));
-    return route.fulfill({path:file});
-   }
-   return route.continue();
-  });
+  await serveFixtureRole(page,url,'customer');
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByText('دخول',{exact:true}).click();
   await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+  await coverage.start(page,'customer',url);
   await page.goto(url+'/?order='+id);
   await page.getByText('4 من 5',{exact:true}).click();
   await page.getByText('مراجعة التقييم',{exact:true}).click();
@@ -54,16 +48,8 @@ const assert=require('node:assert/strict');
   assert.equal(reviewCalls,2);
   assert.deepEqual((await (await page.request.get(url+'/public/stores/'+storeId+'/reviews')).json()).items,[]);
   const op=await browser.newPage();
-  const opRoot=path.resolve(process.env.BTHWANI_WORKTREE,'apps/operator/dist');
-  await op.route(url+'/**',route=>{
-   const p=new URL(route.request().url()).pathname;
-   if(p==='/')return route.fulfill({path:path.join(opRoot,'index.html')});
-   if(p.startsWith('/assets/')){
-    const file=path.resolve(opRoot,'.'+p);assert.ok(file.startsWith(opRoot+path.sep));
-    return route.fulfill({path:file});
-   }
-   return route.continue();
-  });
+  await coverage.start(op,'operator',url);
+  await serveFixtureRole(op,url,'operator');
   await op.goto(url);
   await op.getByLabel('البريد الإلكتروني').fill(operatorCreds[0]);
   await op.getByLabel('كلمة المرور').fill(operatorCreds[1]);
@@ -83,13 +69,17 @@ const assert=require('node:assert/strict');
   await card.getByText('إعادة محاولة القرار',{exact:true}).click();
   await card.waitFor({state:'detached'});
   assert.equal(decisions,2);
+  await coverage.finish(page);
+  await coverage.start(page,'customer',url);
   await page.reload();
   await page.getByText('نُشرت المراجعة',{exact:true}).waitFor();
 
+  await coverage.finish(page);
+  await coverage.start(page,'customer',url);
   await page.goto(url+'/store/'+storeId);
   await page.getByText(/تقييم المتجر 4\.0 من 5/).waitFor();
   await page.getByText('مراجعات المتجر',{exact:true}).click();
   await page.getByText('تجربة متجر جيدة',{exact:true}).waitFor();
   console.log('PASS authenticated Store rating, review moderation, lost responses and public summary');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

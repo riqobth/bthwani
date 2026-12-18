@@ -13,6 +13,12 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
+    def test_support_discovery_and_account_owners_select_real_journeys(self):
+        self.assertEqual(select(["apps/operator/src/features/support/SupportPanel.tsx"]), ("support",))
+        self.assertEqual(select(["apps/customer/src/features/discovery/FavoriteStores.tsx"]), ("favorites",))
+        self.assertEqual(select(["backend/cmd/api/main.go"]), ("account-security",))
+        self.assertEqual(select(["backend/internal/modules/discovery/module.go"]), ("after-delivery-review", "favorites"))
+
     def test_returns_and_shared_inputs(self):
         self.assertEqual(
             select(["backend/internal/modules/commerce/return_inspections.go"]),
@@ -22,7 +28,8 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser"))
+                    "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "support", "favorites", "account-security"))
 
     def test_moved_responsibilities_keep_browser_coverage(self):
         self.assertEqual(select(["backend/internal/modules/commerce/order_commands.go"]),

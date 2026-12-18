@@ -1548,3 +1548,46 @@ test('notification history rejects malformed and nonexclusive pages',async()=>{
   fixture({items:[item],more:false});await assert.rejects(api.messageHistory(native,undefined,12),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('support reads and receipts reject mismatched authority and invalid page boundaries',async t=>{
+ const api=client('browser');
+ const createdAt='2026-01-01T00:00:00Z';
+ const open={id:9,orderId:8,subject:'Missing item',state:'open',createdAt,latestMessageId:7,resolution:null};
+ const resolved={...open,state:'resolved',resolution:'Checked with the Store'};
+ const requestId='10000000-0000-4000-8000-000000000001';
+ const operatorReply={id:11,role:'operator',body:'Checked with the Store',createdAt};
+ const notice={id:11,caseId:9,kind:'reply',createdAt};
+ const escalation={caseId:9,actorId:4,reason:'Review',createdAt};
+ try{
+  for(const [label,invoke,payload] of [
+   ['another case',()=>api.supportCase(browser,9),{case:{...open,id:10},items:[],more:false}],
+   ['private draft in an open case',()=>api.supportCases(browser),{items:[{...open,resolution:'Draft'}],more:false}],
+   ['wrong queue state',()=>api.supportCases(browser,true,undefined,'resolved'),{items:[open],more:false}],
+   ['duplicate latest activity',()=>api.supportCases(browser),{items:[open,{...open,id:10}],more:false}],
+   ['partial page with a next cursor',()=>api.supportNotes(browser,9),{items:[],more:true}],
+   ['history repeats the cursor',()=>api.supportNotificationHistory(browser,11),{items:[{...notice,read:true}],more:false}],
+   ['history has no boolean read status',()=>api.supportNotificationHistory(browser),{items:[{...notice,read:1}],more:false}],
+   ['write acknowledged another notification',()=>api.readSupportNotification(browser,11),{id:12}],
+   ['case created with a different order',()=>api.createSupportCase(browser,8,requestId,open.subject,'Text'),{...open,orderId:12}],
+   ['response claims another actor',()=>api.replySupportCase(browser,9,false,requestId,operatorReply.body),operatorReply],
+   ['response changed investigation note',()=>api.addSupportNote(browser,9,requestId,'Expected'),{id:7,body:'Different',createdAt}],
+   ['response changed escalation reason',()=>api.escalateSupportCase(browser,9,requestId,'Expected'),escalation],
+   ['resolution explanation disagrees',()=>api.resolveSupportCase(browser,9,'Expected'),resolved]
+  ]){
+   await t.test(label,async()=>{
+    const requests=fixture(payload);
+    await assert.rejects(invoke(),rejected(503));
+    assert.equal(requests.length,1,'reject the response without replaying the request');
+   });
+  }
+  const blocked=fixture(null);
+  await assert.rejects(api.supportCases(browser,false,undefined,'resolved'),rejected(400));
+  await assert.rejects(api.supportCase(browser,9,false,0),rejected(400));
+  await assert.rejects(api.replySupportCase(browser,9,true,'not-a-request-id','Text'),rejected(400));
+  assert.equal(blocked.length,0);
+  fixture({code:'not_found'},404);
+  assert.equal(await api.supportEscalation(browser,9),null);
+  fixture({code:'unavailable'},503);
+  await assert.rejects(api.supportEscalation(browser,9),rejected(503));
+ }finally{global.fetch=originalFetch;}
+});

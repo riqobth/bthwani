@@ -1,16 +1,24 @@
-const {chromium}=require('playwright');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const fs=require('fs');
 const assert=require('assert/strict');
 
 async function verify(){
+ const fixture=process.argv[2]==='--fixture'?JSON.parse(fs.readFileSync(0,'utf8')):null;
  const root=process.env.BTHWANI_SYNTHETIC_LOGIN_DIR;
  const port=process.env.BTHWANI_PREVIEW_PORT||'60279';
- if(!root||!/^\d+$/.test(port))throw new Error('Synthetic preview configuration required');
- const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true});
+ if(!fixture&&(!root||!/^\d+$/.test(port)))throw new Error('Synthetic preview configuration required');
+ const coverage=new BrowserCoverage();
+ const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
-  const origin='http://customer.localhost:'+port;
-  const [email,password]=fs.readFileSync(root+'/customer.txt','utf8').trim().split('\n');
+  const origin=fixture?.[0]||'http://customer.localhost:'+port;
+  const [email,password]=fixture?fixture[1]:fs.readFileSync(root+'/customer.txt','utf8').trim().split('\n');
+  if(fixture){
+   await serveFixtureRole(page,origin,'customer');
+   await coverage.start(page,'customer',origin);
+  }
   await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -45,6 +53,6 @@ async function verify(){
   const final=await request.get(origin+'/me/favorite-stores/'+store.id);
   assert.equal((await final.json()).saved,false);
   console.log('PASS authenticated favorite save recovery, navigation and removal');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error(e.message.replace(/[^\n]*password[^\n]*/gi,'[redacted]'));process.exitCode=1});
