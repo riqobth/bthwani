@@ -40,6 +40,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
+ const [actionsId,setActionsId]=useState<number|null>(null);
  const [gtinItem,setGtinItem]=useState<number|null>(null);
  const [imageItem,setImageItem]=useState<number|null>(null);
  const [sharedSource,setSharedSource]=useState<number|null>(sharedAttempt?.sourceItemId??null);
@@ -61,15 +62,15 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const visible=catalogPage(filtered,page,activeItem);
  function search(value:string){
   if(listLocked)return;
-  setQuery(value);setPage(0);onCloseStock();
+  setQuery(value);setPage(0);setActionsId(null);onCloseStock();
  }
  function changePage(next:number){
   if(listLocked)return;
-  setPage(next);onCloseStock();
+  setPage(next);setActionsId(null);onCloseStock();
  }
  function revealStock(id:number){
   if(listLocked)return;
-  setQuery('');
+  setQuery('');setActionsId(null);
   setPage(Math.max(0,Math.floor(items.findIndex(item=>item.id===id)/catalogPageSize)));
   onStock(id);
  }
@@ -131,18 +132,23 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
       <ItemTitle>{item.title}</ItemTitle>
       <Body size="caption">{item.unit} · {item.priceMinor} {item.currency} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-       {imageItem!==item.id?<Button variant="secondary" disabled={busy||imageItem!==null||!gtinAccess.active} onPress={()=>setImageItem(item.id)}>إدارة صورة المنتج</Button>:null}
-       {gtinItem!==item.id?<Button variant="secondary" disabled={busy||gtinItem!==null||!gtinAccess.active} onPress={()=>setGtinItem(item.id)}>إدارة الباركود</Button>:null}
-       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
-       {activeSharedSource!==item.id?<Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>:null}
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
+       <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
+       <Button variant="ghost" expanded={actionsId===item.id} onPress={()=>setActionsId(current=>current===item.id?null:item.id)}>إجراءات إضافية — {item.title}</Button>
       </Stack>
+      {actionsId===item.id?<Stack gap="sm">
+       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
+        {imageItem!==item.id?<Button variant="secondary" disabled={busy||imageItem!==null||!gtinAccess.active} onPress={()=>setImageItem(item.id)}>إدارة صورة المنتج</Button>:null}
+        {gtinItem!==item.id?<Button variant="secondary" disabled={busy||gtinItem!==null||!gtinAccess.active} onPress={()=>setGtinItem(item.id)}>إدارة الباركود</Button>:null}
+        {activeSharedSource!==item.id?<Button disabled={busy||creationBlocked||!!privateAttempt||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض مشترك — {item.title}</Button>:null}
+       </Stack>
+      </Stack>:null}
       {imageItem===item.id?<CatalogImageEditor access={gtinAccess} itemId={item.id} onClose={()=>setImageItem(null)}/>:null}
       {gtinItem===item.id?<GTINEditor access={gtinAccess} itemId={item.id} onClose={()=>setGtinItem(null)}/>:null}
       {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations}/>:null}
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
-      <Stack flexDirection="row" gap="sm">
+      {actionsId===item.id?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
        <Button
         disabled={busy||editingId===item.id}
         onPress={() =>
@@ -175,7 +181,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
        >
         +1 مخزون
        </Button>
-      </Stack>
+      </Stack>:null}
      </Stack>
     ))
    )}

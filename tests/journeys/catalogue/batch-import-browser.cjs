@@ -105,6 +105,11 @@ async function run(){
   await m.getByText('الصفحة 2 من 2',{exact:true}).waitFor();
   await m.getByLabel('البحث في الكتالوج').fill('صنف اختبار 21');
   if(process.env.BTHWANI_CATALOG_SCREENSHOT){await m.getByLabel('البحث في الكتالوج').scrollIntoViewIfNeeded();await m.screenshot({path:process.env.BTHWANI_CATALOG_SCREENSHOT});}
+  const actions=m.getByRole('button',{name:'إجراءات إضافية — صنف اختبار 21',exact:true});
+  await actions.click();
+  await m.getByRole('button',{name:'إدارة الباركود',exact:true}).waitFor();
+  await actions.click();
+  assert.equal(await m.getByRole('button',{name:'إدارة الباركود',exact:true}).count(),0);
   await m.getByRole('button',{name:'تحرير العرض — صنف اختبار 21',exact:true}).click();
   assert.equal(await m.getByLabel('البحث في الكتالوج').isDisabled(),true);
   await m.getByRole('button',{name:'إلغاء التحرير',exact:true}).click();

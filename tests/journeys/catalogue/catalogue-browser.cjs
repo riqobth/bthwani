@@ -109,6 +109,7 @@ async function verify(){
    await route.abort();
   });
   stage='shared input';
+  await createdRow.getByRole('button',{name:`إجراءات إضافية — ${title}`,exact:true}).click();
   await createdRow.getByRole('button',{name:`إنشاء عرض مشترك — ${title}`,exact:true}).click();
   await page.getByLabel('سعر العرض المشترك').fill('');
   assert.ok(await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).isDisabled());
