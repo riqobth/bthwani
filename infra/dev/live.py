@@ -457,6 +457,9 @@ with (base_state / "lifecycle.lock").open("w") as lock:
         if (state / "preserved").exists():
             raise SystemExit(f"Profile {profile} is preserved; use the active synthetic preview. Resume saved data only after explicit recovery/upgrade qualification.")
         up(selected_roles)
+        if any(role != "operator" for role in selected_roles):
+            from android import connect
+            connect(root, selected_roles, apps, [60282, 60281])
     elif args.action == "stop":
         for name in names:
             if active(name):
