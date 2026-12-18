@@ -68,7 +68,7 @@ export function App() {
   }
 
   const links=[
-    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],['appearance','مظهر المتاجر','stores'],['app-appearance','مظهر التطبيقات','overview'],['store-default','مظهر جميع المتاجر','stores'],
+    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
     ['content-reviews','مراجعات المتاجر','catalog'],['support','دعم الطلبات','support'],
     ['merchants','إدارة التجار','merchants'],['captains','إدارة الكباتن','captains'],
     ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],

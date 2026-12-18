@@ -49,7 +49,8 @@ async function run(){
   await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
   await m.getByText('أُرسلت للمراجعة.',{exact:true}).waitFor();
-  await o.getByText('مظهر المتاجر',{exact:true}).first().click();
+  await o.getByText('محرر المظهر',{exact:true}).first().click();
+  await o.getByRole('tab',{name:'متجر محدد',exact:true}).click();
   await o.getByLabel('رقم المتجر').fill(String(store.id));
   await o.getByRole('button',{name:'فتح المظهر',exact:true}).click();
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();

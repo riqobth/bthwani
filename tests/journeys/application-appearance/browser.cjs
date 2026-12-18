@@ -19,7 +19,7 @@ async function run(){
  let o,m,original,personal,changed=false,personalChanged=false;
  try{
   o=await login(origins.operator,operator);
-  await o.getByText('مظهر التطبيقات',{exact:true}).first().click();
+  await o.getByText('محرر المظهر',{exact:true}).first().click();
   const statePath='/operator/appearance/apps/customer';
   original=await request(o,origins.operator,'GET',statePath);
   await o.getByLabel('اللون بصيغة HEX').fill('#2455E6');
