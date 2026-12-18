@@ -37,6 +37,7 @@ async function run(){
   await c.waitForFunction(()=>Array.from(document.querySelectorAll('[style]')).some(el=>
    getComputedStyle(el).backgroundColor==='rgb(36, 85, 230)'||getComputedStyle(el).color==='rgb(36, 85, 230)'),{},{timeout:30000});
   m=await login(origins.merchant,merchant);
+  await m.getByRole('button',{name:'الحساب',exact:true}).click();
   await m.getByRole('button',{name:'مظهر تطبيق التاجر',exact:true}).click();
   personal=await request(m,origins.merchant,'GET','/merchant/appearance');
   if(personal.allowed){

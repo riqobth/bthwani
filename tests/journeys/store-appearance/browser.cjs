@@ -72,7 +72,36 @@ async function run(){
   const restored=await request(o,origins.operator,'GET','/operator/stores/'+store.id+'/appearance');
   assert.notEqual(restored.publishedRevision,publishedState.publishedRevision);
   assert.deepEqual(await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public'),published);
-  console.log('PASS Merchant draft, Operator publication and restoration, Customer rendering');
+  await m.getByRole('button',{name:'الحساب',exact:true}).click();
+  await m.getByRole('button',{name:'مظهر تطبيق التاجر',exact:true}).click();
+  const personal=await request(m,origins.merchant,'GET','/merchant/appearance');
+  if(personal.allowed){
+   try{
+    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#176344');
+    let release;
+    const gate=new Promise(resolve=>{release=resolve});
+    await m.route('**/merchant/appearance',async route=>{
+     if(route.request().method()==='POST')await gate;
+     await route.continue();
+    });
+    try{
+     const started=m.waitForRequest(r=>r.method()==='POST'&&r.url().endsWith('/merchant/appearance'));
+     await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).click();
+     await started;
+     assert.equal(await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).isDisabled(),true);
+    }finally{release();}
+    await m.getByText('حُفظ مظهر تطبيقك.',{exact:true}).waitFor();
+    await m.unroute('**/merchant/appearance');
+    assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#176344');
+   }finally{
+    const current=await request(m,origins.merchant,'GET','/merchant/appearance');
+    if(current.accent!==personal.accent)
+     await request(m,origins.merchant,'POST','/merchant/appearance',{revision:current.revision,accent:personal.accent});
+   }
+  }else await m.getByText('التخصيص الشخصي غير متاح حالياً.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).click();
+  await m.getByRole('button',{name:'الحساب',exact:true}).waitFor();
+  console.log('PASS Merchant draft, Operator publication and restoration, Customer rendering and account appearance');
  }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

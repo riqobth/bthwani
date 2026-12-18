@@ -104,6 +104,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  const [password,setPassword]=useState('');
  const [session,setSession]=useState<Session|null>(initial);
  const [personalOpen,setPersonalOpen]=useState(false);
+ const [personalSaving,setPersonalSaving]=useState(false);
  useEffect(()=>{
   let live=true;setPersonalAccent(null);
   if(client&&session)void client.personalAppearance(session).then(v=>{if(live)setPersonalAccent(v.accent)},()=>{});
@@ -205,7 +206,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
  function clearSelection(){setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){autoSelected.current=null;preferredStore.current=null;setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -427,7 +428,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  const header=session&&!logoutPending?<MerchantHeader wide={wide} stores={stores} selected={selected} busy={busy}
-  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)}
+  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
   appearance={appearance} onAppearance={()=>setAppearance(appearance==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
@@ -457,8 +458,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
     {!logoutPending&&account?<Stack gap="lg">
-     <Button variant="ghost" onPress={()=>setPersonalOpen(v=>!v)}>{personalOpen?'إغلاق مظهر التطبيق':'مظهر تطبيق التاجر'}</Button>
-     {personalOpen&&client&&session?<PersonalAppearanceEditor client={client} session={session}/>:null}
      {selected?<Stack gap="lg">
       {!wide?header:null}
       <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
@@ -541,6 +540,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       </Stack>
      </Stack>}
     </Stack>:null}
+    {!logoutPending&&client&&session&&personalOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>{if(!personalSaving)setPersonalOpen(false)}}>
+     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+      <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
+       <Stack background="surface" radius="card" padding="lg" gap="md">
+        <Button compact variant="ghost" disabled={personalSaving} onPress={()=>setPersonalOpen(false)}>إغلاق مظهر التطبيق</Button>
+        <PersonalAppearanceEditor client={client} session={session} onBusyChange={setPersonalSaving}/>
+       </Stack>
+      </ScrollView>
+     </View>
+    </Modal>:null}
     {!logoutPending&&client?<Modal visible={securityOpen} transparent animationType="fade" onRequestClose={()=>setSecurityOpen(false)}>
      <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
       <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>

@@ -11,6 +11,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/merchant/src/features/catalog/CatalogDocumentImport.tsx"]), ("catalog-batch",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-catalog-template.native.ts"]), ("catalog-batch",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("catalog-batch", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))

@@ -8,9 +8,9 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onAppearance,onRefresh,onLogout,appearance,notifications}:{
+export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onPersonalAppearance,onAppearance,onRefresh,onLogout,appearance,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;appearance:string;notifications?:ReactNode;
+ onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;appearance:string;notifications?:ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
@@ -63,6 +63,7 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
    </>:menu==='account'?<>
     <Body emphasis="strong">الحساب</Body>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
+    <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{appearance==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onRefresh()}}>تحديث المتاجر</Button>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>

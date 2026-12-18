@@ -4,7 +4,7 @@ import {validApplicationAccent} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {DesignPreview,useDesignAppearance} from '@bthwani/ui-expo/theme';
 
-export function PersonalAppearanceEditor({client,session}:{client:ReturnType<typeof productClient>;session:Session}){
+export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:ReturnType<typeof productClient>;session:Session;onBusyChange?:(busy:boolean)=>void}){
  const {setPersonalAccent}=useDesignAppearance();
  const [data,setData]=useState<PersonalAppearance>();
  const [accent,setAccent]=useState('');
@@ -22,13 +22,13 @@ export function PersonalAppearanceEditor({client,session}:{client:ReturnType<typ
  },[client,session,setPersonalAccent,reload]);
  async function change(value:string|null){
   if(!data||busy)return;
-  const current=generation.current;setBusy(true);setMessage('');
+  const current=generation.current;setBusy(true);onBusyChange?.(true);setMessage('');
   try{
    const next=await client.changePersonalAppearance(session,data.revision,value);
    if(current!==generation.current)return;
    setData(next);setAccent(next.accent??next.effectiveAccent);setPersonalAccent(next.accent);setMessage('حُفظ مظهر تطبيقك.');
   }catch(error){if(current!==generation.current)return;setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد الحفظ. أعد التحميل للتحقق.')}
-  finally{if(current===generation.current)setBusy(false)}
+  finally{onBusyChange?.(false);if(current===generation.current)setBusy(false)}
  }
  return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle>مظهر تطبيق التاجر</ItemTitle>
