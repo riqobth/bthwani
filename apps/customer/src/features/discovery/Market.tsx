@@ -33,6 +33,9 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  const [reviewFlow,setReviewFlow]=useState<BasketReviewFlow>();
  const [recentReceipt,setRecentReceipt]=useState<{scope:string;id:number}>();
  const confirmed=recentReceipt?.scope===scope?recentReceipt:undefined;
+ const [historyView,setHistoryView]=useState<{scope:string|undefined;open:boolean;count:number}>({scope,open:false,count:5});
+ const historyOpen=historyView.scope===scope&&historyView.open;
+ const historyCount=historyView.scope===scope?historyView.count:5;
  const [olderHistoryState,setOlderHistoryState]=useState<{owner:string|undefined;cursor?:string;exhausted?:boolean;items:Props['journeyHistory']}>({owner,items:[]});
  const historyCursor=journeyHistory.at(-1)?.journeyId;
  const olderPage=scope&&olderHistoryState.owner===scope&&olderHistoryState.cursor===historyCursor?olderHistoryState:undefined;
@@ -222,18 +225,41 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
-  {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="xs" background="surface" padding="md" radius="card">
-   <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
-   {previousJourneys.map(item=><Button key={item.journeyId} disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>
-    {formatDate(item.createdAt)} · {item.stores.filter(store=>store.state==='recorded').length} طلبات مسجلة
-   </Button>)}
-   {journeyHistory.length===20&&!olderPage?.exhausted?<Button disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
-    const before=olderHistory.at(-1)?.journeyId??historyCursor;
-    if(!before)return 'لا توجد مراجعات أقدم.';
-    const page=await client.checkoutJourneyHistory(session,before);
-    setOlderHistoryState({owner:scope,cursor:historyCursor,items:[...olderHistory,...page],exhausted:page.length<20});
-    return page.length?'تم تحميل مراجعات أقدم.':'لا توجد مراجعات أقدم.';
-   },'تعذر تحميل مراجعات أقدم.')}>تحميل مراجعات أقدم</Button>:null}
+  {shop===undefined&&scope&&previousJourneys.length>0?<Stack gap="md" background="surface" padding="lg" radius="card" borderWidth={1} borderColor="border">
+   <Row alignItems="center" gap="sm">
+    <Stack flex={1} gap="xs">
+     <ItemTitle align="right">مراجعات السلال السابقة</ItemTitle>
+     <Body color="muted">استعرض نتائج المراجعات المحفوظة واستعدها عند الحاجة.</Body>
+    </Stack>
+    <Button compact variant="tonal" expanded={historyOpen}
+     onPress={()=>setHistoryView({scope,open:!historyOpen,count:5})}>{historyOpen?'إخفاء السجل':'عرض السجل'}</Button>
+   </Row>
+   {historyOpen?<>
+    {previousJourneys.slice(0,historyCount).map(item=>{
+     const recorded=item.stores.filter(store=>store.state==='recorded').length;
+     const pendingCount=item.stores.filter(store=>store.state==='pending').length;
+     const closed=item.stores.filter(store=>store.state==='closed').length;
+     return <Row key={item.journeyId} testID={'journey-history-'+item.journeyId} alignItems="center" gap="sm"
+      borderTopWidth={1} borderColor="border" padding="sm">
+      <Stack flex={1} gap="xs">
+       <Body emphasis="strong">{formatDate(item.createdAt)}</Body>
+       <Body color="muted">{recorded} طلبات مسجلة · {pendingCount} قيد المتابعة · {closed} منتهية</Body>
+       <Body color="muted" direction="ltr">#{item.journeyId.slice(0,8)}</Body>
+      </Stack>
+      <Button compact variant="ghost" disabled={busy||!canCheckout} onPress={()=>resumeJourney(item)}>عرض المراجعة</Button>
+     </Row>;
+    })}
+    {historyCount<previousJourneys.length?<Button compact variant="secondary"
+     onPress={()=>setHistoryView({scope,open:true,count:historyCount+5})}>عرض المزيد من السجل</Button>:null}
+    {historyCount>=previousJourneys.length&&journeyHistory.length===20&&!olderPage?.exhausted?<Button compact disabled={busy||!canCheckout} onPress={()=>commit(async(client,session)=>{
+     const before=olderHistory.at(-1)?.journeyId??historyCursor;
+     if(!before)return 'لا توجد مراجعات أقدم.';
+     const page=await client.checkoutJourneyHistory(session,before);
+     setOlderHistoryState({owner:scope,cursor:historyCursor,items:[...olderHistory,...page],exhausted:page.length<20});
+     setHistoryView({scope,open:true,count:historyCount+5});
+     return page.length?'تم تحميل مراجعات أقدم.':'لا توجد مراجعات أقدم.';
+    },'تعذر تحميل مراجعات أقدم.')}>تحميل مراجعات أقدم</Button>:null}
+   </>:null}
   </Stack>:null}
   {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">

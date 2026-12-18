@@ -403,14 +403,15 @@ async function verify(){
     assert.equal(closed.status(),200);
    }
    await navigate(url);
+   await page.getByRole('button',{name:'عرض السجل',exact:true}).click();
+   const showMore=page.getByRole('button',{name:'عرض المزيد من السجل',exact:true});
+   for(let n=0;n<3;n++)await showMore.click();
    const more=page.getByRole('button',{name:'تحميل مراجعات أقدم',exact:true});
    await more.waitFor();
-   const previous=page.getByRole('button',{name:/طلبات مسجلة/});
-   assert.equal(await previous.count(),19);
+   assert.equal(await page.getByTestId(/^journey-history-/).count(),19);
    await more.click();
    await page.getByText('تم تحميل مراجعات أقدم.',{exact:true}).waitFor();
-   await more.waitFor({state:'detached'});
-   await previous.nth(19).click();
+   await page.getByTestId('journey-history-'+groupId).getByRole('button',{name:'عرض المراجعة'}).click();
    await page.getByTestId('checkout-journey-'+firstReview.requestId).getByText(/طلب مسجّل/).waitFor();
    await storedSibling.getByText(/أُنهيت المحاولة دون طلب/).waitFor();
    await page.getByTestId(`basket-review-order-${committedAfterLoss.id}`).waitFor();
