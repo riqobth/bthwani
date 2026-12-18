@@ -9,6 +9,7 @@
     "apps/merchant/src/features/inventory/stock-transfer-slot.test.cjs",
     "apps/merchant/src/features/catalog/fixed-pack.test.cjs",
     "apps/merchant/src/features/catalog/catalog-document.test.cjs",
+    "apps/merchant/src/features/catalog/catalog-export.test.cjs",
     "apps/customer/src/features/cart/cart.test.cjs",
     "apps/customer/src/features/cart/cart-checkpoint.test.cjs",
     "apps/customer/src/features/checkout/basket-review.test.cjs",

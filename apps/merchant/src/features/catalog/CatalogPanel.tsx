@@ -6,6 +6,7 @@ import {Platform} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {catalogBatchSlot} from './catalog-batch-slot';
+import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
@@ -47,6 +48,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [price,setPrice]=useState(privateAttempt?String(privateAttempt.priceMinor):'');
  const [currency,setCurrency]=useState(privateAttempt?.currency??'YER');
  const [stock,setStock]=useState(privateAttempt?String(privateAttempt.stockQty):'1');
+ const [available,setAvailable]=useState(privateAttempt?.available??true);
  const [packForm,setPackForm]=useState(false);
  const [documentForm,setDocumentForm]=useState(false);
  const [submitting,setSubmitting]=useState(false);
@@ -73,13 +75,13 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
   if(!privateAttempt&&(parsedPrice===null||parsedStock===null))return;
   const intent=privateAttempt??{
    requestId:merchantRequestId(),title:title.trim(),unit:unit.trim(),
-   priceMinor:parsedPrice!,currency:currency.trim(),stockQty:parsedStock!,available:true
+   priceMinor:parsedPrice!,currency:currency.trim(),stockQty:parsedStock!,available
   };
   submittingRef.current=true;setSubmitting(true);
   try{
    const outcome=await onCreate(intent);
    if(outcome==='confirmed'){
-    setTitle('');setUnit('');setPrice('');setStock('1');
+    setTitle('');setUnit('');setPrice('');setStock('1');setAvailable(true);
    }
   }finally{submittingRef.current=false;setSubmitting(false)}
  }
@@ -87,6 +89,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  return (
   <Stack gap="md">
    <SectionTitle>الكتالوج والأسعار</SectionTitle>
+   <CatalogExportPanel access={gtinAccess} busy={busy}/>
    <GTINLookup access={gtinAccess} items={items} onStock={onStock}/>
    {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
    {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body>لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
@@ -151,7 +154,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Body>إضافة صنف جديد</Body>
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setDocumentForm(true)}>اختيار مستند أصناف</Button>:null}
     {documentForm?<CatalogDocumentImport busy={busy||submitting||creationBlocked} pending={!!pending} slot={batchSlot} onBatch={onBatch} onClose={()=>setDocumentForm(false)}
-     onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setDocumentForm(false)}}/>:null}
+     onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setAvailable(row.available);setDocumentForm(false)}}/>:null}
     <Field aria-label="اسم المنتج" placeholder="اسم المنتج" value={title} onChangeText={setTitle} maxLength={120} disabled={formLocked} />
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setPackForm(true)}>حساب عبوات ثابتة القياس</Button>:null}
     {!pending&&packForm?<FixedPackForm busy={formLocked} currency={currency.trim()} onClose={()=>setPackForm(false)}
@@ -160,6 +163,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Field aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
     <Field aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
     <Field aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
+    <Button disabled={formLocked} selected={available} onPress={()=>setAvailable(v=>!v)}>{available?'العرض متاح عند الإنشاء':'العرض متوقف عند الإنشاء'}</Button>
     {privateAttempt&&!submitting?<Body>لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}
     <Button disabled={!canSubmit} onPress={()=>void submitNew()}>
      {privateAttempt?'إعادة تأكيد إضافة المنتج':'إضافة منتج'}

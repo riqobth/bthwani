@@ -66,8 +66,8 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
   }
   async function importMarked(){
     if(busy||executing.current||!slot||storageError||(!batch&&(pending||!marked.size||!supportsMerchantRequestId())))return;
-    const commands=batch??rows.filter(row=>marked.has(row.line)).map(({title,unit,priceMinor,currency,stockQty})=>({
-      requestId:merchantRequestId(),title,unit,priceMinor,currency,stockQty,available:true
+    const commands=batch??rows.filter(row=>marked.has(row.line)).map(({title,unit,priceMinor,currency,stockQty,available})=>({
+      requestId:merchantRequestId(),title,unit,priceMinor,currency,stockQty,available
     }));
     if(!batch&&!slot.start(commands)){setStorageError(true);return;}
     executing.current=true;setRunning(true);setBatch(commands);setOutcome(null);
@@ -83,7 +83,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
   }
   return <Stack gap="sm">
     <Body>اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
-    <Body>title,unit,priceMinor,currency,stockQty</Body>
+    <Body>title,unit,priceMinor,currency,stockQty,available</Body>
     <Button disabled={busy || loading} onPress={() => {
       setTemplateError(false);
       void shareCatalogTemplate().catch(() => setTemplateError(true));
@@ -97,7 +97,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     {!batch?rows.map(row => <Button key={row.line} disabled={busy || loading || pending}
       selected={marked.has(row.line)} variant={marked.has(row.line)?'tonal':'secondary'}
       onPress={()=>{setSelected(null);setMarked(current=>{const next=new Set(current);if(next.has(row.line))next.delete(row.line);else next.add(row.line);return next})}}>
-      {row.line - 1} — {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty}
+      {row.line - 1} — {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty} · {row.available?'متاح':'متوقف'}
     </Button>):null}
     {!batch&&marked.size===1?<Button disabled={busy||pending} onPress={()=>setSelected(rows.find(row=>marked.has(row.line))??null)}>تعبئة نموذج صنف واحد</Button>:null}
     {selected&&!batch ? <Stack gap="sm">
@@ -108,7 +108,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     {(marked.size>0||batch)?<Stack gap="sm">
       <Body>{batch?`تم تأكيد ${completed} من ${batch.length} صنف.`:`الأصناف المحددة: ${marked.size}`}</Body>
       {batch?.map((row,index)=><Body key={row.requestId} color={index<completed?'success':'text'}>
-        {index<completed?'مؤكد':'بانتظار التأكيد'} · {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty}
+        {index<completed?'مؤكد':'بانتظار التأكيد'} · {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty} · {row.available?'متاح':'متوقف'}
       </Body>)}
       {outcome==='unknown'?<Body role="status">تعذر تأكيد الصف التالي. أعد تأكيد الدفعة بالبيانات نفسها قبل المتابعة.</Body>:null}
       {outcome==='rejected'?<Body role="status">رُفض الصف التالي. راجع الملف قبل بدء دفعة جديدة، مع استبعاد الصفوف المؤكدة.</Body>:null}

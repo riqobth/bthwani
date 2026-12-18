@@ -36,7 +36,7 @@ async function run(){
   const chooser=m.waitForEvent('filechooser');
   await m.getByRole('button',{name:'اختيار ملف الأصناف',exact:true}).click();
   await (await chooser).setFiles({name:'catalog.csv',mimeType:'text/csv',buffer:Buffer.from(
-   'title,unit,priceMinor,currency,stockQty\nخبز تجريبي,رغيف,250,YER,10\nحليب تجريبي,عبوة,500,YER,4\n')});
+   'title,unit,priceMinor,currency,stockQty,available\nخبز تجريبي,رغيف,250,YER,10,true\nحليب تجريبي,عبوة,500,YER,4,false\n')});
   let writes=0;
   const identities=[];
   await m.route('**/stores/'+store.id+'/items',async route=>{
@@ -62,8 +62,16 @@ async function run(){
   assert.equal(identities[1],identities[2]);
   const items=await request(m,origins.merchant,'GET','/stores/'+store.id+'/items');
   assert.equal(items.filter(i=>i.title==='خبز تجريبي'&&i.priceMinor===250&&i.stockQty===10).length,1);
-  assert.equal(items.filter(i=>i.title==='حليب تجريبي'&&i.priceMinor===500&&i.stockQty===4).length,1);
-  console.log('PASS reviewed CSV rows created in the selected Store');
+  assert.equal(items.filter(i=>i.title==='حليب تجريبي'&&i.priceMinor===500&&i.stockQty===4&&!i.available).length,1);
+  await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
+  const download=m.waitForEvent('download');
+  await m.getByRole('button',{name:'تنزيل أو مشاركة الملف 1 من 1',exact:true}).click();
+  const stream=await (await download).createReadStream();
+  const parts=[];for await(const part of stream)parts.push(part);
+  const csv=Buffer.concat(parts).toString('utf8');
+  assert.ok(csv.includes('title,unit,priceMinor,currency,stockQty,available'));
+  assert.ok(csv.includes('500,YER,4,false'));
+  console.log('PASS reviewed CSV import, recovery and export preserve availability');
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

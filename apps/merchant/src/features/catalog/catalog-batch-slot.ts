@@ -14,7 +14,7 @@ function validCommand(v:CreateCatalogItemInput){
  return !!v&&typeof v==='object'&&Object.keys(v).length===7&&typeof v.requestId==='string'&&uuid.test(v.requestId)&&
   typeof v.title==='string'&&validText(v.title,120)&&typeof v.unit==='string'&&validText(v.unit,40)&&
   Number.isSafeInteger(v.priceMinor)&&v.priceMinor>=0&&typeof v.currency==='string'&&/^[A-Z]{3}$/.test(v.currency)&&
-  Number.isInteger(v.stockQty)&&v.stockQty>=0&&v.stockQty<=2147483647&&v.available===true;
+  Number.isInteger(v.stockQty)&&v.stockQty>=0&&v.stockQty<=2147483647&&typeof v.available==='boolean';
 }
 // Store each command separately to respect native secure storage item limits.
 // The manifest is written last. An interrupted checkpoint can safely replay

@@ -7,6 +7,7 @@ export type CatalogDocumentRow = {
   priceMinor: number;
   currency: string;
   stockQty: number;
+  available: boolean;
 };
 
 // Accept a bounded UTF-8 CSV with quoted fields and escaped quotes.
@@ -42,7 +43,8 @@ export function parseCatalogDocument(text: string): CatalogDocumentRow[] {
   if (field || row.length || closed) finishRow();
   const header = rows.shift();
   const expected = ['title', 'unit', 'priceMinor', 'currency', 'stockQty'];
-  if (!header || header.length !== expected.length || header.some((v, i) => v !== expected[i]) || !rows.length)
+  const extended=header?.length===6&&header[5]==='available';
+  if (!header || (header.length !== expected.length&&!extended) || expected.some((v,i)=>header[i]!==v) || !rows.length)
     throw new Error('header');
   const validText = (s: string, max: number) =>
     !!s && s.trim() === s && Array.from(s).length <= max &&
@@ -55,12 +57,12 @@ export function parseCatalogDocument(text: string): CatalogDocumentRow[] {
     return n;
   };
   return rows.map(fields => {
-    const [title, unit, price, currency, stock] = fields;
-    if (fields.length !== 5 || title === undefined || unit === undefined ||
+    const [title, unit, price, currency, stock,available] = fields;
+    if (fields.length !== (extended?6:5) || (extended&&available!=='true'&&available!=='false') || title === undefined || unit === undefined ||
         price === undefined || currency === undefined || stock === undefined ||
         !validText(title, 120) || !validText(unit, 40) || !/^[A-Z]{3}$/.test(currency))
       throw new Error('fields');
     return { title, unit, priceMinor: integer(price, Number.MAX_SAFE_INTEGER),
-      currency, stockQty: integer(stock, 2147483647) };
+      currency, stockQty: integer(stock, 2147483647),available:extended?available==='true':true };
   });
 }
