@@ -22,22 +22,22 @@ run_tests() {
 if [ "$mode" != theme ]; then
     # Only these tests use the compiled output below. Unknown paths fail closed.
     client_tests="packages/api-client/src/delivery-code.test.cjs apps/captain/src/features/delivery/stop-location.test.cjs packages/api-client/src/product-client.test.cjs packages/api-client/src/integer-input.test.cjs apps/merchant/src/features/catalog/catalog-attempt.test.cjs apps/merchant/src/features/inventory/stock-transfer-slot.test.cjs apps/merchant/src/features/catalog/fixed-pack.test.cjs apps/merchant/src/features/catalog/catalog-document.test.cjs apps/customer/src/features/cart/cart.test.cjs apps/customer/src/features/cart/cart-checkpoint.test.cjs apps/customer/src/features/checkout/basket-review.test.cjs apps/customer/src/features/checkout/basket-review-flow.test.cjs apps/customer/src/features/discovery/store-search.test.cjs apps/customer/src/features/discovery/offer-search.test.cjs apps/merchant/src/features/stores/store-search.test.cjs apps/merchant/src/features/auth/browser-session.test.cjs packages/ui-expo/src/features/enrollment/account-enrollment.test.cjs packages/ui-expo/src/features/delivery-board/board-polling.test.cjs packages/ui-expo/src/features/dev-session-state.test.cjs packages/ui-expo/src/features/foreground-alerts/alert-state.test.cjs packages/ui-expo/src/date-time/format.test.cjs"
-    roots="packages/api-client/src/index.ts apps/captain/src/features/delivery/stop-location.ts apps/merchant/src/features/catalog/catalog-attempt.ts apps/merchant/src/features/inventory/stock-transfer-slot.ts apps/merchant/src/features/catalog/fixed-pack.ts apps/merchant/src/features/catalog/catalog-document.ts apps/customer/src/features/cart/cart.ts apps/customer/src/features/cart/cart-checkpoint.ts apps/customer/src/features/checkout/basket-review.ts apps/customer/src/features/checkout/basket-review-flow.ts apps/customer/src/features/discovery/store-search.ts apps/customer/src/features/discovery/offer-search.ts apps/merchant/src/features/stores/store-search.ts apps/merchant/src/features/auth/browser-session.ts packages/ui-expo/src/features/enrollment/account-enrollment.ts packages/ui-expo/src/features/delivery-board/board-polling.ts packages/ui-expo/src/features/dev-session-state.ts packages/ui-expo/src/features/foreground-alerts/alert-state.ts packages/ui-expo/src/date-time/format.ts"
     if [ "$mode" = focused ]; then
         shift
         [ "$#" -gt 0 ] || { echo 'focused requires test paths' >&2; exit 2; }
-        # Compiled consumers resolve the workspace package through its entrypoint.
-        roots=packages/api-client/src/index.ts
         for test in "$@"; do
             case " $client_tests " in *" $test "*) ;; *) echo "Unknown client test: $test" >&2; exit 2;; esac
-            case "$test" in
-                packages/api-client/src/*) root=packages/api-client/src/index.ts ;;
-                *) root=${test%.test.cjs}.ts ;;
-            esac
-            roots="$roots $root"
         done
         client_tests="$*"
     fi
+    # The workspace package must also be emitted for compiled consumers.
+    roots=packages/api-client/src/index.ts
+    for test in $client_tests; do
+        case "$test" in
+            packages/api-client/src/*) ;;
+            *) roots="$roots ${test%.test.cjs}.ts" ;;
+        esac
+    done
     out="$(mktemp -d "$PWD/packages/api-client/.client-test-XXXXXX")"
     trap 'rm -r "$out"' EXIT HUP INT TERM
     # Paths are repository-owned and contain no whitespace.
