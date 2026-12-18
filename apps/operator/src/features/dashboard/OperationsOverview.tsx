@@ -11,7 +11,7 @@ type Cases=Awaited<ReturnType<Client['supportCases']>>;
 const session:Session={mode:'browser'};
 
 export function OperationsOverview({client,submissions,loading,onNavigate,onReload,search}:{
- client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string)=>void;
+ client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string,caseId?:number)=>void;
  onReload:()=>Promise<void>;search:string;
 }){
  const [query,setQuery]=useState('');
@@ -90,7 +90,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
    <Card title="حالات الدعم المفتوحة" className="operator-overview-side">
     {reading?<Typography.Text type="secondary">جارٍ التحميل…</Typography.Text>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
      cases.items.length?cases.items.slice(0,5).map(c=><div className="operator-overview-case" key={c.id}>
-      <Typography.Text strong>{c.subject}</Typography.Text>
+      <Button type="link" style={{padding:0,height:"auto",whiteSpace:"normal",textAlign:"start"}} onClick={()=>onNavigate("support",c.id)}>{c.subject}</Button>
       <Typography.Text type="secondary">حالة #{c.id} · طلب #{c.orderId}</Typography.Text>
      </div>):<Typography.Text type="secondary">لا توجد حالات مفتوحة.</Typography.Text>}
     <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>

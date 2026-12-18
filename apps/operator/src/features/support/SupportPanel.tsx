@@ -6,7 +6,7 @@ import {EscalationPanel} from './EscalationPanel';
 import {InternalNotes} from './InternalNotes';
 
 type Client=ReturnType<typeof productClient>;
-export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void}){
+export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
@@ -45,6 +45,14 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden}:{client
   const saved=id?pending.current.get(id):undefined;
   setSelected(id);setExplanation('');setResolutionLocked(false);setBefore(undefined);setBack([]);setBody(saved?.body??'');setLocked(!!saved);setNotice('');setError('');
  }
+ const appliedTarget=useRef<number|undefined>(undefined);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: select restores the pending command for the requested case.
+ useEffect(()=>{
+  if(initialCaseId===undefined){appliedTarget.current=undefined;return}
+  if(busy||appliedTarget.current===initialCaseId)return;
+  appliedTarget.current=initialCaseId;
+  select(initialCaseId);
+ },[initialCaseId,busy]);
  async function reply(){
   if(!selected||writing.current)return;
   const text=body.trim();if(!validOrderMessageBody(text))return;

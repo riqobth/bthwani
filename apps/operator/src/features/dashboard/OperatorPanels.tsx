@@ -36,7 +36,8 @@ type Props = {
   loadingQueue: boolean;
   activeKey: string;
   search: string;
-  onNavigate: (key:string)=>void;
+  supportTarget?: number;
+  onNavigate: (key:string,caseId?:number)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -47,6 +48,7 @@ export function OperatorPanels({
   loadingQueue,
   activeKey,
   search,
+  supportTarget,
   onNavigate,
   onReload,
   onUnauthorized,
@@ -60,7 +62,7 @@ export function OperatorPanels({
           {key:"overview",label:"مركز العمليات",children:<OperationsOverview search={search} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {
             key: "stores",
             label: "مراجعة المتاجر",
