@@ -38,7 +38,7 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  cd backend
  "$BTHWANI_GO" mod verify
  "$BTHWANI_GO" run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
- "$BTHWANI_SQLC" compile
+ # Generate validates the SQL; dev also compares the emitted files to the snapshot.
  "$BTHWANI_SQLC" generate
  "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
