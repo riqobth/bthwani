@@ -207,21 +207,18 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
 
 
  return <Stack gap="lg">
-  {shop===undefined&&scope?<Button variant="secondary" disabled={busy} onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>طلباتي</Button>:null}
-  {shop===undefined&&scope?<Button variant="secondary" disabled={busy} onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>:null}
   {shop===undefined?receiptLink:null}
   {journey&&scope?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {activeAttempts.length>0?<Button disabled={busy} onPress={()=>showRecovery(activeAttempts[0]!.requestId)}>
    المحاولات المحفوظة ({activeAttempts.length})
   </Button>:null}
   {memoryOnly&&owner?<Body role="status" color="warning">حفظ السلة غير متاح. تبقى التعديلات الحالية في هذه الجلسة فقط.</Body>:null}
-  <Row gap="sm" flexWrap="wrap">
+  {shop!==undefined?<Row gap="sm" flexWrap="wrap">
    {shop!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>{currentReview?'العودة إلى مراجعة السلال':'كل المتاجر'}</Button>:null}
    <Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>
     {error?'إعادة المحاولة':shop===undefined?'تحديث المتاجر':'تحديث المتجر والعروض'}
    </Button>
-  </Row>
-  {shop===undefined&&scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore}/>:null}
+  </Row>:null}
   {shop===undefined?<StoreCartShortcuts stores={stores??[]} carts={storesForScope} busy={busy} onOpen={openStore}/>:null}
   {shop===undefined&&scope&&draftReady&&Object.values(storesForScope).some(c=>Object.keys(c).length>0)?
    <Button variant="secondary" disabled={busy||!canCheckout} onPress={()=>setReviewFlow({owner:scope,journeyId:uuid.v4(),outcomes:[]})}>مراجعة سلال المتاجر</Button>:null}
@@ -247,7 +244,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
@@ -259,5 +256,6 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
     onClear={()=>updateCart(detail.store.id,()=>({}))}
     onCheckout={choice=>{if(!loading)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
+  {shop===undefined&&scope&&session?<FavoriteStores key={scope} client={api} session={session} onOpen={openStore}/>:null}
  </Stack>;
 }
