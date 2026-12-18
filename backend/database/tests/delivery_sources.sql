@@ -63,6 +63,11 @@ BEGIN
     ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,2,'mark_ready') = 3;
     ASSERT fulfillment.act(cust,bthwani_order,3,'request',NULL) = 4;
     ASSERT (SELECT count(*) FROM fulfillment.captain_board WHERE order_id=bthwani_order) = 2;
+    IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema='fulfillment'
+        AND table_name='captain_board' AND column_name='pickup_store_name') THEN
+        ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order
+            AND (pickup_store_name IS NOT NULL OR pickup_city IS NOT NULL OR pickup_address IS NOT NULL));
+    END IF;
     ASSERT operators.set_merchant_state(op,8992,'suspended') = 8992;
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order);
     ASSERT fulfillment.act(platform_cap,bthwani_order,4,'claim',NULL) = 0;
@@ -71,6 +76,12 @@ BEGIN
     ASSERT NOT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order
         AND (delivery_source IS DISTINCT FROM 'bthwani' OR delivery_address IS NOT NULL OR recipient_name IS NOT NULL OR handoff_code <> ''));
     ASSERT fulfillment.act(platform_cap,bthwani_order,4,'claim',NULL) = 5;
+    IF EXISTS (SELECT FROM information_schema.columns WHERE table_schema='fulfillment'
+        AND table_name='captain_board' AND column_name='pickup_store_name') THEN
+        ASSERT EXISTS (SELECT FROM fulfillment.captain_board WHERE order_id=bthwani_order
+            AND provider_subject=platform_cap AND pickup_store_name='متجر المصدر'
+            AND pickup_city='مدينة المصدر' AND pickup_address='شارع الاختبار');
+    END IF;
     ASSERT fulfillment.act(store_cap,bthwani_order,4,'claim',NULL) = 0;
     ASSERT fulfillment.set_availability(platform_cap,1,0) = 2;
     ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,5,'authorize') = 6;

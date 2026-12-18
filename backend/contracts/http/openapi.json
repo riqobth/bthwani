@@ -5457,6 +5457,15 @@
               "type": "boolean",
               "default": false
             }
+          },
+          {
+            "name": "includePickupLocation",
+            "in": "query",
+            "description": "Include the recorded Store location before pickup when assigned.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
@@ -19052,6 +19061,9 @@
           "deliveryDestination": {
             "$ref": "#/components/schemas/OrderDeliveryDestination",
             "description": "Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination."
+          },
+          "pickupLocation": {
+            "$ref": "#/components/schemas/CaptainPickupLocation"
           }
         }
       },
@@ -22204,6 +22216,32 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 500
+          }
+        }
+      },
+      "CaptainPickupLocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "city",
+          "address"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
           }
         }
       }

@@ -330,10 +330,17 @@ test('delivery reads validate custody and receipts stay scoped to the signed-in 
   const assignedWithDest={orderId:9,storeId:7,stage:'assigned',revision:'5',deliveryDestination:destination};
   fixture([assignedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[assignedWithDest]);
+  const pickupLocation={name:'Store',city:'Aden',address:'Main Street'};
+  fixture([{...assignedWithDest,pickupLocation}]);
+  assert.deepEqual(await client('browser').captainTasks(s),[{...assignedWithDest,pickupLocation}]);
   const pickedWithDest={...task,deliveryDestination:destination,deliverySource:'store'};
   fixture([pickedWithDest]);
   assert.deepEqual(await client('browser').captainTasks(s),[pickedWithDest]);
   for(const invalid of [
+   {...offer,pickupLocation},
+   {...task,pickupLocation},
+   {...assignedWithDest,pickupLocation:{...pickupLocation,address:''}},
+   {...assignedWithDest,pickupLocation:{...pickupLocation,extra:'x'}},
    {...offer,deliverySource:'other'},
    {...offer,deliverySource:null},
    {...offer,deliverySource:'store',handoffCode:'0abdc987'},

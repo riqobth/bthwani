@@ -1593,8 +1593,15 @@ try:
   check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
   check('other customer cannot renew',delivery(b,'request',6)[0]==404)
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or sys.argv[1:]==['--captain-offer-clock-only']:
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
-   check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']=='7')
+   focused=sys.argv[1:]==['--captain-offer-clock-only']
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew-pickup' if focused else 'renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
+   check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']==('8' if focused else '7'))
+   if focused:
+    pickup=get('/orders/deliveries?includePickupLocation=true',cap1[1])[1][0]['pickupLocation']
+    check('assigned pickup location matches the published Store',pickup=={k:expected_pub[k] for k in ('name','city','address')})
+    check('pickup location remains opt-in and scoped to the assigned Captain',
+          'pickupLocation' not in get('/orders/deliveries',cap1[1])[1][0]
+          and get('/orders/deliveries?includePickupLocation=true',cap2[1])==(200,[]))
   if sys.argv[1:]==['--captain-offer-clock-only']:
    check('clock adjustment does not duplicate payment hold',sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_hold' AND reference_id={delivery_id}")=='1')
    print('FOCUSED RESULT',checks,'checks passed',flush=True)

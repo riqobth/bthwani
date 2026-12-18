@@ -42,13 +42,20 @@ export function parseTasks(value:unknown):CaptainTask[]{
   if(source!==undefined&&source!=='bthwani'&&source!=='store')throw new ServiceError(503);
   const hasDeliveryArea=v.deliveryArea!==undefined;
   const hasDeliveryDestination=v.deliveryDestination!==undefined;
+  const hasPickup=v.pickupLocation!==undefined;
+  if(hasPickup&&v.stage!=='assigned'&&v.stage!=='authorized')throw new ServiceError(503);
   if(hasDeliveryArea&&v.stage!=='offered')throw new ServiceError(503);
   if(hasDeliveryDestination&&v.stage==='offered')throw new ServiceError(503);
-  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination);
+  const expectedKeys=4+Number(source!==undefined)+Number(v.stage==='offered')+Number(v.stage==='picked_up')+Number(hasDeliveryArea)+Number(hasDeliveryDestination)+Number(hasPickup);
   if(Object.keys(v).length!==expectedKeys)throw new ServiceError(503);
   seen.add(v.orderId);
   const task:CaptainTask={orderId:v.orderId,storeId:v.storeId,revision:v.revision,stage:v.stage as CaptainTask['stage']};
   if(source!==undefined)task.deliverySource=source;
+  if(hasPickup){
+   const p=v.pickupLocation;
+   if(!record(p)||Array.isArray(p)||Object.keys(p).length!==3)throw new ServiceError(503);
+   task.pickupLocation={name:trimmedText(p.name,100,503),city:trimmedText(p.city,100,503),address:trimmedText(p.address,240,503)};
+  }
   if(task.stage==='offered'){
    if(!storeId(v.offerSeconds)||v.offerSeconds>2147483647)throw new ServiceError(503);
    task.offerSeconds=v.offerSeconds;

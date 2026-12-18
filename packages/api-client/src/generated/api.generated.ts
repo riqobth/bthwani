@@ -2014,6 +2014,7 @@ export interface components {
             deliveryArea?: components["schemas"]["DeliveryAreaSnapshot"];
             /** @description Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination. */
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
+            pickupLocation?: components["schemas"]["CaptainPickupLocation"];
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
@@ -2798,6 +2799,11 @@ export interface components {
             /** @enum {string} */
             decision: "published" | "rejected";
             note: string;
+        };
+        CaptainPickupLocation: {
+            name: string;
+            city: string;
+            address: string;
         };
     };
     responses: never;
@@ -5613,6 +5619,8 @@ export interface operations {
             query?: {
                 /** @description Include the recorded Captain pool when known. Omit to retain the original task shape. */
                 includeDeliverySource?: boolean;
+                /** @description Include the recorded Store location before pickup when assigned. */
+                includePickupLocation?: boolean;
             };
             header?: never;
             path?: never;

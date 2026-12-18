@@ -651,6 +651,15 @@ try:
               result[0]==0 and version()=="93" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','discovery.decide_review(uuid,bigint,text,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_reviews','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','discovery.review_json(discovery.store_reviews,text)','EXECUTE')")=="t")
+        result=finish(start(migrations,94))
+        if result[0]: print("Pickup location migration diagnostic",result[2][-2000:],flush=True)
+        check("v94 preserves existing obligations without inventing pickup locations",
+              result[0]==0 and version()=="94" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM fulfillment.pickup_locations")=="0"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','fulfillment.pickup_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
+            pickup_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("real PostgreSQL captures pickup locations and restricts them to assigned Captains",pickup_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

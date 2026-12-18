@@ -38,10 +38,10 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 
 	offered := base
 	offered.Stage = "offered"
-	if buildCaptainTask(offered, false).DeliverySource != nil {
+	if buildCaptainTask(offered, false, false).DeliverySource != nil {
 		t.Fatal("legacy projection unexpectedly includes source")
 	}
-	task := buildCaptainTask(offered, true)
+	task := buildCaptainTask(offered, true, true)
 	if task.DeliverySource == nil || *task.DeliverySource != "bthwani" || task.HandoffCode != nil {
 		t.Fatal("offer must show the selected pool without proof")
 	}
@@ -56,7 +56,7 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 		row := base
 		row.Stage = stage
 		row.DeliverySource.String = "store"
-		got := buildCaptainTask(row, true)
+		got := buildCaptainTask(row, true, true)
 		if got.DeliverySource == nil || *got.DeliverySource != "store" || (got.HandoffCode != nil) != (stage == "picked_up") {
 			t.Fatalf("unexpected source or proof visibility at %s", stage)
 		}
@@ -75,8 +75,30 @@ func TestBuildCaptainTaskDestinationPrivacy(t *testing.T) {
 		Revision:     2,
 		OfferSeconds: 90,
 	}
-	gotLegacy := buildCaptainTask(legacy, true)
+	gotLegacy := buildCaptainTask(legacy, true, true)
 	if gotLegacy.DeliverySource != nil || gotLegacy.DeliveryArea != nil || gotLegacy.DeliveryDestination != nil {
 		t.Fatalf("legacy order must omit destination fields, got area=%+v dest=%+v", gotLegacy.DeliveryArea, gotLegacy.DeliveryDestination)
+	}
+}
+
+func TestCaptainPickupLocationVisibility(t *testing.T) {
+	row := fulfillmentqueries.CaptainTasksRow{PickupStoreName: "Store", PickupCity: "Aden", PickupAddress: "Main Street"}
+	for _, stage := range []string{"offered", "assigned", "authorized", "picked_up"} {
+		row.Stage = stage
+		for _, opt := range []bool{false, true} {
+			got := buildCaptainTask(row, false, opt).PickupLocation
+			want := opt && (stage == "assigned" || stage == "authorized")
+			if (got != nil) != want {
+				t.Fatalf("stage %s opt %v: %+v", stage, opt, got)
+			}
+			if got != nil && (got.Name != "Store" || got.City != "Aden" || got.Address != "Main Street") {
+				t.Fatal(got)
+			}
+		}
+	}
+	row.Stage = "assigned"
+	row.PickupAddress = ""
+	if buildCaptainTask(row, false, true).PickupLocation != nil {
+		t.Fatal("partial location")
 	}
 }

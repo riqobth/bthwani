@@ -50,10 +50,10 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <>
      {!logoutPending?<Stack gap="md">
       <Button disabled={busy} onPress={refreshNow}>تحديث الآن</Button>
-      {showAccountSecurity?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
+      {showAccountSecurity?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
      </Stack>:null}
      <Button disabled={busy} onPress={()=>{onLogout?.();void act('logout')}}>تسجيل الخروج</Button>
     </>}

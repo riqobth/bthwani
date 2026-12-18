@@ -847,8 +847,11 @@ async function verify() {
    await courier.getByText(source,{exact:true}).waitFor();
    await courier.getByText(/منطقة التوصيل:/).waitFor();
    assert.equal(await courier.getByText(/توصيل إلى:/).count(),0);
+   assert.equal(await courier.getByText('موقع استلام الطلب',{exact:true}).count(),0);
    await courier.getByText('قبول المهمة',{exact:true}).click();
    await courier.getByText(/توصيل إلى:/).waitFor();
+   await courier.getByText('موقع استلام الطلب',{exact:true}).waitFor();
+   await courier.getByText('عنوان المتجر عند بدء المهمة. أكّد نقطة الاستلام مع المتجر.',{exact:true}).waitFor();
    await merchant.getByText('تحديث الطلبات والتوصيل',{exact:true}).click();
    const reoffer=merchantCard.getByRole('button',{name:'إعادة عرض المهمة',exact:true});
    const reofferOrders=`/stores/${order.storeId}/orders`;
@@ -897,7 +900,7 @@ async function verify() {
    await openDecline.click();
    let releaseRead,declineSent=false;
    const readAllowed=new Promise(resolve=>{releaseRead=resolve;});
-   const tasksPath=url+'/orders/deliveries?includeDeliverySource=true';
+   const tasksPath=u=>u.origin===url&&u.pathname==='/orders/deliveries';
    const mutationPath=url+'/orders/'+order.id+'/delivery';
    const pauseRead=async route=>{
     if(declineSent)await readAllowed;
@@ -991,7 +994,7 @@ async function verify() {
    console.log('PASS Captain hides stale assignment through outage, then reconciles a committed decline without replay');
    return;
   }
-  if(process.argv[2]==='renew'){
+  if(process.argv[2]==='renew'||process.argv[2]==='renew-pickup'){
    await courier.getByText('لا توجد مهام متاحة حاليًا.',{exact:true}).waitFor();
    await buyer.getByText('إعادة طلب التوصيل',{exact:true}).click();
    await buyer.getByText('بانتظار كابتن',{exact:true}).waitFor();
@@ -1011,6 +1014,13 @@ async function verify() {
    await courier.getByText(new RegExp(`^متبقي للقبول (${decreasing}) ثانية$`)).waitFor({timeout:6000});
    assert.equal(await courier.getByText('قبول المهمة',{exact:true}).count(),1);
    console.log('PASS Captain offer countdown survives wall-clock adjustment without hiding or extending the offer');
+   if(process.argv[2]==='renew-pickup'){
+    await courier.getByText('قبول المهمة',{exact:true}).click();
+    await courier.getByText('موقع استلام الطلب',{exact:true}).waitFor();
+    await courier.getByText('عنوان المتجر عند بدء المهمة. أكّد نقطة الاستلام مع المتجر.',{exact:true}).waitFor();
+    assert.equal(await courier.getByText('لم يُسجّل عنوان الاستلام لهذه المهمة. أكّد الموقع مع المتجر قبل التوجه.',{exact:true}).count(),0);
+    console.log('PASS assigned Captain sees the recorded Store pickup location');
+   }
    for(const page of [buyer,courier]){
     await page.getByText('تسجيل الخروج',{exact:true}).click();
     await page.getByText('دخول',{exact:true}).waitFor();
