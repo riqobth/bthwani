@@ -34,7 +34,7 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
-	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject),
+	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),

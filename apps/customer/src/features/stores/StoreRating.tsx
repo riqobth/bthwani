@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type Session} from '@bthwani/api-client';
 import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {CustomerReviewPanel,StoreReviewList} from './StoreReviews';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
 export function StoreRatingSummary({client,id}:{client:Client;id:number}){
@@ -11,8 +12,8 @@ export function StoreRatingSummary({client,id}:{client:Client;id:number}){
   void client.storeRating(id).then(r=>{if(live)setRating(r)}).catch(()=>{if(live)setRating(null)});
   return ()=>{live=false};
  },[client,id,version]);
- return rating===undefined?null:rating===null?<Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>:
-  <Body align="right" color="muted">{rating.count?('تقييم المتجر '+(rating.total/rating.count).toFixed(1)+' من 5 · '+rating.count+' تقييم'):'لا توجد تقييمات للمتجر بعد.'}</Body>;
+ return <Stack gap="xs">{rating===undefined?null:rating===null?<Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>إعادة تحميل تقييم المتجر</Button>:
+  <Body align="right" color="muted">{rating.count?('تقييم المتجر '+(rating.total/rating.count).toFixed(1)+' من 5 · '+rating.count+' تقييم'):'لا توجد تقييمات للمتجر بعد.'}</Body>}<StoreReviewList client={client} id={id}/></Stack>;
 }
 
 export function OrderStoreRatingPanel({client,session,id}:{client:Client;session:Session;id:number}){
@@ -54,5 +55,6 @@ export function OrderStoreRatingPanel({client,session,id}:{client:Client;session
    <><Body align="right">اختر تقييمًا من 1 إلى 5.</Body>
     <Stack gap="xs">{[1,2,3,4,5].map(n=><Button key={n} selected={selected===n} variant={selected===n?'primary':'secondary'} onPress={()=>setSelected(n)}>{n} من 5</Button>)}</Stack>
     <Button disabled={selected===undefined||busy} onPress={()=>setConfirm(true)}>مراجعة التقييم</Button></>}
+  {score!==undefined&&score!==null?<CustomerReviewPanel client={client} session={session} id={id}/>:null}
  </Stack>;
 }

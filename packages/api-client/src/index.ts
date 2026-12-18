@@ -9,9 +9,11 @@ import { fulfillmentOperations } from "./operations/fulfillment";
 import { identityOperations } from "./operations/identity";
 import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
+import { storeReviewOperations } from "./operations/store-reviews";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
+export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
 export type { OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
 export { validOrderMessageBody } from "./operations/messages";
 export { ServiceError } from "./service-error";
@@ -39,6 +41,7 @@ export function productClient(
     ...ordersOperations(context),
     ...messageOperations(context),
     ...supportOperations(context),
+    ...storeReviewOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),

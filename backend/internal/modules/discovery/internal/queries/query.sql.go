@@ -11,6 +11,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const customerReview = `-- name: CustomerReview :one
+SELECT discovery.customer_review($1::uuid,$2::bigint,$3::text)::jsonb AS result
+`
+
+type CustomerReviewParams struct {
+	Subject   pgtype.UUID
+	Target    int64
+	Submitted pgtype.Text
+}
+
+func (q *Queries) CustomerReview(ctx context.Context, arg CustomerReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerReview, arg.Subject, arg.Target, arg.Submitted)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const decideReview = `-- name: DecideReview :one
+SELECT discovery.decide_review($1::uuid,$2::bigint,$3::text,$4::text)::jsonb AS result
+`
+
+type DecideReviewParams struct {
+	Subject  pgtype.UUID
+	Target   int64
+	Decision string
+	Note     string
+}
+
+func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, decideReview,
+		arg.Subject,
+		arg.Target,
+		arg.Decision,
+		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const favoriteState = `-- name: FavoriteState :one
 SELECT discovery.favorite_state($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
 `
@@ -56,6 +96,38 @@ type OrderStoreRatingParams struct {
 
 func (q *Queries) OrderStoreRating(ctx context.Context, arg OrderStoreRatingParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, orderStoreRating, arg.Subject, arg.Target, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const publicReviews = `-- name: PublicReviews :one
+SELECT discovery.public_reviews($1::bigint,$2::bigint)::jsonb AS result
+`
+
+type PublicReviewsParams struct {
+	Target   int64
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) PublicReviews(ctx context.Context, arg PublicReviewsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicReviews, arg.Target, arg.BeforeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const reviewQueue = `-- name: ReviewQueue :one
+SELECT discovery.review_queue($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type ReviewQueueParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) ReviewQueue(ctx context.Context, arg ReviewQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, reviewQueue, arg.Subject, arg.BeforeID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

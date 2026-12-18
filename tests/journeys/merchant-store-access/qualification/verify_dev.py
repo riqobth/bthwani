@@ -351,13 +351,39 @@ try:
       call(url,rating,'PUT',{'score':6},token(b[1]))[0]==400)
      if os.environ.get('BTHWANI_RATING_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/store-rating-browser.cjs'],
-       input=json.dumps([url,*b[2:],order_id,f_store_id]),text=True,timeout=100,check=True)
+       input=json.dumps([url,*b[2:],order_id,f_store_id,c[2:]]),text=True,timeout=100,check=True)
      rate=lambda score:call(url,rating,'PUT',{'score':score},token(b[1]))
      with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
       ratings=list(pool.map(rate,[4,4]))
      check('rating replay is idempotent and a conflicting score is rejected',
       ratings[0]==ratings[1] and ratings[0][0]==200 and rate(5)[0]==409 and
       get(public)==(200,{'storeId':f_store_id,'count':1,'total':4}) and get(rating,b[1])[1]['score']==4)
+
+     review=f'/me/store-reviews/{order_id}'
+     public_reviews=f'/public/stores/{f_store_id}/reviews'
+     body='تجربة متجر جيدة'
+     submit=lambda who,text:call(url,review,'POST',{'body':text},token(who[1]))
+     check('written review rejects foreign access and invalid text',
+      get(review,a[1])[0]==404 and submit(a,body)[0]==404 and submit(b,'سطر\nآخر')[0]==400 and
+      get('/operator/store-reviews',b[1])[0]==403)
+     submitted=submit(b,body)
+     check('written review retries preserve the original content',submitted[0]==200 and
+      submit(b,body)[0]==200 and submit(b,'تغيير')[0]==409)
+     if os.environ.get('BTHWANI_RATING_BROWSER')!='1':
+      check('pending review is private until moderation',submitted[1]['state']=='pending' and get(public_reviews)[1]['items']==[])
+     # The browser may already have completed moderation.
+     rows=get('/operator/store-reviews',c[1])[1]['items']
+     review_id=int(sql(f'SELECT id FROM discovery.store_reviews WHERE order_id={order_id}'))
+     decision_path=f'/operator/store-reviews/{review_id}/decision'
+     decide=lambda decision,note:call(url,decision_path,'POST',{'decision':decision,'note':note},token(c[1]))
+     if rows:
+      check('Operator sees the exact pending review',rows[0]['id']==review_id and rows[0]['body']==body and rows[0]['score']==4)
+     decision=decide('published','مراجعة موثقة')
+     check('moderation is attributable, idempotent and public without identity',
+      decision[0]==200 and decide('published','مراجعة موثقة')==decision and decide('rejected','سبب آخر')[0]==409 and
+      get(public_reviews)[1]['items'][0]['body']==body and
+      set(get(public_reviews)[1]['items'][0])=={'id','score','body','publishedAt'} and
+      get(review,b[1])[1]['state']=='published' and sql('SELECT count(*) FROM discovery.store_reviews')=='1')
 
     def state():
      return sql("""SELECT md5(concat_ws('|',
@@ -515,6 +541,25 @@ try:
     check('revoking the Merchant grant hides follow-up and exact readback',get(store_follow_up,a[1])[0]==404 and get(store_exact,a[1])[0]==404)
     check('revoking the Merchant grant denies receipt, inspection, and acknowledgement replay',acknowledge(a)[0]==404 and record_return(receipt)[0]==404 and record_return(inspection)[0]==404)
     check('physical intake and inspection do not mutate orders, inventory, reservations or money',state()==before and sql('SELECT count(*) FROM commerce.return_inspections')=='1' and sql('SELECT count(*) FROM commerce.after_delivery_reviews')=='2')
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     second_rating=f'/me/order-store-ratings/{missing_id}'
+     second_review=f'/me/store-reviews/{missing_id}'
+     assert call(url,second_rating,'PUT',{'score':2},token(b[1]))[0]==200
+     assert call(url,second_review,'POST',{'body':'مراجعة مرفوضة للاختبار'},token(b[1]))[0]==200
+     pending=get('/operator/store-reviews',c[1])[1]['items']
+     check('pending moderation queue is scoped and contains the second review',
+      len(pending)==1 and pending[0]['orderId']==missing_id and get('/operator/store-reviews',b[1])[0]==403)
+     reject_path=f"/operator/store-reviews/{pending[0]['id']}/decision"
+     rejection={'decision':'rejected','note':'بيانات غير مناسبة للنشر'}
+     rejected=call(url,reject_path,'POST',rejection,token(c[1]))
+     check('rejection is private, replayable and never published',
+      rejected[0]==200 and call(url,reject_path,'POST',rejection,token(c[1]))==rejected and
+      get(second_review,b[1])[1]['state']=='rejected' and
+      all(v['body']!='مراجعة مرفوضة للاختبار' for v in get(public_reviews)[1]['items']))
+     sql("UPDATE operators.operators SET state='suspended' WHERE person_id=3")
+     check('suspended Operator cannot read or replay moderation',
+      get('/operator/store-reviews',c[1])[0]==403 and call(url,reject_path,'POST',rejection,token(c[1]))[0]==403)
+
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
    if sys.argv[1:]==['--stock-transfer-only']:
