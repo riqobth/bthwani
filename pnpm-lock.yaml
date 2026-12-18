@@ -227,27 +227,60 @@ importers:
       expo:
         specifier: 58.1.4
         version: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-audio:
+        specifier: ~58.0.12
+        version: 58.0.12(2616b18336480c4b7b84d4d872a01da7)
+      expo-camera:
+        specifier: ~58.0.15
+        version: 58.0.15(f04175aa10416c87bf4cc51248498cf1)
       expo-constants:
         specifier: 58.0.16
         version: 58.0.16(41e91fdbf2ac7a664b22c43eb9717c1e)
       expo-dev-client:
         specifier: ~58.0.23
         version: 58.0.23(c830f1b9d341f9843a21b908514e2908)
+      expo-document-picker:
+        specifier: ~58.0.5
+        version: 58.0.5(c830f1b9d341f9843a21b908514e2908)
+      expo-file-system:
+        specifier: ~58.0.18
+        version: 58.0.18(c830f1b9d341f9843a21b908514e2908)
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)
+      expo-haptics:
+        specifier: ~58.0.8
+        version: 58.0.8(c830f1b9d341f9843a21b908514e2908)
+      expo-image:
+        specifier: ~58.0.19
+        version: 58.0.19(a40040124d598aa934de52ece980d30b)
+      expo-image-picker:
+        specifier: ~58.0.10
+        version: 58.0.10(c830f1b9d341f9843a21b908514e2908)
       expo-linking:
         specifier: 58.0.17
         version: 58.0.17(cecb739d5124792c125669ca801baf39)
       expo-localization:
         specifier: 58.0.5
         version: 58.0.5(c51a59a61a34859e37b692d2b3ac1896)
+      expo-location:
+        specifier: ~58.0.24
+        version: 58.0.24(21416f7b49079b022267481dc47a50c4)
+      expo-maps:
+        specifier: ~58.0.11
+        version: 58.0.11(c51a59a61a34859e37b692d2b3ac1896)
+      expo-notifications:
+        specifier: ~58.1.12
+        version: 58.1.12(929516b0856855d05f81c28cf364ad98)
       expo-router:
         specifier: 58.1.1
         version: 58.1.1(2216fe89460516acf8f511bf2c76bb86)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(c830f1b9d341f9843a21b908514e2908)
+      expo-task-manager:
+        specifier: ~58.0.16
+        version: 58.0.16(c830f1b9d341f9843a21b908514e2908)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -315,27 +348,60 @@ importers:
       expo:
         specifier: 58.1.4
         version: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-audio:
+        specifier: ~58.0.12
+        version: 58.0.12(2616b18336480c4b7b84d4d872a01da7)
       expo-constants:
         specifier: 58.0.16
         version: 58.0.16(41e91fdbf2ac7a664b22c43eb9717c1e)
       expo-dev-client:
         specifier: ~58.0.23
         version: 58.0.23(c830f1b9d341f9843a21b908514e2908)
+      expo-document-picker:
+        specifier: ~58.0.5
+        version: 58.0.5(c830f1b9d341f9843a21b908514e2908)
+      expo-file-system:
+        specifier: ~58.0.18
+        version: 58.0.18(c830f1b9d341f9843a21b908514e2908)
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)
+      expo-haptics:
+        specifier: ~58.0.8
+        version: 58.0.8(c830f1b9d341f9843a21b908514e2908)
+      expo-image:
+        specifier: ~58.0.19
+        version: 58.0.19(a40040124d598aa934de52ece980d30b)
+      expo-image-picker:
+        specifier: ~58.0.10
+        version: 58.0.10(c830f1b9d341f9843a21b908514e2908)
       expo-linking:
         specifier: 58.0.17
         version: 58.0.17(cecb739d5124792c125669ca801baf39)
       expo-localization:
         specifier: 58.0.5
         version: 58.0.5(c51a59a61a34859e37b692d2b3ac1896)
+      expo-location:
+        specifier: ~58.0.24
+        version: 58.0.24(21416f7b49079b022267481dc47a50c4)
+      expo-maps:
+        specifier: ~58.0.11
+        version: 58.0.11(c51a59a61a34859e37b692d2b3ac1896)
+      expo-notifications:
+        specifier: ~58.1.12
+        version: 58.1.12(929516b0856855d05f81c28cf364ad98)
       expo-router:
         specifier: 58.1.1
         version: 58.1.1(2216fe89460516acf8f511bf2c76bb86)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(c830f1b9d341f9843a21b908514e2908)
+      expo-sharing:
+        specifier: ~58.0.24
+        version: 58.0.24(929516b0856855d05f81c28cf364ad98)
+      expo-video:
+        specifier: ~58.0.14
+        version: 58.0.14(c51a59a61a34859e37b692d2b3ac1896)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -403,27 +469,66 @@ importers:
       expo:
         specifier: 58.1.4
         version: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-audio:
+        specifier: ~58.0.12
+        version: 58.0.12(2616b18336480c4b7b84d4d872a01da7)
+      expo-camera:
+        specifier: ~58.0.15
+        version: 58.0.15(f04175aa10416c87bf4cc51248498cf1)
       expo-constants:
         specifier: 58.0.16
         version: 58.0.16(41e91fdbf2ac7a664b22c43eb9717c1e)
       expo-dev-client:
         specifier: ~58.0.23
         version: 58.0.23(c830f1b9d341f9843a21b908514e2908)
+      expo-document-picker:
+        specifier: ~58.0.5
+        version: 58.0.5(c830f1b9d341f9843a21b908514e2908)
+      expo-file-system:
+        specifier: ~58.0.18
+        version: 58.0.18(c830f1b9d341f9843a21b908514e2908)
       expo-font:
         specifier: 58.0.12
         version: 58.0.12(c51a59a61a34859e37b692d2b3ac1896)
+      expo-haptics:
+        specifier: ~58.0.8
+        version: 58.0.8(c830f1b9d341f9843a21b908514e2908)
+      expo-image:
+        specifier: ~58.0.19
+        version: 58.0.19(a40040124d598aa934de52ece980d30b)
+      expo-image-manipulator:
+        specifier: ~58.0.16
+        version: 58.0.16(c51a59a61a34859e37b692d2b3ac1896)
+      expo-image-picker:
+        specifier: ~58.0.10
+        version: 58.0.10(c830f1b9d341f9843a21b908514e2908)
       expo-linking:
         specifier: 58.0.17
         version: 58.0.17(cecb739d5124792c125669ca801baf39)
       expo-localization:
         specifier: 58.0.5
         version: 58.0.5(c51a59a61a34859e37b692d2b3ac1896)
+      expo-location:
+        specifier: ~58.0.24
+        version: 58.0.24(21416f7b49079b022267481dc47a50c4)
+      expo-maps:
+        specifier: ~58.0.11
+        version: 58.0.11(c51a59a61a34859e37b692d2b3ac1896)
+      expo-notifications:
+        specifier: ~58.1.12
+        version: 58.1.12(929516b0856855d05f81c28cf364ad98)
       expo-router:
         specifier: 58.1.1
         version: 58.1.1(2216fe89460516acf8f511bf2c76bb86)
       expo-secure-store:
         specifier: 58.0.4
         version: 58.0.4(c830f1b9d341f9843a21b908514e2908)
+      expo-sharing:
+        specifier: ~58.0.24
+        version: 58.0.24(929516b0856855d05f81c28cf364ad98)
+      expo-video:
+        specifier: ~58.0.14
+        version: 58.0.14(c51a59a61a34859e37b692d2b3ac1896)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -2101,6 +2206,9 @@ packages:
   '@types/connect@3.4.38':
     resolution: {integrity: sha512-K6uROf1LD88uDQqJCktA4yzL1YYAK6NgfsI0v/mTgyPKWsX1CnJ0XPSDhViejru1GcRkLWb8RlzFYJRqGUbaug==}
 
+  '@types/emscripten@1.41.6':
+    resolution: {integrity: sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg==}
+
   '@types/istanbul-lib-coverage@2.0.6':
     resolution: {integrity: sha512-2QF/t/auWm0lsy8XtKVPG19v3sSOQlJe/YHZgfjb/KBBHOGSV+J2q/S671rcq9uTBrLAXmZpqJiaQbMT+zNU1w==}
 
@@ -2169,6 +2277,10 @@ packages:
   '@zkochan/js-yaml@0.0.7':
     resolution: {integrity: sha512-nrUSn7hzt7J6JWgWGz78ZYI8wj+gdIJdk0Ynjpp8l+trkn58Uqsf6RYrYkEK+3X18EX+TNdtJI0WxAtc+L84SQ==}
     hasBin: true
+
+  abort-controller@3.0.0:
+    resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
+    engines: {node: '>=6.5'}
 
   accepts@1.3.9:
     resolution: {integrity: sha512-rE953YTErUDjIGLSJLf0OXT8AsdAFY8mI6ghNtJxWLNz5LqNYWCIJ8QfIZlDQI+QtmVUOGB59UrxMVdZ1Kni9Q==}
@@ -2281,6 +2393,9 @@ packages:
       expo-widgets:
         optional: true
 
+  badgin@1.2.3:
+    resolution: {integrity: sha512-NQGA7LcfCpSzIbGRbkgjgdWkjy7HI+Th5VLxTJfW5EeaAf3fnS+xWQaQOCYiny+q6QSvxqoSO04vCx+4u++EJw==}
+
   balanced-match@4.0.3:
     resolution: {integrity: sha512-1pHv8LX9CpKut1Zp4EXey7Z8OfH11ONNH6Dhi2WDUt31VVZFXZzKwXcysBgqSumFCmR+0dqjMK5v5JiFHzi0+g==}
     engines: {node: 20 || >=22}
@@ -2288,6 +2403,9 @@ packages:
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
+
+  barcode-detector@3.2.6:
+    resolution: {integrity: sha512-9/lH3DS7WqoNWZS7QTHMr5k2bzOPL2obDfP8aB1nBtrBTJ8O60iRkt1HUdJq3EuGR2HRf7W0wqwma3qPj4eDPQ==}
 
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
@@ -2577,9 +2695,18 @@ packages:
     resolution: {integrity: sha512-aIL5Fx7mawVa300al2BnEE4iNvo1qETxLrPI/o05L7z6go7fCw1J6EQmbK4FmJ2AS7kgVF/KEZWufBfdClMcPg==}
     engines: {node: '>= 0.6'}
 
+  event-target-shim@5.0.1:
+    resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
+    engines: {node: '>=6'}
+
   execa@10.2.1:
     resolution: {integrity: sha512-/Bofl3ZBh2Q4/PG0W63qFzP5vDAypi8Zc90UWTBzaDNIYiX7apPOd0N6L8hG8CojUdq4V51adu8BObP+iVsSTw==}
     engines: {node: '>=22'}
+
+  expo-application@58.1.2:
+    resolution: {integrity: sha512-WYFdNHGaxe/j69oYREhK0cKsKYszuIuz399WXYCP+M1grfO+FCWB/RbuMgaXJsLWlzqhNjA/zLgfJ+33FwrQvw==}
+    peerDependencies:
+      expo: '*'
 
   expo-asset@58.0.21:
     resolution: {integrity: sha512-qaJmuTtswggXdBQfiUdpxrVGM7l+tH8iEDHwVDMuxyCF/kAau8sUGVuWrDKYNW4yAx7Z8ncgsT8s27pXjRH5GA==}
@@ -2587,6 +2714,25 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
+
+  expo-audio@58.0.12:
+    resolution: {integrity: sha512-PNVqGyxZET+hSQ/JfX29VPzdj+W5qo7zRSQabN4T/0+EmnnMvyPf5u6FbaGWQuerXKMvKIy7RwSc13ldaye1RA==}
+    peerDependencies:
+      expo: '*'
+      expo-asset: '*'
+      react: '*'
+      react-native: '*'
+
+  expo-camera@58.0.15:
+    resolution: {integrity: sha512-ijacifX3f8TgCSuVaXkd6I/TdOHXwbicEK2Y8l7+Toe/B7WIgxCsQivpH6N6B8ylmRYraCvTdLaZ+roWxeOTOQ==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+      react-native-web: '*'
+    peerDependenciesMeta:
+      react-native-web:
+        optional: true
 
   expo-constants@58.0.16:
     resolution: {integrity: sha512-sVETnE1ktBMclc2Ve3qNrHhOCCio75a9JdghnJYGbqblmKfrrfE+lO9K4g9kNtmslIBLTK9Dyty6PbubkXs3Yw==}
@@ -2616,6 +2762,11 @@ packages:
       expo: '*'
       react-native: '*'
 
+  expo-document-picker@58.0.5:
+    resolution: {integrity: sha512-DHv8GhjDwu2BbDWhV2j52iaqwWsA9P7n5nAwreiKRGQSxv0wpF/C0Cqpqj1B72io8E2KXddwxxKPWVPlV/kgtA==}
+    peerDependencies:
+      expo: '*'
+
   expo-file-system@58.0.18:
     resolution: {integrity: sha512-x8gMl8RBXXyJQQ1LYQj3QzIJEwwyKuu3FSzbUTeQRyk5qBjAZ8BfiDT2qJob45mPx5iBCPzCiQkmw4xeI3SR4Q==}
     peerDependencies:
@@ -2635,6 +2786,39 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
+
+  expo-haptics@58.0.8:
+    resolution: {integrity: sha512-hxW9LoJQhAJ4hRlGx0DZ10ncs2NFqC/0nfKSnGy1PcpH6e8dJ4/oJO9eOcAG/vFg8k5oonbZkWL7RK9G3729Tg==}
+    peerDependencies:
+      expo: '*'
+
+  expo-image-loader@58.0.3:
+    resolution: {integrity: sha512-zlHudxC8OObyqCHmvdxJqURI7886KJ0cUJyn7R/a8FOD9fP837xKDN+u4SIt7XsSSVPNXzMd4Y7mN0pmup8NGA==}
+    peerDependencies:
+      expo: '*'
+
+  expo-image-manipulator@58.0.16:
+    resolution: {integrity: sha512-KY4Y4GjyaPuvRrZWQ2qDDPC0+q4xOpz9rydrK8/jexU+zwCMHsQGalOPjFwZrC0QhvGxfvvG9H/Qwv6Yh9vlOg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+
+  expo-image-picker@58.0.10:
+    resolution: {integrity: sha512-yqQC9UYMWSUxk6U0jaS1vE1w+b9Ru0FJmQ3KjUf9Q9oVg5xBxmg8+Ts+usazMAuPoskNIXJ++VZ+uK6br9yUGQ==}
+    peerDependencies:
+      expo: '*'
+
+  expo-image@58.0.19:
+    resolution: {integrity: sha512-coIyqT5vv1wAcHnfqMyKeeyqj2vjGvVhihf5BTbcyf1sqLVU7tkCWyO+AA9ilmqCF0/1NkhevNLW/iu6bGaaVg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+      react-native-web: '*'
+    peerDependenciesMeta:
+      react-native-web:
+        optional: true
 
   expo-json-utils@58.0.1:
     resolution: {integrity: sha512-jNHNElOUPz2/vW3CbDKRn6tTF6eE9wwVbh/Isnqp5c/CdTcONzFVR3YHN3WQ05PnkmieyEqVfeOusOd1X9FDtQ==}
@@ -2658,10 +2842,28 @@ packages:
       expo: '*'
       react: '*'
 
+  expo-location@58.0.24:
+    resolution: {integrity: sha512-kFKAvaIeG2GFFyaGrg+V0S5zBtUZ/GAEmDPWds9vKHW4HoR7mIinzNA2w7DWe0oQB6xmi7cd5IKqdqQ63/54zA==}
+    peerDependencies:
+      expo: '*'
+      expo-task-manager: '*'
+      react: '*'
+      react-native: '*'
+    peerDependenciesMeta:
+      expo-task-manager:
+        optional: true
+
   expo-manifests@58.0.1:
     resolution: {integrity: sha512-fVeJJ71Fj8FJgcAUggn6QIsm7CTxsXFgekLl4pEPHgON6fmcxog63FGO0sisQ3F6yUWFR4nn8iJmgBp1Exs7ew==}
     peerDependencies:
       expo: '*'
+
+  expo-maps@58.0.11:
+    resolution: {integrity: sha512-KDWBcBm8eaFVhkZ4HAbizWOREv1hznZAiI6f4Paao/4bNY3XW/cTyvdxek8w/fIfA2YAWlvYZloEUzCXKMQRFg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   expo-modules-autolinking@58.1.0:
     resolution: {integrity: sha512-JAegkS+nC4LVEgKMHAnpWhUxs1BYHHaTJnncVW2EQION1bVz0y8/wEglAeGV+oq4BNS1V7s8zCMTZU0hMi28bA==}
@@ -2689,6 +2891,13 @@ packages:
 
   expo-modules-macros@0.33.0:
     resolution: {integrity: sha512-ddrT2jbYPYmiHmzcYOixRemFUUK9qQEb5pOBWgoFoW0gj3sGld1CZX0GwblUXeZMyEX65S9vc1bEhIAGVDRA9w==}
+
+  expo-notifications@58.1.12:
+    resolution: {integrity: sha512-RGl31pNb7C1mBzXc8XXx4jb5RDU7b6VfL3cO8Uc1aIQ7AyxE3F0K6F19fZWmXsyZEkZiPDiUbtY1Lw/lRp2Kxg==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   expo-router@58.1.1:
     resolution: {integrity: sha512-qYfvk1XHFqcMFcSXg7WrAKTowuJAhjptG7PfTdda+Xn5HbzF0UWocCOrDXhxyi+wg4aVhZFpFzolwwblS7Czeg==}
@@ -2743,6 +2952,13 @@ packages:
     resolution: {integrity: sha512-scpiqNAaRtWYfLIgRPECPg5qsclbLZrdGyVCZH7yFZPZBA1jEwxswyOqo6cNUlr0kfjL/4RpENldrvxYqvrJIg==}
     engines: {node: ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0}
 
+  expo-sharing@58.0.24:
+    resolution: {integrity: sha512-Wn4zdt+2l2uoKI7k/BZc3INnWdXjOg2ig4W2Sh6dd7PFpVI/e7dADjX/XpyjcDMqFyfPZKOObpEPsvqvV+41fQ==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
+
   expo-status-bar@58.0.6:
     resolution: {integrity: sha512-gIIWZtPJlLmVBpsEfNxVZ+w0K0vahcVUxtqEt+JyaZ62hONFljnNVf4OCGUPu6dEaR+Tur9/EkkfYf+Gwynuag==}
     peerDependencies:
@@ -2750,10 +2966,23 @@ packages:
       react: '*'
       react-native: '*'
 
+  expo-task-manager@58.0.16:
+    resolution: {integrity: sha512-vnbLT/WJBiGaLpyaUDjBgwGDhOJDoCPHrN2kK3JKFwgSF6yOKhOk9eTtyfjDR0qOvmqtANq4FsVqDfTjj/hwdQ==}
+    peerDependencies:
+      expo: '*'
+      react-native: '*'
+
   expo-updates-interface@58.0.1:
     resolution: {integrity: sha512-OF+3BtMXtUsXWDfpHVNus9yHpx7WjMwjxDfeeN9LQBYSq/UtYmNNHBSfzChYTuqljWFSOAHRfsDykV9EB73Wlg==}
     peerDependencies:
       expo: '*'
+
+  expo-video@58.0.14:
+    resolution: {integrity: sha512-PYB85kvyvTN8E40TUOgHTI+nucp9O2aFYf4IULZUE71l0iW+YmXIAcp+ZwsLuMSYtdt5QRPqdpdvbyXWeEZLPw==}
+    peerDependencies:
+      expo: '*'
+      react: '*'
+      react-native: '*'
 
   expo@58.1.4:
     resolution: {integrity: sha512-I0Ou4jhkz/8w/wrhFnJgyHLSjiAXOrkGnE8d37FuOKLl2BgZXjLYBOxD3h2XEwGvFgaasUeJXdKGS3vjyuMACQ==}
@@ -3993,6 +4222,9 @@ packages:
     resolution: {integrity: sha512-+QBBXBCvifc56fsbuxZQ6Sic3wqqc3WWaqxs58gvJrcOuN83HGTCwz3oS5phzU9LthRNE9VrJCFCLUgHeeFnfA==}
     engines: {node: '>=18'}
 
+  unimodules-app-loader@58.0.2:
+    resolution: {integrity: sha512-d7vZN9/awIwPCqzfw1qR/geJEzv3ElW0VdwXFnPw29QZYoAZI0jqXGKPZVG1vQCfhEiWJtBX/nVm1XI8wshrDg==}
+
   unpipe@1.0.0:
     resolution: {integrity: sha512-pjy2bYhSsufwWlKwPc+l3cN7+wuJlK6uz0YdJEOlQDbl6jo/YlPi4mb8agUkVC8BF7V8NuzeyPNqRksA3hztKQ==}
     engines: {node: '>= 0.8'}
@@ -4179,6 +4411,11 @@ packages:
   yoctocolors@2.2.0:
     resolution: {integrity: sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg==}
     engines: {node: '>=18'}
+
+  zxing-wasm@3.1.9:
+    resolution: {integrity: sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==}
+    peerDependencies:
+      '@types/emscripten': '>=1.39.11'
 
 snapshots:
 
@@ -6064,6 +6301,8 @@ snapshots:
     dependencies:
       '@types/node': 26.6.12
 
+  '@types/emscripten@1.41.6': {}
+
   '@types/istanbul-lib-coverage@2.0.6': {}
 
   '@types/istanbul-lib-report@3.0.3':
@@ -6120,6 +6359,10 @@ snapshots:
   '@zkochan/js-yaml@0.0.7':
     dependencies:
       argparse: 2.0.1
+
+  abort-controller@3.0.0:
+    dependencies:
+      event-target-shim: 5.0.1
 
   accepts@1.3.9:
     dependencies:
@@ -6324,9 +6567,17 @@ snapshots:
       - react-native-worklets
       - supports-color
 
+  badgin@1.2.3: {}
+
   balanced-match@4.0.3: {}
 
   balanced-match@4.0.4: {}
+
+  barcode-detector@3.2.6(@types/emscripten@1.41.6):
+    dependencies:
+      zxing-wasm: 3.1.9(@types/emscripten@1.41.6)
+    transitivePeerDependencies:
+      - '@types/emscripten'
 
   base64-js@1.5.1: {}
 
@@ -6574,6 +6825,8 @@ snapshots:
 
   etag@1.8.1: {}
 
+  event-target-shim@5.0.1: {}
+
   execa@10.2.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
@@ -6588,6 +6841,20 @@ snapshots:
       strip-final-newline: 4.0.0
       which-command: 0.1.0
       yoctocolors: 2.2.0
+
+  expo-application@58.1.2(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native
+      - react-native-webview
+      - react-native-worklets
 
   expo-asset@58.0.21(929516b0856855d05f81c28cf364ad98):
     dependencies:
@@ -6607,6 +6874,41 @@ snapshots:
       - react-native-worklets
       - supports-color
       - typescript
+
+  expo-audio@58.0.12(2616b18336480c4b7b84d4d872a01da7):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-asset: 58.0.21(929516b0856855d05f81c28cf364ad98)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+
+  expo-camera@58.0.15(f04175aa10416c87bf4cc51248498cf1):
+    dependencies:
+      barcode-detector: 3.2.6(@types/emscripten@1.41.6)
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    optionalDependencies:
+      react-native-web: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - '@types/emscripten'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
 
   expo-constants@58.0.16(41e91fdbf2ac7a664b22c43eb9717c1e):
     dependencies:
@@ -6690,6 +6992,20 @@ snapshots:
       - react-native-webview
       - react-native-worklets
 
+  expo-document-picker@58.0.5(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native
+      - react-native-webview
+      - react-native-worklets
+
   expo-file-system@58.0.18(c830f1b9d341f9843a21b908514e2908):
     dependencies:
       expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
@@ -6724,6 +7040,83 @@ snapshots:
       expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+
+  expo-haptics@58.0.8(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native
+      - react-native-webview
+      - react-native-worklets
+
+  expo-image-loader@58.0.3(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native
+      - react-native-webview
+      - react-native-worklets
+
+  expo-image-manipulator@58.0.16(c51a59a61a34859e37b692d2b3ac1896):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-image-loader: 58.0.3(c830f1b9d341f9843a21b908514e2908)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+
+  expo-image-picker@58.0.10(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-image-loader: 58.0.3(c830f1b9d341f9843a21b908514e2908)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native
+      - react-native-webview
+      - react-native-worklets
+
+  expo-image@58.0.19(a40040124d598aa934de52ece980d30b):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+      sf-symbols-typescript: 2.2.0
+    optionalDependencies:
+      react-native-web: 0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     transitivePeerDependencies:
       - '@expo/dom-webview'
       - '@expo/log-box'
@@ -6785,6 +7178,26 @@ snapshots:
       - react-native-webview
       - react-native-worklets
 
+  expo-location@58.0.24(21416f7b49079b022267481dc47a50c4):
+    dependencies:
+      '@expo/image-utils': 0.12.7(supports-color@8.1.1)(typescript@6.0.3)
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    optionalDependencies:
+      expo-task-manager: 58.0.16(c830f1b9d341f9843a21b908514e2908)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+      - supports-color
+      - typescript
+
   expo-manifests@58.0.1(c830f1b9d341f9843a21b908514e2908):
     dependencies:
       expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
@@ -6797,6 +7210,21 @@ snapshots:
       - expo-linking
       - expo-router
       - react-native
+      - react-native-webview
+      - react-native-worklets
+
+  expo-maps@58.0.11(c51a59a61a34859e37b692d2b3ac1896):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
       - react-native-webview
       - react-native-worklets
 
@@ -6836,6 +7264,28 @@ snapshots:
       '@expo/modules-macros-linux-x64': 0.33.0
       '@expo/modules-macros-win32-arm64': 0.33.0
       '@expo/modules-macros-win32-x64': 0.33.0
+
+  expo-notifications@58.1.12(929516b0856855d05f81c28cf364ad98):
+    dependencies:
+      '@expo/image-utils': 0.12.7(supports-color@8.1.1)(typescript@6.0.3)
+      abort-controller: 3.0.0
+      badgin: 1.2.3
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      expo-application: 58.1.2(c830f1b9d341f9843a21b908514e2908)
+      expo-constants: 58.0.16(41e91fdbf2ac7a664b22c43eb9717c1e)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+      - supports-color
+      - typescript
 
   expo-router@58.1.1(2216fe89460516acf8f511bf2c76bb86):
     dependencies:
@@ -6891,11 +7341,46 @@ snapshots:
 
   expo-server@58.1.2: {}
 
+  expo-sharing@58.0.24(929516b0856855d05f81c28cf364ad98):
+    dependencies:
+      '@expo/config-plugins': 58.0.14(supports-color@8.1.1)(typescript@6.0.3)
+      '@expo/config-types': 58.0.3
+      '@expo/plist': 0.10.2
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+      - supports-color
+      - typescript
+
   expo-status-bar@58.0.6(c51a59a61a34859e37b692d2b3ac1896):
     dependencies:
       expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
+      - react-native-webview
+      - react-native-worklets
+
+  expo-task-manager@58.0.16(c830f1b9d341f9843a21b908514e2908):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+      unimodules-app-loader: 58.0.2
     transitivePeerDependencies:
       - '@expo/dom-webview'
       - '@expo/log-box'
@@ -6917,6 +7402,21 @@ snapshots:
       - expo-linking
       - expo-router
       - react-native
+      - react-native-webview
+      - react-native-worklets
+
+  expo-video@58.0.14(c51a59a61a34859e37b692d2b3ac1896):
+    dependencies:
+      expo: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)
+      react: 19.3.0
+      react-native: 0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - expo-constants
+      - expo-linking
+      - expo-router
       - react-native-webview
       - react-native-worklets
 
@@ -8448,6 +8948,8 @@ snapshots:
 
   unicorn-magic@0.3.0: {}
 
+  unimodules-app-loader@58.0.2: {}
+
   unpipe@1.0.0: {}
 
   update-browserslist-db@1.4.0(browserslist@4.29.6):
@@ -8569,3 +9071,7 @@ snapshots:
       buffer-crc32: 1.0.0
 
   yoctocolors@2.2.0: {}
+
+  zxing-wasm@3.1.9(@types/emscripten@1.41.6):
+    dependencies:
+      '@types/emscripten': 1.41.6

@@ -10,7 +10,26 @@
     ],
     "plugins": [
       "expo-router",
-      ["expo-dev-client", { "launchMode": "launcher" }]
+      ["expo-dev-client", { "launchMode": "launcher" }],
+      ["expo-audio", {
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل.",
+        "enableBackgroundRecording": false,
+        "enableBackgroundPlayback": false
+      }],
+      ["expo-image-picker", {
+        "photosPermission": "يسمح الوصول إلى الصور باختيار مرفقات الدعم.",
+        "cameraPermission": "يسمح استخدام الكاميرا بالتقاط صورة للمرفقات.",
+        "microphonePermission": "يسمح الميكروفون بتسجيل الصوت مع الفيديو."
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "يسمح موقعك بتحديد عنوان الخدمة.",
+        "locationAlwaysPermission": false,
+        "locationAlwaysAndWhenInUsePermission": false,
+        "motionUsagePermission": false,
+        "isIosBackgroundLocationEnabled": false,
+        "isAndroidBackgroundLocationEnabled": false
+      }],
+      "expo-notifications"
     ],
     "android": { "package": "com.bthwani.customer.dev" },
     "owner": "sambasam",

@@ -1,126 +1,126 @@
-# Expo native development build assessment
+# Expo native capabilities
 
-## Decision and scope
+## Scope and decision
 
-Target the three existing Expo applications on SDK 58. Select modules by
-responsibility and integrate the corresponding journeys before the next native
-build. Versions below are candidates from the installed Expo SDK's
-`bundledNativeModules.json`. Resolve through Expo's installer and the workspace
-lockfile. They are not device qualification or release approval.
+The three apps use Expo SDK 58. Select native modules by BTHWANI responsibility,
+using the installed SDK's bundled native module versions and the workspace lock.
+The historical Samrim archive is an ideas reference only. Its package list is
+not a requirement for this product.
 
-| Package | SDK recommendation | Customer | Merchant | Captain |
-| --- | --- | --- | --- | --- |
-| expo-location | ~58.0.24 | Foreground address positioning | Foreground Store positioning | Foreground and active-mission background tracking |
-| expo-image | ~58.0.19 | Product and Store images | Catalogue and Store images | Proof previews |
-| expo-image-picker | ~58.0.10 | Support attachments | Product and Store photos | Proof from library when permitted |
-| expo-camera | ~58.0.15 | Defer | Barcode scanning | QR and proof capture |
-| expo-notifications | ~58.1.12 | Order and ride updates | Order updates | Assignment and mission updates |
-| expo-task-manager | ~58.0.16 | Defer | Defer | Background location task |
-| expo-maps | ~58.0.11 | Address and tracking map | Store pin where map selection is implemented | Mission map |
-| expo-document-picker | ~58.0.5 | Service/support documents | Catalogue and business documents | Defer until document intake is needed |
-| expo-file-system | ~58.0.18 | Add with upload/download or recovery | Add with import/export or uploads | Add with durable proof queue |
+| Module | SDK version range | Customer | Merchant | Captain | Purpose |
+| --- | --- | --- | --- | --- | --- |
+| `expo-location` | `~58.0.24` | Yes | Yes | Yes | Address, Store position, active mission location |
+| `expo-maps` | `~58.0.11` | Yes | Yes | Yes | Native map rendering |
+| `expo-image` | `~58.0.19` | Yes | Yes | Yes | Product, Store and proof images |
+| `expo-image-picker` | `~58.0.10` | Yes | Yes | Yes | User-selected attachments and photos |
+| `expo-document-picker` | `~58.0.5` | Yes | Yes | Yes | Service, business and onboarding documents |
+| `expo-file-system` | `~58.0.18` | Yes | Yes | Yes | Bounded local file handling and transfer recovery |
+| `expo-audio` | `~58.0.12` | Yes | Yes | Yes | Explicit voice recording and playback |
+| `expo-notifications` | `~58.1.12` | Yes | Yes | Yes | Device notifications |
+| `expo-haptics` | `~58.0.8` | Yes | Yes | Yes | Optional tactile feedback |
+| `expo-camera` | `~58.0.15` | No | Yes | Yes | Barcode, QR and proof capture |
+| `expo-task-manager` | `~58.0.16` | No | No | Yes | Background location tasks |
+| `expo-video` | `~58.0.14` | Yes | Yes | No | Approved short media and previews |
+| `expo-sharing` | `~58.0.24` | Yes | Yes | No | User-initiated document sharing |
+| `expo-image-manipulator` | `~58.0.16` | No | Yes | No | Catalogue image resizing |
 
-Use location, images, picking, camera, notifications and task management where
-indicated in the next native build once their owning flows exist. Include maps after the provider and key configuration
-is qualified. Document selection and filesystem access depend on actual
-document/upload flows. A picker alone does not implement a secure upload.
-Captain background tracking requires a server-authorized active mission,
-bounded retry storage, freshness and stop/revocation handling. Do not collect
-location outside the authorized interval.
+These modules are installed and linked. They do not yet provide complete
+product journeys. The owning features still need platform adapters, API
+contracts and permission handling. Avoid requesting permissions at startup.
 
-## Other candidates
+## Native configuration
 
-- `expo-haptics` (~58.0.8) is optional for meaningful feedback. Do not require
-  it for any journey.
-- `expo-network` (~58.0.6) is optional if existing connectivity signals are
-  insufficient. Network connectivity does not prove API reachability.
-- `expo-image-manipulator` (~58.0.16) is optional if upload resizing cannot
-  meet verified limits otherwise.
-- `@shopify/flash-list` (~2.3.2) is a candidate for measured long-list
-  bottlenecks. Start with React Native lists and test real data.
-- `@expo/ui` (~58.2.0) may supply a qualified native control where the shared
-  design system needs one. Preserve the existing UI owner and verify web.
-- Defer `expo-background-task` for nonurgent scheduled work. It is not a
-  replacement for active location updates. Defer SQLite, audio, video and
-  specialized graphics until a concrete requirement justifies them.
+Audio recording is foreground-only. Microphone permission is requested when
+the user chooses to record. Captain has background location configuration;
+start and stop tracking only for an authorized active mission. Customer and
+Merchant use foreground location. Camera capture and photo selection require
+appropriate user action. Test denial, restricted permissions and recovery.
 
-## Evidence and limitations
+Expo Maps uses Google Maps on Android and Apple Maps on iOS. Android map
+rendering needs a restricted Google Maps key and native configuration.
+Provider availability in Yemen, credentials, pricing, routing and geocoding
+remain to be qualified. Web needs its own map adapter. Maps do not calculate
+routes or provide turn-by-turn navigation on their own.
 
-- The installed Customer, Merchant and Captain manifests already include
-  Expo Router, development client, SecureStore, localization, fonts, screens,
-  safe-area support, gesture handler and Reanimated. The newly proposed
-  capabilities are not yet imported by the current application sources.
-- The local historical Captain source includes
-  `src/contexts/LocationContext.tsx`,
-  `src/components/QrCodeScanner.tsx`,
-  `src/components/CameraCapture.tsx`,
-  `src/v3/ui/RouteMap.tsx` and `src/v3/push/remoteRegistration.ts`.
-  It uses background geolocation, Vision Camera, React Native Maps and native
-  notifications. These sources demonstrate requirements and lifecycle risks,
-  not a qualified dependency graph for the new application.
-- Local Captain revision `2d71a2136a730728e4331bedcc9ed0b1e7b09e23`,
-  Customer revision `a08f30da01a8a806e47b02f97156e3e01c5e87d9`,
-  platform revision `e67d253d2bb9fdf81c69d75800c54e8c1049168d`.
-  The Captain location context starts and stops tracking; the scanner handles
-  permission and camera startup states. The map draws markers and polylines.
-- Local Delivery Plus driver revision `82d0441` has
-  `src/hooks/use-location-sharing.ts` and `src/services/location.ts`.
-  The hook explicitly limits sharing to foreground use. Customer revision
-  `4de75ed` and restaurant revision `719c262` declare Expo image, picker
-  and location packages. Foreground sharing alone does not meet Captain's
-  background tracking requirement.
-- The local Shopify FlashList revision `527d767` declares MIT licensing.
-  Polaris revision `3f7954a` describes itself as archived. Dawn and Horizon
-  are theme references, Hydrogen depends on Shopify APIs, and Skia is a
-  graphics engine. None is a required app runtime dependency here.
-- Fleetbase-derived platform and upstream logistics sources inform dispatch,
-  tracking and custody requirements. The local platform license is AGPL v3.
-  No platform code is imported by this assessment. Review exact rights and
-  obligations before any proposed reuse. Enatega revision `d9eb29e`
-  supplies comparison journeys. Samrim, Sambthwani and historical work
-  tracking remain ideas-only under PRODUCT.
-- The downloaded Fleetbase Storefront revision `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`
-  includes `addon/components/storefront/order/details/tracking.js` and
-  `addon/components/storefront/order/panel-proof.js`. Core API revision
-  `7e06d9c47c8ea7fc0a12c7858be93df46d2dcc04` includes notification
-  channels and events.
-- Expo Maps supports native Android and iOS, with Google Maps on Android
-  and Apple Maps on iOS. Android requires an appropriately restricted Google
-  Maps key and project configuration. Qualify availability in Yemen,
-  attribution, map interactions and web rendering separately. Routing,
-  geocoding and turn-by-turn navigation need independent service decisions.
-- Expo Location background tasks require permissions, native configuration
-  and TaskManager registration. OS termination and device power policies
-  limit delivery. Test screen-off, permission denial, network loss and
-  recovery on real devices. Never promise uninterrupted tracking.
-- Push requires device registration, permission and APNs/FCM or a qualified
-  push service. Implement authorized token lifecycle and notification routing.
-  Keep in-app notifications available and do not expose private order details
-  in lock-screen payloads. Web requires a separate qualified mechanism.
-- Validate uploads on the server for authorization, type, size and retention.
-  Restrict local proof access and remove temporary files after confirmed
-  transfer. Never treat a local capture as a committed delivery proof.
+Push requires a qualified APNs/FCM or push-service configuration, device
+registration and revocation. Web notifications need separate handling.
+Do not include private order details in lock-screen notifications.
 
-## Verification and build
+Voice and document attachments require server-owned authorization, size and
+format validation, retention and deletion policies, protected storage and
+retry handling. Current order messages accept text. A local recording or
+picked document is not a sent message. Obtain consent and preserve a visible
+recording state. Test interruption, denial and upload failure.
 
-With Node 24.24.0, `expo install --check` passed in each of the three current
-app directories. This checks existing dependencies only. Proposed modules
-still require installation, configuration, source integration, native builds
-and device verification.
+## Deferred and existing capabilities
 
-After implementing the affected flows, check Expo compatibility and Web
-exports, review the resolved dependency licenses and native configuration,
-and reuse compatible development builds where possible. Each app already has
-an EAS development profile. Cloud builds upload project sources and may incur
-costs. Verify the archive, account, credentials and authorized spending before
-starting a build. Verify the resulting Android clients on the physical device
-and iOS on an available simulator/device as applicable.
+The existing SDK, Router, development client, SecureStore, localization, fonts,
+linking, safe-area, screens, gesture handler and Reanimated remain in place.
+Use React Native and qualified Expo UI controls within the existing design
+system. Evaluate `@expo/ui` for specific native controls with Web parity.
 
-References
+Do not add `expo-calendar` or `expo-contacts` without an authorized journey
+requiring access. `expo-keep-awake` is useful only for a demonstrated
+screen-on need. `expo-print` can produce PDFs, but authoritative invoices
+must come from the finance owner. `expo-store-review` and `expo-updates`
+require their own distribution decisions. `expo-web-browser` is useful for
+an approved external browser flow. `expo-network` is a candidate for
+connectivity signals, which do not prove server reachability.
+`expo-application`, `expo-device`, `expo-asset`, `expo-clipboard`,
+`expo-crypto`, `expo-linear-gradient`, `expo-blur`, `expo-splash-screen`,
+`expo-status-bar` and `expo-system-ui` should be direct dependencies only
+when their APIs or configuration are used. Some are already transitive.
+Avoid adding `expo-background-task` for continuous GPS. Evaluate FlashList
+and Skia for measured list or graphics needs. Defer SQLite until a bounded
+recoverable data requirement is established.
+
+## Reference evidence
+
+Local historical Captain revision
+`2d71a2136a730728e4331bedcc9ed0b1e7b09e23` contains location context,
+QR scanning, camera capture, native notifications and route maps.
+Its background geolocation and camera libraries are not automatically
+adopted. Local Customer revision `a08f30da01a8a806e47b02f97156e3e01c5e87d9`
+and platform revision `e67d253d2bb9fdf81c69d75800c54e8c1049168d` remain
+reference assets. The platform license is AGPL v3.
+
+Delivery Plus driver revision `82d0441` explicitly shares location in the
+foreground. Customer `4de75ed` and restaurant `719c262` declare image and
+location modules. Enatega revision `d9eb29e` provides journey comparisons.
+Fleetbase Storefront revision `1b6c0b07a850e8253ec6609632b9af8165a0c3f5`
+includes order tracking and proof components. Core API revision
+`7e06d9c47c8ea7fc0a12c7858be93df46d2dcc04` includes notification channels.
+Shopify FlashList revision `527d767` declares MIT licensing; Polaris
+`3f7954a` is archived. Dawn, Horizon, Hydrogen and Skia provide specialized
+references. No source code is imported from these projects. Samrim,
+Sambthwani and historical work tracking remain ideas-only under PRODUCT.
+
+The Samrim archive `426d67b` declares many modules in every app. This
+assessment selects by product use and does not treat a manifest declaration
+as evidence of working behavior.
+
+## Verification
+
+With Node 24.24.0 and pnpm 12.27.0, Expo `install --check` and TypeScript
+checks passed for each app. Expo config introspection produced Android and
+iOS configurations. Only Captain includes background location permissions.
+Autolinking resolved audio, maps and document picker for Android and Apple
+in each app. Web exports passed for all three apps.
+
+Native builds and physical device behavior remain unverified. After
+implementing the owning journeys, qualify uploads, recording, permission
+denial, screen-off tracking, battery use, reconnect, notification delivery
+and map rendering. EAS development profiles exist. Verify project ownership,
+archive contents, credentials and authorized costs before a remote build.
+Changing native modules or their configuration requires a new build.
+
+## References
 
 - [Expo SDK 58](https://docs.expo.dev/versions/v58.0.0/)
+- [Audio](https://docs.expo.dev/versions/v58.0.0/sdk/audio/)
+- [Document picker](https://docs.expo.dev/versions/v58.0.0/sdk/document-picker/)
 - [Location](https://docs.expo.dev/versions/v58.0.0/sdk/location/)
-- [Camera](https://docs.expo.dev/versions/v58.0.0/sdk/camera/)
 - [Maps](https://docs.expo.dev/versions/v58.0.0/sdk/maps/)
 - [Notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/)
+- [Video](https://docs.expo.dev/versions/v58.0.0/sdk/video/)
 - [Development builds](https://docs.expo.dev/develop/development-builds/introduction/)
