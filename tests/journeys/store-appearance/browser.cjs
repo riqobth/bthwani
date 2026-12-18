@@ -41,7 +41,7 @@ async function run(){
   assert.ok(sub,'submitted store');
   await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
   await m.reload();
-  await openMerchantSettings(m,'المظهر',name);
+  await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
   await m.getByRole('button',{name:'بارز',exact:true}).click();
   await m.getByLabel('اللون بصيغة HEX').fill('#2455E6');
@@ -63,7 +63,16 @@ async function run(){
   assert.deepEqual(published,{template:'featured',accent:'#2455E6'});
   const header=customer.getByText(name,{exact:true}).first().locator('xpath=../..');
   assert.equal(await header.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(36, 85, 230)');
-  console.log('PASS Merchant draft, Operator publication and Customer rendered appearance');
+  const publishedState=await request(o,origins.operator,'GET','/operator/stores/'+store.id+'/appearance');
+  await o.getByRole('combobox',{name:'الإصدار السابق',exact:true}).click();
+  await o.getByText('إصدار '+publishedState.history[0],{exact:true}).click();
+  const response= o.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/operator/stores/'+store.id+'/appearance'));
+  await o.getByRole('button',{name:'استرجاع الإصدار',exact:true}).click();
+  assert.equal((await response).status(),200);
+  const restored=await request(o,origins.operator,'GET','/operator/stores/'+store.id+'/appearance');
+  assert.notEqual(restored.publishedRevision,publishedState.publishedRevision);
+  assert.deepEqual(await request(customer,origins.customer,'GET','/stores/'+store.id+'/appearance/public'),published);
+  console.log('PASS Merchant draft, Operator publication and restoration, Customer rendering');
  }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

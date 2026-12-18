@@ -23,7 +23,7 @@ function Copy({type,heading,children,align,color,emphasis,background,radius,padd
  return <Text accessibilityRole={accessibilityRole??(heading?'header':undefined)} role={role}
   style={[typeStyle(emphasis??type),{textAlign:align,color:t[color??'text'],backgroundColor:background?t[background]:undefined,borderRadius:radius===undefined?undefined:radii[radius],padding:padding===undefined?undefined:spacing[padding]}]}>{children}</Text>;
 }
-export const Body=(p:BodyProps)=><Copy type="body" {...p}/>;
+export const Body=({size='body',...p}:BodyProps&{size?:'body'|'caption'})=><Copy type={size} {...p}/>;
 export const Title=(p:BodyProps)=><Copy type="title" heading {...p}/>;
 export const SectionTitle=(p:BodyProps)=><Copy type="section" heading {...p}/>;
 export const ItemTitle=(p:BodyProps)=><Copy type="item" heading {...p}/>;

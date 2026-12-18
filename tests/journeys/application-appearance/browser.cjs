@@ -3,7 +3,7 @@ const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 async function run(){
- const {origins,merchant,operator}=JSON.parse(readFileSync(0,'utf8'));
+ const {origins,merchant,operator,captain}=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const request=async(page,origin,method,path,body)=>{
   const response=await page.request.fetch(origin+path,{method,headers:{Origin:origin},...(body?{data:body}:{})});
@@ -16,7 +16,9 @@ async function run(){
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();return page;
  };
- let o,m,original,personal,changed=false,personalChanged=false;
+ let o,m,original,personal,originalCaptain,captainChanged=false,changed=false,personalChanged=false;
+ let failure;
+ const restorationErrors=[];
  try{
   o=await login(origins.operator,operator);
   await o.getByText('محرر المظهر',{exact:true}).first().click();
@@ -43,22 +45,47 @@ async function run(){
    await m.getByText('حُفظ مظهر تطبيقك.',{exact:true}).waitFor();personalChanged=true;
    assert.equal((await request(m,origins.merchant,'GET','/merchant/appearance')).accent,'#176344');
   }
-  console.log('PASS Operator publication, Customer rendering and Merchant personal appearance');
- }finally{
+  if(captain&&origins.captain){
+   const path='/operator/appearance/apps/captain';
+   originalCaptain=await request(o,origins.operator,'GET',path);
+   const state=await request(o,origins.operator,'POST',path,{revision:originalCaptain.revision,
+    command:'save',value:{accent:'#2455E6',personalAllowed:false}});
+   captainChanged=true;
+   await request(o,origins.operator,'POST',path,{revision:state.revision,command:'publish'});
+   const page=await login(origins.captain,captain);
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll('[style]')).some(el=>
+    getComputedStyle(el).backgroundColor==='rgb(36, 85, 230)'||getComputedStyle(el).color==='rgb(36, 85, 230)'),{},{timeout:30000});
+   await page.getByText('مركز المهمة',{exact:true}).first().waitFor();
+  }
+  console.log('PASS Operator publication, Customer rendering and Merchant personal appearance'+(captain?' and Captain rendering':''));
+ }catch(error){failure=error}finally{
   try{
-   if(personalChanged&&m){
+   const restores=await Promise.allSettled([
+   (async()=>{if(captainChanged&&o&&originalCaptain){
+    const path='/operator/appearance/apps/captain';
+    let current=await request(o,origins.operator,'GET',path);
+    current=await request(o,origins.operator,'POST',path,{revision:current.revision,command:'save',value:originalCaptain.published});
+    current=await request(o,origins.operator,'POST',path,{revision:current.revision,command:'publish'});
+    if(JSON.stringify(originalCaptain.draft)!==JSON.stringify(originalCaptain.published))
+     await request(o,origins.operator,'POST',path,{revision:current.revision,command:'save',value:originalCaptain.draft});
+   }})(),
+   (async()=>{if(personalChanged&&m){
     const current=await request(m,origins.merchant,'GET','/merchant/appearance');
     await request(m,origins.merchant,'POST','/merchant/appearance',{revision:current.revision,accent:personal.accent});
-   }
-   if(changed&&o&&original){
+   }})(),
+   (async()=>{if(changed&&o&&original){
     const path='/operator/appearance/apps/customer';
     let current=await request(o,origins.operator,'GET',path);
     current=await request(o,origins.operator,'POST',path,{revision:current.revision,command:'save',value:original.published});
     current=await request(o,origins.operator,'POST',path,{revision:current.revision,command:'publish'});
     if(JSON.stringify(original.draft)!==JSON.stringify(original.published))
      await request(o,origins.operator,'POST',path,{revision:current.revision,command:'save',value:original.draft});
-   }
+   }})(),
+   ]);
+   restorationErrors.push(...restores.filter(r=>r.status==='rejected').map(r=>r.reason));
   }finally{await browser.close()}
  }
+ if(restorationErrors.length)throw new AggregateError([...(failure?[failure]:[]),...restorationErrors],'Appearance restoration failed');
+ if(failure)throw failure;
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

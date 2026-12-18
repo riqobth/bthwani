@@ -25,8 +25,8 @@ export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:Wo
    backgroundColor:section===id?(mobile?t.tint:t.brandActive):pressed?t.brandActive:undefined
   })}>
   <Feather name={icon} size={mobile?20:19} color={mobile?t.accent:t.onBrand}/>
-  <Body align={mobile?'center':undefined} emphasis={section===id?'strong':undefined}
-   color={mobile?'accent':'onBrand'}>{mobile&&id==='catalog'?'المنتجات':label}</Body>
+  {mobile?<Body size="caption" align="center" color="accent">{id==='catalog'?'المنتجات':label}</Body>:
+   <Body emphasis={section===id?'strong':undefined} color="onBrand">{label}</Body>}
  </Pressable>;
  if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
@@ -44,7 +44,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:Wo
     disabled={disabled} onPress={()=>setMore(!more)}
     style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm}}>
     <Feather name="more-horizontal" size={20} color={t.accent}/>
-    <Body align="center" color="accent">المزيد</Body>
+    <Body size="caption" align="center" color="accent">المزيد</Body>
    </Pressable>
   </Stack>
  </View>;
