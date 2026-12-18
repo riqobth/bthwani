@@ -312,3 +312,18 @@ authorization and costs must be reviewed separately.
 - [Notifications](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/)
 - [Video](https://docs.expo.dev/versions/v58.0.0/sdk/video/)
 - [Development builds](https://docs.expo.dev/develop/development-builds/introduction/)
+
+### Android development client diagnostics
+
+After `./dev live up all`, run `pnpm run check:android-device` to inspect
+recent errors from running installed clients. Launch requests alone do not
+prove that JavaScript started. The diagnostic reports missing native modules
+without displaying raw device logs. A stopped process has unknown status and
+a clean log does not prove full functionality.
+
+The connected Android device exhibited missing `ExpoLocation` in Captain
+and `ExpoLocalization` and `ExpoPushTokenManager` in Merchant. Customer's
+process was not running at the time of inspection. The installed clients
+therefore cannot qualify the current native features. A compatible new
+development binary is required for affected native verification. No remote
+build was started.

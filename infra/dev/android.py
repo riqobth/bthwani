@@ -49,6 +49,6 @@ def connect(root, roles, apps, api_ports):
                 if result.returncode or "Error" in result.stdout or "Error" in result.stderr:
                     print(f"Android {serial}: could not open {role}.", flush=True)
                 else:
-                    print(f"Android {serial}: opened {role}.", flush=True)
+                    print(f"Android {serial}: launch requested for {role}.", flush=True)
         except (OSError, subprocess.TimeoutExpired, ValueError, KeyError) as error:
             print(f"Android {serial}: connection failed ({type(error).__name__}); retry up.", flush=True)

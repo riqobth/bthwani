@@ -21,6 +21,7 @@
     "check:docs": "python3 -B tools/check-docs.py && python3 -B -m unittest discover -s tools -p 'test_check_docs.py'",
     "test:client": "sh tests/journeys/merchant-store-access/qualification/verify-client.sh",
     "check:expo-native": "node infra/dev/check-expo-native.cjs && node --test infra/dev/address-location.test.cjs infra/dev/expo-native-config.test.cjs",
+    "check:android-device": "python3 -B infra/dev/check-android-runtime.py",
     "check:eas-archive": "python3 -B infra/dev/check-eas-archive.py",
     "check:expo-prebuild": "python3 -B infra/dev/check-expo-prebuild.py",
     "check:live": "node infra/dev/check-fast.cjs --base=HEAD",
