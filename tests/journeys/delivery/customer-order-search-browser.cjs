@@ -2,12 +2,15 @@
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 async function run(){
+ const fixture=process.argv[2]==='--fixture';
  const [origin,email,password]=JSON.parse(readFileSync(0,'utf8'));
- assert.match(origin,/^http:\/\/customer\.localhost:[0-9]+$/);
+ assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/customer\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
+  if(fixture)await serveFixtureRole(page,origin,'customer');
   await page.goto(origin+'/?account=1');
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);

@@ -875,6 +875,12 @@ try:
      return
     if mode=='order-history-browser':
      stage='focused Customer order history'
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=80,check=True)
+     check('Merchant activity browser reads only the selected Store and refreshes',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-order-search-browser.cjs','--fixture'],
+      input=json.dumps([url,*b[2:]]),text=True,timeout=80,check=True)
+     check('Customer order page search preserves its authorized history',True)
      past=original[1]
      status,cancelled=call(url,f"/orders/{past['id']}/cancel",'POST',{'revision':past['revision']},token(b[1]))
      check('Customer has a current and a cancelled order',status==200 and cancelled['status']=='cancelled')

@@ -2,18 +2,24 @@
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 async function run(){
- const [origin,email,password]=JSON.parse(readFileSync(0,'utf8'));
- assert.match(origin,/^http:\/\/merchant\.localhost:[0-9]+$/);
+ const fixture=process.argv[2]==='--fixture';
+ const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
+ assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
+  if(fixture)await serveFixtureRole(page,origin,'merchant');
   await page.goto(origin);
   assert.equal((await page.request.get(origin+'/stores/9007199254740991/order-activity')).status(),401);
-  const first=page.waitForResponse(r=>r.request().method()==='GET'&&/\/stores\/\d+\/order-activity$/.test(new URL(r.url()).pathname));
+  const first=page.waitForResponse(r=>r.request().method()==='GET'&&
+   (storeId?new URL(r.url()).pathname==='/stores/'+storeId+'/order-activity':/\/stores\/\d+\/order-activity$/.test(new URL(r.url()).pathname)));
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
+  if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
   const response=await first;
   assert.equal(response.status(),200);
   const activity=await response.json();
