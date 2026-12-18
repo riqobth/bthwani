@@ -6,9 +6,9 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { ServiceError } from "@bthwani/api-client";
-import { Body,ItemTitle,Stack } from "@bthwani/ui-expo/components";
+import { Body,Button,ItemTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
-import { useGlobalSearchParams } from "expo-router";
+import { router,useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
@@ -74,7 +74,7 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;conversation?:string;supportOrder?:string;support?:string}>();
+  const { order,orders,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;conversation?:string;supportOrder?:string;support?:string}>();
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -89,10 +89,11 @@ export default function Customer() {
   return (
     <DeliveryBoard<Account> showAccountSecurity
       enrollmentRole="customer"
-      title="المتاجر"
-      subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام."
+      title={orders==='1'?'طلباتي':'المتاجر'}
+      subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => (
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'?
+        <Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button> : (
         <Market
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
@@ -115,15 +116,15 @@ export default function Customer() {
         rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              <AddressesPanel
+              {orders!=='1'?<AddressesPanel
                 addresses={addresses}
                 addressesReady={addressesReady}
                 serviceAreas={serviceAreas}
                 serviceAreasReady={serviceAreasReady}
                 busy={busy}
                 commit={commit}
-              />
-              <ItemTitle align="right">طلباتي</ItemTitle>
+              />:null}
+              {orders!=='1'?<ItemTitle align="right">طلباتي</ItemTitle>:null}
               {unavailable.length ? (
                 <Stack
                   gap="xs"
