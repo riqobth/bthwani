@@ -289,6 +289,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
   {!canCheckout?<Body role="alert" color="warning">تعذرت قراءة محاولات الشراء. أعد تحديث الحساب قبل متابعة الحجز.</Body>:null}
   {error?<Stack background="warningSurface" radius="card" padding="lg" gap="sm">
     <Body color="warning" role="alert">{shop===undefined?'تعذّر عرض المتاجر.':unavailable?'هذا المتجر غير متاح حاليًا.':'تعذّر عرض المتجر.'}</Body>
+    {shop===undefined?<Button variant="ghost" disabled={busy||loading} onPress={()=>setRefresh(n=>n+1)}>إعادة المحاولة</Button>:null}
     {canDiscard&&(confirmDiscard?<Stack gap="sm">
      <Body>يؤثر إفراغ السلة على هذا المتجر فقط. لا يغيّر أي طلب مسجّل.</Body>
      <Button variant="danger" disabled={busy} onPress={()=>{updateCart(unavailableId,()=>({}));setDiscard(undefined)}}>تأكيد إفراغ السلة</Button>

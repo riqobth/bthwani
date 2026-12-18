@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus,
   useAudioRecorder, useAudioRecorderState } from 'expo-audio';
@@ -46,28 +46,12 @@ export function VoiceRecorder({ disabled, onReady, onBusy }: {
   const live = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopping = useRef(false);
-  async function release() {
+  const release = useCallback(async () => {
     if (recordingOwner !== owner.current) return;
     try { await setAudioModeAsync({ allowsRecording: false }); }
     finally { if (recordingOwner === owner.current) recordingOwner = undefined; }
-  }
-  useEffect(() => {
-    live.current = true;
-    const subscription = AppState.addEventListener('change', next => {
-      if (next !== 'active' && active.current) void stop(false);
-    });
-    return () => {
-      subscription.remove();
-      live.current = false;
-      onBusy(false);
-      if (timer.current !== undefined) clearTimeout(timer.current);
-      if (active.current && !stopping.current) {
-        stopping.current = true;
-        void recorder.stop().then(() => { if (recorder.uri) discardVoice(recorder.uri); }).catch(() => {}).finally(() => { void release().catch(() => {}); });
-      }
-    };
-  }, [recorder]);
-  async function stop(keep: boolean) {
+  }, []);
+  const stop = useCallback(async (keep: boolean) => {
     if (!active.current || stopping.current) return;
     stopping.current = true;
     if (timer.current !== undefined) clearTimeout(timer.current);
@@ -87,7 +71,23 @@ export function VoiceRecorder({ disabled, onReady, onBusy }: {
       await release().catch(() => {});
       if (live.current) { setPhase('idle'); onBusy(false); }
     }
-  }
+  }, [recorder, release, onReady, onBusy]);
+  useEffect(() => {
+    live.current = true;
+    const subscription = AppState.addEventListener('change', next => {
+      if (next !== 'active' && active.current) void stop(false);
+    });
+    return () => {
+      subscription.remove();
+      live.current = false;
+      onBusy(false);
+      if (timer.current !== undefined) clearTimeout(timer.current);
+      if (active.current && !stopping.current) {
+        stopping.current = true;
+        void recorder.stop().then(() => { if (recorder.uri) discardVoice(recorder.uri); }).catch(() => {}).finally(() => { void release().catch(() => {}); });
+      }
+    };
+  }, [recorder, onBusy, release, stop]);
   async function start() {
     if (disabled || phase !== 'idle') return;
     if (recordingOwner) { setError('يوجد تسجيل صوتي جارٍ في محادثة أخرى.'); return; }
