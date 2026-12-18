@@ -1,0 +1,100 @@
+import {useEffect,useState} from 'react';
+import {Button,Card,Empty,Input,Table,Tag,Typography,Alert} from 'antd';
+import type {ColumnsType} from 'antd/es/table';
+import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
+import {spacing} from '@bthwani/design-tokens';
+import {OperatorIcon} from '../../ui/OperatorIcon';
+
+type Client=ReturnType<typeof productClient>;
+type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
+type Cases=Awaited<ReturnType<Client['supportCases']>>;
+const session:Session={mode:'browser'};
+
+export function OperationsOverview({client,submissions,loading,onNavigate,onReload,search}:{
+ client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string,caseId?:number)=>void;
+ onReload:()=>Promise<void>;search:string;
+}){
+ const [query,setQuery]=useState('');
+ const [filter,setFilter]=useState<'orders'|'stores'>('orders');
+ const [orders,setOrders]=useState<Orders|null>(null);
+ const [cases,setCases]=useState<Cases|null>(null);
+ const [captains,setCaptains]=useState<number|null>(null);
+ const [failed,setFailed]=useState(false);
+ const [refresh,setRefresh]=useState(0);
+ const [reading,setReading]=useState(true);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: refresh requests a new server read.
+ useEffect(()=>{
+  let current=true;
+  setReading(true);setFailed(false);
+  void Promise.allSettled([client.operatorUnsettledOrders(session),client.supportCases(session,true,undefined,'open'),client.operatorCaptains(session)])
+   .then(([o,s,c])=>{
+    if(!current)return;
+    setOrders(o.status==='fulfilled'?o.value:null);
+    setCases(s.status==='fulfilled'?s.value:null);
+    setCaptains(c.status==='fulfilled'?c.value.filter(x=>x.active).length:null);
+    setFailed([o,s,c].some(x=>x.status==='rejected'));setReading(false);
+   });
+  return ()=>{current=false};
+ },[client,refresh]);
+ useEffect(()=>{if(search){setQuery(search);setFilter('stores')}},[search]);
+ function reload(){setRefresh(v=>v+1);void onReload()}
+ const q=query.trim().toLocaleLowerCase();
+ const storeRows=submissions.filter(s=>!q||[s.id,s.name,s.city,s.activity].some(v=>String(v).toLocaleLowerCase().includes(q)));
+ const orderRows=(orders??[]).filter(o=>!q||[o.orderId,o.storeId].some(v=>String(v).includes(q)));
+ const metrics=[
+  {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
+  {label:'متاجر بانتظار المراجعة',value:submissions.length,icon:'stores',target:'stores'},
+  {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
+  {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):null,icon:'support',target:'support'},
+ ] as const;
+ const orderColumns:ColumnsType<Orders[number]>=[
+  {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},
+  {title:'المتجر',dataIndex:'storeId',render:id=><span><OperatorIcon name="stores" size={16}/> #{id}</span>},
+  {title:'الحالة',render:()=> <Tag color="warning">بانتظار التسوية</Tag>},
+  {title:'الإجراء',render:()=> <Button size="small" onClick={()=>onNavigate('ledger')}>عرض الدفتر</Button>},
+ ];
+ const storeColumns:ColumnsType<StoreSubmission>=[
+  {title:'المتجر',dataIndex:'name',render:(name,s)=><div><Typography.Text strong>{name}</Typography.Text><div>{s.city}</div></div>},
+  {title:'رقم المتجر',dataIndex:'id',render:id=>'#'+id},
+  {title:'الحالة',render:()=> <Tag color="warning">بانتظار المراجعة</Tag>},
+  {title:'الإجراء',render:()=> <Button size="small" onClick={()=>onNavigate('stores')}>عرض القائمة</Button>},
+ ];
+ return <div className="operator-overview">
+  <div className="operator-metrics">
+   {metrics.map(m=><Card className="operator-metric" key={m.label} styles={{body:{padding:spacing.lg}}}>
+    <div className="operator-metric-content">
+     <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
+      <div className="operator-metric-value">{reading||loading?'…':m.value??'—'}</div></div>
+     <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
+    </div>
+    <Button className="operator-metric-link" type="link" onClick={()=>onNavigate(m.target)}>عرض القسم</Button>
+   </Card>)}
+  </div>
+  {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
+  <div className="operator-overview-grid">
+   <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
+    <div className="operator-overview-toolbar">
+     <div className="operator-filter-group">
+      <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');setQuery('')}}>تسوية الطلبات</Button>
+      <Button type={filter==='stores'?'primary':'default'} onClick={()=>{setFilter('stores');setQuery('')}}>مراجعة المتاجر</Button>
+      <Button aria-label="تحديث مركز العمليات" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
+     </div>
+     <Input prefix={<OperatorIcon name="search" size={17}/>} value={query} allowClear
+      onChange={e=>setQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
+    </div>
+    {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
+      pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
+     <Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
+      pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
+   </Card>
+   <Card title="حالات الدعم المفتوحة" className="operator-overview-side">
+    {reading?<Typography.Text type="secondary">جارٍ التحميل…</Typography.Text>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
+     cases.items.length?cases.items.slice(0,5).map(c=><div className="operator-overview-case" key={c.id}>
+      <Button type="link" style={{padding:0,height:"auto",whiteSpace:"normal",textAlign:"start"}} onClick={()=>onNavigate("support",c.id)}>{c.subject}</Button>
+      <Typography.Text type="secondary">حالة #{c.id} · طلب #{c.orderId}</Typography.Text>
+     </div>):<Typography.Text type="secondary">لا توجد حالات مفتوحة.</Typography.Text>}
+    <Button block style={{marginTop:spacing.md}} onClick={()=>onNavigate('support')}>فتح الدعم</Button>
+   </Card>
+  </div>
+ </div>;
+}

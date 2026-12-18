@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '../..');
+const CLIENT_TESTS = new Set(require('./client-tests.json').client);
 const ROOT_BUILD_FILES = new Set([
   'package.json',
   'pnpm-lock.yaml',
@@ -197,7 +198,7 @@ function planChecks(files, options = {}) {
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
-    /^(?:packages\/(?:api-client|ui-expo)\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores)\/)/.test(
+    /^(?:packages\/(?:api-client|ui-expo)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores)\/)/.test(
       file,
     ) ||
     file ===
@@ -230,6 +231,11 @@ function planChecks(files, options = {}) {
       !isSafeNonCode(file),
   );
 
+  // A test-only edit cannot change another test's production dependencies.
+  // Keep source edits on the full client suite until their consumers are known.
+  const focusedClientTests = !unknownChanged && !files.some(themeFile) && files.length &&
+    files.every(file => CLIENT_TESTS.has(file))
+    ? files : null;
   const steps = [];
   if (lintFiles.length) {
     steps.push({
@@ -247,7 +253,7 @@ function planChecks(files, options = {}) {
       args: ['check:docs'],
     });
   }
-  if (unknownChanged || files.some(workspaceFile)) {
+  if (unknownChanged || (!focusedClientTests && files.some(workspaceFile))) {
     steps.push({
       id: 'workspace',
       label: 'Workspace guard',
@@ -293,10 +299,11 @@ function planChecks(files, options = {}) {
       id: 'client',
       label: suite === 'all' ? 'Client & theme tests' : suite === 'client' ? 'Client tests' : 'Theme tests',
       cmd: 'pnpm',
-      args: suite === 'all' ? ['test:client'] : ['test:client', suite],
+      args: focusedClientTests ? ['test:client', 'focused', ...focusedClientTests]
+        : suite === 'all' ? ['test:client'] : ['test:client', suite],
     });
   }
-  if (unknownChanged || files.some(jsWorkspaceFile)) {
+  if (unknownChanged || (!focusedClientTests && files.some(jsWorkspaceFile))) {
     steps.push({
       id: 'typecheck',
       label: 'Nx affected typecheck',

@@ -6,6 +6,8 @@ import subprocess
 INPUTS = (
     "package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "dev",
     "apps", "packages", "backend", "infra/dev/identity", "infra/dev/gateway",
+    "infra/dev/expo-native-config.cjs",
+    "infra/dev/client-tests.json",
     "infra/dev/check-workspace.cjs", "infra/dev/check-workspace.test.cjs",
     "tests/journeys", "postman/collections", "tools/locked-migrate",
 )

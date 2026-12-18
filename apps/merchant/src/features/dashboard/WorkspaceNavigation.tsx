@@ -1,0 +1,65 @@
+import {useState} from 'react';
+import Feather from '@expo/vector-icons/Feather';
+import {Pressable,View} from 'react-native';
+import {spacing} from '@bthwani/design-tokens';
+import {Body,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
+
+export const workspaceSections=[
+ ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
+ ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
+ ['finance','الاتفاقيات والمالية','credit-card'],['captains','الكباتن','users']
+] as const;
+export type WorkspaceSection=typeof workspaceSections[number][0];
+
+export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean}){
+ const t=useDesignTheme();
+ const [more,setMore]=useState(false);
+ const link=([id,label,icon]:typeof workspaceSections[number],mobile=false)=><Pressable key={id} accessibilityRole="button"
+  accessibilityLabel={label} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
+  onPress={()=>{onChange(id);setMore(false)}}
+  style={({pressed})=>({
+   flexDirection:mobile?'column':'row',alignItems:'center',gap:mobile?spacing.xxs:spacing.md,
+   flex:mobile?1:undefined,paddingHorizontal:mobile?spacing.xs:spacing.md,paddingVertical:mobile?spacing.sm:spacing.md,
+   minHeight:mobile?56:44,justifyContent:mobile?'center':'flex-start',borderRadius:mobile?0:10,
+   backgroundColor:section===id?(mobile?t.tint:t.brandActive):pressed?t.brandActive:undefined
+  })}>
+  <Feather name={icon} size={mobile?20:19} color={mobile?t.accent:t.onBrand}/>
+  <Body align={mobile?'center':undefined} emphasis={section===id?'strong':undefined}
+   color={mobile?'accent':'onBrand'}>{mobile&&id==='catalog'?'المنتجات':label}</Body>
+ </Pressable>;
+ if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
+  <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
+   <Feather name="shopping-bag" size={30} color={t.brandHighlight}/>
+   <Stack gap="none"><Body color="onBrand" emphasis="strong">بثواني</Body><Body color="brandHighlight">للتجار</Body></Stack>
+  </Stack>
+  <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
+  {workspaceSections.map(item=>link(item))}
+ </Stack>;
+ return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderColor:t.border}}>
+  {more?<Stack padding="sm" gap="xs">{workspaceSections.slice(3).map(item=>link(item))}</Stack>:null}
+  <Stack flexDirection="row" alignItems="center">
+   {workspaceSections.slice(0,3).map(item=>link(item,true))}
+   <Pressable accessibilityRole="button" accessibilityLabel="المزيد" accessibilityState={{expanded:more,disabled}}
+    disabled={disabled} onPress={()=>setMore(!more)}
+    style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm}}>
+    <Feather name="more-horizontal" size={20} color={t.accent}/>
+    <Body align="center" color="accent">المزيد</Body>
+   </Pressable>
+  </Stack>
+ </View>;
+}
+
+export function StoreChooserNavigation(){
+ const t=useDesignTheme();
+ return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
+  <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
+   <Feather name="shopping-bag" size={30} color={t.brandHighlight}/>
+   <Stack gap="none"><Body color="onBrand" emphasis="strong">بثواني</Body><Body color="brandHighlight">للتجار</Body></Stack>
+  </Stack>
+  <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
+  <Stack padding="md" radius="control" background="brandActive" flexDirection="row" alignItems="center" gap="md">
+   <Feather name="grid" size={19} color={t.onBrand}/><Body color="onBrand" emphasis="strong">متاجري</Body>
+  </Stack>
+ </Stack>;
+}

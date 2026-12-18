@@ -1,3 +1,4 @@
+import {PlatformDirection} from '@bthwani/ui-expo/direction';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
@@ -23,5 +24,5 @@ function AppRoutes() {
 
 export default function Layout() {
   const [calendar]=useCalendars();
-  return <ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider><AppRoutes /></ThemeProvider></ProductTimeProvider>;
+  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider initialAppearance="light"><AppRoutes /></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

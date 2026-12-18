@@ -8,7 +8,7 @@ export function searchText(value: string) {
   .replace(/[أإآٱ]/g, 'ا');
 }
 
-export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number };
+export type StoreFilters = { method?: 'pickup' | 'delivery'; acceptingNow?: boolean; serviceAreaId?: number; activity?: string };
 
 export function supportsDelivery(store: PublishedStore) {
  return store.deliveryEnabled && store.serviceAreas.length > 0;
@@ -20,11 +20,12 @@ export function acceptsOrders(store: PublishedStore) {
 
 export function searchPublishedStores(stores: PublishedStore[], query: string, filters: StoreFilters = {}) {
  const text = query.trim();
- if (!text && !filters.method && !filters.acceptingNow && filters.serviceAreaId === undefined) return stores;
+ if (!text && !filters.method && !filters.acceptingNow && filters.serviceAreaId === undefined && !filters.activity) return stores;
  const terms = searchText(text).split(/\s+/).filter(Boolean);
  if (text && !terms.length) return [];
  const id = parseIntegerInput(text, 1, Number.MAX_SAFE_INTEGER);
  return stores.filter(store => {
+  if (filters.activity && store.activity !== filters.activity) return false;
   const areas = supportsDelivery(store) ? store.serviceAreas : [];
   if (filters.acceptingNow && !acceptsOrders(store)) return false;
   if (filters.method === 'pickup' && !store.pickupEnabled) return false;

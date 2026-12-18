@@ -16,8 +16,8 @@ export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:bo
  const report=order.afterDeliveryReview;
  if(!report?.acknowledgedAt||report.reason==='missing_item')return null;
  return <Stack gap="sm" padding="sm" borderWidth={1} borderColor="border" radius="medium">
-  <Body align="right" emphasis="strong">استلام المرتجع وفحصه</Body>
-  <Body align="right">سجّل الكمية التي استلمتها فعليًا. التسجيل لا يعيدها إلى المخزون ولا يقرّ استردادًا.</Body>
+  <Body emphasis="strong">استلام المرتجع وفحصه</Body>
+  <Body>سجّل الكمية التي استلمتها فعليًا. التسجيل لا يعيدها إلى المخزون ولا يقرّ استردادًا.</Body>
   {order.items.map(item=>{
    const record=order.returnedItems?.find(row=>row.itemId===item.itemId);
    return <Stack key={item.itemId} gap="xs">
@@ -25,16 +25,16 @@ export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:bo
      onPress={()=>{setSelected(item.itemId);setInput('');setCondition(undefined)}}>
      {item.title} · {item.quantity} {item.unit}
     </Button>
-    {record?<Body align="right" role="status">{item.title}: استُلم {record.quantity} {item.unit}{record.condition?' · '+conditions[record.condition]:' · بانتظار الفحص'}</Body>:null}
+    {record?<Body role="status">{item.title}: استُلم {record.quantity} {item.unit}{record.condition?' · '+conditions[record.condition]:' · بانتظار الفحص'}</Body>:null}
    </Stack>;
   })}
   {line&&!received?<Stack gap="sm">
-   <Field align="right" keyboardType="numeric" aria-label="الكمية المستلمة فعليًا" placeholder="الكمية المستلمة فعليًا"
+   <Field keyboardType="numeric" aria-label="الكمية المستلمة فعليًا" placeholder="الكمية المستلمة فعليًا"
     value={input} onChangeText={setInput} disabled={busy}/>
    <Button disabled={busy||quantity===null} onPress={()=>{if(quantity!==null)onRecord(line.itemId,{action:'receive',quantity})}}>تأكيد الاستلام الفعلي</Button>
   </Stack>:null}
   {line&&received&&!received.condition?<Stack gap="sm">
-   <Body align="right">اختر الحالة التي لاحظتها عند الفحص.</Body>
+   <Body>اختر الحالة التي لاحظتها عند الفحص.</Body>
    {(Object.keys(conditions) as ReturnCondition[]).map(value=><Button key={value}
     disabled={busy} selected={condition===value} variant={condition===value?'primary':'secondary'}
     onPress={()=>setCondition(value)}>{conditions[value]}</Button>)}

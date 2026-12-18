@@ -1,0 +1,89 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts = on;
+INSERT INTO identity.people(id) VALUES (8991),(8992),(8993),(8994),(8995);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('89910000-0000-4000-8000-000000000001',8991),
+ ('89920000-0000-4000-8000-000000000001',8992),
+ ('89930000-0000-4000-8000-000000000001',8993),
+ ('89940000-0000-4000-8000-000000000001',8994),
+ ('89950000-0000-4000-8000-000000000001',8995);
+INSERT INTO operators.operators(id,person_id,state) VALUES (8991,8991,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES (8992,8992,'active');
+INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES
+ (8994,true,now() + interval '1 hour'),
+ (8995,true,now() + interval '1 hour');
+SET LOCAL ROLE scope_runtime;
+DO $$
+DECLARE
+    op uuid := '89910000-0000-4000-8000-000000000001';
+    merch uuid := '89920000-0000-4000-8000-000000000001';
+    cust uuid := '89930000-0000-4000-8000-000000000001';
+    store_cap uuid := '89940000-0000-4000-8000-000000000001';
+    city_id bigint;
+    area_id bigint;
+    target_store bigint;
+    item_id bigint;
+    bthwani_order bigint;
+    store_order bigint;
+    proof text;
+    reviewed jsonb;
+    legacy jsonb;
+    platform_cap uuid := '89950000-0000-4000-8000-000000000001';
+    job record;
+    msg jsonb;
+BEGIN
+    city_id := geography.create_city(op,'YE','مدينة المصدر');
+    area_id := geography.create_service_area(op,city_id,'منطقة الاختبار');
+    target_store := merchants.create_draft(merch,'89920000-0000-4000-8000-000000000002','متجر المصدر');
+    ASSERT merchants.save_draft(merch,target_store,1,'متجر المصدر','مدينة المصدر','شارع الاختبار','بقالة','submitted') = 2;
+    ASSERT merchants.review_submission(op,target_store,2,'publish','') = 3;
+    ASSERT merchants.set_store_availability(merch,target_store,1,true,'',true,true,next_service_area_ids => ARRAY[area_id]::bigint[]) = 2;
+    ASSERT fulfillment.set_store_captain(merch,target_store,8994,true) = 8994;
+    item_id := catalog.create_item(merch,target_store,'89920000-0000-4000-8000-000000000003','طلب توصيل','قطعة',500,'YER',10,true);
+    ASSERT item_id > 0;
+    ASSERT finance.credit_customer_wallet(op,8993,'89910000-0000-4000-8000-000000000010',2000,'YER') > 0;
+
+    legacy := jsonb_build_object('requestId','89930000-0000-4000-8000-000000000014','storeId',target_store,
+        'items',jsonb_build_array(jsonb_build_object('itemId',item_id,'quantity',1)));
+    reviewed := legacy || jsonb_build_object('handoverMethod','delivery','deliverySource','bthwani',
+        'deliveryDestination',jsonb_build_object('serviceAreaId',area_id,'address','شارع بثواني','recipientName','أحمد'));
+    ASSERT commerce.save_checkout_attempt(cust,'89930000-0000-4000-8000-000000000014',reviewed) = 1;
+    ASSERT commerce.active_checkout_attempt(cust) = legacy;
+    ASSERT commerce.active_checkout_attempt(cust,false) = legacy;
+    ASSERT commerce.active_checkout_attempt(cust,true) = reviewed;
+    ASSERT commerce.active_checkout_attempt(merch,true) = 'null'::jsonb;
+    ASSERT commerce.close_checkout_attempt(cust,'89930000-0000-4000-8000-000000000014') = 1;
+
+    bthwani_order := commerce.create_order_with_delivery_source(cust,target_store,'89930000-0000-4000-8000-000000000010',ARRAY[item_id]::bigint[],ARRAY[1],'delivery',area_id,'شارع بثواني','أحمد','bthwani');
+    ASSERT bthwani_order > 0;
+    ASSERT commerce.create_order_with_delivery_source(cust,target_store,'89930000-0000-4000-8000-000000000010',ARRAY[item_id]::bigint[],ARRAY[1],'delivery',area_id,'شارع بثواني','أحمد','bthwani') = bthwani_order;
+    ASSERT commerce.create_order_with_delivery_source(cust,target_store,'89930000-0000-4000-8000-000000000010',ARRAY[item_id]::bigint[],ARRAY[1],'delivery',area_id,'شارع بثواني','أحمد','store') = -1;
+    ASSERT (SELECT delivery_source FROM commerce.customer_orders WHERE id=bthwani_order) = 'bthwani';
+    ASSERT notifications.register_android(cust,'89930000-0000-4000-8000-000000000030','customer','customer_token_1234567890')=200;
+    ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_1234567890')=200;
+    ASSERT notifications.register_android(cust,'89920000-0000-4000-8000-000000000030','customer','other_token_1234567890')=409;
+    ASSERT notifications.register_android(cust,'89930000-0000-4000-8000-000000000031','merchant','wrong_role_token_1234567890')=404;
+    msg := commerce.send_order_message(cust,bthwani_order,NULL,'89930000-0000-4000-8000-000000000032','رسالة اختبار');
+    ASSERT msg->>'id' IS NOT NULL;
+    SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000033');
+    ASSERT job.token='merchant_token_1234567890' AND job.attempts=1;
+    ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_1234567890')=200;
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
+    PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000033',job.token,'retry');
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
+    ASSERT notifications.remove_android(cust,'89920000-0000-4000-8000-000000000030')=200;
+    ASSERT notifications.remove_android(merch,'89920000-0000-4000-8000-000000000030')=200;
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000034'));
+    ASSERT notifications.register_android(platform_cap,'89950000-0000-4000-8000-000000000030','captain','captain_token_1234567890')=200;
+    ASSERT finance.hold_order_payment(cust,bthwani_order,'89930000-0000-4000-8000-000000000011')>0;
+    ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,1,'accept')=2;
+    ASSERT commerce.transition_store_order(merch,target_store,bthwani_order,2,'mark_ready')=3;
+    ASSERT fulfillment.act(cust,bthwani_order,3,'request',NULL)=4;
+    SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000035');
+    ASSERT job.token='captain_token_1234567890';
+    PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000035',job.token,'sent');
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000036'));
+END;
+$$;
+ROLLBACK;

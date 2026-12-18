@@ -55,3 +55,11 @@ test('detect source cycles including re-exports',()=>{
  const sources={'/repo/a.ts':"export * from './b';",'/repo/b.ts':"import './a';"};
  assert.deepEqual(sourceCycles(files,f=>sources[f]),[['/repo/a.ts','/repo/b.ts','/repo/a.ts']]);
 });
+
+test('layout direction cannot be overridden by Expo features or shared components',()=>{
+ const {directionOverrides}=require('./check-workspace.cjs');
+ assert.deepEqual(directionOverrides('sample.tsx','<Stack direction="rtl" dir="ltr" />'),['direction','dir']);
+ assert.deepEqual(directionOverrides('sample.tsx',"const s={direction:'ltr',writingDirection:'rtl'}; I18nManager.forceRTL(true)"),['direction','writingDirection','I18nManager']);
+ assert.deepEqual(directionOverrides('sample.tsx',"<Body align='right' />; const s={textAlign:'left'}"),['align','textAlign']);
+ assert.deepEqual(directionOverrides('sample.tsx',"const transfer={direction:'to_branch'}; <Space />"),[]);
+});

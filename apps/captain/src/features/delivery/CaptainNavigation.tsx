@@ -1,0 +1,50 @@
+import Feather from '@expo/vector-icons/Feather';
+import {Pressable,useWindowDimensions,View} from 'react-native';
+import {Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
+
+export type CaptainPage='mission'|'account';
+const links=[['mission','المهمة','navigation'],['account','الحساب','user']] as const;
+
+export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
+ const {width}=useWindowDimensions(),t=useDesignTheme();
+ const wide=width>=840;
+ const link=(id:CaptainPage,label:string,icon:typeof links[number][2])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
+  accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
+  style={{minHeight:48,paddingHorizontal:16,borderRadius:12,flexDirection:'row',alignItems:'center',gap:12,
+   backgroundColor:page===id?(wide?t.brandActive:t.tint):'transparent'}}>
+   <Feather name={icon} size={22} color={wide?t.onBrand:page===id?t.accent:t.muted}/>
+   <Body color={wide?'onBrand':page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}</Body>
+  </Pressable>;
+ if(wide)return <Stack flex={1} background="brand" padding="lg" gap="lg" >
+  <Stack flexDirection="row" alignItems="center" gap="sm">
+   <Feather name="navigation" size={28} color={t.brandHighlight}/>
+   <Stack gap="none"><Body color="onBrand" emphasis="wordmark">بثواني</Body><Body color="onBrandMuted">للكابتن</Body></Stack>
+  </Stack>
+  {links.map(([id,label,icon])=>link(id,label,icon))}
+ </Stack>;
+ return <Stack background="surface" padding="md" radius="card" gap="sm">
+  <Stack flexDirection="row" alignItems="center" gap="sm">
+   <Feather name="navigation" size={26} color={t.action}/><Body color="accent" emphasis="wordmark">بثواني للكابتن</Body>
+   <View style={{flex:1}}/>
+
+  </Stack>
+  {page==='account'?<Pressable accessibilityRole="button" onPress={()=>onPage('mission')}><Body color="accent">العودة إلى المهمة</Body></Pressable>:null}
+ </Stack>;
+}
+export function CaptainHeading({account}:{account:boolean}){
+ return <Stack gap="xs"><Title>{account?'الحساب':'مركز المهمة'}</Title>
+  <Body color="muted">{account?'إدارة حسابك وأمان تسجيل الدخول.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
+}
+
+export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
+ const t=useDesignTheme();
+ return <Stack background="surface" flexDirection="row" padding="xs" gap="sm">
+  {links.map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
+   accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
+   style={{flex:1,minHeight:52,borderRadius:12,alignItems:'center',justifyContent:'center',gap:2,backgroundColor:page===id?t.tint:'transparent'}}>
+   <Feather name={icon} size={22} color={page===id?t.accent:t.muted}/>
+   <Body color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
+  </Pressable>)}
+ </Stack>;
+}

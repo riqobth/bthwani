@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
@@ -19,11 +20,11 @@ const login=async(role)=>{
   await serveFixtureRole(page,origin(role),role);
   await coverage.start(page,role,origin(role));
  }
- await page.goto(origin(role));
+ await page.goto(origin(role)+(role==='customer'?'/?account=1':''));
  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
  await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
  await page.getByText('دخول',{exact:true}).click();
- await page.getByText('تسجيل الخروج',{exact:true}).waitFor({timeout:30000});
+ if(role==='customer')await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
  return page;
 };
 const buyer=await login('customer');const op=await login('operator');
@@ -54,8 +55,10 @@ await buyer.getByText('إرسال الحالة',{exact:true}).click();
 await buyer.getByText('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.',{exact:true}).waitFor();
 await buyer.getByText('إعادة محاولة الإرسال',{exact:true}).click();
 await buyer.getByText('سُجّلت حالة الدعم.',{exact:true}).waitFor();
-await op.getByRole('tab',{name:'دعم الطلبات',exact:true}).click();
-await op.getByRole('button',{name:new RegExp(title+'.*طلب '+order.id)}).click();
+await openOperatorSection(op,'دعم الطلبات');
+const caseRow=op.locator('.operator-case-row').filter({has:op.getByText(title,{exact:true})});
+await caseRow.getByText('طلب #'+order.id,{exact:true}).waitFor();
+await caseRow.getByRole('button',{name:'عرض التفاصيل',exact:true}).click();
 await op.getByRole('heading',{name:title+' · طلب '+order.id,exact:true}).waitFor();
 await op.getByText('لا توجد ملاحظات داخلية.',{exact:true}).waitFor();
 const noteInput=op.getByRole('textbox',{name:'ملاحظة داخلية',exact:true});
@@ -142,18 +145,20 @@ assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2)
 assert.equal(await buyer.getByText('تصعيد داخلي للاختبار',{exact:true}).count(),0);
 assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);
 assert.equal(await buyer.getByLabel('ملاحظة داخلية',{exact:true}).count(),0);
-await op.getByText('كل الحالات',{exact:true}).click();
+await op.getByRole('button',{name:'العودة إلى الحالات',exact:true}).click();
+await op.getByRole('button',{name:'جميع الحالات',exact:true}).click();
 await op.getByText('الحالات المفتوحة',{exact:true}).click();
 await op.getByText('الحالات المصعّدة',{exact:true}).click();
 await op.getByText('الحالات المحلولة',{exact:true}).click();
 
-const caseLabel=await op.getByText(new RegExp('حالة [0-9]+ · '+title)).first().innerText();
-const id=caseLabel.match(/حالة ([0-9]+)/)[1];
+const caseLabel=await caseRow.getByText(/^حالة #[0-9]+$/).innerText();
+const id=caseLabel.match(/حالة #([0-9]+)/)[1];
 await op.getByLabel('رقم حالة الدعم',{exact:true}).fill(id);
 await op.getByText('فتح الحالة بالرقم',{exact:true}).click();
 await op.getByText(title+' · طلب '+order.id,{exact:true}).waitFor();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
-await buyer.getByText('دعم الطلبات والإشعارات',{exact:true}).click();
+await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
+await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');

@@ -33,14 +33,14 @@ export function AccountSessions({client,session}:{client:Client;session:Session}
  return <Stack gap="sm">
   <Button variant="ghost" expanded={open} disabled={busy} onPress={()=>{setOpen(!open);load([undefined]);setNotice('')}}>عرض الجلسات الأخرى</Button>
   {open?<>
-   {notice?<Body role="status" align="right">{notice}</Body>:null}
-   {!page&&!error?<Body role="status" align="right">جارٍ تحميل الجلسات.</Body>:null}
-   {error?<Body role="alert" align="right">{error}</Body>:null}
-   {page?.items.length===0?<Body align="right">لا توجد جلسات أخرى في هذه الصفحة.</Body>:null}
+   {notice?<Body role="status">{notice}</Body>:null}
+   {!page&&!error?<Body role="status">جارٍ تحميل الجلسات.</Body>:null}
+   {error?<Body role="alert">{error}</Body>:null}
+   {page?.items.length===0?<Body>لا توجد جلسات أخرى في هذه الصفحة.</Body>:null}
    {page?.items.map(item=><Stack key={item.id} gap="xs" padding="sm" radius="card" background="surface">
-    <Body align="right">آخر تحقق {format(item.authenticatedAt)}</Body>
-    <Body align="right">تنتهي {format(item.expiresAt)}</Body>
-    {selected===item.id?<><Body align="right">هل تريد إنهاء هذه الجلسة؟</Body>
+    <Body>آخر تحقق {format(item.authenticatedAt)}</Body>
+    <Body>تنتهي {format(item.expiresAt)}</Body>
+    {selected===item.id?<><Body>هل تريد إنهاء هذه الجلسة؟</Body>
      <Button variant="danger" disabled={busy} onPress={()=>void revoke(item.id)}>تأكيد إنهاء الجلسة</Button>
      <Button variant="ghost" disabled={busy} onPress={()=>setSelected(undefined)}>إلغاء</Button></>:
      <Button variant="ghost" disabled={busy} onPress={()=>setSelected(item.id)}>إنهاء هذه الجلسة</Button>}

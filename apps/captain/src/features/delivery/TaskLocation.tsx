@@ -1,0 +1,53 @@
+import { useEffect, useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import { Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { TaskMap, type MapCoordinate } from './TaskMap';
+
+export function TaskLocation() {
+  const [coordinate, setCoordinate] = useState<MapCoordinate>();
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const alive = useRef(true);
+  const running = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  async function locate() {
+    if (running.current) return;
+    running.current = true;
+    setLoading(true);
+    setMessage('');
+    setCoordinate(undefined);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!alive.current) return;
+      if (permission.status !== 'granted') {
+        setMessage('لم يُسمح بالوصول إلى الموقع. يمكنك تعديل الإذن من إعدادات الجهاز.');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (!alive.current) return;
+      const { latitude, longitude } = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180) throw new Error('location');
+      setCoordinate({ latitude, longitude });
+    } catch {
+      if (alive.current) setMessage('تعذّر تحديد الموقع. تحقق من تشغيل خدمات الموقع وأعد المحاولة.');
+    } finally {
+      running.current = false;
+      if (alive.current) setLoading(false);
+    }
+  }
+
+  return <Stack gap="sm">
+    <Body color="muted">اعرض موقعك الحالي عند الطلب. تستخدم الخريطة خدمة Google أو Apple حسب الجهاز. لا يرسل التطبيق موقعك إلى خادم بثواني من هذه الشاشة.</Body>
+    <Button disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ تحديد الموقع' : coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
+    {message ? <Body role="status" color="warning">{message}</Body> : null}
+    {coordinate ? <>
+      <TaskMap coordinate={coordinate} />
+      <Button variant="ghost" onPress={() => setCoordinate(undefined)}>إخفاء الموقع</Button>
+    </> : null}
+  </Stack>;
+}

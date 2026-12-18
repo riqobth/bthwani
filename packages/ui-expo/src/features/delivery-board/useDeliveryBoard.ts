@@ -3,7 +3,9 @@ import { AppState,Platform } from 'react-native';
 import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 import { startBoardPolling } from './board-polling';
+import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { nativeDevelopmentSession } from '../dev-session';
+import {confirmationFeedback} from '../feedback/confirmation';
 
 export type Client = ReturnType<typeof productClient>;
 export type Send = (id:number, input:DeliveryInput)=>void;
@@ -23,7 +25,7 @@ function connect(){
  }catch{return null}
 }
 
-export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>){
+export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'captain'>,load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>,beforeLogout?:()=>Promise<void>){
  const client=useMemo(connect,[]);
  const stored=useMemo(()=>nativeDevelopmentSession(role),[role]);
  const [session,setSession]=useState<Session|null>(()=>Platform.OS==='web'?{mode:'browser'}:stored.read());
@@ -83,10 +85,13 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    }else if(kind==='logout'&&session){
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
+    if(beforeLogout)await beforeLogout();
+    await unlinkPushDevice(client,session,role);
     await client.logout(session);
     setSession(null);setLogoutPending(false);setEmail('');
    }else if(write){
     const result=await write();setRows(null);
+    if(kind==='delivery')confirmationFeedback();
     setMessage(kind==='order'||kind==='enroll'?result:receipt?'تم تأكيد الاستلام.':'تم تحديث حالة التوصيل.');
    }
   }catch(e){

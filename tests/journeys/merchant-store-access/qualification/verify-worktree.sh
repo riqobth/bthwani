@@ -10,11 +10,7 @@ export GOTOOLCHAIN=local GOPROXY=off
 export GOMODCACHE="$BTHWANI_CACHE/gomod" GOCACHE="$BTHWANI_CACHE/gobuild"
 export XDG_CACHE_HOME="$BTHWANI_CACHE/npm-cache" XDG_DATA_HOME="$BTHWANI_CACHE/npm-data"
 export EXPO_NO_TELEMETRY=1 EXPO_OFFLINE=1
-expo_maps=
-vite_maps=
 if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
- expo_maps='--source-maps external'
- vite_maps='--sourcemap'
  export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
 fi
 case "$("$BTHWANI_GO" version)" in "go version go1.27.5 "*) ;; *) exit 2;; esac
@@ -38,23 +34,17 @@ printf '%s\n' '=== validate SQL and regenerate contracts from owners ==='
  cd backend
  "$BTHWANI_GO" mod verify
  "$BTHWANI_GO" run -mod=readonly ./cmd/validate-contract contracts/http/openapi.json
- "$BTHWANI_SQLC" compile
+ # Generate validates the SQL; dev also compares the emitted files to the snapshot.
  "$BTHWANI_SQLC" generate
  "$BTHWANI_OAPI" -generate types,std-http-server,spec -package httpapi -o internal/transport/httpapi/api.gen.go contracts/http/openapi.json
  "$BTHWANI_GO" test -mod=readonly -count=1 ./...
  "$BTHWANI_GO" build -mod=readonly -o bthwani-api ./cmd/api
 )
 "$BTHWANI_TS_OPENAPI" backend/contracts/http/openapi.json -o packages/api-client/src/generated/api.generated.ts
-(cd apps/merchant; node_modules/.bin/tsc --noEmit -p tsconfig.json)
 sh tests/journeys/merchant-store-access/qualification/verify-client.sh
-for role in customer captain; do
- (cd "apps/$role"; node_modules/.bin/tsc --noEmit -p tsconfig.json
-  CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist)
-done
-(cd apps/operator; node_modules/.bin/tsc --noEmit -p tsconfig.json
- CI=1 node_modules/.bin/vite build $vite_maps)
 printf '%s\n' '=== actual Web export ==='
-(cd apps/merchant; CI=1 node_modules/.bin/expo export --platform web $expo_maps --output-dir dist)
+NX_DAEMON=false NX_NO_CLOUD=true NX_NO_CLOUD_TELEMETRY=true NX_TUI=false \
+ "$BTHWANI_PNPM" exec nx run-many -t build:web --parallel=2 --skip-nx-cache --outputStyle=static
 printf '%s\n' '=== native bundle verification checks ==='
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_verify_native_bundles.py
 python3 -B -m unittest discover -s tests/journeys/merchant-store-access/qualification -p test_postman_evidence.py
@@ -74,9 +64,7 @@ printf '%s\n' '=== integrated real runtime verification ==='
 if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
  "$BTHWANI_NODE" tests/journeys/_shared/browser-coverage.cjs --prepare
 fi
-python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py
-python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --support-only
-python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --favorites-only
+python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --with-journeys support,favorites
 if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
  "$BTHWANI_NODE" tests/journeys/_shared/browser-coverage.cjs "$BTHWANI_BROWSER_COVERAGE_DIR/browser.lcov"
 fi

@@ -1,3 +1,4 @@
+const {openOperatorSection,operatorLogout}=require('../_shared/operator-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -20,19 +21,40 @@ const assert=require('node:assert/strict');
     await page.getByText('دخول',{exact:true}).click();
    };
    await coverage.start(page,app,url);
-   await page.goto(url);await login(password);
-   await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   const account=page.getByRole('button',{name:'الحساب',exact:true});
+   const passwordToggle=page.getByRole('button',{name:'تغيير كلمة المرور',exact:true});
+   const openSecurity=async()=>{
+    if(app==='merchant'){
+     await account.click();
+     await page.getByRole('button',{name:'أمان الحساب',exact:true}).click();
+    }else if(app==='operator'){
+     await openOperatorSection(page,'أمان الحساب');
+    }else if(app==='captain'){
+     await account.click();
+    }else{
+     await page.getByRole('button',{name:'حسابي',exact:true}).click();
+    }
+   };
+   const logout=async()=>{
+    if(app==='operator')return operatorLogout(page);
+    if(app==='merchant'){
+     await page.getByRole('button',{name:'إغلاق',exact:true}).click();
+     await account.click();
+    }
+    await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+   };
+   await page.goto(url+(app==='customer'?'/?account=1':''));
+   await login(password);
    if(app==='merchant'){
-    const stores=page.getByText('متاجري',{exact:true});
-    const security=page.getByText('تغيير كلمة المرور',{exact:true});
-    await stores.waitFor();await security.waitFor();
-    assert.ok(await stores.evaluate((el,other)=>!!(el.compareDocumentPosition(other)&Node.DOCUMENT_POSITION_FOLLOWING),await security.elementHandle()));
+    await account.waitFor();
+    assert.equal(await passwordToggle.count(),0,'security controls do not cover the initial Merchant workspace');
    }
    if(app==='operator'){
-    await page.getByRole('heading',{name:'مراجعة المتاجر'}).waitFor();
-    await page.getByRole('tab',{name:'دعم الطلبات'}).click();
-    await page.getByRole('heading',{name:'دعم الطلبات'}).waitFor();
-    await page.getByRole('tab',{name:'مراجعة المتاجر'}).click();
+    await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+    await openOperatorSection(page,'دعم الطلبات');
+    await page.getByRole('heading',{name:'دعم الطلبات',exact:true}).waitFor();
+    await openOperatorSection(page,'مراجعة المتاجر');
+    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
    }
    if(app==='customer'){
     const checkHeight=async()=>{
@@ -46,11 +68,11 @@ const assert=require('node:assert/strict');
     };
     await checkHeight();
     const ordersLink=page.getByRole('button',{name:'طلباتي',exact:true});
-    const marketLink=page.getByRole('button',{name:'العودة إلى المتاجر',exact:true});
+    const marketLink=page.getByRole('button',{name:'الرئيسية',exact:true});
     await ordersLink.click();
     await page.waitForURL(u=>u.pathname==='/'&&u.searchParams.get('orders')==='1');
     // The filter is shared by both screens. Wait for the actual destination.
-    await marketLink.waitFor();
+    await page.getByTestId('customer-order-history').waitFor();
     await page.getByRole('button',{name:'قيد التنفيذ',exact:true}).waitFor();
     await page.getByRole('button',{name:'تصفّح المتجر',exact:true}).waitFor({state:'detached'});
     await marketLink.click();
@@ -61,21 +83,22 @@ const assert=require('node:assert/strict');
     await page.goto(url+'/store/'+storeId);
     await page.getByText('متجر سريع',{exact:true}).first().waitFor();
     await page.getByText('كل المتاجر',{exact:true}).click();
-    await page.getByText('تغيير كلمة المرور',{exact:true}).waitFor();
+    await openSecurity();
+    await passwordToggle.waitFor();
     await page.setViewportSize({width:390,height:844});await checkHeight();
     await page.setViewportSize({width:1280,height:720});
     console.log('PASS Customer viewport and direct Store navigation');
    }
-   if(app==='operator')await page.getByText('أمان الحساب',{exact:true}).click();
-   else await page.getByText('تغيير كلمة المرور',{exact:true}).click();
+   if(app!=='customer')await openSecurity();
+   if(app!=='operator')await passwordToggle.click();
    await page.getByLabel('كلمة المرور الجديدة',{exact:true}).fill(next);
    await page.getByLabel('تأكيد كلمة المرور الجديدة',{exact:true}).fill(next);
    await page.getByText('حفظ كلمة المرور',{exact:true}).click();
    await page.getByText('تغيّرت كلمة المرور بنجاح.',{exact:true}).waitFor();
-   await page.getByText('تسجيل الخروج',{exact:true}).click();
+   await logout();
    await page.getByLabel('البريد الإلكتروني').waitFor();
    await login(next);
-   await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   await openSecurity();
    const otherLogin=async()=>{
     const flow=await (await fetch(kurl+'/self-service/login/api')).json();
     const response=await fetch(kurl+'/self-service/login?flow='+flow.id,{
@@ -88,7 +111,6 @@ const assert=require('node:assert/strict');
    const target=await otherLogin(), other=await otherLogin();
    const who=token=>fetch(kurl+'/sessions/whoami',{headers:{'X-Session-Token':token}});
    assert.equal((await who(target.session_token)).status,200);
-   if(app==='operator')await page.getByText('أمان الحساب',{exact:true}).click();
    const current=await (await page.request.get(url+'/sessions/whoami')).json();
    assert.deepEqual(Object.keys(current).sort(),['id','identity']);
    assert.deepEqual(Object.keys(current.identity),['id']);

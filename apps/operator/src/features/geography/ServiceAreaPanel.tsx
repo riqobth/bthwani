@@ -99,24 +99,24 @@ export function ServiceAreaPanel({ client, session, onUnauthorized, onForbidden 
     { title: 'الإجراء', key: 'action', render: (_, row) => row.serviceAreaId && row.serviceAreaName != null && row.serviceAreaActive != null ? geographyToggle('area',row) : null },
   ];
 
-  return <Space direction="vertical" size="large" style={{ width: '100%' }}>
+  return <div style={{display:"flex",flexDirection:"column",gap:20,minWidth:0}}>
     <Alert type="info" showIcon message="إدارة المدن ومناطق الخدمة" description="تستخدم المتاجر والفروع وعناوين العملاء هذه المناطق للتحقق من الأهلية. الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية." />
     {error ? <Alert type="error" showIcon message={error} /> : null}
     <Card title="إضافة مدينة موثقة تشغيليًا">
-      <Form form={cityForm} layout="inline" onFinish={(v) => void submitCity(v)}>
-        <Form.Item name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المدينة" placeholder="اسم المدينة" /></Form.Item>
-        <Form.Item name="countryCode" rules={[{ required: true, pattern: /^[A-Z]{2}$/, message: 'استخدم رمز دولة من حرفين كبيرين' }]}><Input aria-label="رمز الدولة" placeholder="رمز الدولة مثل YE" maxLength={2} style={{ width: 150 }} /></Form.Item>
+      <Form form={cityForm} className="operator-form-grid" layout="vertical" onFinish={(v) => void submitCity(v)}>
+        <Form.Item label="اسم المدينة" name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المدينة" placeholder="اسم المدينة" /></Form.Item>
+        <Form.Item label="رمز الدولة" name="countryCode" rules={[{ required: true, pattern: /^[A-Z]{2}$/, message: 'استخدم رمز دولة من حرفين كبيرين' }]}><Input aria-label="رمز الدولة" placeholder="رمز الدولة مثل YE" maxLength={2} style={{ width: 150 }} /></Form.Item>
         <Button type="primary" htmlType="submit" loading={saving}>إضافة المدينة</Button>
       </Form>
     </Card>
     <Card title="إضافة منطقة مُسماة">
-      <Form form={areaForm} layout="inline" onFinish={(v) => void submitArea(v)}>
-        <Form.Item name="cityId" rules={[{ required: true }]}><Select aria-label="المدينة" placeholder="اختر مدينة نشطة" showSearch optionFilterProp="label" virtual={false} options={cities.filter((c) => c.active)} style={{ minWidth: 240 }} /></Form.Item>
-        <Form.Item name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المنطقة" placeholder="اسم المنطقة" /></Form.Item>
+      <Form form={areaForm} className="operator-form-grid" layout="vertical" onFinish={(v) => void submitArea(v)}>
+        <Form.Item label="المدينة" name="cityId" rules={[{ required: true }]}><Select aria-label="المدينة" placeholder="اختر مدينة نشطة" showSearch optionFilterProp="label" virtual={false} options={cities.filter((c) => c.active)} style={{ width: "100%" }} /></Form.Item>
+        <Form.Item label="اسم المنطقة" name="name" rules={[{ required: true, whitespace: true, max: 100 }]}><Input aria-label="اسم المنطقة" placeholder="اسم المنطقة" /></Form.Item>
         <Button type="primary" htmlType="submit" loading={saving} disabled={!cities.some((c) => c.active)}>إضافة المنطقة</Button>
       </Form>
     </Card>
-    <Table rowKey={(row) => `${row.cityId}:${row.serviceAreaId ?? 'city'}`} columns={columns} dataSource={rows} loading={loading} pagination={{ pageSize: 10 }} locale={{ emptyText: 'لا توجد مدن. أضف مدينة بعد التحقق من مصدرها.' }} />
+    <Table scroll={{x:"max-content"}} rowKey={(row) => `${row.cityId}:${row.serviceAreaId ?? 'city'}`} columns={columns} dataSource={rows} loading={loading} pagination={{ pageSize: 10 }} locale={{ emptyText: 'لا توجد مدن. أضف مدينة بعد التحقق من مصدرها.' }} />
     <Button onClick={() => void load()} loading={loading}>تحديث القائمة</Button>
-  </Space>;
+  </div>;
 }

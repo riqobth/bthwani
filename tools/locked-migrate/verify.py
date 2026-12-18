@@ -660,6 +660,56 @@ try:
         with (SOURCE.parent/"tests/delivery_sources.sql").open() as fixture:
             pickup_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("real PostgreSQL captures pickup locations and restricts them to assigned Captains",pickup_fixture.returncode==0)
+        result=finish(start(migrations,95))
+        if result[0]: print("Order voice migration diagnostic",result[2][-2000:],flush=True)
+        check("v95 preserves obligations and protects private audio",
+              result[0]==0 and version()=="95" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM commerce.order_message_audio")=="0"
+              and sql("SELECT has_function_privilege('scope_runtime','commerce.send_order_audio(uuid,bigint,bigint,uuid,text,bytea)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.read_order_audio(uuid,bigint,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.order_message_audio','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/order_voice_messages.sql").open() as fixture:
+            voice_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("private voice messages authorize, replay and reject conflicts",voice_fixture.returncode==0)
+        result=finish(start(migrations,96))
+        if result[0]: print("Android push migration diagnostic",result[2][-2000:],flush=True)
+        check("v96 preserves obligations and protects device tokens",
+              result[0]==0 and version()=="96" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM notifications.android_devices")=="0"
+              and sql("SELECT has_function_privilege('scope_runtime','notifications.claim_android(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','notifications.android_devices','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/android_push.sql").open() as fixture:
+            push_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Android push scopes recipients, leases and removes registrations",push_fixture.returncode==0)
+        result=finish(start(migrations,97))
+        if result[0]: print("Live location migration diagnostic",result[2][-2000:],flush=True)
+        check("v97 preserves obligations and protects live locations",
+              result[0]==0 and version()=="97" and before_eligibility==committed_order_state()
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.write_live_location(uuid,bigint,uuid,double precision,double precision)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.live_locations','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/captain_live_location.sql").open() as fixture:
+            location_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain live location enforces consent sessions and recipient scope",location_fixture.returncode==0)
+        result=finish(start(migrations,98))
+        if result[0]: print("GTIN migration diagnostic",result[2][-2000:],flush=True)
+        check("v98 preserves obligations and protects SKU identifiers",
+              result[0]==0 and version()=="98" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.sku_gtins','SELECT,INSERT,UPDATE,DELETE')")== "t")
+        with (SOURCE.parent/"tests/catalog_gtins.sql").open() as fixture:
+            gtin_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store GTIN validation, ownership and retries",gtin_fixture.returncode==0)
+        result=finish(start(migrations,99))
+        if result[0]: print("Catalog image migration diagnostic",result[2][-2000:],flush=True)
+        check("v99 preserves obligations and protects catalog images",
+              result[0]==0 and version()=="99" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.sku_images','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/catalog_images.sql").open() as fixture:
+            image_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Catalog images scope publication, ownership and replacement",image_fixture.returncode==0)
+        result=finish(start(migrations,100))
+        if result[0]: print("Order document migration diagnostic",result[2][-2000:],flush=True)
+        check("v100 preserves obligations and protects order documents",
+              result[0]==0 and version()=="100" and before_eligibility==committed_order_state()
+              and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.order_message_documents','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/order_documents.sql").open() as fixture:
+            document_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Order documents enforce participant scope and exact retries",document_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

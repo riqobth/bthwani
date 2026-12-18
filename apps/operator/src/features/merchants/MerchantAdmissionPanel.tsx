@@ -165,7 +165,7 @@ export function MerchantAdmissionPanel({
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       <Card size="small" title="قبول أو تحديث تاجر">
-        <Form layout="inline" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
+        <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="merchant-person-id" required>
             <Input
               id="merchant-person-id"

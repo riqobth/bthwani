@@ -6,10 +6,11 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { ServiceError } from "@bthwani/api-client";
-import { Body,Button,ItemTitle,Stack } from "@bthwani/ui-expo/components";
+import { Body,Button,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
+import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
 import { AddressesPanel } from "../addresses/AddressesPanel";
 import { useCartDraftBook } from "../cart/useCartDraftBook";
 import { Market } from "../discovery/Market";
@@ -74,7 +75,9 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;conversation?:string;supportOrder?:string;support?:string}>();
+  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string}>();
+  const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
+  const page=account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
   if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
@@ -88,12 +91,14 @@ export default function Customer() {
 
   return (
     <DeliveryBoard<Account> showAccountSecurity
+      workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
+      workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
+      workspacePage={orders==='1'} workspaceAccount={account==='1'}
       enrollmentRole="customer"
       title={orders==='1'?'طلباتي':'المتاجر'}
       subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'?
-        <Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button> : (
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'?null:(
         <Market
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
@@ -113,10 +118,14 @@ export default function Customer() {
       load={loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
+        account!=='1'&&orders!=='1'?null:rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              {orders!=='1'?<AddressesPanel
+              {account==='1'?<Stack gap="md">
+               <Body emphasis="strong">حسابي</Body>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
+              </Stack>:null}
+              {account==='1'?<AddressesPanel
                 addresses={addresses}
                 addressesReady={addressesReady}
                 serviceAreas={serviceAreas}
@@ -124,7 +133,7 @@ export default function Customer() {
                 busy={busy}
                 commit={commit}
               />:null}
-              {orders!=='1'?<ItemTitle align="right">طلباتي</ItemTitle>:null}
+
               {unavailable.length ? (
                 <Stack
                   gap="xs"
@@ -132,18 +141,18 @@ export default function Customer() {
                   padding="md"
                   radius="card"
                 >
-                  <Body align="right" role="status">
+                  <Body role="status">
                     تعذرت قراءة {unavailable.join("، ")}. البيانات المتاحة أدناه
                     ما زالت معروضة. استخدم تحديث الآن لإعادة القراءة.
                   </Body>
                 </Stack>
               ) : null}
-              {wallet.map((w) => (
-                <Body key={w.accountId} align="right">
+              {account==='1'?wallet.map((w) => (
+                <Body key={w.accountId}>
                   الرصيد المتاح {w.balanceMinor} {w.currency}
                 </Body>
-              ))}
-              {reader.scope ? (
+              )):null}
+              {orders==='1'&&reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}
                   setCursors={update=>setOrderPages(previous=>{

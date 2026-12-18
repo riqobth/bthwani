@@ -8,7 +8,7 @@ return (
       <Card size="small" title="إعدادات العمولة التجريبية للمتاجر">
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
-          <Form layout="inline" onFinish={() => void onSave()} style={{ rowGap: 12 }}>
+          <Form className="operator-form-grid" layout="vertical" onFinish={() => void onSave()} style={{ rowGap: 12 }}>
             <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>
               <Input
                 id="commission-store-id"

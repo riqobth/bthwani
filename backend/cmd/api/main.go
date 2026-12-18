@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -131,6 +132,7 @@ func main() {
 	mux.Handle("/stores/", productRoutes)
 	mux.Handle("/orders", productRoutes)
 	mux.Handle("/orders/", productRoutes)
+	mux.Handle("/delivery-locations/", productRoutes)
 	mux.Handle("/wallet", productRoutes)
 	mux.Handle("/captain/availability", productRoutes)
 	mux.Handle("/merchant/", productRoutes)
@@ -204,7 +206,7 @@ func main() {
 			httpapi.WriteError(w, 403)
 			return
 		}
-		if (r.Method == http.MethodPut || (r.Method == http.MethodPost && (r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
+		if (r.Method == http.MethodPut || (r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/delivery-locations/")) || (r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/delivery-locations/") || r.URL.Path == "/stores" || strings.HasPrefix(r.URL.Path, "/stores/") || r.URL.Path == "/orders" || strings.HasPrefix(r.URL.Path, "/orders/") || r.URL.Path == "/wallet" || r.URL.Path == "/me" || strings.HasPrefix(r.URL.Path, "/me/") || strings.HasPrefix(r.URL.Path, "/merchant/") || strings.HasPrefix(r.URL.Path, "/operator/")))) && (len(r.Cookies()) > 0 || len(r.Header.Values("Origin")) > 0) {
 			if len(r.Header.Values("Origin")) != 1 ||
 				!browserOriginAllowed(r.Header.Get("Origin"), local, config.browserOrigins) {
 				httpapi.WriteError(w, 403)
@@ -217,8 +219,21 @@ func main() {
 	}), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 6 * time.Second, WriteTimeout: 8 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 32768}
 	stop, release := signal.NotifyContext(lifetime, os.Interrupt, syscall.SIGTERM)
 	defer release()
+	var pushDone chan struct{}
+	if project := os.Getenv("BTHWANI_FCM_PROJECT_ID"); project != "" {
+		sender, err := notifications.NewFCM(stop, project)
+		if err != nil {
+			panic("FCM configuration")
+		}
+		pushDone = make(chan struct{})
+		go func() { defer close(pushDone); a.Notifications.Run(stop, sender) }()
+	}
 	if err := serveUntilStopped(&srv, l, stop, 4*time.Second); err != nil {
 		panic("serve")
+	}
+	if pushDone != nil {
+		release()
+		<-pushDone
 	}
 }
 

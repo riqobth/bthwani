@@ -37,12 +37,12 @@ function UnreadOrderNotifications({client,session,storeId,onOpen,busy=false}:Pro
  },[client,session,storeId,before,key]);
  if(page===undefined)return null;
  if(page==='unavailable')return <Stack gap="xs">
-  <Body align="right" role="alert" color="warning">تعذّر تحميل إشعارات الرسائل.</Body>
+  <Body role="alert" color="warning">تعذّر تحميل إشعارات الرسائل.</Body>
   <Button variant="ghost" onPress={()=>setVersion(n=>n+1)}>إعادة قراءة الإشعارات</Button>
  </Stack>;
  if(!page.items.length&&!back.length)return null;
  return <Stack gap="sm" testID="order-message-notifications">
-  <Body align="right" emphasis="strong">رسائل الطلبات غير المقروءة</Body>
+  <Body emphasis="strong">رسائل الطلبات غير المقروءة</Body>
   {page.items.map(item=><Button key={item.orderId} variant="tonal" disabled={busy} onPress={()=>onOpen(item.orderId)}>
    طلب رقم {item.orderId} · رسائل غير مقروءة {item.count}
   </Button>)}
@@ -75,9 +75,9 @@ function NotificationHistory({client,session,storeId,onOpen,busy=false,formatDat
    setOpen(v=>!v);setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }}>{open?'إغلاق سجل إشعارات الرسائل':'سجل إشعارات الرسائل'}</Button>
   {open?<>
-   {page===undefined?<Body role="status" align="right">جارٍ تحميل السجل…</Body>:
-    page==='unavailable'?<Body role="alert" color="warning" align="right">تعذّر تحميل سجل الإشعارات.</Body>:
-    !page.items.length?<Body align="right">لا توجد إشعارات رسائل في السجل.</Body>:
+   {page===undefined?<Body role="status">جارٍ تحميل السجل…</Body>:
+    page==='unavailable'?<Body role="alert" color="warning">تعذّر تحميل سجل الإشعارات.</Body>:
+    !page.items.length?<Body>لا توجد إشعارات رسائل في السجل.</Body>:
     page.items.map(item=><Button key={item.id} variant={item.read?'secondary':'tonal'} disabled={busy} onPress={()=>onOpen(item.orderId)}>
      { `طلب رقم ${item.orderId} · ${item.read?'مقروءة':'غير مقروءة'} · ${formatDate(item.sentAt)}` }
     </Button>)}

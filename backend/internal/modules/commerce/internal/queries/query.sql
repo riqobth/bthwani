@@ -125,3 +125,19 @@ SELECT commerce.unread_order_messages(sqlc.arg(subject)::uuid,sqlc.narg(target_s
 -- name: OrderMessageNotificationHistory :one
 SELECT commerce.order_message_notification_history(sqlc.arg(subject)::uuid,sqlc.narg(target_store)::bigint,
  sqlc.narg(before_id)::bigint)::jsonb AS result;
+
+-- name: SendOrderAudio :one
+SELECT commerce.send_order_audio(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(media)::text,sqlc.arg(content)::bytea)::jsonb AS result;
+
+-- name: ReadOrderAudio :one
+SELECT commerce.read_order_audio(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;
+
+-- name: SendOrderDocument :one
+SELECT commerce.send_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(content)::bytea)::jsonb AS result;
+
+-- name: ReadOrderDocument :one
+SELECT commerce.read_order_document(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.narg(target_store)::bigint,sqlc.arg(target_message)::bigint)::jsonb AS result;

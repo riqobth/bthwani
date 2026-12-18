@@ -65,29 +65,29 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
   setMessage('تم حفظ الفرع.');
  }
  return <Stack testID="store-branches" gap="md" borderWidth={1} borderColor="border" radius="panel" padding="md">
-  <SectionTitle align="right">فروع المتجر</SectionTitle>
-  <Body align="right" color="muted">السجل خاص. انشر عنوان فرع فقط إذا كان العملاء يستطيعون الاستلام منه. لا يتغيّر رصيد المخزون بنشر العنوان.</Body>
+  <SectionTitle>فروع المتجر</SectionTitle>
+  <Body color="muted">السجل خاص. انشر عنوان فرع فقط إذا كان العملاء يستطيعون الاستلام منه. لا يتغيّر رصيد المخزون بنشر العنوان.</Body>
   <Button disabled={busy} onPress={read}>{rows===undefined?'عرض الفروع':'تحديث الفروع'}</Button>
-  {message?<Body align="right" role="status">{message}</Body>:null}
-  {rows===null?<Body role="alert" color="warning" align="right">تعذّر عرض الفروع. أعد المحاولة.</Body>:null}
-  {rows?.length===0?<Body align="right">لا توجد فروع مسجلة.</Body>:null}
+  {message?<Body role="status">{message}</Body>:null}
+  {rows===null?<Body role="alert" color="warning">تعذّر عرض الفروع. أعد المحاولة.</Body>:null}
+  {rows?.length===0?<Body>لا توجد فروع مسجلة.</Body>:null}
   {rows?.map(row=><Stack key={row.id} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
-   <Body emphasis="strong" align="right">{row.name}</Body>
-   <Body align="right">{row.cityName} — {row.serviceAreaName} · {row.address}</Body>
-   <Body align="right" color={row.enabled&&!row.areaActive?'warning':'muted'}>{!row.enabled?'الفرع موقوف':row.areaActive?'الفرع مفعّل في السجل':'منطقة الفرع غير نشطة'}</Body>
-   {row.pickupPublic?<Body align="right" color="muted">{row.enabled&&row.areaActive?'عنوان استلام للنشر عند توفر الاستلام في المتجر':'عنوان الاستلام غير معروض حاليًا'}</Body>:null}
+   <Body emphasis="strong">{row.name}</Body>
+   <Body>{row.cityName} — {row.serviceAreaName} · {row.address}</Body>
+   <Body color={row.enabled&&!row.areaActive?'warning':'muted'}>{!row.enabled?'الفرع موقوف':row.areaActive?'الفرع مفعّل في السجل':'منطقة الفرع غير نشطة'}</Body>
+   {row.pickupPublic?<Body color="muted">{row.enabled&&row.areaActive?'عنوان استلام للنشر عند توفر الاستلام في المتجر':'عنوان الاستلام غير معروض حاليًا'}</Body>:null}
    <Button compact disabled={busy||!!draft} onPress={()=>{setMessage('');setDraft(editDraft(row));}}>تعديل فرع {row.name}</Button>
   </Stack>)}
   {rows&&!draft&&rows.length<30?<Button disabled={busy||!supportsMerchantRequestId()} onPress={()=>{setMessage('');setDraft(newDraft());}}>إضافة فرع</Button>:null}
   {draft?<Stack gap="sm">
-   <Field aria-label="اسم الفرع" placeholder="اسم الفرع" value={draft.data.name} maxLength={100} disabled={fieldsLocked} onChangeText={name=>update({name})} align="right"/>
-   <Field aria-label="عنوان الفرع" placeholder="عنوان الفرع" value={draft.data.address} maxLength={240} disabled={fieldsLocked} onChangeText={address=>update({address})} align="right"/>
-   <Body align="right">منطقة الفرع</Body>
+   <Field aria-label="اسم الفرع" placeholder="اسم الفرع" value={draft.data.name} maxLength={100} disabled={fieldsLocked} onChangeText={name=>update({name})}/>
+   <Field aria-label="عنوان الفرع" placeholder="عنوان الفرع" value={draft.data.address} maxLength={240} disabled={fieldsLocked} onChangeText={address=>update({address})}/>
+   <Body>منطقة الفرع</Body>
    {areas===null?<Button disabled={busy} onPress={onReloadAreas}>إعادة تحميل مناطق الفرع</Button>:null}
-   {areas?.length===0?<Body align="right" color="warning">لا توجد مناطق خدمة نشطة.</Body>:null}
+   {areas?.length===0?<Body color="warning">لا توجد مناطق خدمة نشطة.</Body>:null}
    <Row gap="xs" flexWrap="wrap">{areas?.map(area=><Button key={area.serviceAreaId} compact disabled={fieldsLocked} selected={area.serviceAreaId===draft.data.serviceAreaId}
     onPress={()=>update({serviceAreaId:area.serviceAreaId})}>{area.cityName} — {area.serviceAreaName}</Button>)}</Row>
-   {sameSite&&!areaAllowed?<Body align="right" color="warning">المنطقة المحفوظة غير متاحة للاختيار حاليًا.</Body>:null}
+   {sameSite&&!areaAllowed?<Body color="warning">المنطقة المحفوظة غير متاحة للاختيار حاليًا.</Body>:null}
    <Button selected={draft.data.enabled} disabled={fieldsLocked} onPress={()=>update({enabled:!draft.data.enabled})}>تفعيل الفرع في السجل</Button>
    <Button selected={!!draft.data.pickupPublic} disabled={fieldsLocked} onPress={()=>update({pickupPublic:!draft.data.pickupPublic})}>إتاحة العنوان للعملاء للاستلام</Button>
    <Button variant="primary" disabled={busy||(!pending&&!canSave)} onPress={save}>{pending?'إعادة إرسال التعديل نفسه':'حفظ الفرع'}</Button>

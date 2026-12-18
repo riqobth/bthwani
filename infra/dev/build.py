@@ -190,18 +190,20 @@ def generate():
         spec = Path("contracts/http/openapi.json")
         server = Path("internal/transport/httpapi/api.gen.go")
         client = Path("../packages/api-client/src/generated/api.generated.ts")
-        shutil.copytree("database", stage / "database")
-        for query in queries:
-            (stage / query.parent).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(query, stage / query)
-        shutil.copy("sqlc.yaml", stage)
         sqlc = os.environ["BTHWANI_SQLC"]
-        inputs = sqlc_inputs(stage, sqlc)
+        inputs = sqlc_inputs(Path("."), sqlc)
         record = state / "sqlc-evidence"
-        cacheable = cacheable_sqlc_config(stage)
+        cacheable = cacheable_sqlc_config(Path("."))
         previous = sqlc_evidence(Path("."), inputs)
         reuse_sqlc = cacheable and previous is not None and previous == recorded_evidence(record)
         if not reuse_sqlc:
+            shutil.copytree("database", stage / "database")
+            for query in queries:
+                (stage / query.parent).mkdir(parents=True, exist_ok=True)
+                shutil.copy2(query, stage / query)
+            shutil.copy("sqlc.yaml", stage)
+            if sqlc_inputs(stage, sqlc) != inputs:
+                raise SystemExit("SQL generation inputs changed while staging; retry after the edit")
             subprocess.run([sqlc, "generate"], cwd=stage, check=True)
         oapi_bin = os.environ["BTHWANI_OAPI"]
         ts_bin = os.environ["BTHWANI_TS_OPENAPI"]

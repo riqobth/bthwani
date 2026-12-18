@@ -50,37 +50,37 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
   }finally{inFlight.current=false;setSubmitting(false)}
  }
  return <Stack gap="md" padding="md" borderTopWidth={1} borderColor="border">
-  <ItemTitle align="right">تحرير العرض</ItemTitle>
-  <Body align="right">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
+  <ItemTitle>تحرير العرض</ItemTitle>
+  <Body>النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
   <Stack gap="xs">
-   <Body align="right" emphasis="strong">بيانات المنتج</Body>
-   <Body align="right">اسم المنتج</Body>
-   <Field aria-label="اسم المنتج المعدّل" align="right" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
+   <Body emphasis="strong">بيانات المنتج</Body>
+   <Body>اسم المنتج</Body>
+   <Field aria-label="اسم المنتج المعدّل" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
   </Stack>
   <Stack gap="xs">
-   <Body align="right" emphasis="strong">السعر والتوفر</Body>
-   <Body align="right">السعر بالوحدة الصغرى</Body>
-   <Field aria-label="سعر العرض المعدّل" align="right" direction="ltr" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
-   <Body align="right">العملة</Body>
-   <Field aria-label="عملة العرض المعدّل" align="right" direction="ltr" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
+   <Body emphasis="strong">السعر والتوفر</Body>
+   <Body>السعر بالوحدة الصغرى</Body>
+   <Field aria-label="سعر العرض المعدّل" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
+   <Body>العملة</Body>
+   <Field aria-label="عملة العرض المعدّل" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
    <Button disabled={locked} onPress={()=>change('available',!draft.available)}>{draft.available?'العرض متاح — إيقاف':'العرض متوقف — تفعيل'}</Button>
   </Stack>
   <Stack gap="xs">
-   <Body align="right" emphasis="strong">المخزون</Body>
-   <Body align="right">الوحدة</Body>
-   <Field aria-label="وحدة العرض المعدّلة" align="right" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
-   {unit!==base.unit?<Body align="right">تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Body>:null}
-   <Body align="right">الرصيد المتاح بعد التعديل</Body>
-   <Field aria-label="كمية العرض المعدّلة" align="right" direction="ltr" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
-   <Body align="right">إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
+   <Body emphasis="strong">المخزون</Body>
+   <Body>الوحدة</Body>
+   <Field aria-label="وحدة العرض المعدّلة" value={draft.unit} maxLength={40} disabled={locked} onChangeText={v=>change('unit',v)}/>
+   {unit!==base.unit?<Body>تغيير الوحدة يتطلب إدخال رصيد جديد صريح؛ لا نحول الكمية السابقة تلقائيًا. قد تمنع العروض المشتركة أو الحجوزات هذا التغيير.</Body>:null}
+   <Body>الرصيد المتاح بعد التعديل</Body>
+   <Field aria-label="كمية العرض المعدّلة" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
+   <Body>إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
   </Stack>
-  {attempt&&outcome==='unknown'?<Body role="alert" align="right">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
+  {attempt&&outcome==='unknown'?<Body role="alert">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
   {stale&&!attempt?<Stack gap="xs">
-   <Body role="alert" align="right">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
+   <Body role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}
-  {outcome==='conflict'&&!stale?<Body role="alert" align="right">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Body>:null}
-  {!valid&&!attempt?<Body align="right">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  {outcome==='conflict'&&!stale?<Body role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Body>:null}
+  {!valid&&!attempt?<Body>أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
   <Button variant="primary" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
   <Button disabled={busy||submitting} onPress={onClose}>{attempt?'إغلاق التحرير دون تأكيد النتيجة':'إلغاء التحرير'}</Button>
  </Stack>;

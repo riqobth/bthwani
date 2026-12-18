@@ -2,16 +2,20 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { type CustomerAddress,type Offer,type PublishedStore } from '@bthwani/api-client';
+import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useState,type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useEffect,useState,type ReactNode } from 'react';
+import { Image,View,useWindowDimensions } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
+import Feather from '@expo/vector-icons/Feather';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,type Cart,type DraftLine } from '../cart/cart';
 import { searchStoreOffers } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
 
+const bakeryIllustration=require('../../../assets/market-illustration.png');
 const weekdays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
 function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
@@ -36,26 +40,41 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 
 type Review=ReturnType<typeof reviewCart>;
 type OfferCardProps={
- item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
+ imageUri?:string;item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
  locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;
 };
-function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove}:OfferCardProps){
+function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove}:OfferCardProps){
+ const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?draftQuantity(line):0;
  const max=Math.min(item.stockQty,10000);
- return <Stack testID={'market-offer-'+item.id} padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
+ const theme=useDesignTheme();
+ return <Stack testID={'market-offer-'+item.id} padding="md" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
+  <Row gap="sm" alignItems="center">
+   {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
+    onError={()=>setFailedImage(imageUri)} contentFit="cover" cachePolicy="none" style={{width:64,height:64,borderRadius:14}}/>:
+    <View style={{padding:12,borderRadius:14,backgroundColor:theme.tint}}>
+     <Feather name="package" size={24} color={theme.accent}/>
+    </View>}
+   <Stack flex={1} gap="xs">
+    <ItemTitle>{item.title}</ItemTitle>
+    <Body color="muted">{item.unit}</Body>
+   </Stack>
+  </Row>
   <Stack gap="xs">
-   <ItemTitle>{item.title}</ItemTitle>
-   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency} / {item.unit} · {item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
+   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency}</Body>
+   <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
   </Stack>
   <Stack gap="xs">
+   <View style={{alignSelf:'flex-start',width:190,maxWidth:'100%'}}>
    <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
-    <Button compact variant="tonal" aria-label={'إضافة '+item.title} disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
+    <Button compact touchTarget variant="tonal" aria-label={'إضافة '+item.title} disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
     <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
-     <Field aria-label={'كمية '+item.title} align="center" direction="ltr" keyboardType="numeric"
+     <Field touchTarget aria-label={'كمية '+item.title} align="center" keyboardType="numeric"
       value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
     </View>
-    <Button compact variant="tonal" aria-label={'إنقاص '+item.title} disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>
+    <Button compact touchTarget variant="tonal" aria-label={'إنقاص '+item.title} disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>
    </Row>
+   </View>
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
    {issue==='changed'?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
     <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {line!.expected.priceMinor} {line!.expected.currency} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
@@ -69,24 +88,53 @@ function OfferCard({item,line,issue,busy,locked,limitReached,onChange,onEdit,onR
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
- favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({api,store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
+ api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [query,setQuery]=useState('');
+ const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function loadImages(){
+   try{const rows=await api.publicCatalogImages(store.id);if(live)setImages(rows);}
+   catch{if(live)setImages([]);}
+   if(live)timer=setTimeout(()=>void loadImages(),60000);
+  }
+  setImages([]);void loadImages();
+  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
+ },[api,store.id]);
+ const {width}=useWindowDimensions();
+ const wide=width>=1100;
+ const theme=useDesignTheme();
+ const cartPanel=review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
  const visible=searchStoreOffers(offers,query);
  return <Stack gap="lg">
-  <Stack radius="panel" background="surface" padding="xl" gap="xs">
-   <SectionTitle>{store.name}</SectionTitle>
-   {favoriteControl}
-   {ratingControl}
-   <Body color="muted">{store.city} · {store.address}</Body>
-   {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
-   <Row gap="xs" flexWrap="wrap">
-    {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
-    {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
-   </Row>
+  <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
+   <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
+    <Stack flex={1} gap="sm">
+     <Row alignItems="center" gap="md">
+      <View style={{backgroundColor:theme.tint,borderRadius:18,padding:16}}>
+       <Feather name="shopping-bag" size={28} color={theme.accent}/>
+      </View>
+      <Stack flex={1} gap="xs">
+       <SectionTitle>{store.name}</SectionTitle>
+       <Body color="muted">{store.activity} · {store.city}</Body>
+      </Stack>
+     </Row>
+     <Body color="muted">{store.address}</Body>
+     {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
+     <Row gap="xs" flexWrap="wrap">
+      {store.pickupEnabled?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">استلام من المتجر</Body>:null}
+      {supportsDelivery(store)?<Body color="accent" background="tint" radius="small" padding="xs" emphasis="strong">توصيل</Body>:null}
+     </Row>
+    </Stack>
+    {/مخبز|مخابز|فرن|أفران/.test(store.activity)?<Image source={bakeryIllustration} resizeMode="cover"
+     accessibilityLabel="صورة توضيحية للمخبوزات" style={{width:wide?260:'100%',height:110,borderRadius:14}}/>:null}
+   </Stack>
+   <Row flexWrap="wrap" gap="sm">{favoriteControl}{ratingControl}</Row>
    {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
@@ -96,18 +144,34 @@ export function StoreExperience({store,offers,cart,review,busy,locked,signedIn,s
   </Stack>:store.scheduleEnabled&&!store.openNow?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر خارج ساعات العمل المحددة حاليًا</Body>
   </Stack>:null}
-  {!offers.length?<Stack background="surface" radius="card" padding="xl"><Body align="center">لا توجد منتجات متاحة حاليًا.</Body></Stack>:<Stack gap="md">
-   <ItemTitle>المنتجات المتاحة</ItemTitle>
-   <Field label="البحث في منتجات المتجر" value={query} onChangeText={setQuery} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
-   {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
-    <Body role="status" color="muted">النتائج {visible.length} من {offers.length}</Body>
-    <Button variant="ghost" onPress={()=>setQuery('')}>مسح بحث المنتجات</Button>
-   </Row>:null}
-   {!visible.length?<Body role="status">لا توجد منتجات مطابقة للبحث.</Body>:null}
-   {visible.map(item=><OfferCard key={item.id} item={item} line={cart[item.id]} issue={review.errors[item.id]}
-    busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
-    onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>)}
-  </Stack>}
-  {review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null}
+  <Stack flexDirection={wide?'row':'column'} gap="lg">
+   <Stack {...(wide?{flex:1}:{})} gap="md">
+    <Row alignItems="center" gap="sm">
+     <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
+     <Body color="muted">{visible.length} منتج</Body>
+    </Row>
+    <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={setQuery} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
+    {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
+     <Body role="status" color="muted">النتائج {visible.length} من {offers.length}</Body>
+     <Button variant="ghost" onPress={()=>setQuery('')}>مسح بحث المنتجات</Button>
+    </Row>:null}
+    {!visible.length?<Stack background="surface" radius="card" padding="lg">
+     <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
+    </Stack>:null}
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
+     {visible.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
+      <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
+       busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
+       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>
+     </View>)}
+    </View>
+   </Stack>
+   {wide?<View style={{width:360}}>
+    {cartPanel??<Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="sm">
+     <SectionTitle>سلة المتجر</SectionTitle>
+     <Body color="muted">أضف المنتجات لتظهر هنا وتتمكن من مراجعة طلبك.</Body>
+    </Stack>}
+   </View>:cartPanel}
+  </Stack>
  </Stack>;
 }

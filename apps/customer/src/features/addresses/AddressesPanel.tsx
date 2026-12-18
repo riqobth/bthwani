@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Body, Button, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
 
@@ -104,7 +105,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
  return (
   <Stack testID="customer-addresses-panel" gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <SectionTitle align="right">{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
+    <SectionTitle>{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
     <Button
      compact
      variant="tonal"
@@ -120,22 +121,22 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
     </Button>
    </Row>
 
-   {!addressesReady ? <Body align="right" role="status" color="warning">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Body> : null}
-   {addressesReady && !serviceAreasReady ? <Body align="right" role="status" color="warning">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Body> : null}
+   {!addressesReady ? <Body role="status" color="warning">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Body> : null}
+   {addressesReady && !serviceAreasReady ? <Body role="status" color="warning">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Body> : null}
    {addressesReady && !addresses.length ? (
-    <Body align="right" color="muted">لا توجد عناوين توصيل محفوظة بعد.</Body>
+    <Body color="muted">لا توجد عناوين توصيل محفوظة بعد.</Body>
    ) : addressesReady ? (
     <Stack gap="sm">
      {addresses.map(item => (
       <Stack key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" radius="control" background="tint" borderWidth={1} borderColor="border">
        <Row alignItems="center" gap="xs" flexWrap="wrap">
-        <ItemTitle align="right">{item.label}</ItemTitle>
+        <ItemTitle>{item.label}</ItemTitle>
         {item.isDefault ? <Body color="accent" emphasis="strong">· افتراضي</Body> : null}
        </Row>
-       <Body align="right" color="muted">{item.cityName} — {item.serviceAreaName}</Body>
-       <Body align="right">{item.recipientName} · {item.address}</Body>
+       <Body color="muted">{item.cityName} — {item.serviceAreaName}</Body>
+       <Body>{item.recipientName} · {item.address}</Body>
        {!item.serviceAreaActive ? (
-        <Body align="right" color="warning" role="alert">منطقة الخدمة لهذا العنوان غير مفعّلة حاليًا. حدّثه لاختيار منطقة نشطة.</Body>
+        <Body color="warning" role="alert">منطقة الخدمة لهذا العنوان غير مفعّلة حاليًا. حدّثه لاختيار منطقة نشطة.</Body>
        ) : null}
        <Row gap="xs" flexWrap="wrap">
         {!item.isDefault && item.serviceAreaActive ? (
@@ -158,11 +159,11 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
 
    {expanded && addressesReady && serviceAreasReady ? (
     <Stack testID="address-form" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
-     <ItemTitle align="right">{editingId !== null ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
-     <Field align="right" aria-label="تسمية العنوان" placeholder="مثال: المنزل أو العمل" maxLength={60} value={label} disabled={busy} onChangeText={setLabel} />
-     <Body align="right" color="muted">اختر منطقة الخدمة. عند تغييرها، اكتب عنوان الشارع من جديد.</Body>
+     <ItemTitle>{editingId !== null ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
+     <Field aria-label="تسمية العنوان" placeholder="مثال: المنزل أو العمل" maxLength={60} value={label} disabled={busy} onChangeText={setLabel} />
+     <Body color="muted">اختر منطقة الخدمة. عند تغييرها، اكتب عنوان الشارع من جديد.</Body>
      {!serviceAreas.length ? (
-      <Body align="right" color="warning">لا توجد مناطق خدمة مفعّلة حاليًا.</Body>
+      <Body color="warning">لا توجد مناطق خدمة مفعّلة حاليًا.</Body>
      ) : (
       <Row gap="xs" flexWrap="wrap">
        {serviceAreas.map(area => {
@@ -185,8 +186,9 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
        })}
       </Row>
      )}
-     <Field align="right" aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
-     <Field align="right" aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
+     <Field aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
+     <Field aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
+     {serviceAreaId!==undefined?<AddressLocation key={String(editingId)+':'+serviceAreaId} disabled={busy} onApply={setAddress}/>:null}
      <Button
       compact
       selected={isDefault}

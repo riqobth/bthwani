@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import { parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
+import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
@@ -11,22 +12,23 @@ const payment={not_required:'لا يتطلب دفعًا · الاستلام من
 export function CustomerOrderSummary({order}:{order:Order}){
  const {id,deliveryStatus:stage}=order;
  return <>
-  <ItemTitle align="right">طلب رقم {id}</ItemTitle>
-  <Body align="right" color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
-  {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body align="right">توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
-   order.handoverMethod==='pickup'?<Body align="right">{order.pickupLocation?
+  <ItemTitle>طلب رقم {id}</ItemTitle>
+  <Body color="accent" emphasis="strong">{stage?progress[stage]:status[order.status]}</Body>
+  {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
+   order.handoverMethod==='pickup'?<Body>{order.pickupLocation?
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
-  {order.deliverySource?<Body align="right">جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body align="right" key={item.itemId}>{item.title} × {item.quantity}</Body>)}
-  <Body align="right">المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
-  {order.paymentStatus?<Body align="right">{payment[order.paymentStatus]}</Body>:null}
+  {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
+  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}</Body>)}
+  <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
+  {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
 }
 
 export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;busy:boolean;commit:Commit}){
  const [confirm,setConfirm]=useState<'pay'|'cancel'>();
  const [code,setCode]=useState('');
+ const [scanning,setScanning]=useState(false);
  const {id,revision,deliveryStatus:stage}=order;
  const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
@@ -50,13 +52,16 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    }}>{confirm==='pay'?'تأكيد حجز '+order.totalMinor+' '+order.currency:'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
-  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body align="right" color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>
-   <Body align="right">بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
-   <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" direction="ltr" autoCapitalize="none"
+   <Body>بعد استلام طلبك، أدخل الرمز المعروض لدى الكابتن لتأكيد التسليم.</Body>
+   <Field aria-label="رمز التسليم" placeholder="رمز التسليم" align="center" autoCapitalize="none"
     autoCorrect={false} maxLength={8} value={code} disabled={busy} onChangeText={setCode}/>
+   {deliveryScannerAvailable?(scanning?<DeliveryCodeScanner orderId={id}
+    onCode={value=>{setCode(value);setScanning(false)}} onClose={()=>setScanning(false)}/>:<Button
+     variant="secondary" disabled={busy} onPress={()=>setScanning(true)}>مسح رمز التسليم بالكاميرا</Button>):null}
    <Button disabled={busy||provedCode===null} variant="primary"
     onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}

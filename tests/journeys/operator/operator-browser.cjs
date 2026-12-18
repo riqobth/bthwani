@@ -1,3 +1,4 @@
+const {openOperatorSection,operatorLogout}=require('../_shared/operator-navigation.cjs');
 const {verifyBrandFont}=require('../_shared/verify-brand-font.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
@@ -51,7 +52,7 @@ async function verify() {
    const endpoint='/operator/returns/payment-evidence';
    let writes=0;
    page.on('request',r=>{if(new URL(r.url()).pathname===endpoint&&r.method()!=='GET')writes++});
-   await page.getByRole('tab',{name:'أدلة دفع المرتجعات',exact:true}).click();
+   await openOperatorSection(page,'أدلة دفع المرتجعات');
    const paid=page.getByRole('row').filter({hasText:new RegExp(`طلب ${orderId} · متجر`)});
    await paid.getByText('تسوية داخلية مثبتة',{exact:true}).waitFor();
    await paid.getByText(new RegExp(`تسوية #${entryId}`)).waitFor();
@@ -98,7 +99,7 @@ async function verify() {
 
   if(process.argv[2]==='--branch-geography'){
    const page=await openOperatorApp(operatorCreds);
-   await page.getByRole('tab',{name:'المدن ومناطق الخدمة'}).click();
+   await openOperatorSection(page,'المدن ومناطق الخدمة');
    const {id,name}=nonOperatorCreds;
    const target=url+'/operator/service-areas/'+id;
    const row=page.getByRole('row').filter({hasText:name});
@@ -137,7 +138,7 @@ async function verify() {
   if (process.argv[2] === '--geography') {
    const page = await openOperatorApp(operatorCreds);
    const initialGeoRead = page.waitForResponse(response => response.url() === url + '/operator/service-areas' && response.request().method()==='GET');
-   await page.getByRole('tab', { name: 'المدن ومناطق الخدمة' }).click();
+   await openOperatorSection(page,'المدن ومناطق الخدمة');
    await (await initialGeoRead).finished();
    const geographyPanel = page.getByRole('tabpanel', { name: 'المدن ومناطق الخدمة' });
    await page.getByText('الاسم وحده لا يثبت حدودًا جغرافية أو تغطية فعلية', { exact: false }).waitFor();
@@ -251,7 +252,7 @@ async function verify() {
 
   const exerciseWalletCredit=async(page,personId)=>{
    const endpoint=url+'/operator/wallets/credit';
-   const select=()=>page.getByRole('tab',{name:'شحن المحافظ'}).click();
+   const select=()=>openOperatorSection(page,'شحن المحافظ');
    const amount=page.getByLabel('المبلغ بالوحدة الصغرى');
    const send=page.getByRole('button',{name:'شحن المحفظة',exact:true});
    async function fields(value){
@@ -308,7 +309,7 @@ async function verify() {
   if (process.argv[2] === '--order-terms') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);
-   await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
+   await openOperatorSection(page,'دفتر الأستاذ');
    const queue = page.getByRole('region', { name: 'طلبات مكتملة بانتظار التسوية', exact: true });
    const rowFor = id => queue.locator('tbody tr').filter({
     has: page.locator('td:first-child').filter({ hasText: new RegExp('^' + id + '$') }),
@@ -367,6 +368,7 @@ async function verify() {
   await deniedPage.close();
 
   const page = await openOperatorApp(operatorCreds);
+  await openOperatorSection(page,'مراجعة المتاجر');
   const returnRow = page.locator('tr', { hasText: returnStoreName });
   const publishRow = page.locator('tr', { hasText: publishStoreName });
   await returnRow.waitFor();
@@ -414,7 +416,7 @@ async function verify() {
    assert.equal((await response).status(),200);
    assert.deepEqual(admissionWrites,[...before,target]);
   };
-  await page.getByRole('tab', { name: 'إدارة التجار' }).click();
+  await openOperatorSection(page,'إدارة التجار');
   await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
@@ -423,7 +425,7 @@ async function verify() {
   await merchantRow.getByRole('button', { name: 'تفعيل' }).click();
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
-  await page.getByRole('tab', { name: 'إدارة الكباتن' }).click();
+  await openOperatorSection(page,'إدارة الكباتن');
   await exactAdmission('captain','حفظ حالة الكابتن');
   await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const captainRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });
@@ -432,7 +434,7 @@ async function verify() {
   await captainRow.getByRole('button', { name: 'تفعيل' }).click();
   await page.getByText(`تم تحديث حالة الكابتن للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
 
-  await page.getByRole('tab', { name: 'دفتر الأستاذ' }).click();
+  await openOperatorSection(page,'دفتر الأستاذ');
   await page.getByText('حسابات دفتر الأستاذ', { exact: true }).waitFor();
   await page.getByText('شحن محفظة', { exact: true }).first().waitFor();
   await page.getByText('إعدادات العمولة التجريبية للمتاجر', { exact: true }).waitFor();
@@ -468,7 +470,7 @@ async function verify() {
   console.log('PASS Operator rejects nonexact commission inputs and preserves explicit zero and Arabic digits');
 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await page.getByRole('button', { name: 'تسجيل الخروج' }).click();
+  await operatorLogout(page);
   await page.getByRole('button', { name: 'دخول' }).waitFor();
  } finally {
   try { await coverage.finishAll(); } finally { await browser.close(); }

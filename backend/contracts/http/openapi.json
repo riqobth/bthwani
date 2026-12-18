@@ -17645,6 +17645,923 @@
         ],
         "security": []
       }
+    },
+    "/orders/{id}/conversation/messages/{messageId}/audio": {
+      "get": {
+        "operationId": "GetCustomerOrderAudio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order voice message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/audio": {
+      "get": {
+        "operationId": "GetStoreOrderAudio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order voice message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderAudio"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/me/push-devices/{id}": {
+      "put": {
+        "operationId": "RegisterAndroidPushDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndroidPushDeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device registration state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidPushDeviceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Installation belongs to another device identity"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "RemoveAndroidPushDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device registration state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidPushDeviceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/delivery-locations/{id}": {
+      "get": {
+        "operationId": "GetCustomerLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "WriteCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "ClearCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "StartCaptainLiveLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized live location",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveLocationState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveLocationStart"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/items/{itemId}/gtin": {
+      "get": {
+        "operationId": "GetOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTIN"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "SetOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTIN"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOwnerGTIN"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{id}/gtin/{code}": {
+      "get": {
+        "operationId": "FindOwnerGTIN",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{14}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Store SKU identifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnerGTINMatches"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/items/{itemId}/image": {
+      "get": {
+        "operationId": "GetOwnerCatalogImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog image data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "SetOwnerCatalogImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog image data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogImageInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/stores/{id}/item-images": {
+      "get": {
+        "operationId": "ListPublicCatalogImages",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Catalog image data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImageList"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/public/stores/{id}/items/{itemId}/images/{digest}": {
+      "get": {
+        "operationId": "GetPublicCatalogImage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "digest",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sanitized JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/orders/{id}/conversation/messages/{messageId}/document": {
+      "get": {
+        "operationId": "GetCustomerOrderDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order PDF document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
+    },
+    "/stores/{id}/orders/{orderId}/messages/{messageId}/document": {
+      "get": {
+        "operationId": "GetStoreOrderDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "messageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authorized private order PDF document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "403": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -21310,6 +22227,18 @@
           "sentAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "audio": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "document": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       },
@@ -21349,6 +22278,24 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 1000
+          },
+          "audioType": {
+            "type": "string",
+            "enum": [
+              "audio/mp4",
+              "audio/webm",
+              "audio/ogg"
+            ]
+          },
+          "audioBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          },
+          "documentBase64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
           }
         }
       },
@@ -22242,6 +23189,268 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240
+          }
+        }
+      },
+      "OrderAudio": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mediaType",
+          "base64"
+        ],
+        "properties": {
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "audio/mp4",
+              "audio/webm",
+              "audio/ogg"
+            ]
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
+          }
+        }
+      },
+      "AndroidPushDeviceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "token"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "merchant",
+              "captain"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 4096
+          }
+        }
+      },
+      "AndroidPushDeviceState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "removed"
+            ]
+          }
+        }
+      },
+      "LiveLocationInput": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "sessionId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "format": "double"
+          },
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "LiveLocation": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude",
+          "updatedAt"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "format": "double"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LiveLocationState": {
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "saved",
+              "cleared",
+              "started"
+            ]
+          }
+        }
+      },
+      "LiveLocationStart": {
+        "type": "object",
+        "required": [
+          "sessionId"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "OwnerGTIN": {
+        "type": "object",
+        "required": [
+          "gtin"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "gtin": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          }
+        }
+      },
+      "SetOwnerGTIN": {
+        "type": "object",
+        "required": [
+          "expected",
+          "gtin"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          },
+          "gtin": {
+            "type": "string",
+            "pattern": "^([0-9]{14})?$"
+          }
+        }
+      },
+      "OwnerGTINMatches": {
+        "type": "object",
+        "required": [
+          "itemIds"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      },
+      "CatalogImageInput": {
+        "type": "object",
+        "required": [
+          "expected",
+          "base64"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "expected": {
+            "type": "string"
+          },
+          "base64": {
+            "type": "string",
+            "maxLength": 2796204
+          }
+        }
+      },
+      "CatalogImage": {
+        "type": "object",
+        "required": [
+          "digest",
+          "base64"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "type": "string"
+          },
+          "base64": {
+            "type": "string"
+          }
+        }
+      },
+      "CatalogImageList": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "itemId",
+            "digest"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "itemId": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "digest": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "OrderDocument": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "base64"
+        ],
+        "properties": {
+          "base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1398104
           }
         }
       }

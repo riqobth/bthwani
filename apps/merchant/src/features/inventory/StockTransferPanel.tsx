@@ -55,30 +55,30 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
  }
  return <Stack gap="sm">
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
-  {message?<Body align="right" role="status">{message}</Body>:null}
-  {recovery==='different-offer'?<Body align="right" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
-  {recovery==='unavailable'?<Body align="right" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
-  {recovery==='unverified'?<Body align="right" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
+  {message?<Body role="status">{message}</Body>:null}
+  {recovery==='different-offer'?<Body role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
+  {recovery==='unavailable'?<Body role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
+  {recovery==='unverified'?<Body role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
   {pending?<Stack gap="sm">
-   {!message?<Body align="right" role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
+   {!message?<Body role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
    <Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>
   </Stack>:null}
   {current?<>
-   <Body align="right">المتاح للشراء الآن: {current.availableQty} {current.unit}</Body>
-   <Body align="right">لا يمكن نقل الوحدات المحجوزة. طلبات الاستلام من فرع منشور تُحجز من رصيده.</Body>
+   <Body>المتاح للشراء الآن: {current.availableQty} {current.unit}</Body>
+   <Body>لا يمكن نقل الوحدات المحجوزة. طلبات الاستلام من فرع منشور تُحجز من رصيده.</Body>
    {current.branches.length?current.branches.map(branch=><Button key={branch.id}
     variant={branchId===branch.id?'primary':'ghost'} disabled={blocked||!!pending||!!confirming}
     onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}{branch.heldQty&&branch.heldQty!=='0'?' · محجوز: '+branch.heldQty:''}</Button>):
-    <Body align="right">أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
-   {current.lastTransfer?<Body align="right">آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
-   {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" align="right" keyboardType="numeric"
+    <Body>أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
+   {current.lastTransfer?<Body>آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
+   {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" keyboardType="numeric"
     value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
    {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
     <Button disabled={!canSend||!selected.enabled||amount!>current.availableQty} onPress={()=>setConfirming('to_branch')}>نقل إلى الفرع</Button>
     <Button disabled={!canSend||amount!>selected.availableQty} onPress={()=>setConfirming('from_branch')}>إرجاع من الفرع</Button>
    </Stack>:null}
    {confirming&&selected?<Stack gap="sm">
-    <Body align="right">أكّد فقط بعد نقل {amount} {current.unit} فعليًا {confirming==='to_branch'?'إلى':'من'} {selected.name}.</Body>
+    <Body>أكّد فقط بعد نقل {amount} {current.unit} فعليًا {confirming==='to_branch'?'إلى':'من'} {selected.name}.</Body>
     <Button disabled={blocked} onPress={submit}>تأكيد نقل المخزون</Button>
     <Button disabled={blocked} onPress={()=>setConfirming(undefined)}>رجوع عن النقل</Button>
    </Stack>:null}

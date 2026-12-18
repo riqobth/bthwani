@@ -1727,3 +1727,135 @@ test('password changes do not proceed without a valid flow and browser CSRF data
   assert.equal(calls,0);
  }finally{global.fetch=originalFetch;}
 });
+
+test('private order documents validate scope, format and immutable send',async()=>{
+ const api=client('native');
+ const key='f0800000-0000-4000-8000-000000000001';
+ const document={base64:Buffer.from('%PDF-1.7 synthetic %%EOF').toString('base64')};
+ const message={id:4,role:'customer',body:'مستند PDF',sentAt:'2026-12-18T00:00:00Z',document:true};
+ try{
+  let requests=fixture(message);
+  assert.deepEqual(await api.sendOrderDocument(native,8,undefined,key,document),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:'مستند PDF',documentBase64:document.base64});
+  requests=fixture(document);
+  assert.deepEqual(await api.orderDocument(native,8,7,4),document);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/messages/4/document');
+  await assert.rejects(api.sendOrderDocument(native,8,undefined,key,{base64:'AAAAAAAAAAAAAAAA'}),rejected(400));
+  fixture({...message,audio:true});
+  await assert.rejects(api.sendOrderDocument(native,8,undefined,key,document),rejected(503));
+  fixture({base64:'not valid'});
+  await assert.rejects(api.orderDocument(native,8,undefined,4),rejected(503));
+  fixture({error:'not_found'},404);
+  await assert.rejects(api.orderDocument(native,8,undefined,4),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
+
+test('private order audio validates scope, response and immutable send',async()=>{
+ const api=client('native');
+ const key='f0800000-0000-4000-8000-000000000001';
+ const audio={mediaType:'audio/mp4',base64:'AAAAGGZ0eXBtcDQy'};
+ const message={id:4,role:'customer',body:'رسالة صوتية',sentAt:'2026-12-18T00:00:00Z',audio:true};
+ try{
+  let requests=fixture(message);
+  assert.deepEqual(await api.sendOrderAudio(native,8,undefined,key,audio),message);
+  assert.deepEqual(await requests[0].json(),{requestId:key,body:'رسالة صوتية',audioType:audio.mediaType,audioBase64:audio.base64});
+  requests=fixture(audio);
+  assert.deepEqual(await api.orderAudio(native,8,7,4),audio);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/messages/4/audio');
+  await assert.rejects(api.orderAudio(native,8,undefined,0),rejected(400));
+  await assert.rejects(api.sendOrderAudio(native,8,undefined,key,{...audio,base64:'!'}),rejected(400));
+  fixture({...message,audio:false});
+  await assert.rejects(api.orderMessages(native,8),rejected(503));
+  fixture({...message,audio:undefined});
+  await assert.rejects(api.sendOrderAudio(native,8,undefined,key,audio),rejected(503));
+  fixture({...audio,mediaType:'text/plain'});
+  await assert.rejects(api.orderAudio(native,8,undefined,4),rejected(503));
+  fixture({error:'not_found'},404);
+  await assert.rejects(api.orderAudio(native,8,undefined,4),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
+
+test('Android push registration is scoped to native sessions and validates acknowledgements',async()=>{
+ const api=client('native');
+ const id='f0800000-0000-4000-8000-000000000001';
+ const token='test_token_1234567890';
+ try{
+  let requests=fixture({state:'registered'});
+  await api.registerPushDevice(native,id,'customer',token);
+  assert.equal(requests[0].method,'PUT');
+  assert.deepEqual(await requests[0].json(),{role:'customer',token});
+  requests=fixture({state:'removed'});
+  await api.removePushDevice(native,id);
+  assert.equal(requests[0].method,'DELETE');
+  await assert.rejects(api.registerPushDevice(native,id,'customer','bad'),rejected(400));
+  await assert.rejects(api.removePushDevice({mode:'browser'},id),rejected(400));
+  fixture({state:'registered'});
+  await assert.rejects(api.removePushDevice(native,id),rejected(503));
+  fixture({error:'unavailable'},503);
+  await assert.rejects(api.registerPushDevice(native,id,'captain',token),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('live location scopes writes and validates coordinates and responses',async()=>{
+ const c=client('native'),key='12345678-1234-4234-8234-123456789abc';
+ try{
+  let requests=fixture({state:'started'});
+  await c.startLiveLocation(native,7,key);
+  assert.equal(requests[0].method,'POST');
+  assert.equal(new URL(requests[0].url).pathname,'/delivery-locations/7');
+  assert.deepEqual(await requests[0].json(),{sessionId:key});
+  requests=fixture({state:'saved'});
+  await c.writeLiveLocation(native,7,key,15,44);
+  assert.deepEqual(await requests[0].json(),{sessionId:key,latitude:15,longitude:44});
+  requests=fixture({latitude:15,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
+  assert.equal((await c.customerLiveLocation(native,7)).latitude,15);
+  await assert.rejects(c.writeLiveLocation(native,7,key,91,44),rejected(400));
+  assert.equal(requests.length,1);
+  fixture({latitude:91,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
+  await assert.rejects(c.customerLiveLocation(native,7),rejected(503));
+  fixture({state:'saved'});
+  await assert.rejects(c.clearLiveLocation(native,7),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store GTINs normalize check digits and scope writes',async()=>{
+ const {normalizeGTIN}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ assert.equal(normalizeGTIN('4006381333931'),'04006381333931');
+ assert.equal(normalizeGTIN('036000291452'),'00036000291452');
+ assert.equal(normalizeGTIN('96385074'),'00000096385074');
+ assert.equal(normalizeGTIN('4006381333932'),null);
+ assert.equal(normalizeGTIN('00000000'),null);
+ const c=client('native');
+ try{
+  let requests=fixture({gtin:''});
+  assert.equal(await c.ownerGTIN(native,7,8),'');
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/gtin');
+  requests=fixture({gtin:'04006381333931'});
+  await c.setOwnerGTIN(native,7,8,'','04006381333931');
+  assert.deepEqual(await requests[0].json(),{expected:'',gtin:'04006381333931'});
+  requests=fixture({itemIds:[8]});
+  assert.deepEqual(await c.findOwnerGTIN(native,7,'04006381333931'),[8]);
+  fixture({itemIds:[8,8]});
+  await assert.rejects(c.findOwnerGTIN(native,7,'04006381333931'),rejected(503));
+  await assert.rejects(c.setOwnerGTIN(native,7,8,'','4006381333932'),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
+
+test('catalog images validate responses and keep public URLs scoped',async()=>{
+ const c=client('native'),digest='a'.repeat(64),base64='YWJjZA==';
+ try{
+  let requests=fixture({digest:'',base64:''});
+  assert.deepEqual(await c.ownerCatalogImage(native,7,8),{digest:'',base64:''});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/image');
+  requests=fixture({digest,base64});
+  assert.deepEqual(await c.setOwnerCatalogImage(native,7,8,'',base64),{digest,base64});
+  assert.deepEqual(await requests[0].json(),{expected:'',base64});
+  fixture([{itemId:8,digest}]);
+  assert.deepEqual(await c.publicCatalogImages(7),[{itemId:8,uri:'http://127.0.0.1:1/public/stores/7/items/8/images/'+digest}]);
+  fixture([{itemId:8,digest:'invalid'}]);
+  await assert.rejects(c.publicCatalogImages(7),rejected(503));
+  fixture({digest,base64:''});
+  await assert.rejects(c.ownerCatalogImage(native,7,8),rejected(503));
+  await assert.rejects(c.setOwnerCatalogImage(native,7,8,'invalid',base64),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
@@ -39,7 +40,7 @@ async function verify(){
   await buyer.goto(url+'/?order='+order.id);
   await buyer.getByTestId('customer-order-receipt').waitFor();
   const store=await open('merchant',merchant,'/');
-  await store.getByText(storeName,{exact:true}).first().click();
+  await openMerchantSection(store,'الطلبات',storeName);
   const receipt=buyer.getByTestId('customer-order-receipt');
   const reportButton=receipt.getByRole('button',{name:'الإبلاغ عن مشكلة في الطلب',exact:true});
   const reportPath='/orders/'+order.id+'/after-delivery-review';

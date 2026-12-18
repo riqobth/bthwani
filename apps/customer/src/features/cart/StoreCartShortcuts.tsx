@@ -14,10 +14,10 @@ export function StoreCartShortcuts({stores,carts,busy,onOpen}:{
   return count?[{id,count,name:names.get(id)??`المتجر رقم ${id}`}]:[];
  });
  return entries.length?<Stack gap="sm" testID="store-cart-shortcuts">
-  <SectionTitle align="right">سلال المتاجر</SectionTitle>
-  <Body align="right">تتم مراجعة كل سلة وطلبها من متجرها.</Body>
+  <SectionTitle>سلال المتاجر</SectionTitle>
+  <Body>تتم مراجعة كل سلة وطلبها من متجرها.</Body>
   {entries.map(({id,count,name})=><Row key={id} gap="sm" alignItems="center" flexWrap="wrap">
-   <Body align="right">{count} أصناف</Body>
+   <Body>{count} أصناف</Body>
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة {name}</Button>
   </Row>)}
  </Stack>:null;

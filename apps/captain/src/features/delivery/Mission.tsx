@@ -1,42 +1,89 @@
-import { useState } from 'react';
-import { Button, ItemTitle, Body, Stack } from '@bthwani/ui-expo/components';
-import type { CaptainTask } from '@bthwani/api-client';
-import type { Send } from '@bthwani/ui-expo/delivery-board';
+import {useState} from 'react';
+import {TaskLocation} from './TaskLocation';
+import {DeliveryCodeQR} from './DeliveryCodeQR';
+import Feather from '@expo/vector-icons/Feather';
+import {Button,ItemTitle,Body,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
+import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
+import type {CaptainTask,Session} from '@bthwani/api-client';
+import type {Send} from '@bthwani/ui-expo/delivery-board';
 
-export function Mission({task,send,busy,seconds}:{task:CaptainTask;send:Send;busy:boolean;seconds:number}){
+const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
+export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+ const tracked=useTracking();
+ const [trackingBusy,setTrackingBusy]=useState(false);
+ const [trackingError,setTrackingError]=useState('');
+ async function toggleTracking(){
+  if(trackingBusy||session.mode!=='native')return;
+  setTrackingBusy(true);setTrackingError('');
+  try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
+  catch{setTrackingError(tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
+  finally{setTrackingBusy(false);}
+ }
  const [show,setShow]=useState(false);
+ const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
+ const t=useDesignTheme();
  const {stage,revision,orderId}=task;
- return <Stack background="surface" radius="card" padding="lg" gap="md">
-  <Body align="right" color="accent" emphasis="strong">{stage==='offered'?'فرصة توصيل':'مهمتي'}</Body>
-  <ItemTitle align="right">طلب رقم {orderId} · متجر رقم {task.storeId}</ItemTitle>
-  {task.deliverySource?<Body align="right">جهة التوصيل: {task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {stage==='offered'&&task.deliveryArea?<Body align="right">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
-  {stage==='assigned'||stage==='authorized'?<Stack gap="xs" padding="md" background="canvas" radius="card">
-   <Body align="right" emphasis="strong">موقع استلام الطلب</Body>
-   {task.pickupLocation?<>
-    <Body align="right">{task.pickupLocation.name} · {task.pickupLocation.city}</Body>
-    <Body align="right">{task.pickupLocation.address}</Body>
-    <Body align="right" color="muted">عنوان المتجر عند بدء المهمة. أكّد نقطة الاستلام مع المتجر.</Body>
-   </>:<Body align="right" color="warning">لم يُسجّل عنوان الاستلام لهذه المهمة. أكّد الموقع مع المتجر قبل التوجه.</Body>}
+ return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="lg">
+  <Stack gap="sm">
+   <Stack flexDirection="row" alignItems="center" gap="sm">
+    <Feather name="navigation" size={22} color={t.accent}/>
+    <Body color="accent" emphasis="strong">{stageLabel[stage]}</Body>
+   </Stack>
+   <ItemTitle>طلب رقم {orderId}</ItemTitle>
+   <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>
+  </Stack>
+  {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
+   <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
+   {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
   </Stack>:null}
-  {stage!=='offered'&&task.deliveryDestination?<Body align="right">توصيل إلى: {task.deliveryDestination.cityName} — {task.deliveryDestination.serviceAreaName} · {task.deliveryDestination.recipientName} · {task.deliveryDestination.address}</Body>:null}
-  {stage==='offered'?<Body align="right">متبقي للقبول {seconds} ثانية</Body>:null}
-  {stage==='offered'?<Button variant="primary" disabled={busy}
-   onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>:null}
+  {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Stack gap="md">
+   {stage!=='picked_up'?<Stack flexDirection="row" gap="sm">
+    <Feather name="map-pin" size={22} color={t.action}/>
+    <Stack flex={1} gap="xs">
+     <Body emphasis="strong">نقطة الاستلام</Body>
+     {task.pickupLocation?<>
+      <Body>{task.pickupLocation.name} · {task.pickupLocation.city}</Body>
+      <Body color="muted">{task.pickupLocation.address}</Body>
+      <Body color="muted">أكّد موقع الاستلام مع المتجر.</Body>
+     </>:<Body color="warning">لم يُسجّل عنوان الاستلام. أكّد الموقع مع المتجر.</Body>}
+    </Stack>
+   </Stack>:null}
+   {task.deliveryDestination?<Stack flexDirection="row" gap="sm">
+    <Feather name="map-pin" size={22} color={t.accent}/>
+    <Stack flex={1} gap="xs"><Body emphasis="strong">نقطة التسليم</Body>
+     <Body>{task.deliveryDestination.cityName} — {task.deliveryDestination.serviceAreaName}</Body>
+     <Body color="muted">{task.deliveryDestination.recipientName} · {task.deliveryDestination.address}</Body>
+    </Stack>
+   </Stack>:null}
+  </Stack>:null}
+  {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
+   {trackingAvailable&&session.mode==='native'?<>
+    <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
+    <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>
+    {trackingError?<Body role="status" color="warning">{trackingError}</Body>:null}
+   </>:null}
+   <Button variant="secondary" disabled={busy} onPress={()=>setShowLocation(!showLocation)}>{showLocation?'إغلاق الخريطة':'عرض موقعي على الخريطة'}</Button>
+   {showLocation?<TaskLocation/>:null}
+  </Stack>:null}
+  {stage==='offered'?<Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>:null}
   {stage==='assigned'?<Stack gap="sm">
-   <Body align="right">انتظر إذن المتجر قبل استلام الطلب.</Body>
-   {declining===revision?<Stack gap="sm">
-    <Body align="right">أكّد فقط إذا لم تستلم الطلب. يمكن للعميل طلب كابتن آخر.</Body>
+   <Body color="muted">انتظر إذن المتجر قبل استلام الطلب.</Body>
+   {declining===revision?<>
+    <Body>أكّد فقط إذا لم تستلم الطلب.</Body>
     <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد ترك المهمة</Button>
-    <Button variant="ghost" disabled={busy} onPress={()=>setDeclining(undefined)}>رجوع</Button>
-   </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
+    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button>
+   </>:<Button variant="ghost" disabled={busy} onPress={()=>setDeclining(revision)}>لا أستطيع استلام الطلب</Button>}
   </Stack>:null}
-  {stage==='authorized'?<Button disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>:null}
-  {stage==='picked_up'?<>
-   <Body align="right">سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
-   {show?<ItemTitle align="center" direction="ltr" emphasis="code">{task.handoffCode}</ItemTitle>:null}
+  {stage==='authorized'?<Button variant="primary" disabled={busy} onPress={()=>send(orderId,{action:'pickup',revision})}>استلمت الطلب من المتجر</Button>:null}
+  {stage==='picked_up'?<Stack gap="sm">
+   <Body>سلّم الطلب للعميل ثم أظهر له الرمز ليؤكد الاستلام من حسابه.</Body>
+   {show?<Stack alignItems="center" gap="sm">
+    <DeliveryCodeQR orderId={orderId} code={task.handoffCode??''}/>
+    <ItemTitle align="center" emphasis="code">{task.handoffCode}</ItemTitle>
+   </Stack>:null}
    <Button disabled={busy} onPress={()=>setShow(!show)}>{show?'إخفاء الرمز':'عرض رمز التسليم'}</Button>
-  </>:null}
+  </Stack>:null}
  </Stack>;
 }

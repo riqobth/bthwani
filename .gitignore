@@ -14,6 +14,9 @@ __pycache__/
 *.jks
 *.keystore
 credentials.json
+apps/*/google-services.json
+apps/*/GoogleService-Info.plist
+apps/*/.native-dev.json
 .DS_Store
 
 /backend/tmp/

@@ -35,3 +35,16 @@ WHERE provider_subject = $1 AND store_id = $2 AND person_id = $3;
 -- name: SetStoreCaptain :one
 SELECT fulfillment.set_store_captain(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_captain)::bigint, sqlc.arg(is_active)::boolean)::bigint AS person_id;
+
+-- name: WriteLiveLocation :one
+SELECT fulfillment.write_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid,
+ sqlc.arg(latitude)::double precision,sqlc.arg(longitude)::double precision)::integer AS status;
+
+-- name: ReadLiveLocation :one
+SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint) AS q;
+
+-- name: ClearLiveLocation :one
+SELECT fulfillment.clear_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::integer AS status;
+
+-- name: StartLiveLocation :one
+SELECT fulfillment.start_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid)::integer AS status;

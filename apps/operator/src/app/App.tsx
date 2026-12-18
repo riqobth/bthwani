@@ -1,21 +1,24 @@
-import {
-type Session
-} from '@bthwani/api-client';
 import { layout,spacing } from '@bthwani/design-tokens';
-import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme } from 'antd';
+import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
+import {useState} from 'react';
+import {OperatorIcon} from '../ui/OperatorIcon';
+import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
-import { OperatorPanels } from '../features/dashboard/OperatorPanels';
+import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
 import { useOperatorSession } from '../features/session/useOperatorSession';
 
-const Title = Typography.Title;
 
-type AuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'ready' | 'error';
 
-const BROWSER_SESSION: Session = { mode: 'browser' };
+const operatorBrand=themes.light.brand;
 
 export function App() {
   const {token}=theme.useToken();
   const screens=Grid.useBreakpoint();
+  const [active,setActive]=useState('overview');
+  const [drawer,setDrawer]=useState(false);
+  const [search,setSearch]=useState("");
+  const [overviewSearch,setOverviewSearch]=useState("");
+  const [supportTarget,setSupportTarget]=useState<number|undefined>();
   const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
     return (
@@ -64,43 +67,71 @@ export function App() {
     );
   }
 
+  const links=[
+    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],
+    ['content-reviews','مراجعات المتاجر','catalog'],['support','دعم الطلبات','support'],
+    ['merchants','إدارة التجار','merchants'],['captains','إدارة الكباتن','captains'],
+    ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
+    ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],['geography','المدن ومناطق الخدمة','geography'],
+    ['security','أمان الحساب','security'],
+  ] as const;
+  const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
+  const t=theme.getDesignToken();
+  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
+   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:operatorBrand}}>
+    <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
+    <div style={{fontSize:14}}>لوحة المشغل</div>
+   </div>
+   <Menu mode="inline" selectedKeys={[active]} onClick={({key})=>navigate(key)}
+    style={{background:operatorBrand,color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
+    theme="dark" items={links.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>}))}/>
+  </div>;
+  const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
   return (
-    <Layout style={{ minHeight: '100vh', background: token.colorBgLayout }}>
-      <Layout.Header
-        style={{
-          background: token.colorBgContainer,
-          borderBottom: `1px solid ${token.colorBorderSecondary}`,
-          paddingInline: spacing.xxl,
-          height: 'auto',
-          lineHeight: 'normal',
-          paddingBlock: spacing.lg,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: spacing.md,
-        }}
-      >
-        <Title level={4} style={{ margin: 0, color: token.colorPrimary }}>
-          لوحة المشغل — بثواني
-        </Title>
+    <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
+      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:operatorBrand}}>{navigation}</Layout.Sider>:null}
+      <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
+       <Layout.Header style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
+        height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
+        justifyContent:'space-between',gap:spacing.md,flexWrap:'wrap'}}>
+        <div className="operator-header-start">
+         {!screens.lg?<Button aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
+         <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
+          options={[
+           ...(/^[1-9][0-9]*$/.test(search.trim())&&Number.isSafeInteger(Number(search.trim()))?[{value:"case:"+search.trim(),label:"فتح حالة الدعم #"+search.trim()}]:[]),
+           ...links.filter(([,label])=>search&&label.includes(search.trim())).map(([key,label])=>({value:'section:'+key,label})),
+           ...submissions.filter(s=>search&&[s.name,s.city,String(s.id)].some(v=>v.includes(search.trim()))).slice(0,8)
+            .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city})),
+          ]}
+          onSelect={value=>{
+           if(value.startsWith('case:'))navigate('support',Number(value.slice(5)));
+           else if(value.startsWith('section:'))navigate(value.slice(8));
+           else {const store=submissions.find(s=>'store:'+s.id===value);if(store){navigate('overview');setOverviewSearch(store.name);}}
+          }}>
+          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر أو برقم حالة الدعم" aria-label="البحث في الأقسام والمتاجر وحالات الدعم"/>
+         </AutoComplete>
+        </div>
         <Space wrap>
-          <Button onClick={() => void loadQueue()} loading={loadingQueue}>
-            تحديث القائمة
-          </Button>
-          <Button onClick={() => void handleLogout()} loading={loggingOut}>
-            تسجيل الخروج
-          </Button>
+         <Tooltip title="حالات الدعم المفتوحة"><Button aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Tooltip>
+         <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
+          onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
+          <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>
+         </Dropdown>
         </Space>
-      </Layout.Header>
-      <Layout.Content style={{ padding: screens.md?spacing.xxl:spacing.lg, maxWidth: layout.workspace.maxContent, width: '100%', marginInline: 'auto' }}>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          {bannerError ? <Alert type="error" showIcon title={bannerError} /> : null}
-          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
-           wide={!!screens.lg} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
-
-        </Space>
-      </Layout.Content>
+       </Layout.Header>
+       <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
+        <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
+         <div className={active==="overview"?"operator-page-heading":undefined}>
+          <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
+          <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
+         </div>
+         {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
+         <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
+          activeKey={active} search={overviewSearch} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+        </div>
+       </Layout.Content>
+      </Layout>
+      <Drawer title="القائمة" placement="right" open={drawer} onClose={()=>setDrawer(false)} styles={{body:{padding:0}}}>{navigation}</Drawer>
     </Layout>
   );
 }

@@ -10,9 +10,33 @@
     ],
     "plugins": [
       "expo-router",
-      ["expo-dev-client", { "launchMode": "launcher" }]
+      ["expo-dev-client", { "launchMode": "launcher" }],
+      ["expo-audio", {
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل.",
+        "enableBackgroundRecording": false,
+        "enableBackgroundPlayback": false
+      }],
+      ["expo-image-picker", {
+        "photosPermission": "يسمح الوصول إلى الصور باختيار مرفقات المهمة.",
+        "cameraPermission": "يسمح استخدام الكاميرا بتوثيق التسليم.",
+        "microphonePermission": "يسمح الميكروفون بتسجيل الرسائل الصوتية عند اختيار التسجيل."
+      }],
+      ["expo-camera", {
+        "cameraPermission": "يسمح استخدام الكاميرا بمسح الرموز وتوثيق التسليم.",
+        "recordAudioAndroid": false
+      }],
+      ["expo-location", {
+        "locationWhenInUsePermission": "يسمح موقعك بعرض المهمة وتتبع مسارها.",
+        "locationAlwaysPermission": "يسمح الموقع أثناء المهمة بتحديث مسار التسليم في الخلفية.",
+        "locationAlwaysAndWhenInUsePermission": "يسمح الموقع أثناء المهمة بتحديث مسار التسليم في الخلفية.",
+        "motionUsagePermission": false,
+        "isIosBackgroundLocationEnabled": true,
+        "isAndroidBackgroundLocationEnabled": true
+      }],
+      "expo-notifications"
     ],
     "android": { "package": "com.bthwani.captain.dev" },
+    "ios": { "bundleIdentifier": "com.bthwani.captain.dev" },
     "owner": "sambasam",
     "extra": { "eas": { "projectId": "72508149-d26c-4f3b-b2b6-9e2703216f0d" } },
     "web": {

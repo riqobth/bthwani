@@ -34,6 +34,7 @@ class SourceSnapshotTests(unittest.TestCase):
         self.put("apps/merchant/new.tsx")
         self.put("unrelated.txt")
         self.put("tests/journeys/inventory/verify.py")
+        self.put("infra/dev/expo-native-config.cjs")
         files = source_files(self.root)
         self.assertIn(Path("backend/owner.go"), files)
         self.assertEqual((self.root / "backend/owner.go").read_text(), "edited")
@@ -41,6 +42,7 @@ class SourceSnapshotTests(unittest.TestCase):
         self.assertIn(Path("apps/merchant/new.tsx"), files)
         self.assertNotIn(Path("unrelated.txt"), files)
         self.assertIn(Path("tests/journeys/inventory/verify.py"), files)
+        self.assertIn(Path("infra/dev/expo-native-config.cjs"), files)
 
     def test_ignored_local_artifacts_are_not_snapshot_inputs(self):
         names = ("backend/.env", "backend/idstore-config-abc/kratos.json",

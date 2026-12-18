@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
@@ -15,7 +16,7 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await page.getByText(storeName,{exact:true}).first().click();
+  await openMerchantSection(page,'المنتجات والمخزون',storeName);
   const row=page.getByTestId('catalog-offer-'+itemId);
   await row.getByRole('button',{name:'عرض المخزون — خبز بر',exact:true}).click();
   await row.getByRole('button',{name:'عرض أرصدة المواقع',exact:true}).click();
@@ -63,11 +64,11 @@ async function verify(){
   await reconcile.waitFor();
   // Focusing the app remounts sensitive workspace data and revalidates identity.
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-  await page.getByText(storeName,{exact:true}).first().click();
+  await openMerchantSection(page,'المنتجات والمخزون',storeName);
   await inspect.click();
   await reconcile.waitFor();
   await page.reload();
-  await page.getByText(storeName,{exact:true}).first().click();
+  await openMerchantSection(page,'المنتجات والمخزون',storeName);
   await inspect.click();
   await reconcile.waitFor();
   assert.equal(replayCount,0,'reopening, focusing or reloading must not repeat the command');

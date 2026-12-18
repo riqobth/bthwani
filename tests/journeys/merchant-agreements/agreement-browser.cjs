@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const { BrowserCoverage } = require('../_shared/browser-coverage.cjs');
 const { launchBrowser } = require('../_shared/browser-launch.cjs');
 const { readFileSync } = require('node:fs');
@@ -17,8 +18,8 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await page.getByText(storeName,{exact:true}).first().click();
-  if(stockItemId){
+    if(stockItemId){
+   await openMerchantSection(page,'المنتجات والمخزون',storeName);
   stage='read stock';
    const path='/items/'+stockItemId+'/stock';
    const read=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith(path)&&r.request().method()==='GET');
@@ -68,21 +69,27 @@ async function verify(){
   }
 
   stage='agreement';
+  await openMerchantSection(page,'الاتفاقيات والمالية',storeName);
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
-  await page.getByText('النسخة: '+versionId,{exact:true}).waitFor();
-  await page.getByText('العمولة: 4.00% من إجمالي الطلب — YER',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'الموافقة على هذه النسخة',exact:true}).click();
-  await page.getByText('تأكيد الموافقة على هذه النسخة التجريبية بالضبط.',{exact:true}).waitFor();
+  const version=page.getByText(versionId,{exact:true}).locator('xpath=../..');
+  const expectNotActivated=()=>version.getByText('لم تراجع · غير مجدولة للسريان',{exact:true}).waitFor();
+  await version.getByText('عمولة 4.00% من إجمالي الطلب',{exact:true}).waitFor();
+  await version.getByText('YER',{exact:true}).waitFor();
+  await expectNotActivated();
+  await version.getByRole('button',{name:'الموافقة على هذه النسخة',exact:true}).click();
+  await version.getByText('تأكيد الموافقة على هذه النسخة التجريبية',{exact:true}).waitFor();
   const requests=[];
   page.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.endsWith('/consent'))requests.push(new URL(r.url()).pathname);});
-  await page.getByRole('button',{name:'تأكيد الموافقة التجريبية',exact:true}).click();
-  await page.getByText('تم تسجيل الموافقة · لم تراجع · غير مفعلة',{exact:true}).waitFor();
+  await version.getByRole('button',{name:'تأكيد الموافقة التجريبية',exact:true}).click();
+  await version.getByText('الموافقة مسجلة',{exact:true}).waitFor();
+  await expectNotActivated();
   assert.equal(requests.length,1);
   assert.ok(requests[0].endsWith('/'+versionId+'/consent'));
   await page.reload();
-  await page.getByText(storeName,{exact:true}).first().click();
+  await openMerchantSection(page,'الاتفاقيات والمالية',storeName);
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
-  await page.getByText('تم تسجيل الموافقة · لم تراجع · غير مفعلة',{exact:true}).waitFor();
+  await version.getByText('الموافقة مسجلة',{exact:true}).waitFor();
+  await expectNotActivated();
   console.log('PASS Merchant agreement consent confirmation and durable readback without activation');
  }finally{try { await coverage.finishAll(); } finally { await browser.close(); }}
 }

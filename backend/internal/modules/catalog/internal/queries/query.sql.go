@@ -80,6 +80,53 @@ func (q *Queries) CreateSharedOffer(ctx context.Context, arg CreateSharedOfferPa
 	return item_id, err
 }
 
+const findOwnerGTIN = `-- name: FindOwnerGTIN :many
+SELECT catalog.owner_gtin_items($1::uuid,$2::bigint,$3::text)::bigint AS item_id
+`
+
+type FindOwnerGTINParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Code        string
+}
+
+func (q *Queries) FindOwnerGTIN(ctx context.Context, arg FindOwnerGTINParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, findOwnerGTIN, arg.Subject, arg.TargetStore, arg.Code)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int64
+	for rows.Next() {
+		var item_id int64
+		if err := rows.Scan(&item_id); err != nil {
+			return nil, err
+		}
+		items = append(items, item_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getOwnerGTIN = `-- name: GetOwnerGTIN :one
+SELECT coalesce(catalog.owner_gtin($1::uuid,$2::bigint,$3::bigint),'!')::text AS gtin
+`
+
+type GetOwnerGTINParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+}
+
+func (q *Queries) GetOwnerGTIN(ctx context.Context, arg GetOwnerGTINParams) (string, error) {
+	row := q.db.QueryRow(ctx, getOwnerGTIN, arg.Subject, arg.TargetStore, arg.TargetItem)
+	var gtin string
+	err := row.Scan(&gtin)
+	return gtin, err
+}
+
 const getOwnerItem = `-- name: GetOwnerItem :one
 SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
@@ -305,6 +352,23 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Ca
 	return items, nil
 }
 
+const ownerImage = `-- name: OwnerImage :one
+SELECT coalesce(catalog.owner_image($1::uuid,$2::bigint,$3::bigint),'\x'::bytea)::bytea AS content
+`
+
+type OwnerImageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+}
+
+func (q *Queries) OwnerImage(ctx context.Context, arg OwnerImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerImage, arg.Subject, arg.TargetStore, arg.TargetItem)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
+}
+
 const publicCatalogueWithPickup = `-- name: PublicCatalogueWithPickup :one
 SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
 `
@@ -314,6 +378,86 @@ func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int
 	var catalogue []byte
 	err := row.Scan(&catalogue)
 	return catalogue, err
+}
+
+const publicItemImage = `-- name: PublicItemImage :one
+SELECT coalesce(catalog.public_item_image($1::bigint,$2::bigint,$3::text),'\x'::bytea)::bytea AS content
+`
+
+type PublicItemImageParams struct {
+	TargetStore int64
+	TargetItem  int64
+	Version     string
+}
+
+func (q *Queries) PublicItemImage(ctx context.Context, arg PublicItemImageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicItemImage, arg.TargetStore, arg.TargetItem, arg.Version)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
+}
+
+const publicItemImages = `-- name: PublicItemImages :one
+SELECT catalog.public_item_images($1::bigint)::jsonb AS images
+`
+
+func (q *Queries) PublicItemImages(ctx context.Context, targetStore int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicItemImages, targetStore)
+	var images []byte
+	err := row.Scan(&images)
+	return images, err
+}
+
+const setOwnerGTIN = `-- name: SetOwnerGTIN :one
+SELECT catalog.set_owner_gtin($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text)::integer AS status
+`
+
+type SetOwnerGTINParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	Expected    string
+	NextCode    string
+}
+
+func (q *Queries) SetOwnerGTIN(ctx context.Context, arg SetOwnerGTINParams) (int32, error) {
+	row := q.db.QueryRow(ctx, setOwnerGTIN,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.Expected,
+		arg.NextCode,
+	)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
+}
+
+const setOwnerImage = `-- name: SetOwnerImage :one
+SELECT catalog.set_owner_image($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::bytea)::integer AS status
+`
+
+type SetOwnerImageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	Expected    string
+	Content     []byte
+}
+
+func (q *Queries) SetOwnerImage(ctx context.Context, arg SetOwnerImageParams) (int32, error) {
+	row := q.db.QueryRow(ctx, setOwnerImage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.Expected,
+		arg.Content,
+	)
+	var status int32
+	err := row.Scan(&status)
+	return status, err
 }
 
 const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one

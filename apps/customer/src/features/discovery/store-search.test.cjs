@@ -56,3 +56,10 @@ test('configured delivery needs active coverage, while browsing and pickup remai
  assert.deepEqual(searchPublishedStores(stores,'',{serviceAreaId:5}),[]);
  assert.deepEqual(searchPublishedStores(stores,'المعلا'),[]);
 });
+
+test('activity selection combines with search and resets without changing store data', () => {
+ assert.deepEqual(searchPublishedStores(rows,'',{activity:'بقالة'}),[rows[1],rows[2]]);
+ assert.deepEqual(searchPublishedStores(rows,'عدن',{activity:'بقالة'}),[rows[1]]);
+ assert.deepEqual(searchPublishedStores(rows,'7',{activity:'بقالة'}),[]);
+ assert.strictEqual(searchPublishedStores(rows,'',{}),rows);
+});

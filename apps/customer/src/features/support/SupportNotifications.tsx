@@ -34,7 +34,7 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
  return <Stack gap="xs">
   <Button variant="ghost" disabled={busy} onPress={()=>{setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
   <Button variant="ghost" disabled={busy} onPress={()=>{setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
-  {error?<Body role="alert" align="right">{error}</Body>:null}
+  {error?<Body role="alert">{error}</Body>:null}
   {page?.items.map(n=><Button key={n.id} variant="secondary" disabled={busy} onPress={()=>void open(n.id,n.caseId)}>
    {n.kind==='reply'?(history?'رد الدعم':'رد جديد'):'تم حل الحالة'} · حالة {n.caseId}{'read' in n&&n.read?' · مقروء':''} · {dateTime(n.createdAt)}
   </Button>)}
