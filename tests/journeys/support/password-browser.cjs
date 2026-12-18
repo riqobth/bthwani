@@ -27,6 +27,18 @@ const assert=require('node:assert/strict');
    };
    await page.goto(url);await login(password);
    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   if(app==='merchant'){
+    const stores=page.getByText('متاجري',{exact:true});
+    const security=page.getByText('تغيير كلمة المرور',{exact:true});
+    await stores.waitFor();await security.waitFor();
+    assert.ok(await stores.evaluate((el,other)=>!!(el.compareDocumentPosition(other)&Node.DOCUMENT_POSITION_FOLLOWING),await security.elementHandle()));
+   }
+   if(app==='operator'){
+    await page.getByRole('heading',{name:'مراجعة المتاجر'}).waitFor();
+    await page.getByRole('tab',{name:'دعم الطلبات'}).click();
+    await page.getByRole('heading',{name:'دعم الطلبات'}).waitFor();
+    await page.getByRole('tab',{name:'مراجعة المتاجر'}).click();
+   }
    if(app==='customer'){
     const checkHeight=async()=>{
      const height=await page.getByText('تغيير كلمة المرور',{exact:true}).evaluate(el=>{

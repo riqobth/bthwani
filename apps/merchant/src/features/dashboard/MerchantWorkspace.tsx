@@ -392,7 +392,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
-    {!logoutPending&&client?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
     {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
     {!logoutPending&&account?<Stack gap="xl" flexDirection={wide?'row':'column'}>
     <Stack gap="md" {...(wide?{flex:1}:{})}>
@@ -436,6 +435,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      onQueryChange={value=>{setQuery(value);clearSelection()}}
      onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
     </Stack>:null}
+    {!logoutPending&&client?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
    </Stack>}
    {busy?<Loading aria-label="جارٍ التحميل"/>:null}
    {error?<Body accessibilityRole="alert" align="right">{error}</Body>:null}
