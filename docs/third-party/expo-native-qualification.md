@@ -369,3 +369,27 @@ reported zero advisories. Android/iOS fingerprint source inventories and hashes
 were unchanged for all three applications across the override. Local source
 generation and configuration checks also passed. Requalify fingerprint
 behavior when changing Expo or this override.
+
+### Remaining feature and authorization decisions
+
+| Capability | Customer | Merchant | Captain |
+| --- | --- | --- | --- |
+| Camera | Opt-in delivery QR scan | GTIN scan and product photo capture | No implemented capture or scan. Existing handoff uses displayed code. |
+| Image picker | No implemented picker journey | Catalogue product images | No implemented picker journey |
+| Maps | Delivery point display | Store address suggestion only. Map selection and persisted coordinates are unimplemented. | Current position preview |
+| Video | Package installed. No approved media source or playback journey implemented. | Package installed. Publication, rights review and preview are unimplemented. | Not installed |
+| Background notifications | Android registration and outbox | Android registration and outbox | Android registration and outbox |
+
+Before building, decide the actual initial media and evidence journeys with
+their owners. Remove unused native permissions and packages if those journeys
+are deferred, or implement their authorized contracts and recovery first.
+Video publication needs ownership, review, expiry and takedown before a
+playback URL can be admitted. Camera proof must not replace the delivery
+confirmation authority. iOS APNs background delivery is unimplemented.
+
+A read-only project IAM inspection on 2026-12-18 found no explicit
+FCM-specific project role bindings. This does not establish effective
+permissions inherited through other roles or policies. The owner must
+authorize a dedicated sender identity and its permissions before enabling
+the worker. No service account keys were created. See
+[FCM HTTP v1 authorization](https://firebase.google.com/docs/cloud-messaging/send/v1-api).
