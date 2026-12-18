@@ -3,7 +3,7 @@ const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 (async()=>{
- const [url,kurl,customer,merchant,operator,captain]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,kurl,storeId,customer,merchant,operator,captain]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
  const browser=await launchBrowser();
  try{
@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
    const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps',app,'dist');
    await page.route(url+'/**',route=>{
     const p=new URL(route.request().url()).pathname;
-    if(p==='/')return route.fulfill({path:path.join(root,'index.html')});
+    if(p==='/'||/^\/store\/[1-9][0-9]*$/.test(p))return route.fulfill({path:path.join(root,'index.html')});
     if(p.startsWith('/_expo/')||p.startsWith('/assets/')){
      const file=path.resolve(root,'.'+p);assert.ok(file.startsWith(root+path.sep));
      return route.fulfill({path:file});
@@ -27,6 +27,25 @@ const assert=require('node:assert/strict');
    };
    await page.goto(url);await login(password);
    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+   if(app==='customer'){
+    const checkHeight=async()=>{
+     const height=await page.getByText('تغيير كلمة المرور',{exact:true}).evaluate(el=>{
+      for(let p=el.parentElement;p;p=p.parentElement){
+       if(['auto','scroll'].includes(getComputedStyle(p).overflowY))return p.getBoundingClientRect().height;
+      }
+      return document.documentElement.clientHeight;
+     });
+     assert.ok(height>0.85*(await page.evaluate(()=>window.innerHeight)),'workspace uses available viewport');
+    };
+    await checkHeight();
+    await page.goto(url+'/store/'+storeId);
+    await page.getByText('متجر سريع',{exact:true}).first().waitFor();
+    await page.getByText('كل المتاجر',{exact:true}).click();
+    await page.getByText('تغيير كلمة المرور',{exact:true}).waitFor();
+    await page.setViewportSize({width:390,height:844});await checkHeight();
+    await page.setViewportSize({width:1280,height:720});
+    console.log('PASS Customer viewport and direct Store navigation');
+   }
    if(app==='operator')await page.getByText('أمان الحساب',{exact:true}).click();
    else await page.getByText('تغيير كلمة المرور',{exact:true}).click();
    await page.getByLabel('كلمة المرور الجديدة',{exact:true}).fill(next);

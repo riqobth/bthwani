@@ -351,7 +351,7 @@ try:
      check('old native password rejected',verify_password(b,b[3])[0] in (400,401))
      nexts=[secrets.token_urlsafe(30) for _ in range(4)]
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-browser.cjs'],
-      input=json.dumps([url,kurl,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
+      input=json.dumps([url,kurl,f_store_id,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
      for who,password in zip([b,a,c,d],nexts):
       check('browser new password authenticates same identity',verify_password(who,password)[1]['session']['identity']['id']==who[0])
      check('old browser password rejected',verify_password(b,new)[0] in (400,401))
