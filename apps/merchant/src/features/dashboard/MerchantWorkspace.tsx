@@ -1,3 +1,7 @@
+import {MerchantHeader} from './MerchantHeader';
+import {MerchantOverview} from './MerchantOverview';
+import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
+import {WorkspaceNavigation,StoreChooserNavigation,type WorkspaceSection} from './WorkspaceNavigation';
 import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
 import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
@@ -6,7 +10,7 @@ import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useEffect,useMemo,useRef,useState } from 'react';
-import { AppState,Platform,ScrollView,useWindowDimensions } from 'react-native';
+import { AppState,Modal,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
 import { AgreementPanel } from '../agreements/AgreementPanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
@@ -22,6 +26,11 @@ import { AvailabilityPanel } from '../stores/AvailabilityPanel';
 import { BranchesPanel,type BranchSave } from '../stores/BranchesPanel';
 import { DraftEditor } from '../stores/DraftEditor';
 import { StoreList } from '../stores/StoreList';
+function SectionContent({active,children}:{active:boolean;children:React.ReactNode}){
+ return <View style={{display:active?'flex':'none'}} accessibilityElementsHidden={!active}
+  importantForAccessibility={active?'auto':'no-hide-descendants'}>{children}</View>;
+}
+
 const storedSession=nativeDevelopmentSession('merchant');
 const nativeApi=process.env.EXPO_PUBLIC_API_URL;
 const nativeIdentity=process.env.EXPO_PUBLIC_IDENTITY_URL;
@@ -78,7 +87,9 @@ export default function Merchant(){
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
 function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
- const wide=useWindowDimensions().width>=layout.workspace.breakpoint;
+ const {appearance,setAppearance}=useDesignAppearance();
+ const {width,height}=useWindowDimensions();
+ const wide=width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
  const client=useMemo(()=>{
   try{
@@ -156,6 +167,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalPending(unresolved.draft);
   setDraftName(unresolved.draft.name);
  }
+ const [section,setSection]=useState<WorkspaceSection>('overview');
+ const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'>('details');
+ const theme=useDesignTheme();
+ const [securityOpen,setSecurityOpen]=useState(false);
+ const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
+ const autoSelected=useRef<string|null>(null);
+ const preferredStore=useRef<number|null>(null);
  const [query,setQuery]=useState('');
  const [busy,setBusy]=useState(isWeb);
  const [error,setError]=useState('');
@@ -174,9 +192,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  });
  const {restoreState,retryRestore}=useMerchantSessionRestore({client,isWeb,initial,retryLogout,setBusy,setError,setSession,setAccount,
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
- function clearSelection(){rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
+ function clearSelection(){setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){autoSelected.current=null;preferredStore.current=null;setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -213,7 +231,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  async function refresh(){
-  if(!client||!session||busy||logoutPending)return;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('');
+  if(!client||!session||busy||logoutPending)return;autoSelected.current=null;setBusy(true);setError('');setStores([]);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('');
   try{await loadAccount(session)}catch(e){setError(explain(e))}finally{setBusy(false)}
  }
  async function detail(id:number){
@@ -229,8 +247,31 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
     setCaptains(await client.storeCaptains(session,id));
    }
    catch(e){if(!(e instanceof ServiceError&&e.status===404))throw e}
+   preferredStore.current=store.id;
    setSelected(store);
   }catch(e){setError(explain(e))}finally{setBusy(false)}
+ }
+ // Select an authorized store once per session, and retain the user's choice on refresh.
+ // biome-ignore lint/correctness/useExhaustiveDependencies: detail uses the current authenticated workspace
+ useEffect(()=>{
+  if(!client||!session||!account||busy||selected||!stores.length)return;
+  const scope=client.context(session)??null;
+  if(!scope)return;
+  if(autoSelected.current===scope)return;
+  autoSelected.current=scope;
+  const target=stores.find(store=>store.id===preferredStore.current)??stores[0];
+  if(target)void detail(target.id);
+ },[client,session,account,busy,selected,stores]);
+ function switchStore(id:number){
+  if(busy||id===selected?.id)return;
+  if(edit&&selected&&edit.id===selected.id){setPendingSwitch(id);return;}
+  performSwitch(id);
+ }
+ function performSwitch(id:number){
+  setPendingSwitch(null);
+  if(id===0){clearSelection();return;}
+  preferredStore.current=id;
+  void detail(id);
  }
  async function loadAgreements(){
   if(!client||!session||!selected||busy||logoutPending)return;
@@ -366,16 +407,21 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
+ const header=session&&!logoutPending?<MerchantHeader wide={wide} stores={stores} selected={selected} busy={busy}
+  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)}
+  appearance={appearance} onAppearance={()=>setAppearance(appearance==='dark'?'light':'dark')}
+  onRefresh={refresh} onLogout={logout}
+  notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
+   onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas" direction="rtl">
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
- <Stack width="100%" maxWidth={session?layout.workspace.maxContent:layout.workspace.splitAuthWidth} alignSelf="center" padding={wide?'xxl':'lg'} gap="xl"
-  flexDirection={wide&&!session?'row':'column'} alignItems={wide&&!session?'center':'stretch'}>
- <Stack gap="sm" {...(wide&&!session?{flex:1}:{})}>
+ <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
+  padding={session?(wide?'xl':'md'):(wide?'xxl':'lg')} gap={session?'lg':'xl'}>
+ {!session?<Stack gap="sm">
   <Title align="right">بثواني للأعمال</Title>
-  <Body align="right">{session?'إدارة المتاجر المصرح بها':'سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.'}</Body>
- </Stack>
- <Stack gap="lg" padding={wide?'xl':'lg'} borderWidth={1} borderColor="border" radius="card"
-  {...(wide&&!session?{flex:1}:{})}>
+  <Body align="right">سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body>
+ </Stack>:null}
+ <Stack gap="lg" padding={session?'none':wide?'xl':'lg'} borderWidth={session?0:1} borderColor="border" radius={session?'none':'card'}>
   {!client?<Body align="right">عناوين الخدمات غير مضبوطة أو غير آمنة.</Body>:
    restoreState==='checking'?<Body align="right">جارٍ التحقق من الجلسة.</Body>:
    restoreState==='unavailable'?<Stack gap="md">
@@ -384,63 +430,117 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
    </Stack>:
    !session?<MerchantSignIn identifier={identifier} password={password} setIdentifier={setIdentifier}
     setPassword={setPassword} isWeb={isWeb} busy={busy} onSignIn={signIn}/>:<Stack gap="lg">
-    <Stack flexDirection="row" gap="sm">
-     {!logoutPending?<Button flex={1} disabled={busy} onPress={refresh}>تحديث المتاجر</Button>:null}
-     <Button disabled={busy} onPress={logout}>تسجيل الخروج</Button>
-    </Stack>
+
     {!logoutPending?(
      // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
     {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
-    {!logoutPending&&account?<Stack gap="xl" flexDirection={wide?'row':'column'}>
-    <Stack gap="md" {...(wide?{flex:1}:{})}>
-    {selected?<Stack gap="sm">
-     <Body align="right">معرف المتجر: {selected.id}</Body>
-     {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
-      const scope=client?.context(session);
-      if(scope)rememberEdit({scope,id:selected.id,profile:next});
-      setProfile(next);setNotice('');
-     }} save={saveProfile}/>:
-      <><SectionTitle align="right">{selected.name}</SectionTitle><Body align="right">لا توجد مسودة قابلة للتعديل لهذا الحساب.</Body></>}
-     {notice?<Body align="right" accessibilityRole="alert">{notice}</Body>:null}
-     {availability?<AvailabilityPanel key={`availability-${selected.id}-${availability.revision}`} availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
-     {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:null}
-     {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:null}
-     {!items&&orders?<Stack gap="sm">
-      <Body align="right" role="alert" color="warning">تعذّر تحديث المنتجات والمخزون. أعد المحاولة قبل تعديل الكميات.</Body>
-      <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
-     </Stack>:null}
-     {orders&&client&&session?<OrderNotifications key={'notifications-'+selected.id} client={client} session={session} storeId={selected.id} busy={busy}
-      onOpen={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}/>:null}
-     {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
-      filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
-      lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
-      onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
-      onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
-      onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
-      pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
-     {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
-     {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
-     <Button disabled={busy} onPress={clearSelection}>العودة إلى المتاجر</Button>
-    </Stack>:<>
-    {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm">
-     <Body align="right">مسودة متجر جديد غير منشور</Body>
-     <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
-     <Button disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
-    </Stack>:account.merchantState==='active'?<Body align="right">إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
-    </>}
-    </Stack>
-    <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
-     onQueryChange={value=>{setQuery(value);clearSelection()}}
-     onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
+    {!logoutPending&&account?<Stack gap="lg">
+     {selected?<Stack gap="lg">
+      {!wide?header:null}
+      <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
+       {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy}/>:null}
+       <Stack {...(wide?{flex:1}:{})} gap="lg">
+        {wide?header:null}
+        {section==='overview'?<MerchantOverview wide={wide} activity={profile?.activity??''} orders={orders}
+         busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
+          setSection('orders');void refreshOrders(orderFilter,[],false,id);
+         }}/>:null}
+        <SectionContent active={section==='store'}>
+         <Stack gap="lg">
+          <Stack gap="xs">
+           <Title>إعدادات المتجر</Title>
+           <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
+          </Stack>
+          <Stack flexDirection="row" flexWrap="wrap" gap="sm">
+           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع']] as const).map(([id,label])=>
+            <Button key={id} compact selected={settingsSection===id} variant={settingsSection===id?'tonal':'ghost'}
+             onPress={()=>setSettingsSection(id)}>{label}</Button>)}
+          </Stack>
+          <SectionContent active={settingsSection==='details'}>
+           {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
+            const scope=client?.context(session);
+            if(scope)rememberEdit({scope,id:selected.id,profile:next});
+            setProfile(next);setNotice('');
+           }} save={saveProfile}/>:<Body>لا توجد بيانات متجر متاحة.</Body>}
+          </SectionContent>
+          <SectionContent active={settingsSection==='operations'||settingsSection==='hours'||settingsSection==='delivery'}>
+          {availability?<AvailabilityPanel key={selected.id} section={settingsSection==='hours'||settingsSection==='delivery'?settingsSection:'operations'}
+           availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
+          </SectionContent>
+          <SectionContent active={settingsSection==='branches'}>
+           {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:<Body>بيانات الفروع غير متاحة حاليًا.</Body>}
+          </SectionContent>
+         </Stack>
+        </SectionContent>
+        <SectionContent active={section==='catalog'}>
+         {items?<CatalogPanel key={"catalogue-"+selected.id} items={items} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+          <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
+          <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
+         </Stack>}
+        </SectionContent>
+        <SectionContent active={section==='orders'}>
+         <Stack gap="lg">
+          {orders&&client&&session?<OrdersPanel client={client} session={session} key={`${selected.id}:${orderFilter}:${orderCutoffs.at(-1)??''}`} orders={orders==='unavailable'?null:orders}
+           filter={orderFilter} onFilter={filter=>refreshOrders(filter,[],false,null)}
+           lookup={orderLookup} onLookup={id=>refreshOrders(orderFilter,orderCutoffs,false,id)}
+           onCloseLookup={()=>refreshOrders(orderFilter,orderCutoffs,false,null)}
+           onNewer={orderLookup===null&&orderCutoffs.length?()=>refreshOrders(orderFilter,orderCutoffs.slice(0,-1),false):undefined}
+           onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
+           pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
+         </Stack>
+        </SectionContent>
+        <SectionContent active={section==='finance'}>
+         {profile?<AgreementPanel key={"agreement-"+selected.id} versions={agreements?.storeId===selected.id?agreements.versions:null} busy={busy} onLoad={loadAgreements} onConsent={consentAgreement}/>:null}
+        </SectionContent>
+        <SectionContent active={section==='captains'}>
+         {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
+        </SectionContent>
+       </Stack>
+      </Stack>
+      {notice?<Body role="status">{notice}</Body>:null}
+     </Stack>:<Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
+      {wide?<StoreChooserNavigation/>:null}
+      <Stack {...(wide?{flex:1}:{})} gap="lg">
+      {header}
+      <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
+       onQueryChange={value=>{setQuery(value);clearSelection()}}
+       onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
+      {account.merchantState==='active'&&supportsMerchantRequestId()?<Stack gap="sm" maxWidth={wide?480:undefined}>
+       <SectionTitle>متجر جديد</SectionTitle>
+       <Field align="right" aria-label="اسم المتجر الجديد" value={draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر"/>
+       <Button variant="primary" disabled={busy||!canCreate||!draftName.trim()} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
+      </Stack>:account.merchantState==='active'?<Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
+      </Stack>
+     </Stack>}
     </Stack>:null}
-    {!logoutPending&&client?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
+    {!logoutPending&&client?<Modal visible={securityOpen} transparent animationType="fade" onRequestClose={()=>setSecurityOpen(false)}>
+     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+      <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
+       <Stack background="surface" radius="card" padding="lg" gap="md">
+        <Button compact variant="ghost" onPress={()=>setSecurityOpen(false)}>إغلاق</Button>
+        <PasswordPanel key={client.context(session)} client={client} session={session}/>
+       </Stack>
+      </ScrollView>
+     </View>
+    </Modal>:null}
+    <Modal visible={pendingSwitch!==null} transparent animationType="fade" onRequestClose={()=>setPendingSwitch(null)}>
+     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+      <Stack background="surface" radius="card" padding="lg" gap="md" width="100%" maxWidth={420}>
+       <SectionTitle>تعديلات غير محفوظة</SectionTitle>
+       <Body>احفظ تعديلات المتجر قبل التبديل أو أكد تجاهلها.</Body>
+       <Button variant="danger" onPress={()=>{if(pendingSwitch!==null)performSwitch(pendingSwitch)}}>تجاهل التعديلات والمتابعة</Button>
+       <Button variant="ghost" onPress={()=>setPendingSwitch(null)}>إلغاء</Button>
+      </Stack>
+     </View>
+    </Modal>
    </Stack>}
    {busy?<Loading aria-label="جارٍ التحميل"/>:null}
    {error?<Body accessibilityRole="alert" align="right">{error}</Body>:null}
  </Stack>
  </Stack>
  </ScrollView>
+ {selected&&!wide&&!logoutPending?<WorkspaceNavigation section={section} onChange={setSection} wide={false} disabled={busy}/>:null}
  </Stack>
 }

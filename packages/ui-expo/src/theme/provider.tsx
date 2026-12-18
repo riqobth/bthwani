@@ -1,4 +1,4 @@
-import {createContext,useContext,useEffect,type ReactNode} from 'react';
+import {createContext,useContext,useEffect,useState,type ReactNode} from 'react';
 import {Platform,useColorScheme} from 'react-native';
 import {useFonts} from 'expo-font';
 import {themes,font,typography,type DesignTheme as Theme} from '@bthwani/design-tokens';
@@ -8,7 +8,9 @@ const fontAssets={
  [font.faces['600']]:require('@bthwani/brand/fonts/semibold.ttf'),
  [font.faces['700']]:require('@bthwani/brand/fonts/bold.ttf'),
 };
-const DesignContext=createContext<{theme:Theme;fontsReady:boolean}|null>(null);
+type Appearance='system'|'light'|'dark';
+const DesignContext=createContext<{theme:Theme;fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void}|null>(null);
+export function useDesignAppearance(){const {appearance,setAppearance}=useDesign();return {appearance,setAppearance};}
 function useDesign(){
  const value=useContext(DesignContext);
  if(!value)throw new Error('Missing product ThemeProvider');
@@ -22,8 +24,9 @@ export function useDesignTypography(){
   return fontsReady?{...metrics,fontFamily:font.faces[fontWeight]}:typography[role];
  };
 }
-export function ThemeProvider({children}:{children:ReactNode}){
+export function ThemeProvider({children,initialAppearance='system'}:{children:ReactNode;initialAppearance?:Appearance}){
  const scheme=useColorScheme();
+ const [appearance,setAppearance]=useState<Appearance>(initialAppearance);
  const [fontsReady]=useFonts(fontAssets);
  useEffect(()=>{
   if(Platform.OS==='web'&&typeof document!=='undefined'){
@@ -31,5 +34,5 @@ export function ThemeProvider({children}:{children:ReactNode}){
    document.documentElement.dir='rtl';
   }
  },[]);
- return <DesignContext.Provider value={{theme:scheme==='dark'?themes.dark:themes.light,fontsReady}}>{children}</DesignContext.Provider>;
+ return <DesignContext.Provider value={{theme:(appearance==='system'?scheme:appearance)==='dark'?themes.dark:themes.light,fontsReady,appearance,setAppearance}}>{children}</DesignContext.Provider>;
 }

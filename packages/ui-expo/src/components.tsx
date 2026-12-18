@@ -8,7 +8,7 @@ type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
 const dir=(direction:Direction='rtl')=>Platform.OS==='web'?{dir:direction}:{};
 
-type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'> & {
+type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'|'minHeight'> & {
  children?:ReactNode;testID?:string;direction?:Direction;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;
 };
 export function Stack({children,testID,direction='rtl',gap,padding,radius,background,borderColor,...layout}:LayoutProps){
@@ -38,7 +38,7 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
  switch(variant){
   case 'primary':return {fill:pressed?t.actionPressed:t.action,text:t.onAction,border:pressed?t.actionPressed:t.action,focus:t.focusOnAction};
   case 'tonal':return {fill:pressed?t.control:t.tint,text:t.accent,border:t.controlBorder,focus:t.focus};
-  case 'ghost':return {fill:pressed?t.control:t.surface,text:t.accent,border:t.surface,focus:t.focus};
+  case 'ghost':return {fill:pressed?t.control:'transparent',text:t.accent,border:'transparent',focus:t.focus};
   case 'danger':return {fill:t.dangerSurface,text:t.danger,border:t.danger,focus:t.focus};
   default:return {fill:pressed?t.control:t.surface,text:t.text,border:t.controlBorder,focus:t.focus};
  }
@@ -49,9 +49,9 @@ export function Button({children,onPress,disabled=false,selected,expanded,varian
  return <Pressable {...dir()} {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} aria-expanded={expanded} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
   onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
   style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
-   minHeight:compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
-   borderRadius:controlMetrics.radius,paddingVertical:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
-   alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,
+   minHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
+   borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
+   alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,
   }}}>
   {({pressed})=><Text {...dir()} style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
  </Pressable>;
@@ -64,7 +64,7 @@ export function Field({align='right',direction='rtl',disabled=false,flex,minWidt
   accessibilityHint={error??hint??props.accessibilityHint}
   aria-disabled={disabled} accessibilityState={{disabled}} placeholderTextColor={t.muted}
   onFocus={e=>{setFocus(true);props.onFocus?.(e)}} onBlur={e=>{setFocus(false);props.onBlur?.(e)}}
-  style={[typeStyle('body'),{minHeight:controlMetrics.minHeight,minWidth,flex:label||error||hint?undefined:flex,borderWidth:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:controlMetrics.paddingVertical,textAlign:align,writingDirection:direction,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
+  style={[typeStyle('body'),{minHeight:Platform.OS==='web'?40:controlMetrics.minHeight,minWidth,flex:label||error||hint?undefined:flex,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:error?t.danger:focus?t.focus:t.controlBorder,borderRadius:controlMetrics.radius,paddingHorizontal:spacing.md,paddingVertical:Platform.OS==='web'?spacing.sm:controlMetrics.paddingVertical,textAlign:align,writingDirection:direction,backgroundColor:disabled?t.disabled:t.surface,color:disabled?t.disabledText:t.text}]}/>;
  if(!label&&!error&&!hint)return input;
  return <View style={{gap:spacing.xs,flex,minWidth}}>
   {label?<Text {...dir()} style={[typeStyle('strong'),{color:t.text,textAlign:'right'}]}>{label}</Text>:null}

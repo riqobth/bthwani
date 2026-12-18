@@ -1,6 +1,7 @@
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
+import { Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
 
@@ -13,5 +14,5 @@ function AppRoutes(){
 
 export default function Layout(){
  const [calendar]=useCalendars();
- return <ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider><AppRoutes/></ThemeProvider></ProductTimeProvider>;
+ return <ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider initialAppearance={Platform.OS==='web'?'light':'system'}><AppRoutes/></ThemeProvider></ProductTimeProvider>;
 }

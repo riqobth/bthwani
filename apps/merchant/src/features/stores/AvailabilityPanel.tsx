@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { MAX_STORE_SERVICE_AREAS, isValidScheduleClosureDates, isValidWeeklyHours, type ActiveServiceArea, type SetStoreAvailabilityInput, type StoreAvailability, type WeeklyHours, type WeeklyHoursPeriod } from '@bthwani/api-client';
 
@@ -9,7 +10,13 @@ function toWeeklyHours(hours: EditableWeeklyHours): WeeklyHours {
  return hours.map(day => day.map(({ opensAt, closesAt }) => ({ opensAt, closesAt })));
 }
 
+export type AvailabilitySection='operations'|'hours'|'delivery';
+function Visible({active,children}:{active:boolean;children:ReactNode}){
+ return <View style={{display:active?'flex':'none'}} accessibilityElementsHidden={!active}
+  importantForAccessibility={active?'auto':'no-hide-descendants'}>{children}</View>;
+}
 type Props = {
+ section:AvailabilitySection;
  availability: StoreAvailability;
  activeServiceAreas: ActiveServiceArea[] | null;
  busy: boolean;
@@ -17,7 +24,7 @@ type Props = {
  onSave: (input: SetStoreAvailabilityInput) => void;
 };
 
-export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRetryAreas, onSave }: Props) {
+export function AvailabilityPanel({ section, availability, activeServiceAreas, busy, onRetryAreas, onSave }: Props) {
  const nextPeriodKey = useRef(0);
  const [reason, setReason] = useState(availability.pauseReason);
  const [pickupEnabled, setPickupEnabled] = useState(availability.pickupEnabled);
@@ -32,6 +39,27 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
   availability.serviceAreas.map(area => area.serviceAreaId).sort((left, right) => left - right),
  );
  const [methodWarning, setMethodWarning] = useState('');
+ const previous=useRef(availability);
+ // Preserve edits in other sections when one section is saved or refreshed.
+ useEffect(()=>{
+  const old=previous.current;
+  if(old===availability)return;
+  previous.current=availability;
+  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+  const sync=<T,>(current:T,before:T,after:T):T=>same(current,before)?after:current;
+  setReason(v=>sync(v,old.pauseReason,availability.pauseReason));
+  setPickupEnabled(v=>sync(v,old.pickupEnabled,availability.pickupEnabled));
+  setDeliveryEnabled(v=>sync(v,old.deliveryEnabled,availability.deliveryEnabled));
+  setStoreDeliveryEnabled(v=>sync(v,old.storeDeliveryEnabled,availability.storeDeliveryEnabled));
+  setPlatformDeliveryEnabled(v=>sync(v,old.platformDeliveryEnabled,availability.platformDeliveryEnabled));
+  setScheduleEnabled(v=>sync(v,old.scheduleEnabled,availability.scheduleEnabled));
+  setWeeklyHours(v=>same(toWeeklyHours(v),old.weeklyHours)
+   ?availability.weeklyHours.map(day=>day.map(period=>({...period,key:nextPeriodKey.current++}))):v);
+  setClosedDates(v=>sync(v,old.closedDates,availability.closedDates));
+  setSelectedAreaIds(v=>sync(v,old.serviceAreas.map(a=>a.serviceAreaId).sort((a,b)=>a-b),
+   availability.serviceAreas.map(a=>a.serviceAreaId).sort((a,b)=>a-b)));
+ },[availability]);
+
 
  const savedMethods = {
   pickupEnabled: availability.pickupEnabled,
@@ -132,6 +160,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
 
  return (
   <Stack gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
+   <Visible active={section==='operations'}><Stack gap="md">
    <SectionTitle align="right">حالة استقبال الطلبات</SectionTitle>
    {availability.acceptingOrders ? (
     <>
@@ -190,6 +219,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
      </Button>
     </>
    )}
+   </Stack></Visible>
+   <Visible active={section==='delivery'}><Stack gap="md">
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
     <Body align="right" emphasis="strong">
      طرق الخدمة المتاحة
@@ -266,6 +297,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
      حفظ طرق الخدمة
     </Button>
    </Stack>
+   </Stack></Visible>
+   <Visible active={section==='hours'}><Stack gap="md">
    <Stack gap="md" borderTopWidth={1} borderColor="border" padding="sm" testID="weekly-hours-settings">
     <Stack gap="xs">
      <SectionTitle align="right">ساعات العمل الأسبوعية</SectionTitle>
@@ -407,6 +440,8 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
      حفظ تواريخ الإغلاق
     </Button>
    </Stack>
+   </Stack></Visible>
+   <Visible active={section==='delivery'}>
    <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm" testID="service-areas-settings">
     <SectionTitle align="right">مناطق التوصيل المخدومة</SectionTitle>
     <Body align="right" color="muted">تحديد المناطق يعلن نطاق التوصيل المستهدف للمتجر، ولا يُنشئ حدودًا جغرافية أو تفويضًا تلقائيًا للتوصيل.</Body>
@@ -456,6 +491,7 @@ export function AvailabilityPanel({ availability, activeServiceAreas, busy, onRe
      حفظ مناطق التوصيل
     </Button>
    </Stack>
+   </Visible>
   </Stack>
  );
 }
