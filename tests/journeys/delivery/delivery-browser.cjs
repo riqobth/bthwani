@@ -783,12 +783,14 @@ async function verify() {
    await buyer.waitForURL(u=>!u.searchParams.has('order'));
 
    // Delete the saved address and verify committed order keeps its destination snapshot.
+   await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
    const addrCard=panel.getByTestId('saved-address-'+addr2.id);
    await addrCard.getByRole('button',{name:'حذف',exact:true}).click();
    const delRes=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses/'+addr2.id&&r.request().method()==='DELETE');
    await addrCard.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
    assert.equal((await delRes).status(),204);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
+   await buyer.getByRole('button',{name:'طلباتي',exact:true}).click();
    const orderCard=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
    await orderCard.getByText(/خورمكسر مبنى 9/).waitFor();
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
