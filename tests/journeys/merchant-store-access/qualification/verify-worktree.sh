@@ -76,6 +76,7 @@ if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
 fi
 python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py
 python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --support-only
+python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --favorites-only
 if [ -n "${BTHWANI_BROWSER_COVERAGE_DIR:-}" ]; then
  "$BTHWANI_NODE" tests/journeys/_shared/browser-coverage.cjs "$BTHWANI_BROWSER_COVERAGE_DIR/browser.lcov"
 fi

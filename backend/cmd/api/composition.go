@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
+	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
 	"github.com/riqobth/bthwani/backend/internal/modules/geography"
@@ -25,6 +26,7 @@ type api struct {
 	*fulfillment.Fulfillment
 	*geography.Geography
 	*support.Support
+	*discovery.Discovery
 }
 
 var _ httpapi.ServerInterface = api{}
@@ -32,7 +34,7 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
-	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator),
+	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),

@@ -85,12 +85,13 @@ export default function Customer() {
       title="المتاجر"
       subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام."
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft) => (
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => (
         <Market
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
           journeyHistory={scope ? (rows?.[0]?.journeyHistory ?? []) : []}
           api={api}
+          session={scope?session:undefined}
           scope={scope}
           busy={busy}
           commit={commit}

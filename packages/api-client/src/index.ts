@@ -3,6 +3,7 @@ import type { Session } from "./contracts";
 import { catalogOperations } from "./operations/catalog";
 import { checkoutOperations } from "./operations/checkout";
 import { discoveryOperations } from "./operations/discovery";
+import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { identityOperations } from "./operations/identity";
@@ -40,6 +41,7 @@ export function productClient(
     ...supportOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
+    ...favoriteOperations(context),
     ...financeOperations(context),
     ...identityOperations(context),
     ...fulfillmentOperations(context),
@@ -47,3 +49,5 @@ export function productClient(
 }
 
 export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage } from "./operations/support";
+
+export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";

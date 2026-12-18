@@ -1,0 +1,56 @@
+import {useEffect,useRef,useState} from 'react';
+import type {Session,FavoriteStorePage} from '@bthwani/api-client';
+import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import type {Client} from '@bthwani/ui-expo/delivery-board';
+
+export function FavoriteButton({client,session,id}:{client:Client;session:Session;id:number}){
+ const [saved,setSaved]=useState<boolean>();
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const [version,setVersion]=useState(0);
+ const writing=useRef(false);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh read.
+ useEffect(()=>{
+  let live=true;setSaved(undefined);setError('');
+  void client.favoriteStore(session,id).then(r=>{if(live)setSaved(r.saved)})
+   .catch(()=>{if(live)setError('تعذّر قراءة حالة المفضلة.')});
+  return ()=>{live=false};
+ },[client,session,id,version]);
+ async function change(){
+  if(writing.current||saved===undefined)return;
+  writing.current=true;setBusy(true);setError('');
+  try{const result=await client.setFavoriteStore(session,id,!saved);setSaved(result.saved);}
+  catch{setSaved(undefined);setError('لم يتأكد التغيير. حدّث الحالة للتحقق.')}
+  finally{writing.current=false;setBusy(false)}
+ }
+ return <Stack gap="xs">
+  {saved!==undefined?<Button variant="secondary" selected={saved} disabled={busy} onPress={()=>void change()}>{saved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>:null}
+  {error?<><Body role="alert" align="right">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button></>:null}
+ </Stack>;
+}
+export function FavoriteStores({client,session,onOpen}:{client:Client;session:Session;onOpen:(id:number)=>void}){
+ const [open,setOpen]=useState(false);
+ const [page,setPage]=useState<FavoriteStorePage>();
+ const [before,setBefore]=useState<number>();
+ const [back,setBack]=useState<(number|undefined)[]>([]);
+ const [version,setVersion]=useState(0);
+ const [error,setError]=useState('');
+ // biome-ignore lint/correctness/useExhaustiveDependencies: version requests a fresh read.
+ useEffect(()=>{
+  let live=true;setPage(undefined);setError('');
+  if(open)void client.favoriteStores(session,before).then(p=>{if(live)setPage(p)}).catch(()=>{if(live)setError('تعذّر تحميل المتاجر المفضلة.')});
+  return ()=>{live=false};
+ },[client,session,open,before,version]);
+ const tail=page?.items.at(-1);
+ return <Stack gap="sm" background="surface" padding="md" radius="card">
+  <Button variant="secondary" expanded={open} onPress={()=>{setOpen(v=>!v);setBefore(undefined);setBack([])}}>المتاجر المفضلة</Button>
+  {open?<>
+   {error?<Body role="alert">{error}</Body>:!page?<Body role="status">جارٍ التحميل…</Body>:
+    !page.items.length?<Body>لا توجد متاجر مفضلة في هذه الصفحة.</Body>:
+     page.items.map(s=><Button key={s.storeId} variant="ghost" onPress={()=>onOpen(s.storeId)}>{s.name}</Button>)}
+   {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>السابق</Button>:null}
+   {page?.more&&tail?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(tail.storeId)}}>المزيد</Button>:null}
+   <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>تحديث القائمة</Button>
+  </>:null}
+ </Stack>;
+}

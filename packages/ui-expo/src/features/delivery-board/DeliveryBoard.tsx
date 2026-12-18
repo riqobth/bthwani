@@ -16,7 +16,7 @@ type Props<T> = {
  empty:string;
  onLogout?:()=>void;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
- market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean)=>ReactNode;
+ market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
@@ -34,7 +34,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <Body align="right" color="onBrandMuted">{subtitle}</Body>
    </Stack>
    {message?<Body role="alert" align="right" color="warning">{message}</Body>:null}
-   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session))):null}
+   {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined):null}
    {!client?<Body align="right">تحقّق من إعدادات الاتصال بالخدمة.</Body>:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body align="right" emphasis="strong">الدخول إلى حسابك</Body>

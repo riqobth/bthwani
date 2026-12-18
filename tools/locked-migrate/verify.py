@@ -609,6 +609,12 @@ try:
               result[0]==0 and version()=="86" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','support.read_notes(uuid,bigint,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.internal_notes','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.note_json(support.internal_notes)','EXECUTE')")=="t")
+        result=finish(start(migrations,87))
+        if result[0]: print("Store favorites migration diagnostic",result[2][-2000:],flush=True)
+        check("v87 preserves obligations and protects Customer favorites",
+              result[0]==0 and version()=="87" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','discovery.favorite_state(uuid,bigint,boolean)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_favorites','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
