@@ -25,7 +25,8 @@
     "./dev-session": "./src/features/dev-session.ts",
     "./order-conversation": "./src/features/order-conversation/index.ts",
     "./date-time": "./src/date-time/provider.tsx",
-    "./foreground-alerts": "./src/features/foreground-alerts/ForegroundAlerts.tsx"
+    "./foreground-alerts": "./src/features/foreground-alerts/ForegroundAlerts.tsx",
+    "./push-devices": "./src/features/push-devices/index.ts"
   },
   "peerDependencies": {
     "expo": "58.1.4"

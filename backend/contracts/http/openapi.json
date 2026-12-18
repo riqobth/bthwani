@@ -17768,6 +17768,97 @@
           }
         }
       }
+    },
+    "/me/push-devices/{id}": {
+      "put": {
+        "operationId": "RegisterAndroidPushDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndroidPushDeviceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Device registration state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidPushDeviceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          },
+          "409": {
+            "description": "Installation belongs to another device identity"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "RemoveAndroidPushDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Device registration state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AndroidPushDeviceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request unavailable"
+          },
+          "401": {
+            "description": "Request unavailable"
+          },
+          "404": {
+            "description": "Request unavailable"
+          },
+          "503": {
+            "description": "Request unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22407,6 +22498,45 @@
             "type": "string",
             "minLength": 16,
             "maxLength": 1398104
+          }
+        }
+      },
+      "AndroidPushDeviceInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "token"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "customer",
+              "merchant",
+              "captain"
+            ]
+          },
+          "token": {
+            "type": "string",
+            "minLength": 20,
+            "maxLength": 4096
+          }
+        }
+      },
+      "AndroidPushDeviceState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "state"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "removed"
+            ]
           }
         }
       }

@@ -669,6 +669,15 @@ try:
         with (SOURCE.parent/"tests/order_voice_messages.sql").open() as fixture:
             voice_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("private voice messages authorize, replay and reject conflicts",voice_fixture.returncode==0)
+        result=finish(start(migrations,96))
+        if result[0]: print("Android push migration diagnostic",result[2][-2000:],flush=True)
+        check("v96 preserves obligations and protects device tokens",
+              result[0]==0 and version()=="96" and before_eligibility==committed_order_state()
+              and sql("SELECT count(*) FROM notifications.android_devices")=="0"
+              and sql("SELECT has_function_privilege('scope_runtime','notifications.claim_android(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','notifications.android_devices','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/android_push.sql").open() as fixture:
+            push_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Android push scopes recipients, leases and removes registrations",push_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

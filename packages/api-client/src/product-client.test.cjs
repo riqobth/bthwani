@@ -1752,3 +1752,24 @@ test('private order audio validates scope, response and immutable send',async()=
   await assert.rejects(api.orderAudio(native,8,undefined,4),rejected(404));
  }finally{global.fetch=originalFetch}
 });
+
+test('Android push registration is scoped to native sessions and validates acknowledgements',async()=>{
+ const api=client('native');
+ const id='f0800000-0000-4000-8000-000000000001';
+ const token='test_token_1234567890';
+ try{
+  let requests=fixture({state:'registered'});
+  await api.registerPushDevice(native,id,'customer',token);
+  assert.equal(requests[0].method,'PUT');
+  assert.deepEqual(await requests[0].json(),{role:'customer',token});
+  requests=fixture({state:'removed'});
+  await api.removePushDevice(native,id);
+  assert.equal(requests[0].method,'DELETE');
+  await assert.rejects(api.registerPushDevice(native,id,'customer','bad'),rejected(400));
+  await assert.rejects(api.removePushDevice({mode:'browser'},id),rejected(400));
+  fixture({state:'registered'});
+  await assert.rejects(api.removePushDevice(native,id),rejected(503));
+  fixture({error:'unavailable'},503);
+  await assert.rejects(api.registerPushDevice(native,id,'captain',token),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

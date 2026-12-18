@@ -9,12 +9,14 @@ import { fulfillmentOperations } from "./operations/fulfillment";
 import { identitySessionOperations } from "./operations/identity-sessions";
 export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
 import { identityOperations } from "./operations/identity";
+import { pushDeviceOperations } from "./operations/push-devices";
 import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 export type * from "./contracts";
+export type { PushRole } from "./operations/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
 export type { OrderAudio, OrderMessage, OrderMessagePage,OrderMessageNotification,OrderMessageNotifications,OrderMessageHistory,OrderMessageHistoryItem } from "./operations/messages";
 export { validOrderMessageBody } from "./operations/messages";
@@ -42,6 +44,7 @@ export function productClient(
     ...catalogOperations(context),
     ...ordersOperations(context),
     ...messageOperations(context),
+    ...pushDeviceOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
     ...checkoutOperations(context),

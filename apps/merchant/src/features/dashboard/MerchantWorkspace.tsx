@@ -8,6 +8,7 @@ import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-
 import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
+import { PushDeviceRegistration, PushDeviceSettings, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useEffect,useMemo,useRef,useState } from 'react';
@@ -412,7 +413,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  async function logout(){
   if(!client||!session||busy)return;setBusy(true);setError('');clearData();setQuery('');setLogoutPending(true);setPending(null);rememberCatalogue(null);setAccount(undefined);setWallets([]);setWalletState('unavailable');
   storedSession.remember(null);
-  try{await client.logout(session);clearSession()}
+  try{await unlinkPushDevice(client,session,'merchant');await client.logout(session);clearSession()}
   catch{setError('تعذر تأكيد إبطال الجلسة. أعد محاولة تسجيل الخروج.')}
   finally{setBusy(false)}
  }
@@ -423,6 +424,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas" direction="rtl">
+ {session&&client&&!logoutPending?<PushDeviceRegistration role="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor role="merchant" client={client} session={session} storeId={selected.id}/>:null}
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
@@ -530,6 +532,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
        <Stack background="surface" radius="card" padding="lg" gap="md">
         <Button compact variant="ghost" onPress={()=>setSecurityOpen(false)}>إغلاق</Button>
+        <PushDeviceSettings role="merchant" client={client} session={session}/>
         <ForegroundAlertSettings role="merchant"/>
         <PasswordPanel key={client.context(session)} client={client} session={session}/>
        </Stack>

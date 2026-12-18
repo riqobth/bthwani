@@ -170,6 +170,30 @@ truth if local delivery fails. This feature does not provide FCM/APNs
 delivery when the app is backgrounded or closed. Web retains the in-app inbox.
 Physical notification behavior remains unverified.
 
+Android background push has an opt-in device registration and a durable
+outbox for order messages and eligible Captain offers. The worker rechecks
+recipient eligibility, leases work, retries transient or unknown outcomes,
+and removes unregistered tokens. An unknown provider outcome can produce a
+duplicate notification. Payloads contain generic text and the device token,
+with no order or personal details. Registrations expire after 30 days
+without refresh. Logout attempts to unlink the device before ending the
+session, and an unavailable server can delay that unlink.
+
+The worker is disabled unless `BTHWANI_FCM_PROJECT_ID` is explicitly set.
+Its Google Application Default Credentials must have permission to send
+FCM messages for that project. Prefer a dedicated keyless workload identity.
+Do not create or commit private keys. An owner must authorize the service
+identity and IAM permissions before enabling delivery. The device must
+have a compatible native build and notification permission. iOS APNs and
+background support-case notifications are not implemented. No real FCM
+message has been sent in qualification. See
+[FCM HTTP v1 authorization](https://firebase.google.com/docs/cloud-messaging/send/v1-api)
+and [Expo native tokens](https://docs.expo.dev/versions/v58.0.0/sdk/notifications/).
+
+The local PostgreSQL fixture checks recipient scope, lease/retry behavior,
+registration removal and Captain offers. Provider outcomes are tested against
+a local HTTP server. Physical delivery remains unverified.
+
 No EAS remote build has been started. Before requesting one, finish the
 affected product journeys and their backend authorization, data handling,
 failure recovery and local verification. Device-only behavior remains

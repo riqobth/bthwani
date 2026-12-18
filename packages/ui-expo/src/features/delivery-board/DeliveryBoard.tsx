@@ -4,6 +4,7 @@ import { ScrollView,View } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
 import { Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
+import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
 import { PasswordPanel } from './PasswordPanel';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
@@ -34,7 +35,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();
  if(!visible)return null;
- return <View style={{flex:1,direction:"ltr",flexDirection:workspaceSidebar?"row-reverse":"column"}}>{session&&client&&!logoutPending?<ForegroundAlertMonitor role={role} client={client} session={session}/>:null}{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
+ return <View style={{flex:1,direction:"ltr",flexDirection:workspaceSidebar?"row-reverse":"column"}}>{session&&client&&!logoutPending?<PushDeviceRegistration role={role} client={client} session={session}/>:null}{session&&client&&!logoutPending?<ForegroundAlertMonitor role={role} client={client} session={session}/>:null}{workspaceSidebar}<View style={{flex:1}}><ScrollView style={{flex:1,backgroundColor:theme.canvas}} keyboardShouldPersistTaps="handled"
   contentContainerStyle={{paddingHorizontal:spacing.lg,paddingTop:workspaceHeader?spacing.lg:spacing.xxl,paddingBottom:spacing.page}}>
   <Stack width="100%" maxWidth={workspaceHeader?1440:layout.mobile.maxContent} alignSelf="center" gap="lg">
    {workspaceHeader??<Stack background="brand" radius="panel" padding="xl" gap="sm">
@@ -60,6 +61,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}
+      {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PushDeviceSettings role={role} client={client} session={session}/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<ForegroundAlertSettings role={role}/>:null}
       {showAccountSecurity&&(!workspaceHeader||workspaceAccount)?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
      </Stack>:null}

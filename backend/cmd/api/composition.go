@@ -12,6 +12,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/geography"
 	"github.com/riqobth/bthwani/backend/internal/modules/identity"
 	"github.com/riqobth/bthwani/backend/internal/modules/merchants"
+	"github.com/riqobth/bthwani/backend/internal/modules/notifications"
 	"github.com/riqobth/bthwani/backend/internal/modules/support"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -19,6 +20,7 @@ import (
 // api composes admitted domain adapters; no storage bindings or business implementation.
 type api struct {
 	*identity.Identity
+	*notifications.Notifications
 	*merchants.Merchants
 	*catalog.Catalog
 	*commerce.Commerce
@@ -34,7 +36,7 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
-	return api{Identity: i, Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
+	return api{Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),

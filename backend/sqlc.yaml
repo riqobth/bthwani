@@ -81,3 +81,12 @@ sql:
         out: internal/modules/discovery/internal/queries
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/notifications/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/notifications/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true

@@ -3,6 +3,7 @@ import { AppState,Platform } from 'react-native';
 import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
 import { startBoardPolling } from './board-polling';
+import { unlinkPushDevice } from '../push-devices/PushDevices';
 import { nativeDevelopmentSession } from '../dev-session';
 
 export type Client = ReturnType<typeof productClient>;
@@ -83,6 +84,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    }else if(kind==='logout'&&session){
     setRows(null);setAccount(undefined);setLogoutPending(true);
     stored.remember(null);
+    await unlinkPushDevice(client,session,role);
     await client.logout(session);
     setSession(null);setLogoutPending(false);setEmail('');
    }else if(write){

@@ -4,9 +4,12 @@ import { Platform } from 'react-native';
 export const available = true;
 const channel = 'bthwani-foreground';
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false
-  })
+  // Foreground updates are handled by the opt-in local inbox monitor.
+  // Background FCM notifications are presented by Android.
+  handleNotification: async notification => {
+    const show = notification.request.trigger?.type !== 'push';
+    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: false, shouldSetBadge: false };
+  }
 });
 export async function permissionGranted() {
   return (await Notifications.getPermissionsAsync()).granted;
