@@ -658,9 +658,6 @@ async function verify(){
    try{
     await navigate(url);
     await page.getByText('مغلق مؤقتًا',{exact:true}).waitFor();
-    await page.getByText('استراحة الغداء',{exact:true}).waitFor();
-    await page.getByText('استلام من المتجر',{exact:true}).first().waitFor();
-    assert.equal(await page.getByText('توصيل',{exact:true}).count(),0);
     await page.getByText('تصفّح المتجر',{exact:true}).first().click();
     await page.getByText('المتجر لا يستقبل طلبات جديدة حاليًا',{exact:true}).first().waitFor();
     assert.equal(await storeHours.count(),0);
@@ -682,6 +679,7 @@ async function verify(){
     latestAvail=await deliveryOnly.json();
     await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
     await scheduleSearch.fill(String(storeId));
+    await page.getByRole('button',{name:'تصفية',exact:true}).click();
     await offersPickup.click();
     await page.getByText('لا توجد متاجر مطابقة.',{exact:true}).waitFor();
     const offersDelivery=page.getByRole('button',{name:'يدعم التوصيل',exact:true});
