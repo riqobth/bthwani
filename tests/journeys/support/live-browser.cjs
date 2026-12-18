@@ -160,6 +160,14 @@ await buyer.getByText('العودة إلى المتاجر',{exact:true}).click()
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
 await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
+await buyer.getByRole('button',{name:'حالات الدعم',exact:true}).click();
+const caseSearch=buyer.getByLabel('البحث في حالات الصفحة',{exact:true});
+await caseSearch.fill('لا توجد حالة بهذا العنوان');
+await buyer.getByText('لا توجد حالات مطابقة في هذه الصفحة.',{exact:true}).waitFor();
+await caseSearch.fill(title);
+await buyer.getByRole('button',{name:new RegExp(title)}).waitFor();
+await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).click();
+assert.equal(await caseSearch.inputValue(),'');
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
 }finally{try{await coverage.finishAll()}finally{await browser.close()}}

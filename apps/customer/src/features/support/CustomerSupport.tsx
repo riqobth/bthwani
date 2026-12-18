@@ -5,12 +5,14 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
 import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
+import {searchSupportPage} from './support-page-search';
 
 type Command={requestId:string;subject:string;body:string};
 const pending=new WeakMap<Session,Map<string,Command>>();
 export function CustomerSupport({client,session,orderId}:{client:Client;session:Session;orderId?:number}){
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
+ const [query,setQuery]=useState('');
  const [creating,setCreating]=useState(!!orderId);
  const [list,setList]=useState<SupportCaseList>();
  const [detail,setDetail]=useState<SupportCasePage>();
@@ -67,6 +69,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
  }
  const lookupId=parseIntegerInput(lookup,1,Number.MAX_SAFE_INTEGER);
  const page=detail??list;
+ const visible=list?searchSupportPage(list.items,query):[];
  const tail=page?.items.at(-1);
  return <Stack gap="md" padding="md" background="surface" radius="card" testID="customer-support">
   <ItemTitle>دعم الطلبات</ItemTitle>
@@ -88,7 +91,12 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
     {[...detail.items].reverse().map(m=><Stack key={m.id} gap="xs" padding="sm" radius="medium" background={m.role==='customer'?'tint':'surface'}>
      <Body emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body>{m.body}</Body>
     </Stack>)}</>:!error?<Body role="status">جارٍ التحميل…</Body>:null:
-   list?list.items.length?list.items.map(c=><Button key={c.id} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>):<Body>لا توجد حالات دعم.</Body>:!error?<Body role="status">جارٍ التحميل…</Body>:null}
+   list?list.items.length?<Stack gap="xs">
+    <Field label="البحث في حالات الصفحة" value={query} onChangeText={setQuery}/>
+    {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الدعم</Button>:null}
+    {!visible.length?<Body role="status">لا توجد حالات مطابقة في هذه الصفحة.</Body>:null}
+    {visible.map(c=><Button key={c.id} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>)}
+   </Stack>:<Body>لا توجد حالات دعم.</Body>:!error?<Body role="status">جارٍ التحميل…</Body>:null}
   {!creating&&page?<Stack gap="xs">
    {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
    {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
