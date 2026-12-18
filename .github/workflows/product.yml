@@ -317,8 +317,15 @@ jobs:
         if: *with-analysis-toolchain
         name: Install locked client dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
-      - if: needs.scope.outputs.run_runtime == 'true'
-        <<: *go-cache
+      - name: Cache Go module and build stores for runtime
+        if: needs.scope.outputs.run_runtime == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-${{ hashFiles('backend/go.sum', 'tools/locked-migrate/go.sum') }}
+          restore-keys: go-${{ runner.os }}-${{ runner.arch }}-go1.27.5-
       - name: Check affected frontend or local tooling and selective Biome lint
         if: needs.scope.outputs.run_frontend == 'true'
         env:
