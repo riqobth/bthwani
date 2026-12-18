@@ -11,6 +11,24 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 const operatorBrand=themes.light.brand;
 
+const navigationGroups=[
+ {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview']]},
+ {key:'commerce',label:'المتاجر والمحتوى',items:[
+  ['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
+  ['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
+ ]},
+ {key:'operations',label:'التشغيل والدعم',items:[
+  ['support','دعم الطلبات','support'],['captains','إدارة الكباتن','captains'],
+  ['geography','المدن ومناطق الخدمة','geography'],
+ ]},
+ {key:'finance',label:'المالية',items:[
+  ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
+  ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],
+ ]},
+ {key:'account',label:'الحساب',items:[['security','أمان الحساب','security']]},
+] satisfies {key:string;label:string;items:[string,string,string][]}[];
+const links=navigationGroups.flatMap(group=>group.items);
+
 export function App() {
   const {token}=theme.useToken();
   const screens=Grid.useBreakpoint();
@@ -67,14 +85,6 @@ export function App() {
     );
   }
 
-  const links=[
-    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
-    ['content-reviews','مراجعات المتاجر','catalog'],['support','دعم الطلبات','support'],
-    ['merchants','إدارة التجار','merchants'],['captains','إدارة الكباتن','captains'],
-    ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
-    ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],['geography','المدن ومناطق الخدمة','geography'],
-    ['security','أمان الحساب','security'],
-  ] as const;
   const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
   const t=theme.getDesignToken();
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
@@ -84,7 +94,10 @@ export function App() {
    </div>
    <Menu mode="inline" selectedKeys={[active]} onClick={({key})=>navigate(key)}
     style={{background:'var(--operator-brand, '+operatorBrand+')',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
-    theme="dark" items={links.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>}))}/>
+    theme="dark" items={navigationGroups.map(group=>({
+     type:'group' as const,key:group.key,label:group.label,
+     children:group.items.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>})),
+    }))}/>
   </div>;
   const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
   return (
