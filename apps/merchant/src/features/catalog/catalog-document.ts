@@ -1,3 +1,6 @@
+// UTF-8 BOM helps spreadsheet applications display Arabic correctly.
+export const catalogTemplate = '\uFEFFtitle,unit,priceMinor,currency,stockQty\r\nخبز عربي,رغيف,250,YER,10\r\n';
+
 export type CatalogDocumentRow = {
   title: string;
   unit: string;

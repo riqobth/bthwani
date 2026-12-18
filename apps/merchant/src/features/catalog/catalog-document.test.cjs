@@ -1,9 +1,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { parseCatalogDocument } = require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+const { parseCatalogDocument, catalogTemplate } = require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
   'apps/merchant/src/features/catalog/catalog-document.js'));
 const header = 'title,unit,priceMinor,currency,stockQty';
+test('downloadable template is directly importable', () => {
+  assert.deepEqual(parseCatalogDocument(catalogTemplate), [
+    { title: 'خبز عربي', unit: 'رغيف', priceMinor: 250, currency: 'YER', stockQty: 10 }
+  ]);
+});
 test('reads bounded UTF-8 CSV with BOM, quotes and CRLF', () => {
   assert.deepEqual(parseCatalogDocument('\uFEFF' + header + '\r\n"خبز, طازج","حبة ""كبيرة""",250,YER,3\r\n'),
     [{ title: 'خبز, طازج', unit: 'حبة "كبيرة"', priceMinor: 250, currency: 'YER', stockQty: 3 }]);
