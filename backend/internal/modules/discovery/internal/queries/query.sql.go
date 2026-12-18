@@ -43,3 +43,31 @@ func (q *Queries) ListFavorites(ctx context.Context, arg ListFavoritesParams) ([
 	err := row.Scan(&result)
 	return result, err
 }
+
+const orderStoreRating = `-- name: OrderStoreRating :one
+SELECT discovery.order_store_rating($1::uuid,$2::bigint,$3::integer)::jsonb AS result
+`
+
+type OrderStoreRatingParams struct {
+	Subject pgtype.UUID
+	Target  int64
+	Desired pgtype.Int4
+}
+
+func (q *Queries) OrderStoreRating(ctx context.Context, arg OrderStoreRatingParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, orderStoreRating, arg.Subject, arg.Target, arg.Desired)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeRating = `-- name: StoreRating :one
+SELECT discovery.store_rating($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) StoreRating(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeRating, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}

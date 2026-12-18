@@ -326,6 +326,11 @@ try:
     create=lambda who,reason='damaged_item':call(url,review_path,'PUT',{'reason':reason},token(who[1]))
     acknowledge=lambda who:call(url,ack,'PUT',{'action':'acknowledge'},token(who[1]))
     check('incomplete order cannot be reported and has no review',create(b)[0]==409 and acknowledge(a)[0]==404)
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     rating_path=f'/me/order-store-ratings/{order_id}'
+     check('incomplete orders cannot receive Store ratings',
+      get(rating_path,b[1])[0]==409 and call(url,rating_path,'PUT',{'score':4},token(b[1]))[0]==409)
+
     credit={'requestId':'d9730000-0000-4000-8000-000000000002','personId':2,'amountMinor':500,'currency':'YER'}
     assert call(url,'/operator/wallets/credit','POST',credit,token(c[1]))[0]==200
     assert call(url,order_path+'/pay','POST',{'requestId':'d9730000-0000-4000-8000-000000000003'},token(b[1]))[0]==200
@@ -334,6 +339,26 @@ try:
      st,done=call(url,store_orders+f'/{order_id}/transition','POST',{'action':action,'revision':revision},token(a[1]))
      assert st==200
     assert done['status']=='completed'
+    if sys.argv[1:]==['--after-delivery-review-only']:
+     rating=f'/me/order-store-ratings/{order_id}'
+     public=f'/public/stores/{f_store_id}/rating'
+     check('completed order rating is private and public summary starts empty',
+      get(rating,b[1])==(200,{'orderId':order_id,'storeId':f_store_id,'score':None}) and
+      get(rating,a[1])[0]==404 and call(url,rating)[0]==401 and get(public)==(200,{'storeId':f_store_id,'count':0,'total':0}))
+     check('rating rejects foreign orders and invalid scores',
+      call(url,rating,'PUT',{'score':4},token(a[1]))[0]==404 and
+      call(url,rating,'PUT',{'score':0},token(b[1]))[0]==400 and
+      call(url,rating,'PUT',{'score':6},token(b[1]))[0]==400)
+     if os.environ.get('BTHWANI_RATING_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/store-rating-browser.cjs'],
+       input=json.dumps([url,*b[2:],order_id,f_store_id]),text=True,timeout=100,check=True)
+     rate=lambda score:call(url,rating,'PUT',{'score':score},token(b[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      ratings=list(pool.map(rate,[4,4]))
+     check('rating replay is idempotent and a conflicting score is rejected',
+      ratings[0]==ratings[1] and ratings[0][0]==200 and rate(5)[0]==409 and
+      get(public)==(200,{'storeId':f_store_id,'count':1,'total':4}) and get(rating,b[1])[1]['score']==4)
+
     def state():
      return sql("""SELECT md5(concat_ws('|',
        (SELECT jsonb_agg(to_jsonb(o) ORDER BY id) FROM commerce.orders o),

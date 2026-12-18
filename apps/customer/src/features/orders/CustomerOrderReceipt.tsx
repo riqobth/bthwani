@@ -3,6 +3,7 @@ import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
 import { Body, Button, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
+import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import { CustomerOrderSummary } from './CustomerOrder';
 
 type Receipt = Order | 'missing' | 'unavailable';
@@ -36,12 +37,13 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
   empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink/>}
   load={load} onLogout={onLogout}
-  render={([entry],_send,busy,commit)=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
+  render={([entry],_send,busy,commit,reader)=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
    {entry==='unavailable'?<Body role="status" align="right">تعذّر تحميل الإيصال. حاول التحديث.</Body>:
     !entry||entry==='missing'?<Body role="status" align="right">هذا الطلب غير متاح لهذا الحساب.</Body>:
     <>
      <CustomerOrderSummary order={entry}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
+     {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
     </>}
   </Stack>}/>;

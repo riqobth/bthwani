@@ -639,6 +639,12 @@ try:
               result[0]==0 and version()=="91" and before_eligibility==committed_order_state()
               and before_reservation_page==sql(reservation_snapshot)
               and sql("SELECT has_function_privilege('scope_runtime','support.escalate(uuid,bigint,uuid,text)','EXECUTE') AND NOT has_table_privilege('scope_runtime','support.escalations','SELECT,INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','support.escalation_json(support.escalations)','EXECUTE')")=="t")
+        result=finish(start(migrations,92))
+        if result[0]: print("Store rating migration diagnostic",result[2][-2000:],flush=True)
+        check("v92 preserves obligations and protects Store ratings",
+              result[0]==0 and version()=="92" and before_eligibility==committed_order_state()
+              and before_reservation_page==sql(reservation_snapshot)
+              and sql("SELECT has_function_privilege('scope_runtime','discovery.order_store_rating(uuid,bigint,integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','discovery.store_ratings','SELECT,INSERT,UPDATE,DELETE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

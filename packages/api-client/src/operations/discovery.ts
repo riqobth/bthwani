@@ -28,6 +28,26 @@ import { parseActiveServiceArea,parsePublished } from "../validation/stores";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    storeRating: (id:number) => bounded(async(signal)=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/rating',{signal,params:{path:{id}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||v.storeId!==id||!Number.isSafeInteger(v.count)||!Number.isSafeInteger(v.total)||v.count<0||
+        v.total<v.count||v.total>5*v.count)throw new ServiceError(503);
+      return v;
+    }),
+    orderStoreRating:(s:Session,id:number,score?:number)=>bounded(async(signal)=>{
+      if(!storeId(id)||(score!==undefined&&(!Number.isInteger(score)||score<1||score>5)))throw new ServiceError(400);
+      const params={path:{id}},headers=writeHeaders(s);
+      const r=score===undefined?await api.GET('/me/order-store-ratings/{id}',{signal,headers,params}):
+       await api.PUT('/me/order-store-ratings/{id}',{signal,headers,params,body:{score}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||v.orderId!==id||!storeId(v.storeId)||(v.score!==null&&(!Number.isInteger(v.score)||v.score<1||v.score>5))||
+       (score!==undefined&&v.score!==score))throw new ServiceError(503);
+      return v;
+    }),
     marketplace: () =>
       bounded(async (signal) => {
         const r = await api.GET("/public/stores", {
