@@ -29,6 +29,11 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
   if(command)commands.set(pendingKey,command);else commands.delete(pendingKey);
   setPending(command);
  },[session,pendingKey]);
+ const accessEpoch=useRef(0);
+ const clearPrivateDraft=useCallback(()=>{
+  accessEpoch.current++;
+  setDraft('');setAudio(null);setDocument(null);remember(null);
+ },[remember]);
  const [sending,setSending]=useState(false);
  const [recording,setRecording]=useState(false);
  const writing=useRef(false);
@@ -53,7 +58,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
     if(!live)return;
     setRead({key,page:'unavailable'});
     if(error instanceof ServiceError&&[401,403,404].includes(error.status)){
-     setDraft('');setAudio(null);remember(null);setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
+     clearPrivateDraft();setNotice('لم تعد المحادثة متاحة لهذا الحساب.');
      return;
     }
    }
@@ -61,7 +66,7 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
   }
   void load();
   return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
- },[open,sending,client,session,orderId,storeId,before,key,remember]);
+ },[open,sending,client,session,orderId,storeId,before,key,clearPrivateDraft]);
  async function send(){
   if(writing.current||recording||picking||!canSend&&!pending)return;
   const body=draft.trim();
@@ -77,15 +82,17 @@ export function OrderConversation({client,session,orderId,storeId,canSend,initia
    setBefore(undefined);setBack([]);setVersion(n=>n+1);
   }catch(error){
    if(error instanceof ServiceError&&[400,401,403,404,409].includes(error.status)){
-    remember(null);setNotice('تعذّر إرسال الرسالة. حدّث المحادثة وتحقق من حالة الطلب.');
+    if([401,403,404].includes(error.status))clearPrivateDraft();else remember(null);
+    setNotice('تعذّر إرسال الرسالة. حدّث المحادثة وتحقق من حالة الطلب.');
    }else setNotice('لم يتأكد الإرسال. أعد محاولة الرسالة نفسها للتحقق منها.');
    setVersion(n=>n+1);
   }finally{writing.current=false;setSending(false)}
  }
  async function selectDocument(){
   if(picking||sending||recording||pending)return;
+  const epoch=accessEpoch.current;
   setPicking(true);setNotice('');
-  try{const doc=await pickOrderDocument();if(doc)setDocument(doc)}
+  try{const doc=await pickOrderDocument();if(doc&&epoch===accessEpoch.current)setDocument(doc)}
   catch{setNotice('تعذّر اختيار المستند. اختر ملف PDF لا يتجاوز 1 ميغابايت.')}
   finally{setPicking(false)}
  }
