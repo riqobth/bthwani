@@ -1,5 +1,5 @@
 import { layout,spacing } from '@bthwani/design-tokens';
-import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu } from 'antd';
+import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {themes} from '@bthwani/design-tokens';
@@ -7,9 +7,7 @@ import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
 import { useOperatorSession } from '../features/session/useOperatorSession';
 
-const Title = Typography.Title;
 
-type AuthState = 'checking' | 'unauthenticated' | 'forbidden' | 'ready' | 'error';
 
 const operatorBrand=themes.light.brand;
 
@@ -18,6 +16,8 @@ export function App() {
   const screens=Grid.useBreakpoint();
   const [active,setActive]=useState('overview');
   const [drawer,setDrawer]=useState(false);
+  const [search,setSearch]=useState("");
+  const [overviewSearch,setOverviewSearch]=useState("");
   const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
     return (
@@ -74,7 +74,7 @@ export function App() {
     ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],['geography','المدن ومناطق الخدمة','geography'],
     ['security','أمان الحساب','security'],
   ] as const;
-  const navigate=(key:string)=>{setActive(key);setDrawer(false);window.scrollTo({top:0});};
+  const navigate=(key:string)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");window.scrollTo({top:0});};
   const t=theme.getDesignToken();
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
    <div style={{padding:spacing.xl,color:themes.light.onBrand,background:operatorBrand}}>
@@ -93,25 +93,38 @@ export function App() {
        <Layout.Header style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
         height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
         justifyContent:'space-between',gap:spacing.md,flexWrap:'wrap'}}>
-        <Space>
+        <div className="operator-header-start">
          {!screens.lg?<Button aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
-         <Typography.Text strong>لوحة المشغل</Typography.Text>
-        </Space>
+         <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
+          options={[
+           ...links.filter(([,label])=>search&&label.includes(search.trim())).map(([key,label])=>({value:'section:'+key,label})),
+           ...submissions.filter(s=>search&&[s.name,s.city,String(s.id)].some(v=>v.includes(search.trim()))).slice(0,8)
+            .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city})),
+          ]}
+          onSelect={value=>{
+           if(value.startsWith('section:'))navigate(value.slice(8));
+           else {const store=submissions.find(s=>'store:'+s.id===value);if(store){navigate('overview');setOverviewSearch(store.name);}}
+          }}>
+          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر قيد المراجعة" aria-label="البحث في الأقسام والمتاجر"/>
+         </AutoComplete>
+        </div>
         <Space wrap>
-         {active==="overview"||active==="stores"?<Button icon={<OperatorIcon name="refresh" size={17}/>} loading={loadingQueue} onClick={()=>void loadQueue()}>تحديث القائمة</Button>:null}
-         <Button icon={<OperatorIcon name="security" size={17}/>} onClick={()=>navigate('security')}>الحساب</Button>
-         <Button loading={loggingOut} onClick={()=>void handleLogout()}>تسجيل الخروج</Button>
+         <Tooltip title="حالات الدعم المفتوحة"><Button aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Tooltip>
+         <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
+          onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
+          <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>
+         </Dropdown>
         </Space>
        </Layout.Header>
        <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
-         <div>
+         <div className={active==="overview"?"operator-page-heading":undefined}>
           <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
-          activeKey={active} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} search={overviewSearch} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

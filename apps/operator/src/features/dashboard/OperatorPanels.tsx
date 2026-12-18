@@ -1,6 +1,6 @@
-import {
-  type Session,
-  type StoreSubmission,
+import type {
+  Session,
+  StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
 import { Tabs } from "antd";
@@ -35,6 +35,7 @@ type Props = {
   submissions: StoreSubmission[];
   loadingQueue: boolean;
   activeKey: string;
+  search: string;
   onNavigate: (key:string)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
@@ -45,6 +46,7 @@ export function OperatorPanels({
   submissions,
   loadingQueue,
   activeKey,
+  search,
   onNavigate,
   onReload,
   onUnauthorized,
@@ -55,7 +57,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"مركز العمليات",children:<OperationsOverview submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"مركز العمليات",children:<OperationsOverview search={search} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
