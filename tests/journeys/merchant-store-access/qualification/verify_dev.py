@@ -308,6 +308,30 @@ try:
      get(base+'?before='+str(f_store_id),b[1])[1]['items']==[] and get(base+'?before=0',b[1])[0]==400)
     check('removal is idempotent and no Store existence is disclosed on delete',remove(b)==remove(b) and
      not get(path,b[1])[1]['saved'] and call(url,base+'/9007199254740991','DELETE',None,token(b[1]))[0]==200)
+    if os.environ.get('BTHWANI_PASSWORD_BROWSER')=='1':
+     stage='synthetic password change'
+     new=secrets.token_urlsafe(30)
+     d=register(4)
+     with tempfile.TemporaryDirectory(prefix='bthwani-password-client-') as td:
+      out=pathlib.Path(td)
+      compiler=ROOT/'apps/merchant/node_modules/.bin/tsc'
+      run(str(compiler),'--ignoreConfig','--module','Node16','--target','ES2022','--strict','--skipLibCheck','--esModuleInterop','--rootDir',str(ROOT/'packages/api-client/src'),'--outDir',str(out),str(ROOT/'packages/api-client/src/index.ts'))
+      (out/'package.json').write_text('{"type":"commonjs"}')
+      (out/'node_modules').symlink_to(ROOT/'packages/api-client/node_modules',target_is_directory=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-native.cjs'],input=json.dumps([str(out/'index.js'),kurl,b[1],new]),text=True,timeout=30,check=True)
+     def verify_password(who,password):
+      st,flow=call(kurl,'/self-service/login/api')
+      assert st==200
+      st,result=call(kurl,'/self-service/login?flow='+flow['id'],'POST',{'method':'password','identifier':who[2],'password':password})
+      return st,result
+     check('native new password authenticates same identity',verify_password(b,new)[1]['session']['identity']['id']==b[0])
+     check('old native password rejected',verify_password(b,b[3])[0] in (400,401))
+     nexts=[secrets.token_urlsafe(30) for _ in range(4)]
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/password-browser.cjs'],
+      input=json.dumps([url,[b[2],new,nexts[0]],[a[2],a[3],nexts[1]],[c[2],c[3],nexts[2]],[d[2],d[3],nexts[3]]]),text=True,timeout=180,check=True)
+     for who,password in zip([b,a,c,d],nexts):
+      check('browser new password authenticates same identity',verify_password(who,password)[1]['session']['identity']['id']==who[0])
+     check('old browser password rejected',verify_password(b,new)[0] in (400,401))
     print('FOCUSED RESULT',checks,'checks passed',flush=True)
     raise SystemExit(0)
 

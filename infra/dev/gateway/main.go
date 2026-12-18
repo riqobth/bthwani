@@ -129,6 +129,8 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 	mux.Handle("/self-service/login", ap)
 	mux.Handle("/self-service/registration/browser", ap)
 	mux.Handle("/self-service/registration", ap)
+	mux.Handle("/self-service/settings/browser", ap)
+	mux.Handle("/self-service/settings", ap)
 	mux.Handle("/self-service/logout/browser", ap)
 	mux.Handle("/self-service/logout", ap)
 	renderUI := func(w http.ResponseWriter, r *http.Request, allowPost bool) {

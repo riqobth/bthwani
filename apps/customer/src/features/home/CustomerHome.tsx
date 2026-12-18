@@ -87,7 +87,7 @@ export default function Customer() {
 
 
   return (
-    <DeliveryBoard<Account>
+    <DeliveryBoard<Account> showAccountSecurity
       enrollmentRole="customer"
       title="المتاجر"
       subtitle="اختر منتجاتك وتابع طلبك حتى الاستلام."

@@ -1,0 +1,30 @@
+import {useRef,useState} from 'react';
+import {Alert,Button,Card,Form,Input,Space} from 'antd';
+import {ServiceError,type productClient,type Session} from '@bthwani/api-client';
+
+export function PasswordPanel({client,session}:{client:ReturnType<typeof productClient>;session:Session}){
+ const [password,setPassword]=useState(''),[confirm,setConfirm]=useState('');
+ const [message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+ const writing=useRef(false);
+ async function save(){
+  if(writing.current||!password||password!==confirm)return;
+  writing.current=true;setBusy(true);setMessage('');
+  try{await client.changePassword(session,password);setMessage('تغيّرت كلمة المرور بنجاح.')}
+  catch(e){
+   setMessage(e instanceof ServiceError&&e.status===403?'سجّل الخروج ثم ادخل مجددًا للتحقق من هويتك.':
+    e instanceof ServiceError&&e.status===401?'انتهت الجلسة. سجّل الدخول مجددًا.':
+    e instanceof ServiceError&&e.status===400?'لم يقبل مزوّد الهوية كلمة المرور. اختر كلمة مرور أقوى.':
+    'لم يتأكد التغيير. سجّل الخروج وتحقق من الدخول قبل إعادة المحاولة.');
+  }finally{setPassword('');setConfirm('');writing.current=false;setBusy(false)}
+ }
+ return <Card title="أمان الحساب"><Space orientation="vertical" style={{width:'100%'}}>
+  {message?<Alert title={message} type="info"/>:null}
+  <Form layout="vertical" onFinish={()=>void save()}>
+   <Form.Item label="كلمة المرور الجديدة" htmlFor="new-password"><Input.Password id="new-password" autoComplete="new-password"
+    value={password} onChange={e=>setPassword(e.target.value)} disabled={busy}/></Form.Item>
+   <Form.Item label="تأكيد كلمة المرور الجديدة" htmlFor="confirm-password"><Input.Password id="confirm-password" autoComplete="new-password"
+    value={confirm} onChange={e=>setConfirm(e.target.value)} disabled={busy}/></Form.Item>
+   <Button type="primary" htmlType="submit" loading={busy} disabled={!password||password!==confirm}>حفظ كلمة المرور</Button>
+  </Form>
+ </Space></Card>;
+}

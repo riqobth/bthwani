@@ -1,6 +1,7 @@
 import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
 import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
+import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
@@ -391,6 +392,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      // biome-ignore lint/a11y/useValidAriaRole: EnrollmentPanel role is an enrollment domain prop, not an ARIA role
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
+    {!logoutPending&&client?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
     {!logoutPending&&wallets.length>0?<Body align="right">رصيد التاجر: {wallets.map(w=>`${w.balanceMinor} ${w.currency}`).join(' · ')}</Body>:null}
     {!logoutPending&&account?<Stack gap="xl" flexDirection={wide?'row':'column'}>
     <Stack gap="md" {...(wide?{flex:1}:{})}>

@@ -4,6 +4,7 @@ import {
   productClient,
 } from "@bthwani/api-client";
 import { Card, Tabs } from "antd";
+import { PasswordPanel } from "../auth/PasswordPanel";
 import { CaptainAdmissionPanel } from "../captains/CaptainAdmissionPanel";
 import { LedgerOverviewPanel } from "../finance/LedgerOverviewPanel";
 import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePanel";
@@ -40,6 +41,7 @@ export function OperatorPanels({
         tabPlacement={wide ? "start" : "top"}
         defaultActiveKey="stores"
         items={[
+          {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {

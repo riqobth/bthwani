@@ -4,6 +4,7 @@ import { ScrollView } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
 import { Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
+import { PasswordPanel } from './PasswordPanel';
 import { EnrollmentPanel } from '../enrollment/EnrollmentPanel';
 import type { EnrollmentRole } from '../enrollment/account-enrollment';
 import { useDeliveryBoard,type Client,type Send,type Commit } from './useDeliveryBoard';
@@ -15,12 +16,13 @@ type Props<T> = {
  subtitle:string;
  empty:string;
  onLogout?:()=>void;
+ showAccountSecurity?:boolean;
  load:(client:Client,session:Session)=>Promise<T[]|import('./board-polling').PartialBoardRead<T>>;
  market?:(api:Client,scope:string|undefined,busy:boolean,commit:Commit,rows:T[]|null,draftOwner:string|undefined,canEditDraft:boolean,session:Session|undefined)=>ReactNode;
  render:(items:T[],send:Send,busy:boolean,commit:Commit,reader:{client:Client;session:Session;scope:string|undefined})=>ReactNode;
 };
 
-export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout}:Props<T>){
+export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,showAccountSecurity}:Props<T>){
  const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load);
  const theme=useDesignTheme();
@@ -48,6 +50,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <>
      {!logoutPending?<Stack gap="md">
       <Button disabled={busy} onPress={refreshNow}>تحديث الآن</Button>
+      {showAccountSecurity?<PasswordPanel key={client.context(session)} client={client} session={session}/>:null}
       <EnrollmentPanel account={account} role={role} busy={busy} onEnroll={enroll}/>
       {rows===null?(account===undefined&&(!message||busy)?<Loading/>:null):rows.length?render(rows,send,busy,commit,{client,session,scope:client.context(session)}):
        <Body align="right" background="surface" radius="medium" padding="lg">{empty}</Body>}

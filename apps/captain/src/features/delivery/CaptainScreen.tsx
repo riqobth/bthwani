@@ -32,7 +32,7 @@ function Dispatch({board,send,busy,commit}:{board:Board;send:Send;busy:boolean;c
 }
 
 export default function Captain(){
- return <DeliveryBoard<Board> enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل المتاحة من بثواني والمتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
+ return <DeliveryBoard<Board> showAccountSecurity enrollmentRole="captain" title="مهام التوصيل" subtitle="مهامك وعروض التوصيل المتاحة من بثواني والمتاجر المنتسب إليها." empty="لا توجد مهام متاحة حاليًا."
   load={async(client,session)=>{
    // Apply server durations to a monotonic request start, not the device wall clock.
    const start=performance.now();
