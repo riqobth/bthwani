@@ -43,6 +43,7 @@ function Editor({client,session,id}:{client:ReturnType<typeof productClient>;ses
   {message?<Alert title={message} type="info" showIcon/>:null}
   {data?<>
    <Typography.Text>الحالة {data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Typography.Text>
+   {data.state==='published'&&data.publishedRevision===null?<Alert type="info" title="المظهر العام لجميع المتاجر هو المنشور حالياً."/>:null}
    <Select aria-label="القالب" value={draft.template} disabled={busy} onChange={template=>setDraft({...draft,template})}
     options={[{value:'classic',label:'تقليدي'},{value:'featured',label:'بارز'}]}/>
    <Input aria-label="اللون بصيغة HEX" value={draft.accent} disabled={busy} onChange={e=>setDraft({...draft,accent:e.target.value.toUpperCase()})}/>

@@ -1,3 +1,5 @@
+import {StoreDefaultsEditor} from '../appearance/StoreDefaultsEditor';
+import {ApplicationAppearancePanel} from '../appearance/ApplicationAppearancePanel';
 import {StoreAppearancePanel} from '../stores/StoreAppearancePanel';
 import type {
   Session,
@@ -20,6 +22,7 @@ import { StoreReviewQueue } from "../stores/StoreReviewQueue";
 const BROWSER_SESSION: Session = { mode: "browser" };
 export const sectionDescriptions: Record<string,string> = {
  appearance:"راجع مظهر المتاجر وانشر الإصدارات المعتمدة.",
+ "app-appearance":"أدر هوية التطبيقات وألوانها.",
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
@@ -62,6 +65,8 @@ export function OperatorPanels({
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
           {key:"overview",label:"مركز العمليات",children:<OperationsOverview search={search} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"store-default",label:"مظهر جميع المتاجر",children:<StoreDefaultsEditor client={client} session={BROWSER_SESSION}/>},
+          {key:"app-appearance",label:"مظهر التطبيقات",children:<ApplicationAppearancePanel client={client} session={BROWSER_SESSION}/>},
           {key:"appearance",label:"مظهر المتاجر",children:<StoreAppearancePanel client={client} session={BROWSER_SESSION}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},

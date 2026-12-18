@@ -18789,6 +18789,295 @@
           }
         }
       }
+    },
+    "/appearance/apps/{app}": {
+      "parameters": [
+        {
+          "name": "app",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetApplicationAppearance",
+        "responses": {
+          "200": {
+            "description": "Appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationAppearance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      }
+    },
+    "/operator/appearance/apps/{app}": {
+      "parameters": [
+        {
+          "name": "app",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "GetOperatorApplicationAppearance",
+        "responses": {
+          "200": {
+            "description": "Appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ChangeOperatorApplicationAppearance",
+        "responses": {
+          "200": {
+            "description": "Appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationAppearanceState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationAppearanceChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/merchant/appearance": {
+      "get": {
+        "operationId": "GetPersonalAppearance",
+        "responses": {
+          "200": {
+            "description": "Appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalAppearance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ChangePersonalAppearance",
+        "responses": {
+          "200": {
+            "description": "Appearance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalAppearance"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalAppearanceChange"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/appearance/store-default": {
+      "get": {
+        "operationId": "GetStoreDefaults",
+        "responses": {
+          "200": {
+            "description": "Store defaults",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDefaultsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        }
+      },
+      "post": {
+        "operationId": "ChangeStoreDefaults",
+        "responses": {
+          "200": {
+            "description": "Store defaults",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDefaultsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request failed"
+          },
+          "401": {
+            "description": "Request failed"
+          },
+          "403": {
+            "description": "Request failed"
+          },
+          "404": {
+            "description": "Request failed"
+          },
+          "409": {
+            "description": "Request failed"
+          },
+          "503": {
+            "description": "Request failed"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreDefaultsChange"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -23754,6 +24043,180 @@
           "command": {
             "type": "string",
             "pattern": "^(save|submit|publish|return|restore)$"
+          },
+          "value": {
+            "$ref": "#/components/schemas/StoreAppearance"
+          },
+          "restoreRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
+        }
+      },
+      "ApplicationAppearance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accent",
+          "personalAllowed"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "personalAllowed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApplicationAppearanceState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "draft",
+          "published",
+          "publishedRevision",
+          "history"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/ApplicationAppearance"
+          },
+          "published": {
+            "$ref": "#/components/schemas/ApplicationAppearance"
+          },
+          "publishedRevision": {
+            "type": "string",
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ApplicationAppearanceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "command"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "command": {
+            "type": "string",
+            "pattern": "^(save|publish|restore)$"
+          },
+          "value": {
+            "$ref": "#/components/schemas/ApplicationAppearance"
+          },
+          "restoreRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$"
+          }
+        }
+      },
+      "PersonalAppearance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "accent",
+          "allowed",
+          "effectiveAccent"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "accent": {
+            "type": "string",
+            "nullable": true
+          },
+          "allowed": {
+            "type": "boolean"
+          },
+          "effectiveAccent": {
+            "type": "string"
+          }
+        }
+      },
+      "PersonalAppearanceChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "accent"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "accent": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "StoreDefaultsState": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "draft",
+          "published",
+          "publishedRevision",
+          "history"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "draft": {
+            "$ref": "#/components/schemas/StoreAppearance"
+          },
+          "published": {
+            "$ref": "#/components/schemas/StoreAppearance"
+          },
+          "publishedRevision": {
+            "type": "string",
+            "nullable": true
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "StoreDefaultsChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "command"
+        ],
+        "properties": {
+          "revision": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$"
+          },
+          "command": {
+            "type": "string",
+            "pattern": "^(save|publish|restore)$"
           },
           "value": {
             "$ref": "#/components/schemas/StoreAppearance"

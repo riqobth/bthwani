@@ -1,6 +1,7 @@
 import {StoreAppearanceEditor} from '../stores/StoreAppearanceEditor';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
+import {PersonalAppearanceEditor} from '../appearance/PersonalAppearanceEditor';
 import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
 import {WorkspaceNavigation,StoreChooserNavigation,type WorkspaceSection} from './WorkspaceNavigation';
 import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
@@ -90,7 +91,7 @@ export default function Merchant(){
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
 function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
- const {appearance,setAppearance}=useDesignAppearance();
+ const {appearance,setAppearance,setPersonalAccent}=useDesignAppearance();
  const {width,height}=useWindowDimensions();
  const wide=width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
@@ -102,6 +103,12 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[isWeb]);
  const [password,setPassword]=useState('');
  const [session,setSession]=useState<Session|null>(initial);
+ const [personalOpen,setPersonalOpen]=useState(false);
+ useEffect(()=>{
+  let live=true;setPersonalAccent(null);
+  if(client&&session)void client.personalAppearance(session).then(v=>{if(live)setPersonalAccent(v.accent)},()=>{});
+  return ()=>{live=false;setPersonalAccent(null)};
+ },[client,session,setPersonalAccent]);
  const [stores,setStores]=useState<Store[]>([]);
  const [account,setAccount]=useState<AccountState>(undefined);
  const [selected,setSelected]=useState<Store|null>(null);
@@ -172,7 +179,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setDraftName(unresolved.draft.name);
  }
  const [section,setSection]=useState<WorkspaceSection>('overview');
- const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'|'appearance'>('details');
+ const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'|'appearance' >('details');
  const theme=useDesignTheme();
  const [securityOpen,setSecurityOpen]=useState(false);
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
@@ -450,6 +457,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
     {!logoutPending&&account?<Stack gap="lg">
+     <Button variant="ghost" onPress={()=>setPersonalOpen(v=>!v)}>{personalOpen?'إغلاق مظهر التطبيق':'مظهر تطبيق التاجر'}</Button>
+     {personalOpen&&client&&session?<PersonalAppearanceEditor client={client} session={session}/>:null}
      {selected?<Stack gap="lg">
       {!wide?header:null}
       <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
@@ -467,7 +476,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
           </Stack>
           <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع'],['appearance','المظهر']] as const).map(([id,label])=>
+           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع'],['appearance','مظهر المتجر']] as const).map(([id,label])=>
             <Button key={id} compact selected={settingsSection===id} variant={settingsSection===id?'tonal':'ghost'}
              onPress={()=>setSettingsSection(id)}>{label}</Button>)}
           </Stack>

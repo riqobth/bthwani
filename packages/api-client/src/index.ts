@@ -20,6 +20,8 @@ import { ordersOperations } from "./operations/orders";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
+import { applicationAppearanceOperations } from "./operations/application-appearance";
+export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./operations/application-appearance";
 import { storeAppearanceOperations } from "./operations/store-appearance";
 export { validStoreAppearance,defaultStoreAppearance } from "./operations/store-appearance";
 export type { StoreAppearance,StoreAppearanceState,StoreAppearanceChange } from "./operations/store-appearance";
@@ -50,6 +52,7 @@ export function productClient(
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
     ...storeAppearanceOperations(context),
+    ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
     ...messageOperations(context),

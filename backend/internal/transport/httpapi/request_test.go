@@ -60,3 +60,20 @@ func TestSharedErrorResponse(t *testing.T) {
 		}
 	}
 }
+
+func TestNullableObjectFields(t *testing.T) {
+	for _, tc := range []struct {
+		body  string
+		valid bool
+	}{
+		{`{"revision":"1","accent":null}`, true},
+		{`{"revision":null,"accent":null}`, false},
+		{`{"revision":"1"}`, false},
+		{`{"revision":"1","accent":null,"accent":"#176344"}`, false},
+	} {
+		_, ok := DecodeNullableObjectFields(strings.NewReader(tc.body), 1024, []string{"accent"}, "revision", "accent")
+		if ok != tc.valid {
+			t.Errorf("%s: got %v", tc.body, ok)
+		}
+	}
+}

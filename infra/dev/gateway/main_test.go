@@ -224,6 +224,7 @@ func TestGatewayUnavailableService(t *testing.T) {
 				}
 			}
 			request("/stores", http.StatusNoContent)
+			request("/appearance/apps/customer", http.StatusNoContent)
 			request("/", http.StatusOK)
 			if tc.stopAPI {
 				api.Close()

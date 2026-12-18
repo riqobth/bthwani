@@ -15,5 +15,5 @@ function AppRoutes(){
 
 export default function Layout(){
  const [calendar]=useCalendars();
- return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider initialAppearance={Platform.OS==='web'?'light':'system'}><AppRoutes/></ThemeProvider></ProductTimeProvider></PlatformDirection>;
+ return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="merchant" initialAppearance={Platform.OS==='web'?'light':'system'}><AppRoutes/></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

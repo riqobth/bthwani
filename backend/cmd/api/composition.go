@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riqobth/bthwani/backend/internal/modules/appearance"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
@@ -19,6 +20,7 @@ import (
 
 // api composes admitted domain adapters; no storage bindings or business implementation.
 type api struct {
+	*appearance.Appearance
 	*identity.Identity
 	*notifications.Notifications
 	*merchants.Merchants
@@ -36,7 +38,7 @@ var _ httpapi.ServerInterface = api{}
 func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	i := identity.New(db, identityURL, client)
 	m := merchants.New(db, i.RequireSubject, i.RequireOperator, i.RequirePersonID, i.RequireLinkedPersonID)
-	return api{Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
+	return api{Appearance: appearance.New(db, i.RequireSubject, i.RequireOperator), Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, m.OwnsStore),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),

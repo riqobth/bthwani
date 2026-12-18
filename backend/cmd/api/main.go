@@ -128,6 +128,7 @@ func main() {
 			return minimizeSessionResponse(r)
 		}}
 	mux := http.NewServeMux()
+	mux.Handle("/appearance/", productRoutes)
 	mux.Handle("/stores", productRoutes)
 	mux.Handle("/stores/", productRoutes)
 	mux.Handle("/orders", productRoutes)

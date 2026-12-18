@@ -114,6 +114,7 @@ func buildHandler(public, api, ui *url.URL, uiMode, repoRoot string, qualificati
 		return nil
 	}, ErrorHandler: unavailable}
 	mux := http.NewServeMux()
+	mux.Handle("/appearance/", ap)
 	mux.Handle("/stores", ap)
 	mux.Handle("/stores/", ap)
 	mux.Handle("/orders", ap)

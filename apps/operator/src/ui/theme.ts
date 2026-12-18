@@ -1,10 +1,10 @@
-import { themes, typography, font, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
+import { applicationTheme, typography, font, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
 import { theme, type ThemeConfig } from 'antd';
 
 // Ant Design derives its implementation-specific aliases from the product
 // contract. The renderer owns the mapping, never another palette.
-export function operatorTheme(mode:ThemeName,reducedMotion:boolean):ThemeConfig {
- const t=themes[mode];
+export function operatorTheme(mode:ThemeName,reducedMotion:boolean,accent?:string):ThemeConfig {
+ const t=applicationTheme(mode,accent);
  return {
   algorithm:seed=>({
    ...(mode==='dark'?theme.darkAlgorithm:theme.defaultAlgorithm)(seed),

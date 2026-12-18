@@ -30,6 +30,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   {message?<Body role="status">{message}</Body>:null}
   {!data?<Body>جارٍ تحميل المظهر أو تعذر تحميله.</Body>:<>
    <Body>الحالة {data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Body>
+   {data.state==='published'&&data.publishedRevision===null?<Body color="muted">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Body>:null}
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
     variant={draft.template===template?'tonal':'secondary'} disabled={busy} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
    <Field label="اللون بصيغة HEX" value={draft.accent} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>

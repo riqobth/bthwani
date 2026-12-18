@@ -68,7 +68,7 @@ export function App() {
   }
 
   const links=[
-    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],['appearance','مظهر المتاجر','stores'],
+    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],['appearance','مظهر المتاجر','stores'],['app-appearance','مظهر التطبيقات','overview'],['store-default','مظهر جميع المتاجر','stores'],
     ['content-reviews','مراجعات المتاجر','catalog'],['support','دعم الطلبات','support'],
     ['merchants','إدارة التجار','merchants'],['captains','إدارة الكباتن','captains'],
     ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
@@ -78,18 +78,18 @@ export function App() {
   const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
   const t=theme.getDesignToken();
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
-   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:operatorBrand}}>
+   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
     <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
     <div style={{fontSize:14}}>لوحة المشغل</div>
    </div>
    <Menu mode="inline" selectedKeys={[active]} onClick={({key})=>navigate(key)}
-    style={{background:operatorBrand,color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
+    style={{background:'var(--operator-brand, '+operatorBrand+')',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
     theme="dark" items={links.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>}))}/>
   </div>;
   const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
   return (
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
-      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:operatorBrand}}>{navigation}</Layout.Sider>:null}
+      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
       <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
        <Layout.Header style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
         height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',

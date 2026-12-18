@@ -717,6 +717,13 @@ try:
         with (SOURCE.parent/"tests/store_appearance.sql").open() as fixture:
             appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store appearance validates, scopes, publishes and restores revisions",appearance_fixture.returncode==0)
+        result=finish(start(migrations,102))
+        if result[0]: print("Application appearance migration diagnostic",result[2][-2000:],flush=True)
+        check("v102 installs application appearance without exposing tables",result[0]==0 and version()=="102"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','appearance.personal','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+            appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
