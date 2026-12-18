@@ -197,7 +197,7 @@ function planChecks(files, options = {}) {
   const fastSelfFile = (file) => /^infra\/dev\/check-fast/.test(file);
   const clientFile = (file) =>
     ROOT_BUILD_FILES.has(file) ||
-    /^(?:packages\/(?:api-client|ui-expo)\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores)\/)/.test(
+    /^(?:packages\/(?:api-client|ui-expo)\/|apps\/captain\/src\/features\/delivery\/|apps\/merchant\/src\/features\/(?:catalog|inventory|agreements|stores|auth|orders)\/|apps\/customer\/src\/features\/(?:discovery|cart|checkout|stores)\/)/.test(
       file,
     ) ||
     file ===

@@ -5,6 +5,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as SecureStore from 'expo-secure-store';
 import {nativeSessionFromToken,productClient,ServiceError} from '@bthwani/api-client';
+import {stopLocationCollection} from './stop-location';
 
 const task='bthwani-captain-live-location';
 const key='bthwani.captain.live-location.v1';
@@ -39,12 +40,12 @@ function connection(v:Saved){
 async function stopInternal(expectedSession?:string){
  const saved=await read();
  if(expectedSession&&saved?.sessionId!==expectedSession)return;
- // Stop native collection even if secure storage is unavailable.
- try{await SecureStore.deleteItemAsync(key,options)}catch{}
-
- update(null);
- try{if(await Location.hasStartedLocationUpdatesAsync(task))await Location.stopLocationUpdatesAsync(task)}catch{}
- if(saved){try{const {client,session}=connection(saved);await client.clearLiveLocation(session,saved.orderId)}catch{}}
+ await stopLocationCollection({
+  clearStorage:()=>SecureStore.deleteItemAsync(key,options),
+  stopNative:async()=>{if(await Location.hasStartedLocationUpdatesAsync(task))await Location.stopLocationUpdatesAsync(task)},
+  nativeStopped:()=>update(null),
+  clearRemote:async()=>{if(saved){const {client,session}=connection(saved);await client.clearLiveLocation(session,saved.orderId)}}
+ });
 }
 export function stopTracking(){return serial(stopInternal);}
 export function reconcileTracking(ids:number[]){return serial(async()=>{

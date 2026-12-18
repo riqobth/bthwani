@@ -16,7 +16,7 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
   if(trackingBusy||session.mode!=='native')return;
   setTrackingBusy(true);setTrackingError('');
   try{if(tracked===task.orderId)await stopTracking();else await startTracking(task.orderId,session.token);}
-  catch{setTrackingError('تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
+  catch{setTrackingError(tracked===task.orderId?'لم يتأكد إيقاف خدمة الموقع. أعد المحاولة أو أوقف إذن الموقع من إعدادات الجهاز.':'تعذّر بدء المشاركة. تحقق من أذونات الموقع والاتصال.');}
   finally{setTrackingBusy(false);}
  }
  const [show,setShow]=useState(false);
