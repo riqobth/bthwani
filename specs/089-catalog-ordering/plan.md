@@ -14,4 +14,6 @@ The Expo application uses TypeScript and the existing product controls. The cata
 
 ## Verification
 
-Client tests cover ordering, ties, source immutability and selection beyond a page boundary. Chrome exercises the rendered sequence, search and barcode navigation with intercepted synthetic responses. The stock request in that presentation test returns an unavailable response. Native ordering remains to be checked on devices.
+Client tests cover ordering, ties, source immutability and selection beyond a page boundary. Chrome exercises the rendered sequence, search and barcode navigation with intercepted synthetic responses. The stock request in that presentation test returns an unavailable response.
+
+The connected Android device opened the ordering controls and selected name ordering. Its synthetic Store contained one offer, so multi-offer ordering on native remains unverified.
