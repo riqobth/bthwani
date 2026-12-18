@@ -54,9 +54,11 @@ await buyer.getByText('إرسال الحالة',{exact:true}).click();
 await buyer.getByText('لم يتأكد الإرسال. أعد محاولة الطلب نفسه.',{exact:true}).waitFor();
 await buyer.getByText('إعادة محاولة الإرسال',{exact:true}).click();
 await buyer.getByText('سُجّلت حالة الدعم.',{exact:true}).waitFor();
-await op.getByText('دعم الطلبات',{exact:true}).first().click();
-await op.getByText(new RegExp(title+'.*طلب '+order.id)).first().click();
-await op.getByLabel('ملاحظة داخلية',{exact:true}).fill('ملاحظة تحقيق خاصة');
+await op.getByRole('tab',{name:'دعم الطلبات',exact:true}).click();
+await op.getByRole('button',{name:new RegExp(title+'.*طلب '+order.id)}).click();
+await op.getByRole('heading',{name:title+' · طلب '+order.id,exact:true}).waitFor();
+await op.getByText('لا توجد ملاحظات داخلية.',{exact:true}).waitFor();
+const noteInput=op.getByRole('textbox',{name:'ملاحظة داخلية',exact:true});
 let noteKey,noteCalls=0;
 await op.route('**/operator/support/cases/*/notes',async route=>{
  if(route.request().method()!=='POST')return route.continue();
@@ -65,7 +67,10 @@ await op.route('**/operator/support/cases/*/notes',async route=>{
  if(noteCalls===1){noteKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
  assert.equal(key,noteKey);return route.continue();
 });
-await op.getByText('حفظ ملاحظة داخلية',{exact:true}).click();
+await noteInput.click();
+await noteInput.pressSequentially('ملاحظة تحقيق خاصة');
+assert.equal(await noteInput.inputValue(),'ملاحظة تحقيق خاصة','the note draft must remain in the selected case');
+await op.getByRole('button',{name:'حفظ ملاحظة داخلية',exact:true}).click();
 await op.getByText('لم يتأكد التسجيل. أعد محاولة الملاحظة نفسها.',{exact:true}).waitFor();
 await op.getByText('إعادة محاولة الملاحظة',{exact:true}).click();
 await op.getByText('سُجّلت الملاحظة الداخلية.',{exact:true}).waitFor();
