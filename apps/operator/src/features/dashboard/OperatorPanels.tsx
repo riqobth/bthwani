@@ -164,6 +164,7 @@ export function OperatorPanels({
             label: "نقل الركاب",
             children: (
               <MobilityPanel
+                active={activeKey === "mobility"}
                 client={client}
                 session={BROWSER_SESSION}
                 onUnauthorized={onUnauthorized}

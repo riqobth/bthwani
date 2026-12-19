@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Button, Card, Empty, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -26,42 +26,72 @@ const statusMeta: Record<RideStatus, { label: string; color: string }> = {
 };
 
 type Props = {
+  active: boolean;
   client: ReturnType<typeof productClient>;
   session: Session;
   onUnauthorized: () => void;
   onForbidden: () => void;
 };
 
-export function MobilityPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+export function MobilityPanel({ active, client, session, onUnauthorized, onForbidden }: Props) {
   const [rows, setRows] = useState<Ride[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setRows(await client.operatorRides(session));
-    } catch (err) {
-      if (err instanceof ServiceError) {
-        if (err.status === 401) {
-          onUnauthorized();
-          return;
-        }
-        if (err.status === 403) {
-          onForbidden();
-          return;
-        }
-      }
-      setError("تعذر تحميل قائمة رحلات الركاب.");
-    } finally {
-      setLoading(false);
-    }
-  }, [client, session, onUnauthorized, onForbidden]);
+  const [refresh, setRefresh] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh restarts and fences the current read cycle.
   useEffect(() => {
-    void load();
-  }, [load]);
+    let stopped = false;
+    let generation = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    async function read(current: number) {
+      try {
+        const rides = await client.operatorRides(session);
+        if (stopped || current !== generation) return;
+        setRows(rides);
+        setError(null);
+      } catch (err) {
+        if (stopped || current !== generation) return;
+        if (err instanceof ServiceError && (err.status === 401 || err.status === 403)) {
+          setRows([]);
+          if (err.status === 401) onUnauthorized();
+          else onForbidden();
+          return;
+        }
+        setError("تعذّر تحديث رحلات الركاب. قد تكون القائمة المعروضة قديمة.");
+      } finally {
+        if (!stopped && current === generation) setLoading(false);
+      }
+      if (!stopped && current === generation) timer = setTimeout(() => void read(current), 15000);
+    }
+
+    function visibilityChanged() {
+      generation++;
+      clearTimeout(timer);
+      if (active && document.visibilityState === "visible") void read(generation);
+    }
+
+    if (active) {
+      visibilityChanged();
+      document.addEventListener("visibilitychange", visibilityChanged);
+    } else {
+      setRows([]);
+      setLoading(false);
+      setError(null);
+    }
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+    };
+  }, [active, client, session, onUnauthorized, onForbidden, refresh]);
+
+  function reload() {
+    setLoading(true);
+    setRefresh(value => value + 1);
+  }
 
   const columns: ColumnsType<Ride> = [
     {
@@ -105,7 +135,7 @@ export function MobilityPanel({ client, session, onUnauthorized, onForbidden }: 
     <Card
       title="رحلات نقل الركاب المستقلة"
       extra={
-        <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
+        <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={reload}>
           تحديث الرحلات
         </Button>
       }
