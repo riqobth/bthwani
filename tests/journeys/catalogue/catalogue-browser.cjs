@@ -387,7 +387,9 @@ async function verify(){
    const response=await saved;
    assert.equal(response.status(),200);
    assert.deepEqual(await response.json(),{personId:captainId,active:true,captainActive:true});
-   await page.getByText(`كابتن رقم ${captainId} — نشط على المتجر`,{exact:true}).waitFor();
+   const captainLabel=page.getByText(`كابتن رقم ${captainId}`,{exact:true});
+   await captainLabel.waitFor();
+   await captainLabel.locator('..').getByText('نشط على المتجر',{exact:true}).waitFor();
    assert.deepEqual(writes,[{pathname:target,body:{active:true}}]);
    console.log('PASS actual Merchant rejects nonexact captain identifiers and links the exact Arabic ID');
   }
