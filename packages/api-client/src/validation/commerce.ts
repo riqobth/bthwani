@@ -1,4 +1,4 @@
-import type { AfterDeliveryReason,AfterDeliveryReview,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReturnCondition,ReturnInspection,ReviewedCheckout } from '../contracts';
+import type { AfterDeliveryReason,AfterDeliveryReview,DeliveryDestinationInput,DeliverySource,HandoverMethod,Order,OrderDeliveryDestination,OrderLineItem,ReturnCondition,ReturnInspection,ReviewedCheckout,StorePerformance,StorePerformanceDays } from '../contracts';
 import { ServiceError } from '../service-error';
 import { parsePickupLocation,parsePickupSelection } from './branches';
 import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './primitives';
@@ -210,4 +210,39 @@ export function parseOrderPage(value:unknown,state:OrderPageFilter,before:number
   previous=order.id;
  }
  return {items,more:value.more};
+}
+
+const storePerformanceDays=new Set([7,30]);
+export function validStorePerformanceDays(value:unknown):value is StorePerformanceDays {
+ return typeof value==='number'&&storePerformanceDays.has(value);
+}
+export function parseStorePerformance(value:unknown,id:number,days:StorePerformanceDays):StorePerformance {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
+    value.storeId!==id||value.days!==days||
+    typeof value.from!=='string'||!Number.isFinite(Date.parse(value.from))||
+    typeof value.until!=='string'||!Number.isFinite(Date.parse(value.until))||
+    Date.parse(value.until)-Date.parse(value.from)!==days*86400000)throw new ServiceError(503);
+ if(!record(value.counts)||Array.isArray(value.counts)||Object.keys(value.counts).length!==orderStatuses.size)throw new ServiceError(503);
+ for(const status of orderStatuses){
+  const count=value.counts[status];
+  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
+ }
+ if(!Array.isArray(value.completedSales))throw new ServiceError(503);
+ const currencies=new Set<string>();
+ for(const row of value.completedSales){
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||
+     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||currencies.has(row.currency)||
+     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1||
+     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
+  currencies.add(row.currency);
+ }
+ if(!Array.isArray(value.topItems)||value.topItems.length>5)throw new ServiceError(503);
+ for(const row of value.topItems){
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==5||!storeId(row.itemId)||
+     typeof row.quantity!=='number'||!Number.isSafeInteger(row.quantity)||row.quantity<1||
+     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1)throw new ServiceError(503);
+  trimmedText(row.title,120,503);
+  trimmedText(row.unit,40,503);
+ }
+ return value as unknown as StorePerformance;
 }

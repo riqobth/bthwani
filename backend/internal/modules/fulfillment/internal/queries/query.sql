@@ -48,3 +48,13 @@ SELECT fulfillment.clear_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target):
 
 -- name: StartLiveLocation :one
 SELECT fulfillment.start_live_location(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(session_key)::uuid)::integer AS status;
+
+-- name: ClearLiveLocationSession :one
+SELECT fulfillment.clear_live_location_session(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,
+ sqlc.arg(session_key)::uuid)::integer AS status;
+
+-- name: CaptainMissionHistory :many
+SELECT order_id,store_id,completed_at FROM fulfillment.captain_completed_missions
+WHERE provider_subject=sqlc.arg(subject)::uuid
+  AND (sqlc.narg(before)::bigint IS NULL OR order_id<sqlc.narg(before)::bigint)
+ORDER BY order_id DESC LIMIT 21;

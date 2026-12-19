@@ -1,0 +1,62 @@
+// Read-only synthetic Merchant workspace.
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
+async function run(){
+ const fixture=process.argv[2]==='--fixture';
+ const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
+ assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
+ const browser=await launchBrowser();
+ try{
+  const page=await browser.newPage({viewport:{width:430,height:850}});
+  if(fixture)await serveFixtureRole(page,origin,'merchant');
+  await page.goto(origin);
+  assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),401);
+  const expectedPath=storeId?`/stores/${storeId}/performance`:null;
+  const performanceResponse=(days)=>r=>{
+   if(r.request().method()!=='GET')return false;
+   const u=new URL(r.url());
+   return (expectedPath?u.pathname===expectedPath:/^\/stores\/\d+\/performance$/.test(u.pathname))&&u.searchParams.get('days')===String(days);
+  };
+  const first=page.waitForResponse(performanceResponse(7));
+  await page.getByLabel('البريد الإلكتروني').fill(email);
+  await page.getByLabel('كلمة المرور').fill(password);
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  if(fixture)await openMerchantSection(page,'نظرة عامة',storeName);
+  const response=await first;
+  assert.equal(response.status(),200);
+  const performance=await response.json();
+  const responseUrl=new URL(response.url());
+  const requestedId=Number(responseUrl.pathname.match(/^\/stores\/(\d+)\/performance$/)[1]);
+  if(storeId)assert.equal(String(requestedId),String(storeId));
+  assert.equal(performance.storeId,requestedId);
+  assert.equal(performance.days,7);
+  assert.equal(Date.parse(performance.until)-Date.parse(performance.from),604800000);
+  assert.ok(Array.isArray(performance.completedSales)&&Array.isArray(performance.topItems));
+  const total=Object.values(performance.counts).reduce((a,b)=>a+b,0);
+  await page.getByText(`إجمالي الطلبات ${total}`,{exact:true}).waitFor();
+  const period30=page.getByRole('button',{name:'آخر 30 يومًا',exact:true});
+  const thirty=page.waitForResponse(performanceResponse(30));
+  await period30.click();
+  const response30=await thirty;
+  assert.equal(response30.status(),200);
+  const performance30=await response30.json();
+  assert.equal(performance30.storeId,requestedId);
+  assert.equal(performance30.days,30);
+  assert.equal(Date.parse(performance30.until)-Date.parse(performance30.from),2592000000);
+  const total30=Object.values(performance30.counts).reduce((a,b)=>a+b,0);
+  await page.getByText(`إجمالي الطلبات ${total30}`,{exact:true}).waitFor();
+  assert.equal(await period30.getAttribute('aria-pressed'),'true');
+  const refresh=page.waitForResponse(performanceResponse(30));
+  await page.getByRole('button',{name:'تحديث أداء المتجر',exact:true}).click();
+  const refreshed=await refresh;
+  assert.equal(refreshed.status(),200);
+  assert.equal((await refreshed.json()).days,30);
+  assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),404);
+  assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
+  console.log('Merchant authorized performance, period selection and refresh passed');
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

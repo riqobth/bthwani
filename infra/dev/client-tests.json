@@ -1,13 +1,22 @@
 {
   "client": [
     "packages/api-client/src/delivery-code.test.cjs",
+    "apps/captain/src/features/delivery/mission-priority.test.cjs",
+    "apps/captain/src/features/delivery/mission-directions.test.cjs",
+    "apps/captain/src/features/delivery/mission-history-search.test.cjs",
     "apps/captain/src/features/delivery/stop-location.test.cjs",
     "packages/api-client/src/product-client.test.cjs",
     "packages/api-client/src/integer-input.test.cjs",
+    "packages/api-client/src/money-display.test.cjs",
+    "apps/operator/src/ui/navigation-search.test.cjs",
+    "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",
+    "apps/merchant/src/features/catalog/catalog-batch-slot.test.cjs",
     "apps/merchant/src/features/inventory/stock-transfer-slot.test.cjs",
     "apps/merchant/src/features/catalog/fixed-pack.test.cjs",
     "apps/merchant/src/features/catalog/catalog-document.test.cjs",
+    "apps/merchant/src/features/catalog/catalog-export.test.cjs",
+    "apps/merchant/src/features/catalog/catalog-list.test.cjs",
     "apps/customer/src/features/cart/cart.test.cjs",
     "apps/customer/src/features/cart/cart-checkpoint.test.cjs",
     "apps/customer/src/features/checkout/basket-review.test.cjs",
@@ -20,7 +29,9 @@
     "packages/ui-expo/src/features/delivery-board/board-polling.test.cjs",
     "packages/ui-expo/src/features/dev-session-state.test.cjs",
     "packages/ui-expo/src/features/foreground-alerts/alert-state.test.cjs",
-    "packages/ui-expo/src/date-time/format.test.cjs"
+    "packages/ui-expo/src/date-time/format.test.cjs",
+    "apps/customer/src/features/orders/order-page-search.test.cjs",
+    "apps/customer/src/features/support/support-page-search.test.cjs"
   ],
   "theme": [
     "packages/brand/src/fonts.test.cjs",

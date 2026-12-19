@@ -17,16 +17,21 @@ import (
 // and authorization remain with their respective owners.
 
 func DecodeObjectFields(body io.Reader, limit int, names ...string) (map[string]any, bool) {
-	return decodeObjectFields(body, limit, names, nil, true)
+	return decodeObjectFields(body, limit, names, nil, nil, true)
 }
 
 // DecodeObjectFieldsWithOptional accepts every required field and any subset
 // of the listed optional fields while retaining the same strict JSON checks.
 func DecodeObjectFieldsWithOptional(body io.Reader, limit int, required, optional []string) (map[string]any, bool) {
-	return decodeObjectFields(body, limit, required, optional, false)
+	return decodeObjectFields(body, limit, required, optional, nil, false)
 }
 
-func decodeObjectFields(body io.Reader, limit int, required, optional []string, exact bool) (map[string]any, bool) {
+// DecodeNullableObjectFields permits null only for explicitly named required fields.
+func DecodeNullableObjectFields(body io.Reader, limit int, nullable []string, names ...string) (map[string]any, bool) {
+	return decodeObjectFields(body, limit, names, nil, nullable, true)
+}
+
+func decodeObjectFields(body io.Reader, limit int, required, optional, nullable []string, exact bool) (map[string]any, bool) {
 	raw, err := io.ReadAll(io.LimitReader(body, int64(limit)+1))
 	if err != nil || len(raw) > limit || !utf8.Valid(raw) {
 		return nil, false
@@ -48,7 +53,7 @@ func decodeObjectFields(body io.Reader, limit int, required, optional []string, 
 			return nil, false
 		}
 		var val any
-		if dec.Decode(&val) != nil || val == nil {
+		if dec.Decode(&val) != nil || (val == nil && !slices.Contains(nullable, k)) {
 			return nil, false
 		}
 		fields[k] = val

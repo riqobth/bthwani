@@ -55,3 +55,19 @@ test('semantic metrics have coherent scale and platform density',async()=>{
  assert.ok(layout.operator.controlHeight>=24&&layout.operator.controlHeight<layout.mobile.controlHeight);
  assert.ok(motion.fast<motion.standard&&motion.standard<motion.slow);
 });
+
+test('application accents preserve contrast and status roles in both schemes',async()=>{
+ const {applicationTheme,validApplicationAccent,themes,defaultApplicationAccent}=await tokens;
+ for(const bad of ['#FFFFFF','#ffff00','red','#000',null])assert.equal(validApplicationAccent(bad),false);
+ for(const accent of ['#000000','#2455E6','#176344','#B94700','#767676']){
+  assert.equal(validApplicationAccent(accent),true,accent);
+  for(const mode of ['light','dark']){
+   const t=applicationTheme(mode,accent);
+   assert.ok(contrast(t.action,t.onAction)>=4.5,mode+' '+accent);
+   assert.ok(contrast(t.accent,t.canvas)>=4.5,mode+' '+accent);
+   for(const role of ['success','warning','danger','info'])assert.equal(t[role],themes[mode][role]);
+  }
+ }
+ assert.equal(applicationTheme('light',defaultApplicationAccent),themes.light);
+ assert.equal(applicationTheme('dark','invalid'),themes.dark);
+});

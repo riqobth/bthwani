@@ -623,7 +623,15 @@ importers:
         specifier: 0.17.0
         version: 0.17.0
 
-  packages/brand: {}
+  packages/brand:
+    dependencies:
+      react:
+        specifier: 19.3.0
+        version: 19.3.0
+    devDependencies:
+      '@types/react':
+        specifier: 19.3.3
+        version: 19.3.3
 
   packages/design-tokens: {}
 
@@ -638,6 +646,9 @@ importers:
       '@bthwani/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
+      '@expo/vector-icons':
+        specifier: 15.0.2
+        version: 15.0.2(expo-font@58.0.12(c51a59a61a34859e37b692d2b3ac1896))(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
       expo:
         specifier: 58.1.4
         version: 58.1.4(0f4ce440d4596d7e0b534707ff3d58b4)

@@ -20,6 +20,11 @@ import { ordersOperations } from "./operations/orders";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
+import { applicationAppearanceOperations } from "./operations/application-appearance";
+export type {AppearanceApp,ApplicationAppearance,ApplicationAppearanceState,PersonalAppearance,StoreDefaultsState,StoreDefaultsChange} from "./operations/application-appearance";
+import { storeAppearanceOperations } from "./operations/store-appearance";
+export { validStoreAppearance,defaultStoreAppearance } from "./operations/store-appearance";
+export type { StoreAppearance,StoreAppearanceState,StoreAppearanceChange } from "./operations/store-appearance";
 export type * from "./contracts";
 export type { PushRole } from "./operations/push-devices";
 export type {CustomerStoreReview,OperatorStoreReview,PublicStoreReview} from "./operations/store-reviews";
@@ -46,6 +51,8 @@ export function productClient(
   return {
     context: (s: Session) => context.contexts.get(s),
     ...storesOperations(context),
+    ...storeAppearanceOperations(context),
+    ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
     ...messageOperations(context),
@@ -69,3 +76,5 @@ export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, Sup
 
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
+
+export { formatMoney } from "./money-display";

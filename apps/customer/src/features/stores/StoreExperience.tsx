@@ -1,3 +1,5 @@
+import {StoreHeader} from '@bthwani/ui-expo/store-header';
+import {formatMoney,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
@@ -5,14 +7,14 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useEffect,useState,type ReactNode } from 'react';
+import { useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Image,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 import { draftQuantity,reviewCart,type Cart,type DraftLine } from '../cart/cart';
-import { searchStoreOffers } from "../discovery/offer-search";
+import { browseStoreOffers,type OfferOrder } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
 
 const bakeryIllustration=require('../../../assets/market-illustration.png');
@@ -61,7 +63,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    </Stack>
   </Row>
   <Stack gap="xs">
-   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency}</Body>
+   <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
   </Stack>
   <Stack gap="xs">
@@ -77,7 +79,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    </View>
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
    {issue==='changed'?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
-    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {line!.expected.priceMinor} {line!.expected.currency} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
+    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {formatMoney(line!.expected.priceMinor,line!.expected.currency)} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
    </Stack>:null}
   </Stack>
@@ -94,6 +96,18 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [query,setQuery]=useState('');
+ const [order,setOrder]=useState<OfferOrder>('original');
+ const [orderOpen,setOrderOpen]=useState(false);
+ const [requestedPage,setRequestedPage]=useState(0);
+ const [appearance,setAppearance]=useState<{id:number;value:StoreAppearance}|null>();
+ const [appearanceRetry,setAppearanceRetry]=useState(0);
+ // biome-ignore lint/correctness/useExhaustiveDependencies: appearanceRetry explicitly retries the appearance read.
+ useEffect(()=>{
+  let active=true;
+  void api.publicStoreAppearance(store.id).then(value=>{if(active)setAppearance({id:store.id,value})},()=>{if(active)setAppearance(null)});
+  return ()=>{active=false};
+ },[api,store.id,appearanceRetry]);
+
  const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
  useEffect(()=>{
   let live=true;
@@ -110,20 +124,17 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const wide=width>=1100;
  const theme=useDesignTheme();
  const cartPanel=review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
- const visible=searchStoreOffers(offers,query);
+ const results=useMemo(()=>browseStoreOffers(offers,query,order,requestedPage),[offers,query,order,requestedPage]);
+ function search(value:string){setQuery(value);setRequestedPage(0)}
  return <Stack gap="lg">
   <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
    <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
     <Stack flex={1} gap="sm">
-     <Row alignItems="center" gap="md">
-      <View style={{backgroundColor:theme.tint,borderRadius:18,padding:16}}>
-       <Feather name="shopping-bag" size={28} color={theme.accent}/>
-      </View>
-      <Stack flex={1} gap="xs">
-       <SectionTitle>{store.name}</SectionTitle>
+     {appearance?.id===store.id?<StoreHeader name={store.name} subtitle={store.activity+' · '+store.city}
+      appearance={appearance.value}/>:<Stack gap="xs"><SectionTitle>{store.name}</SectionTitle>
        <Body color="muted">{store.activity} · {store.city}</Body>
-      </Stack>
-     </Row>
+       {appearance===null?<Button variant="ghost" onPress={()=>setAppearanceRetry(n=>n+1)}>إعادة تحميل المظهر</Button>:null}
+      </Stack>}
      <Body color="muted">{store.address}</Body>
      {supportsDelivery(store)?<Body color="muted">مناطق التوصيل: {store.serviceAreas.map(area=>`${area.cityName} — ${area.serviceAreaName}`).join(' · ')}</Body>:null}
      <Row gap="xs" flexWrap="wrap">
@@ -148,23 +159,35 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
    <Stack {...(wide?{flex:1}:{})} gap="md">
     <Row alignItems="center" gap="sm">
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
-     <Body color="muted">{visible.length} منتج</Body>
+     <Body color="muted">{results.count} منتج</Body>
     </Row>
-    <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={setQuery} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
+    <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={search} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
     {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
-     <Body role="status" color="muted">النتائج {visible.length} من {offers.length}</Body>
-     <Button variant="ghost" onPress={()=>setQuery('')}>مسح بحث المنتجات</Button>
+     <Body role="status" color="muted">النتائج {results.count} من {offers.length}</Body>
+     <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
-    {!visible.length?<Stack background="surface" radius="card" padding="lg">
+    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
+    {orderOpen?<Stack gap="xs">
+     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
+      <Button key={value} selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
+       setOrder(value);setRequestedPage(0);setOrderOpen(false);
+      }}>{label}</Button>)}
+    </Stack>:null}
+    {!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
-     {visible.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
+     {results.items.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
       <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>
      </View>)}
     </View>
+    {results.pages>1?<Row gap="sm" alignItems="center" flexWrap="wrap">
+     <Button variant="ghost" disabled={results.page===0} onPress={()=>setRequestedPage(results.page-1)}>الصفحة السابقة للمنتجات</Button>
+     <Body role="status">صفحة {results.page+1} من {results.pages}</Body>
+     <Button variant="ghost" disabled={results.page+1>=results.pages} onPress={()=>setRequestedPage(results.page+1)}>الصفحة التالية للمنتجات</Button>
+    </Row>:null}
    </Stack>
    {wide?<View style={{width:360}}>
     {cartPanel??<Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="sm">

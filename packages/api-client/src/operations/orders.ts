@@ -4,6 +4,9 @@ AfterDeliveryReason,
 CustomerOrderFilter,
 OrderPage,
 OrderPageFilter,
+StoreOrderActivity,
+StorePerformance,
+StorePerformanceDays,
 OrderTransitionInput,
 ReturnInspectionInput,
 Session,
@@ -17,12 +20,38 @@ parseOrder,
 parseOrderPage,
 parseOrders,
 parseReturnInspection,
+parseStorePerformance,
 validReturnCondition,
+validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
 export function ordersOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, bounded } = context;
   return {
+    storeOrderActivity: (s: Session, id: number) =>
+      bounded(async (signal): Promise<StoreOrderActivity> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/order-activity", {
+          signal, headers: headers(s), params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const v = r.data;
+        const statuses = ["pending","accepted","ready","completed","cancelled","rejected"] as const;
+        if (!v || Object.keys(v).length!==4 || v.storeId !== id || !Number.isFinite(Date.parse(v.from)) ||
+          !Number.isFinite(Date.parse(v.until)) || Date.parse(v.until)-Date.parse(v.from)!==604800000 ||
+          !v.counts || Object.keys(v.counts).length!==statuses.length ||
+          statuses.some(key=>!Number.isSafeInteger(v.counts[key])||v.counts[key]<0)) throw new ServiceError(503);
+        return v;
+      }),
+    storePerformance: (s: Session, id: number, days: StorePerformanceDays) =>
+      bounded(async (signal): Promise<StorePerformance> => {
+        if (!storeId(id) || !validStorePerformanceDays(days)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/performance", {
+          signal, headers: headers(s), params: { path: { id }, query: { days } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseStorePerformance(r.data, id, days);
+      }),
     storeOrders: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

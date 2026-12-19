@@ -56,8 +56,9 @@ async function verify(){
   await navigate(url+'/store/'+storeId);
   const free=page.getByTestId('market-offer-'+freeId);
   const paid=page.getByTestId('market-offer-'+paidId);
+  const yer=minor=>(minor/100).toFixed(2);
   const expectOffer=async(row,price,unit,stock)=>{
-   await row.getByText(`${price} YER`,{exact:true}).waitFor();
+   await row.getByText(`${yer(price)} YER`,{exact:true}).waitFor();
    await row.getByText(unit,{exact:true}).waitFor();
    await row.getByText(`المتاح ${stock}`,{exact:true}).waitFor();
   };
@@ -68,7 +69,7 @@ async function verify(){
   const confirm=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
   stage='select free offer';
   await add(free).click();
-  await page.getByText('الإجمالي 0 YER',{exact:true}).waitFor();
+  await page.getByText('الإجمالي 0.00 YER',{exact:true}).waitFor();
   await page.getByText('هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
   stage='submit free order';
@@ -110,10 +111,10 @@ async function verify(){
   await add(free).click();
   stage='select mixed offers';
   await add(paid).click();
-  await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
+  await page.getByText('الإجمالي 1.50 YER',{exact:true}).waitFor();
   assert.ok(await confirm.isEnabled());
   const linePrice=(id,price,total)=>page.getByTestId('cart-line-'+id).getByText(
-   `سعر الوحدة \u2066${price} YER\u2069 · المجموع \u2066${total} YER\u2069`,{exact:true});
+   `سعر الوحدة \u2066${yer(price)} YER\u2069 · المجموع \u2066${yer(total)} YER\u2069`,{exact:true});
   await linePrice(freeId,0,0).waitFor();
   await linePrice(paidId,150,150).waitFor();
   stage='submit mixed order';
@@ -133,7 +134,7 @@ async function verify(){
   const mixedCard=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
   await mixedCard.getByText('غير مدفوع',{exact:true}).waitFor();
   await mixedCard.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();
-  await mixedCard.getByText(/الإجمالي\s*\u2066150 YER\u2069/).waitFor();
+  await mixedCard.getByText(/الإجمالي\s*\u20661\.50 YER\u2069/).waitFor();
   await mixedCard.getByText('الدفع بالمحفظة',{exact:true}).waitFor();
   console.log('PASS actual Customer free pickup cancellation and mixed checkout');
   if(packId!==undefined&&packId!==null){
@@ -152,7 +153,7 @@ async function verify(){
     assert.ok(await confirm.isDisabled());
    }
    await quantity.fill('٣');
-   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    await linePrice(packId,300,900).waitFor();
    stage='reload two independent Store baskets without reserving inventory';
    assert.ok(secondCart);
@@ -163,7 +164,7 @@ async function verify(){
    await navigate(secondURL);
    await add(secondRow).click();
    await add(secondRow).click();
-   await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();
    await navigate(url);
    const baskets=page.getByTestId('basket-review');
    const basketButtons=baskets.getByRole('button',{name:'فتح سلة المتجر',exact:true});
@@ -189,13 +190,13 @@ async function verify(){
    const secondReview=page.getByTestId(`basket-review-${secondStoreId}`);
    await openReview();
    await failedRead;
-   await primaryReview.getByText('مجموع أصناف المتجر: 900 YER',{exact:true}).waitFor();
+   await primaryReview.getByText('مجموع أصناف المتجر: 9.00 YER',{exact:true}).waitFor();
    await secondReview.getByText('تعذّر التحقق من هذا المتجر. لم تتغير سلته.',{exact:true}).waitFor();
    await secondReview.getByRole('button',{name:'إعادة التحقق',exact:true}).click();
-   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   await secondReview.getByText('مجموع أصناف المتجر: 0.74 YER',{exact:true}).waitFor();
    assert.equal(reviewWrites.length,0);
    await primaryReview.getByRole('button',{name:'فتح سلة المتجر',exact:true}).click();
-   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    assert.equal(await quantity.inputValue(),'٣');
    assert.equal(await secondLine.count(),0);
    assert.equal(packWrites.length,0);
@@ -205,10 +206,10 @@ async function verify(){
    await page.route(profileURL,failProfile);
    try{
     // A failed identity read removes the authorized projection until recovery.
-    await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor({state:'detached'});
+    await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor({state:'detached'});
     assert.ok(await quantity.isDisabled());
    }finally{await page.unroute(profileURL,failProfile)}
-   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    assert.equal(await quantity.inputValue(),'٣');
    assert.ok(await confirm.isEnabled());
    stage='preserve fixed-pack draft while browsing marketplace';
@@ -243,7 +244,7 @@ async function verify(){
    await openReview();
    await primaryReview.getByText('راجع الأسعار أو الكميات في سلة هذا المتجر.',{exact:true}).waitFor();
    assert.equal(await primaryReview.getByText('مجموع أصناف المتجر:',{exact:false}).count(),0);
-   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   await secondReview.getByText('مجموع أصناف المتجر: 0.74 YER',{exact:true}).waitFor();
    assert.equal(reviewWrites.length,0);
    console.log('PASS independent Store basket review checks current offers, isolates failed reads and changed prices, and writes nothing');
    await primaryReview.getByRole('button',{name:'فتح سلة المتجر',exact:true}).click();
@@ -253,7 +254,7 @@ async function verify(){
    assert.ok(await confirm.isDisabled());
    assert.equal(packWrites.length,0);
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
-   await page.getByText('الإجمالي 975 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 9.75 YER',{exact:true}).waitFor();
    stage='review fixed-pack after price restoration';
    // Return the synthetic fixture to its original price and require review again.
    await page.getByRole('button',{name:'العودة إلى مراجعة السلال',exact:true}).click();
@@ -266,7 +267,7 @@ async function verify(){
    await expectOffer(pack,300,'عبوة 250 غ',8);
    assert.ok(await confirm.isDisabled());
    await pack.getByRole('button',{name:'اعتماد العرض الحالي — Synthetic fixed mass pack',exact:true}).click();
-   await page.getByText('الإجمالي 900 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 9.00 YER',{exact:true}).waitFor();
    assert.equal(packWrites.length,0);
    stage='verify rebuilt cart responsive controls and live theme';
    const {themes}=await import('../../../packages/design-tokens/src/index.ts');
@@ -309,8 +310,8 @@ async function verify(){
    await page.getByRole('button',{name:'كل المتاجر',exact:true}).click();
    await customerTab('السلة');
    await openReview();
-   await primaryReview.getByText('مجموع أصناف المتجر: 900 YER',{exact:true}).waitFor();
-   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   await primaryReview.getByText('مجموع أصناف المتجر: 9.00 YER',{exact:true}).waitFor();
+   await secondReview.getByText('مجموع أصناف المتجر: 0.74 YER',{exact:true}).waitFor();
    await primaryReview.getByRole('button',{name:'فتح سلة المتجر',exact:true}).click();
    const siblingOutage=route=>route.fulfill({status:503,json:{code:'unavailable'}});
    await page.route(secondRead,siblingOutage);
@@ -324,7 +325,7 @@ async function verify(){
    await secondReview.getByText('تعذّر التحقق من هذا المتجر. لم تتغير سلته.',{exact:true}).waitFor();
    await page.unroute(secondRead,siblingOutage);
    await secondReview.getByRole('button',{name:'إعادة التحقق',exact:true}).click();
-   await secondReview.getByText('مجموع أصناف المتجر: 74 YER',{exact:true}).waitFor();
+   await secondReview.getByText('مجموع أصناف المتجر: 0.74 YER',{exact:true}).waitFor();
    assert.equal(await primaryReview.count(),0);
    assert.equal(packWrites.length,1);
    console.log('PASS independent review reports the confirmed Store order and recovers the other unsubmitted basket without a second write');
@@ -438,7 +439,7 @@ async function verify(){
    console.log('PASS historical review restores its own recorded and closed Stores without another order');
    stage='retain other Store after purchase and isolate signed-in accounts';
    await navigate(secondURL);
-   await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();
    assert.equal(await secondLine.inputValue(),'2');
    stage='restore owned basket independently of marketplace listing and recovery';
    const directoryURL=url+'/public/stores?includeServiceAreas=true&includeDeliverySources=true';
@@ -457,7 +458,7 @@ async function verify(){
    await customerTab('السلة');
    await secondShortcut.waitFor();
    await secondShortcut.click();
-   await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();
    assert.equal(await secondLine.inputValue(),'2');
    await page.unroute(directoryURL,withoutSecond);
    const directoryOutage=route=>route.fulfill({status:503,json:{code:'unavailable'}});
@@ -469,7 +470,7 @@ async function verify(){
    await customerTab('السلة');
    await secondShortcut.waitFor();
    await secondShortcut.click();
-   await page.getByText('الإجمالي 74 YER',{exact:true}).waitFor();
+   await page.getByText('الإجمالي 0.74 YER',{exact:true}).waitFor();
    assert.equal(packWrites.length,orderWrites);
    await page.unroute(directoryURL,directoryOutage);
    console.log('PASS owned Orders and unlisted Store basket stay reachable without the public marketplace');
@@ -493,7 +494,7 @@ async function verify(){
    await page.unroute(secondRead,removed);
    await navigate(secondURL);
    await add(secondRow).waitFor();
-   assert.equal(await page.getByText('الإجمالي 74 YER',{exact:true}).count(),0);
+   assert.equal(await page.getByText('الإجمالي 0.74 YER',{exact:true}).count(),0);
    assert.equal(packWrites.length,orderWrites);
    await add(secondRow).click();
    const key='bthwani.customer.cart.v1';
@@ -509,7 +510,7 @@ async function verify(){
    await navigate(secondURL);
    await add(secondRow).waitFor();
    await page.waitForFunction(key=>sessionStorage.getItem(key)===null,key);
-   assert.equal(await page.getByText('الإجمالي 74 YER',{exact:true}).count(),0);
+   assert.equal(await page.getByText('الإجمالي 0.74 YER',{exact:true}).count(),0);
    await customerTab('حسابي');
    await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
    await page.getByText('دخول',{exact:true}).waitFor();
@@ -697,7 +698,7 @@ async function verify(){
     await page.getByText('الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.',{exact:true}).waitFor();
     assert.ok(await confirm.isDisabled());
     await add(paid).click();
-    await page.getByText('الإجمالي 150 YER',{exact:true}).waitFor();
+    await page.getByText('الإجمالي 1.50 YER',{exact:true}).waitFor();
     const blocked=page.getByText('لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.',{exact:true});
     await blocked.waitFor();
     assert.ok(await confirm.isDisabled());

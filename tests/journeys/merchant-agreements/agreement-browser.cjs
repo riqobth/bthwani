@@ -46,6 +46,7 @@ async function verify(){
    }
   stage='open shared form';
    const create=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/items/'+stockItemId+'/shared-offers')&&r.request().method()==='POST');
+   await page.getByRole('button',{name:'إجراءات إضافية — '+stockTitle,exact:true}).click();
    await page.getByRole('button',{name:'إنشاء عرض مشترك — '+stockTitle,exact:true}).click();
   stage='enter price';
    await page.getByLabel('سعر العرض المشترك').fill('345');

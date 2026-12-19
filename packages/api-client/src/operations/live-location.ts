@@ -22,9 +22,9 @@ export function liveLocationOperations({api,headers,bounded}:ClientContext) {
    if(!r.response.ok)throw new ServiceError(r.response.status);
    state(r.data,'saved');
   }),
-  clearLiveLocation:(s:Session,id:number)=>bounded(async signal=>{
-   if(!storeId(id))throw new ServiceError(400);
-   const r=await api.DELETE('/delivery-locations/{id}',{signal,headers:headers(s),params:{path:{id}}});
+  clearLiveLocation:(s:Session,id:number,sessionId?:string)=>bounded(async signal=>{
+   if(!storeId(id)||sessionId!==undefined&&!valid(id,sessionId))throw new ServiceError(400);
+   const r=await api.DELETE('/delivery-locations/{id}',{signal,headers:headers(s),params:{path:{id},query:{sessionId}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    state(r.data,'cleared');
   }),

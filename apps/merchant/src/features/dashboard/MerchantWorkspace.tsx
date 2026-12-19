@@ -1,5 +1,8 @@
+import {StoreAppearanceEditor} from '../stores/StoreAppearanceEditor';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
+import {StoreSettingsNavigation,type StoreSettingsSection} from './StoreSettingsNavigation';
+import {PersonalAppearanceEditor} from '../appearance/PersonalAppearanceEditor';
 import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
 import {WorkspaceNavigation,StoreChooserNavigation,type WorkspaceSection} from './WorkspaceNavigation';
 import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
@@ -89,7 +92,7 @@ export default function Merchant(){
   markLogout={current<boolean>(setRetryLogout)}/>:null;
 }
 function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,remember,unresolved,retain,catalogueAttempt,retainCatalogueAttempt,retryLogout,markLogout}:ScreenProps){
- const {appearance,setAppearance}=useDesignAppearance();
+ const {appearance,setAppearance,setPersonalAccent}=useDesignAppearance();
  const {width,height}=useWindowDimensions();
  const wide=width>=layout.workspace.breakpoint;
  const isWeb=Platform.OS==='web';
@@ -101,6 +104,13 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  },[isWeb]);
  const [password,setPassword]=useState('');
  const [session,setSession]=useState<Session|null>(initial);
+ const [personalOpen,setPersonalOpen]=useState(false);
+ const [personalSaving,setPersonalSaving]=useState(false);
+ useEffect(()=>{
+  let live=true;setPersonalAccent(null);
+  if(client&&session)void client.personalAppearance(session).then(v=>{if(live)setPersonalAccent(v.accent)},()=>{});
+  return ()=>{live=false;setPersonalAccent(null)};
+ },[client,session,setPersonalAccent]);
  const [stores,setStores]=useState<Store[]>([]);
  const [account,setAccount]=useState<AccountState>(undefined);
  const [selected,setSelected]=useState<Store|null>(null);
@@ -161,6 +171,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
     }
     setSelected(store);
+    setSection('store');
+    setSettingsSection('details');
     try{setAvailability(await client.storeAvailability(s,store.id))}catch{}
     await loadActiveServiceAreas(client);
    }
@@ -171,7 +183,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setDraftName(unresolved.draft.name);
  }
  const [section,setSection]=useState<WorkspaceSection>('overview');
- const [settingsSection,setSettingsSection]=useState<'details'|'operations'|'hours'|'delivery'|'branches'>('details');
+ const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
  const theme=useDesignTheme();
  const [securityOpen,setSecurityOpen]=useState(false);
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
@@ -189,7 +201,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,setAvailability,
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock
  });
- const {loadStock,stockHistory,stockLocations,createCatalogItem,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
+ const {loadStock,stockHistory,stockLocations,createCatalogItem,createCatalogBatch,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
   client,session,selected,busy,logoutPending,isWeb,nativeApi,nativeIdentity,setBusy,setError,setNotice,setItems,
   stockDetail,setStockDetail,beginCatalogue,rememberCatalogue,explain,clearData
  });
@@ -197,7 +209,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setWallets,setStores,setSelected,setQuery,setIdentifier,refresh,restoreWork,explain,retain,rememberEdit,rememberCatalogue});
  function clearSelection(){setSection('overview');rememberEdit(null);setSelected(null);setProfile(null);setAvailability(null);setItems(null);setStockDetail(null);resetOrders();setCaptains(null);setAgreements(null);setNotice('')}
  function clearData(){setStores([]);clearSelection()}
- function clearSession(){autoSelected.current=null;preferredStore.current=null;setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
+ function clearSession(){autoSelected.current=null;preferredStore.current=null;setPersonalOpen(false);setPersonalSaving(false);setSecurityOpen(false);rememberCatalogue(null);setAccount(undefined);setPending(null);setDraftName('');remember(null);setSession(null);setWallets([]);setWalletState('unavailable');clearData();setQuery('');setLogoutPending(false)}
  function explain(e:unknown){
   if(e instanceof ServiceError){
    if(e.status===401){clearSession();return 'انتهت الجلسة أو بيانات الدخول غير صحيحة.';}
@@ -419,11 +431,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   finally{setBusy(false)}
  }
  const header=session&&!logoutPending?<MerchantHeader wide={wide} stores={stores} selected={selected} busy={busy}
-  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)}
+  onSelect={switchStore} onManage={()=>switchStore(0)} onSecurity={()=>setSecurityOpen(true)} onPersonalAppearance={()=>setPersonalOpen(true)}
   appearance={appearance} onAppearance={()=>setAppearance(appearance==='dark'?'light':'dark')}
   onRefresh={refresh} onLogout={logout}
-  notifications={selected&&client?<OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
-   onOpen={id=>{setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
+  notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
+   onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
  return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}
@@ -455,7 +467,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy}/>:null}
        <Stack {...(wide?{flex:1}:{})} gap="lg">
         {wide?header:null}
-        {section==='overview'?<MerchantOverview wide={wide} activity={profile?.activity??''} orders={orders}
+        {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
@@ -465,11 +477,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            <Title>إعدادات المتجر</Title>
            <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
           </Stack>
-          <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-           {([['details','بيانات المتجر'],['operations','استقبال الطلبات'],['hours','ساعات العمل'],['delivery','التوصيل والمناطق'],['branches','الفروع']] as const).map(([id,label])=>
-            <Button key={id} compact selected={settingsSection===id} variant={settingsSection===id?'tonal':'ghost'}
-             onPress={()=>setSettingsSection(id)}>{label}</Button>)}
-          </Stack>
+          <StoreSettingsNavigation section={settingsSection} onChange={setSettingsSection}/>
           <SectionContent active={settingsSection==='details'}>
            {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
             const scope=client?.context(session);
@@ -481,13 +489,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           {availability?<AvailabilityPanel key={selected.id} section={settingsSection==='hours'||settingsSection==='delivery'?settingsSection:'operations'}
            availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
           </SectionContent>
+          <SectionContent active={settingsSection==='appearance'}>
+           {settingsSection==='appearance'&&client&&session?<StoreAppearanceEditor key={selected.id} client={client} session={session} id={selected.id} name={selected.name}/>:null}
+          </SectionContent>
           <SectionContent active={settingsSection==='branches'}>
            {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:<Body>بيانات الفروع غير متاحة حاليًا.</Body>}
           </SectionContent>
          </Stack>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
-         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onBatch={createCatalogBatch} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
           <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
           <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
          </Stack>}
@@ -528,6 +539,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       </Stack>
      </Stack>}
     </Stack>:null}
+    {!logoutPending&&client&&session&&personalOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>{if(!personalSaving)setPersonalOpen(false)}}>
+     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+      <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
+       <Stack background="surface" radius="card" padding="lg" gap="md">
+        <Button compact variant="ghost" disabled={personalSaving} onPress={()=>setPersonalOpen(false)}>إغلاق مظهر التطبيق</Button>
+        <PersonalAppearanceEditor client={client} session={session} onBusyChange={setPersonalSaving}/>
+       </Stack>
+      </ScrollView>
+     </View>
+    </Modal>:null}
     {!logoutPending&&client?<Modal visible={securityOpen} transparent animationType="fade" onRequestClose={()=>setSecurityOpen(false)}>
      <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
       <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>

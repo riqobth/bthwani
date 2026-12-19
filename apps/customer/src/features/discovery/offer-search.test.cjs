@@ -20,3 +20,17 @@ test('search does not mutate or remove unselected offers',()=>{
  assert.equal(JSON.stringify(offers),snapshot);
  assert.equal(searchStoreOffers(offers,'  '),offers);
 });
+
+test('browsing orders within currencies, pages and preserves original offers',()=>{
+ const {browseStoreOffers}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/discovery/offer-search.js'));
+ const rows=Array.from({length:50},(_,i)=>({id:i+1,title:'صنف '+(i+1),unit:'قطعة',currency:i%2?'YER':'USD',priceMinor:50-i}));
+ const original=structuredClone(rows);
+ const first=browseStoreOffers(rows,'','price',0);
+ assert.equal(first.pages,3);
+ assert.equal(first.items.length,24);
+ assert.ok(first.items.every(x=>x.currency==='USD'));
+ assert.equal(first.items[0].priceMinor,2);
+ assert.equal(browseStoreOffers(rows,'','price',99).items.length,2);
+ assert.equal(browseStoreOffers(rows,'صنف 1','name',99).page,0);
+ assert.deepEqual(rows,original);
+});

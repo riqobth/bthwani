@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Pressable,View} from 'react-native';
 import {spacing} from '@bthwani/design-tokens';
@@ -15,18 +15,20 @@ export type WorkspaceSection=typeof workspaceSections[number][0];
 export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
- const link=([id,label,icon]:typeof workspaceSections[number],mobile=false)=><Pressable key={id} accessibilityRole="button"
-  accessibilityLabel={label} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
+ useEffect(()=>{if(wide)setMore(false)},[wide]);
+ const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
+ const link=([id,label,icon]:typeof workspaceSections[number],mobile=false,brand=false)=><Pressable key={id} accessibilityRole="button"
+  accessibilityLabel={label} aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
   onPress={()=>{onChange(id);setMore(false)}}
   style={({pressed})=>({
    flexDirection:mobile?'column':'row',alignItems:'center',gap:mobile?spacing.xxs:spacing.md,
    flex:mobile?1:undefined,paddingHorizontal:mobile?spacing.xs:spacing.md,paddingVertical:mobile?spacing.sm:spacing.md,
    minHeight:mobile?56:44,justifyContent:mobile?'center':'flex-start',borderRadius:mobile?0:10,
-   backgroundColor:section===id?(mobile?t.tint:t.brandActive):pressed?t.brandActive:undefined
+   backgroundColor:section===id?(brand?t.brandActive:t.tint):pressed?(brand?t.brandActive:t.control):undefined
   })}>
-  <Feather name={icon} size={mobile?20:19} color={mobile?t.accent:t.onBrand}/>
-  <Body align={mobile?'center':undefined} emphasis={section===id?'strong':undefined}
-   color={mobile?'accent':'onBrand'}>{mobile&&id==='catalog'?'المنتجات':label}</Body>
+  <Feather name={icon} size={mobile?20:19} color={brand?t.onBrand:section===id?t.accent:t.muted}/>
+  {mobile?<Body size="caption" align="center" color={section===id?'accent':'muted'}>{id==='catalog'?'المنتجات':label}</Body>:
+   <Body emphasis={section===id?'strong':undefined} color={brand?'onBrand':section===id?'accent':undefined}>{label}</Body>}
  </Pressable>;
  if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">
@@ -34,17 +36,17 @@ export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:Wo
    <Stack gap="none"><Body color="onBrand" emphasis="strong">بثواني</Body><Body color="brandHighlight">للتجار</Body></Stack>
   </Stack>
   <View style={{height:1,backgroundColor:t.brandActive,marginHorizontal:spacing.md,marginBottom:spacing.sm}}/>
-  {workspaceSections.map(item=>link(item))}
+  {workspaceSections.map(item=>link(item,false,true))}
  </Stack>;
  return <View style={{backgroundColor:t.surface,borderTopWidth:1,borderColor:t.border}}>
   {more?<Stack padding="sm" gap="xs">{workspaceSections.slice(3).map(item=>link(item))}</Stack>:null}
   <Stack flexDirection="row" alignItems="center">
    {workspaceSections.slice(0,3).map(item=>link(item,true))}
-   <Pressable accessibilityRole="button" accessibilityLabel="المزيد" accessibilityState={{expanded:more,disabled}}
+   <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-pressed={secondaryActive} aria-expanded={more} accessibilityState={{expanded:more,selected:secondaryActive,disabled}}
     disabled={disabled} onPress={()=>setMore(!more)}
-    style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm}}>
-    <Feather name="more-horizontal" size={20} color={t.accent}/>
-    <Body align="center" color="accent">المزيد</Body>
+    style={{flex:1,alignItems:'center',justifyContent:'center',paddingVertical:spacing.sm,minHeight:56,backgroundColor:secondaryActive?t.tint:undefined}}>
+    <Feather name="more-horizontal" size={20} color={secondaryActive?t.accent:t.muted}/>
+    <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
    </Pressable>
   </Stack>
  </View>;

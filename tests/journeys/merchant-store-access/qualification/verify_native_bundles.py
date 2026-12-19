@@ -1,5 +1,6 @@
 """Optional native-target export qualification; not an APK/IPA or device test."""
 import hashlib
+import argparse
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,15 @@ def verify_bundle(root, platform):
         return bundle.stat().st_size, hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--platform", choices=PLATFORMS, action="append",
+                        help="Export only this target (default: both)")
+    return parser.parse_args(argv)
+
+
 def main():
+    platforms = tuple(dict.fromkeys(parse_args().platform or PLATFORMS))
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("EXPO_PUBLIC_")}
     env.update(CI="1", EXPO_OFFLINE="1", EXPO_NO_TELEMETRY="1",
@@ -34,7 +43,7 @@ def main():
                EXPO_PUBLIC_IDENTITY_URL="http://127.0.0.1:60281")
     with tempfile.TemporaryDirectory(prefix="bthwani-native-bundles-") as tmp:
         for app in APPS:
-            for platform in PLATFORMS:
+            for platform in platforms:
                 dest = Path(tmp) / f"{app}-{platform}"
                 subprocess.run(["node_modules/.bin/expo", "export", "--platform",
                                 platform, "--output-dir", str(dest), "--max-workers", "2"],
@@ -42,7 +51,7 @@ def main():
                 size, digest = verify_bundle(dest, platform)
                 print(f"PASS native bundle {app} {platform}: {size} bytes SHA256 {digest}",
                       flush=True)
-    print("PASS six native target exports; not device or distribution acceptance", flush=True)
+    print("PASS requested native target exports; not device or distribution acceptance", flush=True)
 
 
 if __name__ == "__main__":

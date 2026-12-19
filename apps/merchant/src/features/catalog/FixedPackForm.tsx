@@ -1,3 +1,4 @@
+import {formatMoney} from '@bthwani/api-client';
 import {useState} from 'react';
 import {Button, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
 import {fixedPack,type FixedPack,type PackKind} from './fixed-pack';
@@ -37,7 +38,7 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   {result.ok?<Stack gap="xs">
    <Body emphasis="strong">{result.pack.unit}</Body>
    <Body>عدد العبوات: {result.pack.stockQty}</Body>
-   <Body>سعر العبوة: {result.pack.priceMinor} {currency}</Body>
+   <Body>سعر العبوة: {formatMoney(result.pack.priceMinor,currency)}</Body>
   </Stack>:touched?<Body role="alert">{errors[result.reason]}</Body>:null}
   <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{if(result.ok)onApply(result.pack)}}>اعتماد بيانات العبوة</Button>
   <Button disabled={busy} onPress={onClose}>إغلاق حساب العبوات</Button>

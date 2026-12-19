@@ -1813,8 +1813,31 @@ test('live location scopes writes and validates coordinates and responses',async
   assert.equal(requests.length,1);
   fixture({latitude:91,longitude:44,updatedAt:'2026-12-18T10:00:00Z'});
   await assert.rejects(c.customerLiveLocation(native,7),rejected(503));
+  requests=fixture({state:'cleared'});
+  await c.clearLiveLocation(native,7,key);
+  assert.equal(new URL(requests[0].url).searchParams.get('sessionId'),key);
+  await assert.rejects(c.clearLiveLocation(native,7,'invalid'),rejected(400));
+  assert.equal(requests.length,1);
   fixture({state:'saved'});
   await assert.rejects(c.clearLiveLocation(native,7),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('Captain mission history validates bounded exclusive pages',async()=>{
+ const c=client('native');
+ const row=id=>({orderId:id,storeId:3,completedAt:'2026-12-18T10:00:00Z'});
+ try{
+  let requests=fixture({items:[row(9),row(7)],more:false});
+  assert.deepEqual((await c.captainMissionHistory(native,10)).items,[row(9),row(7)]);
+  assert.equal(new URL(requests[0].url).searchParams.get('before'),'10');
+  fixture({items:[row(10)],more:false});
+  await assert.rejects(c.captainMissionHistory(native,10),rejected(503));
+  fixture({items:[row(7),row(9)],more:false});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
+  fixture({items:[{...row(7),address:'private'}],more:false});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
+  fixture({items:[row(7)],more:true});
+  await assert.rejects(c.captainMissionHistory(native),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 
@@ -1858,4 +1881,93 @@ test('catalog images validate responses and keep public URLs scoped',async()=>{
   await assert.rejects(c.ownerCatalogImage(native,7,8),rejected(503));
   await assert.rejects(c.setOwnerCatalogImage(native,7,8,'invalid',base64),rejected(400));
  }finally{global.fetch=originalFetch}
+});
+
+test('appearance responses reject malformed and unexpected fields',async()=>{
+ const c=client('browser');
+ try{
+  fixture({template:['classic'],accent:'#176344'});
+  await assert.rejects(c.publicStoreAppearance(7),rejected(503));
+  fixture({accent:'#176344',personalAllowed:true,unexpected:true});
+  await assert.rejects(c.applicationAppearance('merchant'),rejected(503));
+  fixture({template:'classic',accent:'#176344'});
+  assert.deepEqual(await c.publicStoreAppearance(7),{template:'classic',accent:'#176344'});
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store activity validates scope, period and counts and preserves denial',async()=>{
+ const api=client('native');
+ const activity={storeId:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts:{pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0}};
+ try{
+  const calls=fixture(activity);
+  assert.deepEqual(await api.storeOrderActivity(native,7),activity);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/order-activity');
+  for(const invalid of [{...activity,storeId:8},{...activity,from:'invalid'},
+   {...activity,until:'2026-12-09T00:00:00Z'},
+   {...activity,counts:{...activity.counts,pending:-1}},
+   {...activity,counts:{...activity.counts,extra:1}},{...activity,extra:true}]){
+   fixture(invalid);await assert.rejects(api.storeOrderActivity(native,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(api.storeOrderActivity(native,7),rejected(404));
+  const blocked=fixture(activity);await assert.rejects(api.storeOrderActivity(native,0),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('Store performance validates period, currencies, ranking and preserves denial',async()=>{
+ const api=client('native');
+ const counts={pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0};
+ const performance={storeId:7,days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts,completedSales:[{currency:'YER',orderCount:2,totalMinor:350}],
+  topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]};
+ const performance30={...performance,days:30,until:'2026-12-31T00:00:00Z',
+  completedSales:[{currency:'USD',orderCount:1,totalMinor:500},{currency:'YER',orderCount:4,totalMinor:1300}],
+  topItems:Array.from({length:5},(_,i)=>({itemId:i+1,title:'صنف',unit:'قطعة',quantity:10-i,orderCount:2}))};
+ try{
+  let calls=fixture(performance);
+  assert.deepEqual(await api.storePerformance(native,7,7),performance);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/performance');
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'7');
+  calls=fixture(performance30);
+  assert.deepEqual(await api.storePerformance(native,7,30),performance30);
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const invalidResponses=[
+   {...performance,storeId:8},
+   {...performance,days:30},
+   {...performance,from:'invalid'},
+   {...performance,until:'2026-12-09T00:00:00Z'},
+   {...performance,counts:{...counts,pending:-1}},
+   {...performance,counts:{...counts,extra:1}},
+   {...performance,counts:{pending:1,accepted:0,ready:0,completed:2,cancelled:0}},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:350},{currency:'YER',orderCount:1,totalMinor:1}]},
+   {...performance,completedSales:[{currency:'yer',orderCount:2,totalMinor:350}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:0,totalMinor:350}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:-1}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:350,extra:true}]},
+   {...performance,topItems:Array.from({length:6},(_,i)=>({itemId:i+1,title:'صنف',unit:'قطعة',quantity:1,orderCount:1}))},
+   {...performance,topItems:[{itemId:0,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'',unit:'رغيف',quantity:3,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:0,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:1,extra:true}]},
+   {...performance,extra:true},
+  ];
+  for(const invalid of invalidResponses){
+   fixture(invalid);await assert.rejects(api.storePerformance(native,7,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(api.storePerformance(native,7,7),rejected(404));
+  fixture({code:'unauthorized'},401);await assert.rejects(api.storePerformance(native,7,7),rejected(401));
+  for(const [id,days] of [[0,7],[7,14],[7,0],[-1,7]]){
+   const blocked=fixture(performance);
+   await assert.rejects(api.storePerformance(native,id,days),rejected(400));
+   assert.equal(blocked.length,0);
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('message text rejects malformed Unicode rejected by the server',()=>{
+ const {validOrderMessageBody}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ for(const value of ['مرحبا','طلب 📦','a'.repeat(1000)])assert.equal(validOrderMessageBody(value),true);
+ for(const value of ['\ufffd','\ud800','\udfff','a\nb','a\u0085b','a'.repeat(1001)])
+  assert.equal(validOrderMessageBody(value),false);
 });

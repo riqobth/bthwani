@@ -8,15 +8,37 @@ from runtime_journeys import main, select
 
 class RuntimeJourneysTest(unittest.TestCase):
     def test_narrow_owners_do_not_schedule_other_journeys(self):
+        self.assertEqual(select(["apps/merchant/src/features/catalog/CatalogDocumentImport.tsx"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/share-catalog-template.native.ts"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("catalog-batch", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
+        self.assertEqual(select(["backend/internal/modules/commerce/store_performance.go"]), ("order-history-browser",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser",))
+        self.assertEqual(select(["backend/database/migrations/00106_store_performance.sql"]), ("order-history-browser",))
+        self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
+    def test_appearance_selects_only_its_owned_runtime_journey(self):
+        for change in ("apps/operator/src/features/appearance/StoreDefaultsEditor.tsx",
+                       "backend/internal/modules/appearance/appearance.go",
+                       "backend/database/migrations/00102_application_appearance.sql",
+                       "tests/journeys/application-appearance/browser.cjs"):
+            with self.subTest(change=change):
+                self.assertEqual(select([change]), ("store-appearance",))
+
     def test_support_discovery_and_account_owners_select_real_journeys(self):
+        self.assertIn("live-location", select(["apps/customer/src/features/orders/LiveDeliveryLocation.tsx"]))
+        self.assertEqual(select(["backend/internal/modules/fulfillment/live_location.go"]), ("live-location",))
         self.assertEqual(select(["apps/operator/src/features/support/SupportPanel.tsx"]), ("support",))
         self.assertEqual(select(["apps/customer/src/features/discovery/FavoriteStores.tsx"]), ("favorites",))
-        self.assertEqual(select(["backend/cmd/api/main.go"]), ("account-security",))
+        self.assertEqual(select(["backend/cmd/api/main.go"]), ("mission-history", "account-security"))
+        self.assertIn("mission-history", select(["apps/captain/src/features/delivery/MissionHistory.tsx"]))
+        self.assertEqual(select(["apps/captain/src/features/delivery/mission-directions.ts"]), ("mission-history",))
+        self.assertEqual(select(["apps/captain/src/features/delivery/mission-history-search.ts"]), ("mission-history",))
         self.assertEqual(select(["backend/internal/modules/discovery/module.go"]), ("after-delivery-review", "favorites"))
 
     def test_returns_and_shared_inputs(self):
@@ -28,7 +50,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "draft-restore", "mission-history", "live-location", "catalog-batch", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "account-security"))
 
     def test_moved_responsibilities_keep_browser_coverage(self):

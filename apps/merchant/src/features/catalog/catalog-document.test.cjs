@@ -6,12 +6,12 @@ const { parseCatalogDocument, catalogTemplate } = require(path.join(process.env.
 const header = 'title,unit,priceMinor,currency,stockQty';
 test('downloadable template is directly importable', () => {
   assert.deepEqual(parseCatalogDocument(catalogTemplate), [
-    { title: 'خبز عربي', unit: 'رغيف', priceMinor: 250, currency: 'YER', stockQty: 10 }
+    { title: 'خبز عربي', unit: 'رغيف', priceMinor: 250, currency: 'YER', stockQty: 10, available: true }
   ]);
 });
 test('reads bounded UTF-8 CSV with BOM, quotes and CRLF', () => {
   assert.deepEqual(parseCatalogDocument('\uFEFF' + header + '\r\n"خبز, طازج","حبة ""كبيرة""",250,YER,3\r\n'),
-    [{ title: 'خبز, طازج', unit: 'حبة "كبيرة"', priceMinor: 250, currency: 'YER', stockQty: 3 }]);
+    [{ title: 'خبز, طازج', unit: 'حبة "كبيرة"', priceMinor: 250, currency: 'YER', stockQty: 3, available: true }]);
 });
 test('rejects malformed, incomplete, oversized and unsafe values', () => {
   for (const input of [

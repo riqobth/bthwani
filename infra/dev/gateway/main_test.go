@@ -50,6 +50,11 @@ func TestGatewayRoutingAndGuards(t *testing.T) {
 	}
 
 	metroLive := buildHandler(publicURL, apiURL, uiURL, "metro", "", false)
+	for _, path := range []string{"/captain/availability", "/captain/mission-history", "/delivery-locations/7"} {
+		if w := req(metroLive, publicURL.Host, "GET", path, "", ""); w.Code != 204 {
+			t.Fatalf("product route %s expected API 204 got %d", path, w.Code)
+		}
+	}
 	for _, allowed := range []struct {
 		method string
 		path   string
@@ -224,6 +229,7 @@ func TestGatewayUnavailableService(t *testing.T) {
 				}
 			}
 			request("/stores", http.StatusNoContent)
+			request("/appearance/apps/customer", http.StatusNoContent)
 			request("/", http.StatusOK)
 			if tc.stopAPI {
 				api.Close()

@@ -17,6 +17,7 @@ async function verify(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByText('المنتجات والمخزون',{exact:true}).first().click();
   const response=page.waitForResponse(r=>r.request().method()==='GET'&&/\/stores\/\d+\/items\/\d+\/image$/.test(new URL(r.url()).pathname));
+  await page.getByRole('button',{name:/إجراءات إضافية/}).first().click();
   await page.getByRole('button',{name:'إدارة صورة المنتج'}).first().click();
   const initial=await response;
   assert.equal(initial.status(),200);

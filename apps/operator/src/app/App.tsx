@@ -2,6 +2,8 @@ import { layout,spacing } from '@bthwani/design-tokens';
 import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
 import {OperatorIcon} from '../ui/OperatorIcon';
+import {matchesOperatorSearch} from '../ui/navigation-search';
+import {parseIntegerInput} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
@@ -10,6 +12,24 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 const operatorBrand=themes.light.brand;
+
+const navigationGroups=[
+ {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview']]},
+ {key:'commerce',label:'المتاجر والمحتوى',items:[
+  ['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
+  ['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
+ ]},
+ {key:'operations',label:'التشغيل والدعم',items:[
+  ['support','دعم الطلبات','support'],['captains','إدارة الكباتن','captains'],
+  ['geography','المدن ومناطق الخدمة','geography'],
+ ]},
+ {key:'finance',label:'المالية',items:[
+  ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
+  ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],
+ ]},
+ {key:'account',label:'الحساب',items:[['security','أمان الحساب','security']]},
+] satisfies {key:string;label:string;items:[string,string,string][]}[];
+const links=navigationGroups.flatMap(group=>group.items);
 
 export function App() {
   const {token}=theme.useToken();
@@ -67,29 +87,25 @@ export function App() {
     );
   }
 
-  const links=[
-    ['overview','مركز العمليات','overview'],['stores','مراجعة المتاجر','stores'],
-    ['content-reviews','مراجعات المتاجر','catalog'],['support','دعم الطلبات','support'],
-    ['merchants','إدارة التجار','merchants'],['captains','إدارة الكباتن','captains'],
-    ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
-    ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],['geography','المدن ومناطق الخدمة','geography'],
-    ['security','أمان الحساب','security'],
-  ] as const;
   const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
   const t=theme.getDesignToken();
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
-   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:operatorBrand}}>
+   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
     <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
     <div style={{fontSize:14}}>لوحة المشغل</div>
    </div>
    <Menu mode="inline" selectedKeys={[active]} onClick={({key})=>navigate(key)}
-    style={{background:operatorBrand,color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
-    theme="dark" items={links.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>}))}/>
+    style={{background:'var(--operator-brand, '+operatorBrand+')',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
+    theme="dark" items={navigationGroups.map(group=>({
+     type:'group' as const,key:group.key,label:group.label,
+     children:group.items.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>})),
+    }))}/>
   </div>;
+  const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
   const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
   return (
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
-      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:operatorBrand}}>{navigation}</Layout.Sider>:null}
+      {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
       <Layout style={{marginRight:screens.lg?240:0,minWidth:0}}>
        <Layout.Header style={{background:token.colorBgContainer,borderBottom:`1px solid ${token.colorBorderSecondary}`,
         height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
@@ -98,9 +114,9 @@ export function App() {
          {!screens.lg?<Button aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
           options={[
-           ...(/^[1-9][0-9]*$/.test(search.trim())&&Number.isSafeInteger(Number(search.trim()))?[{value:"case:"+search.trim(),label:"فتح حالة الدعم #"+search.trim()}]:[]),
-           ...links.filter(([,label])=>search&&label.includes(search.trim())).map(([key,label])=>({value:'section:'+key,label})),
-           ...submissions.filter(s=>search&&[s.name,s.city,String(s.id)].some(v=>v.includes(search.trim()))).slice(0,8)
+           ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
+           ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
+           ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
             .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city})),
           ]}
           onSelect={value=>{

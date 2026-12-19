@@ -5,6 +5,13 @@
   "exports": {
     "./fonts/regular.ttf": "./src/fonts/ReadexPro_400Regular.ttf",
     "./fonts/semibold.ttf": "./src/fonts/ReadexPro_600SemiBold.ttf",
-    "./fonts/bold.ttf": "./src/fonts/ReadexPro_700Bold.ttf"
+    "./fonts/bold.ttf": "./src/fonts/ReadexPro_700Bold.ttf",
+    "./store-header-web": "./src/store-header-web.tsx"
+  },
+  "dependencies": {
+    "react": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3"
   }
 }

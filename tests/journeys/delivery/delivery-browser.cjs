@@ -369,8 +369,10 @@ async function verify() {
    const ordersTab=page.getByRole('button',{name:'الطلبات',exact:true});
    await inventoryTab.click();
    const catalogPath=`/stores/${rejected.storeId}/items`;
-   const oldStock=page.getByText(`المخزون: ${before} · متاح`,{exact:true});
-   const newStock=page.getByText(`المخزون: ${before+rejected.items[0].quantity} · متاح`,{exact:true});
+   const offer=page.getByTestId('catalog-offer-'+rejected.items[0].itemId);
+   const stockQuantity=quantity=>offer.getByText(new RegExp(` · المخزون ${quantity} · متاح$`));
+   const oldStock=stockQuantity(before);
+   const newStock=stockQuantity(before+rejected.items[0].quantity);
    await oldStock.waitFor();
    await ordersTab.click();
    page.on('request',countWrite);
@@ -464,6 +466,7 @@ async function verify() {
    const order=await received.json();
    await buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true}).click();
    await buyer.getByTestId('customer-order-receipt').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
+   await openMerchantOrders(merchant);
    await merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
    await merchant.getByText(new RegExp('طلب #'+order.id+' —')).locator('..').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
    console.log('PASS Merchant explicitly publishes a pickup branch and Customer selects it into the immutable receipt');
@@ -1108,7 +1111,7 @@ async function verify() {
   const customerTab=label=>buyer.getByRole('button',{name:label,exact:true}).click();
   const expectWallet=async minor=>{
    await customerTab('حسابي');
-   await buyer.getByText(`الرصيد المتاح ${minor} YER`,{exact:true}).waitFor();
+   await buyer.getByText(`الرصيد المتاح ${(minor/100).toFixed(2)} YER`,{exact:true}).waitFor();
   };
   await customerTab('الرئيسية');
   await click('تصفّح المتجر');
@@ -1229,7 +1232,7 @@ async function verify() {
   assert.equal(submissions,2);
   console.log('PASS Customer restarts after absent and committed lost replies using one durable reviewed intent and no extra write');
   await recoveredOrder.getByText('الدفع بالمحفظة',{exact:true}).click();
-  await recoveredOrder.getByRole('button',{name:'تأكيد حجز 450 YER',exact:true}).click();
+  await recoveredOrder.getByRole('button',{name:'تأكيد حجز 4.50 YER',exact:true}).click();
   await expectWallet(0);
   await customerTab('طلباتي');
   await recoveredOrder.getByRole('button',{name:'إلغاء الطلب',exact:true}).click();

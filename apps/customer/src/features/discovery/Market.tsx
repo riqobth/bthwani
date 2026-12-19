@@ -1,4 +1,4 @@
-import { ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
+import { formatMoney,ServiceError,type ActiveServiceArea,type CustomerAddress,type Offer,type PublishedStore,type Session,type ReviewedCheckout } from '@bthwani/api-client';
 import { useProductDateTime } from '@bthwani/ui-expo/date-time';
 import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/components';
@@ -153,9 +153,9 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
   {journey?<Button disabled={busy} onPress={()=>resumeJourney(journey)}>استعادة نتائج مراجعة السلال</Button>:null}
   {retry.items.map(i=><Stack key={i.itemId} gap="xs">
    <Body emphasis="strong">{i.expected.title}</Body>
-   <Body>{i.quantity} {i.expected.unit} · {i.expected.priceMinor} {i.expected.currency}</Body>
+   <Body>{i.quantity} {i.expected.unit} · {formatMoney(i.expected.priceMinor,i.expected.currency)}</Body>
   </Stack>)}
-  <Body>الإجمالي {retry.items.reduce((sum,i)=>sum+i.quantity*i.expected.priceMinor,0)} {retry.items[0]!.expected.currency}</Body>
+  <Body>الإجمالي {formatMoney(retry.items.reduce((sum,i)=>sum+BigInt(i.quantity)*BigInt(i.expected.priceMinor),0n),retry.items[0]!.expected.currency)}</Body>
   {retry.handoverMethod==='delivery'?<Body>جهة التوصيل: {retry.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {retry.handoverMethod==='delivery'&&stores?.some(s=>s.id===retry.storeId&&((retry.deliverySource==='store'&&!s.storeDeliveryEnabled)||(retry.deliverySource==='bthwani'&&!s.platformDeliveryEnabled)))?<Body color="warning" role="alert">جهة التوصيل المختارة غير متاحة حاليًا في المتجر. يمكنك الاستعلام عن طلب سابق أو إنهاء المحاولة.</Body>:null}
   {retry.handoverMethod==='delivery'&&retry.deliveryDestination?<Body>توصيل: {retry.deliveryDestination.recipientName} · {retry.deliveryDestination.address}</Body>:

@@ -1,4 +1,6 @@
 import {useState} from 'react';
+import {Linking} from 'react-native';
+import {directionsUrl,missionDestination} from './mission-directions';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
@@ -23,6 +25,15 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
  const [show,setShow]=useState(false);
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
+ const [directionsFor,setDirectionsFor]=useState<string>();
+ const [directionsError,setDirectionsError]=useState('');
+ const destination=missionDestination(task);
+ const directionKey=destination?task.stage+':'+destination:undefined;
+ function openDirections(){
+  if(!destination||!directionKey||directionsFor!==directionKey||busy)return;
+  setDirectionsFor(undefined);setDirectionsError('');
+  void Linking.openURL(directionsUrl(destination)).catch(()=>setDirectionsError('تعذّر فتح الخرائط. يمكنك استخدام العنوان الظاهر في المهمة.'));
+ }
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
  return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="lg">
@@ -57,6 +68,14 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
      <Body color="muted">{task.deliveryDestination.recipientName} · {task.deliveryDestination.address}</Body>
     </Stack>
    </Stack>:null}
+  </Stack>:null}
+  {destination&&directionKey?<Stack gap="sm">
+   {directionsFor===directionKey?<>
+    <Body>سيُرسل عنوان الوجهة إلى خرائط Google لعرض الاتجاهات. هل تريد المتابعة؟</Body>
+    <Button disabled={busy} onPress={openDirections}>مشاركة العنوان وفتح الخرائط</Button>
+    <Button variant="ghost" onPress={()=>setDirectionsFor(undefined)}>إلغاء</Button>
+   </>:<Button variant="secondary" disabled={busy} onPress={()=>{setDirectionsError('');setDirectionsFor(directionKey)}}>الاتجاهات إلى {stage==='authorized'?'نقطة الاستلام':'نقطة التسليم'}</Button>}
+   {directionsError?<Body role="status" color="warning">{directionsError}</Body>:null}
   </Stack>:null}
   {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>

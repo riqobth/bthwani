@@ -8,6 +8,7 @@ import { ServiceError } from "../service-error";
 import {
 parseStoreCaptain,
 parseStoreCaptains,
+parseCaptainMissionHistory,
 parseTasks,
 proofPattern,
 } from "../validation/fulfillment";
@@ -15,6 +16,12 @@ import { storeId } from "../validation/primitives";
 export function fulfillmentOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    captainMissionHistory:(s:Session,before?:number)=>bounded(async(signal)=>{
+      if(before!==undefined&&!storeId(before))throw new ServiceError(400);
+      const r=await api.GET('/captain/mission-history',{signal,headers:headers(s),params:{query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseCaptainMissionHistory(r.data,before);
+    }),
     captainTasks: (s: Session) =>
       bounded(async (signal) => {
         const r = await api.GET("/orders/deliveries", {

@@ -32,3 +32,31 @@ test('confirmed replay preserves the existing row and list identity if unchanged
  assert.deepEqual(reconcileCreatedItem(rows,changed),[changed,second]);
  assert.deepEqual(reconcileCreatedItem(rows,{...first,id:3}),[first,second,{...first,id:3}]);
 });
+
+test('batch stops on unknown and resumes the exact unconfirmed identity',async()=>{
+ const {runCatalogBatch}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/merchant/src/features/catalog/catalog-attempt.js'));
+ const rows=[1,2,3].map(n=>({...input,requestId:'request-'+n}));
+ const calls=[],confirmed=[];
+ const first=await runCatalogBatch(rows,async row=>{
+  calls.push(row);return row===rows[1]?'unknown':'confirmed';
+ },row=>confirmed.push(row));
+ assert.equal(first,'unknown');
+ assert.deepEqual(calls,rows.slice(0,2));
+ assert.deepEqual(confirmed,rows.slice(0,1));
+ assert.equal(await runCatalogBatch(rows.slice(confirmed.length),async row=>{
+  calls.push(row);return 'confirmed';
+ },row=>confirmed.push(row)),'confirmed');
+ assert.deepEqual(confirmed,rows);
+ assert.equal(calls[1],calls[2]);
+});
+
+test('batch rejects excessive input and stops on rejection',async()=>{
+ const {runCatalogBatch}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
+  'apps/merchant/src/features/catalog/catalog-attempt.js'));
+ let calls=0;
+ assert.equal(await runCatalogBatch(Array(101).fill(input),async()=>{calls++;return 'confirmed'},()=>{}),'rejected');
+ assert.equal(calls,0);
+ assert.equal(await runCatalogBatch([input,input],async()=>{calls++;return 'rejected'},()=>assert.fail()),'rejected');
+ assert.equal(calls,1);
+});

@@ -1,7 +1,8 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import { Button, SectionTitle, Body, Field, Row, Stack } from '@bthwani/ui-expo/components';
-import {parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
+import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
@@ -45,6 +46,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
+ const [priority,setPriority]=useState(false);
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
@@ -70,16 +72,19 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    {lookup!==null?<Body role="status">نتيجة البحث عن الطلب رقم {lookup}</Body>:
     filter==='follow_up'?<Body color="muted">بلاغات بانتظار تأكيد الاستلام، ومرتجعات مستلمة بانتظار الفحص.</Body>:null}
    <Button disabled={busy} onPress={()=>{setConfirmation(undefined);onRefresh()}}>تحديث الطلبات والتوصيل</Button>
+   {lookup===null?<Button variant="secondary" selected={priority} onPress={()=>setPriority(v=>!v)}>
+    الأولوية في الصفحة
+   </Button>:null}
    {orders===null?<Body role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
     <Body>{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
-    orders.map(order => {
+    (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
      const report=order.afterDeliveryReview;
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body>
-       طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
+       طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
@@ -100,7 +105,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
-        • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
+        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
        </Body>
       ))}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}

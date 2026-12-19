@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Form, Input, Space, Typography } from 'antd';
 import {
-  ServiceError,
+  formatMoney,ServiceError,
   parseIntegerInput,
   type LedgerEntrySummary,
   type Session,
@@ -191,6 +191,7 @@ export function WalletCreditPanel({
                 disabled={busy}
               />
             </Form.Item>
+            {parseIntegerInput(amountInput,1,Number.MAX_SAFE_INTEGER)!==null?<Typography.Text>المبلغ المعروض: {formatMoney(parseIntegerInput(amountInput,1,Number.MAX_SAFE_INTEGER)!,currency.trim().toUpperCase())}</Typography.Text>:null}
             <Button type="primary" htmlType="submit" loading={busy} disabled={!storageKey}>
               شحن المحفظة
             </Button>
@@ -211,7 +212,7 @@ export function WalletCreditPanel({
           <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label="رقم القيد">{receipt.entryId}</Descriptions.Item>
             <Descriptions.Item label="رقم الشخص">{receipt.referenceId}</Descriptions.Item>
-            <Descriptions.Item label="المبلغ">{receipt.amountMinor}</Descriptions.Item>
+            <Descriptions.Item label="المبلغ">{formatMoney(receipt.amountMinor,receipt.currency)}</Descriptions.Item>
             <Descriptions.Item label="العملة">{receipt.currency}</Descriptions.Item>
           </Descriptions>
         </Card>

@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence')
+BATCHABLE_JOURNEYS=('draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -336,6 +336,41 @@ try:
    f_store_id=f_draft['id']
    check('focused store draft submitted',call(url,f'/stores/{f_store_id}/draft','PUT',{'name':'متجر سريع','city':'عدن','address':'شارع 1','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
    check('focused store published',call(url,f'/operator/store-submissions/{f_store_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(c[1]))[0]==200)
+   if mode=='draft-restore':
+    guest=register(4)
+    sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
+    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=180,check=True)
+    check('Merchant restores visible draft editor after focus',True)
+    return
+   if mode=='catalog-batch':
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/batch-import-browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=150,check=True)
+     check('Merchant catalogue import recovery, rejection and export browser journey',True)
+    return
+   if mode=='store-appearance':
+    stage='focused store appearance'
+    path=f'/stores/{f_store_id}/appearance'
+    initial=get(path,a[1])
+    check('appearance starts at the default revision',initial[0]==200 and initial[1]['revision']=='0')
+    check('appearance is private to its owner and active Operator',get(path,b[1])[0]==404 and get('/operator'+path,a[1])[0]==403)
+    value={'template':'featured','accent':'#2455E6'}
+    saved=call(url,path,'POST',{'revision':'0','command':'save','value':value},token(a[1]))
+    check('appearance draft does not alter the public Store',saved[0]==200 and get(path+'/public')[1]!=value)
+    check('stale and unauthorized publication denied',
+     call(url,path,'POST',{'revision':'0','command':'save','value':value},token(a[1]))[0]==409 and
+     call(url,path,'POST',{'revision':'1','command':'publish'},token(a[1]))[0]==403)
+    check('appearance submission recorded',call(url,path,'POST',{'revision':'1','command':'submit'},token(a[1]))[0]==200)
+    published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
+    check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
+            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
+     check('Merchant, Operator and Customer appearance browser journey',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
+     check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
+    return
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
    if mode in ('favorites','account-security'):
@@ -849,6 +884,12 @@ try:
      return
     if mode=='order-history-browser':
      stage='focused Customer order history'
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
+      input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=80,check=True)
+     check('Merchant performance browser reads only the selected Store, switches period and refreshes',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-order-search-browser.cjs','--fixture'],
+      input=json.dumps([url,*b[2:]]),text=True,timeout=80,check=True)
+     check('Customer order page search preserves its authorized history',True)
      past=original[1]
      status,cancelled=call(url,f"/orders/{past['id']}/cancel",'POST',{'revision':past['revision']},token(b[1]))
      check('Customer has a current and a cancelled order',status==200 and cancelled['status']=='cancelled')
@@ -1056,6 +1097,93 @@ try:
     st,wallet=get('/wallet',b[1])
     check('recovered top-up credits the exact amount once',st==200 and len(wallet)==1 and wallet[0]['balanceMinor']==250 and sql("SELECT count(*) FROM finance.journal_entries WHERE reference_type='topup' AND reference_id=2")=='1')
     check('wallet credit remains balanced after browser reload and replay',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+   elif mode in ('live-location','mission-history'):
+    stage='focused authorized live delivery location'
+    check('synthetic Captain admitted',call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200)
+    check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
+    if mode=='mission-history':
+     status,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
+     check('synthetic history stock created',status==200)
+    status,order=call(url,'/orders','POST',{'requestId':'b1020000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+    check('synthetic delivery created',status==200)
+    oid=order['id']
+    check('synthetic delivery paid',call(url,f'/orders/{oid}/pay','POST',{'requestId':'b1020000-0000-4000-8000-000000000003'},token(b[1]))[0]==200)
+    def step(action,rev):
+     return call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))
+    def delivery(who,action,rev):
+     return call(url,f'/orders/{oid}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))
+    check('delivery prepared',step('accept',1)[0]==200 and step('mark_ready',2)[0]==200)
+    check('Customer requests and Captain claims',delivery(b,'request',3)[0]==200 and delivery(c,'claim',4)[0]==200)
+    check('Merchant authorizes pickup',step('authorize',5)[0]==200)
+    if mode=='mission-history':
+     history='/captain/mission-history'
+     check('uncompleted missions do not appear in history',get(history,c[1])==(200,{'items':[],'more':False}))
+     check('assigned Captain picks up',delivery(c,'pickup',6)[0]==200)
+     task=get('/orders/deliveries',c[1])[1][0]
+     status,_=call(url,f'/orders/{oid}/delivery','POST',{'action':'receive','revision':'7','handoffCode':task['handoffCode']},token(b[1]))
+     check('Customer confirms delivery',status==200)
+     status,page=get(history,c[1])
+     check('history contains only the Captain receipt projection',status==200 and not page['more'] and len(page['items'])==1 and
+       set(page['items'][0])=={'orderId','storeId','completedAt'} and page['items'][0]['orderId']==oid and page['items'][0]['storeId']==f_store_id)
+     check('history is scoped and cursors are exclusive',get(history,a[1])==(200,{'items':[],'more':False}) and
+       get(history,b[1])==(200,{'items':[],'more':False}) and call(url,history)[0]==401 and
+       get(history+'?before='+str(oid),c[1])==(200,{'items':[],'more':False}))
+     check('invalid history cursors are rejected',all(get(history+'?before='+v,c[1])[0]==400 for v in ('0','invalid','','01','1&before=2')))
+     for i in range(20):
+      def request_id(n):return f'b1050000-0000-4000-8000-{n:012d}'
+      status,extra=call(url,'/orders','POST',{'requestId':request_id(2+i*2),'storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
+      assert status==200
+      extra_id=extra['id']
+      assert call(url,f'/orders/{extra_id}/pay','POST',{'requestId':request_id(3+i*2)},token(b[1]))[0]==200
+      def extra_step(action,rev):
+       return call(url,f'/stores/{f_store_id}/orders/{extra_id}/transition','POST',{'action':action,'revision':str(rev)},token(a[1]))[0]
+      def extra_delivery(who,action,rev):
+       return call(url,f'/orders/{extra_id}/delivery','POST',{'action':action,'revision':str(rev)},token(who[1]))[0]
+      assert extra_step('accept',1)==extra_step('mark_ready',2)==200
+      assert extra_delivery(b,'request',3)==extra_delivery(c,'claim',4)==extra_step('authorize',5)==extra_delivery(c,'pickup',6)==200
+      proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
+      assert call(url,f'/orders/{extra_id}/delivery','POST',{'action':'receive','revision':'7','handoffCode':proof},token(b[1]))[0]==200
+     status,first_page=get(history,c[1])
+     status2,older=get(history+'?before='+str(first_page['items'][-1]['orderId']),c[1])
+     check('history pages are bounded and exclusive across completed deliveries',status==status2==200 and first_page['more'] and
+       len(first_page['items'])==20 and not older['more'] and len(older['items'])==1 and older['items'][0]['orderId']==oid and
+       all(row['orderId']>older['items'][0]['orderId'] for row in first_page['items']))
+     if os.environ.get('BTHWANI_BROWSER')=='1':
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-history-browser.cjs'],input=json.dumps([url,c[2:],first_page['items'][0]['orderId'],f_store_id,oid]),text=True,timeout=80,check=True)
+      check('Captain history browser shows authorized receipt',True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-directions-browser.cjs'],input=json.dumps([url,c[2:]]),text=True,timeout=80,check=True)
+      check('Captain directions require confirmation before synthetic map handoff',True)
+     check('revoked Captain cannot read completed history',call(url,'/operator/captains/3','PUT',{'active':False},token(c[1]))[0]==200 and
+       get(history,c[1])==(200,{'items':[],'more':False}))
+     return
+    path=f'/delivery-locations/{oid}'
+    key='b1020000-0000-4000-8000-000000000004'
+    point={'sessionId':key,'latitude':12.8,'longitude':45.0}
+    check('location unavailable before consent',get(path,b[1])[0]==404 and call(url,path,'PUT',point,token(c[1]))[0]==404)
+    check('only assigned Captain may start sharing',call(url,path,'POST',{'sessionId':key},token(a[1]))[0]==404 and call(url,path,'POST',{'sessionId':key},token(c[1]))[0]==200)
+    check('assigned Captain writes location',call(url,path,'PUT',point,token(c[1]))[0]==200)
+    status,location=get(path,b[1])
+    check('only owning Customer can read location',status==200 and location['latitude']==12.8 and location['longitude']==45.0 and get(path,a[1])[0]==404 and get(path,c[1])[0]==404 and call(url,path)[0]==401)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/live-location-browser.cjs'],input=json.dumps([url,b[2:],oid]),text=True,timeout=80,check=True)
+     check('Customer tracking shows and hides authorized location',True)
+    newer='b1020000-0000-4000-8000-000000000005'
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     start_new=pool.submit(call,url,path,'POST',{'sessionId':newer},token(c[1]))
+     stop_old=pool.submit(call,url,path+'?sessionId='+key,'DELETE',headers=token(c[1]))
+     check('new sharing and old stop can race safely',start_new.result()[0]==200 and stop_old.result()[0]==200 and get(path,b[1])[0]==404)
+    check('new session writes a fresh point',call(url,path,'PUT',{**point,'sessionId':newer,'latitude':12.9},token(c[1]))[0]==200)
+    check('late stop from an older session cannot clear the new point',call(url,path+'?sessionId='+key,'DELETE',headers=token(c[1]))[0]==200 and
+      get(path,b[1])[1]['latitude']==12.9 and call(url,path,'PUT',point,token(c[1]))[0]==404)
+    check('invalid session stop is rejected without clearing the point',call(url,path+'?sessionId=invalid','DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId=','DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId='+key+'&sessionId='+newer,'DELETE',headers=token(c[1]))[0]==400 and
+      call(url,path+'?sessionId=00000000-0000-0000-0000-000000000000','DELETE',headers=token(c[1]))[0]==400 and get(path,b[1])[0]==200)
+    sql(f"UPDATE fulfillment.live_locations SET updated_at=clock_timestamp()-interval '91 seconds' WHERE order_id={oid}")
+    check('stale location is unavailable',get(path,b[1])[0]==404)
+    check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
+      call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)
@@ -2487,6 +2615,11 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
+  if os.environ.get('BTHWANI_BROWSER')=='1':
+   stage='store appearance browser journey'
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
+          input=json.dumps([url,d[2:],op[2:]]),text=True,timeout=130,check=True)
+   check('merchant appearance, operator publication and customer rendering',True)
   stage='grant revocation';sql('UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1')
   check('revoked owner cannot edit draft',save(dict(current,revision='4'))[0]==404)
   check('replay cannot restore revoked access',create(a[1])[0]==409)
@@ -2683,6 +2816,24 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     check('shared restoration reaches HMR and HTTP without graph errors',
           'error ' not in hlog.read_text() and b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
     check('shared workspace source restoration keeps API and preview ready',observed()==(200,'initial',expected) and metro.poll() is None)
+    # Vite must invalidate workspace modules outside the Operator app root.
+    vp=free_port()
+    operator=edit/'apps/operator'
+    vite=spawn([operator/'node_modules/.bin/vite','--host','127.0.0.1','--port',str(vp),'--strictPort'],operator,env,'vite')
+    vite_url=f'http://127.0.0.1:{vp}'
+    wait(lambda:'Local:' in (root/'vite.log').read_text())
+    api_index=edit/'packages/api-client/src/index.ts'
+    index_source=api_index.read_text()
+    index_url=vite_url+'/@fs'+str(api_index)
+    check('Operator serves current shared client exports',b'formatMoney' in raw(index_url)[1])
+    try:
+     api_index.write_text(index_source+'\nexport const viteWatchProbe = "BTHWANI_VITE_WATCH_PROBE";\n')
+     wait(lambda:b'BTHWANI_VITE_WATCH_PROBE' in raw(index_url)[1])
+     check('Operator invalidates edited workspace source without restart',vite.poll() is None)
+    finally:
+     api_index.write_text(index_source)
+    wait(lambda:b'BTHWANI_VITE_WATCH_PROBE' not in raw(index_url)[1])
+    check('Operator receives restored workspace source',vite.poll() is None)
     t0=time.monotonic();src.write_text(revision('edited'))
     wait(lambda:observed()==(200,'edited',expected))
     check('Go reload without gateway/Metro restart',all(p.poll() is None for p in (hmr,metro,gateway)))

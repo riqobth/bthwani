@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { CaptainTask, DeliveryAreaSnapshot, StoreCaptain } from '../contracts';
+import type { CaptainMissionHistoryPage,CaptainTask, DeliveryAreaSnapshot, StoreCaptain } from '../contracts';
 import { record, storeId, trimmedText } from './primitives';
 import { normalizeDecimalDigits } from './integer-input';
 import { parseOrderDeliveryDestination } from './commerce';
@@ -16,6 +16,21 @@ export function parseStoreCaptains(value:unknown):StoreCaptain[]{
  return rows;
 }
 export const proofPattern=/^[0-9a-f]{8}$/;
+
+export function parseCaptainMissionHistory(value:unknown,before?:number):CaptainMissionHistoryPage{
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
+  !Array.isArray(value.items)||value.items.length>20||typeof value.more!=='boolean'||
+  value.more&&value.items.length!==20)throw new ServiceError(503);
+ let cursor=before??Number.MAX_SAFE_INTEGER+1;
+ const items=value.items.map((row:unknown)=>{
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||!storeId(row.orderId)||
+   !storeId(row.storeId)||row.orderId>=cursor||typeof row.completedAt!=='string'||
+   !Number.isFinite(Date.parse(row.completedAt)))throw new ServiceError(503);
+  cursor=row.orderId;
+  return {orderId:row.orderId,storeId:row.storeId,completedAt:row.completedAt};
+ });
+ return {items,more:value.more};
+}
 
 // Normalize only typed presentation characters. API payloads still require
 // the exact canonical eight-character proof; do not trim or drop characters.

@@ -5,6 +5,8 @@ import { Body, Button, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import { CustomerOrderSummary } from './CustomerOrder';
+import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
+import {LiveDeliveryLocation} from './LiveDeliveryLocation';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -42,6 +44,10 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
     !entry||entry==='missing'?<Body role="status">هذا الطلب غير متاح لهذا الحساب.</Body>:
     <>
      <CustomerOrderSummary order={entry}/>
+     {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
+      <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
+     <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
+      canSend={['pending','accepted','ready'].includes(entry.status)}/>
      <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{supportOrder:String(entry.id)}})}>التواصل مع دعم الطلب</Button>
      {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}

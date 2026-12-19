@@ -1,7 +1,9 @@
-import {createContext,useContext,useState,type ReactNode} from 'react';
-import {useColorScheme} from 'react-native';
+import {createContext,useContext,useEffect,useMemo,useState,type ReactNode} from 'react';
+import {AppState,Platform,useColorScheme} from 'react-native';
 import {useFonts} from 'expo-font';
-import {themes,font,typography,type DesignTheme as Theme} from '@bthwani/design-tokens';
+import * as SecureStore from 'expo-secure-store';
+import {applicationTheme,parseCachedApplicationAppearance,font,typography,type DesignTheme as Theme} from '@bthwani/design-tokens';
+import {productClient,type AppearanceApp,type ApplicationAppearance} from '@bthwani/api-client';
 
 const fontAssets={
  [font.faces['400']]:require('@bthwani/brand/fonts/regular.ttf'),
@@ -9,14 +11,21 @@ const fontAssets={
  [font.faces['700']]:require('@bthwani/brand/fonts/bold.ttf'),
 };
 type Appearance='system'|'light'|'dark';
-const DesignContext=createContext<{theme:Theme;fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void}|null>(null);
-export function useDesignAppearance(){const {appearance,setAppearance}=useDesign();return {appearance,setAppearance};}
+const DesignContext=createContext<{
+ theme:Theme;scheme:'light'|'dark';fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void;
+ setPersonalAccent:(accent:string|null)=>void;
+}|null>(null);
+export function useDesignAppearance(){const {appearance,setAppearance,setPersonalAccent}=useDesign();return {appearance,setAppearance,setPersonalAccent};}
 function useDesign(){
  const value=useContext(DesignContext);
  if(!value)throw new Error('Missing product ThemeProvider');
  return value;
 }
 export function useDesignTheme(){return useDesign().theme;}
+export function DesignPreview({accent,children}:{accent:string;children:ReactNode}){
+ const design=useDesign();
+ return <DesignContext.Provider value={{...design,theme:applicationTheme(design.scheme,accent)}}>{children}</DesignContext.Provider>;
+}
 export function useDesignTypography(){
  const {fontsReady}=useDesign();
  return (role:keyof typeof typography)=>{
@@ -24,9 +33,49 @@ export function useDesignTypography(){
   return fontsReady?{...metrics,fontFamily:font.faces[fontWeight]}:typography[role];
  };
 }
-export function ThemeProvider({children,initialAppearance='system'}:{children:ReactNode;initialAppearance?:Appearance}){
+function cacheKey(app:AppearanceApp){
+ const origin=process.env.EXPO_PUBLIC_API_URL??'';
+ let hash=0;for(const c of origin)hash=(Math.imul(hash,31)+c.charCodeAt(0))|0;
+ return 'bthwani.appearance.v1.'+app+'.'+(hash>>>0).toString(16);
+}
+async function readCache(key:string){
+ try{return parseCachedApplicationAppearance(Platform.OS==='web'?window.localStorage.getItem(key):await SecureStore.getItemAsync(key))}catch{return null}
+}
+async function writeCache(key:string,value:ApplicationAppearance){
+ try{
+  const raw=JSON.stringify(value);
+  if(Platform.OS==='web')window.localStorage.setItem(key,raw);
+  else await SecureStore.setItemAsync(key,raw);
+ }catch{}
+}
+export function ThemeProvider({children,app,initialAppearance='system'}:{children:ReactNode;app:AppearanceApp;initialAppearance?:Appearance}){
  const scheme=useColorScheme();
  const [appearance,setAppearance]=useState<Appearance>(initialAppearance);
+ const [published,setPublished]=useState<ApplicationAppearance|null>(null);
+ const [personalAccent,setPersonalAccent]=useState<string|null>(null);
  const [fontsReady]=useFonts(fontAssets);
- return <DesignContext.Provider value={{theme:(appearance==='system'?scheme:appearance)==='dark'?themes.dark:themes.light,fontsReady,appearance,setAppearance}}>{children}</DesignContext.Provider>;
+ const client=useMemo(()=>{
+  try{
+   const origin=Platform.OS==='web'?(typeof window==='undefined'?undefined:window.location.origin):process.env.EXPO_PUBLIC_API_URL;
+   return origin?productClient(origin,origin,Platform.OS==='web'?'browser':'native'):null;
+  }catch{return null;}
+ },[]);
+ useEffect(()=>{
+  if(!client)return;
+  let live=true;let pending=false;
+  const refresh=()=>{
+   if(pending)return;
+   pending=true;
+   void client.applicationAppearance(app).then(v=>{if(live){setPublished(v);void writeCache(cacheKey(app),v)}},()=>{}).finally(()=>{pending=false});
+  };
+  void readCache(cacheKey(app)).then(v=>{if(live&&v)setPublished(current=>current??v);if(live)refresh()});
+  const timer=setInterval(refresh,60000);
+  const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh()});
+  if(Platform.OS==='web')window.addEventListener('focus',refresh);
+  return ()=>{live=false;clearInterval(timer);sub.remove();if(Platform.OS==='web')window.removeEventListener('focus',refresh)};
+ },[client,app]);
+ const accent=app==='merchant'&&published?.personalAllowed&&personalAccent?personalAccent:published?.accent;
+ const resolvedScheme=(appearance==='system'?scheme:appearance)==='dark'?'dark':'light';
+ const theme=applicationTheme(resolvedScheme,accent);
+ return <DesignContext.Provider value={{theme,scheme:resolvedScheme,fontsReady,appearance,setAppearance,setPersonalAccent}}>{children}</DesignContext.Provider>;
 }

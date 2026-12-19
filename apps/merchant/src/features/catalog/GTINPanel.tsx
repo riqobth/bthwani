@@ -14,7 +14,7 @@ function CodeInput({value,onChange,active,disabled}:{value:string;onChange:(v:st
   {active&&scanning?<BarcodeCamera onClose={()=>setScanning(false)} onScan={v=>{onChange(v);setScanning(false)}}/>:null}
  </Stack>;
 }
-export function GTINLookup({access,items,onStock}:{access:GTINAccess;items:CatalogItem[];onStock:(id:number)=>void}){
+export function GTINLookup({access,items,onStock,canOpenStock=true}:{access:GTINAccess;items:CatalogItem[];onStock:(id:number)=>void;canOpenStock?:boolean}){
  const [value,setValue]=useState('');
  const [matches,setMatches]=useState<number[]>();
  const [message,setMessage]=useState('');
@@ -35,7 +35,7 @@ export function GTINLookup({access,items,onStock}:{access:GTINAccess;items:Catal
   <Button disabled={busy||!access.active} onPress={()=>void find()}>بحث في المتجر</Button>
   {message?<Body role="status" color="warning">{message}</Body>:null}
   {matches?.length===0?<Body role="status">لا يوجد صنف مرتبط بهذا الباركود.</Body>:null}
-  {matches?.map(id=><Button key={id} variant="secondary" onPress={()=>onStock(id)}>عرض مخزون {items.find(i=>i.id===id)?.title??String(id)}</Button>)}
+  {matches?.map(id=><Button key={id} variant="secondary" disabled={!canOpenStock} onPress={()=>onStock(id)}>عرض مخزون {items.find(i=>i.id===id)?.title??String(id)}</Button>)}
  </Stack>;
 }
 

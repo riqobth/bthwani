@@ -32,3 +32,19 @@ export function reconcileCreatedItem(rows:CatalogItem[]|null,created:CatalogItem
   existing.stockQty===created.stockQty&&existing.available===created.available)return rows;
  return rows.map(row=>row.id===created.id?created:row);
 }
+
+// A batch is a sequence of independent receipts. Never advance past an
+// unconfirmed command, and never regenerate its request identity on retry.
+export async function runCatalogBatch(
+ inputs:readonly CreateCatalogItemInput[],
+ create:(input:CreateCatalogItemInput)=>Promise<'confirmed'|'rejected'|'unknown'>,
+ confirmed:(input:CreateCatalogItemInput)=>void,
+):Promise<'confirmed'|'rejected'|'unknown'>{
+ if(inputs.length>100)return 'rejected';
+ for(const input of inputs){
+  const outcome=await create(input);
+  if(outcome!=='confirmed')return outcome;
+  confirmed(input);
+ }
+ return 'confirmed';
+}

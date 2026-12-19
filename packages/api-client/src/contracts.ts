@@ -1,4 +1,4 @@
-import type { components, paths } from './generated/api.generated';
+import type { components, paths, operations } from './generated/api.generated';
 export type Store=components['schemas']['Store'];
 export type StoreDraft=components['schemas']['StoreDraftInput'];
 export type DraftProfile=components['schemas']['DraftProfile'];
@@ -8,6 +8,7 @@ export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput
 export type Availability=components['schemas']['CaptainAvailability'];
 export type DeliveryAreaSnapshot=components['schemas']['DeliveryAreaSnapshot'];
 export type CaptainTask=components['schemas']['CaptainTask'];
+export type CaptainMissionHistoryPage=operations['ListCaptainMissionHistory']['responses'][200]['content']['application/json'];
 export type DeliveryInput=components['schemas']['DeliveryInput'];
 export type PublishedStore=Omit<components['schemas']['PublishedStore'],'serviceAreas'|'storeDeliveryEnabled'|'platformDeliveryEnabled'>&{serviceAreas:ActiveServiceArea[];storeDeliveryEnabled:boolean;platformDeliveryEnabled:boolean};
 export type StoreAvailability=Omit<components['schemas']['StoreAvailability'],'serviceAreas'|'storeDeliveryEnabled'|'platformDeliveryEnabled'>&{serviceAreas:ActiveServiceArea[];storeDeliveryEnabled:boolean;platformDeliveryEnabled:boolean};
@@ -28,6 +29,9 @@ export type CustomerOrderPage=OrderPage;
 export type OrderPageFilter=NonNullable<paths['/stores/{id}/orders/page']['get']['parameters']['query']>['state'];
 export type CustomerOrderFilter=NonNullable<paths['/orders/page']['get']['parameters']['query']>['state'];
 export type Order=components['schemas']['Order'];
+export type StoreOrderActivity=components['schemas']['StoreOrderActivity'];
+export type StorePerformance=components['schemas']['StorePerformance'];
+export type StorePerformanceDays=StorePerformance['days'];
 export type OrderLineItem=components['schemas']['OrderLineItem'];
 export type HandoverMethod=components['schemas']['HandoverMethod'];
 export type DeliverySource=components['schemas']['DeliverySource'];

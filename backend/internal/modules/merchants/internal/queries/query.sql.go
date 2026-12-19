@@ -11,6 +11,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const changeStoreAppearance = `-- name: ChangeStoreAppearance :one
+SELECT merchants.change_appearance($1::uuid,$2::bigint,$3::boolean,
+ $4::bigint,$5::text,$6::jsonb,$7::bigint)::jsonb AS result
+`
+
+type ChangeStoreAppearanceParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+	Expected     int64
+	Command      string
+	Value        []byte
+	Restore      pgtype.Int8
+}
+
+func (q *Queries) ChangeStoreAppearance(ctx context.Context, arg ChangeStoreAppearanceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, changeStoreAppearance,
+		arg.Subject,
+		arg.Target,
+		arg.OperatorMode,
+		arg.Expected,
+		arg.Command,
+		arg.Value,
+		arg.Restore,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createStoreDraft = `-- name: CreateStoreDraft :one
 SELECT merchants.create_draft($1::uuid, $2::uuid, $3::text)::bigint AS store_id
 `
@@ -367,6 +397,34 @@ func (q *Queries) PublicPickupLocations(ctx context.Context, targetStore int64) 
 	var locations []byte
 	err := row.Scan(&locations)
 	return locations, err
+}
+
+const publicStoreAppearance = `-- name: PublicStoreAppearance :one
+SELECT merchants.public_appearance($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStoreAppearance(ctx context.Context, target int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreAppearance, target)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const readStoreAppearance = `-- name: ReadStoreAppearance :one
+SELECT merchants.read_appearance($1::uuid,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type ReadStoreAppearanceParams struct {
+	Subject      pgtype.UUID
+	Target       int64
+	OperatorMode bool
+}
+
+func (q *Queries) ReadStoreAppearance(ctx context.Context, arg ReadStoreAppearanceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, readStoreAppearance, arg.Subject, arg.Target, arg.OperatorMode)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const reviewSubmission = `-- name: ReviewSubmission :one

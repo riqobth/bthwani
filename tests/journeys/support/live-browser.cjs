@@ -37,7 +37,11 @@ assert.ok(order,'Expected synthetic order for the signed-in Customer');
 await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
+await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('سطر أول\nسطر ثان');
+await buyer.getByText('أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.',{exact:true}).waitFor();
+assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isDisabled(),true);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
+assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isEnabled(),true);
 let createKey,createCalls=0;
 await buyer.route('**/me/support/cases',async route=>{
  if(route.request().method()!=='POST')return route.continue();
@@ -70,6 +74,10 @@ await op.route('**/operator/support/cases/*/notes',async route=>{
  if(noteCalls===1){noteKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
  assert.equal(key,noteKey);return route.continue();
 });
+await noteInput.fill('سطر أول\nسطر ثان');
+await op.getByText('أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.',{exact:true}).waitFor();
+assert.equal(await op.getByRole('button',{name:'حفظ ملاحظة داخلية',exact:true}).isDisabled(),true);
+await noteInput.fill('');
 await noteInput.click();
 await noteInput.pressSequentially('ملاحظة تحقيق خاصة');
 assert.equal(await noteInput.inputValue(),'ملاحظة تحقيق خاصة','the note draft must remain in the selected case');
@@ -160,6 +168,14 @@ await buyer.getByText('العودة إلى المتاجر',{exact:true}).click()
 await buyer.getByRole('button',{name:'حسابي',exact:true}).click();
 await buyer.getByRole('button',{name:'دعم الطلبات والإشعارات',exact:true}).click();
 await buyer.getByText('سجل إشعارات الدعم',{exact:true}).waitFor();
+await buyer.getByRole('button',{name:'حالات الدعم',exact:true}).click();
+const caseSearch=buyer.getByLabel('البحث في حالات الصفحة',{exact:true});
+await caseSearch.fill('لا توجد حالة بهذا العنوان');
+await buyer.getByText('لا توجد حالات مطابقة في هذه الصفحة.',{exact:true}).waitFor();
+await caseSearch.fill(title);
+await buyer.getByRole('button',{name:new RegExp(title)}).waitFor();
+await buyer.getByRole('button',{name:'مسح بحث الدعم',exact:true}).click();
+assert.equal(await caseSearch.inputValue(),'');
 await buyer.getByText('العودة إلى المتاجر',{exact:true}).click();
 console.log('PASS authenticated support creation, reply, lost-response retry, resolution and lookup');
 }finally{try{await coverage.finishAll()}finally{await browser.close()}}

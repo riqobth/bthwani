@@ -710,6 +710,46 @@ try:
         with (SOURCE.parent/"tests/order_documents.sql").open() as fixture:
             document_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Order documents enforce participant scope and exact retries",document_fixture.returncode==0)
+        result=finish(start(migrations,101))
+        if result[0]: print("Store appearance migration diagnostic",result[2][-2000:],flush=True)
+        check("v101 protects store appearance history",result[0]==0 and version()=="101"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','merchants.store_appearance','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/store_appearance.sql").open() as fixture:
+            appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store appearance validates, scopes, publishes and restores revisions",appearance_fixture.returncode==0)
+        result=finish(start(migrations,102))
+        if result[0]: print("Application appearance migration diagnostic",result[2][-2000:],flush=True)
+        check("v102 installs application appearance without exposing tables",result[0]==0 and version()=="102"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','appearance.personal','SELECT,INSERT,UPDATE,DELETE')")=="t")
+        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+            appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
+        result=finish(start(migrations,103))
+        if result[0]: print("Store activity migration diagnostic",result[2][-2000:],flush=True)
+        check("v103 installs Store activity without exposing orders",result[0]==0 and version()=="103"
+              and sql("SELECT NOT has_table_privilege('scope_runtime','commerce.orders','SELECT')")=="t")
+        with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
+            activity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store activity scopes counts to authorized Stores and the requested period",activity_fixture.returncode==0)
+        result=finish(start(migrations,104))
+        if result[0]: print("Location stop migration diagnostic",result[2][-2000:],flush=True)
+        check("v104 grants only scoped location stop execution",result[0]==0 and version()=="104"
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.clear_live_location_session(uuid,bigint,uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.location_sessions','DELETE')")=="t")
+        result=finish(start(migrations,105))
+        if result[0]: print("Captain history migration diagnostic",result[2][-2000:],flush=True)
+        check("v105 exposes only the Captain history projection",result[0]==0 and version()=="105"
+              and sql("SELECT has_table_privilege('scope_runtime','fulfillment.captain_completed_missions','SELECT') AND NOT has_table_privilege('scope_runtime','fulfillment.deliveries','SELECT')")=="t")
+        result=finish(start(migrations,106))
+        if result[0]: print("Store performance migration diagnostic",result[2][-2000:],flush=True)
+        check("v106 installs Store performance without exposing orders or order items",
+              result[0]==0 and version()=="106"
+              and sql("SELECT has_function_privilege('scope_runtime','commerce.store_performance(uuid,bigint,integer)','EXECUTE') AND has_function_privilege('scope_runtime','commerce.store_order_activity(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT') AND NOT has_table_privilege('scope_runtime','commerce.order_items','SELECT')")=="t")
+        with (SOURCE.parent/"tests/store_performance.sql").open() as fixture:
+            performance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store performance scopes periods, currencies, ranking and empty stores",performance_fixture.returncode==0)
+        with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
+            activity_compat_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store activity compatibility preserves its authorized seven-day contract",activity_compat_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

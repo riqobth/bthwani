@@ -3,10 +3,14 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from verify_native_bundles import verify_bundle
+from verify_native_bundles import parse_args, verify_bundle
 
 
 class NativeBundleVerification(unittest.TestCase):
+    def test_platform_selection(self):
+        self.assertIsNone(parse_args([]).platform)
+        self.assertEqual(parse_args(["--platform", "android"]).platform, ["android"])
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

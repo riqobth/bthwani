@@ -6,7 +6,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Image,Pressable,View,useWindowDimensions} from 'react-native';
 import {type StoreCarts} from '../cart/cart';
-import {acceptsOrders,supportsDelivery,type StoreFilters} from './store-search';
+import {acceptsOrders,browsePublishedStores,type StoreFilters,type StoreOrder} from './store-search';
 
 const foodWide=require('../../../assets/market-food-wide.png');
 const foodMobile=require('../../../assets/market-food-mobile.png');
@@ -41,6 +41,12 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
  const {width}=useWindowDimensions();
  const wide=width>=850;
  const [filtersOpen,setFiltersOpen]=useState(openLocation);
+ const [order,setOrder]=useState<StoreOrder>('original');
+ const scope=JSON.stringify([query,filters,order]);
+ const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
+ useEffect(()=>setSelection({scope,page:0}),[scope]);
+ const result=browsePublishedStores(stores,order,selection.scope===scope?selection.page:0);
+ function changePage(page:number){setSelection({scope,page})}
  useEffect(()=>{if(openLocation)setFiltersOpen(true)},[openLocation]);
  const t=useDesignTheme();
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
@@ -118,12 +124,18 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy||refreshing} onPress={onRefresh}>تحديث المتاجر</Button>
    </Row>
+   <Body role="status" color="muted">{result.count} متجر</Body>
+   {result.count>1?<Row gap="sm" flexWrap="wrap">
+    {([['original','الترتيب الافتراضي'],['name','حسب الاسم'],['available','المتاح أولاً']] as const).map(([value,label])=>
+     <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
+      onPress={()=>setOrder(value)}>{label}</Button>)}
+   </Row>:null}
    {!stores.length?<Stack background="surface" radius="card" padding="xl" gap="sm">
     <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
     {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
    </Stack>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
-    {stores.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
+    {result.items.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
      background="surface" borderWidth={1} borderColor="border" gap="sm"
      {...(wide?{width:'24%'}:{width:'100%'})}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
@@ -147,6 +159,11 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
      </Stack>
     </Stack>)}
    </View>
+   {result.pages>1?<Row alignItems="center" gap="sm">
+    <Button compact variant="secondary" disabled={result.page===0} onPress={()=>changePage(result.page-1)}>الصفحة السابقة للمتاجر</Button>
+    <Body role="status">صفحة {result.page+1} من {result.pages}</Body>
+    <Button compact variant="secondary" disabled={result.page===result.pages-1} onPress={()=>changePage(result.page+1)}>الصفحة التالية للمتاجر</Button>
+   </Row>:null}
   </Stack>
  </Stack>;
 }

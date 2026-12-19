@@ -13,11 +13,12 @@ function Links({page,mobile,cartCount}:{page:CustomerPage;mobile:boolean;cartCou
  const t=useDesignTheme();
  return <Stack flexDirection="row" alignItems="center" gap="xs">
   {links.filter(([id])=>!mobile||id!=='favorites').map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
-   accessibilityState={{selected:page===id}} onPress={()=>open(id)}
+   aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>open(id)}
    style={{flex:mobile?1:undefined,alignItems:'center',justifyContent:'center',minHeight:mobile?56:42,borderRadius:12,
-    paddingHorizontal:mobile?8:16,backgroundColor:page===id?t.tint:t.surface,flexDirection:mobile?'column':'row',gap:mobile?2:8}}>
+    paddingHorizontal:mobile?2:16,backgroundColor:page===id?t.tint:t.surface,flexDirection:mobile?'column':'row',gap:mobile?2:8}}>
    <Feather name={icon} size={20} color={page===id?t.accent:t.muted}/>
-   <Body color={page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}{id==='cart'&&cartCount>0?` (${cartCount})`:''}</Body>
+   {mobile?<Body size="caption" align="center" color={page===id?'accent':'text'}>{label}{id==='cart'&&cartCount>0?` (${cartCount})`:''}</Body>:
+    <Body color={page===id?'accent':'text'} emphasis={page===id?'strong':undefined}>{label}{id==='cart'&&cartCount>0?` (${cartCount})`:''}</Body>}
   </Pressable>)}
  </Stack>;
 }
@@ -39,7 +40,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
    <Body emphasis="wordmark" color="accent">بثواني</Body>
    <View style={{flex:1}}/>
   </Stack>
-  <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" onPress={()=>open('favorites')} style={{padding:10}}>
+  <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>open('favorites')} style={{padding:10}}>
    <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
   </Pressable>
  </Stack>;

@@ -18,8 +18,8 @@ function sources(dir) {
  });
 }
 // Layout direction belongs to the platform configuration and document root.
-function directionOverrides(file, text) {
- const tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true), violations=[];
+function directionOverrides(file, text, tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)) {
+ const violations=[];
  function visit(node) {
   if(ts.isJsxAttribute(node)&&(['direction','dir','writingDirection'].includes(node.name.getText(tree))||
     (node.name.getText(tree)==='align'&&node.initializer&&ts.isStringLiteral(node.initializer)&&['left','right'].includes(node.initializer.text))))
@@ -35,8 +35,7 @@ function directionOverrides(file, text) {
  visit(tree);
  return violations;
 }
-function imports(file, text) {
- const tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+function imports(file, text, tree = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)) {
  const found = [];
  const add = node => { if (node && ts.isStringLiteralLike(node)) found.push(node.text); };
  function visit(node) {
@@ -55,8 +54,8 @@ function imports(file, text) {
 const visualColor = /^(?:bg|background(?:Color)?|color(?:[A-Z]\w*)?|border(?:\w*Color|Top|Bottom|Left|Right)?|fill|stroke|shadowColor)$/;
 const colorLiteral = v => /#[a-f0-9]{3,8}\b|\b(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\s*\(/i.test(v) ||
  /^(?:white|black|red|green|blue|gold|orange|purple|cyan|magenta|volcano|geekblue|lime|yellow|pink|gray|grey|brown|navy|teal)$/i.test(v);
-function rawColors(file,text) {
- const tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true),found=[];
+function rawColors(file,text,tree=ts.createSourceFile(file,text,ts.ScriptTarget.Latest,true)) {
+ const found=[];
  function value(node,name){
   if(!node)return;
   if(ts.isJsxExpression(node)||ts.isParenthesizedExpression(node)||ts.isAsExpression(node)||ts.isSatisfiesExpression(node))return value(node.expression,name);
@@ -131,13 +130,14 @@ function featureBoundaryViolation(unit, file, spec) {
   return 'feature must not depend on application routes';
 }
 
-function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8')) {
+function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8'), trees=null) {
  const known=new Set(files), active=new Set(),done=new Set(),cycles=[];
  function visit(file,stack){
   if(active.has(file)){cycles.push([...stack.slice(stack.indexOf(file)),file]);return;}
   if(done.has(file))return;
   active.add(file);
-  for(const spec of imports(file,readText(file))){
+  const text=readText(file);
+  for(const spec of imports(file,text,trees?.get(file))){
    if(!spec.startsWith('.'))continue;
    const base=path.resolve(path.dirname(file),spec);
    const target=[base,base+'.ts',base+'.tsx',base+'/index.ts',base+'/index.tsx'].find(p=>known.has(p));
@@ -176,13 +176,20 @@ function check() {
   for(const [key,target] of Object.entries(u.manifest.exports || {})) {
    if(typeof target!=='string' || !target.startsWith('./src/') || !inside(path.resolve(u.dir,target),path.join(u.dir,'src')) || !fs.existsSync(path.resolve(u.dir,target)))fail(label,'invalid source export '+key);
   }
-  if(u.kind==='apps')for(const cycle of sourceCycles(sources(u.dir)))fail(label,'source dependency cycle: '+cycle.map(f=>path.relative(root,f)).join(' -> '));
-  for(const f of sources(u.dir)){
+  const unitFiles=sources(u.dir);
+  const parsed=new Map();
+  for(const f of unitFiles){
    const text=fs.readFileSync(f,'utf8');
+   parsed.set(f,{text,tree:ts.createSourceFile(f,text,ts.ScriptTarget.Latest,true)});
+  }
+  const trees=new Map([...parsed].map(([f,entry])=>[f,entry.tree]));
+  if(u.kind==='apps')for(const cycle of sourceCycles(unitFiles,f=>parsed.get(f).text,trees))fail(label,'source dependency cycle: '+cycle.map(f=>path.relative(root,f)).join(' -> '));
+  for(const f of unitFiles){
+   const {text,tree}=parsed.get(f);
    if((u.kind==='apps'&&u.name!=='@bthwani/operator')||u.name==='@bthwani/ui-expo')
-    for(const override of directionOverrides(f,text))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
-   if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
-   for(const spec of imports(f,text)){
+    for(const override of directionOverrides(f,text,tree))fail(path.relative(root,f),'layout direction is owned by the platform: '+override);
+   if(u.kind==='apps'||u.name==='@bthwani/ui-expo')for(const color of rawColors(f,text,tree))fail(path.relative(root,f),'literal visual color outside design owner: '+color);
+   for(const spec of imports(f,text,tree)){
     const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
     if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
     if(!spec.startsWith('@bthwani/'))continue;
