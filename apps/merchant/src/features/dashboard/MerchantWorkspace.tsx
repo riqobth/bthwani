@@ -1,22 +1,20 @@
-import {StoreAppearanceEditor} from '../stores/StoreAppearanceEditor';
+import {MerchantAccountModals} from './MerchantAccountModals';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
-import {StoreSettingsNavigation,type StoreSettingsSection} from './StoreSettingsNavigation';
-import {PersonalAppearanceEditor} from '../appearance/PersonalAppearanceEditor';
-import {useDesignAppearance,useDesignTheme} from '@bthwani/ui-expo/theme';
+import type {StoreSettingsSection} from './StoreSettingsNavigation';
+import {useDesignAppearance} from '@bthwani/ui-expo/theme';
 import {WorkspaceNavigation,StoreChooserNavigation,workspaceSections,type WorkspaceSection} from './WorkspaceNavigation';
 import { productClient as merchantClient,ServiceError,type ActiveServiceArea,type CatalogItem,type DraftProfile,type MerchantAgreementVersion,type Session,type SetStoreAvailabilityInput,type Store,type StoreAvailability,type StoreBranchInput,type StoreCaptain,type StoreDraft,type WalletBalance } from '@bthwani/api-client';
 import { layout } from '@bthwani/design-tokens';
-import { Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
-import { PasswordPanel } from '@bthwani/ui-expo/delivery-board';
+import { Banner,Body,Button,Field,Loading,SectionTitle,Stack,Title } from '@bthwani/ui-expo/components';
 import { nativeDevelopmentSession } from '@bthwani/ui-expo/dev-session';
 import { EnrollmentPanel,performEnrollment,readAccount,type AccountState,type EnrollmentAction } from '@bthwani/ui-expo/enrollment';
-import { PushDeviceRegistration, PushDeviceSettings, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
-import { ForegroundAlertMonitor, ForegroundAlertSettings } from '@bthwani/ui-expo/foreground-alerts';
+import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-devices';
+import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { router,useGlobalSearchParams } from 'expo-router';
-import { AppState,Modal,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
+import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
@@ -28,10 +26,9 @@ import type { StockInspection } from '../inventory/StockDetailPanel';
 import { OrdersPanel } from '../orders/OrdersPanel';
 import { useMerchantOrders } from '../orders/useMerchantOrders';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
-import { AvailabilityPanel } from '../stores/AvailabilityPanel';
-import { BranchesPanel,type BranchSave } from '../stores/BranchesPanel';
-import { DraftEditor } from '../stores/DraftEditor';
+import type { BranchSave } from '../stores/BranchesPanel';
 import { StoreList } from '../stores/StoreList';
+import { StoreSettingsPanel } from '../stores/StoreSettingsPanel';
 const validWorkspaceSections=new Set<string>(workspaceSections.map(([id])=>id));
 function SectionContent({active,children}:{active:boolean;children:React.ReactNode}){
  return <View style={{display:active?'flex':'none'}} accessibilityElementsHidden={!active}
@@ -193,7 +190,6 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   router.replace(next==='overview'?'/':{pathname:'/',params:{section:next}});
  },[]);
  const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
- const theme=useDesignTheme();
  const [securityOpen,setSecurityOpen]=useState(false);
  const [pendingSwitch,setPendingSwitch]=useState<number|null>(null);
  const autoSelected=useRef<string|null>(null);
@@ -445,6 +441,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   onRefresh={refresh} onLogout={logout}
   notifications={selected&&client?close=><OrderNotifications client={client} session={session} storeId={selected.id} busy={busy}
    onOpen={id=>{close();setSection('orders');void refreshOrders(orderFilter,[],false,id)}}/>:undefined}/>:null;
+ const pendingOrderCount=Array.isArray(orders)?orders.filter(o=>o.status==='pending'||o.status==='accepted'||o.status==='ready').length:0;
  return <Stack flex={1} background="canvas">
  {session&&client&&!logoutPending?<PushDeviceRegistration appRole="merchant" client={client} session={session}/>:null}
  {session&&client&&selected&&!logoutPending?<ForegroundAlertMonitor appRole="merchant" client={client} session={session} storeId={selected.id}/>:null}
@@ -473,7 +470,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      {selected?<Stack gap="lg">
       {!wide?header:null}
       <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-       {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy}/>:null}
+       {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
        <Stack {...(wide?{flex:1}:{})} gap="lg">
         {wide?header:null}
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
@@ -481,30 +478,14 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
          }}/>:null}
         <SectionContent active={section==='store'}>
-         <Stack gap="lg">
-          <Stack gap="xs">
-           <Title>إعدادات المتجر</Title>
-           <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
-          </Stack>
-          <StoreSettingsNavigation section={settingsSection} onChange={setSettingsSection}/>
-          <SectionContent active={settingsSection==='details'}>
-           {profile?<DraftEditor profile={profile} busy={busy} change={next=>{
-            const scope=client?.context(session);
-            if(scope)rememberEdit({scope,id:selected.id,profile:next});
-            setProfile(next);setNotice('');
-           }} save={saveProfile}/>:<Body>لا توجد بيانات متجر متاحة.</Body>}
-          </SectionContent>
-          <SectionContent active={settingsSection==='operations'||settingsSection==='hours'||settingsSection==='delivery'}>
-          {availability?<AvailabilityPanel key={selected.id} section={settingsSection==='hours'||settingsSection==='delivery'?settingsSection:'operations'}
-           availability={availability} activeServiceAreas={activeServiceAreas} busy={busy} onRetryAreas={reloadActiveServiceAreas} onSave={saveAvailability}/>:null}
-          </SectionContent>
-          <SectionContent active={settingsSection==='appearance'}>
-           {settingsSection==='appearance'&&client&&session?<StoreAppearanceEditor key={selected.id} client={client} session={session} id={selected.id} name={selected.name}/>:null}
-          </SectionContent>
-          <SectionContent active={settingsSection==='branches'}>
-           {availability?<BranchesPanel key={selected.id} busy={busy} areas={activeServiceAreas} onRead={readBranches} onSave={saveBranch} onReloadAreas={reloadActiveServiceAreas}/>:<Body>بيانات الفروع غير متاحة حاليًا.</Body>}
-          </SectionContent>
-         </Stack>
+         <StoreSettingsPanel client={client} session={session} store={selected} settingsSection={settingsSection}
+          onChangeSection={setSettingsSection} profile={profile} availability={availability} activeServiceAreas={activeServiceAreas}
+          busy={busy} onProfileChange={next=>{
+           const scope=client?.context(session);
+           if(scope)rememberEdit({scope,id:selected.id,profile:next});
+           setProfile(next);setNotice('');
+          }} onSaveProfile={saveProfile} onReloadAreas={reloadActiveServiceAreas} onSaveAvailability={saveAvailability}
+          onReadBranches={readBranches} onSaveBranch={saveBranch}/>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
          {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onBatch={createCatalogBatch} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
@@ -532,9 +513,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         </SectionContent>
        </Stack>
       </Stack>
-      {notice?<Stack background="successSurface" borderWidth={1} borderColor="border" radius="card" padding="md">
-       <Body role="status" color="success">{notice}</Body>
-      </Stack>:null}
+      {notice?<Banner tone="success">{notice}</Banner>:null}
      </Stack>:<Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
       {wide?<StoreChooserNavigation/>:null}
       <Stack {...(wide?{flex:1}:{})} gap="lg">
@@ -550,46 +529,16 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
       </Stack>
      </Stack>}
     </Stack>:null}
-    {!logoutPending&&client&&session&&personalOpen?<Modal visible transparent animationType="fade" onRequestClose={()=>{if(!personalSaving)setPersonalOpen(false)}}>
-     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
-      <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
-       <Stack background="surface" radius="card" padding="lg" gap="md">
-        <Button compact variant="ghost" disabled={personalSaving} onPress={()=>setPersonalOpen(false)}>إغلاق مظهر التطبيق</Button>
-        <PersonalAppearanceEditor client={client} session={session} onBusyChange={setPersonalSaving}/>
-       </Stack>
-      </ScrollView>
-     </View>
-    </Modal>:null}
-    {!logoutPending&&client?<Modal visible={securityOpen} transparent animationType="fade" onRequestClose={()=>setSecurityOpen(false)}>
-     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
-      <ScrollView style={{width:'100%',maxWidth:560,maxHeight:'90%'}} contentContainerStyle={{padding:16}}>
-       <Stack background="surface" radius="card" padding="lg" gap="md">
-        <Button compact variant="ghost" onPress={()=>setSecurityOpen(false)}>إغلاق</Button>
-        <PushDeviceSettings appRole="merchant" client={client} session={session}/>
-        <ForegroundAlertSettings appRole="merchant"/>
-        <PasswordPanel key={client.context(session)} client={client} session={session}/>
-       </Stack>
-      </ScrollView>
-     </View>
-    </Modal>:null}
-    <Modal visible={pendingSwitch!==null} transparent animationType="fade" onRequestClose={()=>setPendingSwitch(null)}>
-     <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
-      <Stack background="surface" radius="card" padding="lg" gap="md" width="100%" maxWidth={420}>
-       <SectionTitle>تعديلات غير محفوظة</SectionTitle>
-       <Body>احفظ تعديلات المتجر قبل التبديل أو أكد تجاهلها.</Body>
-       <Button variant="danger" onPress={()=>{if(pendingSwitch!==null)performSwitch(pendingSwitch)}}>تجاهل التعديلات والمتابعة</Button>
-       <Button variant="ghost" onPress={()=>setPendingSwitch(null)}>إلغاء</Button>
-      </Stack>
-     </View>
-    </Modal>
+    <MerchantAccountModals logoutPending={logoutPending} client={client} session={session}
+     personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={()=>setPersonalOpen(false)}
+     onPersonalBusyChange={setPersonalSaving} securityOpen={securityOpen} onCloseSecurity={()=>setSecurityOpen(false)}
+     pendingSwitch={pendingSwitch} onConfirmSwitch={performSwitch} onCancelSwitch={()=>setPendingSwitch(null)}/>
    </Stack>}
    {busy?<Loading aria-label="جارٍ التحميل"/>:null}
-   {error?<Stack background="warningSurface" borderWidth={1} borderColor="border" radius="card" padding="md">
-    <Body role="alert" color="warning">{error}</Body>
-   </Stack>:null}
+   {error?<Banner tone="warning">{error}</Banner>:null}
  </Stack>
  </Stack>
  </ScrollView>
- {selected&&!wide&&!logoutPending?<WorkspaceNavigation section={section} onChange={setSection} wide={false} disabled={busy}/>:null}
+ {selected&&!wide&&!logoutPending?<WorkspaceNavigation section={section} onChange={setSection} wide={false} disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
  </Stack>
 }

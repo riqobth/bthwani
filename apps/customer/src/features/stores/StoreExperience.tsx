@@ -6,7 +6,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // quantity drafts, offer review and server-owned checkout protocol.
 import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
-import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useEffect,useMemo,useState,type ReactNode } from 'react';
 import { Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
@@ -66,9 +66,9 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
    {item.stockQty===0||item.stockQty<=3||(quantity!==null&&quantity>0)?<Row gap="xs" flexWrap="wrap">
-    {item.stockQty===0?<Body size="caption" color="danger" background="dangerSurface" radius="small" padding="xs" emphasis="strong">نفد المخزون</Body>:
-     item.stockQty<=3?<Body size="caption" color="warning" background="warningSurface" radius="small" padding="xs" emphasis="strong">الكمية محدودة</Body>:null}
-    {quantity!==null&&quantity>0?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">في السلة</Body>:null}
+    {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
+     item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
+    {quantity!==null&&quantity>0?<Badge tone="accent">في السلة</Badge>:null}
    </Row>:null}
   </Stack>
   <Stack gap="xs">

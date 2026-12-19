@@ -6,7 +6,7 @@ import {useDesignTheme,useDesignTypography} from './theme/provider';
 type Space=keyof typeof spacing;
 type Radius=keyof typeof radii;
 
-type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'|'minHeight'> & {
+type LayoutProps=Pick<ViewStyle,'flex'|'flexDirection'|'flexWrap'|'alignSelf'|'alignItems'|'justifyContent'|'borderWidth'|'borderTopWidth'|'width'|'maxWidth'|'minHeight'> & {
  children?:ReactNode;testID?:string;gap?:Space;padding?:Space;radius?:Radius;background?:ThemeColorRole;borderColor?:ThemeColorRole;
 };
 export function Stack({children,testID,gap,padding,radius,background,borderColor,...layout}:LayoutProps){
@@ -77,4 +77,40 @@ export function Skeleton({width='100%',height=16,radius='small'}:{width?:Dimensi
  const t=useDesignTheme();
  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
   style={{width,height,borderRadius:radii[radius],backgroundColor:t.skeleton}}/>;
+}
+type BadgeTone='neutral'|'accent'|'success'|'warning'|'danger';
+const badgeTones:Record<BadgeTone,{color:ThemeColorRole;background:ThemeColorRole}>={
+ neutral:{color:'muted',background:'control'},
+ accent:{color:'accent',background:'tint'},
+ success:{color:'success',background:'successSurface'},
+ warning:{color:'warning',background:'warningSurface'},
+ danger:{color:'danger',background:'dangerSurface'},
+};
+export function Badge({children,tone='neutral',emphasis}:{children?:ReactNode;tone?:BadgeTone;emphasis?:'strong'}){
+ const style=badgeTones[tone];
+ return <Body size="caption" color={style.color} background={style.background} radius="small" padding="xs"
+  emphasis={emphasis??(tone==='neutral'?undefined:'strong')}>{children}</Body>;
+}
+type BannerTone='info'|'success'|'warning'|'danger';
+const bannerTones:Record<BannerTone,{color:ThemeColorRole;background:ThemeColorRole}>={
+ info:{color:'accent',background:'tint'},
+ success:{color:'success',background:'successSurface'},
+ warning:{color:'warning',background:'warningSurface'},
+ danger:{color:'danger',background:'dangerSurface'},
+};
+export function Banner({children,tone='info',role}:{children?:ReactNode;tone?:BannerTone;role?:'alert'|'status'}){
+ const style=bannerTones[tone];
+ const resolvedRole=role??(tone==='warning'||tone==='danger'?'alert':'status');
+ return <Stack background={style.background} borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {typeof children==='string'?<Body role={resolvedRole} color={style.color}>{children}</Body>:children}
+ </Stack>;
+}
+const skeletonWidths:DimensionValue[]=['45%','85%','65%','75%','55%'];
+export function SkeletonCard({lines=3}:{lines?:number}){
+ const count=Math.max(1,lines);
+ const rows=Array.from({length:count},(_,i)=>i+1);
+ return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {rows.map(row=>
+   <Skeleton key={`skeleton-line-${row}`} width={skeletonWidths[(row-1)%skeletonWidths.length]} height={row===1?18:14}/>)}
+ </Stack>;
 }

@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Button,Card,Empty,Input,Table,Tag,Typography,Alert} from 'antd';
+import {Button,Card,Empty,Input,Skeleton,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
@@ -71,7 +71,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
    {metrics.map(m=><Card className="operator-metric" key={m.label} styles={{body:{padding:spacing.lg}}}>
     <div className="operator-metric-content">
      <div><Typography.Text className="operator-metric-label" strong>{m.label}</Typography.Text>
-      <div className="operator-metric-value">{reading||loading?'…':m.value??'—'}</div></div>
+      <div className="operator-metric-value">{reading||loading?<Skeleton.Input active size="small" style={{width:64,minWidth:64}}/>:m.value??'—'}</div></div>
      <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
     </div>
     <Button className="operator-metric-link" type="link" style={{minHeight:controlMetrics.compactHeight}} aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
@@ -95,7 +95,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
    </Card>
    <Card title="حالات الدعم المفتوحة" className="operator-overview-side">
-    {reading?<Typography.Text type="secondary">جارٍ التحميل…</Typography.Text>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
+    {reading?<Skeleton active paragraph={{rows:3}} title={false}/>:cases===null?<Typography.Text type="secondary">تعذّر تحميل الحالات.</Typography.Text>:
      cases.items.length?cases.items.slice(0,5).map(c=><div className="operator-overview-case" key={c.id}>
       <Button type="link" style={{padding:0,height:"auto",whiteSpace:"normal",textAlign:"start"}} onClick={()=>onNavigate("support",c.id)}>{c.subject}</Button>
       <Typography.Text type="secondary">حالة #{c.id} · طلب #{c.orderId}</Typography.Text>

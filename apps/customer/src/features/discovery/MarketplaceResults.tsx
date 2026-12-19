@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {type ActiveServiceArea,type PublishedStore} from '@bthwani/api-client';
-import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
@@ -159,10 +159,10 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
        <ItemTitle>{store.name}</ItemTitle>
        <Body color="muted">{store.city}</Body>
        <Row gap="xs" flexWrap="wrap">
-        {acceptsOrders(store)?<Body size="caption" color="success" background="successSurface" radius="small" padding="xs" emphasis="strong">مفتوح للطلبات</Body>:null}
-        {store.pickupEnabled?<Body size="caption" color="muted" background="control" radius="small" padding="xs">استلام</Body>:null}
-        {supportsDelivery(store)?<Body size="caption" color="muted" background="control" radius="small" padding="xs">توصيل</Body>:null}
-        {cartItemsCount>0?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">{`في السلة (${cartItemsCount})`}</Body>:null}
+        {acceptsOrders(store)?<Badge tone="success">مفتوح للطلبات</Badge>:null}
+        {store.pickupEnabled?<Badge tone="neutral">استلام</Badge>:null}
+        {supportsDelivery(store)?<Badge tone="neutral">توصيل</Badge>:null}
+        {cartItemsCount>0?<Badge tone="accent">{`في السلة (${cartItemsCount})`}</Badge>:null}
        </Row>
       </Stack>
      </View>

@@ -1,0 +1,128 @@
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+import type {
+  ActiveServiceArea,
+  DraftProfile,
+  Session,
+  SetStoreAvailabilityInput,
+  Store,
+  StoreAvailability,
+  StoreBranch,
+  StoreBranchInput,
+  productClient as merchantClient,
+} from '@bthwani/api-client';
+import { Body, Stack, Title } from '@bthwani/ui-expo/components';
+import { StoreSettingsNavigation, type StoreSettingsSection } from '../dashboard/StoreSettingsNavigation';
+import { AvailabilityPanel } from './AvailabilityPanel';
+import { BranchesPanel, type BranchSave } from './BranchesPanel';
+import { DraftEditor } from './DraftEditor';
+import { StoreAppearanceEditor } from './StoreAppearanceEditor';
+
+type MerchantClient = ReturnType<typeof merchantClient>;
+
+function SectionContent({ active, children }: { active: boolean; children: ReactNode }) {
+  return (
+    <View
+      style={{ display: active ? 'flex' : 'none' }}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+    >
+      {children}
+    </View>
+  );
+}
+
+type Props = {
+  client: MerchantClient | null;
+  session: Session | null;
+  store: Store;
+  settingsSection: StoreSettingsSection;
+  onChangeSection: (section: StoreSettingsSection) => void;
+  profile: DraftProfile | null;
+  availability: StoreAvailability | null;
+  activeServiceAreas: ActiveServiceArea[] | null;
+  busy: boolean;
+  onProfileChange: (next: DraftProfile) => void;
+  onSaveProfile: (input: DraftProfile) => Promise<void>;
+  onReloadAreas: () => void;
+  onSaveAvailability: (input: SetStoreAvailabilityInput) => Promise<void>;
+  onReadBranches: () => Promise<StoreBranch[] | null>;
+  onSaveBranch: (branchId: string, input: StoreBranchInput) => Promise<BranchSave>;
+};
+
+export function StoreSettingsPanel({
+  client,
+  session,
+  store,
+  settingsSection,
+  onChangeSection,
+  profile,
+  availability,
+  activeServiceAreas,
+  busy,
+  onProfileChange,
+  onSaveProfile,
+  onReloadAreas,
+  onSaveAvailability,
+  onReadBranches,
+  onSaveBranch,
+}: Props) {
+  return (
+    <Stack gap="lg">
+      <Stack gap="xs">
+        <Title>إعدادات المتجر</Title>
+        <Body color="muted">إدارة بيانات المتجر واستقبال الطلبات ومواعيد العمل.</Body>
+      </Stack>
+      <StoreSettingsNavigation section={settingsSection} onChange={onChangeSection} />
+      <SectionContent active={settingsSection === 'details'}>
+        {profile ? (
+          <DraftEditor profile={profile} busy={busy} change={onProfileChange} save={onSaveProfile} />
+        ) : (
+          <Body>لا توجد بيانات متجر متاحة.</Body>
+        )}
+      </SectionContent>
+      <SectionContent
+        active={
+          settingsSection === 'operations' ||
+          settingsSection === 'hours' ||
+          settingsSection === 'delivery'
+        }
+      >
+        {availability ? (
+          <AvailabilityPanel
+            key={store.id}
+            section={
+              settingsSection === 'hours' || settingsSection === 'delivery'
+                ? settingsSection
+                : 'operations'
+            }
+            availability={availability}
+            activeServiceAreas={activeServiceAreas}
+            busy={busy}
+            onRetryAreas={onReloadAreas}
+            onSave={onSaveAvailability}
+          />
+        ) : null}
+      </SectionContent>
+      <SectionContent active={settingsSection === 'appearance'}>
+        {settingsSection === 'appearance' && client && session ? (
+          <StoreAppearanceEditor key={store.id} client={client} session={session} id={store.id} name={store.name} />
+        ) : null}
+      </SectionContent>
+      <SectionContent active={settingsSection === 'branches'}>
+        {availability ? (
+          <BranchesPanel
+            key={store.id}
+            busy={busy}
+            areas={activeServiceAreas}
+            onRead={onReadBranches}
+            onSave={onSaveBranch}
+            onReloadAreas={onReloadAreas}
+          />
+        ) : (
+          <Body>بيانات الفروع غير متاحة حاليًا.</Body>
+        )}
+      </SectionContent>
+    </Stack>
+  );
+}

@@ -1,8 +1,8 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
-import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useMemo,useRef,useState } from 'react';
-import {Platform} from 'react-native';
+import {Platform,View,useWindowDimensions} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {catalogBatchSlot} from './catalog-batch-slot';
@@ -58,6 +58,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
+ const wideGrid=useWindowDimensions().width>=960;
  const activeItem=editingId??gtinItem??imageItem??activeSharedSource;
  const listLocked=activeItem!==null;
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
@@ -123,9 +124,9 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    </Stack>
    <Row alignItems="center" gap="sm" flexWrap="wrap">
     <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
-    {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
+    {order!=='original'?<Badge tone="accent">
      {{original:'الترتيب الأصلي',name:'حسب الاسم',quantity:'الأقل مخزونًا أولًا'}[order]}
-    </Body>:null}
+    </Badge>:null}
    </Row>
    {orderOpen?<Row gap="xs" flexWrap="wrap">
     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['quantity','الأقل مخزونًا أولًا']] as const).map(([value,label])=>
@@ -141,14 +142,17 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    ) : filtered.length===0?(
     <Body role="status">لا توجد نتائج مطابقة للبحث.</Body>
    ) : (
-    visible.items.map(item => (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
+    <View style={{flexDirection:wideGrid?'row':'column',flexWrap:'wrap',gap:12}}>
+    {visible.items.map(item => {
+     const expanded=editingId===item.id||gtinItem===item.id||imageItem===item.id||activeSharedSource===item.id||detail?.itemId===item.id||actionsId===item.id;
+     return (
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} width={wideGrid&&!expanded?'49%':'100%'} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
       <ItemTitle>{item.title}</ItemTitle>
       <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
       <Row gap="xs" flexWrap="wrap">
-       <Body size="caption" color={item.available?'success':'warning'} background={item.available?'successSurface':'warningSurface'} radius="small" padding="xs" emphasis="strong">{item.available?'متاح للبيع':'موقوف مؤقتًا'}</Body>
-       {item.stockQty===0?<Body size="caption" color="danger" background="dangerSurface" radius="small" padding="xs" emphasis="strong">نفد المخزون</Body>:
-        item.stockQty<=3?<Body size="caption" color="warning" background="warningSurface" radius="small" padding="xs" emphasis="strong">مخزون منخفض</Body>:null}
+       <Badge tone={item.available?'success':'warning'}>{item.available?'متاح للبيع':'موقوف مؤقتًا'}</Badge>
+       {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
+        item.stockQty<=3?<Badge tone="warning">مخزون منخفض</Badge>:null}
       </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
@@ -202,7 +206,9 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
        </Button>
       </Stack>:null}
      </Stack>
-    ))
+     );
+    })}
+    </View>
    )}
    {visible.count>1?<Stack gap="sm">
     <Body role="status">الصفحة {visible.index+1} من {visible.count}</Body>
