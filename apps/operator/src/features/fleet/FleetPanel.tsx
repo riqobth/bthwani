@@ -1,0 +1,199 @@
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Empty, Input, Modal, Space, Table, Tag, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  ServiceError,
+  type OperatorCaptainVehicle,
+  type Session,
+  type productClient,
+} from "@bthwani/api-client";
+import { OperatorIcon } from "../../ui/OperatorIcon";
+
+const typeLabels: Record<OperatorCaptainVehicle["vehicleType"], string> = {
+  bicycle: "دراجة هوائية",
+  motorcycle: "دراجة نارية",
+  car: "سيارة",
+  van: "فان توصيل",
+};
+const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
+  pending: { label: "بانتظار المراجعة", color: "warning" },
+  verified: { label: "موثقة", color: "success" },
+  rejected: { label: "مرفوضة", color: "error" },
+};
+
+type Props = {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+};
+
+export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const [rows, setRows] = useState<OperatorCaptainVehicle[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
+  const [rejectNote, setRejectNote] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(await client.operatorVehicles(session));
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return;
+        }
+      }
+      setError("تعذر تحميل قائمة مركبات الأسطول.");
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, onUnauthorized, onForbidden]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function review(row: OperatorCaptainVehicle, state: "verified" | "rejected", note: string) {
+    setBusyId(row.captainPersonId);
+    setError(null);
+    try {
+      const updated = await client.reviewOperatorVehicle(session, row.captainPersonId, {
+        revision: row.revision,
+        state,
+        note: note.trim(),
+      });
+      setRows((prev) => prev.map((r) => (r.captainPersonId === updated.captainPersonId ? updated : r)));
+      setRejectTarget(null);
+      setRejectNote("");
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setError("تغيّرت بيانات المركبة. تم تحديث القائمة.");
+        void load();
+      } else {
+        setError("تعذر حفظ نتيجة مراجعة المركبة.");
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const columns: ColumnsType<OperatorCaptainVehicle> = [
+    {
+      title: "الكابتن",
+      key: "captain",
+      render: (_, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>#{row.captainPersonId}</Typography.Text>
+          <Tag color={row.captainActive ? "success" : "default"}>
+            {row.captainActive ? "كابتن نشط" : "موقوف"}
+          </Tag>
+        </Space>
+      ),
+    },
+    {
+      title: "المركبة",
+      key: "vehicle",
+      render: (_, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{`${typeLabels[row.vehicleType]} · ${row.makeModel}`}</Typography.Text>
+          <Typography.Text type="secondary">{`${row.plateNumber} · ${row.color}`}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "الحالة",
+      key: "state",
+      render: (_, row) => (
+        <Space orientation="vertical" size={2}>
+          <Tag color={stateLabels[row.verificationState].color}>
+            {stateLabels[row.verificationState].label}
+          </Tag>
+          {row.reviewNote ? <Typography.Text type="secondary">{row.reviewNote}</Typography.Text> : null}
+        </Space>
+      ),
+    },
+    {
+      title: "الإجراء",
+      key: "action",
+      render: (_, row) => (
+        <Space wrap>
+          <Button
+            size="small"
+            type="primary"
+            loading={busyId === row.captainPersonId}
+            disabled={row.verificationState === "verified"}
+            onClick={() => void review(row, "verified", "")}
+          >
+            توثيق
+          </Button>
+          <Button
+            size="small"
+            danger
+            disabled={busyId === row.captainPersonId}
+            onClick={() => {
+              setRejectTarget(row);
+              setRejectNote(row.reviewNote ?? "");
+            }}
+          >
+            رفض
+          </Button>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="الأسطول ومركبات الكباتن"
+      extra={
+        <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
+          تحديث الأسطول
+        </Button>
+      }
+    >
+      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+        {error ? <Alert type="warning" showIcon title={error} /> : null}
+        <Table
+          rowKey="captainPersonId"
+          columns={columns}
+          dataSource={rows}
+          loading={loading}
+          scroll={{ x: 680 }}
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          locale={{ emptyText: <Empty description="لا توجد مركبات مسجلة بعد" /> }}
+        />
+      </Space>
+      <Modal
+        open={!!rejectTarget}
+        title={rejectTarget ? `رفض مركبة الكابتن #${rejectTarget.captainPersonId}` : "رفض المركبة"}
+        okText="تأكيد الرفض"
+        cancelText="إلغاء"
+        okButtonProps={{ danger: true, disabled: !rejectNote.trim(), loading: rejectTarget !== null && busyId === rejectTarget.captainPersonId }}
+        onCancel={() => {
+          setRejectTarget(null);
+          setRejectNote("");
+        }}
+        onOk={() => {
+          if (rejectTarget) void review(rejectTarget, "rejected", rejectNote);
+        }}
+      >
+        <Input.TextArea
+          rows={3}
+          maxLength={240}
+          placeholder="اذكر سبب رفض المركبة بوضوح"
+          value={rejectNote}
+          onChange={(e) => setRejectNote(e.target.value)}
+        />
+      </Modal>
+    </Card>
+  );
+}

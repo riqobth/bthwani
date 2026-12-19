@@ -1,6 +1,7 @@
 import {AppearanceEditor} from '../appearance/AppearanceEditor';
 import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
 import {PromotionsPanel} from '../promotions/PromotionsPanel';
+import {FleetPanel} from '../fleet/FleetPanel';
 import type {
   Session,
   StoreSubmission,
@@ -33,6 +34,7 @@ export const sectionDescriptions: Record<string,string> = {
   wallets:"راجع بيانات الشحن وأدلة التمويل قبل تسجيل الرصيد.",
   merchants:"تابع قبول التجار وحالة حساباتهم.",
   captains:"تابع قبول الكباتن وحالة عملهم.",
+ fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -122,6 +124,18 @@ export function OperatorPanels({
             label: "إدارة الكباتن",
             children: (
               <CaptainAdmissionPanel
+                client={client}
+                session={BROWSER_SESSION}
+                onUnauthorized={onUnauthorized}
+                onForbidden={onForbidden}
+              />
+            ),
+          },
+          {
+            key: "fleet",
+            label: "الأسطول والمركبات",
+            children: (
+              <FleetPanel
                 client={client}
                 session={BROWSER_SESSION}
                 onUnauthorized={onUnauthorized}

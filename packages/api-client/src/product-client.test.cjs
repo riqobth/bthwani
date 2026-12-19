@@ -2076,3 +2076,26 @@ test('storeStaff operations validate shapes, roles, and auth errors',async()=>{
   await assert.rejects(api.revokeStoreStaff(session,5,42,{revision:0}),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('fleet vehicle operations validate shapes, 404 null, and rejection note',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://captain.test','https://captain.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const v={captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Honda',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:'2026-12-19T00:00:00Z'};
+ const opV={...v,captainActive:true};
+ try{
+  fixture({code:'not_found'},404);
+  assert.equal(await api.captainVehicle(session),null);
+  fixture(v);
+  assert.deepEqual(await api.upsertCaptainVehicle(session,{vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Honda',color:'Red',revision:0}),v);
+  fixture([opV]);
+  assert.deepEqual(await api.operatorVehicles(session),[opV]);
+  fixture({...opV,verificationState:'verified',revision:2});
+  assert.equal((await api.reviewOperatorVehicle(session,9,{revision:1,state:'verified',note:''})).verificationState,'verified');
+  await assert.rejects(api.reviewOperatorVehicle(session,9,{revision:1,state:'rejected',note:'   '}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

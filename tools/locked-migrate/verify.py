@@ -774,6 +774,14 @@ try:
         with (SOURCE.parent/"tests/store_staff_grants.sql").open() as fixture:
             staff_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store staff grants enforce ownership separation, no escalation, revision conflicts and revocation",staff_fixture.returncode==0)
+        result=finish(start(migrations,110))
+        if result[0]: print("Captain vehicles migration diagnostic",result[2][-2000:],flush=True)
+        check("v110 installs captain vehicles without exposing raw table",
+              result[0]==0 and version()=="110"
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.get_captain_vehicle(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicles','SELECT')")=="t")
+        with (SOURCE.parent/"tests/captain_vehicles.sql").open() as fixture:
+            vehicles_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain vehicles enforce verification reset on edit, rejection reason and revision conflicts",vehicles_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
