@@ -1,0 +1,282 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Empty,
+  Row,
+  Segmented,
+  Skeleton,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  ServiceError,
+  formatMoney,
+  type OperatorPlatformAnalytics,
+  type OperatorTopStore,
+  type Session,
+  type StorePerformanceDays,
+  type productClient,
+} from "@bthwani/api-client";
+import { spacing } from "@bthwani/design-tokens";
+import { OperatorIcon } from "../../ui/OperatorIcon";
+
+type Props = {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  onNavigate: (key: string, targetId?: number) => void;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+};
+
+const statusLabels: Record<keyof OperatorPlatformAnalytics["counts"], { label: string; color: string }> = {
+  pending: { label: "بانتظار القبول", color: "warning" },
+  accepted: { label: "قيد التحضير", color: "processing" },
+  ready: { label: "جاهز للتسليم", color: "processing" },
+  completed: { label: "مكتمل", color: "success" },
+  cancelled: { label: "ملغي", color: "default" },
+  rejected: { label: "مرفوض", color: "error" },
+};
+const statusKeys = Object.keys(statusLabels) as (keyof OperatorPlatformAnalytics["counts"])[];
+
+export function PlatformAnalyticsPanel({
+  client,
+  session,
+  onNavigate,
+  onUnauthorized,
+  onForbidden,
+}: Props) {
+  const [days, setDays] = useState<StorePerformanceDays>(7);
+  const [data, setData] = useState<OperatorPlatformAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (selectedDays: StorePerformanceDays) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await client.operatorPlatformAnalytics(session, selectedDays);
+      setData(result);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return;
+        }
+      }
+      setError("تعذر تحميل تحليلات المنصة حاليًا.");
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, onUnauthorized, onForbidden]);
+
+  useEffect(() => {
+    void load(days);
+  }, [days, load]);
+
+  const totalOrders = data
+    ? statusKeys.reduce((sum, key) => sum + data.counts[key], 0)
+    : 0;
+  const completionRate = data && totalOrders > 0
+    ? `${Math.round((data.counts.completed / totalOrders) * 100)}%`
+    : "—";
+
+  const topStoreColumns: ColumnsType<OperatorTopStore> = [
+    {
+      title: "المتجر",
+      dataIndex: "storeName",
+      render: (name: string, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{name}</Typography.Text>
+          <Typography.Text type="secondary">#{row.storeId}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "الطلبات المكتملة",
+      dataIndex: "completedOrders",
+    },
+    {
+      title: "إجمالي المبيعات",
+      key: "total",
+      render: (_, row) => (
+        <Typography.Text strong>
+          {formatMoney(row.totalMinor, row.currency)}
+        </Typography.Text>
+      ),
+    },
+  ];
+
+  const platformCards = data
+    ? [
+        { label: "المتاجر المنشورة", value: data.platform.publishedStores, target: "stores", icon: "stores" },
+        { label: "متاجر بانتظار المراجعة", value: data.platform.pendingStores, target: "stores", icon: "stores" },
+        { label: "كباتن نشطون", value: data.platform.activeCaptains, target: "captains", icon: "captains" },
+        { label: "حالات دعم مفتوحة", value: data.platform.openSupportCases, target: "support", icon: "support" },
+        { label: "طلبات بانتظار التسوية", value: data.platform.unsettledOrders, target: "ledger", icon: "ledger" },
+      ]
+    : [];
+
+  return (
+    <Space orientation="vertical" size="large" style={{ width: "100%" }}>
+      <Card styles={{ body: { padding: spacing.lg } }}>
+        <Space wrap style={{ width: "100%", justifyContent: "space-between" }}>
+          <Space wrap>
+            <Segmented<StorePerformanceDays>
+              value={days}
+              onChange={(value) => setDays(value)}
+              options={[
+                { label: "آخر 7 أيام", value: 7 },
+                { label: "آخر 30 يومًا", value: 30 },
+              ]}
+            />
+            {data ? (
+              <Typography.Text type="secondary">
+                {new Date(data.from).toLocaleDateString("ar-YE")} —{" "}
+                {new Date(data.until).toLocaleDateString("ar-YE")}
+              </Typography.Text>
+            ) : null}
+          </Space>
+          <Button
+            icon={<OperatorIcon name="refresh" size={16} />}
+            loading={loading}
+            onClick={() => void load(days)}
+          >
+            تحديث التحليلات
+          </Button>
+        </Space>
+      </Card>
+
+      {error ? (
+        <Alert
+          type="warning"
+          showIcon
+          title={error}
+          action={
+            <Button size="small" onClick={() => void load(days)}>
+              إعادة المحاولة
+            </Button>
+          }
+        />
+      ) : null}
+
+      <Card title="ملخص المنصة المباشر">
+        {loading && !data ? (
+          <Skeleton active paragraph={{ rows: 2 }} />
+        ) : (
+          <Row gutter={[16, 16]}>
+            {platformCards.map((card) => (
+              <Col xs={24} sm={12} md={8} xl={4} key={card.label} style={{ flex: "1 1 180px" }}>
+                <Card size="small" styles={{ body: { padding: spacing.md } }}>
+                  <Space orientation="vertical" size={4} style={{ width: "100%" }}>
+                    <Typography.Text type="secondary">{card.label}</Typography.Text>
+                    <Typography.Title level={3} style={{ margin: 0 }}>
+                      {card.value}
+                    </Typography.Title>
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ paddingInline: 0 }}
+                      onClick={() => onNavigate(card.target)}
+                    >
+                      عرض القسم
+                    </Button>
+                  </Space>
+                </Card>
+              </Col>
+            ))}
+          </Row>
+        )}
+      </Card>
+
+      <Card
+        title="حركة الطلبات خلال الفترة"
+        extra={<Typography.Text type="secondary">نسبة الإكمال: {completionRate}</Typography.Text>}
+      >
+        {loading && !data ? (
+          <Skeleton active paragraph={{ rows: 3 }} />
+        ) : data ? (
+          <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+            <Row gutter={[12, 12]}>
+              <Col xs={12} sm={8} md={6}>
+                <Card size="small">
+                  <Typography.Text type="secondary">إجمالي الطلبات</Typography.Text>
+                  <Typography.Title level={4} style={{ margin: 0 }}>
+                    {totalOrders}
+                  </Typography.Title>
+                </Card>
+              </Col>
+              {statusKeys.map((key) => (
+                <Col xs={12} sm={8} md={6} key={key}>
+                  <Card size="small">
+                    <Space orientation="vertical" size={4}>
+                      <Tag color={statusLabels[key].color}>{statusLabels[key].label}</Tag>
+                      <Typography.Title level={4} style={{ margin: 0 }}>
+                        {data.counts[key]}
+                      </Typography.Title>
+                    </Space>
+                  </Card>
+                </Col>
+              ))}
+            </Row>
+            <Typography.Text type="secondary">
+              الأرقام تمثل الحالة الحالية للطلبات المنشأة خلال الفترة المحددة.
+            </Typography.Text>
+          </Space>
+        ) : null}
+      </Card>
+
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={10}>
+          <Card title="المبيعات المكتملة حسب العملة" style={{ height: "100%" }}>
+            {loading && !data ? (
+              <Skeleton active paragraph={{ rows: 3 }} />
+            ) : data && data.completedSales.length > 0 ? (
+              <Space orientation="vertical" size="small" style={{ width: "100%" }}>
+                {data.completedSales.map((sale) => (
+                  <Card size="small" key={sale.currency}>
+                    <Space style={{ width: "100%", justifyContent: "space-between" }}>
+                      <Typography.Text strong>
+                        {formatMoney(sale.totalMinor, sale.currency)}
+                      </Typography.Text>
+                      <Typography.Text type="secondary">
+                        {sale.orderCount} طلب مكتمل
+                      </Typography.Text>
+                    </Space>
+                  </Card>
+                ))}
+                <Typography.Text type="secondary">
+                  لا تشمل رسوم التوصيل أو التسويات أو المرتجعات.
+                </Typography.Text>
+              </Space>
+            ) : (
+              <Empty description="لا توجد مبيعات مكتملة خلال الفترة" />
+            )}
+          </Card>
+        </Col>
+        <Col xs={24} lg={14}>
+          <Card title="أعلى المتاجر نشاطًا" style={{ height: "100%" }}>
+            <Table
+              rowKey={(row) => `${row.storeId}-${row.currency}`}
+              columns={topStoreColumns}
+              dataSource={data?.topStores ?? []}
+              loading={loading}
+              pagination={false}
+              scroll={{ x: 420 }}
+              locale={{ emptyText: <Empty description="لا توجد طلبات مكتملة للمتاجر خلال الفترة" /> }}
+            />
+          </Card>
+        </Col>
+      </Row>
+    </Space>
+  );
+}

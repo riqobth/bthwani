@@ -16,6 +16,8 @@ export function useOperatorSession() {
   );
   const [authState, setAuthState] = useState<AuthState>("checking");
   const [submissions, setSubmissions] = useState<StoreSubmission[]>([]);
+  const [openSupportCount, setOpenSupportCount] = useState(0);
+  const [openSupportMore, setOpenSupportMore] = useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -27,15 +29,31 @@ export function useOperatorSession() {
       const rows = await client.storeSubmissions(BROWSER_SESSION);
       setSubmissions(rows);
       setAuthState("ready");
+      try {
+        const cases = await client.supportCases(
+          BROWSER_SESSION,
+          true,
+          undefined,
+          "open",
+        );
+        setOpenSupportCount(cases.items.length);
+        setOpenSupportMore(Boolean(cases.more));
+      } catch {
+        // Best-effort badge count; never fail an otherwise valid Operator session.
+      }
     } catch (err) {
       if (err instanceof ServiceError) {
         if (err.status === 401) {
           setSubmissions([]);
+          setOpenSupportCount(0);
+          setOpenSupportMore(false);
           setAuthState("unauthenticated");
           return;
         }
         if (err.status === 403) {
           setSubmissions([]);
+          setOpenSupportCount(0);
+          setOpenSupportMore(false);
           setAuthState("forbidden");
           return;
         }
@@ -58,6 +76,8 @@ export function useOperatorSession() {
     try {
       await client.logout(BROWSER_SESSION);
       setSubmissions([]);
+      setOpenSupportCount(0);
+      setOpenSupportMore(false);
       setAuthState("unauthenticated");
     } catch {
       setBannerError("تعذر إنهاء الجلسة حاليًا.");
@@ -68,16 +88,22 @@ export function useOperatorSession() {
 
   function onUnauthorized() {
     setSubmissions([]);
+    setOpenSupportCount(0);
+    setOpenSupportMore(false);
     setAuthState("unauthenticated");
   }
   function onForbidden() {
     setSubmissions([]);
+    setOpenSupportCount(0);
+    setOpenSupportMore(false);
     setAuthState("forbidden");
   }
   return {
     client,
     authState,
     submissions,
+    openSupportCount,
+    openSupportMore,
     loadingQueue,
     bannerError,
     loggingOut,

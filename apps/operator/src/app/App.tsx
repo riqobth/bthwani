@@ -15,7 +15,7 @@ import { useOperatorSession } from '../features/session/useOperatorSession';
 const operatorBrand=themes.light.brand;
 
 const navigationGroups=[
- {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview']]},
+ {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview'],['analytics','التحليلات','analytics']]},
  {key:'commerce',label:'المتاجر والمحتوى',items:[
   ['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
   ['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
@@ -48,7 +48,7 @@ export function App() {
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
   const [overviewStore,setOverviewStore]=useState<{id:number}>();
-  const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,authState,submissions,openSupportCount,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -111,7 +111,7 @@ export function App() {
      type:'group' as const,key:group.key,label:group.label,
      children:group.items.map(([key,label,icon])=>({
       key,
-      label:key==='stores'&&submissions.length>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={submissions.length} size="small"/></span></span>:label,
+      label:key==='stores'&&submissions.length>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={submissions.length} size="small"/></span></span>:key==='support'&&openSupportCount>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={openSupportCount} overflowCount={99} size="small"/></span></span>:label,
       icon:<OperatorIcon name={icon}/>,
      })),
     }))}/>
@@ -143,7 +143,7 @@ export function App() {
          </AutoComplete>
         </div>
         <Space wrap>
-         <Tooltip title="حالات الدعم المفتوحة"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Tooltip>
+         <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
          <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
           onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
           <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>

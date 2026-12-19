@@ -158,8 +158,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "403": {
+            "description": "Authenticated identity has no local mapping",
             "content": {
               "application/json": {
                 "schema": {
@@ -178,8 +178,8 @@
               }
             }
           },
-          "403": {
-            "description": "Authenticated identity has no local mapping",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -273,26 +273,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "403": {
             "description": "No active Merchant or invalid browser origin",
             "content": {
@@ -315,6 +295,26 @@
           },
           "409": {
             "description": "Request already used with different input or no longer accessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -384,26 +384,6 @@
               }
             }
           },
-          "404": {
-            "description": "Not available",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "400": {
             "description": "Invalid input",
             "content": {
@@ -444,8 +424,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "403": {
+            "description": "Authenticated identity has no local mapping",
             "content": {
               "application/json": {
                 "schema": {
@@ -464,8 +444,28 @@
               }
             }
           },
-          "403": {
-            "description": "Authenticated identity has no local mapping",
+          "404": {
+            "description": "Not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -524,26 +524,6 @@
               }
             }
           },
-          "404": {
-            "description": "Draft absent or inaccessible",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "400": {
             "description": "Invalid input",
             "content": {
@@ -584,8 +564,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "403": {
+            "description": "Authenticated identity has no local mapping",
             "content": {
               "application/json": {
                 "schema": {
@@ -604,8 +584,28 @@
               }
             }
           },
-          "403": {
-            "description": "Authenticated identity has no local mapping",
+          "404": {
+            "description": "Draft absent or inaccessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -671,26 +671,6 @@
               }
             }
           },
-          "404": {
-            "description": "Draft absent or inaccessible",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "400": {
             "description": "Invalid input",
             "content": {
@@ -731,26 +711,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "403": {
             "description": "Authenticated identity has no local mapping",
             "content": {
@@ -771,8 +731,48 @@
               }
             }
           },
+          "404": {
+            "description": "Draft absent or inaccessible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "409": {
             "description": "Stale revision or invalid stage transition",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -1886,8 +1886,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Geography unavailable, directory limit or conflicting branch revision",
             "content": {
               "application/json": {
                 "schema": {
@@ -1906,8 +1906,8 @@
               }
             }
           },
-          "409": {
-            "description": "Geography unavailable, directory limit or conflicting branch revision",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -9105,26 +9105,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -9147,6 +9127,26 @@
           },
           "403": {
             "description": "Actor is not an active operator",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -9212,26 +9212,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -9274,6 +9254,26 @@
           },
           "409": {
             "description": "Duplicate name or stale revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -9349,26 +9349,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -9409,6 +9389,26 @@
               }
             }
           },
+          "404": {
+            "description": "City or service area not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "409": {
             "description": "Duplicate name or stale revision",
             "content": {
@@ -9429,8 +9429,8 @@
               }
             }
           },
-          "404": {
-            "description": "City or service area not found",
+          "503": {
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -9501,26 +9501,6 @@
           },
           "400": {
             "description": "Invalid input",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -9618,6 +9598,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           }
         },
         "requestBody": {
@@ -9689,26 +9689,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -9749,6 +9729,26 @@
               }
             }
           },
+          "404": {
+            "description": "City or service area not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "409": {
             "description": "Duplicate name or stale revision",
             "content": {
@@ -9769,8 +9769,8 @@
               }
             }
           },
-          "404": {
-            "description": "City or service area not found",
+          "503": {
+            "description": "Dependency unavailable",
             "content": {
               "application/json": {
                 "schema": {
@@ -10208,8 +10208,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Stock, unit, branch, revision or request conflict; no movement",
             "content": {
               "application/json": {
                 "schema": {
@@ -10228,8 +10228,8 @@
               }
             }
           },
-          "409": {
-            "description": "Stock, unit, branch, revision or request conflict; no movement",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -10379,8 +10379,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -10399,8 +10399,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -10734,8 +10734,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Receipt is not eligible, not yet recorded, or conflicts with the recorded facts",
             "content": {
               "application/json": {
                 "schema": {
@@ -10754,8 +10754,8 @@
               }
             }
           },
-          "409": {
-            "description": "Receipt is not eligible, not yet recorded, or conflicts with the recorded facts",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -10812,6 +10812,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -10852,48 +10872,28 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "404": {
             "description": "Cursor no longer identifies an inspected return",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -10970,6 +10970,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid cursor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -11010,46 +11030,6 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid cursor",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "404": {
             "description": "Cursor no longer identifies an inspected return",
             "content": {
@@ -11072,6 +11052,26 @@
           },
           "409": {
             "description": "Evidence changed before the review was recorded; read the current version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -11152,6 +11152,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid state or cutoff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -11194,26 +11214,6 @@
           },
           "503": {
             "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid state or cutoff",
             "content": {
               "application/json": {
                 "schema": {
@@ -11285,6 +11285,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid state or cutoff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -11325,48 +11345,28 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid state or cutoff",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "404": {
             "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -11716,8 +11716,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -11736,8 +11736,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -11895,8 +11895,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -11915,8 +11915,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12065,8 +12065,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12085,8 +12085,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12233,8 +12233,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12253,8 +12253,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12392,8 +12392,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12412,8 +12412,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12562,8 +12562,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12582,8 +12582,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12732,8 +12732,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12752,8 +12752,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -12913,8 +12913,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -12933,8 +12933,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -13072,8 +13072,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -13092,8 +13092,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -13242,8 +13242,8 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
+          "409": {
+            "description": "Order is not complete, or the requested reason conflicts with the original report",
             "content": {
               "application/json": {
                 "schema": {
@@ -13262,8 +13262,8 @@
               }
             }
           },
-          "409": {
-            "description": "Order is not complete, or the requested reason conflicts with the original report",
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -17892,11 +17892,11 @@
           "404": {
             "description": "Request unavailable"
           },
-          "503": {
-            "description": "Request unavailable"
-          },
           "409": {
             "description": "Installation belongs to another device identity"
+          },
+          "503": {
+            "description": "Request unavailable"
           }
         }
       },
@@ -19190,6 +19190,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid state or cutoff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -19230,48 +19250,28 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid state or cutoff",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "404": {
             "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -19331,6 +19331,26 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid period or cutoff",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing, invalid, expired or revoked session",
             "content": {
@@ -19371,48 +19391,28 @@
               }
             }
           },
-          "503": {
-            "description": "Dependency unavailable; no protected data returned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid period or cutoff",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            }
-          },
           "404": {
             "description": "Store absent or not owned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
             "content": {
               "application/json": {
                 "schema": {
@@ -19458,6 +19458,128 @@
             }
           }
         ]
+      }
+    },
+    "/operator/analytics/summary": {
+      "get": {
+        "operationId": "GetOperatorPlatformAnalytics",
+        "description": "Read-only owner-backed platform analytics for orders created in the requested rolling 7-day or 30-day period alongside live platform queue counts. Excludes customer identifiers, delivery fees, settlement, and returns from sales totals.",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Platform analytics for the requested rolling period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPlatformAnalytics"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Operator role required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable; no protected data returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -24840,6 +24962,203 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 }
+              }
+            }
+          }
+        }
+      },
+      "OperatorPlatformAnalytics": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "days",
+          "from",
+          "until",
+          "counts",
+          "completedSales",
+          "topStores",
+          "platform"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "enum": [
+              7,
+              30
+            ]
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pending",
+              "accepted",
+              "ready",
+              "completed",
+              "cancelled",
+              "rejected"
+            ],
+            "properties": {
+              "pending": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "accepted": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "ready": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "completed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "cancelled": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "rejected": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            }
+          },
+          "completedSales": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "currency",
+                "orderCount",
+                "totalMinor"
+              ],
+              "properties": {
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "orderCount": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "totalMinor": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          },
+          "topStores": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "storeId",
+                "storeName",
+                "completedOrders",
+                "currency",
+                "totalMinor"
+              ],
+              "properties": {
+                "storeId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "storeName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                "completedOrders": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "totalMinor": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          },
+          "platform": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "publishedStores",
+              "pendingStores",
+              "activeCaptains",
+              "openSupportCases",
+              "unsettledOrders"
+            ],
+            "properties": {
+              "publishedStores": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "pendingStores": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "activeCaptains": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "openSupportCases": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "unsettledOrders": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             }
           }

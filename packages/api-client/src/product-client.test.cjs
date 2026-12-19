@@ -1971,3 +1971,54 @@ test('message text rejects malformed Unicode rejected by the server',()=>{
  for(const value of ['\ufffd','\ud800','\udfff','a\nb','a\u0085b','a'.repeat(1001)])
   assert.equal(validOrderMessageBody(value),false);
 });
+
+test('operatorPlatformAnalytics validates periods, payload shape, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://operator.test','https://operator.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  const calls=[];
+  global.fetch=async(url,init)=>{calls.push({url:typeof url==='string'?url:url.url,init});return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+  return calls;
+ };
+ const counts={pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0};
+ const platform={publishedStores:3,pendingStores:1,activeCaptains:2,openSupportCases:4,unsettledOrders:1};
+ const summary={days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',counts,
+  completedSales:[{currency:'YER',orderCount:2,totalMinor:500}],
+  topStores:[{storeId:5,storeName:'متجر النور',completedOrders:2,currency:'YER',totalMinor:500}],
+  platform};
+ const summary30={...summary,days:30,from:'2026-11-08T00:00:00Z',until:'2026-12-08T00:00:00Z'};
+ try{
+  let calls=fixture(summary);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),summary);
+  assert.equal(new URL(calls[0].url).pathname,'/operator/analytics/summary');
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'7');
+  calls=fixture(summary30);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,30),summary30);
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const invalidResponses=[
+   {...summary,days:30},
+   {...summary,from:'invalid'},
+   {...summary,until:'2026-12-09T00:00:00Z'},
+   {...summary,counts:{...counts,pending:-1}},
+   {...summary,platform:{...platform,openSupportCases:-1}},
+   {...summary,platform:{...platform,extra:1}},
+   {...summary,topStores:[{storeId:0,storeName:'أ',completedOrders:1,currency:'YER',totalMinor:10}]},
+   {...summary,topStores:[{storeId:1,storeName:'',completedOrders:1,currency:'YER',totalMinor:10}]},
+   {...summary,topStores:Array.from({length:6},(_,i)=>({storeId:i+1,storeName:'متجر',completedOrders:1,currency:'YER',totalMinor:10}))},
+   {...summary,completedSales:[{currency:'YER',orderCount:2,totalMinor:500},{currency:'YER',orderCount:1,totalMinor:10}]},
+   {...summary,extra:true},
+  ];
+  for(const invalid of invalidResponses){
+   fixture(invalid);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(503));
+  }
+  fixture({code:'unauthorized'},401);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(401));
+  fixture({code:'forbidden'},403);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(403));
+  for(const badDays of [0,14,31]){
+   const blocked=fixture(summary);
+   await assert.rejects(api.operatorPlatformAnalytics(session,badDays),rejected(400));
+   assert.equal(blocked.length,0);
+  }
+ }finally{global.fetch=originalFetch}
+});

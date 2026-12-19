@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),13);
+   assert.equal(await menu.getByRole('menuitem').count(),14);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -71,6 +71,15 @@ async function run(){
     await page.getByText('تصفية على طلب المتجر رقم #1',{exact:true}).waitFor();
     await page.getByRole('button',{name:'عرض جميع الطلبات',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');
+    await menu.getByRole('menuitem',{name:'التحليلات',exact:true}).click();
+    await page.getByRole('heading',{name:'التحليلات',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/analytics');
+    await page.getByText('ملخص المنصة المباشر',{exact:true}).waitFor();
+    await page.getByText('حركة الطلبات خلال الفترة',{exact:true}).waitFor();
+    await page.getByText('المبيعات المكتملة حسب العملة',{exact:true}).waitFor();
+    await page.getByText('أعلى المتاجر نشاطًا',{exact:true}).waitFor();
+    await page.getByText('آخر 30 يومًا',{exact:true}).click();
+    await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).waitFor();
    }
    await page.close();
   }

@@ -750,6 +750,14 @@ try:
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_compat_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity compatibility preserves its authorized seven-day contract",activity_compat_fixture.returncode==0)
+        result=finish(start(migrations,107))
+        if result[0]: print("Operator platform analytics migration diagnostic",result[2][-2000:],flush=True)
+        check("v107 installs Operator platform analytics without exposing raw tables",
+              result[0]==0 and version()=="107"
+              and sql("SELECT has_function_privilege('scope_runtime','commerce.operator_platform_analytics(integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT')")=="t")
+        with (SOURCE.parent/"tests/operator_platform_analytics.sql").open() as fixture:
+            op_analytics_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Operator platform analytics computes windows, currencies, top stores and platform snapshot",op_analytics_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

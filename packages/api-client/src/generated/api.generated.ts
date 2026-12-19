@@ -1998,6 +1998,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only owner-backed platform analytics for orders created in the requested rolling 7-day or 30-day period alongside live platform queue counts. Excludes customer identifiers, delivery fees, settlement, and returns from sales totals. */
+        get: operations["GetOperatorPlatformAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3346,6 +3363,57 @@ export interface components {
                 /** Format: int64 */
                 orderCount: number;
             }[];
+        };
+        OperatorPlatformAnalytics: {
+            /** @enum {integer} */
+            days: 7 | 30;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            until: string;
+            counts: {
+                /** Format: int64 */
+                pending: number;
+                /** Format: int64 */
+                accepted: number;
+                /** Format: int64 */
+                ready: number;
+                /** Format: int64 */
+                completed: number;
+                /** Format: int64 */
+                cancelled: number;
+                /** Format: int64 */
+                rejected: number;
+            };
+            completedSales: {
+                currency: string;
+                /** Format: int64 */
+                orderCount: number;
+                /** Format: int64 */
+                totalMinor: number;
+            }[];
+            topStores: {
+                /** Format: int64 */
+                storeId: number;
+                storeName: string;
+                /** Format: int64 */
+                completedOrders: number;
+                currency: string;
+                /** Format: int64 */
+                totalMinor: number;
+            }[];
+            platform: {
+                /** Format: int64 */
+                publishedStores: number;
+                /** Format: int64 */
+                pendingStores: number;
+                /** Format: int64 */
+                activeCaptains: number;
+                /** Format: int64 */
+                openSupportCases: number;
+                /** Format: int64 */
+                unsettledOrders: number;
+            };
         };
     };
     responses: never;
@@ -14353,6 +14421,69 @@ export interface operations {
             };
             /** @description Store absent or not owned */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable; no protected data returned */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    GetOperatorPlatformAnalytics: {
+        parameters: {
+            query: {
+                days: 7 | 30;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Platform analytics for the requested rolling period */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorPlatformAnalytics"];
+                };
+            };
+            /** @description Invalid period */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Missing, invalid, expired or revoked session */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator role required */
+            403: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;
