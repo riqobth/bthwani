@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const {launchBrowser} = require('../_shared/browser-launch.cjs');
+const {BrowserCoverage} = require('../_shared/browser-coverage.cjs');
+const {serveFixtureRole} = require('../_shared/fixture-role-bundle.cjs');
 
 async function login(page,origin,credentials,role) {
   await page.goto(origin + (role==='customer'?'/?account=1':'/?page=rides'));
@@ -15,12 +17,23 @@ async function login(page,origin,credentials,role) {
 
 async function verify() {
   const {customerOrigin,captainOrigin,customer,captain} = JSON.parse(readFileSync(0,'utf8'));
-  assert.match(customerOrigin,/^http:\/\/customer\.localhost:[0-9]+$/);
-  assert.match(captainOrigin,/^http:\/\/captain\.localhost:[0-9]+$/);
+  const fixture=process.argv[2]==='--fixture';
+  if(fixture)assert.equal(customerOrigin,captainOrigin);
+  else {
+    assert.match(customerOrigin,/^http:\/\/customer\.localhost:[0-9]+$/);
+    assert.match(captainOrigin,/^http:\/\/captain\.localhost:[0-9]+$/);
+  }
   const browser = await launchBrowser();
+  const coverage=new BrowserCoverage();
   try {
     const buyer = await browser.newPage();
     const driver = await browser.newPage();
+    if(fixture){
+      for(const [page,origin,role] of [[buyer,customerOrigin,'customer'],[driver,captainOrigin,'captain']]){
+        await serveFixtureRole(page,origin,role);
+        await coverage.start(page,role,origin);
+      }
+    }
     await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
       ?route.fulfill({status:503,json:{error:'unavailable'}}):route.continue(),{times:1});
     await login(buyer,customerOrigin,customer,'customer');
@@ -69,11 +82,9 @@ async function verify() {
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
     assert.equal(writes,1);
-    await buyer.close();
-    await driver.close();
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
   } finally {
-    await browser.close();
+    try{await coverage.finishAll()}finally{await browser.close()}
   }
 }
 verify().catch(error=>{console.error(error);process.exitCode=1;});

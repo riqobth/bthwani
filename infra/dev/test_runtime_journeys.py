@@ -51,7 +51,22 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "operator-store-navigation", "draft-restore", "mission-history", "live-location", "catalog-batch", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "account-security"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
+
+    def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
+        for path in ("backend/internal/modules/mobility/rides.go",
+                     "apps/customer/src/features/logistics/ParcelsPanel.tsx",
+                     "tests/journeys/mobility/ride-browser.cjs"):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("mobility-logistics",))
+
+    def test_coupon_staff_and_vehicle_inputs_select_the_owner_workspace(self):
+        for path in ("backend/internal/modules/promotions/coupons.go",
+                     "apps/merchant/src/features/staff/StoreStaffPanel.tsx",
+                     "apps/captain/src/features/fleet/VehiclePanel.tsx",
+                     "tests/journeys/commerce-admin/foundations-browser.cjs"):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("commerce-admin-foundations",))
 
     def test_operator_store_search_selects_its_own_journey(self):
         self.assertEqual(select(["apps/operator/src/ui/navigation-search.ts"]), ("operator-store-navigation",))

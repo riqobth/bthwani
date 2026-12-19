@@ -63,6 +63,36 @@ async function verify() {
    await list.fill(name);
    await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).waitFor();
    await choose();
+   await page.evaluate(id=>{window.location.hash=`#/stores//${id}///`;},selected);
+   await page.getByText(`تصفية على طلب المتجر رقم #${selected}`,{exact:true}).waitFor();
+   await page.evaluate(()=>{window.location.hash='#/unknown';});
+   await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+   for(const [section,heading] of [
+    ['السياسات','سياسة تخصيص مظهر تطبيق التاجر'],
+    ['التحليلات','ملخص المنصة المباشر'],
+    ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
+    ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
+    ['الطرود واللوجستيات','طلبات توصيل الطرود المستقلة'],
+    ['نقل الركاب','رحلات نقل الركاب المستقلة'],
+   ]){
+    await openOperatorSection(page,section);
+    await page.getByText(heading,{exact:true}).waitFor();
+    if(section==='السياسات'){
+     await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+    }
+    if(section==='التحليلات'){
+     await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+     const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='30';
+     await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+     await page.getByText('آخر 30 يومًا',{exact:true}).click();
+     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+     const recovery=page.waitForResponse(response=>summary(new URL(response.url()))&&response.status()===200);
+     await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+     await recovery;
+     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
+    }
+   }
    console.log('PASS Operator opens a same-name Store by Arabic ID and resets manual filtering on reselection');
    await coverage.finishAll();
    return;

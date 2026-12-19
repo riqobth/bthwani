@@ -40,7 +40,7 @@ export function App() {
   const screens=Grid.useBreakpoint();
   const location=useLocation();
   const routerNavigate=useNavigate();
-  const routeParts=location.pathname.replace(/^\/+|\/+$/g,'').split('/').filter(Boolean);
+  const routeParts=location.pathname.split('/').filter(Boolean);
   const firstSegment=routeParts[0];
   const active=firstSegment==='support'?'support':firstSegment==='stores'?'stores':firstSegment&&validSections.has(firstSegment)?firstSegment:'overview';
   const supportCaseId=firstSegment==='support'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
