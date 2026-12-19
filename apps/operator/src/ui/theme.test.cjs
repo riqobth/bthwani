@@ -10,7 +10,7 @@ test('Ant Design resolves the actual canonical scheme, state and density roles',
   const actual=theme.getDesignToken(config);
   for(const [k,role] of Object.entries({
    colorPrimary:'action',colorPrimaryActive:'actionPressed',colorText:'text',
-   colorTextSecondary:'muted',colorTextLightSolid:'onAction',colorSuccess:'success',
+   colorTextSecondary:'muted',colorTextPlaceholder:'muted',colorTextDisabled:'disabledText',colorTextLightSolid:'onAction',colorSuccess:'success',
    colorWarning:'warning',colorError:'danger',colorInfo:'info',colorBgContainer:'surface',
    colorBgLayout:'canvas',colorBgElevated:'elevated',colorBorder:'controlBorder',
    colorSuccessBg:'successSurface',colorErrorBg:'dangerSurface',
