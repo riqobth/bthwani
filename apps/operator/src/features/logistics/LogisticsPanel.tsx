@@ -48,11 +48,12 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [noteInput, setNoteInput] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
     setError(null);
     try {
       setRows(await client.operatorParcels(session));
+      setError(message);
     } catch (err) {
       if (err instanceof ServiceError) {
         if (err.status === 401) {
@@ -109,8 +110,8 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setEditing(null);
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
-        setError("تغيّرت بيانات الطرد. تم تحديث القائمة.");
-        void load();
+        setEditing(null);
+        await load("تغيّرت بيانات الطرد. تم تحديث القائمة.");
       } else {
         setError("تعذر تحديث حالة الطرد.");
       }

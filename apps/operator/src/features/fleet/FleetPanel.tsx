@@ -36,11 +36,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
     setError(null);
     try {
       setRows(await client.operatorVehicles(session));
+      setError(message);
     } catch (err) {
       if (err instanceof ServiceError) {
         if (err.status === 401) {
@@ -76,8 +77,9 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       setRejectNote("");
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
-        setError("تغيّرت بيانات المركبة. تم تحديث القائمة.");
-        void load();
+        setRejectTarget(null);
+        setRejectNote("");
+        await load("تغيّرت بيانات المركبة. تم تحديث القائمة.");
       } else {
         setError("تعذر حفظ نتيجة مراجعة المركبة.");
       }

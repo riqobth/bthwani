@@ -49,12 +49,13 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message = '') => {
     setLoading(true);
     setError('');
     try {
       const data = await client.storeStaff(session, storeId);
       setRows(data);
+      setError(message);
     } catch {
       setError('تعذّر تحميل قائمة موظفي المتجر.');
     } finally {
@@ -109,8 +110,8 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
       setNotice(`تم سحب صلاحية الموظف #${updated.personId}.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        setError('تغيّرت بيانات الموظف. تم تحديث القائمة.');
-        void load();
+        setConfirmRevoke(null);
+        await load('تغيّرت بيانات الموظف. تم تحديث القائمة.');
       } else {
         setError('تعذّر سحب الصلاحية.');
       }

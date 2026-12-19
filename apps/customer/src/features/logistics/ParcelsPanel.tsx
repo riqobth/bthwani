@@ -46,7 +46,7 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message = '') => {
     setLoading(true);
     setError('');
     try {
@@ -60,6 +60,7 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
         setPickupAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
         setDropoffAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
       }
+      setError(message);
     } catch {
       setError('تعذّر تحميل طلبات الطرود.');
     } finally {
@@ -113,8 +114,7 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
       setNotice(`تم إلغاء طلب الطرد #${updated.id}.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        setError('تغيّرت حالة الطلب. تم تحديث القائمة.');
-        void load();
+        await load('تغيّرت حالة الطلب. تم تحديث القائمة.');
       } else {
         setError('تعذّر إلغاء طلب الطرد.');
       }

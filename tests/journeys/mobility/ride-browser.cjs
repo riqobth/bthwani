@@ -82,6 +82,24 @@ async function verify() {
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
     assert.equal(writes,1);
+    await buyer.unroute('**/mobility/rides');
+    await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('نقطة اختبار المراجعة');
+    await buyer.getByLabel('عنوان الوصول',{exact:true}).fill('وجهة اختبار المراجعة');
+    const requested=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/mobility/rides'&&r.request().method()==='POST');
+    await buyer.getByRole('button',{name:'طلب الرحلة',exact:true}).click();
+    const created=await requested;
+    assert.equal(created.status(),201);
+    const next=await created.json();
+    const nextCard=page=>page.getByText(`رحلة #${next.id}`,{exact:true}).locator('..').locator('..');
+    await driver.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+    const assigned=driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${next.id}/transition`&&r.request().method()==='POST');
+    await nextCard(driver).getByRole('button',{name:'قبول الرحلة',exact:true}).click();
+    assert.equal((await assigned).status(),200);
+    const stale=buyer.waitForResponse(r=>new URL(r.url()).pathname===`/mobility/rides/${next.id}/cancel`&&r.request().method()==='POST');
+    await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    assert.equal((await stale).status(),409);
+    await buyer.getByText('تغيّرت حالة الرحلة. تم تحديث القائمة.',{exact:true}).waitFor();
+    await nextCard(buyer).getByText('تم قبول الرحلة',{exact:true}).waitFor();
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
   } finally {
     try{await coverage.finishAll()}finally{await browser.close()}

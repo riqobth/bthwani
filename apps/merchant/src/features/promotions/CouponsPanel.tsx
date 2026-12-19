@@ -55,12 +55,13 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
   const [minSubtotalInput, setMinSubtotalInput] = useState('0');
   const [maxRedemptionsInput, setMaxRedemptionsInput] = useState('');
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message = '') => {
     setLoading(true);
     setError('');
     try {
       const data = await client.storeCoupons(session, storeId);
       setRows(data);
+      setError(message);
     } catch {
       setError('تعذّر تحميل كوبونات المتجر.');
     } finally {
@@ -154,8 +155,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
       setNotice(updated.active ? `تم تفعيل الكوبون ${updated.code}.` : `تم إيقاف الكوبون ${updated.code}.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        setError('تغيّرت حالة الكوبون. تم تحديث القائمة.');
-        void load();
+        await load('تغيّرت حالة الكوبون. تم تحديث القائمة.');
       } else {
         setError('تعذّر تغيير حالة الكوبون.');
       }

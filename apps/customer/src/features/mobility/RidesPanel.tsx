@@ -92,7 +92,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
     };
   }, [client, session, visible, busy, loading, hasActiveRide]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (message = '') => {
     readGeneration.current++;
     setTrackingStale(false);
     setLoading(true);
@@ -109,6 +109,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
         setPickupAreaId(prev => prev ?? firstArea.serviceAreaId);
         setDropoffAreaId(prev => prev ?? firstArea.serviceAreaId);
       }
+      setError(message);
     } catch {
       setRows(null);
       setAreas([]);
@@ -170,8 +171,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       setNotice(`تم إلغاء الرحلة #${updated.id}.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        setError('تغيّرت حالة الرحلة. تم تحديث القائمة.');
-        void load();
+        await load('تغيّرت حالة الرحلة. تم تحديث القائمة.');
       } else {
         setError('تعذّر إلغاء الرحلة.');
       }

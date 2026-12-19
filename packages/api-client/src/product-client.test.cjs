@@ -2097,6 +2097,12 @@ test('fleet vehicle operations validate shapes, 404 null, and rejection note',as
   fixture({...opV,verificationState:'verified',revision:2});
   assert.equal((await api.reviewOperatorVehicle(session,9,{revision:1,state:'verified',note:''})).verificationState,'verified');
   await assert.rejects(api.reviewOperatorVehicle(session,9,{revision:1,state:'rejected',note:'   '}),rejected(400));
+  fixture([{...opV,captainActive:'yes'}]);
+  await assert.rejects(api.operatorVehicles(session),rejected(503));
+  fixture([{...opV,plateNumber:''}]);
+  await assert.rejects(api.operatorVehicles(session),rejected(503));
+  fixture({status:'upstream unavailable'},503);
+  await assert.rejects(api.captainVehicle(session),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 
@@ -2121,6 +2127,13 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
   fixture({...p,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',revision:2});
   assert.equal((await api.updateOperatorParcel(session,1,{revision:1,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',operatorNote:''})).quoteMinor,1500);
   await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'quoted',operatorNote:''}),rejected(400));
+  fixture([p,{...p,status:'unrecognized'}]);
+  await assert.rejects(api.customerParcels(session),rejected(503));
+  fixture(p);
+  await assert.rejects(api.operatorParcels(session),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(api.cancelCustomerParcel(session,1,{revision:1}),rejected(409));
+  await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'cancelled',operatorNote:''}),rejected(409));
  }finally{global.fetch=originalFetch}
 });
 
@@ -2144,5 +2157,22 @@ test('mobility ride operations validate shapes, classes, and transitions',async(
   assert.deepEqual(await api.operatorRides(session),[ride]);
   await assert.rejects(api.requestRide(session,{pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'helicopter'}),rejected(400));
   await assert.rejects(api.transitionCaptainRide(session,1,{revision:1,action:'teleport'}),rejected(400));
+  for(const read of [api.customerRides,api.captainRides,api.operatorRides]){
+   fixture({code:'forbidden'},403);
+   await assert.rejects(read(session),rejected(403));
+   fixture(ride);
+   await assert.rejects(read(session),rejected(503));
+   fixture([ride,{...ride,revision:0}]);
+   await assert.rejects(read(session),rejected(503));
+  }
+  fixture({...ride,status:'cancelled',revision:2});
+  assert.equal((await api.cancelCustomerRide(session,1,{revision:1})).status,'cancelled');
+  fixture({code:'conflict'},409);
+  await assert.rejects(api.cancelCustomerRide(session,1,{revision:1}),rejected(409));
+  const unsent=[];
+  global.fetch=async request=>{unsent.push(request);throw new Error('invalid mutation was sent');};
+  await assert.rejects(api.cancelCustomerRide(session,1,{revision:0}),rejected(400));
+  await assert.rejects(api.transitionCaptainRide(session,0,{revision:1,action:'accept'}),rejected(400));
+  assert.equal(unsent.length,0);
  }finally{global.fetch=originalFetch}
 });

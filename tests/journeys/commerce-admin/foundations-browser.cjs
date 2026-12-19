@@ -42,6 +42,19 @@ async function verify(){
   await buyer.getByText(/معاينة فقط ولا يُخصم تلقائيًا/).waitFor();
   assert.equal(orderWrites,0);
 
+  const otherTab=await open('merchant',merchant,'/');
+  await click(otherTab,'العروض والكوبونات');
+  await click(otherTab,'إيقاف');
+  await otherTab.getByText('تم إيقاف الكوبون BROWSER10.',{exact:true}).waitFor();
+  const stale=seller.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/state')&&r.request().method()==='POST');
+  await click(seller,'إيقاف');
+  assert.equal((await stale).status(),409);
+  await seller.getByText('تغيّرت حالة الكوبون. تم تحديث القائمة.',{exact:true}).waitFor({timeout:5000});
+  await seller.getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
+  await click(buyer,'تحقق من الكوبون');
+  await buyer.getByText('هذا الكوبون متوقف حاليًا.',{exact:true}).waitFor();
+  assert.equal(orderWrites,0);
+
   await click(seller,'الموظفون');
   await seller.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
   await click(seller,'حفظ صلاحية الموظف');
@@ -49,6 +62,15 @@ async function verify(){
   await click(seller,'سحب الصلاحية');
   await click(seller,'إلغاء');
   await seller.getByRole('button',{name:'سحب الصلاحية',exact:true}).waitFor();
+  await click(seller,'سحب الصلاحية');
+  await click(otherTab,'الموظفون');
+  await otherTab.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
+  await click(otherTab,'مدير متجر');
+  await click(otherTab,'حفظ صلاحية الموظف');
+  await otherTab.getByText('تم حفظ صلاحية «مدير متجر» للموظف #2.',{exact:true}).waitFor();
+  await click(seller,'تأكيد السحب');
+  await seller.getByText('تغيّرت بيانات الموظف. تم تحديث القائمة.',{exact:true}).waitFor();
+  await seller.getByRole('button',{name:'تأكيد السحب',exact:true}).waitFor({state:'hidden'});
   await click(seller,'سحب الصلاحية');
   await click(seller,'تأكيد السحب');
   await seller.getByText('تم سحب صلاحية الموظف #2.',{exact:true}).waitFor();
@@ -63,6 +85,16 @@ async function verify(){
   const vehicle=review.getByRole('row').filter({has:review.getByText(/FLEET77/)});
   await vehicle.getByRole('button',{name:'رفض',exact:true}).click();
   const dialog=review.getByRole('dialog');
+  await dialog.getByPlaceholder('اذكر سبب رفض المركبة بوضوح').fill('اللوحة تحتاج مراجعة');
+  await captain.getByLabel('اللون',{exact:true}).fill('أزرق');
+  const edited=captain.waitForResponse(r=>new URL(r.url()).pathname==='/captain/vehicle'&&r.request().method()==='PUT');
+  await click(captain,'تحديث بيانات المركبة');
+  assert.equal((await edited).status(),200);
+  await dialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
+  await review.getByText('تغيّرت بيانات المركبة. تم تحديث القائمة.',{exact:true}).waitFor();
+  await dialog.waitFor({state:'hidden'});
+  await vehicle.getByText(/أزرق/).waitFor();
+  await vehicle.getByRole('button',{name:'رفض',exact:true}).click();
   await dialog.getByPlaceholder('اذكر سبب رفض المركبة بوضوح').fill('اللوحة تحتاج مراجعة');
   await dialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
   await vehicle.getByText('مرفوضة',{exact:true}).waitFor();
