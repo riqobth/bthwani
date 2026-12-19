@@ -2,6 +2,7 @@ import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
 import { catalogOperations } from "./operations/catalog";
 import { checkoutOperations } from "./operations/checkout";
+import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
@@ -72,6 +73,7 @@ export function productClient(
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),
+    ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
     ...financeOperations(context),

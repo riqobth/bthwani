@@ -2391,3 +2391,35 @@ test('parcel and ride commands reject successful replies about the wrong record'
   global.fetch = originalFetch;
  }
 });
+
+test('content banner operations validate target routes, shapes, and receipt ids', async () => {
+ const api = client('browser');
+ const at = '2026-12-19T00:00:00Z';
+ const valid = {
+  id: 3, title: 'عروض نهاية الأسبوع', subtitle: 'توصيل سريع', ctaLabel: 'تصفح الآن',
+  targetRoute: 'browse', tone: 'highlight', status: 'published', sortOrder: 10,
+  revision: 1, createdAt: at, updatedAt: at,
+ };
+ try {
+  fixture([valid]);
+  assert.deepEqual(await api.publishedBanners(), [valid]);
+  fixture([{...valid, targetRoute: 'https://evil.example'}]);
+  await assert.rejects(api.publishedBanners(), rejected(503));
+  const reqs = fixture(valid);
+  await assert.rejects(api.createOperatorBanner(browser, {...valid, targetRoute: 'javascript:alert(1)'}), rejected(400));
+  assert.equal(reqs.length, 0);
+  fixture({...valid, id: 99});
+  await assert.rejects(api.updateOperatorBanner(browser, 3, {
+   revision: 1, title: valid.title, subtitle: valid.subtitle, ctaLabel: valid.ctaLabel,
+   targetRoute: 'store:5', tone: 'accent', status: 'archived', sortOrder: 20,
+  }), rejected(503));
+  fixture({...valid, revision: 2, status: 'archived'});
+  const updated = await api.updateOperatorBanner(browser, 3, {
+   revision: 1, title: valid.title, subtitle: valid.subtitle, ctaLabel: valid.ctaLabel,
+   targetRoute: 'store:5', tone: 'accent', status: 'archived', sortOrder: 20,
+  });
+  assert.equal(updated.status, 'archived');
+ } finally {
+  global.fetch = originalFetch;
+ }
+});

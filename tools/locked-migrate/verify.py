@@ -835,6 +835,22 @@ try:
         non_captain_subject="'14100000-0000-4000-8000-000000000115'::uuid"
         check("v115 captain parcel list returns NULL for non-captain subject",
               sql(f"SELECT logistics.captain_list_parcels({non_captain_subject}) IS NULL")=="t")
+        result=finish(start(migrations,116))
+        if result[0]: print("Content banners migration diagnostic",result[2][-2000:],flush=True)
+        check("v116 installs content banners without exposing raw table",
+              result[0]==0 and version()=="116" and
+              sql("SELECT has_function_privilege('scope_runtime','content.list_published_banners()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_list_banners()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_create_banner(text,text,text,text,text,text,integer)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_update_banner(bigint,bigint,text,text,text,text,text,text,integer)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','UPDATE')")=="t")
+        banner_draft=sql("SELECT content.operator_create_banner('مسودة اختبارية','','','none','accent','draft',50)")
+        banner_pub=sql("SELECT content.operator_create_banner('لافتة منشورة','وصف قصير','تصفح','browse','highlight','published',10)")
+        pub_list=json.loads(sql("SELECT content.list_published_banners()"))
+        check("v116 published banner list returns only published rows ordered by sort_order",
+              len(pub_list)==1 and pub_list[0]["id"]==json.loads(banner_pub)["id"] and json.loads(banner_draft)["status"]=="draft")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

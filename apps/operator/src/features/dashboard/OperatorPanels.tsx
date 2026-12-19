@@ -1,4 +1,5 @@
 import {AppearanceEditor} from '../appearance/AppearanceEditor';
+import {BannersPanel} from '../content/BannersPanel';
 import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
 import {PromotionsPanel} from '../promotions/PromotionsPanel';
 import {FleetPanel} from '../fleet/FleetPanel';
@@ -30,6 +31,7 @@ export const sectionDescriptions: Record<string,string> = {
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
  promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
+  "content-banners":"إدارة لافتات الواجهة المنشورة في الصفحة الرئيسية لتطبيق العميل.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
@@ -80,6 +82,7 @@ export function OperatorPanels({
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
+          {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue}/>},
           {

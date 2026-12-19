@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {type ActiveServiceArea,type PublishedStore} from '@bthwani/api-client';
+import type {ActiveServiceArea,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
 import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {elevation} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -48,9 +48,9 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({allStores,stores,serviceAreas,banners=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
- stores:PublishedStore[];serviceAreas:ActiveServiceArea[];carts:StoreCarts;query:string;busy:boolean;
+ stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
 }){
  const {width}=useWindowDimensions();
@@ -81,6 +81,32 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
    <Image source={wide?foodWide:foodMobile} resizeMode="cover" accessibilityLabel="صورة توضيحية للمقاضي الطازجة"
     style={{width:wide?'55%':'42%',height:wide?250:165}}/>
   </View>:null}
+  {!browseOnly&&banners.length>0?<Stack gap="sm" testID="customer-merchandising-banners">
+   {banners.map(banner=>{
+    const bg=banner.tone==='highlight'?'highlight':banner.tone==='success'?'successSurface':banner.tone==='info'?'infoSurface':'tint';
+    const fg=banner.tone==='highlight'?'onHighlight':banner.tone==='success'?'success':banner.tone==='info'?'info':'accent';
+    const go=()=>{
+     if(banner.targetRoute==='browse')router.replace({pathname:'/',params:{browse:'1'}});
+     else if(banner.targetRoute==='parcels')router.replace({pathname:'/',params:{parcels:'1'}});
+     else if(banner.targetRoute==='rides')router.replace({pathname:'/',params:{rides:'1'}});
+     else if(banner.targetRoute.startsWith('store:')){
+      const id=Number(banner.targetRoute.slice(6));
+      if(Number.isSafeInteger(id)&&id>0)onOpen(id);
+     }
+    };
+    return <Stack key={banner.id} background={bg} borderWidth={1} borderColor="border" radius="card" padding="lg" gap="xs">
+     <Row alignItems="center" justifyContent="space-between" gap="md" flexWrap="wrap">
+      <Stack flex={1} gap="xxs">
+       <ItemTitle color={fg}>{banner.title}</ItemTitle>
+       {banner.subtitle?<Body color={fg}>{banner.subtitle}</Body>:null}
+      </Stack>
+      {banner.targetRoute!=='none'?<Button compact variant={banner.tone==='highlight'?'primary':'tonal'} onPress={go}>
+       {banner.ctaLabel||'عرض المزيد'}
+      </Button>:null}
+     </Row>
+    </Stack>;
+   })}
+  </Stack>:null}
   {!browseOnly?<Stack gap="sm" testID="customer-services-hub">
    <SectionTitle>خدمات بثواني</SectionTitle>
    <View style={{flexDirection:wide?'row':'column',gap:12}}>
