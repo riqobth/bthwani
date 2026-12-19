@@ -48,7 +48,10 @@ async function verify() {
    const logout=page.getByRole('button',{name:'تسجيل الخروج',exact:true});
    if(!(await logout.isVisible())){
     if(role==='customer')await page.goto(url+'/?account=1');
-    else await page.getByRole('button',{name:'الحساب',exact:true}).click();
+    else {
+     if(role==='captain')await page.getByRole('button',{name:'المزيد',exact:true}).click();
+     await page.getByRole('button',{name:'الحساب',exact:true}).click();
+    }
    }
    await logout.click();
    await page.getByRole('button',{name:'دخول',exact:true}).waitFor();
