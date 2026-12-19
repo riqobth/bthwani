@@ -33,6 +33,9 @@ unavailable quantities, mixed currencies, duplicate lines and overflow.
 Customer verifies the quoted offer details against the reviewed cart before
 showing the difference. The preview excludes fees and discounts, creates no
 reservation and never changes the cart or authorizes payment.
+Customers can copy the reviewed merchandise total into the budget field
+and edit it before comparison. The copied amount uses the currency's exact
+precision. Changing the budget clears the previous comparison.
 
 ## Acceptance and remaining work
 
@@ -61,3 +64,9 @@ At `f7e24f3`, affected `check:live` checks passed. The source snapshot used for
 database, generated file and lock parity, and cleanup. Focused tests cover
 currency parsing, invalid responses, scope and arithmetic. Budget UI visual and
 native device acceptance remains open.
+
+The editable budget suggestion passed `check:live` and the focused
+`budget/live-browser.cjs` journey against the synthetic preview using Chrome.
+The journey checks failure, retry, overage, result clearing and responsive
+layout at 320, 390 and 1024 pixels. A 390-pixel screenshot was inspected.
+Native device acceptance remains open.

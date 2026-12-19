@@ -14,3 +14,9 @@
 - Opening Merchant personalization selects the Merchant editor. Failed reads show their own unavailable state without hiding successful sources or presenting stale values.
 - Unauthorized (`401` / `403`) errors trigger the Operator session handlers cleanly.
 - `pnpm run check:fast`, `pnpm --filter @bthwani/operator run build:web`, and `operator-navigation-browser.cjs` pass against the running local `preview` environment.
+
+The policy workspace navigation and partial read failure/retry passed
+`operator-navigation-browser.cjs` against the synthetic preview with
+`BTHWANI_BROWSER_CHANNEL=chrome` at 320, 430 and 1200 pixels.
+The Operator Web build and `check:fast` passed. Vite reports a large
+application chunk, which remains a performance improvement opportunity.

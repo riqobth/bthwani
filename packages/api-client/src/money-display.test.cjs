@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {formatMoney,parseMoneyInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/money-display.js'));
+const {formatMoney,parseMoneyInput,moneyInputText}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/money-display.js'));
 test('formats minor units using currency precision without rounding',()=>{
  assert.equal(formatMoney(12345,'USD'),'123.45 USD');
  assert.equal(formatMoney(250,'YER'),'2.50 YER');
@@ -26,4 +26,13 @@ test('parses exact localized currency amounts without rounding',()=>{
   assert.equal(parseMoneyInput(value,'YER'),null,value);
  assert.equal(parseMoneyInput('12','ZZZ'),null);
  assert.equal(parseMoneyInput('1.1','JPY'),null);
+});
+test('editable currency amounts round trip without grouping or rounding',()=>{
+ for(const [amount,currency,text] of [[0,'YER','0.00'],[1234,'KWD','1.234'],[12,'JPY','12'],
+  [Number.MAX_SAFE_INTEGER,'USD','90071992547409.91']]){
+  assert.equal(moneyInputText(amount,currency),text);
+  assert.equal(parseMoneyInput(text,currency),amount);
+ }
+ for(const [amount,currency] of [[-1,'USD'],[1.5,'USD'],[1,'ZZZ'],[Infinity,'USD']])
+  assert.equal(moneyInputText(amount,currency),null);
 });

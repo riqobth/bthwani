@@ -1,4 +1,4 @@
-import {formatMoney,parseMoneyInput,ServiceError,type productClient} from '@bthwani/api-client';
+import {formatMoney,moneyInputText,parseMoneyInput,ServiceError,type productClient} from '@bthwani/api-client';
 import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useEffect,useRef,useState} from 'react';
 import type {reviewCart} from '../cart/cart';
@@ -18,6 +18,7 @@ export function BudgetPreview({api,storeId,review,disabled}:{
  const sequence=useRef(0);
  const currency=review.currency;
  const amount=currency?parseMoneyInput(budget,currency):null;
+ const suggested=currency&&review.total!==null?moneyInputText(review.total,currency):null;
  const scope=JSON.stringify([storeId,currency,amount,review.valid,review.items]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: changing the API client invalidates pending previews.
  useEffect(()=>{
@@ -48,8 +49,11 @@ export function BudgetPreview({api,storeId,review,disabled}:{
   <Button variant="ghost" expanded={open} disabled={disabled} onPress={()=>setOpen(v=>!v)}>مقارنة السلة بميزانيتي</Button>
   {open&&currency?<Stack gap="sm" padding="md" radius="control" background="tint">
    <Body color="muted">أدخل ميزانية الأصناف بعملة {currency}. لا يشمل التقدير التوصيل أو الخصومات، وتُراجع الكميات عند اختيار موقع الاستلام.</Body>
-   <Field aria-label="ميزانية الأصناف" keyboardType="decimal-pad" value={budget} disabled={disabled||loading}
+   <Field label="ميزانية الأصناف" aria-label="ميزانية الأصناف" keyboardType="decimal-pad" value={budget} disabled={disabled||loading}
     onChangeText={value=>{setBudget(value);setResult(null);setFailure(null)}}/>
+   {suggested!==null?<Button variant="ghost" disabled={disabled||loading} onPress={()=>{
+    setBudget(suggested);setResult(null);setFailure(null);
+   }}>استخدام إجمالي السلة كميزانية</Button>:null}
    <Button variant="secondary" disabled={disabled||loading||amount===null||!review.valid} onPress={()=>void compare()}>
     {loading?'جارٍ التحقق…':'مقارنة الأسعار الحالية'}
    </Button>
