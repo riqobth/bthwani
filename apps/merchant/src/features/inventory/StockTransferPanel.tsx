@@ -1,5 +1,5 @@
 import { parseIntegerInput,ServiceError,type StockLocationBalances,type StockTransferInput,type StockTransferReceipt } from '@bthwani/api-client';
-import { Body,Button,Field,Stack } from '@bthwani/ui-expo/components';
+import { Banner,Body,Button,Card,Field,Stack } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import { StockTransferStorageError } from './stock-transfer-slot';
@@ -53,12 +53,12 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
    }
   }finally{locked.current=false;setRunning(false)}
  }
- return <Stack gap="sm">
+ return <Card gap="sm" padding="md">
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
-  {message?<Body role="status">{message}</Body>:null}
-  {recovery==='different-offer'?<Body role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
-  {recovery==='unavailable'?<Body role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
-  {recovery==='unverified'?<Body role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {recovery==='different-offer'?<Banner tone="warning" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Banner>:null}
+  {recovery==='unavailable'?<Banner tone="danger" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Banner>:null}
+  {recovery==='unverified'?<Banner tone="warning" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Banner>:null}
   {pending?<Stack gap="sm">
    {!message?<Body role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
    <Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>
@@ -83,5 +83,5 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
     <Button disabled={blocked} onPress={()=>setConfirming(undefined)}>رجوع عن النقل</Button>
    </Stack>:null}
   </>:null}
- </Stack>;
+ </Card>;
 }
