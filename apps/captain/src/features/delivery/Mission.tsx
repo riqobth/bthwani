@@ -4,7 +4,7 @@ import {directionsUrl,missionDestination} from './mission-directions';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Badge,Banner,Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session} from '@bthwani/api-client';
@@ -37,7 +37,7 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
  }
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
- return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="lg">
+ return <Card elevated={stage!=='offered'} gap="lg">
   <Stack gap="sm">
    <Stack flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
     <Feather name="navigation" size={22} color={t.accent}/>
@@ -117,5 +117,5 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
    </Stack>:null}
    <Button disabled={busy} onPress={()=>setShow(!show)}>{show?'إخفاء الرمز':'عرض رمز التسليم'}</Button>
   </Stack>:null}
- </Stack>;
+ </Card>;
 }

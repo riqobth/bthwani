@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import {type ActiveServiceArea,type PublishedStore} from '@bthwani/api-client';
-import {Badge,Body,Button,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {elevation} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
@@ -80,6 +81,30 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
    <Image source={wide?foodWide:foodMobile} resizeMode="cover" accessibilityLabel="صورة توضيحية للمقاضي الطازجة"
     style={{width:wide?'55%':'42%',height:wide?250:165}}/>
   </View>:null}
+  {!browseOnly?<Stack gap="sm" testID="customer-services-hub">
+   <SectionTitle>خدمات بثواني</SectionTitle>
+   <View style={{flexDirection:wide?'row':'column',gap:12}}>
+    {([
+     ['stores','shopping-bag','المتاجر والطلبات','تسوق من المتاجر والمطاعم القريبة',{browse:'1'}],
+     ['parcels','package','توصيل الطرود','أرسل طردًا من نقطة إلى نقطة',{parcels:'1'}],
+     ['rides','map','نقل الركاب','اطلب رحلة مستقلة داخل مناطق الخدمة',{rides:'1'}],
+    ] as const).map(([key,icon,label,desc,params])=>
+     <Card key={key} flex={wide?1:undefined} padding="md" gap="sm">
+      <Pressable accessibilityRole="button" accessibilityLabel={label}
+       onPress={()=>router.replace({pathname:'/',params})}
+       style={{flexDirection:'row',alignItems:'center',gap:12}}>
+       <Stack background="tint" radius="medium" padding="sm" alignItems="center" justifyContent="center">
+        <Feather name={icon} size={22} color={t.accent}/>
+       </Stack>
+       <Stack flex={1} gap="xxs">
+        <ItemTitle>{label}</ItemTitle>
+        <Body size="caption" color="muted">{desc}</Body>
+       </Stack>
+       <Feather name="chevron-left" size={18} color={t.muted}/>
+      </Pressable>
+     </Card>)}
+   </View>
+  </Stack>:null}
   <Stack gap="sm">
    <Row alignItems="center" gap="sm">
     <View style={{flex:1}}><Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
@@ -140,9 +165,8 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;
-     return <Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
-     background="surface" borderWidth={1} borderColor="border" gap="sm"
-     {...(wide?{width:'24%'}:{width:'100%'})}>
+     return <View key={store.id} testID={`market-store-${store.id}`}
+      style={{width:wide?'24%':'100%',borderRadius:18,backgroundColor:t.surface,borderWidth:1,borderColor:t.border,gap:8,...elevation.card}}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
       {categoryImage(store.activity)?<Image source={categoryImage(store.activity)} resizeMode="cover"
        accessibilityLabel={`صورة توضيحية لنشاط ${store.activity}`}
@@ -168,7 +192,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
       {!acceptsOrders(store)?<Body color="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>:null}
       <Button compact variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
      </Stack>
-    </Stack>;
+    </View>;
     })}
    </View>
    {result.pages>1?<Row alignItems="center" gap="sm">

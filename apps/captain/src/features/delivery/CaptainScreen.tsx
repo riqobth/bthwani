@@ -6,7 +6,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Card,EmptyState,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,ParcelRequest,Ride,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
@@ -42,12 +42,17 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
  return <Stack gap="lg">
+  <Row gap="md" flexWrap="wrap">
+   <MetricTile label="المهام الجارية" value={active.length} tone={active.length>0?'accent':'neutral'}/>
+   <MetricTile label="العروض المتاحة" value={offers.length} tone={offers.length>0?'warning':'neutral'}/>
+   <MetricTile label="الوقت المتبقي" value={minutes>0?`${minutes} د`:'متوقف'} tone={minutes>0?'success':'neutral'}/>
+  </Row>
   <AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack flex={1} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
     {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
-     <Stack background="surface" padding="xl" radius="card" gap="sm">
+     <Card padding="xl" gap="sm">
       <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
        <Feather name="navigation" size={26} color={theme.accent}/>
        <Body color="accent" emphasis="strong">مسار المهمة</Body>
@@ -60,7 +65,7 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
          <Feather name={icon} size={22} color={theme.accent}/><Body color="muted">{label}</Body>
         </Stack>)}
       </Stack>
-     </Stack>}
+     </Card>}
    </Stack>
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
