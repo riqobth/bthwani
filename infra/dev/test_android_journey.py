@@ -48,6 +48,20 @@ class AndroidJourneyTests(unittest.TestCase):
             device.search("field", "empty", "clear")
         self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["field", "clear"])
 
+    def test_directions_confirmation_cancels_without_sharing(self):
+        device = Mock()
+        journey.verify_directions_confirmation(device, "delivery")
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list],
+                         ["الاتجاهات إلى نقطة التسليم", "إلغاء"])
+        self.assertEqual(device.package, journey.PACKAGES["captain"])
+
+    def test_directions_cancels_when_confirmation_check_fails(self):
+        device = Mock()
+        device.locate.side_effect = RuntimeError("missing confirmation")
+        with self.assertRaisesRegex(RuntimeError, "missing confirmation"):
+            journey.verify_directions_confirmation(device, "pickup")
+        self.assertEqual(device.tap.call_args.args[0], "إلغاء")
+
     def test_journeys_only_use_read_navigation(self):
         device = Mock()
         journey.journey(device, "merchant")

@@ -135,18 +135,40 @@ def journey(device, role):
         device.locate("مركز المهمة")
 
 
+def verify_directions_confirmation(device, destination):
+    """Inspect the current synthetic mission without opening an external app."""
+    device.package = PACKAGES["captain"]
+    label = {"pickup": "الاتجاهات إلى نقطة الاستلام",
+             "delivery": "الاتجاهات إلى نقطة التسليم"}[destination]
+    device.tap(label, scroll=True)
+    try:
+        device.locate("مشاركة العنوان وفتح الخرائط")
+    finally:
+        device.tap("إلغاء", scroll=True)
+    device.locate(label, clickable=True, scroll=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True, help="Authorized Android device serial")
     parser.add_argument("--role", choices=PACKAGES, required=True,
                         help="Foreground development client, opened with ./dev live up ROLE")
+    parser.add_argument("--directions", choices=("pickup", "delivery"),
+                        help="Check and cancel directions on an existing synthetic Captain mission")
     args = parser.parse_args()
+    if args.directions and args.role != "captain":
+        parser.error("--directions requires --role captain")
     try:
-        journey(Device(args.serial), args.role)
+        device = Device(args.serial)
+        if args.directions:
+            verify_directions_confirmation(device, args.directions)
+        else:
+            journey(device, args.role)
     except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as error:
         print(f"BLOCKED {args.role}: {error}")
         return 1
-    print(f"PASS {args.role}: Android read-only journey")
+    result = "directions confirmation and cancellation" if args.directions else "read-only journey"
+    print(f"PASS {args.role}: Android {result}")
     return 0
 
 
