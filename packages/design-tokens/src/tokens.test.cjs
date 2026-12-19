@@ -43,7 +43,7 @@ test('semantic foreground/background pairs and actual control boundaries',async(
  }
 });
 test('semantic metrics have coherent scale and platform density',async()=>{
- const {spacing,radii,typography,layout,controlMetrics,motion,font}=await tokens;
+ const {spacing,radii,typography,layout,controlMetrics,motion,elevation,font}=await tokens;
  assert.ok(typography.title.fontSize>typography.section.fontSize&&typography.section.fontSize>typography.body.fontSize);
  for(const text of Object.values(typography)){
   assert.ok(text.lineHeight>=text.fontSize*1.3);
@@ -54,6 +54,8 @@ test('semantic metrics have coherent scale and platform density',async()=>{
  assert.ok(controlMetrics.minHeight>=44&&controlMetrics.minWidth>=44&&controlMetrics.compactHeight>=44);
  assert.ok(layout.operator.controlHeight>=24&&layout.operator.controlHeight<layout.mobile.controlHeight);
  assert.ok(motion.fast<motion.standard&&motion.standard<motion.slow);
+ assert.ok(elevation.none.elevation<elevation.card.elevation&&elevation.card.elevation<elevation.raised.elevation&&elevation.raised.elevation<elevation.floating.elevation);
+ assert.ok(elevation.none.shadowOpacity<elevation.card.shadowOpacity&&elevation.card.shadowOpacity<elevation.raised.shadowOpacity&&elevation.raised.shadowOpacity<elevation.floating.shadowOpacity);
 });
 
 test('application accents preserve contrast and status roles in both schemes',async()=>{

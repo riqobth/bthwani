@@ -9,8 +9,10 @@ import {
   Badge,
   Body,
   Button,
+  Card,
   EmptyState,
   ItemTitle,
+  MetricTile,
   Row,
   SectionTitle,
   Stack,
@@ -90,8 +92,12 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
 
   return (
     <Stack gap="lg" testID="captain-parcels-panel">
-      <SectionTitle>طلبات الطرود</SectionTitle>
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+      <Row gap="md" flexWrap="wrap">
+        <MetricTile label="طرودي الجارية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
+        <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />
+        <MetricTile label="مكتملة بالسجل" value={history.length} tone="neutral" />
+      </Row>
+      <Card elevated={mine.length > 0}>
         <SectionTitle>طرودي الجارية</SectionTitle>
         {mine.length === 0 ? (
           <EmptyState
@@ -102,8 +108,8 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         ) : (
           mine.map(renderParcel)
         )}
-      </Stack>
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+      </Card>
+      <Card>
         <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
         {openRequests.length === 0 ? (
           <EmptyState
@@ -114,12 +120,12 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         ) : (
           openRequests.map(renderParcel)
         )}
-      </Stack>
+      </Card>
       {history.length ? (
-        <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+        <Card>
           <SectionTitle>سجل الطرود</SectionTitle>
           {history.map(renderParcel)}
-        </Stack>
+        </Card>
       ) : null}
     </Stack>
   );

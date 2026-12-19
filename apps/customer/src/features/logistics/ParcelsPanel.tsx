@@ -15,6 +15,7 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   Field,
   ItemTitle,
@@ -204,7 +205,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
 
   return (
     <Stack gap="lg" testID="customer-parcels-panel">
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card elevated>
         <SectionTitle>طلب توصيل طرد جديد</SectionTitle>
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
         {areas.length > 0 ? (
@@ -246,9 +247,9 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         {recoveryMessage ? <Banner tone="warning" role="alert">{recoveryMessage}</Banner> : null}
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>طلبات الطرود السابقة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
@@ -276,7 +277,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
             </Stack>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

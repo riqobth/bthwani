@@ -14,6 +14,7 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   Field,
   ItemTitle,
@@ -182,7 +183,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
 
   return (
     <Stack gap="lg" testID="customer-rides-panel">
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card elevated>
         <SectionTitle>طلب رحلة ركاب</SectionTitle>
         <Body color="muted">اختر الفئة ونقطتي الانطلاق والوصول. لا يتم فرض أجرة تلقائية في هذه المرحلة الأولية.</Body>
         <Row gap="xs" flexWrap="wrap">
@@ -231,9 +232,9 @@ function RidesContent({ client, session }: { client: Client; session: Session })
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
         {!loading && rows === null ? <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل بيانات الرحلات</Button> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card>
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>سجل الرحلات</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
@@ -260,7 +261,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
             </Stack>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

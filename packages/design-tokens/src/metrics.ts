@@ -31,3 +31,9 @@ export const controlMetrics = {
   paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
 } as const;
 export const motion = { fast: 100, standard: 200, slow: 300, feedbackScale: 1.03 } as const;
+export const elevation = {
+  none: { shadowColor: '#103C2D', shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0, shadowRadius: 0, elevation: 0 },
+  card: { shadowColor: '#103C2D', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2 },
+  raised: { shadowColor: '#103C2D', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.1, shadowRadius: 14, elevation: 4 },
+  floating: { shadowColor: '#103C2D', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8 },
+} as const;

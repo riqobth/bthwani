@@ -10,8 +10,10 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   ItemTitle,
+  MetricTile,
   Row,
   SectionTitle,
   Stack,
@@ -89,35 +91,41 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
 
   return (
     <Stack gap="lg" testID="captain-rides-panel">
-      <SectionTitle>رحلات الركاب</SectionTitle>
-          <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>رحلاتي الحالية</SectionTitle>
-            {mine.length === 0 ? (
-              <EmptyState
-                icon={<Feather name="navigation" size={24} color={theme.accent} />}
-                role="status"
-                title="لا توجد رحلات مقبولة حاليًا."
-              />
-            ) : (
-              mine.map(renderRide)
-            )}
-          </Stack>
-          <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>طلبات الرحلات المتاحة</SectionTitle>
-            {openRequests.length === 0 ? (
-              <EmptyState
-                icon={<Feather name="inbox" size={24} color={theme.accent} />}
-                role="status"
-                title="لا توجد طلبات رحلات جديدة الآن."
-              />
-            ) : (
-              openRequests.map(renderRide)
-            )}
-          </Stack>
-          {history.length ? <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>سجل الرحلات</SectionTitle>
-            {history.map(renderRide)}
-          </Stack> : null}
+      <Row gap="md" flexWrap="wrap">
+        <MetricTile label="رحلاتي الحالية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
+        <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />
+        <MetricTile label="السجل" value={history.length} tone="neutral" />
+      </Row>
+      <Card elevated={mine.length > 0}>
+        <SectionTitle>رحلاتي الحالية</SectionTitle>
+        {mine.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="navigation" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد رحلات مقبولة حاليًا."
+          />
+        ) : (
+          mine.map(renderRide)
+        )}
+      </Card>
+      <Card>
+        <SectionTitle>طلبات الرحلات المتاحة</SectionTitle>
+        {openRequests.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="inbox" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد طلبات رحلات جديدة الآن."
+          />
+        ) : (
+          openRequests.map(renderRide)
+        )}
+      </Card>
+      {history.length ? (
+        <Card>
+          <SectionTitle>سجل الرحلات</SectionTitle>
+          {history.map(renderRide)}
+        </Card>
+      ) : null}
     </Stack>
   );
 }
