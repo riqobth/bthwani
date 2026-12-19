@@ -1,9 +1,9 @@
-import { applicationTheme, typography, font, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
+import { applicationTheme, typography, fontFallback, fontFamilies, type AppearanceFont, spacing, radii, layout, motion, type ThemeName } from '@bthwani/design-tokens';
 import { theme, type ThemeConfig } from 'antd';
 
 // Ant Design derives its implementation-specific aliases from the product
 // contract. The renderer owns the mapping, never another palette.
-export function operatorTheme(mode:ThemeName,reducedMotion:boolean,accent?:string):ThemeConfig {
+export function operatorTheme(mode:ThemeName,reducedMotion:boolean,accent?:string,appearanceFont:AppearanceFont='readex'):ThemeConfig {
  const t=applicationTheme(mode,accent);
  return {
   algorithm:seed=>({
@@ -25,7 +25,7 @@ export function operatorTheme(mode:ThemeName,reducedMotion:boolean,accent?:strin
    colorFillSecondary:t.control,colorFillTertiary:t.tint,controlOutline:t.focus,
    colorBgMask:t.overlay,
    borderRadius:radii.small,controlHeight:layout.operator.controlHeight,
-   fontFamily:font.family+', '+font.webFallback,fontSize:layout.operator.fontSize,lineHeight:typography.body.lineHeight/typography.body.fontSize,
+   fontFamily:fontFamilies[appearanceFont].family+', '+fontFallback,fontSize:layout.operator.fontSize,lineHeight:typography.body.lineHeight/typography.body.fontSize,
    sizeUnit:spacing.xs,sizeStep:spacing.xs,padding:spacing.lg,margin:spacing.lg,
    motion:!reducedMotion,motionDurationFast:motion.fast+'ms',motionDurationMid:motion.standard+'ms',motionDurationSlow:motion.slow+'ms',
   },

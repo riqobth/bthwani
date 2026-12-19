@@ -36,6 +36,11 @@ async function run(){
   const panel=o.getByRole('tabpanel',{name:'التطبيقات',exact:true});
   const statePath='/operator/appearance/apps/customer';
   original=await request(o,origins.operator,'GET',statePath);
+  await panel.getByRole('button',{name:'فتح لوحة الألوان'}).click();
+  await o.getByText('ألوان مقترحة',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:'فتح لوحة الألوان'}).click();
+  await o.getByText('ألوان مقترحة',{exact:true}).waitFor({state:'hidden'});
+  await panel.getByRole('button',{name:'نص تجريبي · Cairo',exact:true}).click();
   await panel.getByRole('button',{name:'أخضر',exact:true}).click();
   assert.equal(await panel.getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
   await panel.getByText('احفظ المسودة أولًا قبل النشر.',{exact:true}).waitFor();
@@ -47,6 +52,7 @@ async function run(){
   await panel.getByRole('button',{name:'نشر المسودة',exact:true}).click();
   await o.getByText('نُشر المظهر.',{exact:true}).waitFor();
   const afterPublish=await request(o,origins.operator,'GET',statePath);
+  assert.equal(afterPublish.published.font,'cairo');
   if(afterPublish.history.length){
    const prior=afterPublish.history[0];
    await panel.getByRole('combobox',{name:'الإصدار السابق',exact:true}).click();
@@ -74,6 +80,8 @@ async function run(){
   const publicValue=await request(c,origins.customer,'GET','/appearance/apps/customer');
   assert.equal(publicValue.accent,'#2455E6');
   await c.goto(origins.customer);
+  await c.waitForFunction(()=>Array.from(document.querySelectorAll('[style]')).some(el=>
+   getComputedStyle(el).fontFamily.includes('Cairo')),null,{timeout:30000});
   await c.waitForFunction(()=>Array.from(document.querySelectorAll('[style]')).some(el=>
    getComputedStyle(el).backgroundColor==='rgb(36, 85, 230)'||getComputedStyle(el).color==='rgb(36, 85, 230)'),{},{timeout:30000});
   m=await login('merchant',origins.merchant,merchant);

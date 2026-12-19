@@ -76,7 +76,7 @@ function Editor({client,session,id,onUnauthorized,onForbidden}:{client:ReturnTyp
    </Space>
    <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})}/>
-   {valid?<StoreHeaderWeb name={'المتجر #'+id} subtitle="واجهة المتجر" appearance={draft}/>:<Alert type="error" showIcon title="اختر لوناً داكناً بتباين كافٍ مع الأبيض."/>}
+   {valid?<StoreHeaderWeb name={'المتجر #'+id} subtitle="واجهة المتجر" appearance={draft}/>:<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     <Button disabled={busy||data.state!=='submitted'||dirty} onClick={()=>void change('publish')}>نشر المظهر المراجع</Button>

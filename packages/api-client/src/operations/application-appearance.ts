@@ -15,7 +15,7 @@ export type PersonalAppearance=components['schemas']['PersonalAppearance'];
 export type ApplicationAppearanceChange=components['schemas']['ApplicationAppearanceChange'];
 function rev(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
 function value(v:unknown):v is ApplicationAppearance{
- return record(v)&&Object.keys(v).length===2&&validApplicationAccent(v.accent)&&typeof v.personalAllowed==='boolean';
+ return record(v)&&Object.keys(v).every(k=>['accent','personalAllowed','font'].includes(k))&&validApplicationAccent(v.accent)&&typeof v.personalAllowed==='boolean'&&(v.font===undefined||(v.font==='readex'||v.font==='ibm-plex'||v.font==='cairo'));
 }
 function state(v:unknown):ApplicationAppearanceState{
  if(!record(v)||!rev(v.revision)||!value(v.draft)||!value(v.published)||

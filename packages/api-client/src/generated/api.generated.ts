@@ -3858,6 +3858,8 @@ export interface components {
         ApplicationAppearance: {
             accent: string;
             personalAllowed: boolean;
+            /** @enum {string} */
+            font?: "readex" | "ibm-plex" | "cairo";
         };
         ApplicationAppearanceState: {
             revision: string;

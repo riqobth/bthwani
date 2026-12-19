@@ -29177,6 +29177,14 @@
           },
           "personalAllowed": {
             "type": "boolean"
+          },
+          "font": {
+            "type": "string",
+            "enum": [
+              "readex",
+              "ibm-plex",
+              "cairo"
+            ]
           }
         }
       },

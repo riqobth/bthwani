@@ -81,8 +81,8 @@ async function run(){
   const personal=await request(m,origins.merchant,'GET','/merchant/appearance');
   if(personal.allowed){
    try{
-    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#FFFFFF');
-    await m.getByRole('dialog').getByText('اختر لوناً بتباين كافٍ مع الأبيض.',{exact:true}).waitFor();
+    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#GGGGGG');
+    await m.getByRole('dialog').getByText('أدخل لونًا بصيغة HEX صحيحة.',{exact:true}).waitFor();
     assert.equal(await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).isDisabled(),true);
     await m.getByRole('dialog').getByRole('button',{name:'أخضر',exact:true}).click();
     assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
@@ -123,8 +123,8 @@ async function run(){
    const initial=await request(o,origins.operator,'GET',defaultsPath);
    assert.equal((await m.request.get(origins.merchant+defaultsPath)).status(),403);
    assert.ok(await publish.isDisabled());
-   await accent.fill('#FFFFFF');
-   await alert.getByText('اختر لوناً داكناً بتباين كافٍ مع الأبيض.',{exact:true}).waitFor();
+   await accent.fill('#GGGGGG');
+   await alert.getByText('أدخل لونًا بصيغة HEX صحيحة.',{exact:true}).waitFor();
    assert.ok(await save.isDisabled());
    const publishColor=async color=>{
     const before=await request(customer,origins.customer,'GET',publicPath);

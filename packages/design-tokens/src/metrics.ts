@@ -5,11 +5,6 @@ export const spacing = {
   none: 0, xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, section: 32, page: 64,
 } as const;
 export const radii = { none: 0, small: 10, control: 12, medium: 14, card: 18, panel: 24, pill: 999 } as const;
-export const font = {
-  family: 'Readex Pro',
-  webFallback: 'system-ui, sans-serif',
-  faces: {'400':'ReadexPro_400Regular','600':'ReadexPro_600SemiBold','700':'ReadexPro_700Bold'},
-} as const;
 export const typography = {
   caption: { fontSize: 12, lineHeight: 18, fontWeight: '400' },
   body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },

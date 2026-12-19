@@ -42,7 +42,7 @@ original=expect(call(api,path,token=operator))
 expect(call(api,path,token=merchant),403)
 expect(call(api,"/merchant/appearance",token=operator),403)
 expect(call(api,path,"POST",{"revision":original["revision"],"command":"save",
-                             "value":{"accent":"#FFFFFF","personalAllowed":False}},operator),400)
+                             "value":{"accent":"#GGGGGG","personalAllowed":False}},operator),400)
 store_path="/operator/appearance/store-default"
 store_state=expect(call(api,store_path,token=operator))
 expect(call(api,store_path,token=merchant),403)

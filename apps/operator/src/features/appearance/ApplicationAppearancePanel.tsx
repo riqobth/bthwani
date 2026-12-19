@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {Alert,Button,Card,ConfigProvider,Select,Space,Switch,Typography} from 'antd';
-import {applicationTheme,defaultApplicationAccent,validApplicationAccent} from '@bthwani/design-tokens';
+import {Alert,Button,Card,ConfigProvider,Input,Select,Space,Switch,Typography} from 'antd';
+import {applicationTheme,defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
 import {operatorTheme} from '../../ui/theme';
 import {AccentField} from './AccentField';
@@ -63,23 +63,34 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  const valid=validApplicationAccent(draft.accent);
  const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
  const t=applicationTheme(mode,draft.accent);
+ const selectedFont:AppearanceFont=draft.font??'readex';
  return <Card title="إعدادات المظهر"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   {message?<Alert type="info" showIcon title={message}/>:null}
   {data?<>
    <Typography.Text>الإصدار المنشور {data.publishedRevision??'الافتراضي'}</Typography.Text>
    <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})} showDefaultButton/>
+   <Space orientation="vertical" size="small" style={{width:'100%'}}>
+    <Typography.Text strong>نوع الخط</Typography.Text>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+     {appearanceFonts.map(font=><Button key={font} disabled={busy} type={font===selectedFont?'primary':'default'}
+      aria-pressed={font===selectedFont} onClick={()=>setDraft({...draft,font})}
+      style={{fontFamily:fontFamilies[font].family+', sans-serif'}}>نص تجريبي · {fontFamilies[font].label}</Button>)}
+    </div>
+   </Space>
    {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
    <Space orientation="vertical" size="small">
     <label htmlFor="app-appearance-mode"><Typography.Text strong>وضع المعاينة</Typography.Text></label>
     <Select id="app-appearance-mode" aria-label="وضع المعاينة" value={mode} onChange={setMode} style={{minWidth:160}}
      options={[{value:'light',label:'فاتح'},{value:'dark',label:'داكن'}]}/>
    </Space>
-   {valid?<ConfigProvider theme={operatorTheme(mode,false,draft.accent)}>
-    <Card title="معاينة الألوان" style={{background:t.surface,color:t.text,borderColor:t.border}}>
+   {valid?<ConfigProvider theme={operatorTheme(mode,false,draft.accent,selectedFont)}>
+    <Card title="معاينة المظهر" style={{background:t.surface,color:t.text,borderColor:t.border}}>
      <Space orientation="vertical" size="small">
       <Space wrap><Button type="primary">إجراء رئيسي</Button><Button>إجراء ثانوي</Button></Space>
+      <Typography.Title level={4} style={{margin:0}}>مرحبًا بك في بثواني</Typography.Title>
       <Typography.Text style={{color:t.muted}}>نص توضيحي يتحقق من التباين في الوضع المحدد.</Typography.Text>
+      <Input aria-label="حقل المعاينة" value="نموذج حقل إدخال" readOnly style={{maxWidth:280}}/>
      </Space>
     </Card>
    </ConfigProvider>:<Alert type="error" showIcon title="اختر لوناً بتباين كافٍ مع الأبيض."/>}

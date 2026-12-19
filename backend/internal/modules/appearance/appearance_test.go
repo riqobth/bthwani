@@ -14,6 +14,8 @@ func TestDecodeChange(t *testing.T) {
 		app, body string
 		valid     bool
 	}{
+		{"customer", `{"revision":"0","command":"save","value":{"accent":"#FFFFFF","personalAllowed":false,"font":"cairo"}}`, true},
+		{"customer", `{"revision":"0","command":"save","value":{"accent":"#FFFFFF","personalAllowed":false,"font":"unknown"}}`, false},
 		{"merchant", `{"revision":"0","command":"save","value":{"accent":"#176344","personalAllowed":true}}`, true},
 		{"customer", `{"revision":"0","command":"save","value":{"accent":"#176344","personalAllowed":true}}`, false},
 		{"customer", `{"revision":"1","command":"publish"}`, true},

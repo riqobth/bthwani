@@ -39,7 +39,7 @@ export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:R
    <AccentPresets value={accent} disabled={busy} onSelect={setAccent}/>
    {validApplicationAccent(accent)?<DesignPreview accent={accent}><Stack gap="sm" background="canvas" padding="md" radius="card">
     <Body emphasis="strong">معاينة المظهر</Body><Button variant="primary" onPress={()=>{}}>إجراء رئيسي</Button>
-   </Stack></DesignPreview>:<Banner tone="warning" role="alert">اختر لوناً بتباين كافٍ مع الأبيض.</Banner>}
+   </Stack></DesignPreview>:<Banner tone="warning" role="alert">أدخل لونًا بصيغة HEX صحيحة.</Banner>}
    <Row gap="sm" flexWrap="wrap">
     <Button variant="primary" disabled={busy||!validApplicationAccent(accent)} onPress={()=>void change(accent)}>حفظ اللون</Button>
     <Button disabled={busy||!data.accent} onPress={()=>void change(null)}>استخدام مظهر المشغل</Button>

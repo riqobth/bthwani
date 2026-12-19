@@ -55,7 +55,7 @@ export function StoreDefaultsEditor({client,session,onUnauthorized,onForbidden}:
    </Space>
    <AccentField id="store-defaults-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})}/>
-   {valid?<StoreHeaderWeb name="واجهة المتجر" subtitle="معاينة" appearance={draft}/>:<Alert type="error" showIcon title="اختر لوناً داكناً بتباين كافٍ مع الأبيض."/>}
+   {valid?<StoreHeaderWeb name="واجهة المتجر" subtitle="معاينة" appearance={draft}/>:<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     <Popconfirm title="تطبيق المظهر على جميع المتاجر؟" onConfirm={()=>void change('publish')}>
