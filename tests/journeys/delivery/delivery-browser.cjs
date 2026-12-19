@@ -620,11 +620,14 @@ async function verify() {
    await form.getByLabel('عنوان التوصيل المحفوظ').fill('شارع مدرم مبنى 1');
    const create1=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/me/addresses'&&r.request().method()==='POST');
    await form.getByRole('button',{name:'حفظ العنوان',exact:true}).click();
-   assert.equal((await create1).status(),201);
+   const created1=await create1;
+   assert.equal(created1.status(),201);
+   const homeCard=panel.getByTestId('saved-address-'+(await created1.json()).id);
    await panel.getByText('عناويني المحفوظة (1)',{exact:true}).waitFor();
 
    await panel.getByRole('button',{name:'عنوان توصيل جديد',exact:true}).click();
    await form.waitFor();
+   assert.ok((await form.boundingBox()).y < (await homeCard.boundingBox()).y);
    await form.getByLabel('تسمية العنوان').fill('العمل');
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    await form.getByLabel('اسم المستلم المحفوظ').fill('سارة علي');
@@ -689,6 +692,10 @@ async function verify() {
 
    const savedCard=panel.getByTestId('saved-address-'+addr2.id);
    await savedCard.getByRole('button',{name:'تعديل',exact:true}).click();
+   await savedCard.getByTestId('address-form').waitFor();
+   await buyer.keyboard.press('Tab');
+   assert.ok(await form.getByLabel('تسمية العنوان').evaluate(node=>node===document.activeElement));
+   assert.ok(await homeCard.getByRole('button',{name:'تعديل',exact:true}).isDisabled());
    const savedStreet=form.getByLabel('عنوان التوصيل المحفوظ');
    await form.getByRole('button',{name:areaLabel,exact:true}).click();
    assert.equal(await savedStreet.inputValue(),'خورمكسر مبنى 9');
@@ -696,6 +703,16 @@ async function verify() {
    assert.equal(await savedStreet.inputValue(),'','editing a different area must not reuse the old street');
    assert.ok(await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).isDisabled());
    await form.getByRole('button',{name:'إلغاء التعديل',exact:true}).click();
+   await form.waitFor({state:'hidden'});
+   await homeCard.getByRole('button',{name:'تعديل',exact:true}).click();
+   await homeCard.getByTestId('address-form').waitFor();
+   await form.getByLabel('تسمية العنوان').fill('المنزل الرئيسي');
+   const update=buyer.waitForResponse(r=>new URL(r.url()).pathname.startsWith('/me/addresses/')&&r.request().method()==='PUT');
+   await form.getByRole('button',{name:'حفظ التعديلات',exact:true}).click();
+   const updated=await update;
+   assert.equal(updated.status(),200);
+   assert.equal((await updated.json()).label,'المنزل الرئيسي');
+   await homeCard.getByText('المنزل الرئيسي',{exact:true}).waitFor();
 
    // One-tap saved address fill at checkout.
    await buyer.goto(url+'/store/'+review.storeId);

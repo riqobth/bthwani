@@ -17,3 +17,5 @@
 - In checkout or the saved-address form, changing a previously chosen service area requires re-entering the street address. Keep the recipient and label, keep the street for a same-area selection, and allow one-tap replacement with another eligible saved address. Never apply this rule to committed snapshots.
 
 - Refreshing a Store preserves an unfinished address for the same service area and disables new checkout until fresh data arrives. If that service area is no longer eligible, the street must not follow the fallback area. Preserve the recipient and require the Customer to enter a street or select a currently eligible saved address before confirming.
+
+- The new-address form appears before the list; edit opens inside the selected address card. Keep one editor active until the Customer saves or dismisses it so another address action cannot overwrite that draft.
