@@ -2,7 +2,9 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
-import { Banner, Body, Button, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Banner, Body, Button, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
@@ -53,6 +55,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   return ()=>{current=false;if(timer!==undefined)clearTimeout(timer)};
  },[client,session,filter,before,key,busy]);
 
+ const theme=useDesignTheme();
  const page=current&&current!=='unavailable'?current:undefined;
  const visible=page?searchOrderPage(page.items,query):[];
  const visibleIds=new Set(visible.map(order=>order.id));
@@ -78,7 +81,8 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    <Body role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>
   </Banner>:null}
-  {page?.items.length===0?<Body role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
+  {page?.items.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>} role="status"
+   title={before===undefined?(filters.find(([id])=>id===filter)?.[2]??'لا توجد طلبات بعد.'):'لا توجد طلبات أقدم في هذه الصفحة.'}/>:null}
   {page?.items.length?<Stack gap="xs">
    <Field label="البحث في طلبات الصفحة" value={query} onChangeText={setQuery}/>
    {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}

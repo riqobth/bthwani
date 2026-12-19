@@ -1,6 +1,8 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
-import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Badge,Body,Button,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import { useMemo,useRef,useState } from 'react';
 import {Platform,View,useWindowDimensions} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
@@ -37,6 +39,7 @@ type Props = {
 };
 
 export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onBatch, onUpdate }: Props) {
+ const theme=useDesignTheme();
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -138,9 +141,10 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
    {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body>لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
    {items.length === 0 ? (
-    <Body>لا توجد أصناف في هذا المتجر بعد.</Body>
+    <EmptyState icon={<Feather name="box" size={24} color={theme.accent}/>} title="لا توجد أصناف في هذا المتجر بعد."/>
    ) : filtered.length===0?(
-    <Body role="status">لا توجد نتائج مطابقة للبحث.</Body>
+    <EmptyState icon={<Feather name="search" size={24} color={theme.accent}/>} role="status" title="لا توجد نتائج مطابقة للبحث."
+     action={query?<Button variant="ghost" disabled={listLocked} onPress={()=>search('')}>مسح البحث</Button>:undefined}/>
    ) : (
     <View style={{flexDirection:wideGrid?'row':'column',flexWrap:'wrap',gap:12}}>
     {visible.items.map(item => {

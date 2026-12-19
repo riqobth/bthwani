@@ -1,7 +1,9 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {orderPageByPriority} from './order-priority';
 import { useState } from 'react';
-import { Badge, Banner, Button, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Badge, Banner, Button, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
@@ -45,6 +47,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 };
 
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+ const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [priority,setPriority]=useState(false);
  const [lookupText,setLookupText]=useState('');
@@ -81,7 +84,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
     <SkeletonCard lines={3}/>
    </Stack>:
     <Banner tone="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Banner>):orders.length === 0 ? (
-    <Body>{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
+    <EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>}
+     title={lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}/>
    ) : (
     (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
      const report=order.afterDeliveryReview;
