@@ -82,3 +82,27 @@ SELECT fulfillment.operator_review_vehicle(
     sqlc.arg(next_state)::text,
     sqlc.arg(note)::text
 )::jsonb AS vehicle;
+
+-- name: ListCaptainVehicleDocuments :one
+SELECT fulfillment.list_captain_vehicle_documents(sqlc.arg(subject)::uuid)::jsonb AS documents;
+
+-- name: UpsertCaptainVehicleDocument :one
+SELECT fulfillment.upsert_captain_vehicle_document(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(doc_type)::text,
+    sqlc.arg(document_number)::text,
+    sqlc.narg(expires_on)::date,
+    sqlc.arg(expected_revision)::bigint
+)::jsonb AS document;
+
+-- name: OperatorListVehicleDocuments :one
+SELECT fulfillment.operator_list_vehicle_documents()::jsonb AS documents;
+
+-- name: OperatorReviewVehicleDocument :one
+SELECT fulfillment.operator_review_vehicle_document(
+    sqlc.arg(target_captain)::bigint,
+    sqlc.arg(doc_type)::text,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_state)::text,
+    sqlc.arg(note)::text
+)::jsonb AS document;

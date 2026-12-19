@@ -1,16 +1,21 @@
 import type { ClientContext } from "../client-context";
 import type {
   CaptainVehicle,
+  CaptainVehicleDocument,
   OperatorCaptainVehicle,
+  ReviewCaptainVehicleDocumentInput,
   ReviewCaptainVehicleInput,
   Session,
+  UpsertCaptainVehicleDocumentInput,
   UpsertCaptainVehicleInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
 import { storeId } from "../validation/primitives";
 
 const vehicleTypes = new Set(["bicycle", "motorcycle", "car", "van"]);
+const docTypes = new Set(["driver_license", "vehicle_registration", "insurance"]);
 const states = new Set(["pending", "verified", "rejected"]);
+const datePattern = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 function validVehicleBase(value: unknown): value is CaptainVehicle {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
@@ -46,6 +51,32 @@ function parseOperatorVehicle(value: unknown): OperatorCaptainVehicle {
   const r = value as unknown as Record<string, unknown>;
   if (typeof r.captainActive !== "boolean") throw new ServiceError(503);
   return value as OperatorCaptainVehicle;
+}
+
+function parseVehicleDocument(value: unknown): CaptainVehicleDocument {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  const expiresOk =
+    r.expiresOn === undefined ||
+    r.expiresOn === null ||
+    (typeof r.expiresOn === "string" && datePattern.test(r.expiresOn));
+  if (
+    !storeId(r.captainPersonId) ||
+    !storeId(r.revision) ||
+    typeof r.docType !== "string" ||
+    !docTypes.has(r.docType) ||
+    typeof r.documentNumber !== "string" ||
+    r.documentNumber.length < 1 ||
+    r.documentNumber.length > 64 ||
+    !expiresOk ||
+    typeof r.verificationState !== "string" ||
+    !states.has(r.verificationState) ||
+    typeof r.reviewNote !== "string" ||
+    typeof r.updatedAt !== "string"
+  ) {
+    throw new ServiceError(503);
+  }
+  return value as CaptainVehicleDocument;
 }
 
 export function fleetOperations(context: ClientContext) {
@@ -90,6 +121,59 @@ export function fleetOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseOperatorVehicle(r.data);
+      }),
+    captainVehicleDocuments: (s: Session) =>
+      bounded(async (signal): Promise<CaptainVehicleDocument[]> => {
+        const r = await api.GET("/captain/vehicle/documents", { signal, headers: headers(s) });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseVehicleDocument);
+      }),
+    upsertCaptainVehicleDocument: (s: Session, body: UpsertCaptainVehicleDocumentInput) =>
+      bounded(async (signal): Promise<CaptainVehicleDocument> => {
+        if (
+          !docTypes.has(body.docType) ||
+          !body.documentNumber.trim() ||
+          !Number.isSafeInteger(body.revision) ||
+          body.revision < 0 ||
+          (body.expiresOn != null && body.expiresOn !== "" && !datePattern.test(body.expiresOn))
+        ) {
+          throw new ServiceError(400);
+        }
+        const r = await api.PUT("/captain/vehicle/documents", {
+          signal,
+          headers: headers(s),
+          body: { ...body, documentNumber: body.documentNumber.trim() },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseVehicleDocument(r.data);
+      }),
+    operatorVehicleDocuments: (s: Session) =>
+      bounded(async (signal): Promise<CaptainVehicleDocument[]> => {
+        const r = await api.GET("/operator/fleet/vehicles/documents", { signal, headers: headers(s) });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseVehicleDocument);
+      }),
+    reviewOperatorVehicleDocument: (s: Session, personId: number, body: ReviewCaptainVehicleDocumentInput) =>
+      bounded(async (signal): Promise<CaptainVehicleDocument> => {
+        if (
+          !storeId(personId) ||
+          !docTypes.has(body.docType) ||
+          !storeId(body.revision) ||
+          (body.state !== "verified" && body.state !== "rejected") ||
+          (body.state === "rejected" && !(body.note ?? "").trim())
+        ) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/operator/fleet/vehicles/{personId}/documents/review", {
+          signal,
+          headers: headers(s),
+          params: { path: { personId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseVehicleDocument(r.data);
       }),
   };
 }

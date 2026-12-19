@@ -2493,6 +2493,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captain/vehicle/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCaptainVehicleDocuments"];
+        put: operations["UpsertCaptainVehicleDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/fleet/vehicles/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorVehicleDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/fleet/vehicles/{personId}/documents/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReviewOperatorVehicleDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4300,6 +4348,37 @@ export interface components {
             pendingOrders: components["schemas"]["CodPendingOrder"][];
             records: components["schemas"]["CodCustodyRecord"][];
         };
+        /** @enum {string} */
+        CaptainVehicleDocumentType: "driver_license" | "vehicle_registration" | "insurance";
+        CaptainVehicleDocument: {
+            /** Format: int64 */
+            captainPersonId: number;
+            docType: components["schemas"]["CaptainVehicleDocumentType"];
+            documentNumber: string;
+            expiresOn?: string | null;
+            /** @enum {string} */
+            verificationState: "pending" | "verified" | "rejected";
+            reviewNote: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        UpsertCaptainVehicleDocumentInput: {
+            docType: components["schemas"]["CaptainVehicleDocumentType"];
+            documentNumber: string;
+            expiresOn?: string | null;
+            /** Format: int64 */
+            revision: number;
+        };
+        ReviewCaptainVehicleDocumentInput: {
+            docType: components["schemas"]["CaptainVehicleDocumentType"];
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            state: "verified" | "rejected";
+            note?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -5562,6 +5641,8 @@ export interface operations {
             query?: {
                 /** @description Include eligible branch amounts and the unlocated amount. stockQty is the largest amount at one location, never a sum. */
                 includePickupStock?: boolean;
+                /** @description Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches. */
+                q?: string;
             };
             header?: never;
             path: {
@@ -17687,6 +17768,215 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ListCaptainVehicleDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Captain vehicle qualification documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainVehicleDocument"][];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not a captain */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    UpsertCaptainVehicleDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertCaptainVehicleDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Saved vehicle qualification document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainVehicleDocument"];
+                };
+            };
+            /** @description Invalid input or missing vehicle */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not an active captain */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorVehicleDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All captain vehicle qualification documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainVehicleDocument"][];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReviewOperatorVehicleDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCaptainVehicleDocumentInput"];
+            };
+        };
+        responses: {
+            /** @description Reviewed vehicle qualification document */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptainVehicleDocument"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator role required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Document not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

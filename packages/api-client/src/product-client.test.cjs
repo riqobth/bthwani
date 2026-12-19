@@ -2103,6 +2103,19 @@ test('fleet vehicle operations validate shapes, 404 null, and rejection note',as
   await assert.rejects(api.operatorVehicles(session),rejected(503));
   fixture({status:'upstream unavailable'},503);
   await assert.rejects(api.captainVehicle(session),rejected(503));
+  const doc={captainPersonId:9,docType:'driver_license',documentNumber:'DL-1',expiresOn:'2028-12-31',verificationState:'pending',reviewNote:'',revision:1,updatedAt:'2026-12-19T00:00:00Z'};
+  fixture([doc]);
+  assert.deepEqual(await api.captainVehicleDocuments(session),[doc]);
+  fixture(doc);
+  assert.deepEqual(await api.upsertCaptainVehicleDocument(session,{docType:'driver_license',documentNumber:' DL-1 ',expiresOn:'2028-12-31',revision:0}),doc);
+  await assert.rejects(api.upsertCaptainVehicleDocument(session,{docType:'driver_license',documentNumber:'DL-1',expiresOn:'bad-date',revision:0}),rejected(400));
+  fixture([doc]);
+  assert.deepEqual(await api.operatorVehicleDocuments(session),[doc]);
+  fixture({...doc,verificationState:'verified',revision:2});
+  assert.equal((await api.reviewOperatorVehicleDocument(session,9,{docType:'driver_license',revision:1,state:'verified',note:''})).verificationState,'verified');
+  await assert.rejects(api.reviewOperatorVehicleDocument(session,9,{docType:'driver_license',revision:1,state:'rejected',note:'  '}),rejected(400));
+  fixture([{...doc,docType:'passport'}]);
+  await assert.rejects(api.captainVehicleDocuments(session),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 

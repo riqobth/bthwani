@@ -885,6 +885,22 @@ try:
             cod_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
         check("Captain COD custody enforces explicit collect, idempotency, wallet-hold exclusion, role isolation and zero-sum handover",
               cod_test.returncode==0)
+        result=finish(start(migrations,120))
+        if result[0]: print("Captain vehicle documents migration diagnostic",result[2][-2000:],flush=True)
+        check("v120 installs captain vehicle document functions without exposing raw table",
+              result[0]==0 and version()=="120" and
+              sql("SELECT has_function_privilege('scope_runtime','fulfillment.list_captain_vehicle_documents(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.upsert_captain_vehicle_document(uuid,text,text,date,bigint)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.operator_list_vehicle_documents()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.operator_review_vehicle_document(bigint,text,bigint,text,text)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','fulfillment.vehicle_document_json(fulfillment.captain_vehicle_documents)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','UPDATE')")=="t")
+        with (SOURCE.parent/"tests/captain_vehicle_documents.sql").open() as fixture:
+            doc_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Captain vehicle documents enforce vehicle requirement, optimistic lock, reject note and reset on edit",
+              doc_test.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

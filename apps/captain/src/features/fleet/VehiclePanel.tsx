@@ -18,6 +18,7 @@ import {
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
+import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
 
 const typeLabels: Record<CaptainVehicleType, string> = {
   bicycle: 'دراجة هوائية',
@@ -167,6 +168,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
+      {vehicle ? <VehicleDocumentsPanel client={client} session={session} /> : null}
     </Stack>
   );
 }

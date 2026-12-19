@@ -8,6 +8,7 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
 
 const typeLabels: Record<OperatorCaptainVehicle["vehicleType"], string> = {
   bicycle: "دراجة هوائية",
@@ -154,6 +155,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   ];
 
   return (
+    <Space orientation="vertical" size="large" style={{ width: "100%" }}>
     <Card
       title="الأسطول ومركبات الكباتن"
       extra={
@@ -197,5 +199,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
         />
       </Modal>
     </Card>
+    <VehicleDocumentsPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
+    </Space>
   );
 }
