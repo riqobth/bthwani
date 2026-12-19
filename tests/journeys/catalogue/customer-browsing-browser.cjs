@@ -36,6 +36,9 @@ async function run(){
   assert.equal(await offers.first().getAttribute('data-testid'),'market-offer-9050');
   await button('إضافة صنف 50').click();
   await page.getByTestId('market-offer-9050').getByText('في السلة',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'تفاصيل صنف 50',exact:true}).click();
+  await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).waitFor();
+  await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).click();
   await button('الصفحة التالية للمنتجات').click();
   await page.getByTestId('market-offer-9026').waitFor();
   await button('الصفحة السابقة للمنتجات').click();

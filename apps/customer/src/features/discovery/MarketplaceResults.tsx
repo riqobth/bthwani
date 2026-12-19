@@ -6,7 +6,7 @@ import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Image,Platform,Pressable,View,useWindowDimensions} from 'react-native';
 import {type StoreCarts} from '../cart/cart';
-import {acceptsOrders,browsePublishedStores,type StoreFilters,type StoreOrder} from './store-search';
+import {acceptsOrders,browsePublishedStores,supportsDelivery,type StoreFilters,type StoreOrder} from './store-search';
 
 const foodWide=require('../../../assets/market-food-wide.png');
 const foodMobile=require('../../../assets/market-food-mobile.png');
@@ -140,7 +140,9 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
     {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
    </Stack>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
-    {result.items.map(store=><Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
+    {result.items.map(store=>{
+     const cartItemsCount=Object.keys(carts[store.id]??{}).length;
+     return <Stack key={store.id} testID={`market-store-${store.id}`} radius="card"
      background="surface" borderWidth={1} borderColor="border" gap="sm"
      {...(wide?{width:'24%'}:{width:'100%'})}>
      <View style={{flexDirection:wide?'column':'row',gap:8,overflow:'hidden'}}>
@@ -156,13 +158,20 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
        </View>
        <ItemTitle>{store.name}</ItemTitle>
        <Body color="muted">{store.city}</Body>
+       <Row gap="xs" flexWrap="wrap">
+        {acceptsOrders(store)?<Body size="caption" color="success" background="successSurface" radius="small" padding="xs" emphasis="strong">مفتوح للطلبات</Body>:null}
+        {store.pickupEnabled?<Body size="caption" color="muted" background="control" radius="small" padding="xs">استلام</Body>:null}
+        {supportsDelivery(store)?<Body size="caption" color="muted" background="control" radius="small" padding="xs">توصيل</Body>:null}
+        {cartItemsCount>0?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">{`في السلة (${cartItemsCount})`}</Body>:null}
+       </Row>
       </Stack>
      </View>
      <Stack padding="sm" gap="sm">
       {!acceptsOrders(store)?<Body color="warning">{!store.acceptingOrders?'مغلق مؤقتًا':store.scheduleEnabled&&!store.openNow?'خارج ساعات العمل المحددة':'لا توجد طريقة خدمة متاحة'}</Body>:null}
       <Button compact variant="tonal" disabled={busy} onPress={()=>onOpen(store.id)}>تصفّح المتجر</Button>
      </Stack>
-    </Stack>)}
+    </Stack>;
+    })}
    </View>
    {result.pages>1?<Row alignItems="center" gap="sm">
     <Button compact variant="secondary" disabled={result.page===0} onPress={()=>changePage(result.page-1)}>الصفحة السابقة للمتاجر</Button>

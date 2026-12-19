@@ -4,7 +4,7 @@ import {directionsUrl,missionDestination} from './mission-directions';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Button,ItemTitle,Body,Stack} from '@bthwani/ui-expo/components';
+import {Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session} from '@bthwani/api-client';
@@ -45,6 +45,18 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
    <ItemTitle>طلب رقم {orderId}</ItemTitle>
    <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>
   </Stack>
+  {stage==='assigned'||stage==='authorized'||stage==='picked_up'?<Row gap="xs" flexWrap="wrap">
+   {([
+    ['إذن المتجر',stage==='authorized'||stage==='picked_up',stage==='assigned'],
+    ['استلام الطلب',stage==='picked_up',stage==='authorized'],
+    ['تسليم للعميل',false,stage==='picked_up'],
+   ] as const).map(([label,done,current])=>
+    <Stack key={label} flexDirection="row" alignItems="center" gap="xs" padding="xs" radius="small"
+     background={done?'successSurface':current?'tint':'control'}>
+     <Feather name={done?'check':current?'navigation':'clock'} size={14} color={done?t.success:current?t.accent:t.muted}/>
+     <Body size="caption" color={done?'success':current?'accent':'muted'} emphasis={done||current?'strong':undefined}>{label}</Body>
+    </Stack>)}
+  </Row>:null}
   {stage==='offered'?<Stack background="highlight" radius="medium" padding="md" gap="xs">
    <Body color="onHighlight" emphasis="strong">متبقي للقبول {seconds} ثانية</Body>
    {task.deliveryArea?<Body color="onHighlight">منطقة التوصيل: {task.deliveryArea.cityName} — {task.deliveryArea.serviceAreaName}</Body>:null}
