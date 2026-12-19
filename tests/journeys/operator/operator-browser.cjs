@@ -83,14 +83,52 @@ async function verify() {
     }
     if(section==='التحليلات'){
      await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
-     const summary=url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')==='30';
-     await page.route(summary,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+     const summary=days=>url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')===String(days);
+     const readPeriod=async response=>{
+      const {from,until}=await response.json();
+      return [from,until].map(value=>new Date(value).toLocaleDateString('ar-YE')).join(' — ');
+     };
+     const actual7=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
+     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+     const sevenDays=await readPeriod(await actual7);
+     await page.getByText(sevenDays,{exact:true}).waitFor();
+     await page.route(summary(30),route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
      await page.getByText('آخر 30 يومًا',{exact:true}).click();
      await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
-     const recovery=page.waitForResponse(response=>summary(new URL(response.url()))&&response.status()===200);
+     assert.equal(await page.getByText(sevenDays,{exact:true}).count(),0,'Failed window must not display another window’s figures');
+     assert.equal(await page.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
+     const recovery=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
      await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
-     await recovery;
+     const thirtyDays=await readPeriod(await recovery);
+     assert.notEqual(thirtyDays,sevenDays);
+     await page.getByText(thirtyDays,{exact:true}).waitFor();
      await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
+
+     let releaseOlder;
+     const holdOlder=new Promise(resolve=>{releaseOlder=resolve;});
+     const started=page.waitForRequest(r=>summary(7)(new URL(r.url())));
+     await page.route(summary(7),async route=>{
+      const original=await route.fetch();
+      await holdOlder;
+      await route.fulfill({response:original});
+     },{times:1});
+     try {
+      await page.getByText('آخر 7 أيام',{exact:true}).click();
+      await started;
+      const latest=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
+      await page.getByText('آخر 30 يومًا',{exact:true}).click();
+      const latestPeriod=await readPeriod(await latest);
+      await page.getByText(latestPeriod,{exact:true}).waitFor();
+      const older=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
+      releaseOlder();
+      const stalePeriod=await readPeriod(await older);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.getByText(stalePeriod,{exact:true}).count(),0,'A delayed response cannot replace the selected window');
+      await page.getByText(latestPeriod,{exact:true}).waitFor();
+     } finally {
+      releaseOlder();
+     }
+     console.log('PASS analytics uses the selected window after failure, retry and delayed replies');
     }
    }
    console.log('PASS Operator opens a same-name Store by Arabic ID and resets manual filtering on reselection');

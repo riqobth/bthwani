@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -52,17 +52,21 @@ export function PlatformAnalyticsPanel({
   onForbidden,
 }: Props) {
   const [days, setDays] = useState<StorePerformanceDays>(7);
-  const [data, setData] = useState<OperatorPlatformAnalytics | null>(null);
+  const [snapshot, setSnapshot] = useState<{ days: StorePerformanceDays; data: OperatorPlatformAnalytics } | null>(null);
+  const data = snapshot?.days === days ? snapshot.data : null;
+  const request = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async (selectedDays: StorePerformanceDays) => {
+    const read = ++request.current;
     setLoading(true);
     setError(null);
     try {
       const result = await client.operatorPlatformAnalytics(session, selectedDays);
-      setData(result);
+      if (read === request.current) setSnapshot({ days: selectedDays, data: result });
     } catch (err) {
+      if (read !== request.current) return;
       if (err instanceof ServiceError) {
         if (err.status === 401) {
           onUnauthorized();
@@ -75,12 +79,13 @@ export function PlatformAnalyticsPanel({
       }
       setError("تعذر تحميل تحليلات المنصة حاليًا.");
     } finally {
-      setLoading(false);
+      if (read === request.current) setLoading(false);
     }
   }, [client, session, onUnauthorized, onForbidden]);
 
   useEffect(() => {
     void load(days);
+    return () => { request.current++; };
   }, [days, load]);
 
   const totalOrders = data
@@ -142,7 +147,13 @@ export function PlatformAnalyticsPanel({
           <Space wrap>
             <Segmented<StorePerformanceDays>
               value={days}
-              onChange={(value) => setDays(value)}
+              onChange={(value) => {
+                if (value === days) return;
+                request.current++;
+                setError(null);
+                setLoading(true);
+                setDays(value);
+              }}
               options={[
                 { label: "آخر 7 أيام", value: 7 },
                 { label: "آخر 30 يومًا", value: 30 },
@@ -267,14 +278,14 @@ export function PlatformAnalyticsPanel({
                   لا تشمل رسوم التوصيل أو التسويات أو المرتجعات.
                 </Typography.Text>
               </Space>
-            ) : (
+            ) : data ? (
               <Empty description="لا توجد مبيعات مكتملة خلال الفترة" />
-            )}
+            ) : null}
           </Card>
         </Col>
         <Col xs={24} lg={14}>
           <Card title="أعلى المتاجر نشاطًا" style={{ height: "100%" }}>
-            <Table
+            {data || loading ? <Table
               rowKey={(row) => `${row.storeId}-${row.currency}`}
               columns={topStoreColumns}
               dataSource={data?.topStores ?? []}
@@ -282,7 +293,7 @@ export function PlatformAnalyticsPanel({
               pagination={false}
               scroll={{ x: 420 }}
               locale={{ emptyText: <Empty description="لا توجد طلبات مكتملة للمتاجر خلال الفترة" /> }}
-            />
+            /> : null}
           </Card>
         </Col>
       </Row>

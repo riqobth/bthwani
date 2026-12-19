@@ -71,6 +71,13 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_operator_store_search_selects_its_own_journey(self):
         self.assertEqual(select(["apps/operator/src/ui/navigation-search.ts"]), ("operator-store-navigation",))
 
+    def test_platform_analytics_selects_the_operator_window_journey(self):
+        for path in ("apps/operator/src/features/analytics/PlatformAnalyticsPanel.tsx",
+                     "backend/internal/modules/commerce/operator_analytics.go",
+                     "backend/database/migrations/00107_operator_platform_analytics.sql"):
+            with self.subTest(path=path):
+                self.assertEqual(select([path]), ("operator-store-navigation",))
+
     def test_moved_responsibilities_keep_browser_coverage(self):
         self.assertEqual(select(["backend/internal/modules/commerce/order_commands.go"]),
                          ("after-delivery-review", "order-history-browser"))
