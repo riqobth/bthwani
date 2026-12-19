@@ -1,7 +1,7 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import { Badge,Body,Button,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import { useMemo,useRef,useState } from 'react';
 import {Platform,View,useWindowDimensions} from 'react-native';
@@ -138,8 +138,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    </Row>:null}
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
-   {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
-   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body>لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
+   {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}
+   {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Banner tone="warning">لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Banner>:null}
    {items.length === 0 ? (
     <EmptyState icon={<Feather name="box" size={24} color={theme.accent}/>} title="لا توجد أصناف في هذا المتجر بعد."/>
    ) : filtered.length===0?(
@@ -150,7 +150,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     {visible.items.map(item => {
      const expanded=editingId===item.id||gtinItem===item.id||imageItem===item.id||activeSharedSource===item.id||detail?.itemId===item.id||actionsId===item.id;
      return (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} width={wideGrid&&!expanded?'49%':'100%'} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
+     <View key={item.id} style={{width:wideGrid&&!expanded?'49%':'100%'}}>
+     <Card testID={"catalog-offer-"+item.id} gap="sm">
       <ItemTitle>{item.title}</ItemTitle>
       <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
       <Row gap="xs" flexWrap="wrap">
@@ -209,7 +210,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
         +1 مخزون
        </Button>
       </Stack>:null}
-     </Stack>
+     </Card>
+     </View>
      );
     })}
     </View>
@@ -222,8 +224,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     </Stack>
    </Stack>:null}
    <CatalogExportPanel access={gtinAccess} busy={busy}/>
-   <Stack gap="sm">
-    <Body>إضافة صنف جديد</Body>
+   <Card gap="sm">
+    <ItemTitle>إضافة صنف جديد</ItemTitle>
     {!pending&&!packForm&&!documentForm?<Button disabled={formLocked} onPress={()=>setDocumentForm(true)}>اختيار مستند أصناف</Button>:null}
     {documentForm?<CatalogDocumentImport busy={busy||submitting||creationBlocked} pending={!!pending} slot={batchSlot} onBatch={onBatch} onClose={()=>setDocumentForm(false)}
      onApply={row=>{setTitle(row.title);setUnit(row.unit);setPrice(String(row.priceMinor));setCurrency(row.currency);setStock(String(row.stockQty));setAvailable(row.available);setDocumentForm(false)}}/>:null}
@@ -237,11 +239,11 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     {parsedPrice!==null?<Body>السعر المعروض: {formatMoney(parsedPrice,currency.trim())}</Body>:null}
     <Field aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
     <Button disabled={formLocked} selected={available} onPress={()=>setAvailable(v=>!v)}>{available?'العرض متاح عند الإنشاء':'العرض متوقف عند الإنشاء'}</Button>
-    {privateAttempt&&!submitting?<Body>لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}
+    {privateAttempt&&!submitting?<Banner tone="warning">لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Banner>:null}
     <Button disabled={!canSubmit} onPress={()=>void submitNew()}>
      {privateAttempt?'إعادة تأكيد إضافة المنتج':'إضافة منتج'}
     </Button>
-   </Stack>
+   </Card>
   </Stack>
  );
 }
