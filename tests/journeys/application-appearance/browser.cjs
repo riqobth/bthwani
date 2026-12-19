@@ -68,6 +68,7 @@ async function run(){
   await authPanel.getByRole('combobox',{name:'التطبيق',exact:true}).click();
   await oAuth.getByText('تطبيق الكابتن',{exact:true}).click();
   await oAuth.getByRole('button',{name:'دخول',exact:true}).waitFor();
+  if(fixture)await coverage.finish(oAuth);
   await oAuth.close();
   const c=await openPage('customer',origins.customer);
   const publicValue=await request(c,origins.customer,'GET','/appearance/apps/customer');
