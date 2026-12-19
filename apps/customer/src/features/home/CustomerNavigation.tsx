@@ -1,3 +1,4 @@
+import {CustomerInstall} from '../../CustomerInstall';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,View,useWindowDimensions} from 'react-native';
@@ -34,7 +35,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
   <Feather name="map-pin" size={20} color={t.accent}/>
   <Body color="accent"> {wide?'مناطق التوصيل':'الموقع'}</Body>
  </Pressable>;
- if(!wide)return <Stack background="surface" radius="card" padding="xs" flexDirection="row" alignItems="center">
+ if(!wide)return <Stack gap="xs"><Stack background="surface" radius="card" padding="xs" flexDirection="row" alignItems="center">
   {locationButton}
   <Stack flex={1} flexDirection="row" alignItems="center" gap="xs">
    <View style={{flex:1}}/>
@@ -45,7 +46,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
    <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
   </Pressable>
- </Stack>;
+ </Stack><CustomerInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <Stack flexDirection="row" alignItems="center" gap="sm">
@@ -57,6 +58,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
    </Stack>
    <View style={{flex:1}}/>
    {locationButton}
+   <CustomerInstall/>
   </Stack>
   <Links page={page} mobile={false} cartCount={cartCount}/>
  </Stack>;
