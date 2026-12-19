@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
-import {Body,Button,Field,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Field,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {searchMissionHistoryPage} from './mission-history-search';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -29,8 +29,11 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
  const next=page?.more?page.items.at(-1)?.orderId:undefined;
  return <Stack gap="md" testID="captain-mission-history">
   <SectionTitle>المهام المكتملة</SectionTitle>
-  {loading?<Body role="status">جارٍ تحميل المهام…</Body>:page===null?
-   <Body role="alert" color="warning">تعذّر تحميل سجل المهام.</Body>:page?.items.length===0?
+  {loading?<Stack gap="sm">
+   <Body role="status" color="muted">جارٍ تحميل المهام…</Body>
+   <SkeletonCard lines={2}/>
+  </Stack>:page===null?
+   <Banner tone="warning">تعذّر تحميل سجل المهام.</Banner>:page?.items.length===0?
    <Stack background="surface" radius="card" padding="xl" gap="md">
     <Stack background="tint" radius="medium" padding="md" alignSelf="flex-start">
      <Feather name="check-circle" size={30} color={theme.accent}/>

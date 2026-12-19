@@ -2,7 +2,7 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
-import { Body, Button, Field, Row, Skeleton, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
@@ -70,16 +70,14 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
-  {current===undefined?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {current===undefined?<Stack gap="sm">
    <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
-   <Skeleton width="45%" height={18}/>
-   <Skeleton width="85%" height={14}/>
-   <Skeleton width="65%" height={14}/>
+   <SkeletonCard lines={3}/>
   </Stack>:null}
-  {current==='unavailable'?<Stack background="warningSurface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+  {current==='unavailable'?<Banner tone="warning">
    <Body role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>
-  </Stack>:null}
+  </Banner>:null}
   {page?.items.length===0?<Body role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
   {page?.items.length?<Stack gap="xs">
    <Field label="البحث في طلبات الصفحة" value={query} onChangeText={setQuery}/>

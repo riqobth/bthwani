@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { layout,spacing } from '@bthwani/design-tokens';
 import { ScrollView,View } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
-import { Button,Title,Field,Body,Loading,Stack } from '../../components';
+import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
 import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
@@ -45,20 +45,7 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <Body color="onBrandMuted">{subtitle}</Body>
    </Stack>}
    {message ? (
-    <Stack
-     background={messageTone === 'success' ? 'successSurface' : 'warningSurface'}
-     borderWidth={1}
-     borderColor="border"
-     radius="card"
-     padding="md"
-    >
-     <Body
-      role={messageTone === 'success' ? 'status' : 'alert'}
-      color={messageTone === 'success' ? 'success' : 'warning'}
-     >
-      {message}
-     </Body>
-    </Stack>
+    <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>{message}</Banner>
    ) : null}
    {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:workspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
