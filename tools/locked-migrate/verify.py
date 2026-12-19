@@ -881,6 +881,10 @@ try:
                   "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','SELECT') "
                   "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','INSERT') "
                   "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','UPDATE')")=="t")
+        with (SOURCE.parent/"tests/captain_cod_custody.sql").open() as fixture:
+            cod_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Captain COD custody enforces explicit collect, idempotency, wallet-hold exclusion, role isolation and zero-sum handover",
+              cod_test.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
