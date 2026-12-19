@@ -134,6 +134,7 @@ func main() {
 	mux.Handle("/orders", productRoutes)
 	mux.Handle("/orders/", productRoutes)
 	mux.Handle("/delivery-locations/", productRoutes)
+	mux.Handle("/logistics/", productRoutes)
 	mux.Handle("/wallet", productRoutes)
 	mux.Handle("/captain/", productRoutes)
 	mux.Handle("/merchant/", productRoutes)

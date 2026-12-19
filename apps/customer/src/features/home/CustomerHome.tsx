@@ -18,6 +18,7 @@ import { Market } from "../discovery/Market";
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
+import { CustomerParcelsPage } from "../logistics/ParcelsPanel";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -75,7 +76,7 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;id?:string;shop?:string}>();
+  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,parcels,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;id?:string;shop?:string}>();
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
@@ -94,6 +95,7 @@ export default function Customer() {
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
+  if(parcels!==undefined)return <CustomerParcelsPage onLogout={onLogout}/>;
 
 
   return (
@@ -132,6 +134,7 @@ export default function Customer() {
               {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
                <SectionTitle>حسابي</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
               </Stack>:null}
               {account==='1'?<AddressesPanel
                 addresses={addresses}

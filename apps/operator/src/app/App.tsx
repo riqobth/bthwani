@@ -22,7 +22,7 @@ const navigationGroups=[
  ]},
  {key:'operations',label:'التشغيل والدعم',items:[
   ['support','دعم الطلبات','support'],['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
-  ['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],
+  ['logistics','الطرود واللوجستيات','catalog'],['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],
  ]},
  {key:'finance',label:'المالية',items:[
   ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],

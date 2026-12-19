@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),16);
+   assert.equal(await menu.getByRole('menuitem').count(),17);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -88,6 +88,10 @@ async function run(){
     await page.getByRole('heading',{name:'الأسطول والمركبات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/fleet');
     await page.getByText('الأسطول ومركبات الكباتن',{exact:true}).waitFor();
+    await menu.getByRole('menuitem',{name:'الطرود واللوجستيات',exact:true}).click();
+    await page.getByRole('heading',{name:'الطرود واللوجستيات',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/logistics');
+    await page.getByText('طلبات توصيل الطرود المستقلة',{exact:true}).waitFor();
    }
    await page.close();
   }

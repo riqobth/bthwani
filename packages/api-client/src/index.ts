@@ -11,6 +11,7 @@ export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
 export { normalizeGTIN } from "./operations/gtin";
 import { liveLocationOperations } from "./operations/live-location";
+import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { identitySessionOperations } from "./operations/identity-sessions";
 export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
@@ -62,6 +63,7 @@ export function productClient(
     ...messageOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
+    ...logisticsOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),

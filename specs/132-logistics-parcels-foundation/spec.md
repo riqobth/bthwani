@@ -1,0 +1,28 @@
+# Independent courier and parcel logistics foundation (#57)
+
+## Scope
+First owner-backed vertical slice of the independent `logistics/` module (`#57`), separate from Store `commerce` orders, with **no fabricated pricing or automatic quotes**:
+- **PostgreSQL (`00111_logistics_parcels.sql`)**:
+  - Dedicated `logistics` schema with `logistics.parcel_requests` table (no direct privileges granted to `scope_runtime`).
+  - `SECURITY DEFINER` functions:
+    - `logistics.create_parcel_request(...)`
+    - `logistics.list_customer_parcels(subject)`
+    - `logistics.cancel_customer_parcel(subject, target_id, expected_revision)` (only from `requested`/`quoted`; optimistic lock `40001`)
+    - `logistics.operator_list_parcels()`
+    - `logistics.operator_update_parcel(target_id, expected_revision, next_status, q_minor, q_currency, note)` (requires explicit quote amount + currency when transitioning to `quoted`; optimistic lock `40001`)
+- **Go Module (`backend/internal/modules/logistics/`)**:
+  - `GET /logistics/parcels`
+  - `POST /logistics/parcels`
+  - `POST /logistics/parcels/{id}/cancel`
+  - `GET /operator/logistics/parcels`
+  - `POST /operator/logistics/parcels/{id}/status`
+- **`@bthwani/api-client`**: `packages/api-client/src/operations/logistics.ts` with strict runtime validation.
+- **Operator UI (`apps/operator`)**: `#/logistics` (`الطرود واللوجستيات`) panel (`LogisticsPanel.tsx`) to review requests, issue quotes, and update delivery status.
+- **Customer UI (`apps/customer`)**: `ParcelsPanel.tsx` accessible from `CustomerHome` via `خدمة الطرود` (`/?parcels=1`) so customers can request, view, and cancel parcel deliveries without disrupting existing Store navigation.
+
+## Acceptance
+- SQL fixture `backend/database/tests/logistics_parcels.sql` passes.
+- `python3 -B tools/locked-migrate/verify.py` passes through `v111`.
+- Go unit tests in `./internal/modules/logistics/...` pass.
+- `pnpm run check:fast` and `pnpm --filter @bthwani/operator run build:web` pass.
+- Focused Playwright checks pass against the running local `preview` environment.

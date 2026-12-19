@@ -2099,3 +2099,27 @@ test('fleet vehicle operations validate shapes, 404 null, and rejection note',as
   await assert.rejects(api.reviewOperatorVehicle(session,9,{revision:1,state:'rejected',note:'   '}),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('logistics parcel operations validate shapes, quote requirements, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://customer.test','https://customer.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ try{
+  fixture([p]);
+  assert.deepEqual(await api.customerParcels(session),[p]);
+  fixture(p,201);
+  assert.deepEqual(await api.createParcelRequest(session,{pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'}),p);
+  fixture({...p,status:'cancelled',revision:2});
+  assert.equal((await api.cancelCustomerParcel(session,1,{revision:1})).status,'cancelled');
+  fixture([p]);
+  assert.deepEqual(await api.operatorParcels(session),[p]);
+  fixture({...p,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',revision:2});
+  assert.equal((await api.updateOperatorParcel(session,1,{revision:1,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',operatorNote:''})).quoteMinor,1500);
+  await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'quoted',operatorNote:''}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

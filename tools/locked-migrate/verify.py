@@ -782,6 +782,14 @@ try:
         with (SOURCE.parent/"tests/captain_vehicles.sql").open() as fixture:
             vehicles_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Captain vehicles enforce verification reset on edit, rejection reason and revision conflicts",vehicles_fixture.returncode==0)
+        result=finish(start(migrations,111))
+        if result[0]: print("Logistics parcels migration diagnostic",result[2][-2000:],flush=True)
+        check("v111 installs logistics parcels without exposing raw table",
+              result[0]==0 and version()=="111"
+              and sql("SELECT has_function_privilege('scope_runtime','logistics.list_customer_parcels(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
+        with (SOURCE.parent/"tests/logistics_parcels.sql").open() as fixture:
+            parcels_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Logistics parcels enforce customer isolation, quotes, transitions and revision conflicts",parcels_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
