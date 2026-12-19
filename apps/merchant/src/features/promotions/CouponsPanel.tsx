@@ -13,6 +13,7 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   Field,
   ItemTitle,
@@ -171,7 +172,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
         <Body color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
       </Stack>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <SectionTitle>إنشاء كوبون جديد</SectionTitle>
         <Row gap="sm" flexWrap="wrap">
           <Button
@@ -219,9 +220,9 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>كوبونات المتجر</SectionTitle>
           <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>تحديث الكوبونات</Button>
@@ -240,7 +241,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
           />
         ) : (
           rows.map(coupon => (
-            <Stack key={coupon.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+            <Card key={coupon.id} gap="xs" padding="md">
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
                   <ItemTitle>{coupon.code}</ItemTitle>
@@ -258,10 +259,10 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
                 تمويل التاجر · الاستخدام: {coupon.redeemedCount}
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}
               </Body>
-            </Stack>
+            </Card>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

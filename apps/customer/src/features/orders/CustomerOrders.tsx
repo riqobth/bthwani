@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import { Banner, Body, Button, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
@@ -62,13 +62,13 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const next=page?.more?page.items.at(-1)?.id:undefined;
  return <Stack gap="md" testID="customer-order-history">
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
-  <Stack gap="xs" testID="customer-order-lookup">
+  <Card padding="md" gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
     value={lookup} onChangeText={setLookup} disabled={busy}/>
    <Button variant="secondary" disabled={busy||orderNumber===null}
     onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
-  </Stack>
+  </Card>
   <Row gap="xs" flexWrap="wrap">
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
@@ -90,13 +90,13 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   </Stack>:null}
   {page?.items.map(order=><View key={order.id} style={{display:visibleIds.has(order.id)?'flex':'none'}}
    accessibilityElementsHidden={!visibleIds.has(order.id)} importantForAccessibility={visibleIds.has(order.id)?'auto':'no-hide-descendants'}>
-   <Stack gap="xs" testID={`customer-history-order-${order.id}`}>
+   <Card padding="md" gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
    {visibleIds.has(order.id)&&order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
-   </Stack>
+   </Card>
   </View>)}
   {before!==undefined||next!==undefined?<Row gap="sm" flexWrap="wrap">
    {before!==undefined?<Button disabled={busy} variant="ghost" onPress={()=>setCursors(value=>value.slice(0,-1))}>الصفحة الأحدث</Button>:null}

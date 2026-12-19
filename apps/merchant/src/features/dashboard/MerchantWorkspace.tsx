@@ -14,7 +14,7 @@ import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-
 import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
-import { router,useGlobalSearchParams } from 'expo-router';
+import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
@@ -184,7 +184,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalPending(unresolved.draft);
   setDraftName(unresolved.draft.name);
  }
- const {section:rawSection}=useGlobalSearchParams<{section?:string}>();
+ const pathname=usePathname();
+ const pathSection=pathname.split('/').filter(Boolean)[0];
+ const {section:querySection}=useGlobalSearchParams<{section?:string}>();
+ const rawSection=querySection??pathSection;
  const section:WorkspaceSection=rawSection&&validWorkspaceSections.has(rawSection)?(rawSection as WorkspaceSection):'overview';
  const rawSectionRef=useRef(rawSection);
  rawSectionRef.current=rawSection;

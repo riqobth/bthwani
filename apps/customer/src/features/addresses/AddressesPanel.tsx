@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banner, Body, Button, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Body, Button, Card, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
@@ -152,7 +152,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
    ) : null;
 
  return (
-  <Stack testID="customer-addresses-panel" gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
+  <Card testID="customer-addresses-panel" gap="md" padding="lg">
    <Row alignItems="center" gap="sm" flexWrap="wrap">
     <SectionTitle>{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
     <Button
@@ -174,10 +174,10 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
    ) : addressesReady ? (
     <Stack gap="sm">
      {addresses.map(item => (
-      <Stack key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" radius="control" background="tint" borderWidth={1} borderColor="border">
+      <Card key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" elevated={item.isDefault}>
        <Row alignItems="center" gap="xs" flexWrap="wrap">
         <ItemTitle>{item.label}</ItemTitle>
-        {item.isDefault ? <Body color="accent" emphasis="strong">· افتراضي</Body> : null}
+        {item.isDefault ? <Badge tone="accent">افتراضي</Badge> : null}
        </Row>
        <Body color="muted">{item.cityName} — {item.serviceAreaName}</Body>
        <Body>{item.recipientName} · {item.address}</Body>
@@ -203,10 +203,10 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
         </Button>
        </Row>
        {editing?.id === item.id ? form : null}
-      </Stack>
+      </Card>
      ))}
     </Stack>
    ) : null}
-  </Stack>
+  </Card>
  );
 }

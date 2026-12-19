@@ -1,6 +1,6 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {useCallback,useEffect,useState} from 'react';
-import {router,useGlobalSearchParams} from 'expo-router';
+import {router,useGlobalSearchParams,usePathname} from 'expo-router';
 import {reconcileTracking,stopTracking} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -80,7 +80,10 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  </Stack>;
 }
 export default function Captain(){
- const {page:rawPage}=useGlobalSearchParams<{page?:string}>();
+ const pathname=usePathname();
+ const pathPage=pathname.split('/').filter(Boolean)[0];
+ const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
+ const rawPage=queryPage??pathPage;
  const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
   router.setParams({page:next==='mission'?undefined:next});

@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Session,FavoriteStorePage} from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
-import {Banner,Body,Button,EmptyState,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,EmptyState,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
@@ -46,7 +46,7 @@ export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client
  },[client,session,open,before,version]);
  const theme=useDesignTheme();
  const tail=page?.items.at(-1);
- return <Stack gap="sm" background="surface" padding="md" radius="card">
+ return <Card padding="md" gap="sm">
   <Button variant="secondary" expanded={open} onPress={()=>{setOpen(v=>!v);setBefore(undefined);setBack([])}}>المتاجر المفضلة</Button>
   {open?<>
    {error?<Banner tone="warning">{error}</Banner>:!page?<Stack gap="xs">
@@ -59,5 +59,5 @@ export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client
    {page?.more&&tail?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(tail.storeId)}}>المزيد</Button>:null}
    <Button variant="ghost" onPress={()=>setVersion(v=>v+1)}>تحديث القائمة</Button>
   </>:null}
- </Stack>;
+ </Card>;
 }

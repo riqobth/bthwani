@@ -13,6 +13,8 @@ import {
   Banner,
   Body,
   Button,
+  Card,
+  MetricTile,
   EmptyState,
   Field,
   ItemTitle,
@@ -130,20 +132,13 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
         <Body color="muted">تفويض صلاحيات تشغيلية محددة للموظفين، منفصلة تمامًا عن ملكية المتجر.</Body>
       </Stack>
 
-      <Row gap="md">
-        {[
-          ['المسجلون', totalCount],
-          ['نشطون', activeCount],
-          ['موقوفون', totalCount - activeCount],
-        ].map(([label, count]) => (
-          <Stack key={String(label)} flex={1} background="surface" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-            <Body color="muted">{label}</Body>
-            <SectionTitle>{count}</SectionTitle>
-          </Stack>
-        ))}
+      <Row gap="md" flexWrap="wrap">
+        <MetricTile label="المسجلون" value={totalCount} tone="neutral" />
+        <MetricTile label="نشطون" value={activeCount} tone={activeCount > 0 ? 'success' : 'neutral'} />
+        <MetricTile label="موقوفون" value={totalCount - activeCount} tone={totalCount - activeCount > 0 ? 'warning' : 'neutral'} />
       </Row>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <SectionTitle>تفويض موظف جديد أو تحديث دوره</SectionTitle>
         <Field
           label="رقم الشخص (الموظف)"
@@ -175,9 +170,9 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>الصلاحيات المفوّضة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>
@@ -198,7 +193,7 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
           />
         ) : (
           rows.map(grant => (
-            <Stack key={grant.personId} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="control">
+            <Card key={grant.personId} gap="sm" padding="md">
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
                   <ItemTitle>{`موظف #${grant.personId}`}</ItemTitle>
@@ -227,10 +222,10 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
                   </Button>
                 )
               ) : null}
-            </Stack>
+            </Card>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

@@ -8,7 +8,7 @@ WalletBalance,
 import { formatMoney,ServiceError } from "@bthwani/api-client";
 import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
-import { router,useGlobalSearchParams } from "expo-router";
+import { router,useGlobalSearchParams,usePathname } from "expo-router";
 import { useState } from "react";
 import {CustomerNavigation,CustomerMobileNavigation} from "./CustomerNavigation";
 import { AddressesPanel } from "../addresses/AddressesPanel";
@@ -77,7 +77,15 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,parcels,rides,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
+  const pathname = usePathname();
+  const routeSegment = pathname.split('/').filter(Boolean)[0];
+  const { order,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
+  const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
+  const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
+  const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
+  const support = qSupport ?? (routeSegment === 'support' ? '1' : undefined);
+  const parcels = qParcels ?? (routeSegment === 'parcels' ? '1' : undefined);
+  const rides = qRides ?? (routeSegment === 'rides' ? '1' : undefined);
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
