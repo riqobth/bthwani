@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Button,Card,Empty,Input,Table,Tag,Typography,Alert} from 'antd';
 import type {ColumnsType} from 'antd/es/table';
 import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
-import {spacing} from '@bthwani/design-tokens';
+import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
 
 type Client=ReturnType<typeof productClient>;
@@ -67,7 +67,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
       <div className="operator-metric-value">{reading||loading?'…':m.value??'—'}</div></div>
      <span className="operator-metric-icon"><OperatorIcon name={m.icon} size={24}/></span>
     </div>
-    <Button className="operator-metric-link" type="link" aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
+    <Button className="operator-metric-link" type="link" style={{minHeight:controlMetrics.compactHeight}} aria-label={'عرض تفاصيل '+m.label} onClick={()=>onNavigate(m.target)}>عرض التفاصيل</Button>
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}

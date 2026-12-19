@@ -7,14 +7,26 @@ async function run(){
  assert.match(url,/^http:\/\/operator\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
  try{
-  for(const width of [430,1200]){
-   const page=await browser.newPage({viewport:{width,height:850}});
+  for(const width of [320,430,1200]){
+   const page=await browser.newPage({viewport:{width,height:850},colorScheme:width===320?"dark":"light"});
    await page.goto(url);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
+   const action=page.getByRole('button',{name:'عرض تفاصيل طلبات بانتظار التسوية',exact:true});
+   await action.waitFor();
+   if(width<=430){
+    const columns=await page.locator('.operator-metrics').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/));
+    assert.equal(columns.length,2,'Operator metrics must keep two compact columns');
+   }
+   const box=await action.boundingBox();
+   assert.ok(box&&box.height>=44&&box.x>=-1&&box.x+box.width<=width+1,
+    width+'px Operator metric action must be inside the card and at least 44 CSS pixels tall: '+JSON.stringify(box));
+   await action.focus();
+   await page.keyboard.press('Enter');
+   await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    const open=page.getByRole('button',{name:'فتح القائمة'});
-   if(width===430)await open.click();
+   if(width<992)await open.click();
    const menu=page.getByRole('menu');
    await menu.waitFor();
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
@@ -23,7 +35,7 @@ async function run(){
    assert.equal(await menu.getByRole('menuitem').count(),12);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-   if(width===430)await open.click();
+   if(width<992)await open.click();
    assert.match(await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).getAttribute('class'),/selected/);
    await page.close();
   }
