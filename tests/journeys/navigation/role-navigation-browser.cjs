@@ -34,12 +34,22 @@ async function run(){
     await c.waitForURL(url=>url.searchParams.get('browse')==='1'&&url.searchParams.get('location')==='1');
    }finally{await c.close()}
   }
-  for(const width of [430,1200]){
-   const p=await browser.newPage({viewport:{width,height:850}});
+  for(const width of [320,1200]){
+   const p=await browser.newPage({viewport:{width,height:850},colorScheme:width===320?"dark":"light"});
    await p.goto(captain);
    await p.getByLabel('البريد الإلكتروني').fill(email);
    await p.getByLabel('كلمة المرور').fill(password);
    await p.getByRole('button',{name:'دخول',exact:true}).click();
+   await p.getByText('المهمة الحالية',{exact:true}).waitFor();
+   if(width===320){
+    await destination(p,'سجل المهام').click();
+    const back=p.getByRole('button',{name:'العودة إلى المهمة',exact:true});
+    const box=await back.boundingBox();
+    assert.ok(box&&box.height>=44,'Captain return target must be at least 44 CSS pixels high: '+JSON.stringify(box));
+    await back.focus();
+    await p.keyboard.press('Enter');
+    assert.equal(await destination(p,'المهمة').getAttribute('aria-pressed'),'true');
+   }
    await destination(p,'الحساب').waitFor();
    await destination(p,'الحساب').click();
    assert.equal(await destination(p,'الحساب').getAttribute('aria-pressed'),'true');

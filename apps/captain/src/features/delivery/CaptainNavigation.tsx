@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 export type CaptainPage='mission'|'history'|'account';
@@ -29,7 +29,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
    <View style={{flex:1}}/>
 
   </Stack>
-  {page!=='mission'?<Pressable accessibilityRole="button" accessibilityLabel="العودة إلى المهمة" onPress={()=>onPage('mission')}><Body color="accent">العودة إلى المهمة</Body></Pressable>:null}
+  {page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null}
  </Stack>;
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
