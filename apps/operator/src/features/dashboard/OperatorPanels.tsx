@@ -3,6 +3,7 @@ import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
 import {PromotionsPanel} from '../promotions/PromotionsPanel';
 import {FleetPanel} from '../fleet/FleetPanel';
 import {LogisticsPanel} from '../logistics/LogisticsPanel';
+import {MobilityPanel} from '../mobility/MobilityPanel';
 import type {
   Session,
   StoreSubmission,
@@ -37,6 +38,7 @@ export const sectionDescriptions: Record<string,string> = {
   captains:"تابع قبول الكباتن وحالة عملهم.",
  fleet:"مراجعة وتوثيق مركبات الكباتن ضمن الأسطول.",
  logistics:"إدارة طلبات توصيل الطرود المستقلة وتسعيرها ومتابعة حالتها.",
+ mobility:"متابعة رحلات نقل الركاب المستقلة للقراءة فقط.",
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
@@ -150,6 +152,18 @@ export function OperatorPanels({
             label: "الطرود واللوجستيات",
             children: (
               <LogisticsPanel
+                client={client}
+                session={BROWSER_SESSION}
+                onUnauthorized={onUnauthorized}
+                onForbidden={onForbidden}
+              />
+            ),
+          },
+          {
+            key: "mobility",
+            label: "نقل الركاب",
+            children: (
+              <MobilityPanel
                 client={client}
                 session={BROWSER_SESSION}
                 onUnauthorized={onUnauthorized}

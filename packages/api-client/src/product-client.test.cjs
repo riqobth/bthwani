@@ -2123,3 +2123,26 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
   await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'quoted',operatorNote:''}),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('mobility ride operations validate shapes, classes, and transitions',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://customer.test','https://customer.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const ride={id:1,customerPersonId:7,captainPersonId:null,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المعلا',vehicleClass:'economy',status:'requested',fareMinor:null,fareCurrency:null,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ try{
+  fixture([ride]);
+  assert.deepEqual(await api.customerRides(session),[ride]);
+  fixture(ride,201);
+  assert.deepEqual(await api.requestRide(session,{pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المعلا',vehicleClass:'economy'}),ride);
+  fixture({...ride,status:'assigned',captainPersonId:9,revision:2});
+  assert.equal((await api.transitionCaptainRide(session,1,{revision:1,action:'accept'})).status,'assigned');
+  fixture([ride]);
+  assert.deepEqual(await api.operatorRides(session),[ride]);
+  await assert.rejects(api.requestRide(session,{pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'helicopter'}),rejected(400));
+  await assert.rejects(api.transitionCaptainRide(session,1,{revision:1,action:'teleport'}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

@@ -1,0 +1,230 @@
+package mobility
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/mobility/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func decodeRideBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if r.Body == nil {
+		httpapi.WriteError(w, 400)
+		return false
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
+	dec.DisallowUnknownFields()
+	if dec.Decode(dst) != nil {
+		httpapi.WriteError(w, 400)
+		return false
+	}
+	return true
+}
+
+func ridePgCode(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
+}
+
+func (a Mobility) ListCustomerRides(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.ListCustomerRides(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var rows []httpapi.Ride
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	var body httpapi.RequestRideInput
+	if !decodeRideBody(w, r, &body) {
+		return
+	}
+	if !httpapi.ValidSafeID(body.PickupAreaId) || !httpapi.ValidSafeID(body.DropoffAreaId) ||
+		!body.VehicleClass.Valid() || strings.TrimSpace(body.PickupAddress) == "" ||
+		strings.TrimSpace(body.DropoffAddress) == "" {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.RequestRide(r.Context(), queries.RequestRideParams{
+		Subject:        pgtype.UUID{Bytes: subject, Valid: true},
+		PickupAreaID:   body.PickupAreaId,
+		PickupAddress:  strings.TrimSpace(body.PickupAddress),
+		DropoffAreaID:  body.DropoffAreaId,
+		DropoffAddress: strings.TrimSpace(body.DropoffAddress),
+		VehicleClass:   string(body.VehicleClass),
+	})
+	if err != nil {
+		if ridePgCode(err) == "22023" {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var created httpapi.Ride
+	if json.Unmarshal(raw, &created) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 201, created)
+}
+
+func (a Mobility) CancelCustomerRide(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.CancelRideInput
+	if !decodeRideBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CancelCustomerRide(r.Context(), queries.CancelCustomerRideParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+	})
+	if err != nil {
+		switch ridePgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.Ride
+	if json.Unmarshal(raw, &updated) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}
+
+func (a Mobility) ListCaptainRides(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.CaptainListRides(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var rows []httpapi.Ride
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Mobility) TransitionCaptainRide(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.TransitionCaptainRideInput
+	if !decodeRideBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 || !body.Action.Valid() {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CaptainTransitionRide(r.Context(), queries.CaptainTransitionRideParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+		Action:           string(body.Action),
+	})
+	if err != nil {
+		switch ridePgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.Ride
+	if json.Unmarshal(raw, &updated) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}
+
+func (a Mobility) ListOperatorRides(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	raw, err := a.queries.OperatorListRides(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	var rows []httpapi.Ride
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}

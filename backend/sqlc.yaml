@@ -117,3 +117,12 @@ sql:
         out: internal/modules/logistics/internal/queries
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: database/migrations
+    queries: internal/modules/mobility/internal/queries/query.sql
+    gen:
+      go:
+        package: queries
+        out: internal/modules/mobility/internal/queries
+        sql_package: pgx/v5
+        omit_unused_structs: true

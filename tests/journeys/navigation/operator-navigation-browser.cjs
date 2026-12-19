@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),17);
+   assert.equal(await menu.getByRole('menuitem').count(),18);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -92,6 +92,10 @@ async function run(){
     await page.getByRole('heading',{name:'الطرود واللوجستيات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/logistics');
     await page.getByText('طلبات توصيل الطرود المستقلة',{exact:true}).waitFor();
+    await menu.getByRole('menuitem',{name:'نقل الركاب',exact:true}).click();
+    await page.getByRole('heading',{name:'نقل الركاب',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/mobility');
+    await page.getByText('رحلات نقل الركاب المستقلة',{exact:true}).waitFor();
    }
    await page.close();
   }

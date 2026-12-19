@@ -790,6 +790,14 @@ try:
         with (SOURCE.parent/"tests/logistics_parcels.sql").open() as fixture:
             parcels_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Logistics parcels enforce customer isolation, quotes, transitions and revision conflicts",parcels_fixture.returncode==0)
+        result=finish(start(migrations,112))
+        if result[0]: print("Mobility rides migration diagnostic",result[2][-2000:],flush=True)
+        check("v112 installs mobility rides without exposing raw table",
+              result[0]==0 and version()=="112"
+              and sql("SELECT has_function_privilege('scope_runtime','mobility.list_customer_rides(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','mobility.rides','SELECT')")=="t")
+        with (SOURCE.parent/"tests/mobility_rides.sql").open() as fixture:
+            rides_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Mobility rides enforce lifecycle, single assignment, customer isolation and cancellation rules",rides_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

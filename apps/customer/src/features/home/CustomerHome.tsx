@@ -19,6 +19,7 @@ import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderRe
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
 import { CustomerParcelsPage } from "../logistics/ParcelsPanel";
+import { CustomerRidesPage } from "../mobility/RidesPanel";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -76,7 +77,7 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,parcels,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;id?:string;shop?:string}>();
+  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,parcels,rides,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
@@ -96,6 +97,7 @@ export default function Customer() {
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
   if(parcels!==undefined)return <CustomerParcelsPage onLogout={onLogout}/>;
+  if(rides!==undefined)return <CustomerRidesPage onLogout={onLogout}/>;
 
 
   return (
@@ -135,6 +137,7 @@ export default function Customer() {
                <SectionTitle>حسابي</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
               </Stack>:null}
               {account==='1'?<AddressesPanel
                 addresses={addresses}

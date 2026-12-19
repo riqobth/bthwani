@@ -18,6 +18,7 @@ export type {AccountSession,AccountSessionPage} from "./operations/identity-sess
 import { identityOperations } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
 import { messageOperations } from "./operations/messages";
+import { mobilityOperations } from "./operations/mobility";
 import { ordersOperations } from "./operations/orders";
 import { promotionsOperations } from "./operations/promotions";
 import { storeReviewOperations } from "./operations/store-reviews";
@@ -61,6 +62,7 @@ export function productClient(
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...messageOperations(context),
+    ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
     ...logisticsOperations(context),
