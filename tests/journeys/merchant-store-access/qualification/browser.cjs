@@ -368,6 +368,10 @@ async function verify() {
     const other = await page.context().newPage();
     await coverage.start(other, 'merchant', url);
     await other.goto(url);
+    await other.bringToFront();
+    // Account actions become available after session restoration completes.
+    await other.getByRole('button',{name:'تغيير المتجر',exact:true})
+      .and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
     await other.getByRole('button',{name:'الحساب',exact:true}).click();
     await other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
     await other.getByLabel('البريد الإلكتروني').waitFor();
