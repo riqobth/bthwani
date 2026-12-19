@@ -27,6 +27,7 @@
     "./theme": "./src/theme/provider.tsx",
     "./enrollment": "./src/features/enrollment/index.ts",
     "./delivery-board": "./src/features/delivery-board/index.ts",
+    "./pwa": "./src/pwa/index.ts",
     "./components": "./src/components.tsx",
     "./address-location": "./src/features/address-location/AddressLocation.tsx",
     "./feedback": "./src/features/feedback/confirmation.ts",

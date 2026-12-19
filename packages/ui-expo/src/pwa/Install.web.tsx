@@ -1,4 +1,4 @@
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack} from '../components';
 import {useEffect,useState} from 'react';
 
 type InstallPrompt = Event & {
@@ -6,7 +6,7 @@ type InstallPrompt = Event & {
   userChoice: Promise<{outcome: 'accepted' | 'dismissed'}>;
 };
 
-export function CustomerInstall() {
+export function PwaInstall({label="تثبيت بثواني"}: {label?: string}) {
   const [prompt,setPrompt]=useState<InstallPrompt|null>(null);
   const [ios,setIos]=useState(false);
   const [instructions,setInstructions]=useState(false);
@@ -37,7 +37,7 @@ export function CustomerInstall() {
     }
   }
   return <Stack gap="xs">
-    <Button variant="secondary" onPress={()=>{void install();}}>تثبيت بثواني</Button>
+    <Button variant="secondary" onPress={()=>{void install();}}>{label}</Button>
     {instructions?<Body>في Safari اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».</Body>:null}
   </Stack>;
 }

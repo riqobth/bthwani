@@ -1,4 +1,4 @@
-import {CustomerInstall} from '../../CustomerInstall';
+import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
 import {Pressable,View,useWindowDimensions} from 'react-native';
@@ -46,7 +46,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
   <Pressable accessibilityRole="button" accessibilityLabel="المفضلة" aria-pressed={page==='favorites'} accessibilityState={{selected:page==='favorites'}} onPress={()=>open('favorites')} style={{minWidth:controlMetrics.minWidth,minHeight:controlMetrics.compactHeight,alignItems:'center',justifyContent:'center'}}>
    <Feather name="heart" size={22} color={page==='favorites'?t.accent:t.muted}/>
   </Pressable>
- </Stack><CustomerInstall/></Stack>;
+ </Stack><PwaInstall/></Stack>;
  return <Stack background="surface" radius="card" padding="md" gap="sm">
   <Stack flexDirection="row" flexWrap="wrap" alignItems="center" gap="sm">
    <Stack flexDirection="row" alignItems="center" gap="sm">
@@ -58,7 +58,7 @@ export function CustomerNavigation({page,cartCount}:{page:CustomerPage;cartCount
    </Stack>
    <View style={{flex:1}}/>
    {locationButton}
-   <CustomerInstall/>
+   <PwaInstall/>
   </Stack>
   <Links page={page} mobile={false} cartCount={cartCount}/>
  </Stack>;

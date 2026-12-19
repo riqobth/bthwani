@@ -5,7 +5,9 @@ const http = require('node:http');
 const path = require('node:path');
 const os = require('node:os');
 const {chromium} = require('playwright');
-const root = path.resolve(__dirname, '../../../apps/customer/dist');
+const role = process.argv[2] || 'customer';
+assert.ok(['customer','merchant'].includes(role));
+const root = path.resolve(__dirname, `../../../apps/${role}/dist`);
 const types = {'.html':'text/html','.js':'text/javascript','.json':'application/json',
   '.webmanifest':'application/manifest+json','.png':'image/png','.ttf':'font/ttf','.css':'text/css'};
 const server = http.createServer((req,res)=>{
@@ -44,7 +46,7 @@ const server = http.createServer((req,res)=>{
       Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});
       window.dispatchEvent(event);
     });
-    const install = page.getByRole('button',{name:'تثبيت بثواني'});
+    const install = page.getByRole('button',{name:role==='merchant'?'تثبيت بثواني للتجار':'تثبيت بثواني'});
     await install.waitFor();
     await install.click();
     await install.waitFor({state:'hidden'});
@@ -62,7 +64,7 @@ const server = http.createServer((req,res)=>{
     await context.setOffline(false);
     await page.reload();
     assert.equal(await page.locator('html').getAttribute('lang'),'ar');
-    console.log('Customer PWA installability, cache isolation, offline deep link and recovery passed.');
+    console.log(`${role} PWA installability, cache isolation, offline deep link and recovery passed.`);
   } finally {
     if(context) await context.close();
     fs.rmSync(profile,{recursive:true,force:true});

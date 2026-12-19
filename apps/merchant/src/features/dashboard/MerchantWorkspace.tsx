@@ -1,3 +1,4 @@
+import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {MerchantAccountModals} from './MerchantAccountModals';
 import {MerchantHeader} from './MerchantHeader';
 import {MerchantOverview} from './MerchantOverview';
@@ -450,6 +451,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{flexGrow:1,justifyContent:session?'flex-start':'center'}}>
  <Stack width="100%" maxWidth={session?undefined:layout.workspace.splitAuthWidth} alignSelf="center"
   padding={session?(wide?'xl':'md'):(wide?'xxl':'lg')} gap={session?'lg':'xl'}>
+ <PwaInstall label="تثبيت بثواني للتجار"/>
  {!session?<Stack gap="sm">
   <Title>بثواني للأعمال</Title>
   <Body>سجّل الدخول لعرض متاجرك وإنشاء مسودة متجر جديد.</Body>
