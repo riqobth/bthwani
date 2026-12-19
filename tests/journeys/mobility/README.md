@@ -8,4 +8,6 @@ Set `BTHWANI_BROWSER_CHANNEL=chrome` to use installed Chrome.
 
 The journey creates and completes a synthetic ride. It injects one failed
 history read and drops the response to a committed request to verify recovery
-without replay. Keep credentials out of files tracked by Git and shell history.
+without replay. It also interrupts a tracking read and verifies automatic
+recovery and completion without manual refresh. Keep credentials out of files
+tracked by Git and shell history.

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import {
   ServiceError,
@@ -51,8 +52,49 @@ function RidesContent({ client, session }: { client: Client; session: Session })
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [trackingStale, setTrackingStale] = useState(false);
+  const [visible, setVisible] = useState(AppState.currentState === 'active');
+  const readGeneration = useRef(0);
+  const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') readGeneration.current++;
+      setVisible(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!visible || busy || loading || !hasActiveRide) return;
+    const generation = ++readGeneration.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function poll() {
+      try {
+        const rides = await client.customerRides(session);
+        if (generation !== readGeneration.current) return;
+        setRows(rides);
+        setTrackingStale(false);
+      } catch (e) {
+        if (generation !== readGeneration.current) return;
+        setTrackingStale(true);
+        if (e instanceof ServiceError && [401, 403].includes(e.status)) {
+          setRows(null);
+          return;
+        }
+      }
+      if (generation === readGeneration.current) timer = setTimeout(() => void poll(), 12000);
+    }
+    timer = setTimeout(() => void poll(), 12000);
+    return () => {
+      readGeneration.current++;
+      clearTimeout(timer);
+    };
+  }, [client, session, visible, busy, loading, hasActiveRide]);
 
   const load = useCallback(async () => {
+    readGeneration.current++;
+    setTrackingStale(false);
     setLoading(true);
     setError('');
     try {
@@ -88,6 +130,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       setError('أدخل نقطة الانطلاق والوجهة.');
       return;
     }
+    readGeneration.current++;
     setBusy(true);
     setError('');
     setNotice('');
@@ -117,6 +160,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
 
   async function cancelRide(ride: Ride) {
     if (busy) return;
+    readGeneration.current++;
     setBusy(true);
     setError('');
     setNotice('');
@@ -194,6 +238,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
           <SectionTitle>سجل الرحلات</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
+        {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? null : rows.length === 0 ? (

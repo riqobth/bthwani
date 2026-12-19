@@ -32,7 +32,12 @@ async function verify() {
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill(`وجهة اختبار ${marker}`);
     let ride;
     let writes=0;
+    let failTracking=false;
     await buyer.route('**/mobility/rides',async route=>{
+      if(route.request().method()==='GET' && failTracking) {
+        failTracking=false;
+        return route.fulfill({status:503,json:{error:'unavailable'}});
+      }
       if(route.request().method()!=='POST')return route.continue();
       assert.equal(++writes,1,'A lost response must not replay a ride request');
       const response=await route.fetch();
@@ -44,6 +49,7 @@ async function verify() {
     await buyer.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.',{exact:true}).waitFor();
     assert.ok(Number.isSafeInteger(ride?.id));
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    failTracking=true;
     const card = driver.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     for (const [label,status] of [
       ['قبول الرحلة','assigned'],['وصلت لنقطة الانطلاق','arrived'],
@@ -58,10 +64,10 @@ async function verify() {
       assert.equal(result.status(),200);
       assert.equal((await result.json()).status,status);
     }
-    await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
-    await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
+    await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
+    await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
     assert.equal(writes,1);
     await buyer.close();
     await driver.close();
