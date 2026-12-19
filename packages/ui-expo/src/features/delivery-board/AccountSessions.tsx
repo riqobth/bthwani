@@ -4,12 +4,13 @@ import {Body,Button,Stack} from '../../components';
 import {useProductDateTime} from '../../date-time/provider';
 import type {Client} from './useDeliveryBoard';
 
-export function AccountSessions({client,session}:{client:Client;session:Session}){
+export function AccountSessions({client,session,refreshSignal=0}:{client:Client;session:Session;refreshSignal?:number}){
  const format=useProductDateTime();
  const [open,setOpen]=useState(false),[tokens,setTokens]=useState<(string|undefined)[]>([undefined]);
  const [page,setPage]=useState<AccountSessionPage>(),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [attempt,setAttempt]=useState(0),[selected,setSelected]=useState<string>(),[busy,setBusy]=useState(false);
  const writing=useRef(false);
+ const lastRefresh=useRef(refreshSignal);
  const token=tokens[tokens.length-1];
  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly refreshes the same page.
  useEffect(()=>{
@@ -20,6 +21,12 @@ export function AccountSessions({client,session}:{client:Client;session:Session}
   });
   return ()=>{active=false};
  },[client,session,open,token,attempt]);
+ useEffect(()=>{
+  if(refreshSignal===lastRefresh.current)return;
+  lastRefresh.current=refreshSignal;
+  if(!open)return;
+  setPage(undefined);setError('');setSelected(undefined);setTokens([undefined]);setAttempt(n=>n+1);
+ },[refreshSignal,open]);
  function load(next:(string|undefined)[]){
   setPage(undefined);setError('');setSelected(undefined);setTokens(next);setAttempt(n=>n+1);
  }

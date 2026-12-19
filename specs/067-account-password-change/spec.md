@@ -17,3 +17,4 @@ Authenticated Customers, Merchants, Captains and Operators can change their own 
 - AC-001 Native and browser flows authenticate with the new password and reject the old password.
 - AC-002 Each role can reach account security, including a Captain awaiting admission.
 - AC-003 Failed or uncertain changes clear the fields and provide a recovery path.
+- Mismatched password confirmation displays an inline error (`كلمتا المرور غير متطابقتين.`) while keeping submission disabled.

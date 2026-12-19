@@ -23,12 +23,13 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
   return ()=>{live=false};
  },[client,session,before,revision]);
  const initial=before===undefined&&revision===0;
+ const loading=!initial&&!current;
  const page=initial?initialPage:current?.page;
  const visible=page?searchMissionHistoryPage(page.items,query):[];
  const next=page?.more?page.items.at(-1)?.orderId:undefined;
  return <Stack gap="md" testID="captain-mission-history">
   <SectionTitle>المهام المكتملة</SectionTitle>
-  {!initial&&!current?<Body role="status">جارٍ تحميل المهام…</Body>:page===null?
+  {loading?<Body role="status">جارٍ تحميل المهام…</Body>:page===null?
    <Body role="alert" color="warning">تعذّر تحميل سجل المهام.</Body>:page?.items.length===0?
    <Stack background="surface" radius="card" padding="xl" gap="md">
     <Stack background="tint" radius="medium" padding="md" alignSelf="flex-start">
@@ -38,8 +39,8 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
     <Body color="muted">ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب.</Body>
    </Stack>:null}
   {page?.items.length?<Stack gap="xs">
-   <Field label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} onChangeText={setQuery} keyboardType="numeric"/>
-   {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
+   <Field label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric"/>
+   {query?<Button compact variant="ghost" disabled={loading} onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
    {query&&!visible.length?<Body role="status">لا توجد مهام مطابقة في هذه الصفحة.</Body>:null}
   </Stack>:null}
   {visible.map(item=><Stack key={item.orderId} background="surface" radius="card" padding="lg" gap="xs">
@@ -50,9 +51,9 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
    <Body color="muted">اكتمل في {formatDate(item.completedAt)}</Body>
   </Stack>)}
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
-   {cursors.length?<Button variant="secondary" onPress={()=>{setQuery('');setCursors(v=>v.slice(0,-1))}}>الصفحة الأحدث</Button>:null}
-   {next!==undefined?<Button variant="secondary" onPress={()=>{setQuery('');setCursors(v=>v.at(-1)===next?v:[...v,next])}}>مهام أقدم</Button>:null}
-   <Button variant="ghost" onPress={()=>{setQuery('');setRevision(v=>v+1)}}>تحديث سجل المهام</Button>
+   {cursors.length?<Button variant="secondary" disabled={loading} onPress={()=>{setQuery('');setCursors(v=>v.slice(0,-1))}}>الصفحة الأحدث</Button>:null}
+   {next!==undefined?<Button variant="secondary" disabled={loading} onPress={()=>{setQuery('');setCursors(v=>v.at(-1)===next?v:[...v,next])}}>مهام أقدم</Button>:null}
+   <Button variant="ghost" disabled={loading} onPress={()=>{setQuery('');setRevision(v=>v+1)}}>تحديث سجل المهام</Button>
   </Stack>
  </Stack>;
 }
