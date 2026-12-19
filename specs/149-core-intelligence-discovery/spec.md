@@ -41,7 +41,7 @@ reservation and never changes the cart or authorizes payment.
 - Verify the actual browser journey and retained cart behavior against a
   compatible synthetic runtime before claiming integrated acceptance.
 - Continue owner-backed defaults and explainable recommendations for Merchant,
-  Captain and Operator, and budgeted basket comparisons for Customer. Validate
+  Captain and Operator. Validate
   each at its domain owner with permissions, freshness and recovery evidence.
 - Forecasts and optional assistants require separate quality and cost evidence.
   Model activation, paid usage and production release remain owner decisions.
@@ -55,3 +55,9 @@ cleanup. The runtime checks cover existing integrated journeys. Focused Go and
 client tests cover ranking and stock signals. Interactive visual and native
 device acceptance for the changed screens remains open. Optional native exports
 were not run. No production activation or paid model use was tested.
+
+At `f7e24f3`, affected `check:live` checks passed. The source snapshot used for
+`./dev` passed 607 runtime checks, including budget preview against the API and
+database, generated file and lock parity, and cleanup. Focused tests cover
+currency parsing, invalid responses, scope and arithmetic. Budget UI visual and
+native device acceptance remains open.
