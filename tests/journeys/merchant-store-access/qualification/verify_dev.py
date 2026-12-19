@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -331,6 +331,22 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='operator-store-navigation':
+    stage='operator exact Store navigation'
+    name='متجران باسم واحد'; ids=[]
+    for suffix in (1,2):
+     st,draft=call(url,'/stores','POST',{'requestId':f'a0000000-0000-4000-8000-0000000000{suffix:02}','name':name},token(a[1]))
+     check('Store with duplicate display name created',st==200)
+     store_id=draft['id']
+     check('Store with duplicate display name submitted',call(url,f'/stores/{store_id}/draft','PUT',
+      {'name':name,'city':'عدن','address':'شارع الاختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+     ids.append(store_id)
+    assert ids[0]!=ids[1]
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
+      input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
+     check('Operator Store shortcut isolates the exact selected identity',True)
+    return
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
    check('focused store draft created',st==200)
    f_store_id=f_draft['id']

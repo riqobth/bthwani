@@ -1,5 +1,7 @@
+import {normalizeDecimalDigits} from '@bthwani/api-client';
+
 export function operatorSearchText(value:string){
- return value.normalize('NFC').toLowerCase().replace(/\u0640|[\u064b-\u0652\u0670]/g,'').replace(/[أإآٱ]/g,'ا').trim();
+ return normalizeDecimalDigits(value.normalize('NFC')).toLowerCase().replace(/\u0640|[\u064b-\u0652\u0670]/g,'').replace(/[أإآٱ]/g,'ا').trim();
 }
 export function matchesOperatorSearch(query:string,values:(string|number)[]){
  const terms=operatorSearchText(query).split(/\s+/).filter(Boolean);

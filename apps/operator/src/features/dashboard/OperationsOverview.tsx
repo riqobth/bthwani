@@ -4,17 +4,19 @@ import type {ColumnsType} from 'antd/es/table';
 import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
+import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
 type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
 const session:Session={mode:'browser'};
 
-export function OperationsOverview({client,submissions,loading,onNavigate,onReload,search}:{
+export function OperationsOverview({client,submissions,loading,onNavigate,onReload,storeTarget}:{
  client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string,caseId?:number)=>void;
- onReload:()=>Promise<void>;search:string;
+ onReload:()=>Promise<void>;storeTarget?:{id:number};
 }){
  const [query,setQuery]=useState('');
+ const [exactStore,setExactStore]=useState<number>();
  const [filter,setFilter]=useState<'orders'|'stores'>('orders');
  const [orders,setOrders]=useState<Orders|null>(null);
  const [cases,setCases]=useState<Cases|null>(null);
@@ -36,11 +38,16 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
    });
   return ()=>{current=false};
  },[client,refresh]);
- useEffect(()=>{if(search){setQuery(search);setFilter('stores')}},[search]);
+ useEffect(()=>{
+  setExactStore(storeTarget?.id);
+  setQuery(storeTarget?String(storeTarget.id):'');
+  if(storeTarget)setFilter('stores');
+ },[storeTarget]);
  function reload(){setRefresh(v=>v+1);void onReload()}
- const q=query.trim().toLocaleLowerCase();
- const storeRows=submissions.filter(s=>!q||[s.id,s.name,s.city,s.activity].some(v=>String(v).toLocaleLowerCase().includes(q)));
- const orderRows=(orders??[]).filter(o=>!q||[o.orderId,o.storeId].some(v=>String(v).includes(q)));
+ function changeQuery(value:string){setExactStore(undefined);setQuery(value)}
+ const q=operatorSearchText(query);
+ const storeRows=submissions.filter(s=>exactStore!==undefined?s.id===exactStore:!q||matchesOperatorSearch(q,[s.id,s.name,s.city,s.activity]));
+ const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]));
  const metrics=[
   {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
   {label:'متاجر بانتظار المراجعة',value:submissions.length,icon:'stores',target:'stores'},
@@ -75,12 +82,12 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
      <div className="operator-filter-group">
-      <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');setQuery('')}}>تسوية الطلبات</Button>
-      <Button type={filter==='stores'?'primary':'default'} onClick={()=>{setFilter('stores');setQuery('')}}>مراجعة المتاجر</Button>
+      <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');changeQuery('')}}>تسوية الطلبات</Button>
+      <Button type={filter==='stores'?'primary':'default'} onClick={()=>{setFilter('stores');changeQuery('')}}>مراجعة المتاجر</Button>
       <Button aria-label="تحديث مركز العمليات" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
      </div>
      <Input prefix={<OperatorIcon name="search" size={17}/>} value={query} allowClear
-      onChange={e=>setQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
+      onChange={e=>changeQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
     </div>
     {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:

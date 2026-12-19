@@ -46,6 +46,28 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--store-shortcut'){
+   const page=await openOperatorApp(operatorCreds);
+   const {storeIds:[selected,other],name,city}=nonOperatorCreds;
+   const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم',{exact:true});
+   const list=page.getByLabel('البحث في القائمة',{exact:true});
+   const localized=String(selected).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+   const choose=async()=>{
+    await search.fill(localized);
+    await page.getByText(name+' · '+city+' · #'+selected,{exact:true}).click();
+    await page.getByRole('row').filter({has:page.getByText('#'+selected,{exact:true})}).waitFor();
+    assert.equal(await list.inputValue(),String(selected));
+    assert.equal(await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).count(),0);
+   };
+   await choose();
+   await list.fill(name);
+   await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).waitFor();
+   await choose();
+   console.log('PASS Operator opens a same-name Store by Arabic ID and resets manual filtering on reselection');
+   await coverage.finishAll();
+   return;
+  }
+
   if(process.argv[2]==='--return-payment-evidence'){
    const page=await openOperatorApp(operatorCreds);
    const {orderId,entryId,itemId,version}=nonOperatorCreds;

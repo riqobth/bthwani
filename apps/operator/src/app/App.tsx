@@ -37,7 +37,7 @@ export function App() {
   const [active,setActive]=useState('overview');
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const [overviewSearch,setOverviewSearch]=useState("");
+  const [overviewStore,setOverviewStore]=useState<{id:number}>();
   const [supportTarget,setSupportTarget]=useState<number|undefined>();
   const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
@@ -87,7 +87,7 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewSearch("");setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
+  const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewStore(undefined);setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
   const t=theme.getDesignToken();
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
    <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
@@ -117,12 +117,12 @@ export function App() {
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
            ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
            ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
-            .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city})),
+            .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city+' · #'+s.id})),
           ]}
           onSelect={value=>{
            if(value.startsWith('case:'))navigate('support',Number(value.slice(5)));
            else if(value.startsWith('section:'))navigate(value.slice(8));
-           else {const store=submissions.find(s=>'store:'+s.id===value);if(store){navigate('overview');setOverviewSearch(store.name);}}
+           else {const store=submissions.find(s=>'store:'+s.id===value);if(store){navigate('overview');setOverviewStore({id:store.id});}}
           }}>
           <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر أو برقم حالة الدعم" aria-label="البحث في الأقسام والمتاجر وحالات الدعم"/>
          </AutoComplete>
@@ -143,7 +143,7 @@ export function App() {
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
-          activeKey={active} search={overviewSearch} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} storeTarget={overviewStore} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

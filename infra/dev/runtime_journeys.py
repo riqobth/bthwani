@@ -6,6 +6,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("operator-store-navigation", r"apps/operator/src/(app/App\.tsx|features/dashboard/(OperationsOverview|OperatorPanels)\.tsx|ui/navigation-search\.ts)|tests/journeys/operator/operator-browser\.cjs"),
     ("draft-restore", r"apps/merchant/src/features/(dashboard/MerchantWorkspace|auth/useMerchantSessionRestore|stores/DraftEditor)\."),
     ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|Mission|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|apps/captain/src/features/delivery/mission-directions|tests/journeys/delivery/captain-directions-browser\.cjs|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
     ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/live-location|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104)_|tests/journeys/delivery/live-location-browser\.cjs"),

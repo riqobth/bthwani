@@ -60,6 +60,18 @@ function ensureCompiledClient(clientTests) {
     }
   }
   roots.sort();
+  // Node16 emits each source in its nearest package mode. Preserve that
+  // boundary in the scratch output so CommonJS and ESM owners coexist.
+  const packageModes = new Map();
+  for (const source of roots) {
+    for (let dir = path.dirname(path.join(root, source)); dir !== root; dir = path.dirname(dir)) {
+      const manifest = path.join(dir, "package.json");
+      if (!fs.existsSync(manifest)) continue;
+      const type = JSON.parse(fs.readFileSync(manifest, "utf8")).type;
+      packageModes.set(path.relative(root, dir), type === "module" ? "module" : "commonjs");
+      break;
+    }
+  }
   const tscFlags = "--ignoreConfig --module Node16 --target ES2022 --strict --skipLibCheck --esModuleInterop --rootDir . --sourceMap";
   const tsPkg = JSON.parse(fs.readFileSync(path.join(root, "apps/merchant/node_modules/typescript/package.json"), "utf8"));
   const inputDirs = new Set([path.join(root, "packages/api-client/src")]);
@@ -72,6 +84,7 @@ function ensureCompiledClient(clientTests) {
   const tsFiles = [...new Set([...inputDirs].flatMap(collectTsFiles))].sort();
   const hash = crypto.createHash("sha256");
   hash.update("ts:" + tsPkg.version + "\0flags:" + tscFlags + "\0roots:" + roots.join(",") + "\0");
+  hash.update(JSON.stringify([...packageModes]) + "\0");
   for (const f of tsFiles) {
     hash.update(path.relative(root, f) + "\0");
     hash.update(fs.readFileSync(f));
@@ -100,6 +113,11 @@ function ensureCompiledClient(clientTests) {
       { cwd: root, stdio: "inherit" }
     );
     fs.writeFileSync(path.join(tmpDir, "package.json"), "{\"private\":true,\"type\":\"commonjs\"}\n");
+    for (const [relative, type] of packageModes) {
+      const output = path.join(tmpDir, relative);
+      fs.mkdirSync(output, { recursive: true });
+      fs.writeFileSync(path.join(output, "package.json"), JSON.stringify({ private: true, type }) + "\n");
+    }
     const pkgDir = path.join(tmpDir, "node_modules/@bthwani/api-client");
     fs.mkdirSync(pkgDir, { recursive: true });
     fs.writeFileSync(

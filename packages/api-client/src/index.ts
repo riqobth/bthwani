@@ -33,7 +33,7 @@ export { validOrderMessageBody, validOrderDocument } from "./operations/messages
 export { ServiceError } from "./service-error";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
-export { parseIntegerInput } from "./validation/integer-input";
+export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
 export { validStockTransferInput } from "./validation/stock";
 export {

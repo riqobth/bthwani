@@ -37,7 +37,7 @@ type Props = {
   submissions: StoreSubmission[];
   loadingQueue: boolean;
   activeKey: string;
-  search: string;
+  storeTarget?: {id:number};
   supportTarget?: number;
   onNavigate: (key:string,caseId?:number)=>void;
   onReload: () => Promise<void>;
@@ -49,7 +49,7 @@ export function OperatorPanels({
   submissions,
   loadingQueue,
   activeKey,
-  search,
+  storeTarget,
   supportTarget,
   onNavigate,
   onReload,
@@ -61,7 +61,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"مركز العمليات",children:<OperationsOverview search={search} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
