@@ -862,6 +862,13 @@ try:
                   "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','SELECT') "
                   "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','INSERT') "
                   "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','UPDATE')")=="t")
+        result=finish(start(migrations,118))
+        if result[0]: print("Coupon release migration diagnostic",result[2][-2000:],flush=True)
+        check("v118 installs private coupon release trigger on order close",
+              result[0]==0 and version()=="118" and
+              sql("SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='release_coupon_after_order_close' AND tgrelid='commerce.orders'::regclass) "
+                  "AND NOT has_function_privilege('scope_runtime','promotions.release_order_coupon(bigint)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','commerce.release_coupon_on_order_close()','EXECUTE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
