@@ -27,6 +27,10 @@ async function run(){
   await page.getByTestId(cardId).waitFor();
   await page.getByRole('button',{name:'مسح بحث الطلبات',exact:true}).click();
   await page.getByTestId(cardId).waitFor();
+  const lookup=page.getByLabel('رقم الطلب',{exact:true});
+  await lookup.fill(id);
+  await lookup.press('Enter');
+  await page.waitForURL(url=>url.searchParams.get('order')===id);
   console.log('Customer order page search passed');
  }finally{await browser.close()}
 }

@@ -46,6 +46,13 @@ async function run(){
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
    assert.match(await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).getAttribute('class'),/selected/);
+   if(width===1200){
+    await menu.getByRole('menuitem',{name:'مراجعة المتاجر',exact:true}).click();
+    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await page.getByLabel('البحث في قائمة مراجعة المتاجر',{exact:true}).fill('لا يوجد متجر 987654321');
+    await page.getByText('لا توجد متاجر مطابقة للبحث.',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'تحديث القائمة',exact:true}).waitFor();
+   }
    await page.close();
   }
   console.log('Operator grouped navigation passed at narrow and wide widths');

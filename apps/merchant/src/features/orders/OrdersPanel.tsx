@@ -61,6 +61,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    </Row>
    <Stack gap="xs" testID="merchant-order-lookup">
     <Field aria-label="رقم الطلب" placeholder="رقم الطلب" keyboardType="numeric"
+     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}}}
      value={lookupText} onChangeText={setLookupText} disabled={busy}/>
     <Row gap="sm" flexWrap="wrap">
      <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
@@ -75,15 +76,18 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    {lookup===null?<Button variant="secondary" selected={priority} onPress={()=>setPriority(v=>!v)}>
     الأولوية في الصفحة
    </Button>:null}
-   {orders===null?<Body role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
+   {orders===null?(busy?<Body role="status" color="muted">جارٍ قراءة طلبات المتجر…</Body>:
+    <Stack background="warningSurface" borderWidth={1} borderColor="border" radius="card" padding="md">
+     <Body role="alert" color="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Body>
+    </Stack>):orders.length === 0 ? (
     <Body>{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
    ) : (
     (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
      const report=order.afterDeliveryReview;
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
-     <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-      <Body>
+     <Stack key={order.id} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
+      <Body emphasis="strong">
        طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}

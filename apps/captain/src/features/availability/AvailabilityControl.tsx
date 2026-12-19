@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useWindowDimensions} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {Button,Body,Stack} from '@bthwani/ui-expo/components';
+import {Button,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:number;revision:string;busy:boolean;commit:Commit}){
@@ -22,13 +22,15 @@ export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:numb
     <Body emphasis="strong" color={minutes?'success':'text'}>{minutes?'متاح لاستقبال العروض':'استقبال العروض متوقف'}</Body>
     <Body color="muted">{minutes?'الوقت المتبقي '+minutes+' دقيقة':'يمكنك تحديد مدة لاستقبال عروض جديدة.'}</Body>
    </Stack>
-   <Button compact disabled={busy} onPress={()=>minutes?update(0):setChoosing(!choosing)}>{minutes?'إيقاف':'تفعيل التوفر'}</Button>
+   <Button compact variant={minutes?'secondary':'primary'} expanded={!minutes?choosing:undefined} disabled={busy} onPress={()=>minutes?update(0):setChoosing(!choosing)}>{minutes?'إيقاف':'تفعيل التوفر'}</Button>
   </Stack>
-  {choosing&&!minutes?<Stack gap="sm">
+  {choosing&&!minutes?<Stack borderTopWidth={1} borderColor="border" padding="sm" gap="sm">
    <Body emphasis="strong">مدة استقبال العروض</Body>
-   <Button variant="primary" disabled={busy} onPress={()=>update(15)}>15 دقيقة</Button>
-   <Button disabled={busy} onPress={()=>update(60)}>ساعة واحدة</Button>
-   <Button variant="ghost" onPress={()=>setChoosing(false)}>إلغاء</Button>
+   <Row gap="sm" flexWrap="wrap">
+    <Button variant="primary" disabled={busy} onPress={()=>update(15)}>15 دقيقة</Button>
+    <Button disabled={busy} onPress={()=>update(60)}>ساعة واحدة</Button>
+    <Button variant="ghost" onPress={()=>setChoosing(false)}>إلغاء</Button>
+   </Row>
   </Stack>:null}
   <Body color="muted">تستمر المهام المقبولة عند إيقاف العروض.</Body>
  </Stack>;

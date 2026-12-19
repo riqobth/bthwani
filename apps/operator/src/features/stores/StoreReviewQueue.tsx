@@ -8,6 +8,8 @@ import {
   type productClient,
   validDraftText,
 } from '@bthwani/api-client';
+import { OperatorIcon } from '../../ui/OperatorIcon';
+import { matchesOperatorSearch } from '../../ui/navigation-search';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -31,6 +33,7 @@ export function StoreReviewQueue({
   onForbidden,
 }: StoreReviewQueueProps) {
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
   const [note, setNote] = useState('');
@@ -180,20 +183,44 @@ export function StoreReviewQueue({
     },
   ];
 
+  const trimmedQuery = query.trim();
+  const visibleSubmissions = trimmedQuery
+    ? submissions.filter((s) => matchesOperatorSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
+    : submissions;
+
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      <div className="operator-overview-toolbar" style={{ marginBottom: 0 }}>
+        <Input
+          prefix={<OperatorIcon name="search" size={17} />}
+          allowClear
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="ابحث باسم المتجر أو المدينة أو الرقم"
+          aria-label="البحث في قائمة مراجعة المتاجر"
+          style={{ width: 'min(360px, 100%)' }}
+        />
+        <Button
+          icon={<OperatorIcon name="refresh" size={17} />}
+          loading={loading}
+          disabled={busyId !== null}
+          onClick={() => void onReload()}
+        >
+          تحديث القائمة
+        </Button>
+      </div>
       <Table<StoreSubmission>
         rowKey="id"
         columns={columns}
-        dataSource={submissions}
+        dataSource={visibleSubmissions}
         loading={loading}
         pagination={false}
         scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (
             <Typography.Text type="secondary">
-              لا توجد طلبات مراجعة متاجر حاليًا.
+              {trimmedQuery ? 'لا توجد متاجر مطابقة للبحث.' : 'لا توجد طلبات مراجعة متاجر حاليًا.'}
             </Typography.Text>
           ),
         }}
