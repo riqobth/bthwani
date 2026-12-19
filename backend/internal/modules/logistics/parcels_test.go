@@ -61,3 +61,29 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 		}
 	})
 }
+
+func TestParcelCancellationReturnsOneErrorWithoutWritingStorage(t *testing.T) {
+	a := Logistics{requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("88881000-0000-4000-8000-000000000001"), true
+	}}
+	for _, tc := range []struct {
+		name, body string
+		id         int64
+	}{
+		{"missing body", "", 7},
+		{"malformed body", "{", 7},
+		{"unknown field", `{"revision":1,"unexpected":true}`, 7},
+		{"stale revision absent", `{"revision":0}`, 7},
+		{"invalid receipt ID", `{"revision":1}`, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := httptest.NewRecorder()
+			a.CancelCustomerParcel(res, httptest.NewRequest(http.MethodPost, "/logistics/parcels/7/cancel", bytes.NewBufferString(tc.body)), tc.id)
+			want := httptest.NewRecorder()
+			httpapi.WriteError(want, http.StatusBadRequest)
+			if res.Code != want.Code || res.Body.String() != want.Body.String() {
+				t.Fatalf("want one structured HTTP 400; got %d %q", res.Code, res.Body.String())
+			}
+		})
+	}
+}

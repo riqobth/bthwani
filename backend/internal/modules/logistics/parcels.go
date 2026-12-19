@@ -152,10 +152,11 @@ func (a Logistics) CancelCustomerParcel(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var body httpapi.CancelParcelInput
-	if !decodeParcelBody(w, r, &body) || body.Revision < 1 {
-		if body.Revision < 1 {
-			httpapi.WriteError(w, 400)
-		}
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 {
+		httpapi.WriteError(w, 400)
 		return
 	}
 	raw, err := a.queries.CancelCustomerParcel(r.Context(), queries.CancelCustomerParcelParams{

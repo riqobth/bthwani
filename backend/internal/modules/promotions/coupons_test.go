@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -68,4 +69,42 @@ func TestPromotionsAuthAndValidation(t *testing.T) {
 			t.Fatalf("expected 400, got %d", rec.Code)
 		}
 	})
+}
+
+func TestCouponCommandsRejectInvalidTermsBeforePersistence(t *testing.T) {
+	a := Promotions{requireLinkedSubject: func(http.ResponseWriter, *http.Request) (uuid.UUID, bool) {
+		return uuid.MustParse("88881000-0000-4000-8000-000000000001"), true
+	}}
+	create := func(w http.ResponseWriter, r *http.Request) { a.CreateStoreCoupon(w, r, 7) }
+	state := func(w http.ResponseWriter, r *http.Request) { a.SetStoreCouponState(w, r, 7, 8) }
+	quote := func(w http.ResponseWriter, r *http.Request) { a.ValidateStoreCoupon(w, r, 7) }
+	for _, tc := range []struct {
+		name, data string
+		call       http.HandlerFunc
+	}{
+		{"no payload", "", create},
+		{"short code", `{"code":"X","title":"خصم","discountType":"percent_bps","discountValue":20}`, create},
+		{"unknown discount", `{"code":"OFFER","title":"خصم","discountType":"unknown","discountValue":20}`, create},
+		{"missing fixed currency", `{"code":"OFFER","title":"خصم","discountType":"fixed_minor","discountValue":20}`, create},
+		{"invalid cap", `{"code":"OFFER","title":"خصم","discountType":"percent_bps","discountValue":20,"maxRedemptions":0}`, create},
+		{"invalid state JSON", "{", state},
+		{"invalid quote JSON", "{", quote},
+		{"invalid quote currency", `{"code":"OFFER","subtotalMinor":100,"currency":"YE"}`, quote},
+		{"invalid create scope", `{}`, func(w http.ResponseWriter, r *http.Request) { a.CreateStoreCoupon(w, r, 0) }},
+		{"invalid state scope", `{}`, func(w http.ResponseWriter, r *http.Request) { a.SetStoreCouponState(w, r, 7, 0) }},
+		{"invalid preview scope", `{}`, func(w http.ResponseWriter, r *http.Request) { a.ValidateStoreCoupon(w, r, 0) }},
+		{"invalid list scope", `{}`, func(w http.ResponseWriter, r *http.Request) { a.ListStoreCoupons(w, r, 0) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(tc.data))
+			if tc.data == "" {
+				r.Body = nil
+			}
+			rec := httptest.NewRecorder()
+			tc.call(rec, r)
+			if rec.Code != 400 {
+				t.Fatalf("expected HTTP 400, got %d: %s", rec.Code, rec.Body)
+			}
+		})
+	}
 }

@@ -2202,3 +2202,128 @@ test('mobility ride operations validate shapes, classes, and transitions',async(
   assert.equal(unsent.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('commerce and mobility readers distinguish malformed records, absent data, and owner failures', async t => {
+ const api = client('browser');
+ const stamp = '2026-12-19T00:00:00Z';
+ const coupon = {id:1,storeId:5,code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,redeemedCount:0,maxRedemptions:null,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:stamp,updatedAt:stamp,storeName:'متجر تجريبي'};
+ const ride = {id:1,customerPersonId:7,captainPersonId:9,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'assigned',fareMinor:null,fareCurrency:null,revision:2,createdAt:stamp,updatedAt:stamp};
+ const parcel = {id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
+ const vehicle = {captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Test',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:stamp,captainActive:true};
+ const staff = {storeId:5,personId:42,grantedBy:7,role:'catalog',active:true,revision:1,createdAt:stamp,updatedAt:stamp,revokedAt:null};
+ const cases = [
+  ['coupons', () => api.operatorCoupons(browser), coupon, {
+   id:[0],storeId:[0],revision:[0],code:[null,'A','A'.repeat(33)],title:[null,'','A'.repeat(81)],
+   discountType:['unknown'],discountValue:[null,1.5,0],currency:[null,'yer'],minSubtotalMinor:[null,0.5,-1],
+   redeemedCount:[null,0.5,-1],maxRedemptions:['2',0,0.5],fundingSource:['platform'],active:[1],
+   createdAt:[null],updatedAt:[0],storeName:[null,'','A'.repeat(161)]
+  }],
+  ['rides', () => api.captainRides(browser), ride, {
+   id:[0],customerPersonId:[0],pickupAreaId:[0],dropoffAreaId:[0],revision:[0],pickupAddress:[null],dropoffAddress:[0],
+   vehicleClass:[null,'unknown'],status:[null,'unknown'],createdAt:[null],updatedAt:[0]
+  }],
+  ['parcels', () => api.customerParcels(browser), parcel, {
+   id:[0],customerPersonId:[0],pickupAreaId:[0],dropoffAreaId:[0],revision:[0],pickupAddress:[null],dropoffAddress:[0],
+   recipientName:[null],parcelDescription:[false],status:[null,'unknown'],operatorNote:[null],createdAt:[null],updatedAt:[0]
+  }],
+  ['vehicles', () => api.operatorVehicles(browser), vehicle, {
+   captainPersonId:[0],revision:[0],vehicleType:[null,'unknown'],plateNumber:[null,'','A'.repeat(33)],
+   makeModel:[null,'','A'.repeat(81)],color:[null,'','A'.repeat(41)],
+   verificationState:[null,'unknown'],reviewNote:[null],updatedAt:[0],captainActive:[1]
+  }],
+  ['store staff', () => api.storeStaff(browser,5), staff, {
+   storeId:[0],personId:[0],grantedBy:[0],revision:[0],role:[null,'owner'],active:[1],createdAt:[null],updatedAt:[0]
+  }]
+ ];
+ try {
+  for (const [name, read, validRecord, invalidFields] of cases) {
+   await t.test(name, async () => {
+    fixture([]); assert.deepEqual(await read(), []);
+    fixture([validRecord]); assert.deepEqual(await read(), [validRecord]);
+    fixture(validRecord); await assert.rejects(read(), rejected(503), 'not a collection');
+    for (const malformed of [null, [], false]) {
+     fixture([validRecord, malformed]); await assert.rejects(read(), rejected(503));
+    }
+    for (const [field, values] of Object.entries(invalidFields)) {
+     for (const value of values) {
+      fixture([validRecord, {...validRecord, [field]:value}]);
+      await assert.rejects(read(), rejected(503), field);
+     }
+    }
+    fixture({code:'forbidden'},403); await assert.rejects(read(), rejected(403));
+    fixture({code:'unavailable'},503); await assert.rejects(read(), rejected(503));
+   });
+  }
+  for (const couponQuote of [null, {}, {valid:1}, {valid:true,discountMinor:-1}, {valid:true,discountMinor:0,finalSubtotalMinor:1.5}]) {
+   fixture(couponQuote);
+   await assert.rejects(api.validateStoreCoupon(5,{code:'FIXED',subtotalMinor:100,currency:'YER'}),rejected(503));
+  }
+ } finally {
+  global.fetch = originalFetch;
+ }
+});
+
+test('commerce and mobility mutations reject invalid keys locally and never retry a conflict', async t => {
+ const api = client('browser');
+ const quote = {revision:1,status:'quoted',quoteMinor:100,quoteCurrency:'YER',operatorNote:''};
+ const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق'};
+ const ride = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy'};
+ const vehicle = {revision:1,vehicleType:'car',plateNumber:'M-12',makeModel:'Test',color:'Red'};
+ const coupon = {code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,active:true};
+ const mutations = [
+  ['create coupon', () => api.createStoreCoupon(browser,5,coupon), [() => api.createStoreCoupon(browser,0,coupon)]],
+  ['coupon state', () => api.setStoreCouponState(browser,5,1,{revision:1,active:false}), [
+   () => api.setStoreCouponState(browser,0,1,{revision:1,active:false}),
+   () => api.setStoreCouponState(browser,5,0,{revision:1,active:false}),
+   () => api.setStoreCouponState(browser,5,1,{revision:0,active:false})
+  ]],
+  ['grant staff', () => api.grantStoreStaff(browser,5,{personId:42,role:'catalog'}), [
+   () => api.grantStoreStaff(browser,0,{personId:42,role:'catalog'}),
+   () => api.grantStoreStaff(browser,5,{personId:0,role:'catalog'})
+  ]],
+  ['revoke staff', () => api.revokeStoreStaff(browser,5,42,{revision:1}), [
+   () => api.revokeStoreStaff(browser,0,42,{revision:1}),
+   () => api.revokeStoreStaff(browser,5,0,{revision:1})
+  ]],
+  ['report vehicle', () => api.upsertCaptainVehicle(browser,vehicle), [
+   () => api.upsertCaptainVehicle(browser,{...vehicle,vehicleType:'invalid'}),
+   () => api.upsertCaptainVehicle(browser,{...vehicle,revision:1.5}),
+   () => api.upsertCaptainVehicle(browser,{...vehicle,revision:-1})
+  ]],
+  ['review vehicle', () => api.reviewOperatorVehicle(browser,9,{revision:2,state:'rejected',note:'راجع المستند'}), [
+   () => api.reviewOperatorVehicle(browser,0,{revision:2,state:'verified',note:''}),
+   () => api.reviewOperatorVehicle(browser,9,{revision:0,state:'verified',note:''}),
+   () => api.reviewOperatorVehicle(browser,9,{revision:2,state:'pending',note:''})
+  ]],
+  ['submit parcel', () => api.createParcelRequest(browser,parcel), [
+   () => api.createParcelRequest(browser,{...parcel,pickupAreaId:0}),
+   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0})
+  ]],
+  ['quote parcel', () => api.updateOperatorParcel(browser,1,quote), [
+   () => api.updateOperatorParcel(browser,0,quote),
+   () => api.updateOperatorParcel(browser,1,{...quote,revision:0}),
+   () => api.updateOperatorParcel(browser,1,{...quote,quoteMinor:null}),
+   () => api.updateOperatorParcel(browser,1,{...quote,quoteCurrency:''})
+  ]],
+  ['request ride', () => api.requestRide(browser,ride), [
+   () => api.requestRide(browser,{...ride,pickupAreaId:0}),
+   () => api.requestRide(browser,{...ride,dropoffAreaId:0})
+  ]],
+  ['transition ride', () => api.transitionCaptainRide(browser,1,{revision:2,action:'start'}), [
+   () => api.transitionCaptainRide(browser,1,{revision:0,action:'start'})
+  ]]
+ ];
+ try {
+  for (const [name, submit, invalid] of mutations) {
+   await t.test(name, async () => {
+    const requests = fixture({code:'conflict'},409);
+    for (const invalidSubmit of invalid) await assert.rejects(invalidSubmit(),rejected(400));
+    assert.equal(requests.length,0,'invalid mutation reached transport');
+    await assert.rejects(submit(),rejected(409));
+    assert.equal(requests.length,1,'a rejected mutation should never be replayed');
+   });
+  }
+ } finally {
+  global.fetch = originalFetch;
+ }
+});
