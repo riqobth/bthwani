@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {chromium} = require('playwright');
 const role = process.argv[2] || 'customer';
-assert.ok(['customer','merchant'].includes(role));
+assert.ok(['customer','merchant','operator'].includes(role));
 const root = path.resolve(__dirname, `../../../apps/${role}/dist`);
 const types = {'.html':'text/html','.js':'text/javascript','.json':'application/json',
   '.webmanifest':'application/manifest+json','.png':'image/png','.ttf':'font/ttf','.css':'text/css'};
@@ -41,15 +41,19 @@ const server = http.createServer((req,res)=>{
       assert.equal(data.readUInt32BE(16),size);
       assert.equal(data.readUInt32BE(20),size);
     }
-    await page.evaluate(()=>{
+    const prevented = await page.evaluate(()=>{
       const event = new Event('beforeinstallprompt',{cancelable:true});
       Object.assign(event,{prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})});
       window.dispatchEvent(event);
+      return event.defaultPrevented;
     });
-    const install = page.getByRole('button',{name:role==='merchant'?'تثبيت بثواني للتجار':'تثبيت بثواني'});
-    await install.waitFor();
-    await install.click();
-    await install.waitFor({state:'hidden'});
+    assert.equal(prevented,true);
+    if(role!=='operator') {
+      const install = page.getByRole('button',{name:role==='merchant'?'تثبيت بثواني للتجار':'تثبيت بثواني'});
+      await install.waitFor();
+      await install.click();
+      await install.waitFor({state:'hidden'});
+    }
     const cdp = await context.newCDPSession(page);
     const result = await cdp.send('Page.getInstallabilityErrors');
     assert.deepEqual(result.installabilityErrors,[]);

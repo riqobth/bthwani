@@ -1,6 +1,7 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
 import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
+import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {matchesOperatorSearch} from '../ui/navigation-search';
@@ -34,6 +35,7 @@ const links=navigationGroups.flatMap(group=>group.items);
 const validSections=new Set<string>(links.map(([key])=>key));
 
 export function App() {
+  const pwaInstall=useOperatorPwa();
   const {token}=theme.useToken();
   const screens=Grid.useBreakpoint();
   const location=useLocation();
@@ -143,6 +145,7 @@ export function App() {
          </AutoComplete>
         </div>
         <Space wrap>
+         {pwaInstall}
          <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
          <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
           onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
