@@ -301,7 +301,7 @@ esac
                 active_state["val"] = True
         def fake_sp_run(args, **kwargs):
             calls.append(("sp.run", tuple(args)))
-            return subprocess.CompletedProcess(args, 0)
+            return subprocess.CompletedProcess(args, 1 if "is-failed" in args else 0)
         def fake_wait(*endpoint):
             raise SystemExit("readiness failed")
         namespace["start"].__globals__.update({

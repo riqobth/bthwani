@@ -17,7 +17,7 @@ import urllib.request
 from uuid import UUID
 
 from build import check_schema, install_fingerprint, schema_status
-from lifecycle import service_start_action
+from lifecycle import owned_failed_unit, service_start_action
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -120,6 +120,32 @@ def active(name):
     return sp.run(["systemctl", "--user", "is-active", "--quiet", unit(name)]).returncode == 0
 
 
+def release_failed_unit(name):
+    service = unit(name)
+    args = ("systemctl", "--user")
+    if sp.run([*args, "is-failed", "--quiet", service]).returncode != 0:
+        return
+
+    def properties():
+        output = sp.run([*args, "show", service, "-p", "LoadState", "-p", "ActiveState",
+                         "-p", "Transient", "-p", "FragmentPath"], capture_output=True, text=True)
+        return dict(line.split("=", 1) for line in output.stdout.splitlines() if "=" in line)
+
+    current = properties()
+    if current.get("LoadState") == "not-found":
+        return
+    runtime_dir = Path("/run/user") / str(os.getuid())
+    if not owned_failed_unit(service, current, runtime_dir):
+        raise SystemExit(f"Refusing to reset non-owned or non-failed unit {service}.")
+    # Old transient units may collect only when inactive, not when failed.
+    run(*args, "reset-failed", service)
+    for _ in range(30):
+        if properties().get("LoadState") == "not-found":
+            return
+        time.sleep(.1)
+    raise SystemExit(f"Failed unit {service} is still loaded after reset.")
+
+
 def start(name, cwd, command, extra, wait_ready=True):
     action = service_start_action(active(name), ready(*services[name]))
     if action == "restart":
@@ -136,6 +162,7 @@ def start(name, cwd, command, extra, wait_ready=True):
                 sock.bind(("127.0.0.1", port))
         except OSError:
             raise SystemExit(f"Port {port} became unavailable before starting {name}.") from None
+        release_failed_unit(name)
         settings = state / (name + ".env")
         settings.write_text("".join(f"{k}={v}\n" for k, v in extra.items()))
         run("systemd-run", "--user", "--collect", "--unit", unit(name),
