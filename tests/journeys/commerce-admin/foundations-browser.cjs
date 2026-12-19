@@ -42,6 +42,40 @@ async function verify(){
   await buyer.getByText(/معاينة فقط ولا يُخصم تلقائيًا/).waitFor();
   assert.equal(orderWrites,0);
 
+  const previewPath='/public/stores/'+storeId+'/coupons/validate';
+  const previewRequest=r=>new URL(r.url()).pathname===previewPath&&r.method()==='POST';
+  const requested=buyer.waitForRequest(previewRequest);
+  let release;
+  const held=new Promise(resolve=>{release=resolve;});
+  await buyer.route(u=>u.pathname===previewPath,async route=>{
+   const original=await route.fetch();
+   await held;
+   await route.fulfill({response:original});
+  },{times:1});
+  try {
+   await click(buyer,'تحقق من الكوبون');
+   const subtotal=(await requested).postDataJSON().subtotalMinor;
+   await buyer.getByTestId('market-offer-'+itemId).getByRole('button',{name:/^إضافة /}).click();
+   const delayed=buyer.waitForResponse(r=>previewRequest(r.request())&&r.status()===200);
+   release();
+   await delayed;
+   await buyer.getByRole('button',{name:'تحقق من الكوبون',exact:true}).waitFor();
+   await buyer.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await buyer.getByText('كوبون صالح: خصم واجهة تجريبي',{exact:true}).count(),0,'A late result must not quote the old basket');
+   await buyer.route(u=>u.pathname===previewPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await click(buyer,'تحقق من الكوبون');
+   await buyer.getByText('تعذّر التحقق من الكوبون الآن. أعد المحاولة.',{exact:true}).waitFor();
+   const fresh=buyer.waitForResponse(r=>previewRequest(r.request())&&r.status()===200);
+   await click(buyer,'تحقق من الكوبون');
+   const current=await fresh;
+   assert.equal(current.request().postDataJSON().subtotalMinor,subtotal*2);
+   const discount=await current.json();
+   assert.equal(discount.discountMinor,Math.floor(subtotal*2/10));
+   await buyer.getByText('كوبون صالح: خصم واجهة تجريبي',{exact:true}).waitFor();
+   assert.equal(orderWrites,0);
+  } finally { release(); }
+  console.log('PASS coupon preview discards the old basket after a quantity change and retries a reading failure');
+
   const otherTab=await open('merchant',merchant,'/');
   await click(otherTab,'العروض والكوبونات');
   await click(otherTab,'إيقاف');
@@ -110,6 +144,21 @@ async function verify(){
   await click(captain,'تحديث الحالة');
   await captain.getByText('موثقة',{exact:true}).waitFor();
   console.log('PASS Captain vehicle revision resets rejection and Operator verification reaches the owner');
+
+  const oversight='/operator/promotions/coupons';
+  await review.route(u=>u.pathname===oversight,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+  await review.evaluate(()=>{location.hash='#/promotions';});
+  await review.getByText('تعذر تحميل قائمة الكوبونات.',{exact:true}).waitFor();
+  await click(review,'إعادة المحاولة');
+  for(const [code,value] of [['SAVE500','5.00 YER'],['BROWSER10','10%']]){
+   const row=review.getByRole('row').filter({has:review.getByText(code,{exact:true})});
+   await row.getByText(value,{exact:true}).waitFor();
+   await row.getByText('تمويل التاجر',{exact:true}).waitFor();
+   await row.getByText('متوقف',{exact:true}).waitFor();
+   assert.equal(await row.getByRole('button').count(),1);
+   await row.getByRole('button',{name:'مراجعة المتجر',exact:true}).waitFor();
+  }
+  console.log('PASS Operator retries oversight and reads both coupon types without write controls');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(error=>{console.error(error.message);process.exitCode=1;});

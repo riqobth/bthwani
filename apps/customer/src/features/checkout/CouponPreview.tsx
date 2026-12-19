@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   formatMoney,
   type CouponValidationResult,
@@ -28,34 +28,30 @@ type Props = {
 
 export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false }: Props) {
   const [code, setCode] = useState('');
-  const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState<CouponValidationResult | null>(null);
-  const [error, setError] = useState('');
-
-  // Clear stale preview whenever cart scope or total changes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reset preview on cart scope change.
-  useEffect(() => {
-    setResult(null);
-    setError('');
-  }, [storeId, subtotalMinor, currency]);
+  const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency }), [api, storeId, subtotalMinor, currency]);
+  const [preview, setPreview] = useState<(
+    | { status: 'checking' }
+    | { status: 'ready'; result: CouponValidationResult }
+    | { status: 'failed' }
+  ) & { scope: typeof scope } | null>(null);
+  const current = preview?.scope === scope ? preview : null;
+  const checking = current?.status === 'checking';
+  const result = current?.status === 'ready' ? current.result : null;
 
   async function verify() {
     const trimmed = code.trim();
     if (!trimmed || checking || disabled) return;
-    setChecking(true);
-    setError('');
-    setResult(null);
+    const pending = { status: 'checking', scope } as const;
+    setPreview(pending);
     try {
-      const data = await api.validateStoreCoupon(storeId, {
+      const result = await api.validateStoreCoupon(storeId, {
         code: trimmed,
         subtotalMinor,
         currency,
       });
-      setResult(data);
+      setPreview(previous => previous === pending ? { status: 'ready', scope, result } : previous);
     } catch {
-      setError('تعذّر التحقق من الكوبون الآن. أعد المحاولة.');
-    } finally {
-      setChecking(false);
+      setPreview(previous => previous === pending ? { status: 'failed', scope } : previous);
     }
   }
 
@@ -74,8 +70,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
           disabled={disabled || checking}
           onChangeText={value => {
             setCode(value);
-            if (result) setResult(null);
-            if (error) setError('');
+            setPreview(null);
           }}
         />
         <Button
@@ -87,7 +82,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
           {checking ? 'جارٍ التحقق…' : 'تحقق من الكوبون'}
         </Button>
       </Row>
-      {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
+      {current?.status === 'failed' ? <Banner tone="warning" role="alert">تعذّر التحقق من الكوبون الآن. أعد المحاولة.</Banner> : null}
       {result && result.valid ? (
         <Banner tone="success" role="status">
           <Stack gap="xs">

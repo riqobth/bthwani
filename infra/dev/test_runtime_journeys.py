@@ -63,6 +63,7 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_coupon_staff_and_vehicle_inputs_select_the_owner_workspace(self):
         for path in ("backend/internal/modules/promotions/coupons.go",
                      "apps/merchant/src/features/staff/StoreStaffPanel.tsx",
+                     "apps/customer/src/features/checkout/CouponPreview.tsx",
                      "apps/captain/src/features/fleet/VehiclePanel.tsx",
                      "tests/journeys/commerce-admin/foundations-browser.cjs"):
             with self.subTest(path=path):
@@ -85,6 +86,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                          ("after-delivery-review", "order-history-browser"))
         self.assertIn("stock-transfer", select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]))
         self.assertEqual(select(["packages/api-client/src/operations/checkout.ts"]), select(None))
+        self.assertEqual(select(["apps/customer/src/features/checkout/CartReview.tsx"]), select(None))
         self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
 
     def test_pr_cli_uses_the_exact_base_and_prints_only_owned_modes(self):
