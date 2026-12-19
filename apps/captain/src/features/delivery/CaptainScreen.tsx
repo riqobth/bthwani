@@ -1,3 +1,4 @@
+import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {useCallback,useEffect,useState} from 'react';
 import {router,useGlobalSearchParams} from 'expo-router';
 import {reconcileTracking,stopTracking} from './live-location';
@@ -88,7 +89,7 @@ export default function Captain(){
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
-  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/></Stack>}
+  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/><PwaInstall label="تثبيت بثواني للكابتن"/></Stack>}
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
   workspacePage={page!=='account'} workspaceAccount={page==='account'}
