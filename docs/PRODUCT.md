@@ -99,6 +99,7 @@ Accept each incremental change against 100% of its applicable mandatory criteria
 ## Source references
 
 - [Existing BTHWANI portfolio](https://github.com/bthwani3-netizen?tab=repositories): primary discovery reference for previous capabilities and achievements; not the new product authority or an automatic dependency. Verify exact component provenance, including still-accessible original Fleetbase-derived sources, rather than infer repository equivalence from names. Follow [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption) for comparison and qualification.
+- [Intelligent platform implementation reference](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md): ideas for embedded intelligence, role-specific assistance and AI-independent operation. Evaluate useful capabilities against current product requirements and actual domain contracts. The reference grants no implementation, activation or spending authority.
 - [Sambthwani](https://github.com/bthwani3-netizen/Sambthwani), [Samrim](https://github.com/bthwani3-netizen/samrim), [historical work tracking](https://github.com/bthwani3-netizen/bthwani-work-tracking): ideas only.
 - Research candidates and admission policy: [ARCHITECTURE](ARCHITECTURE.md). This repository is the new product authority.
 
