@@ -2811,6 +2811,24 @@ ws.onclose=()=>{console.log('CLOSED');process.exit(0)};ws.onerror=()=>{console.l
     check('shared restoration reaches HMR and HTTP without graph errors',
           'error ' not in hlog.read_text() and b'BTHWANI_SHARED_UI_EDIT_1701' not in raw(bundle)[1])
     check('shared workspace source restoration keeps API and preview ready',observed()==(200,'initial',expected) and metro.poll() is None)
+    # Vite must invalidate workspace modules outside the Operator app root.
+    vp=free_port()
+    operator=edit/'apps/operator'
+    vite=spawn([operator/'node_modules/.bin/vite','--host','127.0.0.1','--port',str(vp),'--strictPort'],operator,env,'vite')
+    vite_url=f'http://127.0.0.1:{vp}'
+    wait(lambda:'Local:' in (root/'vite.log').read_text())
+    api_index=edit/'packages/api-client/src/index.ts'
+    index_source=api_index.read_text()
+    index_url=vite_url+'/@fs'+str(api_index)
+    check('Operator serves current shared client exports',b'formatMoney' in raw(index_url)[1])
+    try:
+     api_index.write_text(index_source+'\nexport const viteWatchProbe = "BTHWANI_VITE_WATCH_PROBE";\n')
+     wait(lambda:b'BTHWANI_VITE_WATCH_PROBE' in raw(index_url)[1])
+     check('Operator invalidates edited workspace source without restart',vite.poll() is None)
+    finally:
+     api_index.write_text(index_source)
+    wait(lambda:b'BTHWANI_VITE_WATCH_PROBE' not in raw(index_url)[1])
+    check('Operator receives restored workspace source',vite.poll() is None)
     t0=time.monotonic();src.write_text(revision('edited'))
     wait(lambda:observed()==(200,'edited',expected))
     check('Go reload without gateway/Metro restart',all(p.poll() is None for p in (hmr,metro,gateway)))
