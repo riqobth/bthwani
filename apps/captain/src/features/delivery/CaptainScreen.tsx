@@ -76,7 +76,7 @@ export default function Captain(){
  const {page:rawPage}=useGlobalSearchParams<{page?:string}>();
  const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
-  router.replace(next==='mission'?'/':{pathname:'/',params:{page:next}});
+  router.setParams({page:next==='mission'?undefined:next});
  },[]);
  const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
   if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
