@@ -707,6 +707,23 @@ func (q *Queries) StoreOrderActivity(ctx context.Context, arg StoreOrderActivity
 	return activity, err
 }
 
+const storePerformance = `-- name: StorePerformance :one
+SELECT commerce.store_performance($1::uuid,$2::bigint,$3::integer)::jsonb AS performance
+`
+
+type StorePerformanceParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	WindowDays int32
+}
+
+func (q *Queries) StorePerformance(ctx context.Context, arg StorePerformanceParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storePerformance, arg.Subject, arg.StoreID, arg.WindowDays)
+	var performance []byte
+	err := row.Scan(&performance)
+	return performance, err
+}
+
 const transitionStoreOrder = `-- name: TransitionStoreOrder :one
 SELECT commerce.transition_store_order($1::uuid, $2::bigint,
  $3::bigint, $4::bigint, $5::text)::bigint AS revision

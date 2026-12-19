@@ -15,11 +15,13 @@ async function run(){
    await page.getByRole('button',{name:'دخول',exact:true}).click();
    const button=name=>page.getByRole('button',{name,exact:true});
    await button('نظرة عامة').waitFor();
-   const counts=page.getByTestId('merchant-store-order-activity');
-   await counts.getByText(/إجمالي الطلبات/).waitFor();
-   const first=await counts.getByTestId('activity-status-pending').boundingBox();
-   const second=await counts.getByTestId('activity-status-accepted').boundingBox();
-   const third=await counts.getByTestId('activity-status-ready').boundingBox();
+   const performance=page.getByTestId('merchant-store-performance');
+   await performance.getByText(/إجمالي الطلبات/).waitFor();
+   assert.equal(await performance.getByRole('button',{name:'آخر 7 يومًا',exact:true}).getAttribute('aria-pressed'),'true');
+   assert.equal(await performance.getByRole('button',{name:'آخر 30 يومًا',exact:true}).getAttribute('aria-pressed'),'false');
+   const first=await performance.getByTestId('performance-status-pending').boundingBox();
+   const second=await performance.getByTestId('performance-status-accepted').boundingBox();
+   const third=await performance.getByTestId('performance-status-ready').boundingBox();
    assert.ok(first&&second&&third);
    assert.ok(Math.abs(second.y-first.y)<5&&third.y>first.y);
    if(width===430){

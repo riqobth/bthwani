@@ -1915,6 +1915,56 @@ test('Store activity validates scope, period and counts and preserves denial',as
  }finally{global.fetch=originalFetch}
 });
 
+test('Store performance validates period, currencies, ranking and preserves denial',async()=>{
+ const api=client('native');
+ const counts={pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0};
+ const performance={storeId:7,days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',
+  counts,completedSales:[{currency:'YER',orderCount:2,totalMinor:350}],
+  topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]};
+ const performance30={...performance,days:30,until:'2026-12-31T00:00:00Z',
+  completedSales:[{currency:'USD',orderCount:1,totalMinor:500},{currency:'YER',orderCount:4,totalMinor:1300}],
+  topItems:Array.from({length:5},(_,i)=>({itemId:i+1,title:'صنف',unit:'قطعة',quantity:10-i,orderCount:2}))};
+ try{
+  let calls=fixture(performance);
+  assert.deepEqual(await api.storePerformance(native,7,7),performance);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/7/performance');
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'7');
+  calls=fixture(performance30);
+  assert.deepEqual(await api.storePerformance(native,7,30),performance30);
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const invalidResponses=[
+   {...performance,storeId:8},
+   {...performance,days:30},
+   {...performance,from:'invalid'},
+   {...performance,until:'2026-12-09T00:00:00Z'},
+   {...performance,counts:{...counts,pending:-1}},
+   {...performance,counts:{...counts,extra:1}},
+   {...performance,counts:{pending:1,accepted:0,ready:0,completed:2,cancelled:0}},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:350},{currency:'YER',orderCount:1,totalMinor:1}]},
+   {...performance,completedSales:[{currency:'yer',orderCount:2,totalMinor:350}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:0,totalMinor:350}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:-1}]},
+   {...performance,completedSales:[{currency:'YER',orderCount:2,totalMinor:350,extra:true}]},
+   {...performance,topItems:Array.from({length:6},(_,i)=>({itemId:i+1,title:'صنف',unit:'قطعة',quantity:1,orderCount:1}))},
+   {...performance,topItems:[{itemId:0,title:'خبز',unit:'رغيف',quantity:3,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'',unit:'رغيف',quantity:3,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:0,orderCount:2}]},
+   {...performance,topItems:[{itemId:8,title:'خبز',unit:'رغيف',quantity:3,orderCount:1,extra:true}]},
+   {...performance,extra:true},
+  ];
+  for(const invalid of invalidResponses){
+   fixture(invalid);await assert.rejects(api.storePerformance(native,7,7),rejected(503));
+  }
+  fixture({code:'not_found'},404);await assert.rejects(api.storePerformance(native,7,7),rejected(404));
+  fixture({code:'unauthorized'},401);await assert.rejects(api.storePerformance(native,7,7),rejected(401));
+  for(const [id,days] of [[0,7],[7,14],[7,0],[-1,7]]){
+   const blocked=fixture(performance);
+   await assert.rejects(api.storePerformance(native,id,days),rejected(400));
+   assert.equal(blocked.length,0);
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('message text rejects malformed Unicode rejected by the server',()=>{
  const {validOrderMessageBody}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
  for(const value of ['مرحبا','طلب 📦','a'.repeat(1000)])assert.equal(validOrderMessageBody(value),true);

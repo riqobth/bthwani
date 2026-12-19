@@ -1,0 +1,11 @@
+# Store performance
+
+The Merchant overview shows a read-only performance summary for one authorized Store over a rolling 7-day or 30-day period. All figures use orders created in the half-open interval `[from, until)` and never expose customer identities, order IDs or other Stores.
+
+Definitions are explicit and reproducible:
+
+- Status counts group every order created in the period by its current status: `pending`, `accepted`, `ready`, `completed`, `cancelled` or `rejected`.
+- Completed sales group `completed` orders created in the period by their recorded currency. Each row reports the order count and the sum of merchandise `total_minor` values; it excludes delivery fees, settlement, refunds, reversals and returns.
+- Top items list at most five item title/unit snapshots from `completed` orders created in the period, ranked by total ordered quantity, then order count, then item ID. Quantities are gross ordered quantities before returns.
+
+Authorized Store owners and active Store members with a non-revoked Store grant have the same read access as Store order reads. Missing or invalid periods are rejected. These figures are not settlement, payout, revenue recognition or conversion metrics.

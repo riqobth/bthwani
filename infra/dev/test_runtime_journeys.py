@@ -16,6 +16,10 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
+        self.assertEqual(select(["backend/internal/modules/commerce/store_performance.go"]), ("order-history-browser",))
+        self.assertEqual(select(["apps/merchant/src/features/dashboard/StorePerformance.tsx"]), ("order-history-browser",))
+        self.assertEqual(select(["backend/database/migrations/00106_store_performance.sql"]), ("order-history-browser",))
+        self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
     def test_support_discovery_and_account_owners_select_real_journeys(self):

@@ -1,6 +1,6 @@
 import {Image,View} from 'react-native';
 import type {Order,productClient,Session} from '@bthwani/api-client';
-import {StoreOrderActivity} from './StoreOrderActivity';
+import {StorePerformance} from './StorePerformance';
 import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
@@ -21,7 +21,7 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
    {bakery?<Image source={bakeryImage} resizeMode="cover" accessibilityLabel="صورة توضيحية لمخبز"
     style={{width:wide?'42%':'100%',height:wide?144:90}}/>:null}
   </View>
-  <StoreOrderActivity key={storeId} client={client} session={session} storeId={storeId}/>
+  <StorePerformance key={storeId} client={client} session={session} storeId={storeId}/>
   <Stack background="surface" radius="control" padding="lg" gap="md">
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>

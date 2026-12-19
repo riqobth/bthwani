@@ -883,7 +883,7 @@ try:
      stage='focused Customer order history'
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'navigation/merchant-activity-browser.cjs','--fixture'],
       input=json.dumps([url,*a[2:],'متجر سريع',f_store_id]),text=True,timeout=80,check=True)
-     check('Merchant activity browser reads only the selected Store and refreshes',True)
+     check('Merchant performance browser reads only the selected Store, switches period and refreshes',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-order-search-browser.cjs','--fixture'],
       input=json.dumps([url,*b[2:]]),text=True,timeout=80,check=True)
      check('Customer order page search preserves its authorized history',True)
