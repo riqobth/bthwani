@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type PersonalAppearance,type Session,type productClient} from '@bthwani/api-client';
 import {validApplicationAccent} from '@bthwani/design-tokens';
-import {Body,Button,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {DesignPreview,useDesignAppearance} from '@bthwani/ui-expo/theme';
 import {AccentPresets} from './AccentPresets';
 
@@ -31,20 +31,20 @@ export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:R
   }catch(error){if(current!==generation.current)return;setMessage(error instanceof ServiceError&&error.status===409?'تغير المظهر. أعد التحميل.':'تعذر تأكيد الحفظ. أعد التحميل للتحقق.')}
   finally{onBusyChange?.(false);if(current===generation.current)setBusy(false)}
  }
- return <Stack gap="md" padding="lg" radius="card" background="surface">
+ return <Card gap="md">
   <ItemTitle>مظهر تطبيق التاجر</ItemTitle>
-  {message?<Body role="status">{message}</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {data?data.allowed?<>
    <Field label="اللون بصيغة HEX" value={accent} disabled={busy} autoCapitalize="characters" onChangeText={v=>setAccent(v.toUpperCase())}/>
    <AccentPresets value={accent} disabled={busy} onSelect={setAccent}/>
    {validApplicationAccent(accent)?<DesignPreview accent={accent}><Stack gap="sm" background="canvas" padding="md" radius="card">
-    <Body>معاينة المظهر</Body><Button variant="primary" onPress={()=>{}}>إجراء رئيسي</Button>
-   </Stack></DesignPreview>:<Body role="alert" color="danger">اختر لوناً بتباين كافٍ مع الأبيض.</Body>}
+    <Body emphasis="strong">معاينة المظهر</Body><Button variant="primary" onPress={()=>{}}>إجراء رئيسي</Button>
+   </Stack></DesignPreview>:<Banner tone="warning" role="alert">اختر لوناً بتباين كافٍ مع الأبيض.</Banner>}
    <Row gap="sm" flexWrap="wrap">
     <Button variant="primary" disabled={busy||!validApplicationAccent(accent)} onPress={()=>void change(accent)}>حفظ اللون</Button>
     <Button disabled={busy||!data.accent} onPress={()=>void change(null)}>استخدام مظهر المشغل</Button>
    </Row>
   </>:<Body color="muted">التخصيص الشخصي غير متاح حالياً.</Body>:null}
   <Button variant="ghost" disabled={busy} onPress={()=>setReload(n=>n+1)}>إعادة التحميل</Button>
- </Stack>;
+ </Card>;
 }
