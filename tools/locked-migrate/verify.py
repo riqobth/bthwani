@@ -766,6 +766,14 @@ try:
         with (SOURCE.parent/"tests/promotions_coupons.sql").open() as fixture:
             promotions_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Promotions coupons enforce ownership, math, caps, revision conflicts and public preview",promotions_fixture.returncode==0)
+        result=finish(start(migrations,109))
+        if result[0]: print("Store staff grants migration diagnostic",result[2][-2000:],flush=True)
+        check("v109 installs store staff grants without exposing raw table",
+              result[0]==0 and version()=="109"
+              and sql("SELECT has_function_privilege('scope_runtime','identity.list_store_staff(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','identity.store_staff_grants','SELECT')")=="t")
+        with (SOURCE.parent/"tests/store_staff_grants.sql").open() as fixture:
+            staff_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store staff grants enforce ownership separation, no escalation, revision conflicts and revocation",staff_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -93,3 +93,7 @@ export type CreateStoreCouponInput=components['schemas']['CreateStoreCouponInput
 export type SetStoreCouponStateInput=components['schemas']['SetStoreCouponStateInput'];
 export type ValidateStoreCouponInput=components['schemas']['ValidateStoreCouponInput'];
 export type CouponValidationResult=components['schemas']['CouponValidationResult'];
+export type StoreStaffRole=components['schemas']['StoreStaffRole'];
+export type StoreStaffGrant=components['schemas']['StoreStaffGrant'];
+export type GrantStoreStaffInput=components['schemas']['GrantStoreStaffInput'];
+export type RevokeStoreStaffInput=components['schemas']['RevokeStoreStaffInput'];

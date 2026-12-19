@@ -19,6 +19,7 @@ import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
 import { promotionsOperations } from "./operations/promotions";
 import { storeReviewOperations } from "./operations/store-reviews";
+import { storeStaffOperations } from "./operations/store-staff";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 import { applicationAppearanceOperations } from "./operations/application-appearance";
@@ -64,6 +65,7 @@ export function productClient(
     ...catalogImageOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
+    ...storeStaffOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),

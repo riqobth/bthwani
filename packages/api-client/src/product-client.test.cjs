@@ -2053,3 +2053,26 @@ test('promotions coupons operations validate shapes and auth errors',async()=>{
   await assert.rejects(api.storeCoupons(session,0),rejected(400));
  }finally{global.fetch=originalFetch}
 });
+
+test('storeStaff operations validate shapes, roles, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://merchant.test','https://merchant.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const grant={storeId:5,personId:42,role:'orders',active:true,grantedBy:7,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',revokedAt:null};
+ try{
+  fixture([grant]);
+  assert.deepEqual(await api.storeStaff(session,5),[grant]);
+  fixture(grant);
+  assert.deepEqual(await api.grantStoreStaff(session,5,{personId:42,role:'orders'}),grant);
+  fixture({...grant,active:false,revision:2,revokedAt:'2026-12-19T01:00:00Z'});
+  assert.equal((await api.revokeStoreStaff(session,5,42,{revision:1})).active,false);
+  fixture([{...grant,role:'owner'}]);
+  await assert.rejects(api.storeStaff(session,5),rejected(503));
+  await assert.rejects(api.grantStoreStaff(session,5,{personId:42,role:'owner'}),rejected(400));
+  await assert.rejects(api.revokeStoreStaff(session,5,42,{revision:0}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

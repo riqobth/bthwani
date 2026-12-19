@@ -8,7 +8,7 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
  ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
- ['promotions','العروض والكوبونات','tag'],['finance','الاتفاقيات والمالية','credit-card'],['captains','الكباتن','users']
+ ['promotions','العروض والكوبونات','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users']
 ] as const;
 export type WorkspaceSection=typeof workspaceSections[number][0];
 

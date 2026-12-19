@@ -80,6 +80,34 @@ func (q *Queries) GetOperatorMerchant(ctx context.Context, personID int64) (Oper
 	return i, err
 }
 
+const grantStoreStaff = `-- name: GrantStoreStaff :one
+SELECT identity.grant_store_staff(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text
+)::jsonb AS grant
+`
+
+type GrantStoreStaffParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	StaffPersonID int64
+	StaffRole     string
+}
+
+func (q *Queries) GrantStoreStaff(ctx context.Context, arg GrantStoreStaffParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, grantStoreStaff,
+		arg.Subject,
+		arg.TargetStore,
+		arg.StaffPersonID,
+		arg.StaffRole,
+	)
+	var grant []byte
+	err := row.Scan(&grant)
+	return grant, err
+}
+
 const isActiveOperator = `-- name: IsActiveOperator :one
 SELECT EXISTS(
     SELECT 1 FROM identity.identity_links l
@@ -143,6 +171,22 @@ func (q *Queries) ListOperatorMerchants(ctx context.Context) ([]OperatorsMerchan
 	return items, nil
 }
 
+const listStoreStaff = `-- name: ListStoreStaff :one
+SELECT identity.list_store_staff($1::uuid, $2::bigint)::jsonb AS staff
+`
+
+type ListStoreStaffParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListStoreStaff(ctx context.Context, arg ListStoreStaffParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStoreStaff, arg.Subject, arg.TargetStore)
+	var staff []byte
+	err := row.Scan(&staff)
+	return staff, err
+}
+
 const registerPerson = `-- name: RegisterPerson :one
 SELECT identity.register_person($1::uuid)::bigint AS person_id
 `
@@ -152,6 +196,34 @@ func (q *Queries) RegisterPerson(ctx context.Context, subject pgtype.UUID) (int6
 	var person_id int64
 	err := row.Scan(&person_id)
 	return person_id, err
+}
+
+const revokeStoreStaff = `-- name: RevokeStoreStaff :one
+SELECT identity.revoke_store_staff(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::bigint
+)::jsonb AS grant
+`
+
+type RevokeStoreStaffParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	StaffPersonID    int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) RevokeStoreStaff(ctx context.Context, arg RevokeStoreStaffParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, revokeStoreStaff,
+		arg.Subject,
+		arg.TargetStore,
+		arg.StaffPersonID,
+		arg.ExpectedRevision,
+	)
+	var grant []byte
+	err := row.Scan(&grant)
+	return grant, err
 }
 
 const setCaptainState = `-- name: SetCaptainState :one
