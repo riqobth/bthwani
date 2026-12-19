@@ -2,7 +2,7 @@ import {PlatformDirection} from '@bthwani/ui-expo/direction';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
 import { Stack } from 'expo-router';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
 import Customer from '../features/home/CustomerHome';
@@ -24,5 +24,5 @@ function AppRoutes() {
 
 export default function Layout() {
   const [calendar]=useCalendars();
-  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="customer" initialAppearance="light"><AppRoutes /></ThemeProvider></ProductTimeProvider></PlatformDirection>;
+  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="customer" initialAppearance={Platform.OS==='web'?'system':'light'}><AppRoutes /></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

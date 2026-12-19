@@ -7,6 +7,17 @@ async function run(){
  assert.match(customer,/^http:\/\/customer\.localhost:[0-9]+$/);
  assert.match(captain,/^http:\/\/captain\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
+ const {themes}=await import('../../../packages/design-tokens/src/index.ts');
+ const expectedCanvas=mode=>'rgb('+themes[mode].canvas.slice(1).match(/../g).map(channel=>Number.parseInt(channel,16)).join(', ')+')';
+ async function assertCanvas(page,anchor,mode){
+  const element=await anchor.elementHandle();
+  await page.waitForFunction(({element,canvas})=>{
+   for(let current=element;current;current=current.parentElement){
+    if(getComputedStyle(current).backgroundColor===canvas)return true;
+   }
+   return false;
+  },{element,canvas:expectedCanvas(mode)},{timeout:4000});
+ }
  try{
   const destination=(page,name)=>page.getByRole('button',{name,exact:true}).and(page.locator('[aria-pressed]'));
   const customerLabels=['الرئيسية','المتاجر','المفضلة','طلباتي','السلة','حسابي','مناطق التوصيل'];
@@ -27,6 +38,12 @@ async function run(){
       width+'px '+colorScheme+' Customer '+label+' clipped: '+JSON.stringify(box));
     }
     assert.equal(await destination(c,'الرئيسية').getAttribute('aria-pressed'),'true');
+    await assertCanvas(c,destination(c,'الرئيسية'),colorScheme);
+    if(width===850){
+     await c.emulateMedia({colorScheme:'dark'});
+     await assertCanvas(c,destination(c,'الرئيسية'),'dark');
+     assert.equal(await destination(c,'الرئيسية').getAttribute('aria-pressed'),'true');
+    }
     await destination(c,'المتاجر').focus();
     await c.keyboard.press('Enter');
     assert.equal(await destination(c,'المتاجر').getAttribute('aria-pressed'),'true');
@@ -41,6 +58,7 @@ async function run(){
    await p.getByLabel('كلمة المرور').fill(password);
    await p.getByRole('button',{name:'دخول',exact:true}).click();
    await p.getByText('المهمة الحالية',{exact:true}).waitFor();
+   await assertCanvas(p,destination(p,'المهمة'),width===320?'dark':'light');
    if(width===320){
     await destination(p,'سجل المهام').click();
     const back=p.getByRole('button',{name:'العودة إلى المهمة',exact:true});
