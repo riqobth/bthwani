@@ -37,7 +37,11 @@ assert.ok(order,'Expected synthetic order for the signed-in Customer');
 await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
+await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('سطر أول\nسطر ثان');
+await buyer.getByText('أدخل نصًا دون فواصل أسطر، حتى 1000 حرف.',{exact:true}).waitFor();
+assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isDisabled(),true);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
+assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isEnabled(),true);
 let createKey,createCalls=0;
 await buyer.route('**/me/support/cases',async route=>{
  if(route.request().method()!=='POST')return route.continue();

@@ -6,10 +6,12 @@ import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseLis
 import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {searchSupportPage} from './support-page-search';
+import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
 type Command={requestId:string;subject:string;body:string};
 const pending=new WeakMap<Session,Map<string,Command>>();
 export function CustomerSupport({client,session,orderId}:{client:Client;session:Session;orderId?:number}){
+ const formatDate=useProductDateTime();
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
  const [query,setQuery]=useState('');
@@ -47,6 +49,8 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
    .catch(()=>{if(live)setError('تعذّر تحميل حالات الدعم. أعد المحاولة.')});
   return ()=>{live=false};
  },[client,session,selected,creating,before,version]);
+ const titleValid=validOrderMessageBody(subject.trim())&&Array.from(subject.trim()).length<=120;
+ const bodyValid=validOrderMessageBody(body.trim());
  async function submit(){
   if(writing.current)return;
   const title=subject.trim(),message=body.trim();
@@ -89,7 +93,7 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
    detail?<><Body emphasis="strong">{detail.case.subject} · {detail.case.state==='open'?'مفتوحة':'محلولة'}</Body>
     {detail.case.state==='resolved'?<Body>سبب الحل · {detail.case.resolution??'غير مسجل'}</Body>:null}
     {[...detail.items].reverse().map(m=><Stack key={m.id} gap="xs" padding="sm" radius="medium" background={m.role==='customer'?'tint':'surface'}>
-     <Body emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body>{m.body}</Body>
+     <Body emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body color="muted">{formatDate(m.createdAt)}</Body><Body>{m.body}</Body>
     </Stack>)}</>:!error?<Body role="status">جارٍ التحميل…</Body>:null:
    list?list.items.length?<Stack gap="xs">
     <Field label="البحث في حالات الصفحة" value={query} onChangeText={setQuery}/>
@@ -104,7 +108,9 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
   {creating||detail?.case.state==='open'?<Stack gap="sm">
    {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={setSubject} disabled={!!command||busy}/>:null}
    <Field label={creating?'وصف المشكلة':'الرد'} value={body} onChangeText={setBody} disabled={!!command||busy} multiline/>
-   <Button disabled={busy||!body.trim()||creating&&!subject.trim()} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>
+   {subject&&creating&&!titleValid?<Body role="alert" color="warning">أدخل عنوانًا دون فواصل أسطر، حتى 120 حرفًا.</Body>:null}
+   {body&&!bodyValid?<Body role="alert" color="warning">أدخل نصًا دون فواصل أسطر، حتى 1000 حرف.</Body>:null}
+   <Button disabled={busy||!bodyValid||creating&&!titleValid} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>
   </Stack>:null}
  </Stack>;
 }
