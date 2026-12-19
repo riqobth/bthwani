@@ -369,8 +369,10 @@ async function verify() {
    const ordersTab=page.getByRole('button',{name:'الطلبات',exact:true});
    await inventoryTab.click();
    const catalogPath=`/stores/${rejected.storeId}/items`;
-   const oldStock=page.getByText(`المخزون: ${before} · متاح`,{exact:true});
-   const newStock=page.getByText(`المخزون: ${before+rejected.items[0].quantity} · متاح`,{exact:true});
+   const offer=page.getByTestId('catalog-offer-'+rejected.items[0].itemId);
+   const stockQuantity=quantity=>offer.getByText(new RegExp(` · المخزون ${quantity} · متاح$`));
+   const oldStock=stockQuantity(before);
+   const newStock=stockQuantity(before+rejected.items[0].quantity);
    await oldStock.waitFor();
    await ordersTab.click();
    page.on('request',countWrite);
