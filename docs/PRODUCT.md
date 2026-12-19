@@ -12,6 +12,12 @@ Discover reference capabilities when their domains are affected. Trace meaningfu
 
 Sambthwani, Samrim and bthwani-work-tracking are ideas, requirements and experience only; never import their code, schemas, tests, credentials, configuration, architecture, old engines or governance. Existing Fleetbase-derived BTHWANI sources and other open-source projects are distinct candidates for learning, reuse, adoption, adaptation, composition, extension, improvement or independent implementation after qualification. Public repository visibility is owner-directed; it is not an outbound license grant or approval to publish private or third-party material. Preserve applicable rights, notices and provenance; protected commercial/legal decisions remain with the owner.
 
+## Platform policies and daily operations
+
+The authorized primary Operator manages the broad rules that govern how services are offered. Keep the policy area small and understandable in business language, showing the effective rule, scope, permitted changes and responsible owner. Expose sensitive changes only to the authority required for that decision. Routine staff work stays in the relevant Orders, Finance, Fulfillment, Store or other workspace, with no policy visit required.
+
+Merchants manage their own authorized Store settings in the relevant Store workflows. Show platform restrictions and the reason for unavailable options in context. Do not add a general Merchant policy console. Customers and Captains see the applicable outcome and an appropriate explanation in their own journeys. Distinguish platform policy, local settings and fixed safeguards. Introduce adjustable rules for demonstrated business needs and keep technical details out of daily work. Commercial, legal and privacy decisions remain subject to owner authorization.
+
 ## Product vocabulary
 
 Use these canonical product terms consistently in requirements, UI copy/localization, domain and API identifiers, tests and work items. Preserve distinct meanings even when the same person holds multiple roles. Do not introduce an upstream synonym or a second term for the same concept. Use العميل for Customer in Arabic, not the alternative colloquial term; use التاجر for Merchant (Store owner). Distinguish the role, its application, legal/business identity and resource explicitly when needed. No naming convention grants authorization.
