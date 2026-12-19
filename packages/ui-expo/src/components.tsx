@@ -1,5 +1,5 @@
 import {useState,type ReactNode} from 'react';
-import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type ViewStyle,type TextInputProps,type TextProps} from 'react-native';
+import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type DimensionValue,type ViewStyle,type TextInputProps,type TextProps} from 'react-native';
 import {spacing,radii,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 
@@ -72,4 +72,9 @@ export function Field({align,disabled=false,touchTarget=false,flex,minWidth,labe
 }
 export function Loading({'aria-label':label}:{'aria-label'?:string}){
  const t=useDesignTheme();return <ActivityIndicator accessibilityLabel={label??'جارٍ التحميل'} color={t.focus}/>;
+}
+export function Skeleton({width='100%',height=16,radius='small'}:{width?:DimensionValue;height?:number;radius?:Radius}){
+ const t=useDesignTheme();
+ return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+  style={{width,height,borderRadius:radii[radius],backgroundColor:t.skeleton}}/>;
 }

@@ -1,6 +1,7 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
-import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
+import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
+import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {matchesOperatorSearch} from '../ui/navigation-search';
 import {parseIntegerInput} from '@bthwani/api-client';
@@ -30,15 +31,21 @@ const navigationGroups=[
  {key:'account',label:'الحساب',items:[['security','أمان الحساب','security']]},
 ] satisfies {key:string;label:string;items:[string,string,string][]}[];
 const links=navigationGroups.flatMap(group=>group.items);
+const validSections=new Set<string>(links.map(([key])=>key));
 
 export function App() {
   const {token}=theme.useToken();
   const screens=Grid.useBreakpoint();
-  const [active,setActive]=useState('overview');
+  const location=useLocation();
+  const routerNavigate=useNavigate();
+  const routeParts=location.pathname.replace(/^\/+|\/+$/g,'').split('/').filter(Boolean);
+  const firstSegment=routeParts[0];
+  const active=firstSegment==='support'?'support':firstSegment&&validSections.has(firstSegment)?firstSegment:'overview';
+  const supportCaseId=firstSegment==='support'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
+  const supportTarget=supportCaseId!==null?supportCaseId:undefined;
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
   const [overviewStore,setOverviewStore]=useState<{id:number}>();
-  const [supportTarget,setSupportTarget]=useState<number|undefined>();
   const {client,authState,submissions,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
   if (authState === 'checking') {
     return (
@@ -87,7 +94,10 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewStore(undefined);setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
+  const navigate=(key:string,caseId?:number)=>{
+   void routerNavigate(key==='support'&&caseId!==undefined?`/support/${caseId}`:`/${key}`);
+   setDrawer(false);setSearch("");setOverviewStore(undefined);window.scrollTo({top:0});
+  };
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+operatorBrand+')'}}>
    <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
     <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
@@ -97,7 +107,11 @@ export function App() {
     style={{background:'var(--operator-brand, '+operatorBrand+')',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
     theme="dark" items={navigationGroups.map(group=>({
      type:'group' as const,key:group.key,label:group.label,
-     children:group.items.map(([key,label,icon])=>({key,label,icon:<OperatorIcon name={icon}/>})),
+     children:group.items.map(([key,label,icon])=>({
+      key,
+      label:key==='stores'&&submissions.length>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={submissions.length} size="small"/></span></span>:label,
+      icon:<OperatorIcon name={icon}/>,
+     })),
     }))}/>
   </div>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);

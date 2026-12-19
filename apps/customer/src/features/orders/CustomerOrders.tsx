@@ -2,7 +2,7 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
-import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import { Body, Button, Field, Row, Skeleton, Stack } from '@bthwani/ui-expo/components';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
@@ -70,7 +70,12 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
-  {current===undefined?<Body role="status">جارٍ تحميل الطلبات…</Body>:null}
+  {current===undefined?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+   <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
+   <Skeleton width="45%" height={18}/>
+   <Skeleton width="85%" height={14}/>
+   <Skeleton width="65%" height={14}/>
+  </Stack>:null}
   {current==='unavailable'?<Stack background="warningSurface" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
    <Body role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>

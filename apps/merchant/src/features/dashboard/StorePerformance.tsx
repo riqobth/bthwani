@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StorePerformance as Performance,type StorePerformanceDays} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
@@ -47,7 +47,19 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
     <Button compact variant="ghost" disabled={!loaded||busy} onPress={()=>setRevision(n=>n+1)}>تحديث أداء المتجر</Button>
    </Stack>
   </Stack>
-  {!loaded?<Body role="status">جارٍ تحميل أداء المتجر…</Body>:data===null?
+  {!loaded?<Stack gap="sm">
+   <Body role="status" color="muted">جارٍ تحميل أداء المتجر…</Body>
+   <Stack flexDirection={compact?'column':'row'} gap="sm">
+    <Stack flex={1} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
+     <Skeleton width="50%" height={14}/>
+     <Skeleton width="35%" height={24}/>
+    </Stack>
+    <Stack flex={1} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
+     <Skeleton width="50%" height={14}/>
+     <Skeleton width="35%" height={24}/>
+    </Stack>
+   </Stack>
+  </Stack>:data===null?
    <Body role="alert" color="warning">تعذّرت قراءة أداء المتجر.</Body>:data?<>
     {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
     <Stack flexDirection={compact?'column':'row'} gap="sm">
