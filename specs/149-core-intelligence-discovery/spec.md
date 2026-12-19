@@ -16,6 +16,15 @@ Customer consumes the ranked results with a bounded search input, delayed
 requests, stale-response protection and explicit retry on failure. Existing
 checkout validation remains authoritative. No model or paid provider is used.
 
+## Other role guidance
+
+Captain task priority now comes from Fulfillment, with custody work first and
+expiring offers next. The board hides offers that expire locally. Merchant
+catalogue exposes owner-derived stock attention and a direct review filter.
+Operator analytics links nonzero pending Store, support and settlement counts
+to their existing authorized sections. These are read-only suggestions and
+never change stock, assignments or financial records automatically.
+
 ## Acceptance and remaining work
 
 - Verify publication and Store scope, deterministic ranking, empty results,

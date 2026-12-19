@@ -40,3 +40,11 @@ test('selected barcode result follows sorted pages after clearing search',()=>{
  assert.equal(page,2);
  assert.equal(catalogPage(sorted,page).items.at(-1).id,1);
 });
+
+test('stock review includes only active offers with low or empty stock',()=>{
+ const {catalogNeedingStockReview}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/catalog-list.js'));
+ const items=[{id:1,available:true,stockQty:0,stockAttention:'empty'},{id:2,available:true,stockQty:3,stockAttention:'low'},
+  {id:3,available:true,stockQty:4},{id:4,available:false,stockQty:0}];
+ assert.deepEqual(catalogNeedingStockReview(items).map(i=>i.id),[1,2]);
+ assert.equal(items.length,4);
+});

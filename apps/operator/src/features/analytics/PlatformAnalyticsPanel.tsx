@@ -189,6 +189,26 @@ export function PlatformAnalyticsPanel({
         />
       ) : null}
 
+      {data ? (
+        <Card title="أعمال تحتاج مراجعة">
+          <Space orientation="vertical" size="small" style={{ width: "100%" }}>
+            {[
+              { count: data.platform.pendingStores, label: "متاجر بانتظار المراجعة", target: "stores" },
+              { count: data.platform.openSupportCases, label: "حالات دعم مفتوحة", target: "support" },
+              { count: data.platform.unsettledOrders, label: "طلبات بانتظار التسوية", target: "ledger" },
+            ].filter(item => item.count > 0).map(item => (
+              <Space key={item.target} style={{ width: "100%", justifyContent: "space-between" }}>
+                <Typography.Text>{item.label} · {item.count}</Typography.Text>
+                <Button size="small" onClick={() => onNavigate(item.target)}>فتح القسم</Button>
+              </Space>
+            ))}
+            {data.platform.pendingStores + data.platform.openSupportCases + data.platform.unsettledOrders === 0
+              ? <Typography.Text type="secondary">لا توجد عناصر معلقة في هذه الأقسام حاليًا.</Typography.Text>
+              : null}
+          </Space>
+        </Card>
+      ) : null}
+
       <Card title="ملخص المنصة المباشر">
         {loading && !data ? (
           <Skeleton active paragraph={{ rows: 2 }} />

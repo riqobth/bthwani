@@ -85,16 +85,25 @@ func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, in
 }
 
 func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
+	var attention *httpapi.CatalogItemStockAttention
+	if available && stockQty <= 3 {
+		value := httpapi.Low
+		if stockQty == 0 {
+			value = httpapi.Empty
+		}
+		attention = &value
+	}
 	return httpapi.CatalogItem{
-		Id:         id,
-		StoreId:    storeID,
-		Title:      title,
-		Unit:       unit,
-		PriceMinor: priceMinor,
-		Currency:   currency,
-		StockQty:   stockQty,
-		Available:  available,
-		Revision:   strconv.FormatInt(revision, 10),
+		StockAttention: attention,
+		Id:             id,
+		StoreId:        storeID,
+		Title:          title,
+		Unit:           unit,
+		PriceMinor:     priceMinor,
+		Currency:       currency,
+		StockQty:       stockQty,
+		Available:      available,
+		Revision:       strconv.FormatInt(revision, 10),
 	}
 }
 

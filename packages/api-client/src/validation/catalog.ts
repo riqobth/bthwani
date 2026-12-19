@@ -23,7 +23,11 @@ export function parseOffer(value:unknown):Offer{
  return {...base,centralStockQty:value.centralStockQty,pickupStock};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
+ if(!record(value)||Array.isArray(value)||(Object.keys(value).length!==9&&Object.keys(value).length!==10)||
+  (Object.hasOwn(value,'stockAttention')&&
+   (!value.available||(value.stockAttention!=='empty'&&value.stockAttention!=='low')||
+    (value.stockAttention==='empty'?value.stockQty!==0:typeof value.stockQty!=='number'||value.stockQty<1||value.stockQty>3)))||
+  (Object.keys(value).length===10&&!Object.hasOwn(value,'stockAttention'))||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.priceMinor)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   typeof value.stockQty!=='number'||!Number.isInteger(value.stockQty)||value.stockQty<0||value.stockQty>2147483647||
@@ -38,6 +42,7 @@ export function parseCatalogItem(value:unknown):CatalogItem{
   currency:value.currency,
   stockQty:value.stockQty,
   available:value.available,
+  ...(value.stockAttention==='empty'||value.stockAttention==='low'?{stockAttention:value.stockAttention}:{}),
   revision:value.revision
  };
 }

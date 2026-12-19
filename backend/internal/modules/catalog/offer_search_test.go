@@ -78,3 +78,22 @@ func TestPublicOfferSearchRanksAuthorizedPickupReadback(t *testing.T) {
 		t.Fatalf("unexpected response %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestCatalogStockAttentionUsesCurrentOwnerStock(t *testing.T) {
+	for _, tc := range []struct {
+		quantity  int32
+		available bool
+		want      string
+	}{
+		{0, true, "empty"}, {1, true, "low"}, {3, true, "low"}, {4, true, ""}, {0, false, ""}, {2, false, ""},
+	} {
+		item := catalogItemFromOwner(1, 2, "أرز", "كيلو", 100, "YER", tc.quantity, tc.available, 1)
+		got := ""
+		if item.StockAttention != nil {
+			got = string(*item.StockAttention)
+		}
+		if got != tc.want {
+			t.Errorf("stock %d available %v: got %q want %q", tc.quantity, tc.available, got, tc.want)
+		}
+	}
+}

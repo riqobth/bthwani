@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"sort"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -58,6 +59,22 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	return task
 }
 
+// Order active custody work before new offers. Offer expiry is still checked
+// at acceptance and the client hides expired offers while the board is open.
+func prioritizeCaptainTasks(tasks []httpapi.CaptainTask) {
+	rank := map[httpapi.DeliveryStatus]int{"picked_up": 0, "authorized": 1, "assigned": 2, "delivered": 3, "expired": 4, "offered": 5}
+	sort.SliceStable(tasks, func(i, j int) bool {
+		a, b := tasks[i], tasks[j]
+		if rank[a.Stage] != rank[b.Stage] {
+			return rank[a.Stage] < rank[b.Stage]
+		}
+		if a.Stage == "offered" && b.Stage == "offered" && a.OfferSeconds != nil && b.OfferSeconds != nil && *a.OfferSeconds != *b.OfferSeconds {
+			return *a.OfferSeconds < *b.OfferSeconds
+		}
+		return a.OrderId < b.OrderId
+	})
+}
+
 func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, params httpapi.ListCaptainTasksParams) {
 	subject, ok := a.subject(w, r)
 	if !ok {
@@ -74,6 +91,7 @@ func (a Fulfillment) ListCaptainTasks(w http.ResponseWriter, r *http.Request, pa
 	for _, row := range rows {
 		tasks = append(tasks, buildCaptainTask(row, includeSource, includePickup))
 	}
+	prioritizeCaptainTasks(tasks)
 	httpapi.WriteJSON(w, 200, tasks)
 }
 

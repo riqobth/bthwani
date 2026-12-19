@@ -8,7 +8,7 @@ import {Platform,View,useWindowDimensions} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {catalogBatchSlot} from './catalog-batch-slot';
-import {catalogPage,catalogPageSize,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
+import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
@@ -57,6 +57,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [packForm,setPackForm]=useState(false);
  const [documentForm,setDocumentForm]=useState(false);
  const [query,setQuery]=useState('');
+ const [stockReview,setStockReview]=useState(false);
  const [lookupOpen,setLookupOpen]=useState(false);
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
@@ -65,7 +66,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const activeItem=editingId??gtinItem??imageItem??activeSharedSource;
  const listLocked=activeItem!==null;
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
- const filtered=useMemo(()=>filterCatalog(ordered,query),[ordered,query]);
+ const needsStock=useMemo(()=>catalogNeedingStockReview(items),[items]);
+ const filtered=useMemo(()=>filterCatalog(stockReview?catalogNeedingStockReview(ordered):ordered,query),[ordered,query,stockReview]);
  const visible=catalogPage(filtered,page,activeItem);
  function search(value:string){
   if(listLocked)return;
@@ -77,7 +79,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  }
  function revealStock(id:number){
   if(listLocked)return;
-  setQuery('');setActionsId(null);
+  setQuery('');setStockReview(false);setActionsId(null);
   setPage(Math.max(0,Math.floor(ordered.findIndex(item=>item.id===id)/catalogPageSize)));
   onStock(id);
  }
@@ -136,6 +138,10 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
      <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
    </Row>:null}
+   <Button variant={stockReview?'tonal':'secondary'} selected={stockReview} disabled={listLocked}
+    onPress={()=>{setStockReview(v=>!v);setPage(0);setActionsId(null);onCloseStock()}}>
+    {stockReview?'عرض جميع المنتجات':`مراجعة المخزون المنخفض (${needsStock.length})`}
+   </Button>
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}
@@ -156,8 +162,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
       <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
       <Row gap="xs" flexWrap="wrap">
        <Badge tone={item.available?'success':'warning'}>{item.available?'متاح للبيع':'موقوف مؤقتًا'}</Badge>
-       {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
-        item.stockQty<=3?<Badge tone="warning">مخزون منخفض</Badge>:null}
+       {item.stockAttention==='empty'?<Badge tone="danger">نفد المخزون</Badge>:
+        item.stockAttention==='low'?<Badge tone="warning">مخزون منخفض</Badge>:null}
       </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}

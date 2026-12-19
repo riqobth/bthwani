@@ -2695,6 +2695,11 @@ export interface components {
             stockQty: number;
             available: boolean;
             revision: string;
+            /**
+             * @description Present for active offers with zero or at most three available units.
+             * @enum {string}
+             */
+            stockAttention?: "empty" | "low";
         };
         CreateCatalogItemInput: {
             /** Format: uuid */

@@ -2497,3 +2497,18 @@ test('catalog search validates scope and preserves server ranking',async()=>{
   fixture({},503);await assert.rejects(api.searchStoreOffers(7,'ارز'),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('catalog stock signals are validated against current owner quantities',async()=>{
+ try{
+  const item={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:0,available:true,revision:'1'};
+  const api=client('native');
+  fixture([{...item,stockAttention:'empty'}]);
+  assert.equal((await api.items(native,7))[0].stockAttention,'empty');
+  fixture([{...item,stockQty:3,stockAttention:'low'}]);
+  assert.equal((await api.items(native,7))[0].stockAttention,'low');
+  for(const invalid of [{...item,stockAttention:'low'},{...item,available:false,stockAttention:'empty'},
+   {...item,stockQty:4,stockAttention:'low'},{...item,stockAttention:'unknown'}]){
+   fixture([invalid]);await assert.rejects(api.items(native,7),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
