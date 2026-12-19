@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,EmptyState,Field,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {searchMissionHistoryPage} from './mission-history-search';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -34,13 +34,9 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
    <SkeletonCard lines={2}/>
   </Stack>:page===null?
    <Banner tone="warning">تعذّر تحميل سجل المهام.</Banner>:page?.items.length===0?
-   <Stack background="surface" radius="card" padding="xl" gap="md">
-    <Stack background="tint" radius="medium" padding="md" alignSelf="flex-start">
-     <Feather name="check-circle" size={30} color={theme.accent}/>
-    </Stack>
-    <Body emphasis="strong" role="status">لا توجد مهام مكتملة في هذه الصفحة.</Body>
-    <Body color="muted">ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب.</Body>
-   </Stack>:null}
+   <EmptyState icon={<Feather name="check-circle" size={28} color={theme.accent}/>} role="status"
+    title="لا توجد مهام مكتملة في هذه الصفحة."
+    description="ستظهر مهام التوصيل هنا بعد تأكيد العميل استلام الطلب."/>:null}
   {page?.items.length?<Stack gap="xs">
    <Field label="البحث برقم الطلب أو المتجر في هذه الصفحة" value={query} disabled={loading} onChangeText={setQuery} keyboardType="numeric"/>
    {query?<Button compact variant="ghost" disabled={loading} onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}

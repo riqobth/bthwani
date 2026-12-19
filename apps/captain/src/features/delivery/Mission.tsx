@@ -4,7 +4,7 @@ import {directionsUrl,missionDestination} from './mission-directions';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session} from '@bthwani/api-client';
@@ -87,13 +87,13 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
     <Button disabled={busy} onPress={openDirections}>مشاركة العنوان وفتح الخرائط</Button>
     <Button variant="ghost" onPress={()=>setDirectionsFor(undefined)}>إلغاء</Button>
    </>:<Button variant="secondary" disabled={busy} onPress={()=>{setDirectionsError('');setDirectionsFor(directionKey)}}>الاتجاهات إلى {stage==='authorized'?'نقطة الاستلام':'نقطة التسليم'}</Button>}
-   {directionsError?<Body role="status" color="warning">{directionsError}</Body>:null}
+   {directionsError?<Banner tone="warning" role="status">{directionsError}</Banner>:null}
   </Stack>:null}
   {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>
     <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
     <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>
-    {trackingError?<Body role="status" color="warning">{trackingError}</Body>:null}
+    {trackingError?<Banner tone="warning" role="status">{trackingError}</Banner>:null}
    </>:null}
    <Button variant="secondary" disabled={busy} onPress={()=>setShowLocation(!showLocation)}>{showLocation?'إغلاق الخريطة':'عرض موقعي على الخريطة'}</Button>
    {showLocation?<TaskLocation/>:null}

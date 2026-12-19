@@ -66,6 +66,11 @@ async function run(){
     await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
+    await page.goto(url+'/#/stores/1');
+    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await page.getByText('تصفية على طلب المتجر رقم #1',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'عرض جميع الطلبات',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');
    }
    await page.close();
   }

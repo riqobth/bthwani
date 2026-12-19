@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {type ActiveServiceArea,type PublishedStore} from '@bthwani/api-client';
-import {Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
@@ -135,10 +135,8 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'secondary'}
       onPress={()=>setOrder(value)}>{label}</Button>)}
    </Row>:null}
-   {!stores.length?<Stack background="surface" radius="card" padding="xl" gap="sm">
-    <ItemTitle align="center">لا توجد متاجر مطابقة.</ItemTitle>
-    {query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:null}
-   </Stack>:null}
+   {!stores.length?<EmptyState align="center" icon={<Feather name="search" size={24} color={t.accent}/>}
+    title="لا توجد متاجر مطابقة." action={query?<Button variant="ghost" onPress={()=>onQuery('')}>مسح البحث</Button>:undefined}/>:null}
    <View style={{flexDirection:wide?'row':'column',flexWrap:'wrap',gap:12}}>
     {result.items.map(store=>{
      const cartItemsCount=Object.keys(carts[store.id]??{}).length;

@@ -64,7 +64,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
   {title:'المتجر',dataIndex:'name',render:(name,s)=><div><Typography.Text strong>{name}</Typography.Text><div>{s.city}</div></div>},
   {title:'رقم المتجر',dataIndex:'id',render:id=>'#'+id},
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار المراجعة</Tag>},
-  {title:'الإجراء',render:()=> <Button size="small" onClick={()=>onNavigate('stores')}>عرض القائمة</Button>},
+  {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض القائمة</Button>},
  ];
  return <div className="operator-overview">
   <div className="operator-metrics">

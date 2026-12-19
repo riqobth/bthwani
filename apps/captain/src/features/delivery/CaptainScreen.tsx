@@ -5,7 +5,7 @@ import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import {Body,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import type {CaptainMissionHistoryPage,CaptainTask,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
@@ -62,10 +62,8 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
      {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
-      <Stack background="surface" padding="lg" radius="card" gap="xs">
-       <Body emphasis="strong">لا توجد عروض الآن</Body>
-       <Body color="muted">تظهر العروض الجديدة عند توفرها أثناء استقبال العروض.</Body>
-      </Stack>}
+      <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
+       description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>
    </View>
   </Stack>

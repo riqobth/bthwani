@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -18,6 +18,8 @@ interface StoreReviewQueueProps {
   session: Session;
   submissions: StoreSubmission[];
   loading: boolean;
+  initialStoreId?: number;
+  onClearStoreFilter?: () => void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -28,6 +30,8 @@ export function StoreReviewQueue({
   session,
   submissions,
   loading,
+  initialStoreId,
+  onClearStoreFilter,
   onReload,
   onUnauthorized,
   onForbidden,
@@ -35,6 +39,9 @@ export function StoreReviewQueue({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  useEffect(() => {
+    if (initialStoreId !== undefined) setQuery('');
+  }, [initialStoreId]);
   const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -186,11 +193,27 @@ export function StoreReviewQueue({
   const trimmedQuery = query.trim();
   const visibleSubmissions = trimmedQuery
     ? submissions.filter((s) => matchesOperatorSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
-    : submissions;
+    : initialStoreId !== undefined
+      ? submissions.filter((s) => s.id === initialStoreId)
+      : submissions;
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      {initialStoreId !== undefined && !trimmedQuery ? (
+        <Alert
+          type="info"
+          showIcon
+          title={`تصفية على طلب المتجر رقم #${initialStoreId}`}
+          action={
+            onClearStoreFilter ? (
+              <Button size="small" onClick={onClearStoreFilter}>
+                عرض جميع الطلبات
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
       <div className="operator-overview-toolbar" style={{ marginBottom: 0 }}>
         <Input
           prefix={<OperatorIcon name="search" size={17} />}

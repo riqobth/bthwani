@@ -40,8 +40,9 @@ type Props = {
   loadingQueue: boolean;
   activeKey: string;
   storeTarget?: {id:number};
+  storeReviewTarget?: number;
   supportTarget?: number;
-  onNavigate: (key:string,caseId?:number)=>void;
+  onNavigate: (key:string,targetId?:number)=>void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -52,6 +53,7 @@ export function OperatorPanels({
   loadingQueue,
   activeKey,
   storeTarget,
+  storeReviewTarget,
   supportTarget,
   onNavigate,
   onReload,
@@ -77,6 +79,8 @@ export function OperatorPanels({
                 session={BROWSER_SESSION}
                 submissions={submissions}
                 loading={loadingQueue}
+                initialStoreId={storeReviewTarget}
+                onClearStoreFilter={() => onNavigate("stores")}
                 onReload={loadQueue}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}

@@ -114,3 +114,14 @@ export function SkeletonCard({lines=3}:{lines?:number}){
    <Skeleton key={`skeleton-line-${row}`} width={skeletonWidths[(row-1)%skeletonWidths.length]} height={row===1?18:14}/>)}
  </Stack>;
 }
+export function EmptyState({icon,title,description,action,role,align='start'}:{
+ icon?:ReactNode;title:string;description?:string;action?:ReactNode;role?:'status'|'alert';align?:'start'|'center';
+}){
+ const centered=align==='center';
+ return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="xl" gap="sm" alignItems={centered?'center':undefined}>
+  {icon?<Stack background="tint" radius="medium" padding="md" alignSelf={centered?'center':'flex-start'}>{icon}</Stack>:null}
+  <ItemTitle align={centered?'center':undefined} role={role}>{title}</ItemTitle>
+  {description?<Body color="muted" align={centered?'center':undefined}>{description}</Body>:null}
+  {action}
+ </Stack>;
+}

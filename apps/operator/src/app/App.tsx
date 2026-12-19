@@ -40,9 +40,11 @@ export function App() {
   const routerNavigate=useNavigate();
   const routeParts=location.pathname.replace(/^\/+|\/+$/g,'').split('/').filter(Boolean);
   const firstSegment=routeParts[0];
-  const active=firstSegment==='support'?'support':firstSegment&&validSections.has(firstSegment)?firstSegment:'overview';
+  const active=firstSegment==='support'?'support':firstSegment==='stores'?'stores':firstSegment&&validSections.has(firstSegment)?firstSegment:'overview';
   const supportCaseId=firstSegment==='support'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
   const supportTarget=supportCaseId!==null?supportCaseId:undefined;
+  const storeRouteId=firstSegment==='stores'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
+  const storeReviewTarget=storeRouteId!==null?storeRouteId:undefined;
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
   const [overviewStore,setOverviewStore]=useState<{id:number}>();
@@ -94,8 +96,8 @@ export function App() {
     );
   }
 
-  const navigate=(key:string,caseId?:number)=>{
-   void routerNavigate(key==='support'&&caseId!==undefined?`/support/${caseId}`:`/${key}`);
+  const navigate=(key:string,targetId?:number)=>{
+   void routerNavigate((key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");setOverviewStore(undefined);window.scrollTo({top:0});
   };
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+operatorBrand+')'}}>
@@ -156,7 +158,7 @@ export function App() {
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
-          activeKey={active} storeTarget={overviewStore} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} storeTarget={overviewStore} storeReviewTarget={storeReviewTarget} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>
