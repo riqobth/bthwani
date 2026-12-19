@@ -1,6 +1,6 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
-import { Badge, Button, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
@@ -24,6 +24,7 @@ export function CustomerOrderSummary({order}:{order:Order}){
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}</Body>)}
+  {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
@@ -37,7 +38,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
  const canRequestDelivery=order.handoverMethod==='delivery';
- return <Stack radius="card" padding="lg" gap="md" background="surface">
+ return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order}/>
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
@@ -69,5 +70,5 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Button disabled={busy||provedCode===null} variant="primary"
     onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}
- </Stack>;
+ </Card>;
 }

@@ -2673,6 +2673,7 @@ export interface components {
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
             pickupSelection?: components["schemas"]["PickupSelection"];
+            couponCode?: string;
         };
         OrderLineItem: {
             /** Format: int64 */
@@ -2711,6 +2712,23 @@ export interface components {
             pickupLocation?: components["schemas"]["PickupLocation"];
             afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
             returnedItems?: components["schemas"]["ReturnInspection"][];
+            appliedCoupon?: components["schemas"]["AppliedOrderCoupon"];
+        };
+        AppliedOrderCoupon: {
+            code: string;
+            title: string;
+            /** @enum {string} */
+            fundingSource: "merchant";
+            /** @enum {string} */
+            discountType: "fixed_minor" | "percent_bps";
+            /** Format: int64 */
+            discountValue: number;
+            /** Format: int64 */
+            subtotalMinor: number;
+            /** Format: int64 */
+            discountMinor: number;
+            /** Format: int64 */
+            finalTotalMinor: number;
         };
         OrderCancelInput: {
             revision: string;
@@ -3084,6 +3102,7 @@ export interface components {
             /** @description Which Captain pool handles delivery. Omission preserves the Store Captain route for existing clients. */
             deliverySource?: components["schemas"]["DeliverySource"];
             pickupSelection?: components["schemas"]["PickupSelection"];
+            couponCode?: string;
         };
         CheckoutAttemptClosure: {
             /** Format: uuid */

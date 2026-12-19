@@ -44,6 +44,9 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 		if err := attachReturnInspections(&order, row.ReturnedItems); err != nil {
 			return nil, err
 		}
+		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {
+			return nil, err
+		}
 		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
 		order.PaymentStatus = &payment
 		out = append(out, order)
@@ -80,6 +83,9 @@ func (a Commerce) readStoreOrderRows(ctx context.Context, params commercequeries
 			return nil, err
 		}
 		if err := attachReturnInspections(&order, row.ReturnedItems); err != nil {
+			return nil, err
+		}
+		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {
 			return nil, err
 		}
 		out = append(out, order)

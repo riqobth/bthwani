@@ -6,16 +6,30 @@ import (
 	"strconv"
 
 	"encoding/json"
+	"strings"
 	"github.com/google/uuid"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 	"unicode/utf8"
 )
 
+func validCouponCodeSyntax(code string) bool {
+	if len(code) < 3 || len(code) > 32 {
+		return false
+	}
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -83,6 +97,15 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
 	}
 
+	if couponRaw, hasCoupon := fields["couponCode"]; hasCoupon {
+		rawCode, okC := couponRaw.(string)
+		norm := strings.ToUpper(strings.TrimSpace(rawCode))
+		if !okC || !validCouponCodeSyntax(norm) {
+			return out, nil, nil, false
+		}
+		out.CouponCode = &norm
+	}
+
 	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
 	itemIDs := make([]int64, 0, len(rawItems))
 	quantities := make([]int32, 0, len(rawItems))
@@ -131,6 +154,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,
 		PickupSelection:     out.PickupSelection,
+		CouponCode:          out.CouponCode,
 	}, itemIDs, quantities, true
 }
 

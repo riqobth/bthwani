@@ -10,7 +10,7 @@ import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { reviewCart,shortageAtLocation } from '../cart/cart';
 import { acceptsOrders,supportsDelivery } from "../discovery/store-search";
-import { CouponPreview } from './CouponPreview';
+import { CouponPreview,type AppliedCouponPreview } from './CouponPreview';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -51,7 +51,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
+export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string};
 
 export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
  api?:ReturnType<typeof productClient>;review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
@@ -65,6 +65,9 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
  const [recipientName,setRecipientName]=useState('');
  const [street,setStreet]=useState<{areaId:number;value:string}>();
  const [pickupSelection,setPickupSelection]=useState<PickupSelection>();
+ const couponScope=`${store.id}:${review.total ?? ''}:${review.currency ?? ''}`;
+ const [couponState,setCouponState]=useState<{scope:string;coupon:AppliedCouponPreview}|null>(null);
+ const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
  const canOrder=acceptsOrders(store);
  const requiresPickup=review.valid&&review.total===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
@@ -89,9 +92,10 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
  const stalePickup=effectiveMethod==='pickup'&&pickupSelection!==undefined&&
   !branches.some(location=>location.branchId===pickupSelection.branchId&&location.revision===pickupSelection.revision);
  const locationShort=review.valid&&shortageAtLocation(review.items,offers,effectiveMethod==='pickup'?pickupSelection?.branchId:undefined);
- const checkoutChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
+ const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
+ const checkoutChoice:CheckoutChoice=appliedCoupon?{...baseChoice,couponCode:appliedCoupon.code}:baseChoice;
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
@@ -111,8 +115,8 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
   {review.tooMany?<Body role="alert" color="danger">لا يمكن أن يتجاوز الطلب 50 صنفًا.</Body>:null}
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
-   {review.valid&&review.total!==null?<ReviewedTotal total={review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
-   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked}/>:null}
+   {review.valid&&review.total!==null?<ReviewedTotal total={appliedCoupon?appliedCoupon.finalSubtotalMinor:review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked} onApplied={coupon=>setCouponState(coupon?{scope:couponScope,coupon}:null)}/>:null}
    {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
     store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:

@@ -24449,6 +24449,12 @@
           },
           "pickupSelection": {
             "$ref": "#/components/schemas/PickupSelection"
+          },
+          "couponCode": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
           }
         }
       },
@@ -24592,6 +24598,68 @@
             "items": {
               "$ref": "#/components/schemas/ReturnInspection"
             }
+          },
+          "appliedCoupon": {
+            "$ref": "#/components/schemas/AppliedOrderCoupon"
+          }
+        }
+      },
+      "AppliedOrderCoupon": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "title",
+          "fundingSource",
+          "discountType",
+          "discountValue",
+          "subtotalMinor",
+          "discountMinor",
+          "finalTotalMinor"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "fundingSource": {
+            "type": "string",
+            "enum": [
+              "merchant"
+            ]
+          },
+          "discountType": {
+            "type": "string",
+            "enum": [
+              "fixed_minor",
+              "percent_bps"
+            ]
+          },
+          "discountValue": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "subtotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "discountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "finalTotalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -26000,6 +26068,12 @@
           },
           "pickupSelection": {
             "$ref": "#/components/schemas/PickupSelection"
+          },
+          "couponCode": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$"
           }
         }
       },

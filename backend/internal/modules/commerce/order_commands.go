@@ -3,8 +3,10 @@ package commerce
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -36,6 +38,10 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	if input.DeliveryDestination != nil && (order.DeliveryDestination.ServiceAreaId != input.DeliveryDestination.ServiceAreaId ||
 		order.DeliveryDestination.Address != input.DeliveryDestination.Address ||
 		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName) {
+		return false
+	}
+	if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
+		(input.CouponCode != nil && strings.ToUpper(strings.TrimSpace(*input.CouponCode)) != order.AppliedCoupon.Code) {
 		return false
 	}
 	if input.Items[0].Expected == nil {
@@ -119,6 +125,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		parsed, _ := strconv.ParseInt(input.PickupSelection.Revision, 10, 64)
 		pickupRevision = pgtype.Int8{Int64: parsed, Valid: true}
 	}
+	var couponCode pgtype.Text
+	if input.CouponCode != nil {
+		couponCode = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*input.CouponCode)), Valid: true}
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -131,8 +141,14 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		RecipientName:   recipientName,
 		DeliverySource:  deliverySource,
 		PickupBranch:    branch, PickupRevision: pickupRevision,
+		CouponCode: couponCode,
 	})
+	var pgErr *pgconn.PgError
 	switch {
+	case errors.As(err, &pgErr) && pgErr.Code == "22023":
+		httpapi.WriteError(w, 400)
+	case errors.As(err, &pgErr) && pgErr.Code == "40001":
+		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	case orderID == -4:

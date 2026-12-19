@@ -40,6 +40,7 @@ export type HandoverMethod=components['schemas']['HandoverMethod'];
 export type DeliverySource=components['schemas']['DeliverySource'];
 export type DeliveryDestinationInput=components['schemas']['DeliveryDestinationInput'];
 export type OrderDeliveryDestination=components['schemas']['OrderDeliveryDestination'];
+export type AppliedOrderCoupon=components['schemas']['AppliedOrderCoupon'];
 export type OrderTransitionInput=components['schemas']['OrderTransitionInput'];
 export type WalletBalance=components['schemas']['WalletBalance'];
 export type StoreSubmission=components['schemas']['StoreSubmission'];

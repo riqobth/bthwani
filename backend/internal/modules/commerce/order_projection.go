@@ -84,5 +84,17 @@ func attachAfterDeliveryReview(order *httpapi.Order, raw []byte) error {
 	return nil
 }
 
+func attachAppliedCoupon(order *httpapi.Order, raw []byte) error {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var snap httpapi.AppliedOrderCoupon
+	if json.Unmarshal(raw, &snap) != nil || snap.Code == "" || snap.DiscountMinor < 0 || snap.FinalTotalMinor != order.TotalMinor {
+		return errors.New("invalid applied coupon snapshot")
+	}
+	order.AppliedCoupon = &snap
+	return nil
+}
+
 // The projections return order headers and lines in one PostgreSQL statement,
 // so a read cannot mix snapshots or make one database trip per order.

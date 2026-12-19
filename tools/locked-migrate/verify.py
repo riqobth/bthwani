@@ -851,6 +851,17 @@ try:
         pub_list=json.loads(sql("SELECT content.list_published_banners()"))
         check("v116 published banner list returns only published rows ordered by sort_order",
               len(pub_list)==1 and pub_list[0]["id"]==json.loads(banner_pub)["id"] and json.loads(banner_draft)["status"]=="draft")
+        result=finish(start(migrations,117))
+        if result[0]: print("Order coupon redemption migration diagnostic",result[2][-2000:],flush=True)
+        check("v117 installs order coupon redemption without exposing raw table",
+              result[0]==0 and version()=="117" and
+              sql("SELECT has_function_privilege('scope_runtime','commerce.create_order_with_coupon(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,text,uuid,bigint,text)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','promotions.order_redemption_for_customer(uuid,bigint)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','promotions.order_redemption_for_store(uuid,bigint,bigint)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','promotions.redeem_order_coupon(bigint,text,bigint)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','UPDATE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

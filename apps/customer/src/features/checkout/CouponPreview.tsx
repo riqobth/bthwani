@@ -18,15 +18,23 @@ const reasonMessages: Record<string, string> = {
   invalid_subtotal: 'تعذّر التحقق من قيمة السلة.',
 };
 
+export type AppliedCouponPreview = {
+  code: string;
+  title: string;
+  discountMinor: number;
+  finalSubtotalMinor: number;
+};
+
 type Props = {
   api: ReturnType<typeof productClient>;
   storeId: number;
   subtotalMinor: number;
   currency: string;
   disabled?: boolean;
+  onApplied?: (coupon: AppliedCouponPreview | null) => void;
 };
 
-export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false }: Props) {
+export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled = false, onApplied }: Props) {
   const [code, setCode] = useState('');
   const scope = useMemo(() => ({ api, storeId, subtotalMinor, currency }), [api, storeId, subtotalMinor, currency]);
   const [preview, setPreview] = useState<(
@@ -50,8 +58,19 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
         currency,
       });
       setPreview(previous => previous === pending ? { status: 'ready', scope, result } : previous);
+      if (result.valid && result.code) {
+        onApplied?.({
+          code: result.code,
+          title: result.title ?? result.code,
+          discountMinor: result.discountMinor,
+          finalSubtotalMinor: result.finalSubtotalMinor,
+        });
+      } else {
+        onApplied?.(null);
+      }
     } catch {
       setPreview(previous => previous === pending ? { status: 'failed', scope } : previous);
+      onApplied?.(null);
     }
   }
 
@@ -71,6 +90,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
           onChangeText={value => {
             setCode(value);
             setPreview(null);
+            onApplied?.(null);
           }}
         />
         <Button
@@ -93,7 +113,7 @@ export function CouponPreview({ api, storeId, subtotalMinor, currency, disabled 
               {`الخصم التقديري: \u2066${formatMoney(result.discountMinor, currency)}\u2069 · بعد الخصم: \u2066${formatMoney(result.finalSubtotalMinor, currency)}\u2069`}
             </Body>
             <Body size="caption" color="muted">
-              ممولة من التاجر · معاينة فقط ولا يُخصم تلقائيًا عند تأكيد الطلب بعد.
+              ممولة من التاجر · سيُطبَّق الخصم تلقائيًا عند تأكيد الطلب.
             </Body>
           </Stack>
         </Banner>

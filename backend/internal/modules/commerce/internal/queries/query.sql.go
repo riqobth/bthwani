@@ -80,11 +80,12 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 }
 
 const createOrder = `-- name: CreateOrder :one
-SELECT commerce.create_order_with_pickup($1::uuid, $2::bigint,
+SELECT commerce.create_order_with_coupon($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
  $6::text, $7::bigint,
  $8::text, $9::text,
- $10::text,$11::uuid,$12::bigint)::bigint AS order_id
+ $10::text,$11::uuid,$12::bigint,
+ $13::text)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
@@ -100,6 +101,7 @@ type CreateOrderParams struct {
 	DeliverySource  pgtype.Text
 	PickupBranch    pgtype.UUID
 	PickupRevision  pgtype.Int8
+	CouponCode      pgtype.Text
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -116,6 +118,7 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.DeliverySource,
 		arg.PickupBranch,
 		arg.PickupRevision,
+		arg.CouponCode,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)
@@ -262,7 +265,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -306,6 +310,7 @@ type ReadCustomerOrdersRow struct {
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	AppliedCoupon           []byte
 	Items                   []byte
 }
 
@@ -344,6 +349,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.AppliedCoupon,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -437,7 +443,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -482,6 +489,7 @@ type ReadStoreOrdersRow struct {
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	AppliedCoupon           []byte
 	Items                   []byte
 }
 
@@ -520,6 +528,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.AppliedCoupon,
 			&i.Items,
 		); err != nil {
 			return nil, err
