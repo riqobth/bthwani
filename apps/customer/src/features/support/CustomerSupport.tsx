@@ -108,8 +108,8 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
   {creating||detail?.case.state==='open'?<Stack gap="sm">
    {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={setSubject} disabled={!!command||busy}/>:null}
    <Field label={creating?'وصف المشكلة':'الرد'} value={body} onChangeText={setBody} disabled={!!command||busy} multiline/>
-   {subject&&creating&&!titleValid?<Body role="alert" color="warning">أدخل عنوانًا دون فواصل أسطر، حتى 120 حرفًا.</Body>:null}
-   {body&&!bodyValid?<Body role="alert" color="warning">أدخل نصًا دون فواصل أسطر، حتى 1000 حرف.</Body>:null}
+   {subject&&creating&&!titleValid?<Body role="alert" color="warning">أدخل عنوانًا دون فواصل أسطر أو محارف غير صالحة، حتى 120 حرفًا.</Body>:null}
+   {body&&!bodyValid?<Body role="alert" color="warning">أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.</Body>:null}
    <Button disabled={busy||!bodyValid||creating&&!titleValid} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>
   </Stack>:null}
  </Stack>;

@@ -38,7 +38,7 @@ await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('سطر أول\nسطر ثان');
-await buyer.getByText('أدخل نصًا دون فواصل أسطر، حتى 1000 حرف.',{exact:true}).waitFor();
+await buyer.getByText('أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.',{exact:true}).waitFor();
 assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isDisabled(),true);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('وصف اختبار الدعم المحلي');
 assert.equal(await buyer.getByRole('button',{name:'إرسال الحالة',exact:true}).isEnabled(),true);

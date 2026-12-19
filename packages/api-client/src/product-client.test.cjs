@@ -1914,3 +1914,10 @@ test('Store activity validates scope, period and counts and preserves denial',as
   assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('message text rejects malformed Unicode rejected by the server',()=>{
+ const {validOrderMessageBody}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ for(const value of ['مرحبا','طلب 📦','a'.repeat(1000)])assert.equal(validOrderMessageBody(value),true);
+ for(const value of ['\ufffd','\ud800','\udfff','a\nb','a\u0085b','a'.repeat(1001)])
+  assert.equal(validOrderMessageBody(value),false);
+});

@@ -16,7 +16,7 @@ export function validOrderMessageBody(body:string):boolean {
  const chars=Array.from(body);
  return chars.length>0&&chars.length<=1000&&body.trim()===body&&chars.every(char=>{
   const code=char.codePointAt(0)??0;
-  return code>=32&&(code<127||code>159);
+  return code>=32&&(code<127||code>159)&&code!==0xfffd&&(code<0xd800||code>0xdfff);
  });
 }
 export function validOrderAudio(value:unknown):value is OrderAudio {
