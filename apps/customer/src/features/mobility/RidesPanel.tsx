@@ -62,12 +62,17 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       ]);
       setRows(rides);
       setAreas(serviceAreas);
-      if (serviceAreas.length > 0) {
-        setPickupAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
-        setDropoffAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
+      const firstArea = serviceAreas[0];
+      if (firstArea) {
+        setPickupAreaId(prev => prev ?? firstArea.serviceAreaId);
+        setDropoffAreaId(prev => prev ?? firstArea.serviceAreaId);
       }
     } catch {
-      setError('تعذّر تحميل سجل الرحلات.');
+      setRows(null);
+      setAreas([]);
+      setPickupAreaId(undefined);
+      setDropoffAreaId(undefined);
+      setError('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.');
     } finally {
       setLoading(false);
     }
@@ -98,8 +103,13 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       setPickupAddress('');
       setDropoffAddress('');
       setNotice(`تم إرسال طلب الرحلة #${created.id}.`);
-    } catch {
-      setError('تعذّر إرسال طلب الرحلة.');
+    } catch (e) {
+      if (e instanceof ServiceError && [400, 403].includes(e.status)) {
+        setError('لم يُقبل طلب الرحلة. تحقّق من البيانات وأهلية الحساب.');
+      } else {
+        setError('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.');
+        try {setRows(await client.customerRides(session));} catch {setRows(null);}
+      }
     } finally {
       setBusy(false);
     }
@@ -176,6 +186,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
+        {!loading && rows === null ? <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل بيانات الرحلات</Button> : null}
       </Stack>
 
       <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
@@ -185,7 +196,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
         </Row>
         {loading && !rows ? (
           <SkeletonCard lines={2} />
-        ) : !rows || rows.length === 0 ? (
+        ) : rows === null ? null : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد رحلات بعد." description="اطلب أول رحلة ركاب من النموذج أعلاه." />
         ) : (
           rows.map(ride => (

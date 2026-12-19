@@ -1,0 +1,73 @@
+// Run against the isolated synthetic preview. Input contains origins and role credentials.
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {randomUUID} = require('node:crypto');
+const {launchBrowser} = require('../_shared/browser-launch.cjs');
+
+async function login(page,origin,credentials,role) {
+  await page.goto(origin + (role==='customer'?'/?account=1':'/?page=rides'));
+  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
+  await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  if(role==='customer') await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+  await page.getByTestId(`${role}-rides-panel`).waitFor();
+}
+
+async function verify() {
+  const {customerOrigin,captainOrigin,customer,captain} = JSON.parse(readFileSync(0,'utf8'));
+  assert.match(customerOrigin,/^http:\/\/customer\.localhost:[0-9]+$/);
+  assert.match(captainOrigin,/^http:\/\/captain\.localhost:[0-9]+$/);
+  const browser = await launchBrowser();
+  try {
+    const buyer = await browser.newPage();
+    const driver = await browser.newPage();
+    await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
+      ?route.fulfill({status:503,json:{error:'unavailable'}}):route.continue(),{times:1});
+    await login(buyer,customerOrigin,customer,'customer');
+    await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
+    await login(driver,captainOrigin,captain,'captain');
+    const marker = randomUUID().slice(0,8);
+    await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill(`نقطة اختبار ${marker}`);
+    await buyer.getByLabel('عنوان الوصول',{exact:true}).fill(`وجهة اختبار ${marker}`);
+    let ride;
+    let writes=0;
+    await buyer.route('**/mobility/rides',async route=>{
+      if(route.request().method()!=='POST')return route.continue();
+      assert.equal(++writes,1,'A lost response must not replay a ride request');
+      const response=await route.fetch();
+      assert.equal(response.status(),201);
+      ride=await response.json();
+      await route.abort();
+    });
+    await buyer.getByRole('button',{name:'طلب الرحلة',exact:true}).click();
+    await buyer.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.',{exact:true}).waitFor();
+    assert.ok(Number.isSafeInteger(ride?.id));
+    await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    const card = driver.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
+    for (const [label,status] of [
+      ['قبول الرحلة','assigned'],['وصلت لنقطة الانطلاق','arrived'],
+      ['بدء الرحلة','in_progress'],['إكمال الرحلة','completed'],
+    ]) {
+      if(status==='assigned') {
+        await driver.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+      }
+      const changed = driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${ride.id}/transition` && r.request().method()==='POST');
+      await card.getByRole('button',{name:label,exact:true}).click();
+      const result = await changed;
+      assert.equal(result.status(),200);
+      assert.equal((await result.json()).status,status);
+    }
+    await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+    await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
+    await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
+    assert.equal(writes,1);
+    await buyer.close();
+    await driver.close();
+    console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
+  } finally {
+    await browser.close();
+  }
+}
+verify().catch(error=>{console.error(error);process.exitCode=1;});
