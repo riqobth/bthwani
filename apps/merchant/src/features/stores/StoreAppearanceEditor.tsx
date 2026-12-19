@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react';
 import {defaultStoreAppearance,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient} from '@bthwani/api-client';
 import {Body,Button,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
+import {AccentPresets} from '../appearance/AccentPresets';
 
 export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}){
  const [data,setData]=useState<StoreAppearanceState>();
@@ -24,6 +25,7 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   }catch(error){setMessage(error instanceof ServiceError&&error.status===409?'تغيرت المسودة. أعد التحميل قبل المحاولة.':'تعذر تأكيد العملية. أعد التحميل للتحقق.')}
   finally{setBusy(false)}
  }
+ const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
  return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle>مظهر المتجر</ItemTitle>
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
@@ -33,10 +35,12 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
    {data.state==='published'&&data.publishedRevision===null?<Body color="muted">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Body>:null}
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
     variant={draft.template===template?'tonal':'secondary'} disabled={busy} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
-   <Field label="اللون بصيغة HEX" value={draft.accent} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
+   <Field label="اللون بصيغة HEX" value={draft.accent} disabled={busy} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
+   <AccentPresets value={draft.accent} disabled={busy} onSelect={accent=>setDraft({...draft,accent})}/>
    {validStoreAppearance(draft)?<><Body>معاينة رأس المتجر</Body><StoreHeader name={name} subtitle="واجهة المتجر" appearance={draft}/></>:<Body color="danger">اختر لوناً داكناً بتباين كافٍ مع الأبيض.</Body>}
    <Button disabled={busy||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>
-   <Button disabled={busy||data.state!=='draft'||JSON.stringify(draft)!==JSON.stringify(data.draft)||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
+   <Button disabled={busy||data.state!=='draft'||dirty||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
+   {data.state==='draft'&&dirty?<Body color="muted">احفظ المسودة أولًا قبل الإرسال للمراجعة.</Body>:null}
   </>}
   <Button disabled={busy} variant="ghost" onPress={()=>setRefresh(n=>n+1)}>إعادة التحميل</Button>
  </Stack>;

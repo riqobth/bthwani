@@ -1,14 +1,5 @@
 import {Button,Input,Space,Typography} from 'antd';
-import {defaultApplicationAccent} from '@bthwani/design-tokens';
-
-const PRESET_ACCENTS:{hex:string;label:string}[]=[
- {hex:defaultApplicationAccent,label:'الافتراضي'},
- {hex:'#2455E6',label:'أزرق'},
- {hex:'#176344',label:'أخضر'},
- {hex:'#633817',label:'بني'},
- {hex:'#1E3A5F',label:'كحلي'},
- {hex:'#7C2D12',label:'عنابي'},
-];
+import {appearanceAccentPresets,defaultApplicationAccent} from '@bthwani/design-tokens';
 
 type AccentFieldProps={
  value:string;
@@ -31,7 +22,7 @@ export function AccentField({value,valid,disabled,onChange,id='appearance-accent
    {showDefaultButton?<Button disabled={disabled} onClick={()=>onChange(defaultApplicationAccent)}>اللون الافتراضي</Button>:null}
   </Space>
   <Space wrap size="small" aria-label="ألوان جاهزة متوافقة">
-   {PRESET_ACCENTS.map(preset=>{
+   {appearanceAccentPresets.map(preset=>{
     const selected=normalized===preset.hex;
     return <Button key={preset.hex} size="small" disabled={disabled} aria-pressed={selected}
      type={selected?'primary':'default'} onClick={()=>onChange(preset.hex)}

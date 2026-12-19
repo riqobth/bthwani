@@ -3,6 +3,7 @@ import {ServiceError,type PersonalAppearance,type Session,type productClient} fr
 import {validApplicationAccent} from '@bthwani/design-tokens';
 import {Body,Button,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
 import {DesignPreview,useDesignAppearance} from '@bthwani/ui-expo/theme';
+import {AccentPresets} from './AccentPresets';
 
 export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:ReturnType<typeof productClient>;session:Session;onBusyChange?:(busy:boolean)=>void}){
  const {setPersonalAccent}=useDesignAppearance();
@@ -34,10 +35,11 @@ export function PersonalAppearanceEditor({client,session,onBusyChange}:{client:R
   <ItemTitle>مظهر تطبيق التاجر</ItemTitle>
   {message?<Body role="status">{message}</Body>:null}
   {data?data.allowed?<>
-   <Field label="اللون بصيغة HEX" value={accent} autoCapitalize="characters" onChangeText={v=>setAccent(v.toUpperCase())}/>
+   <Field label="اللون بصيغة HEX" value={accent} disabled={busy} autoCapitalize="characters" onChangeText={v=>setAccent(v.toUpperCase())}/>
+   <AccentPresets value={accent} disabled={busy} onSelect={setAccent}/>
    {validApplicationAccent(accent)?<DesignPreview accent={accent}><Stack gap="sm" background="canvas" padding="md" radius="card">
     <Body>معاينة المظهر</Body><Button variant="primary" onPress={()=>{}}>إجراء رئيسي</Button>
-   </Stack></DesignPreview>:null}
+   </Stack></DesignPreview>:<Body role="alert" color="danger">اختر لوناً بتباين كافٍ مع الأبيض.</Body>}
    <Row gap="sm" flexWrap="wrap">
     <Button variant="primary" disabled={busy||!validApplicationAccent(accent)} onPress={()=>void change(accent)}>حفظ اللون</Button>
     <Button disabled={busy||!data.accent} onPress={()=>void change(null)}>استخدام مظهر المشغل</Button>

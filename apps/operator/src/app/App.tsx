@@ -56,7 +56,7 @@ export function App() {
     return (
       <div style={{ maxWidth: layout.workspace.authWidth, margin: spacing.page+'px auto', padding: spacing.lg }}>
         <Card>
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Alert
               type="error"
               showIcon
@@ -76,7 +76,7 @@ export function App() {
     return (
       <div style={{ maxWidth: layout.workspace.authWidth, margin: spacing.page+'px auto', padding: spacing.lg }}>
         <Card>
-          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
             <Alert type="error" showIcon title={bannerError ?? 'تعذر الاتصال بالخدمة.'} />
             <Button type="primary" onClick={() => void loadQueue()}>
               إعادة المحاولة

@@ -214,7 +214,7 @@ export function LedgerOverviewPanel({
   ];
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       {!ledgerReady && !loading ? <Alert type="warning" title="الدفتر غير محدّث. حدّث البيانات قبل تنفيذ التسوية." /> : null}
       {unknownSettlements.map(id => (

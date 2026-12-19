@@ -76,7 +76,7 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
 
  return (<>
       <Card size="small" title="حسابات دفتر الأستاذ">
-        <Space direction="vertical" style={{width:'100%'}}>
+        <Space orientation="vertical" style={{width:'100%'}}>
         <Input aria-label="البحث في الحسابات المحمّلة" placeholder="البحث في الحسابات المحمّلة" allowClear value={accountQuery} onChange={e=>setAccountQuery(e.target.value)}/>
         <Table<LedgerAccount>
           rowKey="id"
@@ -92,7 +92,7 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
         </Space>
       </Card>
       <Card size="small" title="آخر القيود المحاسبية">
-        <Space direction="vertical" style={{width:'100%'}}>
+        <Space orientation="vertical" style={{width:'100%'}}>
         <Input aria-label="البحث في القيود المحمّلة" placeholder="البحث في القيود المحمّلة" allowClear value={entryQuery} onChange={e=>setEntryQuery(e.target.value)}/>
         <Table<LedgerEntrySummary>
           rowKey="entryId"

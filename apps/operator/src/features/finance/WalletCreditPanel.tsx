@@ -153,7 +153,7 @@ export function WalletCreditPanel({
   return (
     <div className="operator-wallet-layout">
       <Card title="بيانات شحن محفظة العميل">
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           {error ? <Alert type="error" showIcon title={error} /> : null}
           {pending?<Alert type="warning" showIcon title="محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث."/>:null}
           {!storageKey&&error?<Button onClick={()=>setRecover(n=>n+1)}>إعادة التحقق من الحساب</Button>:null}

@@ -181,7 +181,7 @@ export function StoreReviewQueue({
   ];
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       <Table<StoreSubmission>
         rowKey="id"
@@ -231,7 +231,7 @@ export function StoreReviewQueue({
           </Button>,
         ]}
       >
-        <Space direction="vertical" size="small" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="small" style={{ width: '100%' }}>
           <label htmlFor="review-note-input">ملاحظة المراجعة</label>
           <Input.TextArea
             id="review-note-input"

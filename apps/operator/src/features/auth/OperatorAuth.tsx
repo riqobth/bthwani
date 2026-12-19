@@ -45,7 +45,7 @@ export function OperatorAuth({ client, onAuthenticated }: OperatorAuthProps) {
       }}
     >
       <Card style={{ width: '100%', maxWidth: layout.workspace.authWidth }}>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <div>
             <Typography.Title level={3} style={{ marginBottom: spacing.xs }}>
               لوحة المشغل — بثواني
