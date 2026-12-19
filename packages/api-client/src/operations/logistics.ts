@@ -45,7 +45,7 @@ function parseParcel(value: unknown): ParcelRequest {
 }
 
 export function logisticsOperations(context: ClientContext) {
-  const { api, headers, bounded } = context;
+  const { api, headers, bounded, writeHeaders } = context;
   return {
     customerParcels: (s: Session) =>
       bounded(async (signal): Promise<ParcelRequest[]> => {
@@ -53,6 +53,18 @@ export function logisticsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseParcel);
+      }),
+    getParcelSubmission: (s: Session, requestId: string) =>
+      bounded(async (signal): Promise<ParcelRequest | null> => {
+        if (!isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.GET("/logistics/parcels/submissions/{requestId}", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { requestId } },
+        });
+        if (r.response.status === 404) return null;
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseParcel(r.data);
       }),
     createParcelRequest: (s: Session, body: CreateParcelRequestInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
@@ -62,7 +74,7 @@ export function logisticsOperations(context: ClientContext) {
         }
         const r = await api.POST("/logistics/parcels", {
           signal,
-          headers: headers(s),
+          headers: writeHeaders(s),
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);

@@ -1205,6 +1205,11 @@ try:
           get(parcels,customer)==(200,[requested]))
     check('parcel starts with an unquoted durable request',st==201 and requested['status']=='requested' and requested.get('quoteMinor') is None)
     parcel_id=requested['id']
+    receipt=parcels+'/submissions/'+parcel['requestId']
+    check('owner can recover exact parcel while foreign and missing IDs return 404',
+          get(receipt,customer)==(200,requested) and get(receipt,other)[0]==404 and
+          get(parcels+'/submissions/13200000-0000-4000-8000-000000000099',customer)[0]==404 and
+          get(receipt)[0]==401)
     parcel_status=f'/operator/logistics/parcels/{parcel_id}/status'
     parcel_cancel=f'{parcels}/{parcel_id}/cancel'
     quote={'revision':1,'status':'quoted','quoteMinor':1500,'quoteCurrency':'YER','operatorNote':'عرض تجريبي'}
@@ -1225,7 +1230,7 @@ try:
     check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
           delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
     check('parcel replay after delivery returns the current receipt without re-creating',
-          call(url,parcels,'POST',parcel,token(customer))==(201,delivered) and get(parcels,customer)==(200,[delivered]))
+          call(url,parcels,'POST',parcel,token(customer))==(201,delivered) and get(receipt,customer)==(200,delivered) and get(parcels,customer)==(200,[delivered]))
     st,foreign=call(url,parcels,'POST',parcel,token(other))
     check('parcel request key and replay are private to their owner',
           st==201 and foreign['id']!=parcel_id and get(parcels,other)==(200,[foreign]) and

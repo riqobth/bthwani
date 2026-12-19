@@ -57,6 +57,8 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("backend/internal/modules/mobility/rides.go",
                      "apps/customer/src/features/logistics/ParcelsPanel.tsx",
                      "backend/database/migrations/00113_parcel_request_identity.sql",
+                     "backend/database/migrations/00114_parcel_submission_readback.sql",
+                     "apps/customer/src/features/logistics/parcel-checkpoint.ts",
                      "tests/journeys/mobility/ride-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("mobility-logistics",))

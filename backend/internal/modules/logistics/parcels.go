@@ -57,6 +57,35 @@ func (a Logistics) ListCustomerParcels(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteJSON(w, 200, rows)
 }
 
+func (a Logistics) GetParcelSubmission(w http.ResponseWriter, r *http.Request, requestID uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if requestID == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetParcelSubmission(r.Context(), queries.GetParcelSubmissionParams{
+		Subject:   pgtype.UUID{Bytes: subject, Valid: true},
+		RequestID: pgtype.UUID{Bytes: requestID, Valid: true},
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var receipt httpapi.ParcelRequest
+	if json.Unmarshal(raw, &receipt) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
+}
+
 func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {

@@ -72,6 +72,22 @@ func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelReque
 	return parcel, err
 }
 
+const getParcelSubmission = `-- name: GetParcelSubmission :one
+SELECT logistics.get_parcel_submission($1::uuid, $2::uuid)::jsonb AS parcel
+`
+
+type GetParcelSubmissionParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) GetParcelSubmission(ctx context.Context, arg GetParcelSubmissionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getParcelSubmission, arg.Subject, arg.RequestID)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
 const listCustomerParcels = `-- name: ListCustomerParcels :one
 SELECT logistics.list_customer_parcels($1::uuid)::jsonb AS parcels
 `

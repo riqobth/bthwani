@@ -2134,6 +2134,18 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
   assert.equal(attempts,0);
   assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),p);
   assert.equal(attempts,1);
+  global.fetch=async request=>{
+   assert.equal(request.method,'GET');
+   assert.equal(new URL(request.url).pathname,'/logistics/parcels/submissions/'+requestId);
+   return new Response(JSON.stringify(p),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  assert.deepEqual(await api.getParcelSubmission(session,requestId),p);
+  fixture({code:'not_found'},404);
+  assert.equal(await api.getParcelSubmission(session,requestId),null);
+  fixture({code:'unavailable'},503);
+  await assert.rejects(api.getParcelSubmission(session,requestId),rejected(503));
+  fixture({...p,revision:0});
+  await assert.rejects(api.getParcelSubmission(session,requestId),rejected(503));
   fixture({...p,status:'cancelled',revision:2});
   assert.equal((await api.cancelCustomerParcel(session,1,{revision:1})).status,'cancelled');
   fixture([p]);

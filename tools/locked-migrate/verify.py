@@ -813,6 +813,15 @@ try:
                   "AND has_function_privilege('scope_runtime','logistics.create_parcel_request(uuid,bigint,text,bigint,text,text,text,uuid)','EXECUTE') "
                   "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','INSERT')")=="t" and
               json.loads(sql("SELECT "+create_legacy))["id"]!=legacy_id)
+        readback_key="'13200000-0000-4000-8000-000000000113'::uuid"
+        keyed_parcel=sql("SELECT "+create_legacy[:-1]+","+readback_key+")")
+        result=finish(start(migrations,114))
+        if result[0]: print("Parcel readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v114 recovers a v113 receipt and preserves direct parcel access restrictions",
+              result[0]==0 and version()=="114" and
+              sql(f"SELECT logistics.get_parcel_submission({old_subject},{readback_key})")==keyed_parcel and
+              sql("SELECT has_function_privilege('scope_runtime','logistics.get_parcel_submission(uuid,uuid)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -10,6 +10,9 @@ SELECT logistics.create_parcel_request(
     sqlc.narg(request_id)::uuid
 )::jsonb AS parcel;
 
+-- name: GetParcelSubmission :one
+SELECT logistics.get_parcel_submission(sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid)::jsonb AS parcel;
+
 -- name: ListCustomerParcels :one
 SELECT logistics.list_customer_parcels(sqlc.arg(subject)::uuid)::jsonb AS parcels;
 

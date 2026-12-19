@@ -24,6 +24,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import { clearParcelCheckpoint, readParcelCheckpoint, saveParcelCheckpoint } from './parcel-checkpoint';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -35,20 +36,22 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
 };
 
 type PendingParcel = CreateParcelRequestInput & { requestId: string };
-const pendingParcels = new WeakMap<Session, PendingParcel>();
-
-function ParcelsContent({ client, session }: { client: Client; session: Session }) {
-  const [pending, setPending] = useState(() => pendingParcels.get(session));
+function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+  const [pending, setPending] = useState<PendingParcel>();
+  const [checkpointId, setCheckpointId] = useState<string>();
+  const [restoring, setRestoring] = useState(true);
+  const [storageBlocked, setStorageBlocked] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
 
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
-  const [pickupAreaId, setPickupAreaId] = useState(pending?.pickupAreaId);
-  const [dropoffAreaId, setDropoffAreaId] = useState(pending?.dropoffAreaId);
-  const [pickupAddress, setPickupAddress] = useState(pending?.pickupAddress ?? '');
-  const [dropoffAddress, setDropoffAddress] = useState(pending?.dropoffAddress ?? '');
-  const [recipientName, setRecipientName] = useState(pending?.recipientName ?? '');
-  const [description, setDescription] = useState(pending?.parcelDescription ?? '');
+  const [pickupAreaId, setPickupAreaId] = useState<number>();
+  const [dropoffAreaId, setDropoffAreaId] = useState<number>();
+  const [pickupAddress, setPickupAddress] = useState('');
+  const [dropoffAddress, setDropoffAddress] = useState('');
+  const [recipientName, setRecipientName] = useState('');
+  const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -80,14 +83,61 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
     void load();
   }, [load]);
 
+  const acceptReceipt = useCallback((receipt: ParcelRequest, requestId: string) => {
+    setRows(prev => [receipt, ...(prev ?? []).filter(row => row.id !== receipt.id)]);
+    setPending(undefined);
+    setPickupAddress('');
+    setDropoffAddress('');
+    setRecipientName('');
+    setDescription('');
+    setNotice(`تم تأكيد طلب الطرد #${receipt.id}.`);
+    try {
+      clearParcelCheckpoint(scope, requestId);
+      setCheckpointId(undefined);
+      setStorageBlocked(false);
+    } catch {
+      setStorageBlocked(true);
+      setRecoveryMessage('تم تأكيد الطلب، لكن تعذّر تنظيف المحاولة المحفوظة على الجهاز.');
+    }
+  }, [scope]);
+
+  const restore = useCallback(async (preferred?: string) => {
+    setRestoring(true);
+    setRecoveryMessage('');
+    try {
+      let id: string | undefined;
+      try {
+        id = preferred ?? readParcelCheckpoint(scope);
+        setStorageBlocked(false);
+      } catch {
+        setStorageBlocked(true);
+        setRecoveryMessage('تعذّر قراءة المحاولة المحفوظة. لا يمكن بدء طلب جديد قبل استعادتها.');
+        return;
+      }
+      setCheckpointId(id);
+      if (!id) return;
+      const receipt = await client.getParcelSubmission(session, id);
+      if (receipt) acceptReceipt(receipt, id);
+      else setRecoveryMessage('لم يظهر الطلب المحفوظ لدى الخادم بعد. يمكنك إعادة إدخال بياناته وإرسال المحاولة نفسها.');
+    } catch {
+      setRecoveryMessage('تعذّر التحقق من الطلب المحفوظ. أعد قراءة حالته دون إعادة إرساله.');
+    } finally {
+      setRestoring(false);
+    }
+  }, [acceptReceipt, client, scope, session]);
+
+  useEffect(() => {
+    void restore();
+  }, [restore]);
+
   async function submit() {
-    if (busy || sending.current || !pickupAreaId || !dropoffAreaId) return;
+    if (busy || restoring || storageBlocked || sending.current || !pickupAreaId || !dropoffAreaId) return;
     if (!pickupAddress.trim() || !dropoffAddress.trim() || !recipientName.trim() || !description.trim()) {
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
       return;
     }
-    const intent = pendingParcels.get(session) ?? pending ?? {
-      requestId: uuid.v4(),
+    const intent = pending ?? {
+      requestId: checkpointId ?? uuid.v4(),
       pickupAreaId,
       pickupAddress: pickupAddress.trim(),
       dropoffAreaId,
@@ -95,29 +145,34 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
       recipientName: recipientName.trim(),
       parcelDescription: description.trim(),
     };
-    pendingParcels.set(session, intent);
+    try {
+      const saved = readParcelCheckpoint(scope);
+      if (saved && !checkpointId) {
+        await restore();
+        return;
+      }
+      saveParcelCheckpoint(scope, intent.requestId);
+    } catch {
+      setStorageBlocked(true);
+      setRecoveryMessage('تعذّر حفظ معرّف المحاولة على الجهاز؛ لم يُرسل الطلب.');
+      return;
+    }
+    setCheckpointId(intent.requestId);
     setPending(intent);
+    setRecoveryMessage('');
     sending.current = true;
     setBusy(true);
     setError('');
     setNotice('');
     try {
       const created = await client.createParcelRequest(session, intent);
-      if (pendingParcels.get(session) === intent) pendingParcels.delete(session);
-      setPending(undefined);
-      setRows(prev => [created, ...(prev ?? []).filter(row => row.id !== created.id)]);
-      setPickupAddress('');
-      setDropoffAddress('');
-      setRecipientName('');
-      setDescription('');
-      setNotice(`تم تأكيد طلب الطرد #${created.id}.`);
+      acceptReceipt(created, intent.requestId);
     } catch (err) {
       if (err instanceof ServiceError && err.status === 400) {
-        if (pendingParcels.get(session) === intent) pendingParcels.delete(session);
         setPending(undefined);
-        setError('لم يقبل الخادم بيانات الطرد. راجعها ثم أعد الإرسال.');
+        setError('لم يقبل الخادم بيانات الطرد. راجعها ثم أعد إرسال المحاولة نفسها.');
       } else if (err instanceof ServiceError && err.status === 409) {
-        setError('تعذّر مطابقة إعادة المحاولة مع الطلب الأصلي. راجع سجل الطرود.');
+        setError('تعذّر مطابقة إعادة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {
         setError('لم يتأكد إرسال طلب الطرد. يمكنك إعادة محاولة الطلب نفسه دون تكراره.');
       }
@@ -180,9 +235,15 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
         <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
-        <Button variant="primary" disabled={busy || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
-          {pending ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
+          {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
         </Button>
+        {checkpointId || storageBlocked ? (
+          <Button variant="ghost" disabled={busy || restoring} onPress={() => void restore(checkpointId)}>
+            تحقّق من حالة الطلب المحفوظ
+          </Button>
+        ) : null}
+        {recoveryMessage ? <Banner tone="warning" role="alert">{recoveryMessage}</Banner> : null}
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Stack>
@@ -232,7 +293,7 @@ export function CustomerParcelsPage({ onLogout }: { onLogout: () => void }) {
       onLogout={onLogout}
       market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
       render={([ready], _send, _busy, _commit, reader) =>
-        ready ? <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} /> : <EmptyState role="status" title="خدمة الطرود غير متاحة." />
+        ready && reader.scope ? <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} /> : <EmptyState role="status" title="خدمة الطرود غير متاحة." />
       }
     />
   );

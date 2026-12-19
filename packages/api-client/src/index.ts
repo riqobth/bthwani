@@ -88,3 +88,5 @@ export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./opera
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
 
 export { formatMoney } from "./money-display";
+
+export { isNonNilUuid } from './validation/primitives';
