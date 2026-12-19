@@ -11,6 +11,7 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   Field,
   Row,
   SectionTitle,
@@ -112,7 +113,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
 
   return (
     <Stack gap="lg" testID="captain-vehicle-panel">
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>ملف المركبة</SectionTitle>
           {vehicle ? (
@@ -165,7 +166,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         )}
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

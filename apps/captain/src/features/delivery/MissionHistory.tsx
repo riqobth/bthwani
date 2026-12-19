@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import type {CaptainMissionHistoryPage,productClient,Session} from '@bthwani/api-client';
-import {Banner,Body,Button,EmptyState,Field,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,EmptyState,Field,Row,SectionTitle,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {searchMissionHistoryPage} from './mission-history-search';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -42,13 +42,13 @@ export function MissionHistory({client,session,initialPage}:{client:ReturnType<t
    {query?<Button compact variant="ghost" disabled={loading} onPress={()=>setQuery('')}>مسح بحث المهام</Button>:null}
    {query&&!visible.length?<Body role="status">لا توجد مهام مطابقة في هذه الصفحة.</Body>:null}
   </Stack>:null}
-  {visible.map(item=><Stack key={item.orderId} background="surface" radius="card" padding="lg" gap="xs">
-   <Stack flexDirection="row" alignItems="center" gap="sm">
+  {visible.map(item=><Card key={item.orderId} padding="lg" gap="xs">
+   <Row alignItems="center" gap="sm">
     <Feather name="check-circle" size={22} color={theme.accent}/>
     <Body emphasis="strong">طلب رقم {item.orderId} · متجر رقم {item.storeId}</Body>
-   </Stack>
+   </Row>
    <Body color="muted">اكتمل في {formatDate(item.completedAt)}</Body>
-  </Stack>)}
+  </Card>)}
   <Stack flexDirection="row" flexWrap="wrap" gap="sm">
    {cursors.length?<Button variant="secondary" disabled={loading} onPress={()=>{setQuery('');setCursors(v=>v.slice(0,-1))}}>الصفحة الأحدث</Button>:null}
    {next!==undefined?<Button variant="secondary" disabled={loading} onPress={()=>{setQuery('');setCursors(v=>v.at(-1)===next?v:[...v,next])}}>مهام أقدم</Button>:null}

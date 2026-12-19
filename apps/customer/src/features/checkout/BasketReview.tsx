@@ -1,5 +1,5 @@
 import { formatMoney,ServiceError,type PublishedStore } from '@bthwani/api-client';
-import { Body,Button,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Body,Button,Card,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { useEffect,useState } from 'react';
 import type { Cart,StoreCarts } from '../cart/cart';
@@ -21,7 +21,7 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
   return ()=>{active=false};
  },[id,shop,attempt,busy]);
  const review=result&&typeof result==='object'?inspectBasket(result.store,result.offers,cart):undefined;
- return <Stack testID={`basket-review-${id}`} gap="sm" padding="lg" radius="card" background="surface">
+ return <Card testID={`basket-review-${id}`} gap="sm" padding="lg">
   <ItemTitle>{result&&typeof result==='object'?result.store.name:`المتجر رقم ${id}`}</ItemTitle>
   <Body>{Object.keys(cart).length} أصناف</Body>
   {result===undefined?<Body role="status">جارٍ التحقق من عروض هذا المتجر.</Body>:null}
@@ -35,7 +35,7 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة المتجر</Button>
    {result!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>:null}
   </Row>
- </Stack>;
+ </Card>;
 }
 
 export function BasketReview({carts,shop,busy,onOpen,onClose,outcomes,stores}:{
