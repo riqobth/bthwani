@@ -4,6 +4,7 @@ import type {
   CreateParcelRequestInput,
   ParcelRequest,
   Session,
+  TransitionCaptainParcelInput,
   UpdateOperatorParcelInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
@@ -17,6 +18,7 @@ const statuses = new Set([
   "delivered",
   "cancelled",
 ]);
+const captainActions = new Set(["accept", "pickup", "deliver"]);
 
 function parseParcel(value: unknown): ParcelRequest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -26,6 +28,7 @@ function parseParcel(value: unknown): ParcelRequest {
   if (
     !storeId(r.id) ||
     !storeId(r.customerPersonId) ||
+    (r.captainPersonId !== undefined && r.captainPersonId !== null && !storeId(r.captainPersonId)) ||
     !storeId(r.pickupAreaId) ||
     !storeId(r.dropoffAreaId) ||
     !storeId(r.revision) ||
@@ -113,6 +116,29 @@ export function logisticsOperations(context: ClientContext) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/operator/logistics/parcels/{id}/status", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
+      }),
+    captainParcels: (s: Session) =>
+      bounded(async (signal): Promise<ParcelRequest[]> => {
+        const r = await api.GET("/captain/parcels", { signal, headers: headers(s) });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseParcel);
+      }),
+    transitionCaptainParcel: (s: Session, id: number, body: TransitionCaptainParcelInput) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(body.revision) || !captainActions.has(body.action)) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/captain/parcels/{id}/transition", {
           signal,
           headers: headers(s),
           params: { path: { id } },

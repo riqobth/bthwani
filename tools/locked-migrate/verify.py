@@ -822,6 +822,19 @@ try:
               sql(f"SELECT logistics.get_parcel_submission({old_subject},{readback_key})")==keyed_parcel and
               sql("SELECT has_function_privilege('scope_runtime','logistics.get_parcel_submission(uuid,uuid)','EXECUTE') "
                   "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
+        result=finish(start(migrations,115))
+        if result[0]: print("Captain parcels migration diagnostic",result[2][-2000:],flush=True)
+        check("v115 adds captain parcel assignment without altering existing receipts or table grants",
+              result[0]==0 and version()=="115" and
+              sql(f"SELECT captain_person_id IS NULL FROM logistics.parcel_requests WHERE id={legacy_id}")=="t" and
+              sql("SELECT has_function_privilege('scope_runtime','logistics.captain_list_parcels(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','logistics.captain_transition_parcel(uuid,bigint,bigint,text)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','UPDATE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','INSERT')")=="t")
+        non_captain_subject="'14100000-0000-4000-8000-000000000115'::uuid"
+        check("v115 captain parcel list returns NULL for non-captain subject",
+              sql(f"SELECT logistics.captain_list_parcels({non_captain_subject}) IS NULL")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

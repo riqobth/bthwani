@@ -1,0 +1,126 @@
+import Feather from '@expo/vector-icons/Feather';
+import {
+  formatMoney,
+  type ParcelRequest,
+  type ParcelStatus,
+  type TransitionCaptainParcelInput,
+} from '@bthwani/api-client';
+import {
+  Badge,
+  Body,
+  Button,
+  EmptyState,
+  ItemTitle,
+  Row,
+  SectionTitle,
+  Stack,
+} from '@bthwani/ui-expo/components';
+import type {Commit} from '@bthwani/ui-expo/delivery-board';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
+
+const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent' | 'success' | 'neutral'}> = {
+  requested: {label: 'بانتظار قبول', tone: 'warning'},
+  quoted: {label: 'تم التسعير', tone: 'accent'},
+  accepted: {label: 'مقبول', tone: 'accent'},
+  in_transit: {label: 'قيد التوصيل', tone: 'accent'},
+  delivered: {label: 'تم التسليم', tone: 'success'},
+  cancelled: {label: 'ملغى', tone: 'neutral'},
+};
+
+const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelInput['action']; label: string; variant: 'primary' | 'tonal'}>> = {
+  requested: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
+  quoted: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
+  accepted: {action: 'pickup', label: 'تأكيد الاستلام', variant: 'tonal'},
+  in_transit: {action: 'deliver', label: 'تأكيد التسليم', variant: 'primary'},
+};
+
+type Props = {
+  parcels: ParcelRequest[];
+  busy: boolean;
+  commit: Commit;
+};
+
+export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
+  const theme = useDesignTheme();
+  const mine = parcels.filter(p => p.status === 'accepted' || p.status === 'in_transit');
+  const openRequests = parcels.filter(p => p.status === 'requested' || p.status === 'quoted');
+  const history = parcels.filter(p => p.status === 'delivered' || p.status === 'cancelled');
+
+  function transition(parcel: ParcelRequest, action: TransitionCaptainParcelInput['action']) {
+    commit(async (client, session) => {
+      const updated = await client.transitionCaptainParcel(session, parcel.id, {revision: parcel.revision, action});
+      return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
+    }, 'تغيّرت حالة الطرد أو لم يعد متاحًا. راجع القائمة المحدّثة.');
+  }
+
+  function renderParcel(parcel: ParcelRequest) {
+    const step = nextAction[parcel.status];
+    const hasQuote = parcel.quoteMinor !== null && parcel.quoteMinor !== undefined && parcel.quoteCurrency;
+    return (
+      <Stack key={parcel.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+        <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+          <ItemTitle>{`طرد #${parcel.id}`}</ItemTitle>
+          <Row gap="xs" flexWrap="wrap">
+            {hasQuote ? (
+              <Badge tone="accent">{formatMoney(parcel.quoteMinor as number, parcel.quoteCurrency as string)}</Badge>
+            ) : null}
+            <Badge tone={statusMeta[parcel.status].tone}>{statusMeta[parcel.status].label}</Badge>
+          </Row>
+        </Row>
+        <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body>
+        <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body>
+        <Body size="caption" color="muted">{`من: ${parcel.pickupAddress}`}</Body>
+        <Body size="caption" color="muted">{`إلى: ${parcel.dropoffAddress}`}</Body>
+        {parcel.operatorNote ? (
+          <Body size="caption" color="muted">{`ملاحظة المشغل: ${parcel.operatorNote}`}</Body>
+        ) : null}
+        {step ? (
+          <Button
+            compact
+            variant={step.variant}
+            disabled={busy}
+            onPress={() => transition(parcel, step.action)}
+          >
+            {step.label}
+          </Button>
+        ) : null}
+      </Stack>
+    );
+  }
+
+  return (
+    <Stack gap="lg" testID="captain-parcels-panel">
+      <SectionTitle>طلبات الطرود</SectionTitle>
+      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+        <SectionTitle>طرودي الجارية</SectionTitle>
+        {mine.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="package" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد طرود قيد التنفيذ حاليًا."
+          />
+        ) : (
+          mine.map(renderParcel)
+        )}
+      </Stack>
+      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+        <SectionTitle>طلبات الطرود المتاحة</SectionTitle>
+        {openRequests.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="inbox" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد طلبات طرود جديدة الآن."
+          />
+        ) : (
+          openRequests.map(renderParcel)
+        )}
+      </Stack>
+      {history.length ? (
+        <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+          <SectionTitle>سجل الطرود</SectionTitle>
+          {history.map(renderParcel)}
+        </Stack>
+      ) : null}
+    </Stack>
+  );
+}

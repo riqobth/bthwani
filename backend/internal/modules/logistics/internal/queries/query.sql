@@ -35,3 +35,14 @@ SELECT logistics.operator_update_parcel(
     sqlc.narg(quote_currency)::text,
     sqlc.arg(operator_note)::text
 )::jsonb AS parcel;
+
+-- name: CaptainListParcels :one
+SELECT logistics.captain_list_parcels(sqlc.arg(subject)::uuid)::jsonb AS parcels;
+
+-- name: CaptainTransitionParcel :one
+SELECT logistics.captain_transition_parcel(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(action)::text
+)::jsonb AS parcel;

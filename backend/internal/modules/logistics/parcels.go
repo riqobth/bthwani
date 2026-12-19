@@ -266,3 +266,73 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 	}
 	httpapi.WriteJSON(w, 200, updated)
 }
+
+func (a Logistics) ListCaptainParcels(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.CaptainListParcels(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var rows []httpapi.ParcelRequest
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.TransitionCaptainParcelInput
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 || !body.Action.Valid() {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CaptainTransitionParcel(r.Context(), queries.CaptainTransitionParcelParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+		Action:           string(body.Action),
+	})
+	if err != nil {
+		switch parcelPgCode(err) {
+		case "42501":
+			httpapi.WriteError(w, 403)
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.ParcelRequest
+	if json.Unmarshal(raw, &updated) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}

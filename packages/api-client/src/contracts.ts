@@ -107,6 +107,7 @@ export type ParcelRequest=components['schemas']['ParcelRequest'];
 export type CreateParcelRequestInput=components['schemas']['CreateParcelRequestInput'];
 export type CancelParcelInput=components['schemas']['CancelParcelInput'];
 export type UpdateOperatorParcelInput=components['schemas']['UpdateOperatorParcelInput'];
+export type TransitionCaptainParcelInput=components['schemas']['TransitionCaptainParcelInput'];
 export type RideVehicleClass=components['schemas']['RideVehicleClass'];
 export type RideStatus=components['schemas']['RideStatus'];
 export type Ride=components['schemas']['Ride'];

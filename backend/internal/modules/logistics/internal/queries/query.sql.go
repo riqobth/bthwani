@@ -32,6 +32,45 @@ func (q *Queries) CancelCustomerParcel(ctx context.Context, arg CancelCustomerPa
 	return parcel, err
 }
 
+const captainListParcels = `-- name: CaptainListParcels :one
+SELECT logistics.captain_list_parcels($1::uuid)::jsonb AS parcels
+`
+
+func (q *Queries) CaptainListParcels(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainListParcels, subject)
+	var parcels []byte
+	err := row.Scan(&parcels)
+	return parcels, err
+}
+
+const captainTransitionParcel = `-- name: CaptainTransitionParcel :one
+SELECT logistics.captain_transition_parcel(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text
+)::jsonb AS parcel
+`
+
+type CaptainTransitionParcelParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+	Action           string
+}
+
+func (q *Queries) CaptainTransitionParcel(ctx context.Context, arg CaptainTransitionParcelParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainTransitionParcel,
+		arg.Subject,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Action,
+	)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
 const createParcelRequest = `-- name: CreateParcelRequest :one
 SELECT logistics.create_parcel_request(
     $1::uuid,

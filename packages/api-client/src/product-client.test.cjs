@@ -2374,7 +2374,8 @@ test('parcel and ride commands reject successful replies about the wrong record'
   ['Customer cancels parcel', parcel, () => api.cancelCustomerParcel(browser,7,{revision:1})],
   ['Operator quotes parcel', {...parcel,status:'quoted',quoteMinor:0,quoteCurrency:'YER'}, () => api.updateOperatorParcel(browser,7,{revision:1,status:'quoted',quoteMinor:0,quoteCurrency:'YER',operatorNote:''})],
   ['Customer cancels ride', ride, () => api.cancelCustomerRide(browser,7,{revision:1})],
-  ['Captain accepts ride', {...ride,status:'assigned',captainPersonId:9}, () => api.transitionCaptainRide(browser,7,{revision:1,action:'accept'})]
+  ['Captain accepts ride', {...ride,status:'assigned',captainPersonId:9}, () => api.transitionCaptainRide(browser,7,{revision:1,action:'accept'})],
+  ['Captain accepts parcel', {...parcel,status:'accepted',captainPersonId:9}, () => api.transitionCaptainParcel(browser,7,{revision:1,action:'accept'})]
  ];
  try {
   for (const [name, expected, command] of cases) {

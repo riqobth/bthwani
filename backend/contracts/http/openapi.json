@@ -3339,7 +3339,7 @@
             }
           }
         },
-        "description": "Read only the authenticated Person’s requested or latest checkout journey, with independently recorded Store outcomes. No reservation or payment is created."
+        "description": "Read only the authenticated Person\u2019s requested or latest checkout journey, with independently recorded Store outcomes. No reservation or payment is created."
       },
       "put": {
         "operationId": "SaveCheckoutJourneyStore",
@@ -3578,7 +3578,7 @@
             }
           }
         },
-        "description": "List the authenticated Person’s active immutable Store reviews. No order, reservation or payment is created."
+        "description": "List the authenticated Person\u2019s active immutable Store reviews. No order, reservation or payment is created."
       }
     },
     "/orders/checkout-attempt": {
@@ -3992,7 +3992,7 @@
             }
           }
         },
-        "description": "Explicitly close the authenticated Person’s saved attempt. A committed order remains intact; an uncommitted closed identity cannot create an order later. Repeat closure is safe."
+        "description": "Explicitly close the authenticated Person\u2019s saved attempt. A committed order remains intact; an uncommitted closed identity cannot create an order later. Repeat closure is safe."
       }
     },
     "/orders/{id}/cancel": {
@@ -5915,7 +5915,7 @@
             }
           }
         },
-        "description": "Change only the signed-in active Captain’s availability for new tasks."
+        "description": "Change only the signed-in active Captain\u2019s availability for new tasks."
       }
     },
     "/operator/merchants": {
@@ -22789,6 +22789,268 @@
           }
         }
       }
+    },
+    "/captain/parcels": {
+      "get": {
+        "operationId": "ListCaptainParcels",
+        "description": "List unassigned requested/quoted parcels and parcels assigned to the authenticated Captain.",
+        "responses": {
+          "200": {
+            "description": "Captain parcels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ParcelRequest"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/captain/parcels/{id}/transition": {
+      "post": {
+        "operationId": "TransitionCaptainParcel",
+        "description": "Race-safe Captain parcel state transition (accept, pickup, deliver).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionCaptainParcelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated parcel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelRequest"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -22961,7 +23223,7 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "requestId": {
             "type": "string",
@@ -22987,25 +23249,25 @@
             "maxLength": 100,
             "minLength": 1,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "stage": {
             "type": "string",
@@ -23046,22 +23308,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "stage": {
             "type": "string",
@@ -23078,7 +23340,7 @@
           "reviewNote": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           }
         }
       },
@@ -23106,7 +23368,7 @@
           "note": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           }
         }
       },
@@ -23357,13 +23619,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -23410,13 +23672,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -23455,13 +23717,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -24196,7 +24458,7 @@
           },
           "deliverySource": {
             "$ref": "#/components/schemas/DeliverySource",
-            "description": "Pool selected on the order, independent of the Captain’s Store memberships. Present on opt-in when known."
+            "description": "Pool selected on the order, independent of the Captain\u2019s Store memberships. Present on opt-in when known."
           },
           "deliveryArea": {
             "$ref": "#/components/schemas/DeliveryAreaSnapshot",
@@ -24471,7 +24733,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "commissionBps": {
             "type": "integer",
@@ -24713,7 +24975,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "state": {
             "type": "string",
@@ -24792,14 +25054,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$",
             "nullable": true
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "availableBefore": {
             "type": "integer",
@@ -25042,7 +25304,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "availableQty": {
             "type": "integer",
@@ -25199,13 +25461,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -25394,7 +25656,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           }
         },
         "description": "Create a city only from verified operating geography. No cities are preloaded."
@@ -25417,7 +25679,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "active": {
             "type": "boolean"
@@ -25440,7 +25702,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           }
         },
         "description": "Add a named service area under an active city. No geographic boundaries or coverage are implied by the name."
@@ -25458,7 +25720,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "active": {
             "type": "boolean"
@@ -25495,7 +25757,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "active": {
             "type": "boolean"
@@ -25533,7 +25795,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "active": {
             "type": "boolean"
@@ -25573,7 +25835,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "cityActive": {
             "type": "boolean"
@@ -25630,7 +25892,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -25642,7 +25904,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           }
         }
       },
@@ -25674,7 +25936,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -25696,13 +25958,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaActive": {
             "type": "boolean"
@@ -25711,13 +25973,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -25743,7 +26005,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -25755,13 +26017,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -25784,7 +26046,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -25796,13 +26058,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -29184,6 +29446,13 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         }
       },
@@ -29479,6 +29748,30 @@
               "arrive",
               "start",
               "complete"
+            ]
+          }
+        }
+      },
+      "TransitionCaptainParcelInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "action"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "accept",
+              "pickup",
+              "deliver"
             ]
           }
         }

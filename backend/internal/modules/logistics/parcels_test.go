@@ -60,6 +60,39 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 			t.Fatalf("expected 400, got %d", rec.Code)
 		}
 	})
+
+	t.Run("list captain parcels requires auth", func(t *testing.T) {
+		l := Logistics{requireLinkedSubject: deny(401)}
+		rec := httptest.NewRecorder()
+		l.ListCaptainParcels(rec, httptest.NewRequest(http.MethodGet, "/captain/parcels", nil))
+		if rec.Code != 401 {
+			t.Fatalf("expected 401, got %d", rec.Code)
+		}
+	})
+
+	t.Run("captain transition rejects invalid id, revision, or action before storage", func(t *testing.T) {
+		l := Logistics{requireLinkedSubject: allow}
+		for _, tc := range []struct {
+			name string
+			id   int64
+			body string
+		}{
+			{"invalid id", 0, `{"revision":1,"action":"accept"}`},
+			{"missing body", 7, ``},
+			{"unknown field", 7, `{"revision":1,"action":"accept","extra":true}`},
+			{"zero revision", 7, `{"revision":0,"action":"accept"}`},
+			{"invalid action", 7, `{"revision":1,"action":"cancel"}`},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodPost, "/captain/parcels/7/transition", bytes.NewBufferString(tc.body))
+				l.TransitionCaptainParcel(rec, req, tc.id)
+				if rec.Code != 400 {
+					t.Fatalf("expected 400, got %d", rec.Code)
+				}
+			})
+		}
+	})
 }
 
 func TestParcelCancellationReturnsOneErrorWithoutWritingStorage(t *testing.T) {
