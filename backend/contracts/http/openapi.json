@@ -21352,7 +21352,7 @@
       },
       "post": {
         "operationId": "CreateParcelRequest",
-        "description": "Create an independent point-to-point parcel delivery request (no automatic fare fabrication).",
+        "description": "Create a point-to-point parcel request without an automatic fare. The same customer and request ID with unchanged details returns the current parcel instead of creating another.",
         "requestBody": {
           "required": true,
           "content": {
@@ -21365,7 +21365,7 @@
         },
         "responses": {
           "201": {
-            "description": "Parcel request created",
+            "description": "Parcel created or the current parcel returned for an exact retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -21426,6 +21426,26 @@
           },
           "403": {
             "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request ID was used for different parcel details",
             "content": {
               "application/json": {
                 "schema": {
@@ -29071,6 +29091,11 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 200
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional for legacy clients. Reuse the same nonzero ID with the same parcel details when retrying an uncertain submission."
           }
         }
       },

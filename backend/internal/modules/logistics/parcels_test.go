@@ -39,6 +39,18 @@ func TestLogisticsAuthAndValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("parcel creation rejects a malformed or zero request ID before storage", func(t *testing.T) {
+		for _, id := range []string{"not-a-uuid", uuid.Nil.String()} {
+			l := Logistics{requireLinkedSubject: allow}
+			rec := httptest.NewRecorder()
+			data := `{"pickupAreaId":1,"pickupAddress":"A","dropoffAreaId":2,"dropoffAddress":"B","recipientName":"Test","parcelDescription":"Parcel","requestId":"` + id + `"}`
+			l.CreateParcelRequest(rec, httptest.NewRequest(http.MethodPost, "/logistics/parcels", bytes.NewBufferString(data)))
+			if rec.Code != 400 {
+				t.Fatalf("expected 400, got %d", rec.Code)
+			}
+		}
+	})
+
 	t.Run("quoted status requires quote amount and currency", func(t *testing.T) {
 		l := Logistics{requireOperator: allow}
 		rec := httptest.NewRecorder()

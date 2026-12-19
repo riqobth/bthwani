@@ -7,7 +7,7 @@ import type {
   UpdateOperatorParcelInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { storeId } from "../validation/primitives";
+import { isNonNilUuid, storeId } from "../validation/primitives";
 
 const statuses = new Set([
   "requested",
@@ -56,7 +56,8 @@ export function logisticsOperations(context: ClientContext) {
       }),
     createParcelRequest: (s: Session, body: CreateParcelRequestInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
-        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId)) {
+        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
+          (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
         const r = await api.POST("/logistics/parcels", {

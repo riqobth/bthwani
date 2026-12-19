@@ -2119,7 +2119,21 @@ test('logistics parcel operations validate shapes, quote requirements, and auth 
   fixture([p]);
   assert.deepEqual(await api.customerParcels(session),[p]);
   fixture(p,201);
-  assert.deepEqual(await api.createParcelRequest(session,{pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'}),p);
+  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'};
+  assert.deepEqual(await api.createParcelRequest(session,intent),p);
+  const requestId='13200000-0000-4000-8000-000000000001';
+  let attempts=0;
+  global.fetch=async request=>{
+   attempts++;
+   assert.deepEqual(await request.json(),{...intent,requestId});
+   return new Response(JSON.stringify(p),{status:201,headers:{'Content-Type':'application/json'}});
+  };
+  for(const invalid of ['bad','00000000-0000-0000-0000-000000000000']){
+   await assert.rejects(api.createParcelRequest(session,{...intent,requestId:invalid}),rejected(400));
+  }
+  assert.equal(attempts,0);
+  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),p);
+  assert.equal(attempts,1);
   fixture({...p,status:'cancelled',revision:2});
   assert.equal((await api.cancelCustomerParcel(session,1,{revision:1})).status,'cancelled');
   fixture([p]);

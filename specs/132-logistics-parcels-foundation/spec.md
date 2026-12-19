@@ -26,3 +26,10 @@ First owner-backed vertical slice of the independent `logistics/` module (`#57`)
 - Go unit tests in `./internal/modules/logistics/...` pass.
 - `pnpm run check:fast` and `pnpm --filter @bthwani/operator run build:web` pass.
 - Focused Playwright checks pass against the running local `preview` environment.
+
+## Recovery from an unknown submission result
+
+- A current Customer client assigns an opaque request ID before sending a parcel. Retrying unchanged details with the same ID returns the current receipt for that Customer, including after status updates, without duplicating the parcel. Concurrent identical submissions must converge to one row.
+- A retained ID cannot be used to modify the original details. A different Customer may independently use the same ID without seeing another Customer's parcel. Clients without an ID retain the previous behavior during rollout.
+- An uncertain result must not lead to automatic replay or a second editable submission. For the active session, the user can explicitly retry the same locked details; transport failure is not proof of rejection. This slice does not persist pending personal data across an app restart.
+- Verify the forward migration from v112, concurrent creation, conflict, owner isolation and replay after a later status, plus browser recovery after a successful write whose response never reached the Customer.

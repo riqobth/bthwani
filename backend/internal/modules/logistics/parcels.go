@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/logistics/internal/queries"
@@ -71,6 +72,14 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var requestID pgtype.UUID
+	if body.RequestId != nil {
+		if *body.RequestId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	}
 	raw, err := a.queries.CreateParcelRequest(r.Context(), queries.CreateParcelRequestParams{
 		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
 		PickupAreaID:      body.PickupAreaId,
@@ -79,13 +88,17 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		DropoffAddress:    strings.TrimSpace(body.DropoffAddress),
 		RecipientName:     strings.TrimSpace(body.RecipientName),
 		ParcelDescription: strings.TrimSpace(body.ParcelDescription),
+		RequestID:         requestID,
 	})
 	if err != nil {
-		if parcelPgCode(err) == "22023" {
+		switch parcelPgCode(err) {
+		case "22023":
 			httpapi.WriteError(w, 400)
-			return
+		case "23505":
+			httpapi.WriteError(w, 409)
+		default:
+			httpapi.WriteError(w, 503)
 		}
-		httpapi.WriteError(w, 503)
 		return
 	}
 	if len(raw) == 0 || string(raw) == "null" {

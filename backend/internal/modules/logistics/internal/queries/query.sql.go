@@ -40,7 +40,8 @@ SELECT logistics.create_parcel_request(
     $4::bigint,
     $5::text,
     $6::text,
-    $7::text
+    $7::text,
+    $8::uuid
 )::jsonb AS parcel
 `
 
@@ -52,6 +53,7 @@ type CreateParcelRequestParams struct {
 	DropoffAddress    string
 	RecipientName     string
 	ParcelDescription string
+	RequestID         pgtype.UUID
 }
 
 func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelRequestParams) ([]byte, error) {
@@ -63,6 +65,7 @@ func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelReque
 		arg.DropoffAddress,
 		arg.RecipientName,
 		arg.ParcelDescription,
+		arg.RequestID,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)

@@ -2181,7 +2181,7 @@ export interface paths {
         /** @description List independent parcel requests for the authenticated customer. */
         get: operations["ListCustomerParcels"];
         put?: never;
-        /** @description Create an independent point-to-point parcel delivery request (no automatic fare fabrication). */
+        /** @description Create a point-to-point parcel request without an automatic fare. The same customer and request ID with unchanged details returns the current parcel instead of creating another. */
         post: operations["CreateParcelRequest"];
         delete?: never;
         options?: never;
@@ -3950,6 +3950,11 @@ export interface components {
             dropoffAddress: string;
             recipientName: string;
             parcelDescription: string;
+            /**
+             * Format: uuid
+             * @description Optional for legacy clients. Reuse the same nonzero ID with the same parcel details when retrying an uncertain submission.
+             */
+            requestId?: string;
         };
         CancelParcelInput: {
             /** Format: int64 */
@@ -16034,7 +16039,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Parcel request created */
+            /** @description Parcel created or the current parcel returned for an exact retry */
             201: {
                 headers: {
                     "Cache-Control"?: "no-store";
@@ -16066,6 +16071,16 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The request ID was used for different parcel details */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

@@ -6,7 +6,8 @@ SELECT logistics.create_parcel_request(
     sqlc.arg(dropoff_area_id)::bigint,
     sqlc.arg(dropoff_address)::text,
     sqlc.arg(recipient_name)::text,
-    sqlc.arg(parcel_description)::text
+    sqlc.arg(parcel_description)::text,
+    sqlc.narg(request_id)::uuid
 )::jsonb AS parcel;
 
 -- name: ListCustomerParcels :one

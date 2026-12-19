@@ -1,5 +1,6 @@
 """Native Goose session lock and interruption test; disposable database only."""
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -798,6 +799,20 @@ try:
         with (SOURCE.parent/"tests/mobility_rides.sql").open() as fixture:
             rides_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Mobility rides enforce lifecycle, single assignment, customer isolation and cancellation rules",rides_fixture.returncode==0)
+        old_subject="(SELECT provider_subject FROM identity.identity_links ORDER BY person_id,provider_subject LIMIT 1)"
+        create_legacy=f"logistics.create_parcel_request({old_subject},1,'legacy pickup',2,'legacy dropoff','fixture','legacy parcel')"
+        legacy_parcel=sql("SELECT "+create_legacy)
+        legacy_id=int(json.loads(legacy_parcel)["id"])
+        result=finish(start(migrations,113))
+        if result[0]: print("Parcel request identity migration diagnostic",result[2][-2000:],flush=True)
+        check("v113 adds owner-scoped parcel identity without rewriting a historical receipt",
+              result[0]==0 and version()=="113" and
+              sql(f"SELECT logistics.parcel_json(p) FROM logistics.parcel_requests p WHERE id={legacy_id} AND request_id IS NULL")==legacy_parcel)
+        check("legacy create remains callable while direct parcel writes stay denied",
+              sql("SELECT has_function_privilege('scope_runtime','logistics.create_parcel_request(uuid,bigint,text,bigint,text,text,text)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','logistics.create_parcel_request(uuid,bigint,text,bigint,text,text,text,uuid)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','INSERT')")=="t" and
+              json.loads(sql("SELECT "+create_legacy))["id"]!=legacy_id)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

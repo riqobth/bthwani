@@ -22,18 +22,43 @@ async function verify(){
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
   const endpoint='/logistics/parcels';
-  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
-  await buyer.getByText('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.',{exact:true}).waitFor();
-  const created=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
   const areas=buyer.getByRole('button',{name:area,exact:true});
   await areas.nth(0).click();
   await areas.nth(1).click();
+  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
+  await buyer.getByText('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.',{exact:true}).waitFor();
   for(const [label,value] of [['عنوان الاستلام','شارع استلام اختبار'],['عنوان التسليم','شارع تسليم اختبار'],
    ['اسم المستلم','مستلم تجريبي'],['وصف الطرد','طرد واجهة اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  const attempts=[];
+  let committed;
+  await buyer.route(u=>u.pathname===endpoint,async route=>{
+   const request=route.request();
+   if(request.method()!=='POST')return route.continue();
+   attempts.push(request.postDataJSON());
+   if(attempts.length!==1)return route.continue();
+   const original=await route.fetch();
+   assert.equal(original.status(),201);
+   committed=await original.json();
+   await route.abort();
+  });
   await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
-  const response=await created;
+  await buyer.getByText('لم يتأكد إرسال طلب الطرد. يمكنك إعادة محاولة الطلب نفسه دون تكراره.',{exact:true}).waitFor();
+  assert.ok(committed?.id);
+  assert.match(attempts[0].requestId,/^[0-9a-f-]{36}$/);
+  assert.ok(await buyer.getByLabel('وصف الطرد',{exact:true}).isDisabled());
+
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await buyer.getByText('طرد #'+committed.id,{exact:true}).waitFor();
+  assert.equal(attempts.length,1,'Reading the stored parcel must not replay the write');
+  const replay=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
+  await buyer.getByRole('button',{name:'إعادة محاولة الطلب نفسه',exact:true}).click();
+  const response=await replay;
   assert.equal(response.status(),201);
   const {id}=await response.json();
+  assert.equal(id,committed.id);
+  assert.deepEqual(attempts,[attempts[0],attempts[0]]);
+  await buyer.getByText(`تم تأكيد طلب الطرد #${id}.`,{exact:true}).waitFor();
+  assert.equal(await buyer.getByText('طرد واجهة اختبار',{exact:true}).count(),1);
   const op=await open('operator',operator,'/#/logistics');
   const row=op.getByRole('row').filter({has:op.getByText('طرد واجهة اختبار',{exact:true})});
   await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();

@@ -1192,7 +1192,17 @@ try:
     assert st==201
     st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
     check('request cancellation is visible to its owner',st==200 and cancelled['status']=='cancelled' and cancelled in get(rides,customer)[1])
-    st,requested=call(url,parcels,'POST',parcel,token(customer))
+    parcel={**parcel,'requestId':'13200000-0000-4000-8000-000000000001'}
+    def create_same_parcel(_):
+     return call(url,parcels,'POST',parcel,token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     replayed=list(pool.map(create_same_parcel,range(2)))
+    st,requested=replayed[0]
+    check('concurrent parcel retries retain exactly one record',st==201 and replayed[1]==(st,requested) and
+          get(parcels,customer)==(200,[requested]))
+    check('parcel request key cannot change the original intent',
+          call(url,parcels,'POST',{**parcel,'parcelDescription':'محتوى مختلف'},token(customer))[0]==409 and
+          get(parcels,customer)==(200,[requested]))
     check('parcel starts with an unquoted durable request',st==201 and requested['status']=='requested' and requested.get('quoteMinor') is None)
     parcel_id=requested['id']
     parcel_status=f'/operator/logistics/parcels/{parcel_id}/status'
@@ -1214,6 +1224,12 @@ try:
     st,delivered=call(url,parcel_status,'POST',{'revision':3,'status':'delivered','operatorNote':'تم التسليم'},token(operator))
     check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
           delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
+    check('parcel replay after delivery returns the current receipt without re-creating',
+          call(url,parcels,'POST',parcel,token(customer))==(201,delivered) and get(parcels,customer)==(200,[delivered]))
+    st,foreign=call(url,parcels,'POST',parcel,token(other))
+    check('parcel request key and replay are private to their owner',
+          st==201 and foreign['id']!=parcel_id and get(parcels,other)==(200,[foreign]) and
+          get(parcels,customer)==(200,[delivered]))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
             input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:]}),

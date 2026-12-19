@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { uuid } from 'expo';
 import { router } from 'expo-router';
 import {
   ServiceError,
   formatMoney,
   type ActiveServiceArea,
+  type CreateParcelRequestInput,
   type ParcelRequest,
   type ParcelStatus,
   type Session,
@@ -32,15 +34,21 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
   cancelled: { label: 'ملغي', tone: 'neutral' },
 };
 
+type PendingParcel = CreateParcelRequestInput & { requestId: string };
+const pendingParcels = new WeakMap<Session, PendingParcel>();
+
 function ParcelsContent({ client, session }: { client: Client; session: Session }) {
+  const [pending, setPending] = useState(() => pendingParcels.get(session));
+  const sending = useRef(false);
+
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
-  const [pickupAreaId, setPickupAreaId] = useState<number>();
-  const [dropoffAreaId, setDropoffAreaId] = useState<number>();
-  const [pickupAddress, setPickupAddress] = useState('');
-  const [dropoffAddress, setDropoffAddress] = useState('');
-  const [recipientName, setRecipientName] = useState('');
-  const [description, setDescription] = useState('');
+  const [pickupAreaId, setPickupAreaId] = useState(pending?.pickupAreaId);
+  const [dropoffAreaId, setDropoffAreaId] = useState(pending?.dropoffAreaId);
+  const [pickupAddress, setPickupAddress] = useState(pending?.pickupAddress ?? '');
+  const [dropoffAddress, setDropoffAddress] = useState(pending?.dropoffAddress ?? '');
+  const [recipientName, setRecipientName] = useState(pending?.recipientName ?? '');
+  const [description, setDescription] = useState(pending?.parcelDescription ?? '');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -73,32 +81,48 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
   }, [load]);
 
   async function submit() {
-    if (busy || !pickupAreaId || !dropoffAreaId) return;
+    if (busy || sending.current || !pickupAreaId || !dropoffAreaId) return;
     if (!pickupAddress.trim() || !dropoffAddress.trim() || !recipientName.trim() || !description.trim()) {
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
       return;
     }
+    const intent = pendingParcels.get(session) ?? pending ?? {
+      requestId: uuid.v4(),
+      pickupAreaId,
+      pickupAddress: pickupAddress.trim(),
+      dropoffAreaId,
+      dropoffAddress: dropoffAddress.trim(),
+      recipientName: recipientName.trim(),
+      parcelDescription: description.trim(),
+    };
+    pendingParcels.set(session, intent);
+    setPending(intent);
+    sending.current = true;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const created = await client.createParcelRequest(session, {
-        pickupAreaId,
-        pickupAddress: pickupAddress.trim(),
-        dropoffAreaId,
-        dropoffAddress: dropoffAddress.trim(),
-        recipientName: recipientName.trim(),
-        parcelDescription: description.trim(),
-      });
-      setRows(prev => [created, ...(prev ?? [])]);
+      const created = await client.createParcelRequest(session, intent);
+      if (pendingParcels.get(session) === intent) pendingParcels.delete(session);
+      setPending(undefined);
+      setRows(prev => [created, ...(prev ?? []).filter(row => row.id !== created.id)]);
       setPickupAddress('');
       setDropoffAddress('');
       setRecipientName('');
       setDescription('');
-      setNotice(`تم إرسال طلب الطرد #${created.id}. سيظهر عرض السعر بعد مراجعة المشغل.`);
-    } catch {
-      setError('تعذّر إرسال طلب الطرد. راجع البيانات وأعد المحاولة.');
+      setNotice(`تم تأكيد طلب الطرد #${created.id}.`);
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 400) {
+        if (pendingParcels.get(session) === intent) pendingParcels.delete(session);
+        setPending(undefined);
+        setError('لم يقبل الخادم بيانات الطرد. راجعها ثم أعد الإرسال.');
+      } else if (err instanceof ServiceError && err.status === 409) {
+        setError('تعذّر مطابقة إعادة المحاولة مع الطلب الأصلي. راجع سجل الطرود.');
+      } else {
+        setError('لم يتأكد إرسال طلب الطرد. يمكنك إعادة محاولة الطلب نفسه دون تكراره.');
+      }
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -133,31 +157,31 @@ function ParcelsContent({ client, session }: { client: Client; session: Session 
             <Body emphasis="strong">منطقة الاستلام</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} onPress={() => setPickupAreaId(a.serviceAreaId)}>
+                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setPickupAreaId(a.serviceAreaId)}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy} />
+        <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة التسليم</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
+                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy} />
-        <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy} />
-        <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy} />
+        <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
+        <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
         <Button variant="primary" disabled={busy || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
-          إرسال طلب الطرد
+          {pending ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
@@ -208,7 +232,7 @@ export function CustomerParcelsPage({ onLogout }: { onLogout: () => void }) {
       onLogout={onLogout}
       market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
       render={([ready], _send, _busy, _commit, reader) =>
-        ready ? <ParcelsContent client={reader.client} session={reader.session} /> : <EmptyState role="status" title="خدمة الطرود غير متاحة." />
+        ready ? <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} /> : <EmptyState role="status" title="خدمة الطرود غير متاحة." />
       }
     />
   );

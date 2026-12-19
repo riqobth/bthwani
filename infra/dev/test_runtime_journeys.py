@@ -56,6 +56,7 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",
                      "apps/customer/src/features/logistics/ParcelsPanel.tsx",
+                     "backend/database/migrations/00113_parcel_request_identity.sql",
                      "tests/journeys/mobility/ride-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("mobility-logistics",))
