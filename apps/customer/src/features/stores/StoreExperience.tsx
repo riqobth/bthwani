@@ -65,6 +65,11 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
   <Stack gap="xs">
    <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
+   {item.stockQty===0||item.stockQty<=3||(quantity!==null&&quantity>0)?<Row gap="xs" flexWrap="wrap">
+    {item.stockQty===0?<Body size="caption" color="danger" background="dangerSurface" radius="small" padding="xs" emphasis="strong">نفد المخزون</Body>:
+     item.stockQty<=3?<Body size="caption" color="warning" background="warningSurface" radius="small" padding="xs" emphasis="strong">الكمية محدودة</Body>:null}
+    {quantity!==null&&quantity>0?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">في السلة</Body>:null}
+   </Row>:null}
   </Stack>
   <Stack gap="xs">
    <View style={{alignSelf:'flex-start',width:190,maxWidth:'100%'}}>
@@ -166,13 +171,18 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      <Body role="status" color="muted">النتائج {results.count} من {offers.length}</Body>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
-    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
-    {orderOpen?<Stack gap="xs">
+    <Row alignItems="center" gap="sm" flexWrap="wrap">
+     <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
+     {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
+      {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة'}[order]}
+     </Body>:null}
+    </Row>
+    {orderOpen?<Row gap="xs" flexWrap="wrap">
      {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
-      <Button key={value} selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
+      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
        setOrder(value);setRequestedPage(0);setOrderOpen(false);
       }}>{label}</Button>)}
-    </Stack>:null}
+    </Row>:null}
     {!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}

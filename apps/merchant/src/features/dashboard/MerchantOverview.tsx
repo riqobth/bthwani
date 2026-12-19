@@ -1,7 +1,7 @@
 import {Image,View} from 'react-native';
 import type {Order,productClient,Session} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
-import {Body,Button,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,Button,SectionTitle,Skeleton,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
@@ -27,7 +27,17 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>
    </Stack>
-   {orders===null?<Body role="status">جارٍ تحميل الطلبات…</Body>:orders==='unavailable'?<Body color="warning">تعذّر قراءة الطلبات الآن.</Body>:
+   {orders===null?<Stack gap="sm">
+    <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
+    <Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+     <Skeleton width="40%" height={16}/>
+     <Skeleton width="65%" height={14}/>
+    </Stack>
+    <Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+     <Skeleton width="35%" height={16}/>
+     <Skeleton width="55%" height={14}/>
+    </Stack>
+   </Stack>:orders==='unavailable'?<Body color="warning">تعذّر قراءة الطلبات الآن.</Body>:
     rows.length===0?<Body color="muted">لا توجد طلبات معروضة لهذا المتجر.</Body>:rows.slice(0,5).map(order=>
      <Stack key={order.id} flexDirection="row" alignItems="center" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
       <Stack flex={1} gap="xs">

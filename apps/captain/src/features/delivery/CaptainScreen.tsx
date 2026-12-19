@@ -1,4 +1,5 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
+import {router,useGlobalSearchParams} from 'expo-router';
 import {reconcileTracking,stopTracking} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
@@ -71,7 +72,17 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  </Stack>;
 }
 export default function Captain(){
- const [page,setPage]=useState<CaptainPage>('mission');
+ const {page:rawPage}=useGlobalSearchParams<{page?:string}>();
+ const page:CaptainPage=rawPage==='history'||rawPage==='account'?rawPage:'mission';
+ const setPage=useCallback((next:CaptainPage)=>{
+  router.replace(next==='mission'?'/':{pathname:'/',params:{page:next}});
+ },[]);
+ const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
+  if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
+  const start=performance.now();
+  const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
+  return [{kind:'mission' as const,tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
+ },[page]);
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
@@ -79,12 +90,7 @@ export default function Captain(){
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
   workspacePage={page!=='account'} workspaceAccount={page==='account'}
-  load={async(client,session)=>{
-   if(page==='history')return [{kind:'history',page:await client.captainMissionHistory(session)}];
-   const start=performance.now();
-   const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
-   return [{kind:'mission',tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
-  }}
+  load={load}
   render={(rows,send,busy,commit,reader)=>page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?

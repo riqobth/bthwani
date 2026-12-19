@@ -32,8 +32,10 @@ async function run(){
   await button('ترتيب المنتجات').click();
   await button('الأقل سعرًا لكل عملة').click();
   await page.getByTestId('market-offer-9050').waitFor();
+  await page.getByText('الأقل سعرًا لكل عملة',{exact:true}).waitFor();
   assert.equal(await offers.first().getAttribute('data-testid'),'market-offer-9050');
   await button('إضافة صنف 50').click();
+  await page.getByTestId('market-offer-9050').getByText('في السلة',{exact:true}).waitFor();
   await button('الصفحة التالية للمنتجات').click();
   await page.getByTestId('market-offer-9026').waitFor();
   await button('الصفحة السابقة للمنتجات').click();

@@ -77,13 +77,19 @@ async function run(){
     assert.ok(box&&box.height>=44,'Captain return target must be at least 44 CSS pixels high: '+JSON.stringify(box));
     await back.focus();
     await p.keyboard.press('Enter');
-    assert.equal(await destination(p,'المهمة').getAttribute('aria-pressed'),'true');
+    await destination(p,'المهمة').and(p.locator('[aria-pressed="true"]')).waitFor();
    }
    await destination(p,'الحساب').waitFor();
    await destination(p,'الحساب').click();
-   assert.equal(await destination(p,'الحساب').getAttribute('aria-pressed'),'true');
+   await destination(p,'الحساب').and(p.locator('[aria-pressed="true"]')).waitFor();
+   if(width===1200){
+    await p.waitForURL(url=>url.searchParams.get('page')==='account');
+    await p.reload();
+    await destination(p,'الحساب').and(p.locator('[aria-pressed="true"]')).waitFor();
+   }
    await destination(p,'المهمة').click();
-   assert.equal(await destination(p,'المهمة').getAttribute('aria-pressed'),'true');
+   await destination(p,'المهمة').and(p.locator('[aria-pressed="true"]')).waitFor();
+   if(width===1200)await p.waitForURL(url=>url.searchParams.get('page')===null);
    await p.close();
   }
   console.log('Customer and Captain navigation passed at narrow and wide widths');
