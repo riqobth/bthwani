@@ -2022,3 +2022,34 @@ test('operatorPlatformAnalytics validates periods, payload shape, and auth error
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('promotions coupons operations validate shapes and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://operator.test','https://operator.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  const calls=[];
+  global.fetch=async(url,init)=>{calls.push({url:typeof url==='string'?url:url.url,init});return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+  return calls;
+ };
+ const coupon={id:1,storeId:5,code:'SAVE10',title:'خصم ترحيبي',discountType:'percent_bps',discountValue:1000,currency:null,minSubtotalMinor:0,maxRedemptions:20,redeemedCount:0,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const opCoupon={...coupon,storeName:'متجر النور'};
+ try{
+  fixture([coupon]);
+  assert.deepEqual(await api.storeCoupons(session,5),[coupon]);
+  fixture(coupon,201);
+  assert.deepEqual(await api.createStoreCoupon(session,5,{code:'SAVE10',title:'خصم ترحيبي',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true}),coupon);
+  fixture({...coupon,active:false,revision:2});
+  assert.equal((await api.setStoreCouponState(session,5,1,{revision:1,active:false})).active,false);
+  fixture({valid:true,reason:null,code:'SAVE10',title:'خصم ترحيبي',fundingSource:'merchant',discountType:'percent_bps',discountValue:1000,discountMinor:200,finalSubtotalMinor:1800});
+  assert.equal((await api.validateStoreCoupon(5,{code:'SAVE10',subtotalMinor:2000,currency:'YER'})).discountMinor,200);
+  fixture([opCoupon]);
+  assert.deepEqual(await api.operatorCoupons(session),[opCoupon]);
+  fixture([{...coupon,fundingSource:'platform'}]);
+  await assert.rejects(api.storeCoupons(session,5),rejected(503));
+  fixture({code:'forbidden'},403);
+  await assert.rejects(api.operatorCoupons(session),rejected(403));
+  await assert.rejects(api.storeCoupons(session,0),rejected(400));
+ }finally{global.fetch=originalFetch}
+});

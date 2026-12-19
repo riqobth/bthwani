@@ -1,0 +1,121 @@
+import type { ClientContext } from "../client-context";
+import type {
+  CouponValidationResult,
+  CreateStoreCouponInput,
+  OperatorStoreCoupon,
+  Session,
+  SetStoreCouponStateInput,
+  StoreCoupon,
+  ValidateStoreCouponInput,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import { storeId } from "../validation/primitives";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validCouponBase(value: unknown): value is StoreCoupon {
+  if (!isRecord(value)) return false;
+  if (!storeId(value.id) || !storeId(value.storeId) || !storeId(value.revision)) return false;
+  if (typeof value.code !== "string" || value.code.length < 3 || value.code.length > 32) return false;
+  if (typeof value.title !== "string" || value.title.length < 1 || value.title.length > 80) return false;
+  if (value.discountType !== "fixed_minor" && value.discountType !== "percent_bps") return false;
+  if (typeof value.discountValue !== "number" || !Number.isSafeInteger(value.discountValue) || value.discountValue <= 0) return false;
+  if (value.discountType === "percent_bps" && value.discountValue > 10000) return false;
+  if (value.discountType === "fixed_minor" && (typeof value.currency !== "string" || !/^[A-Z]{3}$/.test(value.currency))) return false;
+  if (typeof value.minSubtotalMinor !== "number" || !Number.isSafeInteger(value.minSubtotalMinor) || value.minSubtotalMinor < 0) return false;
+  if (typeof value.redeemedCount !== "number" || !Number.isSafeInteger(value.redeemedCount) || value.redeemedCount < 0) return false;
+  if (value.maxRedemptions !== undefined && value.maxRedemptions !== null && (typeof value.maxRedemptions !== "number" || !Number.isSafeInteger(value.maxRedemptions) || value.maxRedemptions <= 0)) return false;
+  if (value.fundingSource !== "merchant") return false;
+  if (typeof value.active !== "boolean") return false;
+  return typeof value.createdAt === "string" && typeof value.updatedAt === "string";
+}
+
+function parseCoupon(value: unknown): StoreCoupon {
+  if (!validCouponBase(value)) throw new ServiceError(503);
+  return value;
+}
+
+function parseOperatorCoupon(value: unknown): OperatorStoreCoupon {
+  if (!validCouponBase(value)) throw new ServiceError(503);
+  const rec = value as unknown as Record<string, unknown>;
+  if (typeof rec.storeName !== "string" || rec.storeName.length < 1 || rec.storeName.length > 160) {
+    throw new ServiceError(503);
+  }
+  return value as OperatorStoreCoupon;
+}
+
+function parseValidation(value: unknown): CouponValidationResult {
+  if (!isRecord(value) || typeof value.valid !== "boolean") throw new ServiceError(503);
+  if (typeof value.discountMinor !== "number" || !Number.isSafeInteger(value.discountMinor) || value.discountMinor < 0) {
+    throw new ServiceError(503);
+  }
+  if (typeof value.finalSubtotalMinor !== "number" || !Number.isSafeInteger(value.finalSubtotalMinor) || value.finalSubtotalMinor < 0) {
+    throw new ServiceError(503);
+  }
+  return value as unknown as CouponValidationResult;
+}
+
+export function promotionsOperations(context: ClientContext) {
+  const { api, headers, bounded } = context;
+  return {
+    storeCoupons: (s: Session, id: number) =>
+      bounded(async (signal): Promise<StoreCoupon[]> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.GET("/stores/{id}/coupons", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseCoupon);
+      }),
+    createStoreCoupon: (s: Session, id: number, body: CreateStoreCouponInput) =>
+      bounded(async (signal): Promise<StoreCoupon> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/coupons", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCoupon(r.data);
+      }),
+    setStoreCouponState: (s: Session, id: number, couponId: number, body: SetStoreCouponStateInput) =>
+      bounded(async (signal): Promise<StoreCoupon> => {
+        if (!storeId(id) || !storeId(couponId) || !storeId(body.revision)) throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/coupons/{couponId}/state", {
+          signal,
+          headers: headers(s),
+          params: { path: { id, couponId } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCoupon(r.data);
+      }),
+    validateStoreCoupon: (id: number, body: ValidateStoreCouponInput) =>
+      bounded(async (signal): Promise<CouponValidationResult> => {
+        if (!storeId(id)) throw new ServiceError(400);
+        const r = await api.POST("/public/stores/{id}/coupons/validate", {
+          signal,
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseValidation(r.data);
+      }),
+    operatorCoupons: (s: Session) =>
+      bounded(async (signal): Promise<OperatorStoreCoupon[]> => {
+        const r = await api.GET("/operator/promotions/coupons", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseOperatorCoupon);
+      }),
+  };
+}

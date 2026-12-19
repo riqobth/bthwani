@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),14);
+   assert.equal(await menu.getByRole('menuitem').count(),15);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -80,6 +80,10 @@ async function run(){
     await page.getByText('أعلى المتاجر نشاطًا',{exact:true}).waitFor();
     await page.getByText('آخر 30 يومًا',{exact:true}).click();
     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).waitFor();
+    await menu.getByRole('menuitem',{name:'العروض والكوبونات',exact:true}).click();
+    await page.getByRole('heading',{name:'العروض والكوبونات',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/promotions');
+    await page.getByText('كوبونات المتاجر المفعّلة بتمويل التاجر',{exact:true}).waitFor();
    }
    await page.close();
   }

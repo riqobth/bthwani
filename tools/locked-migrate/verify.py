@@ -758,6 +758,14 @@ try:
         with (SOURCE.parent/"tests/operator_platform_analytics.sql").open() as fixture:
             op_analytics_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Operator platform analytics computes windows, currencies, top stores and platform snapshot",op_analytics_fixture.returncode==0)
+        result=finish(start(migrations,108))
+        if result[0]: print("Promotions coupons migration diagnostic",result[2][-2000:],flush=True)
+        check("v108 installs promotions coupons without exposing raw table",
+              result[0]==0 and version()=="108"
+              and sql("SELECT has_function_privilege('scope_runtime','promotions.list_store_coupons(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','promotions.coupons','SELECT')")=="t")
+        with (SOURCE.parent/"tests/promotions_coupons.sql").open() as fixture:
+            promotions_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Promotions coupons enforce ownership, math, caps, revision conflicts and public preview",promotions_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

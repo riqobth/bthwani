@@ -17,6 +17,7 @@ import { identityOperations } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
 import { messageOperations } from "./operations/messages";
 import { ordersOperations } from "./operations/orders";
+import { promotionsOperations } from "./operations/promotions";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
@@ -55,6 +56,7 @@ export function productClient(
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
+    ...promotionsOperations(context),
     ...messageOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),

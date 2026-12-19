@@ -1,5 +1,6 @@
 import {AppearanceEditor} from '../appearance/AppearanceEditor';
 import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
+import {PromotionsPanel} from '../promotions/PromotionsPanel';
 import type {
   Session,
   StoreSubmission,
@@ -24,6 +25,7 @@ export const sectionDescriptions: Record<string,string> = {
  appearance:"أدر مظهر التطبيقات وجميع المتاجر أو متجر محدد من مكان واحد.",
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
+ promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
@@ -70,6 +72,7 @@ export function OperatorPanels({
           {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue}/>},

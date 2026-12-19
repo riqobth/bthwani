@@ -1,0 +1,267 @@
+import { useCallback, useEffect, useState } from 'react';
+import Feather from '@expo/vector-icons/Feather';
+import {
+  ServiceError,
+  formatMoney,
+  parseIntegerInput,
+  type Session,
+  type StoreCoupon,
+  type productClient,
+} from '@bthwani/api-client';
+import {
+  Badge,
+  Banner,
+  Body,
+  Button,
+  EmptyState,
+  Field,
+  ItemTitle,
+  Row,
+  SectionTitle,
+  SkeletonCard,
+  Stack,
+  Title,
+} from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
+
+type Props = {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  storeId: number;
+  disabled?: boolean;
+};
+
+function discountLabel(coupon: StoreCoupon) {
+  if (coupon.discountType === 'percent_bps') {
+    const pct = coupon.discountValue / 100;
+    return `${pct.toFixed(coupon.discountValue % 100 === 0 ? 0 : 2)}%`;
+  }
+  return formatMoney(coupon.discountValue, coupon.currency ?? 'YER');
+}
+
+export function CouponsPanel({ client, session, storeId, disabled = false }: Props) {
+  const theme = useDesignTheme();
+  const [rows, setRows] = useState<StoreCoupon[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [code, setCode] = useState('');
+  const [title, setTitle] = useState('');
+  const [discountType, setDiscountType] = useState<'percent_bps' | 'fixed_minor'>('percent_bps');
+  const [valueInput, setValueInput] = useState('');
+  const [currency, setCurrency] = useState('YER');
+  const [minSubtotalInput, setMinSubtotalInput] = useState('0');
+  const [maxRedemptionsInput, setMaxRedemptionsInput] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await client.storeCoupons(session, storeId);
+      setRows(data);
+    } catch {
+      setError('تعذّر تحميل كوبونات المتجر.');
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, storeId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleCreate() {
+    if (saving || disabled) return;
+    setError('');
+    setNotice('');
+    const normCode = code.trim().toUpperCase();
+    const normTitle = title.trim();
+    const parsedValue = parseIntegerInput(valueInput, 1, discountType === 'percent_bps' ? 100 : Number.MAX_SAFE_INTEGER);
+    const parsedMin = parseIntegerInput(minSubtotalInput || '0', 0, Number.MAX_SAFE_INTEGER);
+    const parsedMax = maxRedemptionsInput.trim()
+      ? parseIntegerInput(maxRedemptionsInput, 1, 1000000)
+      : null;
+
+    if (!/^[A-Z0-9_-]{3,32}$/.test(normCode)) {
+      setError('أدخل رمز كوبون من 3 إلى 32 حرفًا إنجليزيًا أو رقمًا.');
+      return;
+    }
+    if (!normTitle) {
+      setError('أدخل عنوانًا واضحًا للكوبون.');
+      return;
+    }
+    if (parsedValue === null) {
+      setError(discountType === 'percent_bps' ? 'أدخل نسبة خصم من 1 إلى 100.' : 'أدخل قيمة خصم صحيحة.');
+      return;
+    }
+    if (parsedMin === null) {
+      setError('الحد الأدنى للطلب غير صالح.');
+      return;
+    }
+    if (maxRedemptionsInput.trim() && parsedMax === null) {
+      setError('الحد الأقصى للاستخدام غير صالح.');
+      return;
+    }
+    const normCurrency = currency.trim().toUpperCase();
+    if (discountType === 'fixed_minor' && !/^[A-Z]{3}$/.test(normCurrency)) {
+      setError('أدخل رمز عملة من 3 أحرف كبيرة مثل YER.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const created = await client.createStoreCoupon(session, storeId, {
+        code: normCode,
+        title: normTitle,
+        discountType,
+        discountValue: discountType === 'percent_bps' ? parsedValue * 100 : parsedValue,
+        currency: discountType === 'fixed_minor' ? normCurrency : null,
+        minSubtotalMinor: parsedMin,
+        maxRedemptions: parsedMax,
+        active: true,
+      });
+      setRows(prev => [created, ...(prev ?? [])]);
+      setCode('');
+      setTitle('');
+      setValueInput('');
+      setMinSubtotalInput('0');
+      setMaxRedemptionsInput('');
+      setNotice(`تم إنشاء الكوبون ${created.code} بنجاح.`);
+    } catch (e) {
+      if (e instanceof ServiceError && e.status === 409) {
+        setError('يوجد كوبون بهذا الرمز مسبقًا في هذا المتجر.');
+      } else {
+        setError('تعذّر إنشاء الكوبون. راجع البيانات وأعد المحاولة.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleState(coupon: StoreCoupon) {
+    if (saving || disabled) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await client.setStoreCouponState(session, storeId, coupon.id, {
+        revision: coupon.revision,
+        active: !coupon.active,
+      });
+      setRows(prev => (prev ?? []).map(row => (row.id === updated.id ? updated : row)));
+      setNotice(updated.active ? `تم تفعيل الكوبون ${updated.code}.` : `تم إيقاف الكوبون ${updated.code}.`);
+    } catch (e) {
+      if (e instanceof ServiceError && e.status === 409) {
+        setError('تغيّرت حالة الكوبون. تم تحديث القائمة.');
+        void load();
+      } else {
+        setError('تعذّر تغيير حالة الكوبون.');
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Stack gap="lg" testID="merchant-coupons-panel">
+      <Stack gap="xs">
+        <Title>العروض والكوبونات</Title>
+        <Body color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
+      </Stack>
+
+      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+        <SectionTitle>إنشاء كوبون جديد</SectionTitle>
+        <Row gap="sm" flexWrap="wrap">
+          <Button
+            compact
+            selected={discountType === 'percent_bps'}
+            variant={discountType === 'percent_bps' ? 'tonal' : 'secondary'}
+            disabled={saving || disabled}
+            onPress={() => setDiscountType('percent_bps')}
+          >
+            نسبة مئوية (%)
+          </Button>
+          <Button
+            compact
+            selected={discountType === 'fixed_minor'}
+            variant={discountType === 'fixed_minor' ? 'tonal' : 'secondary'}
+            disabled={saving || disabled}
+            onPress={() => setDiscountType('fixed_minor')}
+          >
+            مبلغ ثابت
+          </Button>
+        </Row>
+        <Field label="رمز الكوبون" placeholder="مثال: SAVE10" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={32} disabled={saving || disabled} />
+        <Field label="عنوان العرض" placeholder="خصم ترحيبي للعملاء" value={title} onChangeText={setTitle} maxLength={80} disabled={saving || disabled} />
+        <Row gap="sm" flexWrap="wrap">
+          <Field
+            flex={1}
+            minWidth={140}
+            label={discountType === 'percent_bps' ? 'نسبة الخصم (%)' : 'قيمة الخصم (بالوحدة الصغرى)'}
+            placeholder={discountType === 'percent_bps' ? '10' : '500'}
+            keyboardType="numeric"
+            value={valueInput}
+            onChangeText={setValueInput}
+            disabled={saving || disabled}
+          />
+          {discountType === 'fixed_minor' ? (
+            <Field flex={1} minWidth={120} label="العملة" placeholder="YER" maxLength={3} value={currency} onChangeText={setCurrency} disabled={saving || disabled} />
+          ) : null}
+        </Row>
+        <Row gap="sm" flexWrap="wrap">
+          <Field flex={1} minWidth={140} label="الحد الأدنى للطلب" keyboardType="numeric" value={minSubtotalInput} onChangeText={setMinSubtotalInput} disabled={saving || disabled} />
+          <Field flex={1} minWidth={140} label="حد الاستخدام (اختياري)" placeholder="غير محدود" keyboardType="numeric" value={maxRedemptionsInput} onChangeText={setMaxRedemptionsInput} disabled={saving || disabled} />
+        </Row>
+        <Button variant="primary" disabled={saving || disabled} onPress={() => void handleCreate()}>
+          إنشاء الكوبون
+        </Button>
+        {notice ? <Banner tone="success">{notice}</Banner> : null}
+        {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
+      </Stack>
+
+      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+        <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
+          <SectionTitle>كوبونات المتجر</SectionTitle>
+          <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>تحديث الكوبونات</Button>
+        </Row>
+        {loading && !rows ? (
+          <Stack gap="sm">
+            <Body role="status" color="muted">جارٍ تحميل الكوبونات…</Body>
+            <SkeletonCard lines={2} />
+          </Stack>
+        ) : !rows || rows.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="tag" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد كوبونات لهذا المتجر بعد."
+            description="أنشئ أول كوبون خصم من النموذج أعلاه."
+          />
+        ) : (
+          rows.map(coupon => (
+            <Stack key={coupon.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+              <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
+                <Row alignItems="center" gap="xs" flexWrap="wrap">
+                  <ItemTitle>{coupon.code}</ItemTitle>
+                  <Badge tone={coupon.active ? 'success' : 'neutral'}>
+                    {coupon.active ? 'نشط' : 'متوقف'}
+                  </Badge>
+                  <Badge tone="accent">{discountLabel(coupon)}</Badge>
+                </Row>
+                <Button compact variant={coupon.active ? 'ghost' : 'secondary'} disabled={saving || disabled} onPress={() => void toggleState(coupon)}>
+                  {coupon.active ? 'إيقاف' : 'تفعيل'}
+                </Button>
+              </Row>
+              <Body>{coupon.title}</Body>
+              <Body size="caption" color="muted">
+                تمويل التاجر · الاستخدام: {coupon.redeemedCount}
+                {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}
+              </Body>
+            </Stack>
+          ))
+        )}
+      </Stack>
+    </Stack>
+  );
+}

@@ -19,6 +19,7 @@ import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
+import { CouponsPanel } from '../promotions/CouponsPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
 import { useMerchantCatalog } from '../catalog/useMerchantCatalog';
@@ -503,6 +504,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
            onOlder={orderLookup===null&&moreOrders&&Array.isArray(orders)&&orders.length?()=>{const last=orders.at(-1)?.id;if(last!==undefined)void refreshOrders(orderFilter,[...orderCutoffs,last],false)}:undefined}
            pickupEnabled={availability?.pickupEnabled} busy={busy} onRefresh={refreshOrders} onTransition={transitionStoreOrder} onAcknowledgeReview={acknowledgeReview} onRecordReturn={recordReturn}/>:null}
          </Stack>
+        </SectionContent>
+        <SectionContent active={section==='promotions'}>
+         {client&&session?<CouponsPanel key={"coupons-"+selected.id} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}
