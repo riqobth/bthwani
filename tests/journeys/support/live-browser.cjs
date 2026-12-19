@@ -148,7 +148,9 @@ await buyer.getByText('سبب الحل · تم توضيح حالة الطلب ل
 await buyer.getByText('تحديث حالات الدعم',{exact:true}).click();
 await buyer.getByText('رد المشغل للاختبار',{exact:true}).waitFor();
 await buyer.getByText('سبب الحل · تم توضيح حالة الطلب للعميل',{exact:true}).waitFor();
-await buyer.getByText(title+' · محلولة',{exact:true}).waitFor();
+const resolvedSubject=buyer.getByTestId('customer-support').getByText(title,{exact:true});
+await resolvedSubject.waitFor();
+await resolvedSubject.locator('..').getByText('محلولة',{exact:true}).waitFor();
 assert.equal(createCalls,2);assert.equal(replyCalls,2);assert.equal(noteCalls,2);
 assert.equal(await buyer.getByText('تصعيد داخلي للاختبار',{exact:true}).count(),0);
 assert.equal(await buyer.getByText('ملاحظة تحقيق خاصة',{exact:true}).count(),0);

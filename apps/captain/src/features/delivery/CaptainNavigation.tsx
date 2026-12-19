@@ -1,4 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
+import {useState} from 'react';
 import {Pressable,useWindowDimensions,View} from 'react-native';
 import {Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -39,12 +40,31 @@ export function CaptainHeading({page}:{page:CaptainPage}){
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const t=useDesignTheme();
- return <Stack background="surface" flexDirection="row" padding="xs" gap="sm">
-  {links.map(([id,label,icon])=><Pressable key={id} accessibilityRole="button" accessibilityLabel={label}
-   aria-pressed={page===id} accessibilityState={{selected:page===id}} onPress={()=>onPage(id)}
-   style={{flex:1,minHeight:52,borderRadius:12,alignItems:'center',justifyContent:'center',gap:2,backgroundColor:page===id?t.tint:'transparent'}}>
-   <Feather name={icon} size={22} color={page===id?t.accent:t.muted}/>
-   <Body color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
-  </Pressable>)}
+ const [more,setMore]=useState(false);
+ const secondary=links.slice(3);
+ const secondaryActive=secondary.some(([id])=>id===page);
+ const link=([id,label,icon]:typeof links[number],compact=false)=><Pressable key={id}
+  accessibilityRole="button" accessibilityLabel={label} aria-pressed={page===id}
+  accessibilityState={{selected:page===id}} onPress={()=>{setMore(false);onPage(id)}}
+  style={{flex:compact?1:undefined,minHeight:52,borderRadius:12,alignItems:'center',
+   flexDirection:compact?'column':'row',justifyContent:compact?'center':'flex-start',
+   paddingHorizontal:compact?2:16,gap:compact?2:12,backgroundColor:page===id?t.tint:'transparent'}}>
+  <Feather name={icon} size={22} color={page===id?t.accent:t.muted}/>
+  <Body size={compact?'caption':'body'} align={compact?'center':undefined}
+   color={page===id?'accent':'muted'} emphasis={page===id?'strong':undefined}>{label}</Body>
+ </Pressable>;
+ return <Stack background="surface" padding="xs" gap="xs">
+  {more?<Stack gap="xs">{secondary.map(item=>link(item))}</Stack>:null}
+  <Stack flexDirection="row" gap="xs">
+   {links.slice(0,3).map(item=>link(item,true))}
+   <Pressable accessibilityRole="button" accessibilityLabel="المزيد" aria-expanded={more}
+    aria-pressed={secondaryActive} accessibilityState={{expanded:more,selected:secondaryActive}}
+    onPress={()=>setMore(v=>!v)}
+    style={{flex:1,minHeight:52,borderRadius:12,alignItems:'center',justifyContent:'center',
+     gap:2,backgroundColor:secondaryActive?t.tint:'transparent'}}>
+    <Feather name="more-horizontal" size={22} color={secondaryActive?t.accent:t.muted}/>
+    <Body size="caption" align="center" color={secondaryActive?'accent':'muted'}>المزيد</Body>
+   </Pressable>
+  </Stack>
  </Stack>;
 }
