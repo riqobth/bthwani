@@ -8,15 +8,33 @@ async function run(){
  assert.match(captain,/^http:\/\/captain\.localhost:[0-9]+$/);
  const browser=await launchBrowser();
  try{
+  const destination=(page,name)=>page.getByRole('button',{name,exact:true}).and(page.locator('[aria-pressed]'));
+  const customerLabels=['الرئيسية','المتاجر','المفضلة','طلباتي','السلة','حسابي','مناطق التوصيل'];
+  for(const {width,colorScheme} of [
+   {width:320,colorScheme:'light'},{width:430,colorScheme:'dark'},
+   {width:849,colorScheme:'light'},{width:850,colorScheme:'light'},
+   {width:900,colorScheme:'dark'},{width:1200,colorScheme:'light'},
+  ]){
+   const c=await browser.newPage({viewport:{width,height:850},colorScheme});
+   try{
+    await c.goto(customer);
+    await destination(c,'الرئيسية').waitFor();
+    await c.evaluate(()=>document.fonts.ready.then(()=>undefined));
+    for(const label of customerLabels){
+     const button=c.getByRole('button',{name:label,exact:true});
+     const box=await button.boundingBox();
+     assert.ok(box&&box.x>=-1&&box.x+box.width<=width+1,
+      width+'px '+colorScheme+' Customer '+label+' clipped: '+JSON.stringify(box));
+    }
+    assert.equal(await destination(c,'الرئيسية').getAttribute('aria-pressed'),'true');
+    await destination(c,'المتاجر').focus();
+    await c.keyboard.press('Enter');
+    assert.equal(await destination(c,'المتاجر').getAttribute('aria-pressed'),'true');
+    await c.getByRole('button',{name:'مناطق التوصيل',exact:true}).click();
+    await c.waitForURL(url=>url.searchParams.get('browse')==='1'&&url.searchParams.get('location')==='1');
+   }finally{await c.close()}
+  }
   for(const width of [430,1200]){
-   const c=await browser.newPage({viewport:{width,height:850}});
-   await c.goto(customer);
-   const destination=(page,name)=>page.getByRole('button',{name,exact:true}).and(page.locator('[aria-pressed]'));
-   await destination(c,'الرئيسية').waitFor();
-   assert.equal(await destination(c,'الرئيسية').getAttribute('aria-pressed'),'true');
-   await destination(c,'المتاجر').click();
-   assert.equal(await destination(c,'المتاجر').getAttribute('aria-pressed'),'true');
-   await c.close();
    const p=await browser.newPage({viewport:{width,height:850}});
    await p.goto(captain);
    await p.getByLabel('البريد الإلكتروني').fill(email);
