@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
+import {MessageValidation} from './MessageValidation';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportNotePage} from '@bthwani/api-client';
 
 type Command={requestId:string;body:string};
@@ -56,6 +57,7 @@ export function InternalNotes({client,session,id,open,pending,onUnauthorized,onF
   {page?.items.length===0?<Typography.Text>لا توجد ملاحظات داخلية.</Typography.Text>:null}
   {page?.items.map(n=><Card size="small" key={n.id}>{n.body}</Card>)}
   {open?<><Input.TextArea aria-label="ملاحظة داخلية" value={body} disabled={busy||!!command} onChange={e=>setBody(e.target.value)}/>
+   <MessageValidation value={body}/>
    <Button disabled={busy||!validOrderMessageBody(body.trim())} onClick={()=>void submit()}>{command?'إعادة محاولة الملاحظة':'حفظ ملاحظة داخلية'}</Button></>:null}
  </Space></Card>;
 }

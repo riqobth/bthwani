@@ -74,6 +74,10 @@ await op.route('**/operator/support/cases/*/notes',async route=>{
  if(noteCalls===1){noteKey=key;assert.equal((await route.fetch()).status(),200);return route.abort();}
  assert.equal(key,noteKey);return route.continue();
 });
+await noteInput.fill('سطر أول\nسطر ثان');
+await op.getByText('أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.',{exact:true}).waitFor();
+assert.equal(await op.getByRole('button',{name:'حفظ ملاحظة داخلية',exact:true}).isDisabled(),true);
+await noteInput.fill('');
 await noteInput.click();
 await noteInput.pressSequentially('ملاحظة تحقيق خاصة');
 assert.equal(await noteInput.inputValue(),'ملاحظة تحقيق خاصة','the note draft must remain in the selected case');

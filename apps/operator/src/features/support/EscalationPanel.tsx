@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Input,Space,Typography} from 'antd';
+import {MessageValidation} from './MessageValidation';
 import {ServiceError,validOrderMessageBody,type productClient,type Session,type SupportEscalation} from '@bthwani/api-client';
 
 type Command={requestId:string;reason:string};
@@ -49,6 +50,7 @@ export function EscalationPanel({client,session,id,open,pending,onUnauthorized,o
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {entry?<Typography.Text>سبب التصعيد · {entry.reason} · مشغل {entry.actorId}</Typography.Text>:null}
   {((entry===null&&open)||!!command)?<><label htmlFor={`escalation-reason-${id}`}>سبب التصعيد</label><Input.TextArea id={`escalation-reason-${id}`} aria-label="سبب التصعيد" value={reason} disabled={busy||!!command} onChange={e=>setReason(e.target.value)}/>
+   <MessageValidation value={reason}/>
     <Button disabled={busy||!validOrderMessageBody(reason.trim())} onClick={()=>void submit()}>{command?'إعادة محاولة التصعيد':'تصعيد الحالة'}</Button></>:null}
  </Space></Card>;
 }

@@ -3,6 +3,7 @@ import {Alert,Button,Card,Input,Space,Typography,Popconfirm,Tag} from 'antd';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type productClient,type Session,type SupportCaseList,type SupportCasePage} from '@bthwani/api-client';
 
 import {EscalationPanel} from './EscalationPanel';
+import {MessageValidation} from './MessageValidation';
 import {InternalNotes} from './InternalNotes';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 
@@ -114,11 +115,13 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    <InternalNotes key={detail.case.id} client={client} session={session} id={detail.case.id} open={detail.case.state==='open'}
     pending={notePending.current} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
    {detail.case.state==='open'?<><Input.TextArea aria-label="الرد" value={body} disabled={busy||locked||resolutionLocked} onChange={e=>setBody(e.target.value)}/>
-    <Space><Button type="primary" disabled={busy||resolutionLocked||!body.trim()} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
+    <MessageValidation value={body}/>
+    <Space><Button type="primary" disabled={busy||resolutionLocked||!validOrderMessageBody(body.trim())} onClick={()=>void reply()}>{locked?'إعادة محاولة الرد':'إرسال الرد'}</Button>
     </Space>
     <Typography.Text>سبب الحل الظاهر للعميل</Typography.Text>
     <Typography.Text type="secondary">حتى 1000 حرف دون فواصل أسطر.</Typography.Text>
     <Input.TextArea aria-label="سبب الحل" value={explanation} disabled={busy||resolutionLocked} onChange={e=>setExplanation(e.target.value)}/>
+    <MessageValidation value={explanation}/>
     <Popconfirm title="حل الحالة وإيقاف الردود؟" onConfirm={()=>void resolve()}><Button disabled={busy||locked||!validOrderMessageBody(explanation.trim())}>{resolutionLocked?'إعادة محاولة الحل':'حل الحالة'}</Button></Popconfirm></>:null}
   </>:!error?'جارٍ التحميل…':null:
   list?visibleCases?.length?<div className="operator-case-list">
