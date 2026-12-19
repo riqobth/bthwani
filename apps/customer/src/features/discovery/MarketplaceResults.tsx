@@ -33,21 +33,19 @@ function activityIcon(activity:string):Icon{
  return 'grid';
 }
 
-export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,openLocation}:{
- openLocation:boolean;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
+export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+ filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
  stores:PublishedStore[];serviceAreas:ActiveServiceArea[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
 }){
  const {width}=useWindowDimensions();
  const wide=width>=850;
- const [filtersOpen,setFiltersOpen]=useState(openLocation);
  const [order,setOrder]=useState<StoreOrder>('original');
  const scope=JSON.stringify([query,filters,order]);
  const [selection,setSelection]=useState<{scope:string;page:number}>({scope,page:0});
  useEffect(()=>setSelection({scope,page:0}),[scope]);
  const result=browsePublishedStores(stores,order,selection.scope===scope?selection.page:0);
  function changePage(page:number){setSelection({scope,page})}
- useEffect(()=>{if(openLocation)setFiltersOpen(true)},[openLocation]);
  const t=useDesignTheme();
  const categories=[...new Set(allStores.map(s=>s.activity).filter(Boolean))];
  const methodLabel=filters.method==='pickup'?'استلام':filters.method==='delivery'?'توصيل':'';
@@ -71,7 +69,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
   <Stack gap="sm">
    <Row alignItems="center" gap="sm">
     <View style={{flex:1}}><Field aria-label="البحث في المتاجر" placeholder="اسم المتجر، رقمه، المدينة أو النشاط" value={query} onChangeText={onQuery}/></View>
-    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={()=>setFiltersOpen(v=>!v)}>تصفية</Button>
+    <Button compact variant={filtersOpen?'tonal':'secondary'} expanded={filtersOpen} onPress={onToggleFilters}>تصفية</Button>
    </Row>
   </Stack>
   {!browseOnly&&categories.length>0?<Stack gap="sm">

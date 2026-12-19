@@ -14,6 +14,7 @@
 - A failed attempt read prevents checkout while verified account data remains usable. A failed directory read leaves owned baskets reachable.
 - Preserve quantities, reviewed prices, handover method and [delivery source](../055-captain-delivery-source/spec.md). Cancelling one order releases only its own reservation and applicable hold.
 - Opening or paging through history does not submit an order. A closed attempt without a receipt remains distinct from a cancelled order.
+- Saved-attempt recovery is available on Home, the matching Store and from the cart. It must not replace the chosen cart, favorites, Store browsing or delivery filters. If a selected attempt disappears, do not substitute a different one.
 
 Customer and Merchant order readback must select each applicable order header and its saved item lines in the same database snapshot. List cost must not add a round trip for each extra order. Preserve existing HTTP shape and ordering, role and Store isolation, payment visibility, and the exact historical values.
 

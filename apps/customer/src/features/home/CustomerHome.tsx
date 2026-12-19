@@ -100,6 +100,7 @@ export default function Customer() {
       empty="لا توجد طلبات بعد."
       market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'?null:(
         <Market
+          page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
           journeyHistory={scope ? (rows?.[0]?.journeyHistory ?? []) : []}
