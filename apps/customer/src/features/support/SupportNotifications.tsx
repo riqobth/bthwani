@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Session,SupportNotificationHistoryPage,SupportNotificationPage} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Button,Card,EmptyState,Row,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
@@ -31,14 +31,30 @@ export function SupportNotifications({client,session,onOpen,refresh}:{client:Cli
   }catch{setError('تعذّر تأكيد قراءة الإشعار. أعد المحاولة.')}
   finally{writing.current=false;setBusy(false)}
  }
- return <Stack gap="xs">
-  <Button variant="ghost" disabled={busy} onPress={()=>{setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
-  <Button variant="ghost" disabled={busy} onPress={()=>{setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
-  {error?<Body role="alert">{error}</Body>:null}
-  {page?.items.map(n=><Button key={n.id} variant="secondary" disabled={busy} onPress={()=>void open(n.id,n.caseId)}>
-   {n.kind==='reply'?(history?'رد الدعم':'رد جديد'):'تم حل الحالة'} · حالة {n.caseId}{'read' in n&&n.read?' · مقروء':''} · {dateTime(n.createdAt)}
-  </Button>)}
-  {back.length?<Button variant="ghost" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الإشعارات الأحدث</Button>:null}
-  {page?.more?<Button variant="ghost" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الإشعارات الأقدم</Button>:null}
- </Stack>;
+ return <Card padding="md" gap="sm">
+  <Row gap="xs" flexWrap="wrap">
+   <Button compact variant="ghost" disabled={busy} onPress={()=>{setBefore(undefined);setBack([]);setVersion(v=>v+1)}}>تحديث إشعارات الدعم</Button>
+   <Button compact variant={history?'tonal':'ghost'} disabled={busy} onPress={()=>{setHistory(v=>!v);setBefore(undefined);setBack([])}}>{history?'الإشعارات غير المقروءة':'سجل إشعارات الدعم'}</Button>
+  </Row>
+  {error?<Banner tone="warning" role="alert">{error}</Banner>:null}
+  {!error&&page===undefined?<Stack gap="xs">
+   <Skeleton height={38} radius="control"/>
+  </Stack>:null}
+  {!error&&page!==undefined&&!page.items.length?<EmptyState title={history?'لا توجد إشعارات دعم في السجل.':'لا توجد إشعارات دعم غير مقروءة.'}/>:null}
+  {page?.items.map(n=>{
+   const isRead='read' in n&&n.read;
+   return <Row key={n.id} justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
+    <Button flex={1} variant={isRead?'secondary':'tonal'} disabled={busy} onPress={()=>void open(n.id,n.caseId)}>
+     {n.kind==='reply'?(history?'رد الدعم':'رد جديد'):'تم حل الحالة'} · حالة {n.caseId}{isRead?' · مقروء':''} · {dateTime(n.createdAt)}
+    </Button>
+    <Badge tone={n.kind==='resolved'?'success':isRead?'neutral':'accent'}>
+     {n.kind==='resolved'?'محلولة':isRead?'مقروء':'جديد'}
+    </Badge>
+   </Row>;
+  })}
+  <Row gap="sm" flexWrap="wrap">
+   {back.length?<Button variant="ghost" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الإشعارات الأحدث</Button>:null}
+   {page?.more?<Button variant="ghost" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(page.items.at(-1)?.id)}}>الإشعارات الأقدم</Button>:null}
+  </Row>
+ </Card>;
 }
