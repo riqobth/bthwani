@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {useWindowDimensions} from 'react-native';
 import {formatMoney,type productClient,type Session,type StorePerformance as Performance,type StorePerformanceDays} from '@bthwani/api-client';
-import {Body,Button,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,MetricTile,Row,SectionTitle,Skeleton,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',
@@ -34,7 +34,7 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
  const statusRows=Array.from({length:Math.ceil(statuses.length/statusColumns)},(_,index)=>
   statuses.slice(index*statusColumns,(index+1)*statusColumns));
  const totalOrders=statuses.reduce((sum,key)=>sum+(data?.counts[key]??0),0);
- return <Stack testID="merchant-store-performance" background="surface" radius="control" padding="lg" gap="lg">
+ return <Card testID="merchant-store-performance" padding="lg" gap="lg">
   <Stack flexDirection={narrow?'column':'row'} alignItems={narrow?'stretch':'center'} gap="md">
    <Stack flex={1} gap="xs">
     <SectionTitle>أداء المتجر</SectionTitle>
@@ -60,18 +60,16 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
     </Stack>
    </Stack>
   </Stack>:data===null?
-   <Body role="alert" color="warning">تعذّرت قراءة أداء المتجر.</Body>:data?<>
+   <Banner tone="warning" role="alert">تعذّرت قراءة أداء المتجر.</Banner>:data?<>
     {busy?<Body role="status" color="muted">جارٍ تحديث أداء المتجر…</Body>:null}
-    <Stack flexDirection={compact?'column':'row'} gap="sm">
-     <Stack testID="performance-total-orders" flex={1} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-      <Body color="muted">كل الطلبات</Body>
-      <SectionTitle>إجمالي الطلبات {totalOrders}</SectionTitle>
+    <Row flexWrap="wrap" gap="sm">
+     <Stack testID="performance-total-orders" flex={1}>
+      <MetricTile label="كل الطلبات" value={`إجمالي الطلبات ${totalOrders}`} tone="accent"/>
      </Stack>
-     <Stack flex={1} background="canvas" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-      <Body color="muted">الطلبات المكتملة</Body>
-      <SectionTitle>{data.counts.completed}</SectionTitle>
+     <Stack flex={1}>
+      <MetricTile label="الطلبات المكتملة" value={data.counts.completed} tone={data.counts.completed>0?'success':'neutral'}/>
      </Stack>
-    </Stack>
+    </Row>
     <Stack gap="sm">
      <SectionTitle>الطلبات حسب الحالة</SectionTitle>
      {statusRows.map(row=>
@@ -114,5 +112,5 @@ export function StorePerformance({client,session,storeId}:{client:ReturnType<typ
     </Stack>
     <Body size="caption" color="muted">تعتمد الأرقام على الطلبات المنشأة خلال الفترة وحالتها الحالية. قيمة البضاعة ليست تسوية مالية أو صافي أرباح.</Body>
    </>:null}
- </Stack>;
+ </Card>;
 }

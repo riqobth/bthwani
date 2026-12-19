@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banner, Body, Button, EmptyState, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Body, Button, Card, EmptyState, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { validDraftText, type ActiveServiceArea, type StoreBranch, type StoreBranchInput } from '@bthwani/api-client';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
@@ -64,20 +64,22 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
   setDraft(undefined);
   setMessage('تم حفظ الفرع.');
  }
- return <Stack testID="store-branches" gap="md" borderWidth={1} borderColor="border" radius="panel" padding="md">
+ return <Card testID="store-branches" gap="md" padding="lg">
   <SectionTitle>فروع المتجر</SectionTitle>
   <Body color="muted">السجل خاص. انشر عنوان فرع فقط إذا كان العملاء يستطيعون الاستلام منه. لا يتغيّر رصيد المخزون بنشر العنوان.</Body>
   <Button disabled={busy} onPress={read}>{rows===undefined?'عرض الفروع':'تحديث الفروع'}</Button>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {rows===null?<Banner tone="warning" role="alert">تعذّر عرض الفروع. أعد المحاولة.</Banner>:null}
   {rows?.length===0?<EmptyState role="status" title="لا توجد فروع مسجلة."/>:null}
-  {rows?.map(row=><Stack key={row.id} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
-   <Body emphasis="strong">{row.name}</Body>
+  {rows?.map(row=><Card key={row.id} gap="xs" padding="md">
+   <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
+    <Body emphasis="strong">{row.name}</Body>
+    <Badge tone={!row.enabled?'neutral':row.areaActive?'success':'warning'}>{!row.enabled?'الفرع موقوف':row.areaActive?'الفرع مفعّل في السجل':'منطقة الفرع غير نشطة'}</Badge>
+   </Row>
    <Body>{row.cityName} — {row.serviceAreaName} · {row.address}</Body>
-   <Body color={row.enabled&&!row.areaActive?'warning':'muted'}>{!row.enabled?'الفرع موقوف':row.areaActive?'الفرع مفعّل في السجل':'منطقة الفرع غير نشطة'}</Body>
    {row.pickupPublic?<Body color="muted">{row.enabled&&row.areaActive?'عنوان استلام للنشر عند توفر الاستلام في المتجر':'عنوان الاستلام غير معروض حاليًا'}</Body>:null}
    <Button compact disabled={busy||!!draft} onPress={()=>{setMessage('');setDraft(editDraft(row));}}>تعديل فرع {row.name}</Button>
-  </Stack>)}
+  </Card>)}
   {rows&&!draft&&rows.length<30?<Button disabled={busy||!supportsMerchantRequestId()} onPress={()=>{setMessage('');setDraft(newDraft());}}>إضافة فرع</Button>:null}
   {draft?<Stack gap="sm">
    <Field aria-label="اسم الفرع" placeholder="اسم الفرع" value={draft.data.name} maxLength={100} disabled={fieldsLocked} onChangeText={name=>update({name})}/>
@@ -93,5 +95,5 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
    <Button variant="primary" disabled={busy||(!pending&&!canSave)} onPress={save}>{pending?'إعادة إرسال التعديل نفسه':'حفظ الفرع'}</Button>
    <Button variant="ghost" disabled={busy||!!pending} onPress={()=>{setDraft(undefined);setConflict(false);setMessage('');}}>إلغاء تعديل الفرع</Button>
   </Stack>:null}
- </Stack>;
+ </Card>;
 }

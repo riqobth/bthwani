@@ -1,7 +1,7 @@
 import {router} from 'expo-router';
 import {useCallback} from 'react';
 import {ServiceError,type Order} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,Row,Stack} from '@bthwani/ui-expo/components';
 import {DeliveryBoard,partialBoardRead,type Client} from '@bthwani/ui-expo/delivery-board';
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
 
@@ -15,16 +15,21 @@ export function CustomerConversation({rawID,onLogout}:{rawID:unknown;onLogout:()
   }
  },[id]);
  const back=()=>router.replace({pathname:'/',params:{orders:'1'}});
- if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md"><Body role="alert">رابط المحادثة غير صالح.</Body><Button onPress={back}>العودة إلى طلباتي</Button></Stack>;
+ if(!Number.isSafeInteger(id))return <Card padding="lg" gap="md"><Banner tone="warning" role="alert">رابط المحادثة غير صالح.</Banner><Button onPress={back}>العودة إلى طلباتي</Button></Card>;
  return <DeliveryBoard<Order|'missing'|'unavailable'> enrollmentRole="customer" title="محادثة الطلب"
   subtitle="الرسائل المرتبطة بالطلب." empty="الطلب غير متاح لهذا الحساب." load={load} onLogout={onLogout}
   market={()=> <Button variant="ghost" onPress={back}>العودة إلى طلباتي</Button>}
   render={([order],_send,_busy,_commit,reader)=><Stack gap="md">
-   {order==='unavailable'?<Body role="alert">تعذّر تحميل الطلب. حدّث المحاولة.</Body>:
-    !order||order==='missing'?<Body>الطلب غير متاح لهذا الحساب.</Body>:<>
-     <Body emphasis="strong">طلب رقم {order.id}</Body>
+   {order==='unavailable'?<Banner tone="warning" role="alert">تعذّر تحميل الطلب. حدّث المحاولة.</Banner>:
+    !order||order==='missing'?<EmptyState title="الطلب غير متاح لهذا الحساب."/>:<Card padding="lg" gap="md">
+     <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
+      <Body emphasis="strong">طلب رقم {order.id}</Body>
+      <Badge tone={['pending','accepted','ready'].includes(order.status)?'accent':'neutral'}>
+       {['pending','accepted','ready'].includes(order.status)?'المحادثة مفتوحة':'مكتمل / مغلق'}
+      </Badge>
+     </Row>
      <OrderConversation client={reader.client} session={reader.session} orderId={order.id} initialOpen
       canSend={['pending','accepted','ready'].includes(order.status)}/>
-    </>}
+    </Card>}
   </Stack>}/>;
 }
