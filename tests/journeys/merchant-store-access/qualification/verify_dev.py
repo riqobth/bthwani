@@ -339,7 +339,7 @@ try:
    if mode=='draft-restore':
     guest=register(4)
     sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
-    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs','--draft-restore'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=100,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=180,check=True)
     check('Merchant restores visible draft editor after focus',True)
     return
    if mode=='catalog-batch':

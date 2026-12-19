@@ -256,16 +256,16 @@ async function verify() {
     assert.equal(await page.getByLabel('اسم المتجر',{exact:true}).inputValue(),renamed);
     await page.getByRole('button',{name:'حفظ التعديلات',exact:true}).click();
     await page.getByText('تم حفظ المسودة.',{exact:true}).waitFor();
-    if(process.argv[2]==='--draft-restore'){console.log('PASS Merchant returns to restored draft editor and saves changes');return;}
     await page.getByText('إرسال للمراجعة',{exact:true}).click();
-    await page.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+    await page.getByText('بانتظار المراجعة · اسحب الطلب لتعديل البيانات.',{exact:true}).waitFor();
     await page.reload();
     await openMerchantSettings(page,'بيانات المتجر',renamed);
-    await page.getByText('بانتظار المراجعة',{exact:true}).waitFor();
-    assert.equal(await page.getByLabel('المدينة').inputValue(),'عدن');
-    assert.ok(await page.getByLabel('المدينة').isDisabled());
+    await page.getByText('بانتظار المراجعة · اسحب الطلب لتعديل البيانات.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('المدينة',{exact:true}).count(),0);
+    await page.getByText('عدن',{exact:true}).waitFor();
     await page.getByText('سحب طلب المراجعة',{exact:true}).click();
-    await page.getByText('تعديل المسودة',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'حفظ التعديلات',exact:true}).waitFor();
+    assert.equal(await page.getByLabel('المدينة',{exact:true}).inputValue(),'عدن');
     await openMerchantSettings(page,'استقبال الطلبات');
     await page.getByText('المتجر يستقبل الطلبات حاليًا',{exact:true}).waitFor();
     const availabilityURL = `${url}/stores/${committed.id}/availability?includeServiceAreas=true&includeDeliverySources=true`;
@@ -275,6 +275,11 @@ async function verify() {
       assert.equal(await pickupToggle.getAttribute('aria-pressed'),'true');
       await pickupToggle.click();
       assert.equal(await pickupToggle.getAttribute('aria-pressed'),'false');
+      await openMerchantSettings(page,nextTab);
+      await openMerchantSettings(page,'التوصيل والمناطق');
+      assert.equal(await pickupToggle.getAttribute('aria-pressed'),'false');
+      await pickupToggle.click();
+      assert.equal(await pickupToggle.getAttribute('aria-pressed'),'true');
       await openMerchantSettings(page,nextTab);
     };
     const verifyMethods = async (expectedDelivery=true) => {
