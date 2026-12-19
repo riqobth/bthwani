@@ -19,7 +19,7 @@ async function verify(){
    await serveFixtureRole(page,origin,'customer');
    await coverage.start(page,'customer',origin);
   }
-  await page.goto(origin);
+  await page.goto(origin+'/?account=1');
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
   await page.getByText('دخول',{exact:true}).click();
@@ -45,7 +45,7 @@ async function verify(){
   await page.getByText('تحديث المفضلة',{exact:true}).click();
   await page.getByText('إزالة من المفضلة',{exact:true}).waitFor();
   await page.getByText('كل المتاجر',{exact:true}).click();
-  await page.getByText('المتاجر المفضلة',{exact:true}).click();
+  await page.getByRole('button',{name:'المفضلة',exact:true}).click();
   await page.getByRole('button',{name:store.name,exact:true}).click();
   await page.getByText('إزالة من المفضلة',{exact:true}).click();
   await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();

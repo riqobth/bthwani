@@ -1,5 +1,5 @@
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
-import {type StoreAppearance} from '@bthwani/api-client';
+import {formatMoney,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
@@ -63,7 +63,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    </Stack>
   </Row>
   <Stack gap="xs">
-   <Body emphasis="strong" color="accent">{item.priceMinor} {item.currency}</Body>
+   <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
   </Stack>
   <Stack gap="xs">
@@ -79,7 +79,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    </View>
    {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
    {issue==='changed'?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
-    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {line!.expected.priceMinor} {line!.expected.currency} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
+    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {formatMoney(line!.expected.priceMinor,line!.expected.currency)} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
     <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
    </Stack>:null}
   </Stack>

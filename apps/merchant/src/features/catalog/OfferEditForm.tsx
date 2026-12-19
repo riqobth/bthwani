@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import { parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
+import { formatMoney,parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
 
 export type OfferUpdateOutcome='confirmed'|'conflict'|'rejected'|'unknown';
 
@@ -63,6 +63,7 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Field aria-label="سعر العرض المعدّل" keyboardType="numeric" value={draft.price} disabled={locked} onChangeText={v=>change('price',v)}/>
    <Body>العملة</Body>
    <Field aria-label="عملة العرض المعدّل" autoCapitalize="characters" maxLength={3} value={draft.currency} disabled={locked} onChangeText={v=>change('currency',v)}/>
+   {price!==null?<Body>السعر المعروض: {formatMoney(price,currency)}</Body>:null}
    <Button disabled={locked} onPress={()=>change('available',!draft.available)}>{draft.available?'العرض متاح — إيقاف':'العرض متوقف — تفعيل'}</Button>
   </Stack>
   <Stack gap="xs">

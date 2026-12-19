@@ -76,3 +76,5 @@ export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, Sup
 
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
+
+export { formatMoney } from "./money-display";

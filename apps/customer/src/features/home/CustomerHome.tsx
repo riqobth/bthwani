@@ -5,7 +5,7 @@ ReviewedCheckout,
 Session,
 WalletBalance,
 } from "@bthwani/api-client";
-import { ServiceError } from "@bthwani/api-client";
+import { formatMoney,ServiceError } from "@bthwani/api-client";
 import { Body,Button,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams } from "expo-router";
@@ -149,7 +149,7 @@ export default function Customer() {
               ) : null}
               {account==='1'?wallet.map((w) => (
                 <Body key={w.accountId}>
-                  الرصيد المتاح {w.balanceMinor} {w.currency}
+                  الرصيد المتاح {formatMoney(w.balanceMinor,w.currency)}
                 </Body>
               )):null}
               {orders==='1'&&reader.scope ? (

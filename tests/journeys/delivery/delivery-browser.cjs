@@ -1110,7 +1110,7 @@ async function verify() {
   const customerTab=label=>buyer.getByRole('button',{name:label,exact:true}).click();
   const expectWallet=async minor=>{
    await customerTab('حسابي');
-   await buyer.getByText(`الرصيد المتاح ${minor} YER`,{exact:true}).waitFor();
+   await buyer.getByText(`الرصيد المتاح ${(minor/100).toFixed(2)} YER`,{exact:true}).waitFor();
   };
   await customerTab('الرئيسية');
   await click('تصفّح المتجر');
@@ -1231,7 +1231,7 @@ async function verify() {
   assert.equal(submissions,2);
   console.log('PASS Customer restarts after absent and committed lost replies using one durable reviewed intent and no extra write');
   await recoveredOrder.getByText('الدفع بالمحفظة',{exact:true}).click();
-  await recoveredOrder.getByRole('button',{name:'تأكيد حجز 450 YER',exact:true}).click();
+  await recoveredOrder.getByRole('button',{name:'تأكيد حجز 4.50 YER',exact:true}).click();
   await expectWallet(0);
   await customerTab('طلباتي');
   await recoveredOrder.getByRole('button',{name:'إلغاء الطلب',exact:true}).click();

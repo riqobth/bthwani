@@ -1,7 +1,7 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
 import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
-import { parseHandoffProofInput, type Order } from '@bthwani/api-client';
+import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 
@@ -20,7 +20,7 @@ export function CustomerOrderSummary({order}:{order:Order}){
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
   {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}</Body>)}
-  <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${order.totalMinor} ${order.currency}\u2069`}</Body>
+  <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
 }
@@ -49,7 +49,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
      await api.cancel(s,order);
      return 'تم إلغاء الطلب رقم '+id;
     },'تغيّرت حالة الطلب. راجع التفاصيل.');
-   }}>{confirm==='pay'?'تأكيد حجز '+order.totalMinor+' '+order.currency:'تأكيد الإلغاء'}</Button>
+   }}>{confirm==='pay'?'تأكيد حجز '+formatMoney(order.totalMinor,order.currency):'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
   {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}

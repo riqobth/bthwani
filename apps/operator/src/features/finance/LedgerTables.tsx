@@ -1,6 +1,7 @@
 import {Card,Input,Space,Table,Tag,Typography} from 'antd';
 import {useState} from 'react';
 import type {ColumnsType} from 'antd/es/table';
+import {formatMoney} from '@bthwani/api-client';
 import type {LedgerAccount,LedgerEntrySummary} from '@bthwani/api-client';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 const OWNER_LABELS: Record<LedgerAccount['ownerType'], string> = {
@@ -50,9 +51,9 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
       title: 'الرصيد',
       dataIndex: 'balanceMinor',
       key: 'balanceMinor',
-      render: (b: number) => (
+      render: (b: number,row:LedgerAccount) => (
         <Typography.Text type={b < 0 ? 'danger' : undefined} strong>
-          {b}
+          {formatMoney(b,row.currency)}
         </Typography.Text>
       ),
     },
@@ -69,7 +70,7 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
       ),
     },
     { title: 'المرجع', dataIndex: 'referenceId', key: 'referenceId', width: 110 },
-    { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor' },
+    { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor', render:(amount:number,row:LedgerEntrySummary)=>formatMoney(amount,row.currency) },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
   ];
 

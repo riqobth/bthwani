@@ -1,3 +1,4 @@
+import {formatMoney} from '@bthwani/api-client';
 import type {WalletBalance,MerchantAgreementVersion} from '@bthwani/api-client';
 import {Body,Button,Stack,Title,SectionTitle} from '@bthwani/ui-expo/components';
 import {AgreementPanel} from './AgreementPanel';
@@ -23,7 +24,7 @@ export function FinancePanel({wallets,walletState,busy,onWallets,versions,onLoad
     wallets.length? <Stack flexDirection="row" flexWrap="wrap" gap="md">
      {wallets.map(w=><Stack key={w.accountId} background="control" radius="control" padding="md" gap="xs">
       <Body color="muted">الرصيد · {w.currency}</Body>
-      <Body emphasis="strong">{w.balanceMinor.toLocaleString('en-US')} {w.currency}</Body>
+      <Body emphasis="strong">{formatMoney(w.balanceMinor,w.currency)}</Body>
       <Body color="muted">بالوحدات النقدية الصغرى</Body>
      </Stack>)}
     </Stack>:<Body color="muted">لا توجد محافظ معروضة لهذا الحساب.</Body>}

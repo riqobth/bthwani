@@ -1,5 +1,5 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
-import { parseIntegerInput } from '@bthwani/api-client';
+import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
 import { Body,Button,Field,ItemTitle,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useMemo,useRef,useState } from 'react';
 import {Platform} from 'react-native';
@@ -139,7 +139,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     visible.items.map(item => (
      <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <ItemTitle>{item.title}</ItemTitle>
-      <Body size="caption">{item.unit} · {item.priceMinor} {item.currency} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
+      <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
        <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
@@ -214,6 +214,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Field aria-label="الوحدة" placeholder="الوحدة (مثل: رغيف)" value={unit} onChangeText={setUnit} maxLength={40} disabled={formLocked} />
     <Field aria-label="السعر بالوحدة الصغرى" placeholder="السعر (مثل: 250)" value={price} onChangeText={setPrice} keyboardType="numeric" disabled={formLocked} />
     <Field aria-label="العملة" placeholder="YER" value={currency} onChangeText={setCurrency} maxLength={3} autoCapitalize="characters" disabled={formLocked} />
+    {parsedPrice!==null?<Body>السعر المعروض: {formatMoney(parsedPrice,currency.trim())}</Body>:null}
     <Field aria-label="الكمية المتوفرة" placeholder="الكمية" value={stock} onChangeText={setStock} keyboardType="numeric" disabled={formLocked} />
     <Button disabled={formLocked} selected={available} onPress={()=>setAvailable(v=>!v)}>{available?'العرض متاح عند الإنشاء':'العرض متوقف عند الإنشاء'}</Button>
     {privateAttempt&&!submitting?<Body>لم تتأكد نتيجة إضافة المنتج. أعد المحاولة بالبيانات نفسها.</Body>:null}

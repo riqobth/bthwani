@@ -1,3 +1,4 @@
+import {formatMoney} from '@bthwani/api-client';
 import { Body, Button, Stack } from '@bthwani/ui-expo/components';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
@@ -108,7 +109,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     {!batch?rows.map(row => <Button key={row.line} disabled={busy || loading || pending}
       selected={marked.has(row.line)} variant={marked.has(row.line)?'tonal':'secondary'}
       onPress={()=>{setSelected(null);setMarked(current=>{const next=new Set(current);if(next.has(row.line))next.delete(row.line);else next.add(row.line);return next})}}>
-      {row.line - 1} — {row.title} · {row.unit} · {row.priceMinor} {row.currency} · {row.stockQty} · {row.available?'متاح':'متوقف'}
+      {row.line - 1} — {row.title} · {row.unit} · {formatMoney(row.priceMinor,row.currency)} · {row.stockQty} · {row.available?'متاح':'متوقف'}
     </Button>):null}
     {!batch&&marked.size===1?<Button disabled={busy||pending} onPress={()=>setSelected(rows.find(row=>marked.has(row.line))??null)}>تعبئة نموذج صنف واحد</Button>:null}
     {selected&&!batch ? <Stack gap="sm">

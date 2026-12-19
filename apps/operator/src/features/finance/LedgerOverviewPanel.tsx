@@ -7,7 +7,7 @@ import type { ColumnsType } from 'antd/es/table';
 import {
   type LedgerAccount,
   type LedgerEntrySummary,
-  ServiceError,
+  formatMoney,ServiceError,
   parseIntegerInput,
   type Session,
   type StoreCommission,
@@ -194,7 +194,7 @@ export function LedgerOverviewPanel({
   const unsettledColumns: ColumnsType<UnsettledOrder> = [
     { title: 'رقم الطلب', dataIndex: 'orderId', key: 'orderId', width: 110 },
     { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
-    { title: 'المبلغ', dataIndex: 'totalMinor', key: 'totalMinor' },
+    { title: 'المبلغ', dataIndex: 'totalMinor', key: 'totalMinor', render: (amount:number,row:{currency:string})=>formatMoney(amount,row.currency) },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
     { title: 'عمولة الطلب (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 180, render: (rate: number | null) => rate === null ? 'تحتاج مطابقة الشروط' : rate },
     {
@@ -204,7 +204,7 @@ export function LedgerOverviewPanel({
         const disabled = busyKey !== null || loading || !ledgerReady || record.commissionBps === null || unknownSettlements.includes(record.orderId);
         return (
           <Popconfirm disabled={disabled} title={`تسوية الطلب ${record.orderId}؟`}
-           description={`المبلغ: ${record.totalMinor} ${record.currency}. تُستخدم الشروط المثبتة في الطلب.`}
+           description={`المبلغ: ${formatMoney(record.totalMinor,record.currency)}. تُستخدم الشروط المثبتة في الطلب.`}
            okText="تأكيد التسوية" cancelText="رجوع" onConfirm={() => handleSettleOrder(record.orderId)}>
             <Button type="primary" size="small" loading={busyKey === `settle-${record.orderId}`} disabled={disabled}>تسوية الطلب</Button>
           </Popconfirm>

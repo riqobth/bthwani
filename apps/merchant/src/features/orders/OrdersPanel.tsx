@@ -2,7 +2,7 @@ import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import { Button, SectionTitle, Body, Field, Row, Stack } from '@bthwani/ui-expo/components';
-import {parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
+import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation } from '@bthwani/ui-expo/order-conversation';
@@ -84,7 +84,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
      return (
      <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
       <Body>
-       طلب #{order.id} — {statusLabel[order.status]} ({order.totalMinor} {order.currency})
+       طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
@@ -105,7 +105,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
       <ReturnInspectionPanel order={order} busy={busy} onRecord={(itemId,input)=>onRecordReturn(order.id,itemId,input)}/>
       {order.items.map(line => (
        <Body key={line.itemId}>
-        • {line.title} × {line.quantity} ({line.lineTotalMinor} {order.currency})
+        • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
        </Body>
       ))}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}

@@ -22,6 +22,7 @@ async function run(){
   const offers=page.getByTestId(/^market-offer-/);
   await offers.first().waitFor();
   assert.equal(await offers.count(),24);
+  await offers.first().getByText('0.50 YER',{exact:true}).waitFor();
   await button('الصفحة التالية للمنتجات').click();
   await page.getByTestId('market-offer-9025').waitFor();
   await page.getByLabel('البحث في منتجات المتجر').fill('صنف 50');

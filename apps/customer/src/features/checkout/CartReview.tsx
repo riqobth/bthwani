@@ -1,7 +1,7 @@
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore } from '@bthwani/api-client';
+import { formatMoney,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-tokens';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
@@ -47,7 +47,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
   pulse.start();
   return ()=>pulse.stop();
  },[total,reduced,scale]);
- return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {total} {currency}</SectionTitle></Animated.View>;
+ return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
 export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
@@ -99,7 +99,7 @@ export function CartReview({review,offers,busy,locked,signedIn,store,savedAddres
   {review.lines.map(line=><Stack key={line.itemId} testID={'cart-line-'+line.itemId} borderTopWidth={1} borderColor="border" padding="sm" gap="xs">
    <Body emphasis="strong">{line.expected.title} × {line.raw} {line.expected.unit}</Body>
    {review.lineTotals[line.itemId]!==undefined&&!review.overflow?<Body color="muted">
-    {`سعر الوحدة \u2066${line.expected.priceMinor} ${line.expected.currency}\u2069 · المجموع \u2066${review.lineTotals[line.itemId]} ${line.expected.currency}\u2069`}
+    {`سعر الوحدة \u2066${formatMoney(line.expected.priceMinor,line.expected.currency)}\u2069 · المجموع \u2066${formatMoney(review.lineTotals[line.itemId]!,line.expected.currency)}\u2069`}
    </Body>:null}
    {review.errors[line.itemId]==='missing'?<>
     <Body role="alert" color="danger">هذا العرض غير متاح الآن.</Body>

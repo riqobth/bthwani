@@ -323,7 +323,7 @@ async function verify(){
   assert.equal(await volumeMode.getAttribute('aria-pressed'),'true');
   await size.fill('500');await available.fill('1500');await rate.fill('250');
   await page.getByText('عبوة 500 مل',{exact:true}).waitFor();
-  await page.getByText('سعر العبوة: 125 YER',{exact:true}).waitFor();
+  await page.getByText('سعر العبوة: 1.25 YER',{exact:true}).waitFor();
   await massMode.click();
   assert.equal(await massMode.getAttribute('aria-pressed'),'true');
   assert.equal(await volumeMode.getAttribute('aria-pressed'),'false');
@@ -340,7 +340,7 @@ async function verify(){
   assert.ok(await adopt.isDisabled());
   await rate.fill('١٢٠٠');
   await page.getByText('عدد العبوات: 8',{exact:true}).waitFor();
-  await page.getByText('سعر العبوة: 300 YER',{exact:true}).waitFor();
+  await page.getByText('سعر العبوة: 3.00 YER',{exact:true}).waitFor();
   assert.ok(await create.isDisabled());
   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
    await page.getByText('عبوات ثابتة القياس',{exact:true}).scrollIntoViewIfNeeded();

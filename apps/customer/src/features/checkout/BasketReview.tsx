@@ -1,4 +1,4 @@
-import { ServiceError,type PublishedStore } from '@bthwani/api-client';
+import { formatMoney,ServiceError,type PublishedStore } from '@bthwani/api-client';
 import { Body,Button,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { useEffect,useState } from 'react';
@@ -30,7 +30,7 @@ function BasketStatus({id,cart,shop,busy,onOpen}:{id:number;cart:Cart;shop:Shop;
   {review?.kind==='changed'?<Body role="alert" color="warning">راجع الأسعار أو الكميات في سلة هذا المتجر.</Body>:null}
   {review?.kind==='closed'?<Body role="status" color="warning">المتجر لا يستقبل طلبًا من هذه السلة حاليًا.</Body>:null}
   {review?.kind==='pickup-required'?<Body role="status" color="warning">هذه السلة المجانية تتطلب الاستلام من المتجر، وهو غير متاح الآن.</Body>:null}
-  {review?.kind==='reviewed'?<Body emphasis="strong">مجموع أصناف المتجر: {review.total} {review.currency}</Body>:null}
+  {review?.kind==='reviewed'?<Body emphasis="strong">مجموع أصناف المتجر: {formatMoney(review.total,review.currency)}</Body>:null}
   <Row gap="sm" flexWrap="wrap">
    <Button variant="tonal" disabled={busy} onPress={()=>onOpen(id)}>فتح سلة المتجر</Button>
    {result!==undefined?<Button variant="ghost" disabled={busy} onPress={()=>setAttempt(n=>n+1)}>إعادة التحقق</Button>:null}

@@ -1,5 +1,5 @@
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
-import { parseIntegerInput } from '@bthwani/api-client';
+import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
 import { useState,useRef } from 'react';
 import { Button, Field, Body, Stack } from '@bthwani/ui-expo/components';
 import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
@@ -23,7 +23,7 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
   <Body>عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
   <Body>يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
   <Field aria-label="سعر العرض المشترك" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>
-  <Body>{pending?.currency??item.currency}</Body>
+  <Body>{amount!==null?formatMoney(amount,pending?.currency??item.currency):pending?.currency??item.currency}</Body>
   {pending&&!submitting?<Body>لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Body>:null}
   <Button disabled={busy||submitting||(!pending&&!valid)} onPress={()=>void submit()}>{pending?'إعادة تأكيد العرض نفسه':'حفظ العرض المشترك'}</Button>
   <Button disabled={busy||submitting||!!pending} onPress={onClose}>إلغاء إنشاء العرض</Button>

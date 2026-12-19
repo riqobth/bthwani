@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Popconfirm,Space,Table,Tag,Typography} from 'antd';
-import {ServiceError,type ReturnPaymentEvidence,type ReturnPaymentEvidencePage,type Session,type productClient} from '@bthwani/api-client';
+import {formatMoney,ServiceError,type ReturnPaymentEvidence,type ReturnPaymentEvidencePage,type Session,type productClient} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;
 type Cursor={orderId:number;itemId:number};
@@ -88,7 +88,7 @@ export function ReturnPaymentEvidencePanel({client,session,onUnauthorized,onForb
      {title:'الطلب والمتجر',render:(_,row)=>`طلب ${row.orderId} · متجر ${row.storeId}`},
      {title:'الصنف والكمية',render:(_,row)=>`${row.title} · ${row.returnedQuantity} من ${row.soldQuantity} ${row.unit}`},
      {title:'الفحص',render:(_,row)=>`${inspectedLabels[row.condition]} · ${row.reason==='wrong_item'?'بلاغ صنف مختلف':'بلاغ صنف تالف'}`},
-     {title:'المبالغ الأصلية',render:(_,row)=>`البند: ${row.lineTotalMinor} ${row.currency} · الطلب: ${row.orderTotalMinor} ${row.currency}`},
+     {title:'المبالغ الأصلية',render:(_,row)=>`البند: ${formatMoney(row.lineTotalMinor,row.currency)} · الطلب: ${formatMoney(row.orderTotalMinor,row.currency)}`},
      {title:'الدفع الداخلي',render:(_,row)=><Tag color={row.paymentState==='evidence_conflict'?'error':'default'}>{paymentLabels[row.paymentState]}</Tag>},
      {title:'مراجعة الأدلة',render:(_,row)=>{
       const state=row.attestation?.state;
