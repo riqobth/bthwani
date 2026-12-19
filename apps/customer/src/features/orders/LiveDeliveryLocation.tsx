@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {AppState} from 'react-native';
 import type {Session} from '@bthwani/api-client';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import {LiveLocationMap} from './LiveLocationMap';
 
@@ -47,13 +47,13 @@ export function LiveDeliveryLocation({client,session,id}:{client:Client;session:
   if(active)void refresh();
   return ()=>{live=false;generation++;sub.remove();if(timer!==undefined)clearTimeout(timer);if(expiry!==undefined)clearTimeout(expiry)};
  },[open,client,session,id]);
- return <Stack gap="sm">
+ return <Card gap="sm">
   <Button variant="secondary" onPress={()=>setOpen(v=>!v)}>{open?'إغلاق تتبع الموقع':'عرض موقع الكابتن'}</Button>
-  {open&&status?<Body role="status" color="muted">{status}</Body>:null}
+  {open&&status?<Banner tone="info" role="status">{status}</Banner>:null}
   {open&&point?<>
-   <Body color="muted">آخر تحديث {formatDate(point.updatedAt)}</Body>
+   <Badge tone="success">{`آخر تحديث ${formatDate(point.updatedAt)}`}</Badge>
    <LiveLocationMap coordinate={point}/>
-   <Body>{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Body>
+   <Body color="muted">{point.latitude.toFixed(5)}, {point.longitude.toFixed(5)}</Body>
   </>:null}
- </Stack>;
+ </Card>;
 }

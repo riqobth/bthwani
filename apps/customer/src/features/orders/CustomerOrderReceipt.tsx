@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback,useState } from 'react';
 import { ServiceError, type Order,type AfterDeliveryReason,type ReturnCondition } from '@bthwani/api-client';
-import { Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Body, Button, Card, Stack } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, partialBoardRead, type Client,type Commit } from '@bthwani/ui-expo/delivery-board';
 import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import { CustomerOrderSummary } from './CustomerOrder';
@@ -31,7 +31,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
  },[id]);
 
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md">
-  <Body role="alert">رابط الطلب غير صالح.</Body>
+  <Banner tone="warning" role="alert">رابط الطلب غير صالح.</Banner>
   <OrdersLink/>
  </Stack>;
 
@@ -39,9 +39,9 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
   empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink/>}
   load={load} onLogout={onLogout}
-  render={([entry],_send,busy,commit,reader)=> <Stack testID="customer-order-receipt" gap="md" background="surface" padding="lg" radius="card">
-   {entry==='unavailable'?<Body role="status">تعذّر تحميل الإيصال. حاول التحديث.</Body>:
-    !entry||entry==='missing'?<Body role="status">هذا الطلب غير متاح لهذا الحساب.</Body>:
+  render={([entry],_send,busy,commit,reader)=> <Card testID="customer-order-receipt" gap="md">
+   {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
+    !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
      <CustomerOrderSummary order={entry}/>
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
@@ -52,7 +52,7 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
      {entry.status==='completed'?<OrderStoreRatingPanel key={entry.id} client={reader.client} session={reader.session} id={entry.id}/>:null}
      {entry.status==='completed'?<AfterDeliveryPanel key={entry.id} order={entry} busy={busy} commit={commit}/>:null}
     </>}
-  </Stack>}/>;
+  </Card>}/>;
 }
 
 
@@ -66,16 +66,19 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
  const [open,setOpen]=useState(false);
  const [reason,setReason]=useState<AfterDeliveryReason>();
  const report=order.afterDeliveryReview;
- if(report)return <Stack gap="xs">
-  <Body>بلاغ الطلب: {reasonLabel[report.reason]}</Body>
-  <Body role="status">{report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}</Body>
+ if(report)return <Card gap="xs">
+  <Badge tone={report.acknowledgedAt?'success':'warning'}>{report.acknowledgedAt?'تم استلام البلاغ':'بانتظار استلام المتجر'}</Badge>
+  <Body emphasis="strong">بلاغ الطلب: {reasonLabel[report.reason]}</Body>
+  <Banner tone={report.acknowledgedAt?'success':'info'} role="status">
+   {report.acknowledgedAt?'أكّد المتجر استلام البلاغ.':'البلاغ مسجّل وبانتظار استلام المتجر.'}
+  </Banner>
   {order.returnedItems?.map(row=><Body key={row.itemId}>
    {order.items.find(line=>line.itemId===row.itemId)?.title}: استلم المتجر {row.quantity}{row.condition?' · نتيجة الفحص: '+conditionLabel[row.condition]:' · بانتظار الفحص'}
   </Body>)}
   <Body color="muted">لا يغيّر البلاغ مبلغ الطلب ولا يعني الموافقة على استرداد.</Body>
- </Stack>;
+ </Card>;
  if(!open)return <Button disabled={busy} variant="secondary" onPress={()=>setOpen(true)}>الإبلاغ عن مشكلة في الطلب</Button>;
- return <Stack gap="sm">
+ return <Card gap="sm">
   <Body>اختر المشكلة التي وجدتها بعد استلام الطلب. سيصل البلاغ إلى المتجر دون تعديل الطلب أو الدفع.</Body>
   {(Object.keys(reasonLabel) as AfterDeliveryReason[]).map(value=><Button key={value}
    disabled={busy} selected={reason===value} variant={reason===value?'primary':'secondary'}
@@ -88,5 +91,5 @@ function AfterDeliveryPanel({order,busy,commit}:{order:Order;busy:boolean;commit
    },'الطلب غير مؤهل أو عليه بلاغ سابق. راجع الإيصال المحدّث.');
   }}>إرسال البلاغ</Button>
   <Button disabled={busy} variant="ghost" onPress={()=>{setOpen(false);setReason(undefined)}}>رجوع دون إرسال</Button>
- </Stack>;
+ </Card>;
 }

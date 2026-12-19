@@ -1,5 +1,5 @@
 import {formatMoney} from '@bthwani/api-client';
-import { Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card, ItemTitle, Stack } from '@bthwani/ui-expo/components';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRef, useState } from 'react';
@@ -93,18 +93,19 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     setSkipped(current=>[...current,index]);
     progress.current=index+1;setCompleted(index+1);setOutcome(null);
   }
-  return <Stack gap="sm">
-    <Body>اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
+  return <Card gap="sm">
+    <ItemTitle>استيراد الكتالوج (CSV)</ItemTitle>
+    <Body color="muted">اختر ملف CSV بترميز UTF-8، بحد أقصى 64 كيلوبايت و100 صنف. ترتيب الأعمدة الموضح أدناه، والسعر بالوحدة الصغرى.</Body>
     <Body>title,unit,priceMinor,currency,stockQty,available</Body>
     <Button disabled={busy || loading} onPress={() => {
       setTemplateError(false);
       void shareCatalogTemplate().catch(() => setTemplateError(true));
     }}>تنزيل أو مشاركة قالب CSV</Button>
-    {templateError ? <Body>تعذر فتح القالب على هذا الجهاز. حاول مجددًا.</Body> : null}
+    {templateError ? <Banner tone="warning" role="alert">تعذر فتح القالب على هذا الجهاز. حاول مجددًا.</Banner> : null}
     <Button disabled={busy || loading || pending || !!batch} onPress={() => void select()}>اختيار ملف الأصناف</Button>
-    {error ? <Body>تعذر قراءة الملف. تحقق من الحجم والأعمدة والقيم الصحيحة ثم أعد المحاولة.</Body> : null}
-    {storageError?<Body role="alert" color="danger">تعذر الوصول إلى نقطة استئناف الاستيراد. لم تبدأ أي عمليات إضافية. أعد فتح المستورد للتحقق.</Body>:null}
-    {batch&&!outcome&&completed<batch.length?<Body>توجد دفعة محفوظة للاستئناف من الصف التالي.</Body>:null}
+    {error ? <Banner tone="warning" role="alert">تعذر قراءة الملف. تحقق من الحجم والأعمدة والقيم الصحيحة ثم أعد المحاولة.</Banner> : null}
+    {storageError?<Banner tone="danger" role="alert">تعذر الوصول إلى نقطة استئناف الاستيراد. لم تبدأ أي عمليات إضافية. أعد فتح المستورد للتحقق.</Banner>:null}
+    {batch&&!outcome&&completed<batch.length?<Banner tone="info">توجد دفعة محفوظة للاستئناف من الصف التالي.</Banner>:null}
     {!batch&&rows.length>0?<Button disabled={busy||pending} onPress={()=>{setSelected(null);setMarked(new Set(rows.map(row=>row.line)))}}>تحديد جميع الصفوف</Button>:null}
     {!batch?rows.map(row => <Button key={row.line} disabled={busy || loading || pending}
       selected={marked.has(row.line)} variant={marked.has(row.line)?'tonal':'secondary'}
@@ -135,5 +136,5 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
       if(batch&&completed===batch.length)slot?.clear(batch[0]!.requestId);
       onClose();
     }}>إغلاق استيراد المستند</Button>
-  </Stack>;
+  </Card>;
 }

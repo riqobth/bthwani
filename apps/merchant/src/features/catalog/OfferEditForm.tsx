@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
 
 export type OfferUpdateOutcome='confirmed'|'conflict'|'rejected'|'unknown';
@@ -49,9 +49,12 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    if(result!=='unknown')setAttempt(null);
   }finally{inFlight.current=false;setSubmitting(false)}
  }
- return <Stack gap="md" padding="md" borderTopWidth={1} borderColor="border">
-  <ItemTitle>تحرير العرض</ItemTitle>
-  <Body>النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
+ return <Card gap="md">
+  <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
+   <ItemTitle>تحرير العرض</ItemTitle>
+   <Badge tone={draft.available?'success':'neutral'}>{draft.available?'متاح':'متوقف'}</Badge>
+  </Row>
+  <Body color="muted">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
   <Stack gap="xs">
    <Body emphasis="strong">بيانات المنتج</Body>
    <Body>اسم المنتج</Body>
@@ -75,14 +78,14 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Field aria-label="كمية العرض المعدّلة" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
    <Body>إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
   </Stack>
-  {attempt&&outcome==='unknown'?<Body role="alert">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
+  {attempt&&outcome==='unknown'?<Banner tone="warning" role="alert">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Banner>:null}
   {stale&&!attempt?<Stack gap="xs">
-   <Body role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
+   <Banner tone="warning" role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Banner>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}
-  {outcome==='conflict'&&!stale?<Body role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Body>:null}
-  {!valid&&!attempt?<Body>أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Banner>:null}
+  {!valid&&!attempt?<Body color="muted">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
   <Button variant="primary" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
   <Button disabled={busy||submitting} onPress={onClose}>{attempt?'إغلاق التحرير دون تأكيد النتيجة':'إلغاء التحرير'}</Button>
- </Stack>;
+ </Card>;
 }

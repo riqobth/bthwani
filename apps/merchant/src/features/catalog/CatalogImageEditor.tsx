@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {Image} from 'expo-image';
 import {ServiceError} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {confirmationFeedback} from '@bthwani/ui-expo/feedback';
 import {pickCatalogImage} from './pick-catalog-image';
 import type {GTINAccess} from './GTINPanel';
@@ -41,7 +41,8 @@ export function CatalogImageEditor({access,itemId,onClose}:{access:GTINAccess;it
   finally{if(alive.current)setBusy(false)}
  }
  const preview=draft??saved?.base64;
- return <Stack gap="sm">
+ return <Card gap="sm">
+  <ItemTitle>صورة المنتج</ItemTitle>
   <Body color="muted">تظهر الصورة للعملاء عندما يكون العرض منشورًا ومتاحًا. تأكد من حقك في استخدامها.</Body>
   {preview?<Image accessibilityLabel="معاينة صورة المنتج" source={{uri:'data:image/jpeg;base64,'+preview}} contentFit="contain" cachePolicy="none" style={{width:'100%',height:180}}/>:null}
   {saved?<Stack gap="sm">
@@ -52,7 +53,7 @@ export function CatalogImageEditor({access,itemId,onClose}:{access:GTINAccess;it
     <Button variant="ghost" disabled={busy} onPress={()=>setDraft(undefined)}>إلغاء التغيير</Button>
    </>:saved.digest?<Button variant="ghost" disabled={busy||!access.active} onPress={()=>void save(true)}>إزالة الصورة</Button>:null}
   </Stack>:<Button disabled={busy} onPress={()=>void load()}>إعادة قراءة الصورة</Button>}
-  {message?<Body role="status">{message}</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
   <Button variant="ghost" disabled={busy} onPress={onClose}>إغلاق</Button>
- </Stack>;
+ </Card>;
 }

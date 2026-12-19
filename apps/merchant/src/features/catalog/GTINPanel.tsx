@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {normalizeGTIN,ServiceError,type productClient,type Session,type CatalogItem} from '@bthwani/api-client';
-import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
 import {BarcodeCamera,cameraAvailable} from './BarcodeCamera';
 
 export type GTINAccess={client:ReturnType<typeof productClient>;session:Session;storeId:number;active:boolean};
@@ -29,14 +29,14 @@ export function GTINLookup({access,items,onStock,canOpenStock=true}:{access:GTIN
   catch{if(current===generation.current)setMessage('تعذّر البحث في المتجر. أعد المحاولة.');}
   finally{if(current===generation.current)setBusy(false);}
  }
- return <Stack gap="sm" padding="md" background="surface" radius="card">
-  <Body emphasis="strong">البحث بباركود المنتج</Body>
+ return <Card gap="sm">
+  <ItemTitle>البحث بباركود المنتج</ItemTitle>
   <CodeInput value={value} onChange={v=>{setValue(v);setMatches(undefined);setMessage('')}} active={access.active} disabled={busy}/>
   <Button disabled={busy||!access.active} onPress={()=>void find()}>بحث في المتجر</Button>
-  {message?<Body role="status" color="warning">{message}</Body>:null}
-  {matches?.length===0?<Body role="status">لا يوجد صنف مرتبط بهذا الباركود.</Body>:null}
+  {message?<Banner tone="warning" role="status">{message}</Banner>:null}
+  {matches?.length===0?<Banner tone="info" role="status">لا يوجد صنف مرتبط بهذا الباركود.</Banner>:null}
   {matches?.map(id=><Button key={id} variant="secondary" disabled={!canOpenStock} onPress={()=>onStock(id)}>عرض مخزون {items.find(i=>i.id===id)?.title??String(id)}</Button>)}
- </Stack>;
+ </Card>;
 }
 
 export function GTINEditor({access,itemId,onClose}:{access:GTINAccess;itemId:number;onClose:()=>void}){
@@ -66,14 +66,14 @@ export function GTINEditor({access,itemId,onClose}:{access:GTINAccess;itemId:num
    setMessage(e instanceof ServiceError&&e.status===409?'الباركود مستخدم أو تغيّر. أعد القراءة للتحقق.':'لم يتأكد الحفظ. أعد القراءة قبل المحاولة.');
   }}finally{if(mounted.current)setBusy(false)}
  }
- return <Stack gap="sm">
+ return <Card gap="sm">
   <Body color="muted">يرتبط الباركود بوحدة SKU في هذا المتجر.</Body>
   {original!==undefined?<>
    <CodeInput value={value} onChange={setValue} active={access.active} disabled={busy}/>
    <Button disabled={busy||!access.active} onPress={()=>void save()}>حفظ الباركود</Button>
    {original?<Button variant="ghost" disabled={busy||!access.active} onPress={()=>void save(true)}>إزالة الباركود</Button>:null}
   </>:<Button disabled={busy} onPress={()=>void load()}>إعادة قراءة الباركود</Button>}
-  {message?<Body role="status">{message}</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
   <Button variant="ghost" disabled={busy} onPress={onClose}>إغلاق</Button>
- </Stack>;
+ </Card>;
 }

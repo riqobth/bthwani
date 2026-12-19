@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {defaultStoreAppearance,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient} from '@bthwani/api-client';
-import {Body,Button,Field,ItemTitle,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui-expo/components';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {AccentPresets} from '../appearance/AccentPresets';
 
@@ -26,22 +26,24 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
   finally{setBusy(false)}
  }
  const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
- return <Stack gap="md" padding="lg" radius="card" background="surface">
-  <ItemTitle>مظهر المتجر</ItemTitle>
+ return <Card gap="md">
+  <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
+   <ItemTitle>مظهر المتجر</ItemTitle>
+   {data?<Badge tone={data.state==='published'?'success':data.state==='submitted'?'warning':'neutral'}>{data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Badge>:null}
+  </Row>
   <Body color="muted">خصص قالب واجهة متجرك ولونه. تُراجع التغييرات قبل نشرها.</Body>
-  {message?<Body role="status">{message}</Body>:null}
-  {!data?<Body>جارٍ تحميل المظهر أو تعذر تحميله.</Body>:<>
-   <Body>الحالة {data.state==='submitted'?'قيد المراجعة':data.state==='published'?'منشور':'مسودة'}</Body>
-   {data.state==='published'&&data.publishedRevision===null?<Body color="muted">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {!data?<Body color="muted">جارٍ تحميل المظهر أو تعذر تحميله.</Body>:<>
+   {data.state==='published'&&data.publishedRevision===null?<Banner tone="info">طُبق مظهر جميع المتاجر. يمكنك إرسال مظهر متجرك للمراجعة مجدداً.</Banner>:null}
    <Row gap="sm" flexWrap="wrap">{(['classic','featured'] as const).map(template=><Button key={template} selected={draft.template===template}
     variant={draft.template===template?'tonal':'secondary'} disabled={busy} onPress={()=>setDraft({...draft,template})}>{template==='classic'?'تقليدي':'بارز'}</Button>)}</Row>
    <Field label="اللون بصيغة HEX" value={draft.accent} disabled={busy} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
    <AccentPresets value={draft.accent} disabled={busy} onSelect={accent=>setDraft({...draft,accent})}/>
-   {validStoreAppearance(draft)?<><Body>معاينة رأس المتجر</Body><StoreHeader name={name} subtitle="واجهة المتجر" appearance={draft}/></>:<Body color="danger">اختر لوناً داكناً بتباين كافٍ مع الأبيض.</Body>}
+   {validStoreAppearance(draft)?<><Body emphasis="strong">معاينة رأس المتجر</Body><StoreHeader name={name} subtitle="واجهة المتجر" appearance={draft}/></>:<Banner tone="warning" role="alert">اختر لوناً داكناً بتباين كافٍ مع الأبيض.</Banner>}
    <Button disabled={busy||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>
    <Button disabled={busy||data.state!=='draft'||dirty||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
    {data.state==='draft'&&dirty?<Body color="muted">احفظ المسودة أولًا قبل الإرسال للمراجعة.</Body>:null}
   </>}
   <Button disabled={busy} variant="ghost" onPress={()=>setRefresh(n=>n+1)}>إعادة التحميل</Button>
- </Stack>;
+ </Card>;
 }

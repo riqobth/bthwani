@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,Card,ItemTitle} from '@bthwani/ui-expo/components';
 import type {GTINAccess} from './GTINPanel';
 import {catalogExportChunks} from './catalog-export';
 import {shareCatalogCSV} from './share-catalog-template';
@@ -35,10 +35,11 @@ export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean
   }catch{if(current===generation.current){setChunks(null);setMessage('تعذر التصدير. تحقق من الصلاحية والبيانات. النصوص التي تبدأ بعلامات الصيغ غير مدعومة.');}}
   finally{if(current===generation.current)setLoading(false)}
  }
- return <Stack gap="sm">
-  <Body>تصدير لقطة الكتالوج بصيغة CSV. استيرادها ينشئ عروضًا ومخزونًا جديدين.</Body>
-  {message?<Body role="status">{message}</Body>:null}
+ return <Card gap="sm">
+  <ItemTitle>تصدير الكتالوج</ItemTitle>
+  <Body color="muted">تصدير لقطة الكتالوج بصيغة CSV. استيرادها ينشئ عروضًا ومخزونًا جديدين.</Body>
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
   <Button disabled={busy||loading||!active} onPress={()=>void prepare()}>تحضير تصدير الكتالوج</Button>
   {chunks?.map(file=><Button key={file.number} disabled={busy||loading||!active} onPress={()=>void prepare(file.number-1)}>تنزيل أو مشاركة الملف {file.number} من {chunks.length}</Button>)}
- </Stack>;
+ </Card>;
 }

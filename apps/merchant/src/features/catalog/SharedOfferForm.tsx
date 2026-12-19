@@ -1,7 +1,7 @@
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
 import { useState,useRef } from 'react';
-import { Button, Field, Body, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Button, Card, Field, Body } from '@bthwani/ui-expo/components';
 import type { CatalogItem, CreateSharedOfferInput } from '@bthwani/api-client';
 
 export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:CatalogItem;pending:CreateSharedOfferInput|null;busy:boolean;onCreate:(id:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;onClose:()=>void}){
@@ -19,13 +19,13 @@ export function SharedOfferForm({item,pending,busy,onCreate,onClose}:{item:Catal
    if(outcome==='confirmed')onClose();
   }finally{submittingRef.current=false;setSubmitting(false)}
  }
- return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-  <Body>عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
-  <Body>يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
+ return <Card gap="sm">
+  <Body emphasis="strong">عرض إضافي للصنف نفسه — {item.title} · {item.unit}</Body>
+  <Body color="muted">يشترك في الرصيد الموجود ولا يضيف أي كمية. يبدأ العرض متوقفًا حتى تراجعه وتفعّله.</Body>
   <Field aria-label="سعر العرض المشترك" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||submitting||!!pending}/>
   <Body>{amount!==null?formatMoney(amount,pending?.currency??item.currency):pending?.currency??item.currency}</Body>
-  {pending&&!submitting?<Body>لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Body>:null}
+  {pending&&!submitting?<Banner tone="warning">لم تتأكد النتيجة بعد. أعد تأكيد الطلب نفسه دون إنشاء طلب جديد.</Banner>:null}
   <Button disabled={busy||submitting||(!pending&&!valid)} onPress={()=>void submit()}>{pending?'إعادة تأكيد العرض نفسه':'حفظ العرض المشترك'}</Button>
   <Button disabled={busy||submitting||!!pending} onPress={onClose}>إلغاء إنشاء العرض</Button>
- </Stack>
+ </Card>
 }
