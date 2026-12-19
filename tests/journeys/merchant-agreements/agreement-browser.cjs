@@ -26,7 +26,10 @@ async function verify(){
    await page.getByRole('button',{name:'عرض المخزون — '+stockTitle,exact:true}).click();
    const response=await read;assert.equal(response.status(),200);
    const detail=await response.json();assert.equal(detail.itemId,stockItemId);
-   await page.getByText('المتاح: '+detail.availableQty+' · المحجوز: '+detail.heldQty+' · '+detail.unit,{exact:true}).waitFor();
+   for(const [label,value] of [['المتاح',detail.availableQty],['المحجوز',detail.heldQty]]){
+    const tile=page.getByText(label+' ('+detail.unit+')',{exact:true}).locator('..');
+    await tile.getByText(String(value),{exact:true}).waitFor();
+   }
    await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor();
   stage='close stock';
    const heading=page.getByText('الكتالوج والأسعار',{exact:true});
