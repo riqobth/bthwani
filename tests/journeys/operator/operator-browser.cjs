@@ -68,7 +68,7 @@ async function verify() {
    await page.evaluate(()=>{window.location.hash='#/unknown';});
    await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
    for(const [section,heading] of [
-    ['السياسات','سياسة تخصيص مظهر تطبيق التاجر'],
+    ['السياسات','تخصيص تطبيق التاجر'],
     ['التحليلات','ملخص المنصة المباشر'],
     ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
     ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
@@ -78,7 +78,7 @@ async function verify() {
     await openOperatorSection(page,section);
     await page.getByText(heading,{exact:true}).waitFor();
     if(section==='السياسات'){
-     await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+     await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
      await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     }
     if(section==='التحليلات'){

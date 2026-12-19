@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Alert, Button, Card, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd';
 import {
   ServiceError,
   type ApplicationAppearanceState,
@@ -11,183 +10,118 @@ import {
 import { OperatorIcon } from '../../ui/OperatorIcon';
 
 type OperatorClient = ReturnType<typeof productClient>;
-
-interface PoliciesPanelProps {
+type Props = {
   client: OperatorClient;
   session: Session;
   onNavigate: (key: string) => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
+};
+
+type Readback<T> =
+  | { state: 'loading' }
+  | { state: 'error' }
+  | { state: 'ready'; value: T };
+
+// Each owner loads independently. A failed refresh must never display stale
+// values as current, and a late response must not survive a session change.
+function usePolicyReadback<T>(
+  read: () => Promise<T>,
+  refresh: number,
+  onUnauthorized: () => void,
+  onForbidden: () => void,
+) {
+  const [entry, setEntry] = useState<{ read: () => Promise<T>; refresh: number; result: Readback<T> }>();
+  useEffect(() => {
+    let current = true;
+    void read().then(
+      value => { if (current) setEntry({ read, refresh, result: { state: 'ready', value } }); },
+      error => {
+        if (!current) return;
+        setEntry({ read, refresh, result: { state: 'error' } });
+        if (error instanceof ServiceError && error.status === 401) onUnauthorized();
+        else if (error instanceof ServiceError && error.status === 403) onForbidden();
+      },
+    );
+    return () => { current = false; };
+  }, [read, refresh, onUnauthorized, onForbidden]);
+  return entry?.read === read && entry.refresh === refresh ? entry.result : { state: 'loading' as const };
 }
 
-const commissionColumns: ColumnsType<StoreCommission> = [
-  { title: 'رقم المتجر', dataIndex: 'storeId', key: 'storeId', width: 110 },
-  { title: 'اسم المتجر', dataIndex: 'storeName', key: 'storeName' },
-  { title: 'العمولة (bps)', dataIndex: 'commissionBps', key: 'commissionBps', width: 140 },
-];
+function ReadbackError() {
+  return <Alert type="warning" showIcon title="تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا." />;
+}
 
-export function PoliciesPanel({
-  client,
-  session,
-  onNavigate,
-  onUnauthorized,
-  onForbidden,
-}: PoliciesPanelProps) {
-  const [commissions, setCommissions] = useState<StoreCommission[] | null>(null);
-  const [merchantAppearance, setMerchantAppearance] = useState<ApplicationAppearanceState | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh triggers an explicit reload from the domain owners.
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setFailed(false);
-    void Promise.allSettled([
-      client.operatorStoreCommissions(session),
-      client.operatorApplicationAppearance(session, 'merchant'),
-    ]).then(([commResult, appResult]) => {
-      if (!active) return;
-      for (const result of [commResult, appResult]) {
-        if (result.status === 'rejected' && result.reason instanceof ServiceError) {
-          if (result.reason.status === 401) {
-            onUnauthorized();
-            return;
-          }
-          if (result.reason.status === 403) {
-            onForbidden();
-            return;
-          }
-        }
-      }
-      setCommissions(commResult.status === 'fulfilled' ? commResult.value : null);
-      setMerchantAppearance(appResult.status === 'fulfilled' ? appResult.value : null);
-      setFailed(commResult.status === 'rejected' || appResult.status === 'rejected');
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [client, session, refresh, onUnauthorized, onForbidden]);
-
+function CommissionPolicy({ client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
+  const read = useMemo(() => () => client.operatorStoreCommissions(session), [client, session]);
+  const result = usePolicyReadback<StoreCommission[]>(read, refresh, onUnauthorized, onForbidden);
   return (
-    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+    <Card title="العمولات والاتفاقيات" extra={<Tag>المالية</Tag>}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Typography.Text>تحدد الاتفاقيات شروط العمولة لكل متجر. إدارة الشروط والمراجعة في المالية.</Typography.Text>
+        {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل العمولات…</Typography.Text> :
+          result.state === 'error' ? <ReadbackError /> :
+          <>
+            <Tag color="processing">بيانات تجريبية</Tag>
+            <Typography.Text type="secondary">
+              {result.value.length} متجر لديه إعداد عمولة ظاهر. راجع المالية لمعرفة شروط كل متجر.
+            </Typography.Text>
+          </>}
+        <Button onClick={() => onNavigate('ledger')}>فتح إدارة العمولات</Button>
+      </Space>
+    </Card>
+  );
+}
+
+function AppearancePolicy({ client, session, onNavigate, onUnauthorized, onForbidden, refresh }: Props & { refresh: number }) {
+  const read = useMemo(() => () => client.operatorApplicationAppearance(session, 'merchant'), [client, session]);
+  const result = usePolicyReadback<ApplicationAppearanceState>(read, refresh, onUnauthorized, onForbidden);
+  return (
+    <Card title="تخصيص تطبيق التاجر" extra={<Tag>المظهر</Tag>}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Typography.Text>تحدد المنصة ما إذا كان التاجر يستطيع تخصيص مظهر تطبيقه الشخصي.</Typography.Text>
+        {result.state === 'loading' ? <Typography.Text type="secondary">جارٍ تحميل السياسة…</Typography.Text> :
+          result.state === 'error' ? <ReadbackError /> :
+          <Space wrap>
+            <Tag color={result.value.published.personalAllowed ? 'success' : 'default'}>
+              {result.value.published.personalAllowed ? 'التخصيص مسموح' : 'التخصيص موقوف'}
+            </Tag>
+            <Typography.Text type="secondary">
+              {result.value.publishedRevision ? `الإصدار المنشور #${result.value.publishedRevision}` : 'الإعداد الافتراضي'}
+            </Typography.Text>
+          </Space>}
+        <Button onClick={() => onNavigate('appearance-merchant')}>إدارة تخصيص التاجر</Button>
+      </Space>
+    </Card>
+  );
+}
+
+export function PoliciesPanel(props: Props) {
+  const [refresh, setRefresh] = useState(0);
+  return (
+    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
       <div className="operator-overview-toolbar" style={{ marginBottom: 0 }}>
-        <Typography.Text type="secondary">
-          تبقى صلاحيات التعديل والكتابة عند المالك المعماري لكل سياسة.
-        </Typography.Text>
-        <Button
-          icon={<OperatorIcon name="refresh" size={17} />}
-          loading={loading}
-          onClick={() => setRefresh((n) => n + 1)}
-        >
+        <Typography.Text type="secondary">السياسات العامة للمنصة. تُدار الأعمال اليومية من أقسامها المختصة.</Typography.Text>
+        <Button icon={<OperatorIcon name="refresh" size={17} />} onClick={() => setRefresh(n => n + 1)}>
           تحديث السياسات
         </Button>
       </div>
-
-      {failed ? (
-        <Alert
-          type="warning"
-          showIcon
-          title="تعذّر تحميل بعض السياسات الحالية."
-          action={<Button onClick={() => setRefresh((n) => n + 1)}>إعادة المحاولة</Button>}
-        />
-      ) : null}
-
-      <Card
-        title="سياسة العمولات والاتفاقيات التجارية"
-        extra={<Tag color="processing">المصدر: المالية</Tag>}
-      >
+      <Typography.Title level={4} style={{ margin: 0 }}>السياسات المتاحة</Typography.Title>
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={12}><AppearancePolicy {...props} refresh={refresh} /></Col>
+        <Col xs={24} xl={12}><CommissionPolicy {...props} refresh={refresh} /></Col>
+      </Row>
+      <Card title="قرارات لم تُعتمد بعد">
         <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Typography.Text type="secondary">
-            إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. تحافظ الطلبات السابقة على شروطها التاريخية.
-          </Typography.Text>
-          {commissions !== null ? (
-            <Table<StoreCommission>
-              rowKey="storeId"
-              columns={commissionColumns}
-              dataSource={commissions}
-              loading={loading}
-              pagination={{ pageSize: 6, hideOnSinglePage: true }}
-              scroll={{ x: 'max-content' }}
-              locale={{
-                emptyText: (
-                  <Typography.Text type="secondary">لا توجد متاجر مسجلة حاليًا.</Typography.Text>
-                ),
-              }}
-            />
-          ) : loading ? (
-            <Typography.Text type="secondary">جارٍ قراءة العمولات…</Typography.Text>
-          ) : null}
-          <Button type="primary" onClick={() => onNavigate('ledger')}>
-            إدارة العمولات في دفتر الأستاذ
-          </Button>
-        </Space>
-      </Card>
-
-      <Card
-        title="سياسة تخصيص مظهر تطبيق التاجر"
-        extra={<Tag color="processing">المصدر: المظهر</Tag>}
-      >
-        <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-          {merchantAppearance ? (
-            <>
-              <Space wrap>
-                <Tag color={merchantAppearance.published.personalAllowed ? 'success' : 'default'}>
-                  {merchantAppearance.published.personalAllowed
-                    ? 'التخصيص الشخصي مسموح للتاجر'
-                    : 'التخصيص الشخصي موقوف'}
-                </Tag>
-                <Typography.Text type="secondary">
-                  {merchantAppearance.publishedRevision
-                    ? `الإصدار المنشور #${merchantAppearance.publishedRevision}`
-                    : 'لا توجد نسخة منشورة بعد (الإعداد الافتراضي)'}
-                </Typography.Text>
-              </Space>
-              <Typography.Text type="secondary">
-                يطبق الخادم هذه السياسة عند كل حفظ لتخصيص التاجر، ولا يؤثر التخصيص الشخصي على أي متجر.
-              </Typography.Text>
-            </>
-          ) : loading ? (
-            <Typography.Text type="secondary">جارٍ قراءة سياسة المظهر…</Typography.Text>
-          ) : null}
-          <Button onClick={() => onNavigate('appearance')}>تعديل سياسة المظهر</Button>
-        </Space>
-      </Card>
-
-      <Card title="سياسات قيد الاستكمال (بانتظار اعتماد المالك)">
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-            <Space wrap>
-              <Typography.Text strong>قواعد الإلغاء والاسترداد</Typography.Text>
-              <Tag>غير مفعّل بعد</Tag>
-            </Space>
-            <Typography.Text type="secondary">
-              المالك: التجارة (#52). لا تُطبّق شروط تجارية أو قانونية افتراضية قبل اعتماد المالك.
-            </Typography.Text>
-            <Space wrap>
-              <Button size="small" onClick={() => onNavigate('support')}>
-                دعم الطلبات
-              </Button>
-              <Button size="small" onClick={() => onNavigate('return-payment-evidence')}>
-                أدلة دفع المرتجعات
-              </Button>
-            </Space>
-          </Space>
-
-          <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-            <Space wrap>
-              <Typography.Text strong>الخصوصية والاحتفاظ بالبيانات وحقوق الحساب</Typography.Text>
-              <Tag>غير مفعّل بعد</Tag>
-            </Space>
-            <Typography.Text type="secondary">
-              المالك: الهوية (#53). تُحفظ السجلات المالية غير القابلة للتعديل عند أي سياسة حذف مستقبلية.
-            </Typography.Text>
-            <Button size="small" onClick={() => onNavigate('security')}>
-              أمان الحساب
-            </Button>
-          </Space>
+          <div>
+            <Typography.Text strong>شروط الإلغاء والاسترداد</Typography.Text> <Tag>بانتظار الاعتماد</Tag>
+            <div><Typography.Text type="secondary">تستمر معالجة الطلبات وفق حالتها في قسم الدعم والتجارة.</Typography.Text></div>
+            <Button size="small" onClick={() => props.onNavigate('support')}>دعم الطلبات</Button>
+          </div>
+          <div>
+            <Typography.Text strong>الخصوصية وحقوق الحساب</Typography.Text> <Tag>بانتظار الاعتماد</Tag>
+            <div><Typography.Text type="secondary">تحتاج قواعد الاحتفاظ والحذف إلى قرار صاحب الصلاحية.</Typography.Text></div>
+          </div>
         </Space>
       </Card>
     </Space>

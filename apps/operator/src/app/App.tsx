@@ -99,7 +99,7 @@ export function App() {
   }
 
   const navigate=(key:string,targetId?:number)=>{
-   void routerNavigate((key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+   void routerNavigate(key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");setOverviewStore(undefined);window.scrollTo({top:0});
   };
   const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+operatorBrand+')'}}>

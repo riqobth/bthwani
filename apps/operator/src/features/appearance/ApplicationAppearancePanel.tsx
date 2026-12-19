@@ -15,8 +15,8 @@ function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallback
  if(error instanceof ServiceError&&error.status===403){onForbidden();return true}
  return false;
 }
-export function ApplicationAppearancePanel({client,session,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
- const [app,setApp]=useState<AppearanceApp>('customer');
+export function ApplicationAppearancePanel({client,session,onUnauthorized,onForbidden,initialApp='customer'}:{initialApp?:AppearanceApp;client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
+ const [app,setApp]=useState<AppearanceApp>(initialApp);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Card title="مظهر التطبيقات">
    <Space orientation="vertical" size="small">

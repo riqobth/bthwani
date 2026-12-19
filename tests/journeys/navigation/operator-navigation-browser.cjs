@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),18);
+   assert.equal(await menu.getByRole('menuitem').count(),19);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -61,9 +61,21 @@ async function run(){
     await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
     await page.getByRole('heading',{name:'السياسات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/policies');
-    await page.getByText('سياسة العمولات والاتفاقيات التجارية',{exact:true}).waitFor();
-    await page.getByText('سياسة تخصيص مظهر تطبيق التاجر',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+    await page.getByText('العمولات والاتفاقيات',{exact:true}).waitFor();
+    await page.getByText('تخصيص تطبيق التاجر',{exact:true}).waitFor();
+    await page.getByText('بيانات تجريبية',{exact:true}).waitFor();
+    await page.route('**/operator/commissions',route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
+    await page.getByText('تعذر تحميل القيمة الحالية. حدّث القائمة للمحاولة مجددًا.',{exact:true}).waitFor();
+    await page.getByText('التخصيص مسموح',{exact:true}).or(page.getByText('التخصيص موقوف',{exact:true})).waitFor();
+    await page.getByRole('button',{name:'تحديث السياسات',exact:true}).click();
+    await page.getByText('بيانات تجريبية',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'إدارة تخصيص التاجر',exact:true}).click();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/appearance/merchant');
+    await page.getByLabel('التطبيق',{exact:true}).waitFor();
+    assert.match(await page.locator('#appearance-app-select').evaluate(el=>el.parentElement.parentElement.innerText),/تطبيق التاجر/);
+    await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
+    await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
     await page.goto(url+'/#/stores/1');
