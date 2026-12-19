@@ -1,10 +1,12 @@
 import {Image,View} from 'react-native';
+import Feather from '@expo/vector-icons/Feather';
 import type {Order,productClient,Session} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
-import {Banner,Body,Button,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
+const tones={pending:'warning',accepted:'accent',ready:'accent',completed:'success',cancelled:'neutral',rejected:'danger'} as const;
 const bakeryImage=require('../../../assets/bakery-dashboard.png');
 
 export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,client,session,storeId}:{wide:boolean;activity:string;orders:Order[]|'unavailable'|null;busy:boolean;onOrders:()=>void;onOrder:(id:number)=>void;client:ReturnType<typeof productClient>;session:Session;storeId:number}){
@@ -31,11 +33,14 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
     <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
     <SkeletonCard lines={2}/>
    </Stack>:orders==='unavailable'?<Banner tone="warning">تعذّر قراءة الطلبات الآن.</Banner>:
-    rows.length===0?<Body color="muted">لا توجد طلبات معروضة لهذا المتجر.</Body>:rows.slice(0,5).map(order=>
+    rows.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={t.accent}/>} role="status" title="لا توجد طلبات معروضة لهذا المتجر."/>:rows.slice(0,5).map(order=>
      <Stack key={order.id} flexDirection="row" alignItems="center" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
       <Stack flex={1} gap="xs">
        <Body emphasis="strong">طلب رقم {order.id}</Body>
-       <Body color="muted">{labels[order.status]} · {order.items.length} أصناف</Body>
+       <Row alignItems="center" gap="xs" flexWrap="wrap">
+        <Badge tone={tones[order.status]}>{labels[order.status]}</Badge>
+        <Body size="caption" color="muted">{order.items.length} أصناف</Body>
+       </Row>
       </Stack>
       <Button compact variant="ghost" disabled={busy} onPress={()=>onOrder(order.id)}>عرض الطلب</Button>
      </Stack>)}

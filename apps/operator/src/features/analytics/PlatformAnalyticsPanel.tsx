@@ -114,6 +114,15 @@ export function PlatformAnalyticsPanel({
         </Typography.Text>
       ),
     },
+    {
+      title: "الإجراء",
+      key: "action",
+      render: (_, row) => (
+        <Button size="small" onClick={() => onNavigate("stores", row.storeId)}>
+          مراجعة المتجر
+        </Button>
+      ),
+    },
   ];
 
   const platformCards = data

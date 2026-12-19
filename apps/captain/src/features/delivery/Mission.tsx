@@ -4,13 +4,14 @@ import {directionsUrl,missionDestination} from './mission-directions';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Banner,Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
+const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral'} as const;
 export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
@@ -38,9 +39,9 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
  const {stage,revision,orderId}=task;
  return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="lg">
   <Stack gap="sm">
-   <Stack flexDirection="row" alignItems="center" gap="sm">
+   <Stack flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
     <Feather name="navigation" size={22} color={t.accent}/>
-    <Body color="accent" emphasis="strong">{stageLabel[stage]}</Body>
+    <Badge tone={stageTone[stage]}>{stageLabel[stage]}</Badge>
    </Stack>
    <ItemTitle>طلب رقم {orderId}</ItemTitle>
    <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>

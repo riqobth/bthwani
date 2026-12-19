@@ -8,7 +8,7 @@ import {InternalNotes} from './InternalNotes';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
-export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number}){
+export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,onSupportChanged}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;onSupportChanged?:()=>Promise<void>}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
@@ -78,6 +78,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   try{
    await client.resolveSupportCase(session,selected,note);
    setResolutionLocked(false);setExplanation('');setVersion(v=>v+1);setNotice('حُلّت الحالة.');
+   if(onSupportChanged)void onSupportChanged();
   }catch(e){
    if(e instanceof ServiceError&&[400,401,403,404,409].includes(e.status))setResolutionLocked(false);
    setVersion(v=>v+1);setNotice('تحقق من الحالة المحدّثة قبل إعادة المحاولة.');
