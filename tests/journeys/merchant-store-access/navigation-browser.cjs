@@ -15,6 +15,27 @@ async function run(){
    await page.getByRole('button',{name:'دخول',exact:true}).click();
    const button=name=>page.getByRole('button',{name,exact:true});
    await button('نظرة عامة').waitFor();
+   for(const [label,content] of [['تغيير المتجر','البحث في المتاجر المصرح بها'],
+    ['الإشعارات','إغلاق'],['الحساب','أمان الحساب']]){
+    const trigger=button(label);
+    await trigger.focus();
+    await page.keyboard.press('Enter');
+    const item=label==='تغيير المتجر'?page.getByLabel(content,{exact:true}):button(content);
+    await item.waitFor();
+    const panel=page.getByTestId('merchant-header-menu');
+    assert.equal(await panel.evaluate(el=>el===document.activeElement),true,label+' must receive focus');
+    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
+    await page.keyboard.press('Tab');
+    assert.equal(await panel.evaluate(el=>el.contains(document.activeElement)),true,label+' must allow keyboard entry');
+    await page.keyboard.press('Escape');
+    await panel.waitFor({state:'hidden'});
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false',label+' must close on Escape');
+    assert.equal(await trigger.evaluate(el=>el===document.activeElement),true,label+' must regain focus');
+   }
+   const account=button('الحساب');
+   await account.click();
+   await page.getByTestId('merchant-header-menu').getByRole('button',{name:'إغلاق',exact:true}).click();
+   assert.equal(await account.evaluate(el=>el===document.activeElement),true);
    const performance=page.getByTestId('merchant-store-performance');
    await performance.getByText(/إجمالي الطلبات/).waitFor();
    assert.equal(await performance.getByRole('button',{name:'آخر 7 يومًا',exact:true}).getAttribute('aria-pressed'),'true');
