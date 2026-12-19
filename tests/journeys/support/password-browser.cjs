@@ -25,6 +25,8 @@ const assert=require('node:assert/strict');
    const passwordToggle=page.getByRole('button',{name:'تغيير كلمة المرور',exact:true});
    const openSecurity=async()=>{
     if(app==='merchant'){
+     // The Store chooser header is replaced when automatic selection finishes.
+     await page.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
      await account.click();
      await page.getByRole('button',{name:'أمان الحساب',exact:true}).click();
     }else if(app==='operator'){

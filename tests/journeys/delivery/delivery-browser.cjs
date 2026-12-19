@@ -466,6 +466,7 @@ async function verify() {
    const order=await received.json();
    await buyer.getByRole('button',{name:`عرض إيصال الطلب رقم ${order.id}`,exact:true}).click();
    await buyer.getByTestId('customer-order-receipt').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
+   await openMerchantOrders(merchant);
    await merchant.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
    await merchant.getByText(new RegExp('طلب #'+order.id+' —')).locator('..').getByText(/الاستلام من:.*شارع الاختبار 17/).waitFor();
    console.log('PASS Merchant explicitly publishes a pickup branch and Customer selects it into the immutable receipt');
