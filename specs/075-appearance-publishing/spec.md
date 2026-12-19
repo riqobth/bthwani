@@ -14,3 +14,5 @@
 - Web journeys exercise actual rendering and permission boundaries. Native behavior requires separate device evidence.
 
 Customer and Captain Web follow the browser's light/dark preference, including a preference change while the existing workspace stays open. System changes do not replace published accents, selected pages, or sessions. This Web correction does not change the native appearance policy or Merchant's established Web sign-in behavior.
+
+The Operator Appearance Editor enforces session and authorization boundaries (401/403) across application, global Store, and single Store targets. It exposes a shared contrast-checked accent field with curated accessible presets, visible RTL/LTR labels, unsaved-draft publish guidance, and resets restoration selections after restore or reload.

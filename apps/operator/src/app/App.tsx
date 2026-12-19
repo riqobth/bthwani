@@ -88,8 +88,7 @@ export function App() {
   }
 
   const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewStore(undefined);setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
-  const t=theme.getDesignToken();
-  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:t.colorPrimary}}>
+  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:token.colorPrimary}}>
    <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
     <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
     <div style={{fontSize:14}}>لوحة المشغل</div>
