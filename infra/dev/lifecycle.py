@@ -1,4 +1,5 @@
 """Small decisions for recovering owned local development services."""
+from pathlib import Path
 
 
 def service_start_action(active: bool, ready: bool) -> str:
@@ -8,3 +9,12 @@ def service_start_action(active: bool, ready: bool) -> str:
     if ready:
         return "reuse"
     return "restart"
+
+
+def owned_failed_unit(unit_name: str, properties: dict[str, str], runtime_dir: Path) -> bool:
+    return (
+        properties.get("LoadState") == "loaded"
+        and properties.get("ActiveState") == "failed"
+        and properties.get("Transient") == "yes"
+        and properties.get("FragmentPath") == str(runtime_dir / "systemd/transient" / unit_name)
+    )

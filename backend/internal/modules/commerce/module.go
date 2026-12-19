@@ -12,10 +12,11 @@ import (
 type Commerce struct {
 	queries              *queries.Queries
 	requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
+	requireOperator      func(http.ResponseWriter, *http.Request) (uuid.UUID, bool)
 	ownsStore            func(context.Context, uuid.UUID, int64) (bool, error)
 	db                   *pgxpool.Pool
 }
 
-func New(db *pgxpool.Pool, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool), ownsStore func(context.Context, uuid.UUID, int64) (bool, error)) *Commerce {
-	return &Commerce{queries: queries.New(db), requireLinkedSubject: requireLinkedSubject, ownsStore: ownsStore, db: db}
+func New(db *pgxpool.Pool, requireLinkedSubject func(http.ResponseWriter, *http.Request) (uuid.UUID, bool), requireOperator func(http.ResponseWriter, *http.Request) (uuid.UUID, bool), ownsStore func(context.Context, uuid.UUID, int64) (bool, error)) *Commerce {
+	return &Commerce{queries: queries.New(db), requireLinkedSubject: requireLinkedSubject, requireOperator: requireOperator, ownsStore: ownsStore, db: db}
 }

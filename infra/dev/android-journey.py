@@ -129,6 +129,9 @@ def journey(device, role):
     elif role == "merchant":
         device.tap("نظرة عامة")
         device.locate("نظرة عامة")
+        device.tap("الحساب")
+        device.locate("أمان الحساب", clickable=True)
+        device.tap("إغلاق", scroll=True)
         device.tap("المنتجات والمخزون")
         device.locate("الكتالوج والأسعار", scroll=True)
         device.price()
@@ -139,7 +142,7 @@ def journey(device, role):
         device.locate("المهمة الحالية", scroll=True)
         device.tap("سجل المهام")
         device.locate("راجع مهام التوصيل التي أكملتها.")
-        device.tap("المهمة")
+        device.tap("العودة إلى المهمة", scroll=True)
         device.locate("مركز المهمة")
 
 

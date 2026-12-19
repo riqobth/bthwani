@@ -5,19 +5,24 @@ import { checkoutOperations } from "./operations/checkout";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
+import { fleetOperations } from "./operations/fleet";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
 export { normalizeGTIN } from "./operations/gtin";
 import { liveLocationOperations } from "./operations/live-location";
+import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
 import { identitySessionOperations } from "./operations/identity-sessions";
 export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
 import { identityOperations } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
 import { messageOperations } from "./operations/messages";
+import { mobilityOperations } from "./operations/mobility";
 import { ordersOperations } from "./operations/orders";
+import { promotionsOperations } from "./operations/promotions";
 import { storeReviewOperations } from "./operations/store-reviews";
+import { storeStaffOperations } from "./operations/store-staff";
 import { supportOperations } from "./operations/support";
 import { storesOperations } from "./operations/stores";
 import { applicationAppearanceOperations } from "./operations/application-appearance";
@@ -33,7 +38,7 @@ export { validOrderMessageBody, validOrderDocument } from "./operations/messages
 export { ServiceError } from "./service-error";
 export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
-export { parseIntegerInput } from "./validation/integer-input";
+export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
 export { validStockTransferInput } from "./validation/stock";
 export {
@@ -55,17 +60,22 @@ export function productClient(
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
     ...ordersOperations(context),
+    ...promotionsOperations(context),
     ...messageOperations(context),
+    ...mobilityOperations(context),
     ...pushDeviceOperations(context),
     ...liveLocationOperations(context),
+    ...logisticsOperations(context),
     ...gtinOperations(context),
     ...catalogImageOperations(context),
     ...supportOperations(context),
     ...storeReviewOperations(context),
+    ...storeStaffOperations(context),
     ...checkoutOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
     ...financeOperations(context),
+    ...fleetOperations(context),
     ...identityOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
@@ -78,3 +88,5 @@ export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./opera
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
 
 export { formatMoney } from "./money-display";
+
+export { isNonNilUuid } from './validation/primitives';

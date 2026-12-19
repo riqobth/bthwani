@@ -1,5 +1,6 @@
 """Native Goose session lock and interruption test; disposable database only."""
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -750,6 +751,77 @@ try:
         with (SOURCE.parent/"tests/store_order_activity.sql").open() as fixture:
             activity_compat_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Store activity compatibility preserves its authorized seven-day contract",activity_compat_fixture.returncode==0)
+        result=finish(start(migrations,107))
+        if result[0]: print("Operator platform analytics migration diagnostic",result[2][-2000:],flush=True)
+        check("v107 installs Operator platform analytics without exposing raw tables",
+              result[0]==0 and version()=="107"
+              and sql("SELECT has_function_privilege('scope_runtime','commerce.operator_platform_analytics(integer)','EXECUTE') AND NOT has_table_privilege('scope_runtime','commerce.orders','SELECT')")=="t")
+        with (SOURCE.parent/"tests/operator_platform_analytics.sql").open() as fixture:
+            op_analytics_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Operator platform analytics computes windows, currencies, top stores and platform snapshot",op_analytics_fixture.returncode==0)
+        result=finish(start(migrations,108))
+        if result[0]: print("Promotions coupons migration diagnostic",result[2][-2000:],flush=True)
+        check("v108 installs promotions coupons without exposing raw table",
+              result[0]==0 and version()=="108"
+              and sql("SELECT has_function_privilege('scope_runtime','promotions.list_store_coupons(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','promotions.coupons','SELECT')")=="t")
+        with (SOURCE.parent/"tests/promotions_coupons.sql").open() as fixture:
+            promotions_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Promotions coupons enforce ownership, math, caps, revision conflicts and public preview",promotions_fixture.returncode==0)
+        result=finish(start(migrations,109))
+        if result[0]: print("Store staff grants migration diagnostic",result[2][-2000:],flush=True)
+        check("v109 installs store staff grants without exposing raw table",
+              result[0]==0 and version()=="109"
+              and sql("SELECT has_function_privilege('scope_runtime','identity.list_store_staff(uuid,bigint)','EXECUTE') AND NOT has_table_privilege('scope_runtime','identity.store_staff_grants','SELECT')")=="t")
+        with (SOURCE.parent/"tests/store_staff_grants.sql").open() as fixture:
+            staff_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Store staff grants enforce ownership separation, no escalation, revision conflicts and revocation",staff_fixture.returncode==0)
+        result=finish(start(migrations,110))
+        if result[0]: print("Captain vehicles migration diagnostic",result[2][-2000:],flush=True)
+        check("v110 installs captain vehicles without exposing raw table",
+              result[0]==0 and version()=="110"
+              and sql("SELECT has_function_privilege('scope_runtime','fulfillment.get_captain_vehicle(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicles','SELECT')")=="t")
+        with (SOURCE.parent/"tests/captain_vehicles.sql").open() as fixture:
+            vehicles_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain vehicles enforce verification reset on edit, rejection reason and revision conflicts",vehicles_fixture.returncode==0)
+        result=finish(start(migrations,111))
+        if result[0]: print("Logistics parcels migration diagnostic",result[2][-2000:],flush=True)
+        check("v111 installs logistics parcels without exposing raw table",
+              result[0]==0 and version()=="111"
+              and sql("SELECT has_function_privilege('scope_runtime','logistics.list_customer_parcels(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
+        with (SOURCE.parent/"tests/logistics_parcels.sql").open() as fixture:
+            parcels_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Logistics parcels enforce customer isolation, quotes, transitions and revision conflicts",parcels_fixture.returncode==0)
+        result=finish(start(migrations,112))
+        if result[0]: print("Mobility rides migration diagnostic",result[2][-2000:],flush=True)
+        check("v112 installs mobility rides without exposing raw table",
+              result[0]==0 and version()=="112"
+              and sql("SELECT has_function_privilege('scope_runtime','mobility.list_customer_rides(uuid)','EXECUTE') AND NOT has_table_privilege('scope_runtime','mobility.rides','SELECT')")=="t")
+        with (SOURCE.parent/"tests/mobility_rides.sql").open() as fixture:
+            rides_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Mobility rides enforce lifecycle, single assignment, customer isolation and cancellation rules",rides_fixture.returncode==0)
+        old_subject="(SELECT provider_subject FROM identity.identity_links ORDER BY person_id,provider_subject LIMIT 1)"
+        create_legacy=f"logistics.create_parcel_request({old_subject},1,'legacy pickup',2,'legacy dropoff','fixture','legacy parcel')"
+        legacy_parcel=sql("SELECT "+create_legacy)
+        legacy_id=int(json.loads(legacy_parcel)["id"])
+        result=finish(start(migrations,113))
+        if result[0]: print("Parcel request identity migration diagnostic",result[2][-2000:],flush=True)
+        check("v113 adds owner-scoped parcel identity without rewriting a historical receipt",
+              result[0]==0 and version()=="113" and
+              sql(f"SELECT logistics.parcel_json(p) FROM logistics.parcel_requests p WHERE id={legacy_id} AND request_id IS NULL")==legacy_parcel)
+        check("legacy create remains callable while direct parcel writes stay denied",
+              sql("SELECT has_function_privilege('scope_runtime','logistics.create_parcel_request(uuid,bigint,text,bigint,text,text,text)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','logistics.create_parcel_request(uuid,bigint,text,bigint,text,text,text,uuid)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','INSERT')")=="t" and
+              json.loads(sql("SELECT "+create_legacy))["id"]!=legacy_id)
+        readback_key="'13200000-0000-4000-8000-000000000113'::uuid"
+        keyed_parcel=sql("SELECT "+create_legacy[:-1]+","+readback_key+")")
+        result=finish(start(migrations,114))
+        if result[0]: print("Parcel readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v114 recovers a v113 receipt and preserves direct parcel access restrictions",
+              result[0]==0 and version()=="114" and
+              sql(f"SELECT logistics.get_parcel_submission({old_subject},{readback_key})")==keyed_parcel and
+              sql("SELECT has_function_privilege('scope_runtime','logistics.get_parcel_submission(uuid,uuid)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

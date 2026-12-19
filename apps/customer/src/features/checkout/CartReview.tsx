@@ -1,7 +1,7 @@
 // Store and cart composition adapted from Delivery Plus's ScreenHeader,
 // Card, QuantityStepper and CartScreen patterns. BTHWANI retains its exact
 // quantity drafts, offer review and server-owned checkout protocol.
-import { formatMoney,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore } from '@bthwani/api-client';
+import { formatMoney,validDraftText,type CustomerAddress,type DeliveryDestinationInput,type DeliverySource,type HandoverMethod,type Offer,type PickupSelection,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { motion } from '@bthwani/design-tokens';
 import { Body,Button,Field,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
@@ -10,6 +10,7 @@ import { AccessibilityInfo,Animated,Platform } from 'react-native';
 
 import { reviewCart,shortageAtLocation } from '../cart/cart';
 import { acceptsOrders,supportsDelivery } from "../discovery/store-search";
+import { CouponPreview } from './CouponPreview';
 
 type Review=ReturnType<typeof reviewCart>;
 function useSystemReducedMotion(){
@@ -52,8 +53,8 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
 
 export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection};
 
-export function CartReview({review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
- review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
+export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
+ api?:ReturnType<typeof productClient>;review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
  const [confirmClear,setConfirmClear]=useState(false);
  const [handoverMethod,setHandoverMethod]=useState<HandoverMethod>(store.pickupEnabled?'pickup':'delivery');
@@ -111,6 +112,7 @@ export function CartReview({review,offers,busy,locked,signedIn,store,savedAddres
   {review.overflow?<Body role="alert" color="danger">خفّض الكمية لتقليل الإجمالي.</Body>:null}
   <Stack borderTopWidth={1} borderColor="border" gap="md" padding="md">
    {review.valid&&review.total!==null?<ReviewedTotal total={review.total} currency={review.currency}/>:<Body role="alert" color="warning">راجع كميات السلة والعروض قبل التأكيد.</Body>}
+   {api&&review.valid&&review.total!==null&&review.total>0&&review.currency?<CouponPreview api={api} storeId={store.id} subtotalMinor={review.total} currency={review.currency} disabled={busy||locked}/>:null}
    {!store.acceptingOrders?<Body role="alert" color="warning">المتجر لا يستقبل طلبات جديدة حاليًا.</Body>:
     store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:

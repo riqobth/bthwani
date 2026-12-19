@@ -118,9 +118,9 @@ class AndroidJourneyTests(unittest.TestCase):
     def test_journeys_only_use_read_navigation(self):
         device = Mock()
         journey.journey(device, "merchant")
-        self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["نظرة عامة", "المنتجات والمخزون"])
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["نظرة عامة", "الحساب", "إغلاق", "المنتجات والمخزون"])
         self.assertEqual(device.price.call_count, 2)
         device.search.assert_called_once_with("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.reset_mock()
         journey.journey(device, "captain")
-        self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["المهمة", "سجل المهام", "المهمة"])
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["المهمة", "سجل المهام", "العودة إلى المهمة"])

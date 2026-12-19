@@ -1,10 +1,10 @@
 import Feather from '@expo/vector-icons/Feather';
 import {Pressable,useWindowDimensions,View} from 'react-native';
-import {Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
-export type CaptainPage='mission'|'history'|'account';
-const links=[['mission','المهمة','navigation'],['history','سجل المهام','clock'],['account','الحساب','user']] as const;
+export type CaptainPage='mission'|'rides'|'history'|'vehicle'|'account';
+const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
 export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
@@ -29,12 +29,12 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
    <View style={{flex:1}}/>
 
   </Stack>
-  {page!=='mission'?<Pressable accessibilityRole="button" accessibilityLabel="العودة إلى المهمة" onPress={()=>onPage('mission')}><Body color="accent">العودة إلى المهمة</Body></Pressable>:null}
+  {page!=='mission'?<Button compact touchTarget variant="ghost" onPress={()=>onPage('mission')}>العودة إلى المهمة</Button>:null}
  </Stack>;
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
- return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='history'?'سجل المهام':'مركز المهمة'}</Title>
-  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='history'?'راجع مهام التوصيل التي أكملتها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
+ return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة'}</Title>
+  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){

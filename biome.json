@@ -34,7 +34,9 @@
               "Title",
               "SectionTitle",
               "ItemTitle",
-              "Button"
+              "Button",
+              "Badge",
+              "Banner"
             ]
           }
         }

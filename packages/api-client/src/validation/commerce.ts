@@ -246,3 +246,40 @@ export function parseStorePerformance(value:unknown,id:number,days:StorePerforma
  }
  return value as unknown as StorePerformance;
 }
+
+const platformSnapshotKeys=['publishedStores','pendingStores','activeCaptains','openSupportCases','unsettledOrders'] as const;
+export function parseOperatorPlatformAnalytics(value:unknown,days:StorePerformanceDays):import('../contracts').OperatorPlatformAnalytics {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||
+    value.days!==days||
+    typeof value.from!=='string'||!Number.isFinite(Date.parse(value.from))||
+    typeof value.until!=='string'||!Number.isFinite(Date.parse(value.until))||
+    Date.parse(value.until)-Date.parse(value.from)!==days*86400000)throw new ServiceError(503);
+ if(!record(value.counts)||Array.isArray(value.counts)||Object.keys(value.counts).length!==orderStatuses.size)throw new ServiceError(503);
+ for(const status of orderStatuses){
+  const count=value.counts[status];
+  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
+ }
+ if(!Array.isArray(value.completedSales))throw new ServiceError(503);
+ const currencies=new Set<string>();
+ for(const row of value.completedSales){
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==3||
+     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||currencies.has(row.currency)||
+     typeof row.orderCount!=='number'||!Number.isSafeInteger(row.orderCount)||row.orderCount<1||
+     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
+  currencies.add(row.currency);
+ }
+ if(!Array.isArray(value.topStores)||value.topStores.length>5)throw new ServiceError(503);
+ for(const row of value.topStores){
+  if(!record(row)||Array.isArray(row)||Object.keys(row).length!==5||!storeId(row.storeId)||
+     typeof row.completedOrders!=='number'||!Number.isSafeInteger(row.completedOrders)||row.completedOrders<1||
+     typeof row.currency!=='string'||!/^[A-Z]{3}$/.test(row.currency)||
+     !nonnegativeMinor(row.totalMinor))throw new ServiceError(503);
+  trimmedText(row.storeName,160,503);
+ }
+ if(!record(value.platform)||Array.isArray(value.platform)||Object.keys(value.platform).length!==platformSnapshotKeys.length)throw new ServiceError(503);
+ for(const key of platformSnapshotKeys){
+  const count=value.platform[key];
+  if(typeof count!=='number'||!Number.isSafeInteger(count)||count<0)throw new ServiceError(503);
+ }
+ return value as unknown as import('../contracts').OperatorPlatformAnalytics;
+}

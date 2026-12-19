@@ -1,19 +1,23 @@
-import {useEffect,useState} from 'react';
+import {PwaInstall} from '@bthwani/ui-expo/pwa';
+import {useCallback,useEffect,useState} from 'react';
+import {router,useGlobalSearchParams} from 'expo-router';
 import {reconcileTracking,stopTracking} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import type {CaptainMissionHistoryPage,CaptainTask,Session} from '@bthwani/api-client';
+import {Body,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import type {CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,Ride,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
 import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {MissionHistory} from './MissionHistory';
+import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
+import {VehiclePanel} from '../fleet/VehiclePanel';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
-type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage};
+type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:Ride[]};
 function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session}){
  useEffect(()=>{
   void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
@@ -61,32 +65,40 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
     <Stack gap="md">
      <SectionTitle>العروض المتاحة</SectionTitle>
      {offers.length?offers.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
-      <Stack background="surface" padding="lg" radius="card" gap="xs">
-       <Body emphasis="strong">لا توجد عروض الآن</Body>
-       <Body color="muted">تظهر العروض الجديدة عند توفرها أثناء استقبال العروض.</Body>
-      </Stack>}
+      <EmptyState icon={<Feather name="inbox" size={24} color={theme.accent}/>} title="لا توجد عروض الآن"
+       description="تظهر العروض الجديدة عند توفرها أثناء استقبال العروض."/>}
     </Stack>
    </View>
   </Stack>
  </Stack>;
 }
 export default function Captain(){
- const [page,setPage]=useState<CaptainPage>('mission');
+ const {page:rawPage}=useGlobalSearchParams<{page?:string}>();
+ const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'?rawPage:'mission';
+ const setPage=useCallback((next:CaptainPage)=>{
+  router.setParams({page:next==='mission'?undefined:next});
+ },[]);
+ const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
+  if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
+  if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
+  if(page==='vehicle')return [{kind:'vehicle' as const,vehicle:await client.captainVehicle(session)}];
+  const start=performance.now();
+  const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
+  return [{kind:'mission' as const,tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
+ },[page]);
  const wide=useWindowDimensions().width>=840;
  const nav=<CaptainNavigation page={page} onPage={setPage}/>;
  return <DeliveryBoard<Board> compactRefresh showAccountSecurity enrollmentRole="captain" beforeLogout={stopTracking} title="مهام التوصيل" subtitle="مهامك وعروض التوصيل" empty="لا توجد مهام متاحة حاليًا."
-  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/></Stack>}
+  workspaceHeader={<Stack gap="lg">{!wide?nav:null}<CaptainHeading page={page}/><PwaInstall label="تثبيت بثواني للكابتن"/></Stack>}
   workspaceSidebar={wide?<View style={{width:230}}>{nav}</View>:undefined}
   workspaceFooter={!wide?<CaptainTabBar page={page} onPage={setPage}/>:undefined}
   workspacePage={page!=='account'} workspaceAccount={page==='account'}
-  load={async(client,session)=>{
-   if(page==='history')return [{kind:'history',page:await client.captainMissionHistory(session)}];
-   const start=performance.now();
-   const [window,tasks]=await Promise.all([client.availability(session),client.captainTasks(session)]);
-   return [{kind:'mission',tasks,start,revision:window.revision,expires:start+window.remainingSeconds*1000}];
-  }}
+  load={load}
   render={(rows,send,busy,commit,reader)=>page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
+   page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
+   page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
+   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
     <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>:null):null}/>;
 }

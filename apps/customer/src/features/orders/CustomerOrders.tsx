@@ -2,7 +2,9 @@ import {useEffect,useState,type Dispatch,type SetStateAction} from 'react';
 import {View} from 'react-native';
 import type { CustomerOrderFilter, CustomerOrderPage,Session } from '@bthwani/api-client';
 import { parseIntegerInput, ServiceError } from '@bthwani/api-client';
-import { Body, Button, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Banner, Body, Button, EmptyState, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import type { Client,Commit,Send } from '@bthwani/ui-expo/delivery-board';
 import { OrderConversation,OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import {router} from 'expo-router';
@@ -28,7 +30,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const [retry,setRetry]=useState(0);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
- const key=filter+':'+(before??'newest')+':'+retry;
+ const key=`${filter}:${before??'newest'}:${retry}`;
  const current=read?.key===key?read.result:undefined;
 
  useEffect(()=>{
@@ -53,6 +55,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   return ()=>{current=false;if(timer!==undefined)clearTimeout(timer)};
  },[client,session,filter,before,key,busy]);
 
+ const theme=useDesignTheme();
  const page=current&&current!=='unavailable'?current:undefined;
  const visible=page?searchOrderPage(page.items,query):[];
  const visibleIds=new Set(visible.map(order=>order.id));
@@ -61,6 +64,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
   <OrderNotifications client={client} session={session} busy={busy} onOpen={id=>router.replace({pathname:'/',params:{conversation:String(id)}})}/>
   <Stack gap="xs" testID="customer-order-lookup">
    <Field label="رقم الطلب" aria-label="رقم الطلب" keyboardType="numeric"
+    returnKeyType="search" onSubmitEditing={()=>{if(!busy&&orderNumber!==null)onReceipt(orderNumber)}}
     value={lookup} onChangeText={setLookup} disabled={busy}/>
    <Button variant="secondary" disabled={busy||orderNumber===null}
     onPress={()=>{if(orderNumber!==null)onReceipt(orderNumber)}}>البحث عن إيصال الطلب</Button>
@@ -69,12 +73,16 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    {filters.map(([id,label])=><Button key={id} selected={id===filter} disabled={busy}
     variant={id===filter?'tonal':'secondary'} onPress={()=>{setCursors([]);onFilter(id)}}>{label}</Button>)}
   </Row>
-  {current===undefined?<Body role="status">جارٍ تحميل الطلبات…</Body>:null}
-  {current==='unavailable'?<Stack gap="sm">
+  {current===undefined?<Stack gap="sm">
+   <Body role="status" color="muted">جارٍ تحميل الطلبات…</Body>
+   <SkeletonCard lines={3}/>
+  </Stack>:null}
+  {current==='unavailable'?<Banner tone="warning">
    <Body role="alert" color="warning">تعذرت قراءة الطلبات. لا يمكن عرض هذه الصفحة الآن.</Body>
    <Button disabled={busy} onPress={()=>setRetry(n=>n+1)}>إعادة قراءة الطلبات</Button>
-  </Stack>:null}
-  {page?.items.length===0?<Body role="status">{before===undefined?filters.find(([id])=>id===filter)?.[2]:'لا توجد طلبات أقدم في هذه الصفحة.'}</Body>:null}
+  </Banner>:null}
+  {page?.items.length===0?<EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>} role="status"
+   title={before===undefined?(filters.find(([id])=>id===filter)?.[2]??'لا توجد طلبات بعد.'):'لا توجد طلبات أقدم في هذه الصفحة.'}/>:null}
   {page?.items.length?<Stack gap="xs">
    <Field label="البحث في طلبات الصفحة" value={query} onChangeText={setQuery}/>
    {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الطلبات</Button>:null}
@@ -84,7 +92,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    accessibilityElementsHidden={!visibleIds.has(order.id)} importantForAccessibility={visibleIds.has(order.id)?'auto':'no-hide-descendants'}>
    <Stack gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
-   {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
+   {visibleIds.has(order.id)&&order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>

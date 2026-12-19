@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { layout,spacing } from '@bthwani/design-tokens';
 import { ScrollView,View } from 'react-native';
 import { useDesignTheme } from '../../theme/provider';
-import { Button,Title,Field,Body,Loading,Stack } from '../../components';
+import { Banner,Button,Title,Field,Body,Loading,Stack } from '../../components';
 import type { Session } from '@bthwani/api-client';
 import { PushDeviceRegistration, PushDeviceSettings } from '../push-devices/PushDevices';
 import { ForegroundAlertMonitor, ForegroundAlertSettings } from '../foreground-alerts/ForegroundAlerts';
@@ -32,7 +32,7 @@ type Props<T> = {
 };
 
 export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,render,market,onLogout,beforeLogout,showAccountSecurity,workspaceHeader,workspaceSidebar,compactRefresh=false,workspaceFooter,workspacePage=false,workspaceAccount=false}:Props<T>){
- const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
+ const {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
   act,enroll,commit,send,refreshNow}=useDeliveryBoard(role,load,beforeLogout);
  const theme=useDesignTheme();
  if(!visible)return null;
@@ -44,15 +44,17 @@ export function DeliveryBoard<T>({enrollmentRole:role,title,subtitle,empty,load,
     <Title color="onBrand">{title}</Title>
     <Body color="onBrandMuted">{subtitle}</Body>
    </Stack>}
-   {message?<Body role="alert" color="warning">{message}</Body>:null}
+   {message ? (
+    <Banner tone={messageTone === 'success' ? 'success' : 'warning'}>{message}</Banner>
+   ) : null}
    {client&&!logoutPending?market?.(client,session&&rows?client.context(session):undefined,busy,commit,rows,session?client.context(session):undefined,!session||!!(rows&&client.context(session)),session&&rows?session:undefined):null}
    {!client?<Body>تحقّق من إعدادات الاتصال بالخدمة.</Body>:workspaceHeader&&!workspacePage&&!workspaceAccount?null:!session?
     <Stack background="surface" padding="lg" radius="card" gap="md">
      <Body emphasis="strong">الدخول إلى حسابك</Body>
      <Field label="البريد الإلكتروني" aria-label="البريد الإلكتروني" autoCapitalize="none"
-      keyboardType="email-address" autoComplete="email" value={email} onChangeText={setEmail} disabled={busy}/>
+      keyboardType="email-address" autoComplete="email" returnKeyType="next" value={email} onChangeText={setEmail} disabled={busy}/>
      <Field label="كلمة المرور" aria-label="كلمة المرور" secureTextEntry
-      autoComplete="current-password" value={password} onChangeText={setPassword} disabled={busy}/>
+      autoComplete="current-password" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&email.trim()&&password)void act('login')}} value={password} onChangeText={setPassword} disabled={busy}/>
      <Button variant="primary" disabled={busy||!email.trim()||!password} onPress={()=>act('login')}>دخول</Button>
      <Button disabled={busy||!email.trim()||!password} onPress={()=>act('register')}>إنشاء حساب جديد</Button>
     </Stack>:

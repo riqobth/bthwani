@@ -6,7 +6,7 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,Stack } from "@bthwani/ui-expo/components";
+import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -18,6 +18,8 @@ import { Market } from "../discovery/Market";
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
+import { CustomerParcelsPage } from "../logistics/ParcelsPanel";
+import { CustomerRidesPage } from "../mobility/RidesPanel";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -75,7 +77,7 @@ export default function Customer() {
   const draftBook = useCartDraftBook();
   const [orderFilter, setOrderFilter] = useState<OrderFilter>("all");
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
-  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;id?:string;shop?:string}>();
+  const { order,orders,cart,browse,favorites,account,conversation,supportOrder,support,parcels,rides,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
@@ -83,10 +85,19 @@ export default function Customer() {
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;
-    if(!Number.isSafeInteger(id))return <Body role="alert">رابط دعم الطلب غير صالح.</Body>;
+    if(!Number.isSafeInteger(id))return (
+      <Stack padding="lg">
+        <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+          <Body role="alert" color="warning">رابط دعم الطلب غير صالح.</Body>
+          <Button variant="secondary" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
+        </Stack>
+      </Stack>
+    );
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
+  if(parcels!==undefined)return <CustomerParcelsPage onLogout={onLogout}/>;
+  if(rides!==undefined)return <CustomerRidesPage onLogout={onLogout}/>;
 
 
   return (
@@ -100,6 +111,7 @@ export default function Customer() {
       empty="لا توجد طلبات بعد."
       market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'?null:(
         <Market
+          page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
           journey={scope ? (rows?.[0]?.journey ?? null) : null}
           journeyHistory={scope ? (rows?.[0]?.journeyHistory ?? []) : []}
@@ -121,9 +133,11 @@ export default function Customer() {
         account!=='1'&&orders!=='1'?null:rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              {account==='1'?<Stack gap="md">
-               <Body emphasis="strong">حسابي</Body>
+              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+               <SectionTitle>حسابي</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{parcels:'1'}})}>خدمة الطرود</Button>
+               <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{rides:'1'}})}>خدمة نقل الركاب</Button>
               </Stack>:null}
               {account==='1'?<AddressesPanel
                 addresses={addresses}
@@ -147,11 +161,14 @@ export default function Customer() {
                   </Body>
                 </Stack>
               ) : null}
-              {account==='1'?wallet.map((w) => (
+              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+               <SectionTitle>المحفظة</SectionTitle>
+               {wallet.length?wallet.map((w) => (
                 <Body key={w.accountId}>
                   الرصيد المتاح {formatMoney(w.balanceMinor,w.currency)}
                 </Body>
-              )):null}
+               )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
+              </Stack>:null}
               {orders==='1'&&reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}

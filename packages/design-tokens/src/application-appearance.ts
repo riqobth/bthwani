@@ -1,6 +1,14 @@
 import {themes,type DesignTheme,type ThemeName} from './colors.ts';
 
 export const defaultApplicationAccent='#B94700';
+export const appearanceAccentPresets=[
+ {hex:defaultApplicationAccent,label:'الافتراضي'},
+ {hex:'#2455E6',label:'أزرق'},
+ {hex:'#176344',label:'أخضر'},
+ {hex:'#633817',label:'بني'},
+ {hex:'#1E3A5F',label:'كحلي'},
+ {hex:'#7C2D12',label:'عنابي'},
+] as const;
 export function validApplicationAccent(value:unknown):value is string{
  if(typeof value!=='string'||!/^#[0-9A-F]{6}$/.test(value))return false;
  return (1.05/(luminance(value)+0.05))>=4.5;

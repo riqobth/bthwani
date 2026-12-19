@@ -162,7 +162,7 @@ export function MerchantAdmissionPanel({
   ];
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
       <Card size="small" title="قبول أو تحديث تاجر">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>

@@ -1971,3 +1971,359 @@ test('message text rejects malformed Unicode rejected by the server',()=>{
  for(const value of ['\ufffd','\ud800','\udfff','a\nb','a\u0085b','a'.repeat(1001)])
   assert.equal(validOrderMessageBody(value),false);
 });
+
+test('operatorPlatformAnalytics validates periods, payload shape, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://operator.test','https://operator.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  const calls=[];
+  global.fetch=async(url,init)=>{calls.push({url:typeof url==='string'?url:url.url,init});return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+  return calls;
+ };
+ const counts={pending:1,accepted:0,ready:0,completed:2,cancelled:0,rejected:0};
+ const platform={publishedStores:3,pendingStores:1,activeCaptains:2,openSupportCases:4,unsettledOrders:1};
+ const summary={days:7,from:'2026-12-01T00:00:00Z',until:'2026-12-08T00:00:00Z',counts,
+  completedSales:[{currency:'YER',orderCount:2,totalMinor:500}],
+  topStores:[{storeId:5,storeName:'متجر النور',completedOrders:2,currency:'YER',totalMinor:500}],
+  platform};
+ const summary30={...summary,days:30,from:'2026-11-08T00:00:00Z',until:'2026-12-08T00:00:00Z'};
+ try{
+  let calls=fixture(summary);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,7),summary);
+  assert.equal(new URL(calls[0].url).pathname,'/operator/analytics/summary');
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'7');
+  calls=fixture(summary30);
+  assert.deepEqual(await api.operatorPlatformAnalytics(session,30),summary30);
+  assert.equal(new URL(calls[0].url).searchParams.get('days'),'30');
+  const invalidResponses=[
+   {...summary,days:30},
+   {...summary,from:'invalid'},
+   {...summary,until:'2026-12-09T00:00:00Z'},
+   {...summary,counts:{...counts,pending:-1}},
+   {...summary,platform:{...platform,openSupportCases:-1}},
+   {...summary,platform:{...platform,extra:1}},
+   {...summary,topStores:[{storeId:0,storeName:'أ',completedOrders:1,currency:'YER',totalMinor:10}]},
+   {...summary,topStores:[{storeId:1,storeName:'',completedOrders:1,currency:'YER',totalMinor:10}]},
+   {...summary,topStores:Array.from({length:6},(_,i)=>({storeId:i+1,storeName:'متجر',completedOrders:1,currency:'YER',totalMinor:10}))},
+   {...summary,completedSales:[{currency:'YER',orderCount:2,totalMinor:500},{currency:'YER',orderCount:1,totalMinor:10}]},
+   {...summary,extra:true},
+  ];
+  for(const invalid of invalidResponses){
+   fixture(invalid);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(503));
+  }
+  fixture({code:'unauthorized'},401);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(401));
+  fixture({code:'forbidden'},403);await assert.rejects(api.operatorPlatformAnalytics(session,7),rejected(403));
+  for(const badDays of [0,14,31]){
+   const blocked=fixture(summary);
+   await assert.rejects(api.operatorPlatformAnalytics(session,badDays),rejected(400));
+   assert.equal(blocked.length,0);
+  }
+ }finally{global.fetch=originalFetch}
+});
+
+test('promotions coupons operations validate shapes and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://operator.test','https://operator.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  const calls=[];
+  global.fetch=async(url,init)=>{calls.push({url:typeof url==='string'?url:url.url,init});return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+  return calls;
+ };
+ const coupon={id:1,storeId:5,code:'SAVE10',title:'خصم ترحيبي',discountType:'percent_bps',discountValue:1000,currency:null,minSubtotalMinor:0,maxRedemptions:20,redeemedCount:0,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const opCoupon={...coupon,storeName:'متجر النور'};
+ try{
+  fixture([coupon]);
+  assert.deepEqual(await api.storeCoupons(session,5),[coupon]);
+  fixture(coupon,201);
+  assert.deepEqual(await api.createStoreCoupon(session,5,{code:'SAVE10',title:'خصم ترحيبي',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true}),coupon);
+  fixture({...coupon,active:false,revision:2});
+  assert.equal((await api.setStoreCouponState(session,5,1,{revision:1,active:false})).active,false);
+  fixture({valid:true,reason:null,code:'SAVE10',title:'خصم ترحيبي',fundingSource:'merchant',discountType:'percent_bps',discountValue:1000,discountMinor:200,finalSubtotalMinor:1800});
+  assert.equal((await api.validateStoreCoupon(5,{code:'SAVE10',subtotalMinor:2000,currency:'YER'})).discountMinor,200);
+  fixture([opCoupon]);
+  assert.deepEqual(await api.operatorCoupons(session),[opCoupon]);
+  fixture([{...coupon,fundingSource:'platform'}]);
+  await assert.rejects(api.storeCoupons(session,5),rejected(503));
+  fixture({code:'forbidden'},403);
+  await assert.rejects(api.operatorCoupons(session),rejected(403));
+  await assert.rejects(api.storeCoupons(session,0),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
+
+test('storeStaff operations validate shapes, roles, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://merchant.test','https://merchant.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const grant={storeId:5,personId:42,role:'orders',active:true,grantedBy:7,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z',revokedAt:null};
+ try{
+  fixture([grant]);
+  assert.deepEqual(await api.storeStaff(session,5),[grant]);
+  fixture(grant);
+  assert.deepEqual(await api.grantStoreStaff(session,5,{personId:42,role:'orders'}),grant);
+  fixture({...grant,active:false,revision:2,revokedAt:'2026-12-19T01:00:00Z'});
+  assert.equal((await api.revokeStoreStaff(session,5,42,{revision:1})).active,false);
+  fixture([{...grant,role:'owner'}]);
+  await assert.rejects(api.storeStaff(session,5),rejected(503));
+  await assert.rejects(api.grantStoreStaff(session,5,{personId:42,role:'owner'}),rejected(400));
+  await assert.rejects(api.revokeStoreStaff(session,5,42,{revision:0}),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
+
+test('fleet vehicle operations validate shapes, 404 null, and rejection note',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://captain.test','https://captain.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const v={captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Honda',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:'2026-12-19T00:00:00Z'};
+ const opV={...v,captainActive:true};
+ try{
+  fixture({code:'not_found'},404);
+  assert.equal(await api.captainVehicle(session),null);
+  fixture(v);
+  assert.deepEqual(await api.upsertCaptainVehicle(session,{vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Honda',color:'Red',revision:0}),v);
+  fixture([opV]);
+  assert.deepEqual(await api.operatorVehicles(session),[opV]);
+  fixture({...opV,verificationState:'verified',revision:2});
+  assert.equal((await api.reviewOperatorVehicle(session,9,{revision:1,state:'verified',note:''})).verificationState,'verified');
+  await assert.rejects(api.reviewOperatorVehicle(session,9,{revision:1,state:'rejected',note:'   '}),rejected(400));
+  fixture([{...opV,captainActive:'yes'}]);
+  await assert.rejects(api.operatorVehicles(session),rejected(503));
+  fixture([{...opV,plateNumber:''}]);
+  await assert.rejects(api.operatorVehicles(session),rejected(503));
+  fixture({status:'upstream unavailable'},503);
+  await assert.rejects(api.captainVehicle(session),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('logistics parcel operations validate shapes, quote requirements, and auth errors',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://customer.test','https://customer.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const p={id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق',status:'requested',quoteMinor:null,quoteCurrency:null,operatorNote:'',revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ try{
+  fixture([p]);
+  assert.deepEqual(await api.customerParcels(session),[p]);
+  fixture(p,201);
+  const intent={pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المنصورة',recipientName:'أحمد',parcelDescription:'وثائق'};
+  assert.deepEqual(await api.createParcelRequest(session,intent),p);
+  const requestId='13200000-0000-4000-8000-000000000001';
+  let attempts=0;
+  global.fetch=async request=>{
+   attempts++;
+   assert.deepEqual(await request.json(),{...intent,requestId});
+   return new Response(JSON.stringify(p),{status:201,headers:{'Content-Type':'application/json'}});
+  };
+  for(const invalid of ['bad','00000000-0000-0000-0000-000000000000']){
+   await assert.rejects(api.createParcelRequest(session,{...intent,requestId:invalid}),rejected(400));
+  }
+  assert.equal(attempts,0);
+  assert.deepEqual(await api.createParcelRequest(session,{...intent,requestId}),p);
+  assert.equal(attempts,1);
+  global.fetch=async request=>{
+   assert.equal(request.method,'GET');
+   assert.equal(new URL(request.url).pathname,'/logistics/parcels/submissions/'+requestId);
+   return new Response(JSON.stringify(p),{status:200,headers:{'Content-Type':'application/json'}});
+  };
+  assert.deepEqual(await api.getParcelSubmission(session,requestId),p);
+  fixture({code:'not_found'},404);
+  assert.equal(await api.getParcelSubmission(session,requestId),null);
+  fixture({code:'unavailable'},503);
+  await assert.rejects(api.getParcelSubmission(session,requestId),rejected(503));
+  fixture({...p,revision:0});
+  await assert.rejects(api.getParcelSubmission(session,requestId),rejected(503));
+  fixture({...p,status:'cancelled',revision:2});
+  assert.equal((await api.cancelCustomerParcel(session,1,{revision:1})).status,'cancelled');
+  fixture([p]);
+  assert.deepEqual(await api.operatorParcels(session),[p]);
+  fixture({...p,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',revision:2});
+  assert.equal((await api.updateOperatorParcel(session,1,{revision:1,status:'quoted',quoteMinor:1500,quoteCurrency:'YER',operatorNote:''})).quoteMinor,1500);
+  await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'quoted',operatorNote:''}),rejected(400));
+  fixture([p,{...p,status:'unrecognized'}]);
+  await assert.rejects(api.customerParcels(session),rejected(503));
+  fixture(p);
+  await assert.rejects(api.operatorParcels(session),rejected(503));
+  fixture({code:'conflict'},409);
+  await assert.rejects(api.cancelCustomerParcel(session,1,{revision:1}),rejected(409));
+  await assert.rejects(api.updateOperatorParcel(session,1,{revision:1,status:'cancelled',operatorNote:''}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('mobility ride operations validate shapes, classes, and transitions',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://customer.test','https://customer.test','browser');
+ const session={mode:'browser'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{
+  global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}});
+ };
+ const ride={id:1,customerPersonId:7,captainPersonId:null,pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المعلا',vehicleClass:'economy',status:'requested',fareMinor:null,fareCurrency:null,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ try{
+  fixture([ride]);
+  assert.deepEqual(await api.customerRides(session),[ride]);
+  fixture(ride,201);
+  assert.deepEqual(await api.requestRide(session,{pickupAreaId:1,pickupAddress:'كريتر',dropoffAreaId:2,dropoffAddress:'المعلا',vehicleClass:'economy'}),ride);
+  fixture({...ride,status:'assigned',captainPersonId:9,revision:2});
+  assert.equal((await api.transitionCaptainRide(session,1,{revision:1,action:'accept'})).status,'assigned');
+  fixture([ride]);
+  assert.deepEqual(await api.operatorRides(session),[ride]);
+  await assert.rejects(api.requestRide(session,{pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'helicopter'}),rejected(400));
+  await assert.rejects(api.transitionCaptainRide(session,1,{revision:1,action:'teleport'}),rejected(400));
+  for(const read of [api.customerRides,api.captainRides,api.operatorRides]){
+   fixture({code:'forbidden'},403);
+   await assert.rejects(read(session),rejected(403));
+   fixture(ride);
+   await assert.rejects(read(session),rejected(503));
+   fixture([ride,{...ride,revision:0}]);
+   await assert.rejects(read(session),rejected(503));
+  }
+  fixture({...ride,status:'cancelled',revision:2});
+  assert.equal((await api.cancelCustomerRide(session,1,{revision:1})).status,'cancelled');
+  fixture({code:'conflict'},409);
+  await assert.rejects(api.cancelCustomerRide(session,1,{revision:1}),rejected(409));
+  const unsent=[];
+  global.fetch=async request=>{unsent.push(request);throw new Error('invalid mutation was sent');};
+  await assert.rejects(api.cancelCustomerRide(session,1,{revision:0}),rejected(400));
+  await assert.rejects(api.transitionCaptainRide(session,0,{revision:1,action:'accept'}),rejected(400));
+  assert.equal(unsent.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('commerce and mobility readers distinguish malformed records, absent data, and owner failures', async t => {
+ const api = client('browser');
+ const stamp = '2026-12-19T00:00:00Z';
+ const coupon = {id:1,storeId:5,code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,redeemedCount:0,maxRedemptions:null,fundingSource:'merchant',active:true,startsAt:null,expiresAt:null,revision:1,createdAt:stamp,updatedAt:stamp,storeName:'متجر تجريبي'};
+ const ride = {id:1,customerPersonId:7,captainPersonId:9,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'assigned',fareMinor:null,fareCurrency:null,revision:2,createdAt:stamp,updatedAt:stamp};
+ const parcel = {id:1,customerPersonId:7,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق',status:'quoted',quoteMinor:2000,quoteCurrency:'YER',operatorNote:'',revision:2,createdAt:stamp,updatedAt:stamp};
+ const vehicle = {captainPersonId:9,vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Test',color:'Red',verificationState:'pending',reviewNote:'',revision:1,updatedAt:stamp,captainActive:true};
+ const staff = {storeId:5,personId:42,grantedBy:7,role:'catalog',active:true,revision:1,createdAt:stamp,updatedAt:stamp,revokedAt:null};
+ const cases = [
+  ['coupons', () => api.operatorCoupons(browser), coupon, {
+   id:[0],storeId:[0],revision:[0],code:[null,'A','A'.repeat(33)],title:[null,'','A'.repeat(81)],
+   discountType:['unknown'],discountValue:[null,1.5,0],currency:[null,'yer'],minSubtotalMinor:[null,0.5,-1],
+   redeemedCount:[null,0.5,-1],maxRedemptions:['2',0,0.5],fundingSource:['platform'],active:[1],
+   createdAt:[null],updatedAt:[0],storeName:[null,'','A'.repeat(161)]
+  }],
+  ['rides', () => api.captainRides(browser), ride, {
+   id:[0],customerPersonId:[0],pickupAreaId:[0],dropoffAreaId:[0],revision:[0],pickupAddress:[null],dropoffAddress:[0],
+   vehicleClass:[null,'unknown'],status:[null,'unknown'],createdAt:[null],updatedAt:[0]
+  }],
+  ['parcels', () => api.customerParcels(browser), parcel, {
+   id:[0],customerPersonId:[0],pickupAreaId:[0],dropoffAreaId:[0],revision:[0],pickupAddress:[null],dropoffAddress:[0],
+   recipientName:[null],parcelDescription:[false],status:[null,'unknown'],operatorNote:[null],createdAt:[null],updatedAt:[0]
+  }],
+  ['vehicles', () => api.operatorVehicles(browser), vehicle, {
+   captainPersonId:[0],revision:[0],vehicleType:[null,'unknown'],plateNumber:[null,'','A'.repeat(33)],
+   makeModel:[null,'','A'.repeat(81)],color:[null,'','A'.repeat(41)],
+   verificationState:[null,'unknown'],reviewNote:[null],updatedAt:[0],captainActive:[1]
+  }],
+  ['store staff', () => api.storeStaff(browser,5), staff, {
+   storeId:[0],personId:[0],grantedBy:[0],revision:[0],role:[null,'owner'],active:[1],createdAt:[null],updatedAt:[0]
+  }]
+ ];
+ try {
+  for (const [name, read, validRecord, invalidFields] of cases) {
+   await t.test(name, async () => {
+    fixture([]); assert.deepEqual(await read(), []);
+    fixture([validRecord]); assert.deepEqual(await read(), [validRecord]);
+    fixture(validRecord); await assert.rejects(read(), rejected(503), 'not a collection');
+    for (const malformed of [null, [], false]) {
+     fixture([validRecord, malformed]); await assert.rejects(read(), rejected(503));
+    }
+    for (const [field, values] of Object.entries(invalidFields)) {
+     for (const value of values) {
+      fixture([validRecord, {...validRecord, [field]:value}]);
+      await assert.rejects(read(), rejected(503), field);
+     }
+    }
+    fixture({code:'forbidden'},403); await assert.rejects(read(), rejected(403));
+    fixture({code:'unavailable'},503); await assert.rejects(read(), rejected(503));
+   });
+  }
+  for (const couponQuote of [null, {}, {valid:1}, {valid:true,discountMinor:-1}, {valid:true,discountMinor:0,finalSubtotalMinor:1.5}]) {
+   fixture(couponQuote);
+   await assert.rejects(api.validateStoreCoupon(5,{code:'FIXED',subtotalMinor:100,currency:'YER'}),rejected(503));
+  }
+ } finally {
+  global.fetch = originalFetch;
+ }
+});
+
+test('commerce and mobility mutations reject invalid keys locally and never retry a conflict', async t => {
+ const api = client('browser');
+ const quote = {revision:1,status:'quoted',quoteMinor:100,quoteCurrency:'YER',operatorNote:''};
+ const parcel = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',recipientName:'مستلم',parcelDescription:'وثائق'};
+ const ride = {pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy'};
+ const vehicle = {revision:1,vehicleType:'car',plateNumber:'M-12',makeModel:'Test',color:'Red'};
+ const coupon = {code:'FIXED',title:'خصم',discountType:'fixed_minor',discountValue:20,currency:'YER',minSubtotalMinor:0,active:true};
+ const mutations = [
+  ['create coupon', () => api.createStoreCoupon(browser,5,coupon), [() => api.createStoreCoupon(browser,0,coupon)]],
+  ['coupon state', () => api.setStoreCouponState(browser,5,1,{revision:1,active:false}), [
+   () => api.setStoreCouponState(browser,0,1,{revision:1,active:false}),
+   () => api.setStoreCouponState(browser,5,0,{revision:1,active:false}),
+   () => api.setStoreCouponState(browser,5,1,{revision:0,active:false})
+  ]],
+  ['grant staff', () => api.grantStoreStaff(browser,5,{personId:42,role:'catalog'}), [
+   () => api.grantStoreStaff(browser,0,{personId:42,role:'catalog'}),
+   () => api.grantStoreStaff(browser,5,{personId:0,role:'catalog'})
+  ]],
+  ['revoke staff', () => api.revokeStoreStaff(browser,5,42,{revision:1}), [
+   () => api.revokeStoreStaff(browser,0,42,{revision:1}),
+   () => api.revokeStoreStaff(browser,5,0,{revision:1})
+  ]],
+  ['report vehicle', () => api.upsertCaptainVehicle(browser,vehicle), [
+   () => api.upsertCaptainVehicle(browser,{...vehicle,vehicleType:'invalid'}),
+   () => api.upsertCaptainVehicle(browser,{...vehicle,revision:1.5}),
+   () => api.upsertCaptainVehicle(browser,{...vehicle,revision:-1})
+  ]],
+  ['review vehicle', () => api.reviewOperatorVehicle(browser,9,{revision:2,state:'rejected',note:'راجع المستند'}), [
+   () => api.reviewOperatorVehicle(browser,0,{revision:2,state:'verified',note:''}),
+   () => api.reviewOperatorVehicle(browser,9,{revision:0,state:'verified',note:''}),
+   () => api.reviewOperatorVehicle(browser,9,{revision:2,state:'pending',note:''})
+  ]],
+  ['submit parcel', () => api.createParcelRequest(browser,parcel), [
+   () => api.createParcelRequest(browser,{...parcel,pickupAreaId:0}),
+   () => api.createParcelRequest(browser,{...parcel,dropoffAreaId:0})
+  ]],
+  ['quote parcel', () => api.updateOperatorParcel(browser,1,quote), [
+   () => api.updateOperatorParcel(browser,0,quote),
+   () => api.updateOperatorParcel(browser,1,{...quote,revision:0}),
+   () => api.updateOperatorParcel(browser,1,{...quote,quoteMinor:null}),
+   () => api.updateOperatorParcel(browser,1,{...quote,quoteCurrency:''})
+  ]],
+  ['request ride', () => api.requestRide(browser,ride), [
+   () => api.requestRide(browser,{...ride,pickupAreaId:0}),
+   () => api.requestRide(browser,{...ride,dropoffAreaId:0})
+  ]],
+  ['transition ride', () => api.transitionCaptainRide(browser,1,{revision:2,action:'start'}), [
+   () => api.transitionCaptainRide(browser,1,{revision:0,action:'start'})
+  ]]
+ ];
+ try {
+  for (const [name, submit, invalid] of mutations) {
+   await t.test(name, async () => {
+    const requests = fixture({code:'conflict'},409);
+    for (const invalidSubmit of invalid) await assert.rejects(invalidSubmit(),rejected(400));
+    assert.equal(requests.length,0,'invalid mutation reached transport');
+    await assert.rejects(submit(),rejected(409));
+    assert.equal(requests.length,1,'a rejected mutation should never be replayed');
+   });
+  }
+ } finally {
+  global.fetch = originalFetch;
+ }
+});

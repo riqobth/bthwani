@@ -1,6 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
 import type {Session,FavoriteStorePage} from '@bthwani/api-client';
-import {Body,Button,Stack} from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import {Banner,Body,Button,EmptyState,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
+import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
 export function FavoriteButton({client,session,id}:{client:Client;session:Session;id:number}){
@@ -25,7 +27,8 @@ export function FavoriteButton({client,session,id}:{client:Client;session:Sessio
  }
  return <Stack gap="xs">
   {saved!==undefined?<Button variant="secondary" selected={saved} disabled={busy} onPress={()=>void change()}>{saved?'إزالة من المفضلة':'حفظ في المفضلة'}</Button>:null}
-  {error?<><Body role="alert">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button></>:null}
+  {error?<Banner tone="warning">{error}</Banner>:null}
+  {error?<Button onPress={()=>setVersion(v=>v+1)}>تحديث المفضلة</Button>:null}
  </Stack>;
 }
 export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client:Client;session:Session;onOpen:(id:number)=>void;initialOpen?:boolean}){
@@ -41,12 +44,16 @@ export function FavoriteStores({client,session,onOpen,initialOpen=false}:{client
   if(open)void client.favoriteStores(session,before).then(p=>{if(live)setPage(p)}).catch(()=>{if(live)setError('تعذّر تحميل المتاجر المفضلة.')});
   return ()=>{live=false};
  },[client,session,open,before,version]);
+ const theme=useDesignTheme();
  const tail=page?.items.at(-1);
  return <Stack gap="sm" background="surface" padding="md" radius="card">
   <Button variant="secondary" expanded={open} onPress={()=>{setOpen(v=>!v);setBefore(undefined);setBack([])}}>المتاجر المفضلة</Button>
   {open?<>
-   {error?<Body role="alert">{error}</Body>:!page?<Body role="status">جارٍ التحميل…</Body>:
-    !page.items.length?<Body>لا توجد متاجر مفضلة في هذه الصفحة.</Body>:
+   {error?<Banner tone="warning">{error}</Banner>:!page?<Stack gap="xs">
+    <Body role="status" color="muted">جارٍ التحميل…</Body>
+    <SkeletonCard lines={2}/>
+   </Stack>:
+    !page.items.length?<EmptyState icon={<Feather name="heart" size={24} color={theme.accent}/>} title="لا توجد متاجر مفضلة في هذه الصفحة."/>:
      page.items.map(s=><Button key={s.storeId} variant="ghost" onPress={()=>onOpen(s.storeId)}>{s.name}</Button>)}
    {back.length?<Button variant="ghost" onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>السابق</Button>:null}
    {page?.more&&tail?<Button variant="ghost" onPress={()=>{setBack(v=>[...v,before]);setBefore(tail.storeId)}}>المزيد</Button>:null}

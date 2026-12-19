@@ -1,4 +1,4 @@
-import { useEffect,useMemo,useRef,useState } from 'react';
+import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { AppState,Platform } from 'react-native';
 import { productClient,ServiceError,type Session,type DeliveryInput } from '@bthwani/api-client';
 import { performEnrollment,type AccountState,type EnrollmentAction,type EnrollmentRole } from '../enrollment/account-enrollment';
@@ -35,22 +35,27 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const [rows,setRows]=useState<T[]|null>(null);
  const [account,setAccount]=useState<AccountState>(undefined);
  const [message,setMessage]=useState('');
+ const [messageTone,setMessageTone]=useState<'success'|'warning'>('warning');
  const [busy,setBusy]=useState(false);
  const [logoutPending,setLogoutPending]=useState(false);
  const [refresh,setRefresh]=useState(0);
  const generation=useRef(0);
  const writing=useRef(false);
+ const showMessage=useCallback((text:string,tone:'success'|'warning'='warning')=>{
+  setMessage(text);
+  setMessageTone(tone);
+ },[]);
 
  useEffect(()=>{
   const sub=AppState.addEventListener('change',state=>{
    if(state!=='active'){
     generation.current++;
-    setRows(null);setAccount(undefined);setPassword('');setMessage('');
+    setRows(null);setAccount(undefined);setPassword('');showMessage('');
    }
    setVisible(state==='active');
   });
   return ()=>sub.remove();
- },[]);
+ },[showMessage]);
 
  // biome-ignore lint/correctness/useExhaustiveDependencies: manual refresh restarts and fences the active polling generation.
  useEffect(()=>{
@@ -64,9 +69,9 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    failure:(e,retrying)=>{
     if(!retrying){setRows(null);setAccount(undefined)}
     if(e instanceof ServiceError&&e.status===401){
-     stored.remember(null);setSession(null);setMessage('');return;
+     stored.remember(null);setSession(null);showMessage('');return;
     }
-    setMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
+    showMessage(retrying?retryMessage:'تعذّر تحديث البيانات. أعد المحاولة.');
    },
   });
   return ()=>{stop();generation.current++};
@@ -76,7 +81,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
   if(!client||writing.current)return;
   writing.current=true;
   generation.current++;
-  setBusy(true);setMessage('');
+  setBusy(true);showMessage('');
   try{
    if(kind==='login'||kind==='register'){
     setPassword('');setRows(null);setAccount(undefined);
@@ -92,21 +97,21 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
    }else if(write){
     const result=await write();setRows(null);
     if(kind==='delivery')confirmationFeedback();
-    setMessage(kind==='order'||kind==='enroll'?result:receipt?'تم تأكيد الاستلام.':'تم تحديث حالة التوصيل.');
+    showMessage(kind==='order'||kind==='enroll'?result:receipt?'تم تأكيد الاستلام.':'تم تحديث حالة التوصيل.','success');
    }
   }catch(e){
-   if(kind==='login')setMessage('تعذّر تسجيل الدخول. تحقّق من البيانات والاتصال.');
-   else if(kind==='register')setMessage('تعذّر تأكيد إنشاء الحساب. جرّب تسجيل الدخول أولًا قبل إعادة التسجيل.');
-   else if(kind==='enroll'){setAccount(undefined);setRows(null);setMessage('تعذّر تأكيد الطلب. حدّث حالة الحساب قبل إعادة المحاولة.');}
-   else if(kind==='logout')setMessage('لم يتأكد تسجيل الخروج. أعد المحاولة.');
+   if(kind==='login')showMessage('تعذّر تسجيل الدخول. تحقّق من البيانات والاتصال.');
+   else if(kind==='register')showMessage('تعذّر تأكيد إنشاء الحساب. جرّب تسجيل الدخول أولًا قبل إعادة التسجيل.');
+   else if(kind==='enroll'){setAccount(undefined);setRows(null);showMessage('تعذّر تأكيد الطلب. حدّث حالة الحساب قبل إعادة المحاولة.');}
+   else if(kind==='logout')showMessage('لم يتأكد تسجيل الخروج. أعد المحاولة.');
    else if(kind==='order'&&e instanceof ServiceError&&[400,404,409].includes(e.status)){
-    setRows(null);setMessage(conflict);
+    setRows(null);showMessage(conflict);
    }else if(kind==='delivery'&&role==='captain'&&e instanceof ServiceError&&[404,409].includes(e.status)){
-    setRows(null);setMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
+    setRows(null);showMessage('تغيّرت حالة المهمة أو لم تعد متاحة. راجع القائمة المحدّثة قبل إعادة المحاولة.');
    }else if(e instanceof ServiceError&&e.status===409){
-    setMessage(receipt?'تحقّق من الرمز وحالة الطلب وانتظر ثلاث ثوانٍ قبل المحاولة.':'تغيّرت الحالة أو لم تتحقق شروط التوصيل. تأكّد من الدفع وجاهزية الطلب.');
+    showMessage(receipt?'تحقّق من الرمز وحالة الطلب وانتظر ثلاث ثوانٍ قبل المحاولة.':'تغيّرت الحالة أو لم تتحقق شروط التوصيل. تأكّد من الدفع وجاهزية الطلب.');
    }else{
-    setRows(null);setMessage('تعذّر تأكيد النتيجة. راجع الحالة المحدّثة قبل تكرار الإجراء.');
+    setRows(null);showMessage('تعذّر تأكيد النتيجة. راجع الحالة المحدّثة قبل تكرار الإجراء.');
    }
   }finally{
    writing.current=false;setBusy(false);
@@ -122,7 +127,7 @@ export function useDeliveryBoard<T>(role:Extract<EnrollmentRole,'customer'|'capt
  const send:Send=(id,input)=>{
   if(client&&session&&rows&&client.context(session))void act('delivery',()=>client.delivery(session,id,input),input.action==='receive');
  };
- function refreshNow(){setMessage('');setRows(null);setRefresh(n=>n+1)}
- return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,busy,logoutPending,
+ function refreshNow(){showMessage('');setRows(null);setRefresh(n=>n+1)}
+ return {client,session,visible,email,setEmail,password,setPassword,rows,account,message,messageTone,busy,logoutPending,
   act,enroll,commit,send,refreshNow};
 }

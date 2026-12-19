@@ -1,27 +1,53 @@
-import {useState,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ComponentRef,type ReactNode} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {Modal,Platform,Pressable,ScrollView,StyleSheet,View} from 'react-native';
 import type {Store} from '@bthwani/api-client';
-import {spacing,radii} from '@bthwani/design-tokens';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {controlMetrics,spacing,radii} from '@bthwani/design-tokens';
 import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {searchStores} from '../stores/store-search';
 
 type Menu='stores'|'notifications'|'account'|null;
-export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onPersonalAppearance,onAppearance,onRefresh,onLogout,appearance,notifications}:{
+export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSecurity,onPersonalAppearance,onAppearance,onRefresh,onLogout,scheme,notifications}:{
  wide:boolean;stores:readonly Store[];selected:Store|null;busy:boolean;onSelect:(id:number)=>void;onManage:()=>void;
- onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;appearance:string;notifications?:(close:()=>void)=>ReactNode;
+ onSecurity:()=>void;onPersonalAppearance:()=>void;onAppearance:()=>void;onRefresh:()=>void;onLogout:()=>void;scheme:'light'|'dark';notifications?:(close:()=>void)=>ReactNode;
 }){
  const t=useDesignTheme();
  const [menu,setMenu]=useState<Menu>(null);
  const [query,setQuery]=useState('');
+ const storeTrigger=useRef<ComponentRef<typeof Pressable>>(null);
+ const notificationsTrigger=useRef<ComponentRef<typeof Pressable>>(null);
+ const accountTrigger=useRef<ComponentRef<typeof Pressable>>(null);
+ const panelRef=useRef<ComponentRef<typeof View>>(null);
+ const trigger=menu==='stores'?storeTrigger:menu==='notifications'?notificationsTrigger:accountTrigger;
+ const dismiss=()=>{
+  setMenu(null);
+  if(Platform.OS==='web')trigger.current?.focus();
+ };
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!menu)return;
+  panelRef.current?.focus();
+  const closeOnEscape=(event:KeyboardEvent)=>{
+   if(event.key!=='Escape'||event.defaultPrevented||
+    !event.composedPath().some(node=>Object.is(node,panelRef.current)||Object.is(node,trigger.current)))return;
+   event.preventDefault();
+   event.stopPropagation();
+   setMenu(null);
+   trigger.current?.focus();
+  };
+  // React Native Web inputs stop bubbling keydown events.
+  document.addEventListener('keydown',closeOnEscape,true);
+  return ()=>document.removeEventListener('keydown',closeOnEscape,true);
+ },[menu,trigger]);
  const toggle=(next:Menu)=>{setMenu(current=>current===next?null:next);setQuery('')};
- const iconButton=(name:'bell'|'user',label:string,target:Menu)=><Pressable accessibilityRole="button"
+ const iconButton=(name:'bell'|'user',label:string,target:'notifications'|'account')=><Pressable accessibilityRole="button"
+  ref={target==='notifications'?notificationsTrigger:accountTrigger} aria-expanded={menu===target}
   accessibilityLabel={label} accessibilityState={{expanded:menu===target}} onPress={()=>toggle(target)}
-  style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
+  style={{width:controlMetrics.minWidth,height:controlMetrics.compactHeight,borderRadius:radii.pill,alignItems:'center',justifyContent:'center',backgroundColor:menu===target?t.tint:t.surface}}>
   <Feather name={name} size={20} color={t.text}/>
  </Pressable>;
- const panel=menu?<View style={[
+ const panel=menu?<View ref={panelRef} testID="merchant-header-menu" {...(Platform.OS==='web'?{tabIndex:-1 as const}:{})} style={[
   {backgroundColor:t.elevated,borderColor:t.border,borderWidth:1,borderRadius:radii.control,padding:spacing.md,gap:spacing.sm},
   Platform.OS==='web'?{position:'absolute',top:wide?60:menu==='stores'?112:54,right:spacing.md,
    ...(menu==='stores'?{width:300,maxWidth:'95%'}:{left:spacing.md,right:undefined,width:320,maxWidth:'95%'}),
@@ -42,14 +68,14 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
     <Body emphasis="strong">الحساب</Body>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onSecurity()}}>أمان الحساب</Button>
     <Button compact variant="ghost" onPress={()=>{setMenu(null);onPersonalAppearance()}}>مظهر تطبيق التاجر</Button>
-    <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{appearance==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
+    <Button compact variant="ghost" onPress={()=>{setMenu(null);onAppearance()}}>{scheme==='dark'?'المظهر الفاتح':'المظهر الداكن'}</Button>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onRefresh()}}>تحديث المتاجر</Button>
     <Button compact variant="ghost" disabled={busy} onPress={()=>{setMenu(null);onLogout()}}>تسجيل الخروج</Button>
    </>:<>
     <Body emphasis="strong">الإشعارات</Body>
     {notifications?notifications(()=>setMenu(null)):<Body color="muted">اختر متجراً لعرض إشعاراته.</Body>}
    </>}
-   <Button compact variant="ghost" onPress={()=>setMenu(null)}>إغلاق</Button>
+   <Button compact variant="ghost" onPress={dismiss}>إغلاق</Button>
   </View>:null;
  return <View style={{zIndex:30,elevation:8,backgroundColor:t.surface,borderRadius:radii.control}}>
   {!wide?<Stack flexDirection="row" alignItems="center" gap="sm" padding="sm">
@@ -64,9 +90,9 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
   </Stack>:null}
   <Stack flexDirection="row" alignItems="center" gap="sm" padding="md">
    {wide?<View style={{flex:1}}/>:null}
-   <Pressable accessibilityRole="button" accessibilityLabel="تغيير المتجر" accessibilityState={{expanded:menu==='stores',disabled:busy}}
+   <Pressable ref={storeTrigger} aria-expanded={menu==='stores'} accessibilityRole="button" accessibilityLabel="تغيير المتجر" accessibilityState={{expanded:menu==='stores',disabled:busy}}
     disabled={busy} onPress={()=>toggle('stores')}
-    style={{flex:wide?undefined:1,width:wide?230:undefined,maxWidth:wide?300:undefined,minHeight:42,borderWidth:1,borderColor:t.border,borderRadius:radii.control,
+    style={{flex:wide?undefined:1,width:wide?230:undefined,maxWidth:wide?300:undefined,minHeight:controlMetrics.compactHeight,borderWidth:1,borderColor:t.border,borderRadius:radii.control,
      paddingHorizontal:spacing.md,flexDirection:'row',alignItems:'center',gap:spacing.sm,backgroundColor:t.control}}>
     <Feather name="shopping-bag" size={19} color={t.accent}/>
     <View style={{flex:1}}><Body emphasis="strong">{selected?.name??'اختر متجراً'}</Body></View>
@@ -76,10 +102,12 @@ export function MerchantHeader({wide,stores,selected,busy,onSelect,onManage,onSe
    {wide?iconButton('user','الحساب','account'):null}
   </Stack>
   {Platform.OS==='web'?panel:menu?<Modal transparent visible animationType="fade" onRequestClose={()=>toggle(menu)}>
-   <View style={{flex:1,justifyContent:'flex-end'}}>
-    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>toggle(menu)}/>
-    <ScrollView style={{maxHeight:"85%",flexGrow:0}} keyboardShouldPersistTaps="handled">{panel}</ScrollView>
-   </View>
+   <SafeAreaProvider>
+    <SafeAreaView edges={['bottom','left','right']} style={{flex:1,justifyContent:'flex-end'}}>
+     <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>toggle(menu)}/>
+     <ScrollView style={{maxHeight:'85%',flexGrow:0}} keyboardShouldPersistTaps="handled">{panel}</ScrollView>
+    </SafeAreaView>
+   </SafeAreaProvider>
   </Modal>:null}
  </View>;
 }

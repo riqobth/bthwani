@@ -5,11 +5,12 @@ import type {AccountSessionPage,productClient,Session} from '@bthwani/api-client
 function displayTime(value:string){
  return new Intl.DateTimeFormat('ar-YE',{timeZone:'Asia/Aden',dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 }
-export function AccountSessions({client,session}:{client:ReturnType<typeof productClient>;session:Session}){
+export function AccountSessions({client,session,refreshSignal=0}:{client:ReturnType<typeof productClient>;session:Session;refreshSignal?:number}){
  const [open,setOpen]=useState(false),[tokens,setTokens]=useState<(string|undefined)[]>([undefined]);
  const [page,setPage]=useState<AccountSessionPage>(),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [attempt,setAttempt]=useState(0),[selected,setSelected]=useState<string>(),[busy,setBusy]=useState(false);
  const writing=useRef(false);
+ const lastRefresh=useRef(refreshSignal);
  const token=tokens[tokens.length-1];
  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt explicitly refreshes the same page.
  useEffect(()=>{
@@ -20,6 +21,12 @@ export function AccountSessions({client,session}:{client:ReturnType<typeof produ
   });
   return ()=>{active=false};
  },[client,session,open,token,attempt]);
+ useEffect(()=>{
+  if(refreshSignal===lastRefresh.current)return;
+  lastRefresh.current=refreshSignal;
+  if(!open)return;
+  setPage(undefined);setError('');setSelected(undefined);setTokens([undefined]);setAttempt(n=>n+1);
+ },[refreshSignal,open]);
  function load(next:(string|undefined)[]){
   setPage(undefined);setError('');setSelected(undefined);setTokens(next);setAttempt(n=>n+1);
  }

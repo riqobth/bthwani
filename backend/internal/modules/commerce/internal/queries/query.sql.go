@@ -208,6 +208,17 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorPlatformAnalytics = `-- name: OperatorPlatformAnalytics :one
+SELECT commerce.operator_platform_analytics($1::integer)::jsonb AS analytics
+`
+
+func (q *Queries) OperatorPlatformAnalytics(ctx context.Context, windowDays int32) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorPlatformAnalytics, windowDays)
+	var analytics []byte
+	err := row.Scan(&analytics)
+	return analytics, err
+}
+
 const orderMessageNotificationHistory = `-- name: OrderMessageNotificationHistory :one
 SELECT commerce.order_message_notification_history($1::uuid,$2::bigint,
  $3::bigint)::jsonb AS result

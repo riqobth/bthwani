@@ -6,9 +6,9 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 // quantity drafts, offer review and server-owned checkout protocol.
 import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
-import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useEffect,useMemo,useState,type ReactNode } from 'react';
-import { Image,View,useWindowDimensions } from 'react-native';
+import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { useEffect,useMemo,useRef,useState,type ReactNode } from 'react';
+import { Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -43,9 +43,9 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 type Review=ReturnType<typeof reviewCart>;
 type OfferCardProps={
  imageUri?:string;item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
- locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;
+ locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
 };
-function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove}:OfferCardProps){
+function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect}:OfferCardProps){
  const [failedImage,setFailedImage]=useState<string>();
  const quantity=line?draftQuantity(line):0;
  const max=Math.min(item.stockQty,10000);
@@ -65,6 +65,11 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
   <Stack gap="xs">
    <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
    <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
+   {item.stockQty===0||item.stockQty<=3||(quantity!==null&&quantity>0)?<Row gap="xs" flexWrap="wrap">
+    {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
+     item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
+    {quantity!==null&&quantity>0?<Badge tone="accent">في السلة</Badge>:null}
+   </Row>:null}
   </Stack>
   <Stack gap="xs">
    <View style={{alignSelf:'flex-start',width:190,maxWidth:'100%'}}>
@@ -84,6 +89,7 @@ function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,o
    </Stack>:null}
   </Stack>
   {line?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
+  <Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>
  </Stack>;
 }
 
@@ -99,6 +105,22 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const [order,setOrder]=useState<OfferOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
  const [requestedPage,setRequestedPage]=useState(0);
+ const [inspectedId,setInspectedId]=useState<number|null>(null);
+ const [failedModalImage,setFailedModalImage]=useState<string>();
+ const inspectedOffer=inspectedId!==null?offers.find(o=>o.id===inspectedId):undefined;
+ const inspectedLine=inspectedOffer?cart[inspectedOffer.id]:undefined;
+ const inspectedQty=inspectedLine?draftQuantity(inspectedLine):0;
+ const inspectedMax=inspectedOffer?Math.min(inspectedOffer.stockQty,10000):0;
+ const inspectedIssue=inspectedOffer?review.errors[inspectedOffer.id]:undefined;
+ const inspectedLimitReached=inspectedOffer?!cart[inspectedOffer.id]&&review.lines.length>=50:false;
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!inspectedOffer)return;
+  const onKeyDown=(event:KeyboardEvent)=>{
+   if(event.key==='Escape'){event.preventDefault();setInspectedId(null);}
+  };
+  document.addEventListener('keydown',onKeyDown);
+  return ()=>document.removeEventListener('keydown',onKeyDown);
+ },[inspectedOffer]);
  const [appearance,setAppearance]=useState<{id:number;value:StoreAppearance}|null>();
  const [appearanceRetry,setAppearanceRetry]=useState(0);
  // biome-ignore lint/correctness/useExhaustiveDependencies: appearanceRetry explicitly retries the appearance read.
@@ -109,6 +131,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  },[api,store.id,appearanceRetry]);
 
  const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
+ const inspectedUri=inspectedOffer?images.find(image=>image.itemId===inspectedOffer.id)?.uri:undefined;
  useEffect(()=>{
   let live=true;
   let timer:ReturnType<typeof setTimeout>|undefined;
@@ -123,7 +146,17 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const {width}=useWindowDimensions();
  const wide=width>=1100;
  const theme=useDesignTheme();
- const cartPanel=review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
+ const cartSectionRef=useRef<any>(null);
+ const cartItemCount=review.items.reduce((sum,item)=>sum+item.quantity,0);
+ const cartHasErrors=Object.keys(review.errors).length>0||review.mixed||review.tooMany;
+ const cartCurrency=review.items[0]?.expected.currency;
+ const cartSubtotal=review.items.reduce((sum,item)=>sum+item.expected.priceMinor*item.quantity,0);
+ const mixedCurrencies=review.mixed;
+ function scrollToCart(){
+  const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
+  if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ const cartPanel=review.lines.length?<CartReview key={store.id} api={api} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
  const results=useMemo(()=>browseStoreOffers(offers,query,order,requestedPage),[offers,query,order,requestedPage]);
  function search(value:string){setQuery(value);setRequestedPage(0)}
  return <Stack gap="lg">
@@ -157,6 +190,15 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   </Stack>:null}
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack {...(wide?{flex:1}:{})} gap="md">
+    {!wide&&review.lines.length>0?<Stack testID="store-cart-summary-bar" background="tint" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+     <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
+      <Row alignItems="center" gap="xs" flexWrap="wrap">
+       <Badge tone="accent">{`${cartItemCount} صنف في السلة`}</Badge>
+       {cartHasErrors?<Badge tone="warning">تحتاج السلة إلى مراجعة</Badge>:!mixedCurrencies&&cartCurrency?<Body emphasis="strong" color="accent">{formatMoney(cartSubtotal,cartCurrency)}</Body>:null}
+      </Row>
+      <Button compact variant="primary" onPress={scrollToCart}>مراجعة السلة</Button>
+     </Row>
+    </Stack>:null}
     <Row alignItems="center" gap="sm">
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
      <Body color="muted">{results.count} منتج</Body>
@@ -166,13 +208,18 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      <Body role="status" color="muted">النتائج {results.count} من {offers.length}</Body>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
-    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
-    {orderOpen?<Stack gap="xs">
+    <Row alignItems="center" gap="sm" flexWrap="wrap">
+     <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب المنتجات</Button>
+     {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
+      {{original:'الترتيب الأصلي',name:'حسب الاسم',price:'الأقل سعرًا لكل عملة'}[order]}
+     </Body>:null}
+    </Row>
+    {orderOpen?<Row gap="xs" flexWrap="wrap">
      {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
-      <Button key={value} selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
+      <Button key={value} compact selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
        setOrder(value);setRequestedPage(0);setOrderOpen(false);
       }}>{label}</Button>)}
-    </Stack>:null}
+    </Row>:null}
     {!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
@@ -180,7 +227,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      {results.items.map(item=><View key={item.id} style={wide?{width:'32%',minWidth:200,maxWidth:380}:{width:'100%'}}>
       <OfferCard item={item} imageUri={images.find(image=>image.itemId===item.id)?.uri} line={cart[item.id]} issue={review.errors[item.id]}
        busy={busy} locked={locked} limitReached={!cart[item.id]&&review.lines.length>=50}
-       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)}/>
+       onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setInspectedId(item.id)}}/>
      </View>)}
     </View>
     {results.pages>1?<Row gap="sm" alignItems="center" flexWrap="wrap">
@@ -194,7 +241,43 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      <SectionTitle>سلة المتجر</SectionTitle>
      <Body color="muted">أضف المنتجات لتظهر هنا وتتمكن من مراجعة طلبك.</Body>
     </Stack>}
-   </View>:cartPanel}
+   </View>:<View ref={cartSectionRef}>{cartPanel}</View>}
   </Stack>
+  {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
+   <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>
+    <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={()=>setInspectedId(null)}/>
+    <ScrollView style={{width:'100%',maxWidth:520,maxHeight:'90%'}} contentContainerStyle={{paddingVertical:8}}>
+     <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      {inspectedUri&&failedModalImage!==inspectedUri?<ExpoImage source={{uri:inspectedUri}} accessibilityLabel={inspectedOffer.title}
+       onError={()=>setFailedModalImage(inspectedUri)} contentFit="cover" cachePolicy="none" style={{width:'100%',height:220,borderRadius:14}}/>:
+       <View style={{height:160,borderRadius:14,backgroundColor:theme.tint,alignItems:'center',justifyContent:'center'}}>
+        <Feather name="package" size={44} color={theme.accent}/>
+       </View>}
+      <Stack gap="xs">
+       <SectionTitle>{inspectedOffer.title}</SectionTitle>
+       <Body color="muted">{inspectedOffer.unit}</Body>
+       <Body emphasis="strong" color="accent">{formatMoney(inspectedOffer.priceMinor,inspectedOffer.currency)}</Body>
+       <Body color="muted">{inspectedOffer.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {inspectedOffer.stockQty}</Body>
+      </Stack>
+      {inspectedOffer.pickupStock?.length?<Stack gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
+       <Body emphasis="strong">التوفر في فروع الاستلام</Body>
+       {inspectedOffer.pickupStock.map(ps=>{
+        const branchName=store.pickupLocations?.find(l=>l.branchId===ps.branchId)?.name??ps.branchId;
+        return <Body key={ps.branchId} color="muted">{`${branchName}: ${ps.stockQty}`}</Body>;
+       })}
+      </Stack>:null}
+      <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
+       <Button compact touchTarget variant="tonal" aria-label={`إضافة ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty>=inspectedMax||inspectedLimitReached||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,1)}>+</Button>
+       <View style={{flex:1,alignItems:'center'}}>
+        <Body emphasis="strong">{String(inspectedQty??0)}</Body>
+       </View>
+       <Button compact touchTarget variant="tonal" aria-label={`إنقاص ${inspectedOffer.title} من التفاصيل`} disabled={busy||locked||inspectedQty===null||inspectedQty===0||inspectedIssue==='changed'} onPress={()=>onChange(inspectedOffer,-1)}>−</Button>
+      </Row>
+      {inspectedLine?<Button variant="danger" disabled={busy||locked} onPress={()=>onRemove(inspectedOffer.id)}>إزالة من السلة</Button>:null}
+      <Button variant="secondary" onPress={()=>setInspectedId(null)}>إغلاق التفاصيل</Button>
+     </Stack>
+    </ScrollView>
+   </View>
+  </Modal>:null}
  </Stack>;
 }

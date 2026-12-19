@@ -1,0 +1,37 @@
+-- name: CreateParcelRequest :one
+SELECT logistics.create_parcel_request(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(pickup_area_id)::bigint,
+    sqlc.arg(pickup_address)::text,
+    sqlc.arg(dropoff_area_id)::bigint,
+    sqlc.arg(dropoff_address)::text,
+    sqlc.arg(recipient_name)::text,
+    sqlc.arg(parcel_description)::text,
+    sqlc.narg(request_id)::uuid
+)::jsonb AS parcel;
+
+-- name: GetParcelSubmission :one
+SELECT logistics.get_parcel_submission(sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid)::jsonb AS parcel;
+
+-- name: ListCustomerParcels :one
+SELECT logistics.list_customer_parcels(sqlc.arg(subject)::uuid)::jsonb AS parcels;
+
+-- name: CancelCustomerParcel :one
+SELECT logistics.cancel_customer_parcel(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint
+)::jsonb AS parcel;
+
+-- name: OperatorListParcels :one
+SELECT logistics.operator_list_parcels()::jsonb AS parcels;
+
+-- name: OperatorUpdateParcel :one
+SELECT logistics.operator_update_parcel(
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_status)::text,
+    sqlc.narg(quote_minor)::bigint,
+    sqlc.narg(quote_currency)::text,
+    sqlc.arg(operator_note)::text
+)::jsonb AS parcel;

@@ -1,0 +1,268 @@
+package logistics
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/riqobth/bthwani/backend/internal/modules/logistics/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func decodeParcelBody(w http.ResponseWriter, r *http.Request, dst any) bool {
+	if r.Body == nil {
+		httpapi.WriteError(w, 400)
+		return false
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10))
+	dec.DisallowUnknownFields()
+	if dec.Decode(dst) != nil {
+		httpapi.WriteError(w, 400)
+		return false
+	}
+	return true
+}
+
+func parcelPgCode(err error) string {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code
+	}
+	return ""
+}
+
+func (a Logistics) ListCustomerParcels(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	raw, err := a.queries.ListCustomerParcels(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var rows []httpapi.ParcelRequest
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Logistics) GetParcelSubmission(w http.ResponseWriter, r *http.Request, requestID uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if requestID == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetParcelSubmission(r.Context(), queries.GetParcelSubmissionParams{
+		Subject:   pgtype.UUID{Bytes: subject, Valid: true},
+		RequestID: pgtype.UUID{Bytes: requestID, Valid: true},
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var receipt httpapi.ParcelRequest
+	if json.Unmarshal(raw, &receipt) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
+}
+
+func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	var body httpapi.CreateParcelRequestInput
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	if !httpapi.ValidSafeID(body.PickupAreaId) || !httpapi.ValidSafeID(body.DropoffAreaId) ||
+		strings.TrimSpace(body.PickupAddress) == "" || strings.TrimSpace(body.DropoffAddress) == "" ||
+		strings.TrimSpace(body.RecipientName) == "" || strings.TrimSpace(body.ParcelDescription) == "" {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var requestID pgtype.UUID
+	if body.RequestId != nil {
+		if *body.RequestId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	}
+	raw, err := a.queries.CreateParcelRequest(r.Context(), queries.CreateParcelRequestParams{
+		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
+		PickupAreaID:      body.PickupAreaId,
+		PickupAddress:     strings.TrimSpace(body.PickupAddress),
+		DropoffAreaID:     body.DropoffAreaId,
+		DropoffAddress:    strings.TrimSpace(body.DropoffAddress),
+		RecipientName:     strings.TrimSpace(body.RecipientName),
+		ParcelDescription: strings.TrimSpace(body.ParcelDescription),
+		RequestID:         requestID,
+	})
+	if err != nil {
+		switch parcelPgCode(err) {
+		case "22023":
+			httpapi.WriteError(w, 400)
+		case "23505":
+			httpapi.WriteError(w, 409)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var created httpapi.ParcelRequest
+	if json.Unmarshal(raw, &created) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 201, created)
+}
+
+func (a Logistics) CancelCustomerParcel(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.CancelParcelInput
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CancelCustomerParcel(r.Context(), queries.CancelCustomerParcelParams{
+		Subject:          pgtype.UUID{Bytes: subject, Valid: true},
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+	})
+	if err != nil {
+		switch parcelPgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.ParcelRequest
+	if json.Unmarshal(raw, &updated) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}
+
+func (a Logistics) ListOperatorParcels(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	raw, err := a.queries.OperatorListParcels(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	var rows []httpapi.ParcelRequest
+	if json.Unmarshal(raw, &rows) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}
+
+func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.UpdateOperatorParcelInput
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	if body.Revision < 1 || !body.Status.Valid() {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var qMinor pgtype.Int8
+	if body.QuoteMinor != nil {
+		if *body.QuoteMinor < 0 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		qMinor = pgtype.Int8{Int64: *body.QuoteMinor, Valid: true}
+	}
+	var qCurr pgtype.Text
+	if body.QuoteCurrency != nil && strings.TrimSpace(*body.QuoteCurrency) != "" {
+		qCurr = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*body.QuoteCurrency)), Valid: true}
+	}
+	if qMinor.Valid != qCurr.Valid || (body.Status == httpapi.UpdateOperatorParcelInputStatusQuoted && !qMinor.Valid) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.OperatorUpdateParcel(r.Context(), queries.OperatorUpdateParcelParams{
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+		NextStatus:       string(body.Status),
+		QuoteMinor:       qMinor,
+		QuoteCurrency:    qCurr,
+		OperatorNote:     strings.TrimSpace(body.OperatorNote),
+	})
+	if err != nil {
+		switch parcelPgCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.ParcelRequest
+	if json.Unmarshal(raw, &updated) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}

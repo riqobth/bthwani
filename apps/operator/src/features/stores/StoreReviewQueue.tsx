@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Button, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -8,6 +8,8 @@ import {
   type productClient,
   validDraftText,
 } from '@bthwani/api-client';
+import { OperatorIcon } from '../../ui/OperatorIcon';
+import { matchesOperatorSearch } from '../../ui/navigation-search';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -16,6 +18,8 @@ interface StoreReviewQueueProps {
   session: Session;
   submissions: StoreSubmission[];
   loading: boolean;
+  initialStoreId?: number;
+  onClearStoreFilter?: () => void;
   onReload: () => Promise<void>;
   onUnauthorized: () => void;
   onForbidden: () => void;
@@ -26,12 +30,18 @@ export function StoreReviewQueue({
   session,
   submissions,
   loading,
+  initialStoreId,
+  onClearStoreFilter,
   onReload,
   onUnauthorized,
   onForbidden,
 }: StoreReviewQueueProps) {
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  useEffect(() => {
+    if (initialStoreId !== undefined) setQuery('');
+  }, [initialStoreId]);
   const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -180,20 +190,60 @@ export function StoreReviewQueue({
     },
   ];
 
+  const trimmedQuery = query.trim();
+  const visibleSubmissions = trimmedQuery
+    ? submissions.filter((s) => matchesOperatorSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
+    : initialStoreId !== undefined
+      ? submissions.filter((s) => s.id === initialStoreId)
+      : submissions;
+
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      {initialStoreId !== undefined && !trimmedQuery ? (
+        <Alert
+          type="info"
+          showIcon
+          title={`تصفية على طلب المتجر رقم #${initialStoreId}`}
+          action={
+            onClearStoreFilter ? (
+              <Button size="small" onClick={onClearStoreFilter}>
+                عرض جميع الطلبات
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+      <div className="operator-overview-toolbar" style={{ marginBottom: 0 }}>
+        <Input
+          prefix={<OperatorIcon name="search" size={17} />}
+          allowClear
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="ابحث باسم المتجر أو المدينة أو الرقم"
+          aria-label="البحث في قائمة مراجعة المتاجر"
+          style={{ width: 'min(360px, 100%)' }}
+        />
+        <Button
+          icon={<OperatorIcon name="refresh" size={17} />}
+          loading={loading}
+          disabled={busyId !== null}
+          onClick={() => void onReload()}
+        >
+          تحديث القائمة
+        </Button>
+      </div>
       <Table<StoreSubmission>
         rowKey="id"
         columns={columns}
-        dataSource={submissions}
+        dataSource={visibleSubmissions}
         loading={loading}
         pagination={false}
         scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (
             <Typography.Text type="secondary">
-              لا توجد طلبات مراجعة متاجر حاليًا.
+              {trimmedQuery ? 'لا توجد متاجر مطابقة للبحث.' : 'لا توجد طلبات مراجعة متاجر حاليًا.'}
             </Typography.Text>
           ),
         }}
@@ -231,7 +281,7 @@ export function StoreReviewQueue({
           </Button>,
         ]}
       >
-        <Space direction="vertical" size="small" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="small" style={{ width: '100%' }}>
           <label htmlFor="review-note-input">ملاحظة المراجعة</label>
           <Input.TextArea
             id="review-note-input"

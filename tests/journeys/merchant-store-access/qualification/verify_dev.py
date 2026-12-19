@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -331,6 +331,22 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='operator-store-navigation':
+    stage='operator exact Store navigation'
+    name='متجران باسم واحد'; ids=[]
+    for suffix in (1,2):
+     st,draft=call(url,'/stores','POST',{'requestId':f'a0000000-0000-4000-8000-0000000000{suffix:02}','name':name},token(a[1]))
+     check('Store with duplicate display name created',st==200)
+     store_id=draft['id']
+     check('Store with duplicate display name submitted',call(url,f'/stores/{store_id}/draft','PUT',
+      {'name':name,'city':'عدن','address':'شارع الاختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
+     ids.append(store_id)
+    assert ids[0]!=ids[1]
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
+      input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
+     check('Operator Store shortcut isolates the exact selected identity',True)
+    return
    st,f_draft=call(url,'/stores','POST',{'requestId':'a0000000-0000-4000-8000-000000000001','name':'متجر سريع'},token(a[1]))
    check('focused store draft created',st==200)
    f_store_id=f_draft['id']
@@ -1066,6 +1082,169 @@ try:
    avail_rev=get(f'/stores/{f_store_id}/availability',a[1])[1]['revision']
    check('focused store assigned area',call(url,f'/stores/{f_store_id}/availability','PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[f_zone['id']],'revision':avail_rev},token(a[1]))[0]==200)
    focused_req={'storeId':f_store_id,'items':[{'itemId':f_item['id']}]}
+   if mode=='commerce-admin-foundations':
+    stage='coupon preview, Store staff and fleet HTTP boundaries'
+    owner, other, operator = a[1], b[1], c[1]
+    store=f'/stores/{f_store_id}'
+    coupons=store+'/coupons'
+    staff=store+'/staff'
+    preview=f'/public/stores/{f_store_id}/coupons/validate'
+    coupon={'code':'save500','title':'خصم تجريبي','discountType':'fixed_minor','discountValue':500,
+            'currency':'YER','minSubtotalMinor':1000,'active':True}
+    check('coupon owner APIs deny other Merchants',
+          get(coupons,other)[0]==404 and call(url,coupons,'POST',coupon,token(other))[0]==404)
+    check('invalid coupon calculation is rejected',
+          call(url,coupons,'POST',{**coupon,'discountType':'percent_bps','discountValue':10001,'currency':None},token(owner))[0]==400)
+    st,created=call(url,coupons,'POST',coupon,token(owner))
+    check('Merchant creates exactly one normalized funded coupon',
+          st==201 and created['code']=='SAVE500' and created['fundingSource']=='merchant' and get(coupons,owner)==(200,[created]))
+    check('duplicate coupon cannot create another record',
+          call(url,coupons,'POST',coupon,token(owner))[0]==409 and get(coupons,owner)==(200,[created]))
+    request={'code':'save500','subtotalMinor':2000,'currency':'YER'}
+    st,discount=call(url,preview,'POST',request)
+    check('public preview calculates exact savings without changing coupon state',
+          st==200 and discount['valid'] and discount['discountMinor']==500 and discount['finalSubtotalMinor']==1500 and
+          get(coupons,owner)==(200,[created]))
+    check('public preview distinguishes minimum spend from currency mismatch',
+          call(url,preview,'POST',{**request,'subtotalMinor':500})[1]['reason']=='min_subtotal_not_met' and
+          call(url,preview,'POST',{**request,'currency':'USD'})[1]['reason']=='currency_mismatch')
+    toggle=f"{coupons}/{created['id']}/state"
+    st,disabled=call(url,toggle,'POST',{'revision':1,'active':False},token(owner))
+    check('disabled coupons cannot be previewed or overwritten by a stale revision',
+          st==200 and not disabled['active'] and call(url,toggle,'POST',{'revision':1,'active':True},token(owner))[0]==409 and
+          call(url,preview,'POST',request)[1]['reason']=='inactive')
+    check('Operator receives coupon status without granting Merchant writes',
+          any(r['code']=='SAVE500' and not r['active'] for r in get('/operator/promotions/coupons',operator)[1]) and
+          get('/operator/promotions/coupons',other)[0]==403)
+    grant={'personId':2,'role':'orders'}
+    check('foreign Merchants and owner self-grants cannot manage staff',
+          get(staff,other)[0]==404 and call(url,staff,'POST',grant,token(other))[0]==404 and
+          call(url,staff,'POST',{**grant,'personId':1},token(owner))[0]==400)
+    st,assigned=call(url,staff,'POST',grant,token(owner))
+    check('staff grant persists with no ownership escalation',st in (200,201) and
+          assigned['personId']==2 and assigned['active'] and get(staff,owner)==(200,[assigned]) and get(staff,other)[0]==404)
+    st,changed=call(url,staff,'POST',{**grant,'role':'manager'},token(owner))
+    revoke=f'{staff}/2/revoke'
+    check('staff revision protects the updated role',
+          st in (200,201) and changed['role']=='manager' and call(url,revoke,'POST',{'revision':1},token(owner))[0]==409)
+    st,revoked=call(url,revoke,'POST',{'revision':changed['revision']},token(owner))
+    check('revocation is durable and retains the staff record',st==200 and not revoked['active'] and get(staff,owner)==(200,[revoked]))
+    check('only admitted Captains can manage a personal vehicle',
+          get('/captain/vehicle',other)[0]==404 and call(url,'/operator/captains/3','PUT',{'active':True},token(operator))[0]==200)
+    vehicle={'vehicleType':'car','plateNumber':'SYNTH123','makeModel':'اختبار','color':'أبيض','revision':0}
+    st,registered=call(url,'/captain/vehicle','PUT',vehicle,token(operator))
+    check('new vehicle is retained for verification',st==200 and registered['verificationState']=='pending' and
+          get('/captain/vehicle',operator)==(200,registered))
+    review='/operator/fleet/vehicles/3/review'
+    check('only the Operator can review fleet and rejection requires a reason',
+          get('/operator/fleet/vehicles',other)[0]==403 and
+          call(url,review,'POST',{'revision':1,'state':'rejected','note':''},token(operator))[0]==400)
+    st,verified=call(url,review,'POST',{'revision':1,'state':'verified','note':''},token(operator))
+    check('fleet verification is visible in both authorized views',st==200 and verified['verificationState']=='verified' and
+          get('/captain/vehicle',operator)==(200,{k:v for k,v in verified.items() if k!='captainActive'}) and
+          any(row['captainPersonId']==3 and row['verificationState']=='verified' and row['revision']==verified['revision']
+              for row in get('/operator/fleet/vehicles',operator)[1]))
+    st,edited=call(url,'/captain/vehicle','PUT',{**vehicle,'revision':verified['revision'],'color':'أسود'},token(operator))
+    check('vehicle edits revoke prior verification and reject stale reviews',
+          st==200 and edited['verificationState']=='pending' and
+          call(url,review,'POST',{'revision':verified['revision'],'state':'verified','note':''},token(operator))[0]==409)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
+            input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)
+     check('coupon preview, staff revocation and fleet review verified through the actual workspaces',True)
+    return
+   if mode=='mobility-logistics':
+    stage='independent passenger rides and parcel lifecycle'
+    customer, other, operator = b[1], a[1], c[1]
+    address={'pickupAreaId':f_zone['id'],'pickupAddress':'شارع اختبار الانطلاق',
+             'dropoffAreaId':f_zone['id'],'dropoffAddress':'شارع اختبار الوصول'}
+    rides='/mobility/rides'
+    parcels='/logistics/parcels'
+    ride={**address,'vehicleClass':'economy'}
+    parcel={**address,'recipientName':'مستلم اختبار','parcelDescription':'مستندات اختبار'}
+    check('unverified and foreign roles cannot read protected service queues',
+          call(url,rides)[0]==401 and call(url,parcels)[0]==401 and
+          get('/operator/mobility/rides',other)[0]==403 and get('/operator/logistics/parcels',other)[0]==403)
+    check('bad service requests fail without a durable effect',
+          call(url,rides,'POST',{**ride,'vehicleClass':'unknown'},token(customer))[0]==400 and
+          call(url,parcels,'POST',{**parcel,'parcelDescription':' '},token(customer))[0]==400 and
+          get(rides,customer)==(200,[]) and get(parcels,customer)==(200,[]))
+    check('synthetic Captain admitted for ride qualification',
+          call(url,'/operator/captains/3','PUT',{'active':True},token(operator))[0]==200)
+    st,requested=call(url,rides,'POST',ride,token(customer))
+    check('ride records an unassigned request',st==201 and requested['status']=='requested' and requested.get('captainPersonId') is None)
+    ride_id=requested['id']
+    transition=f'/captain/rides/{ride_id}/transition'
+    cancel=f'{rides}/{ride_id}/cancel'
+    check('only the owner can cancel and only a Captain can see offers',
+          call(url,cancel,'POST',{'revision':1},token(other))[0]==404 and get(rides,other)==(200,[]) and
+          get('/captain/rides',other)[0]==403 and any(x['id']==ride_id for x in get('/captain/rides',operator)[1]))
+    for rev,(action,result) in enumerate((('accept','assigned'),('arrive','arrived'),('start','in_progress'),('complete','completed')),1):
+     if rev==3:
+      check('stale ride revision is rejected',call(url,transition,'POST',{'revision':1,'action':action},token(operator))[0]==409)
+     if rev==4:
+      check('ride already in progress cannot be cancelled',call(url,cancel,'POST',{'revision':rev},token(customer))[0]==400)
+     st,updated=call(url,transition,'POST',{'revision':rev,'action':action},token(operator))
+     check('authorized ride transition '+action,st==200 and updated['status']==result and updated['revision']==rev+1)
+    check('owner and Operator read the exact completed ride',get(rides,customer)==(200,[updated]) and
+          any(x==updated for x in get('/operator/mobility/rides',operator)[1]))
+    st,to_cancel=call(url,rides,'POST',ride,token(customer))
+    assert st==201
+    st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
+    check('request cancellation is visible to its owner',st==200 and cancelled['status']=='cancelled' and cancelled in get(rides,customer)[1])
+    parcel={**parcel,'requestId':'13200000-0000-4000-8000-000000000001'}
+    def create_same_parcel(_):
+     return call(url,parcels,'POST',parcel,token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     replayed=list(pool.map(create_same_parcel,range(2)))
+    st,requested=replayed[0]
+    check('concurrent parcel retries retain exactly one record',st==201 and replayed[1]==(st,requested) and
+          get(parcels,customer)==(200,[requested]))
+    check('parcel request key cannot change the original intent',
+          call(url,parcels,'POST',{**parcel,'parcelDescription':'محتوى مختلف'},token(customer))[0]==409 and
+          get(parcels,customer)==(200,[requested]))
+    check('parcel starts with an unquoted durable request',st==201 and requested['status']=='requested' and requested.get('quoteMinor') is None)
+    parcel_id=requested['id']
+    receipt=parcels+'/submissions/'+parcel['requestId']
+    check('owner can recover exact parcel while foreign and missing IDs return 404',
+          get(receipt,customer)==(200,requested) and get(receipt,other)[0]==404 and
+          get(parcels+'/submissions/13200000-0000-4000-8000-000000000099',customer)[0]==404 and
+          get(receipt)[0]==401)
+    parcel_status=f'/operator/logistics/parcels/{parcel_id}/status'
+    parcel_cancel=f'{parcels}/{parcel_id}/cancel'
+    quote={'revision':1,'status':'quoted','quoteMinor':1500,'quoteCurrency':'YER','operatorNote':'عرض تجريبي'}
+    check('parcel owner and Operator roles stay separate',get(parcels,other)==(200,[]) and
+          call(url,parcel_cancel,'POST',{'revision':1},token(other))[0]==404 and
+          call(url,parcel_status,'POST',quote,token(customer))[0]==403)
+    check('parcel quotes require both nonnegative amount and currency',
+          call(url,parcel_status,'POST',{**quote,'quoteCurrency':None},token(operator))[0]==400 and
+          call(url,parcel_status,'POST',{**quote,'quoteMinor':-1},token(operator))[0]==400)
+    st,quoted=call(url,parcel_status,'POST',quote,token(operator))
+    check('Customer reads the exact Operator quote',st==200 and quoted['quoteMinor']==1500 and get(parcels,customer)==(200,[quoted]))
+    check('stale cancellation leaves the parcel quote intact',
+          call(url,parcel_cancel,'POST',{'revision':1},token(customer))[0]==409 and get(parcels,customer)==(200,[quoted]))
+    st,in_transit=call(url,parcel_status,'POST',{'revision':2,'status':'in_transit','operatorNote':'في الطريق'},token(operator))
+    check('in-transit parcel cannot be cancelled',st==200 and in_transit['status']=='in_transit' and
+          call(url,parcel_cancel,'POST',{'revision':3},token(customer))[0]==400)
+    st,delivered=call(url,parcel_status,'POST',{'revision':3,'status':'delivered','operatorNote':'تم التسليم'},token(operator))
+    check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
+          delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
+    check('parcel replay after delivery returns the current receipt without re-creating',
+          call(url,parcels,'POST',parcel,token(customer))==(201,delivered) and get(receipt,customer)==(200,delivered) and get(parcels,customer)==(200,[delivered]))
+    st,foreign=call(url,parcels,'POST',parcel,token(other))
+    check('parcel request key and replay are private to their owner',
+          st==201 and foreign['id']!=parcel_id and get(parcels,other)==(200,[foreign]) and
+          get(parcels,customer)==(200,[delivered]))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
+            input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:]}),
+            text=True,timeout=125,check=True)
+     check('browser ride recovers writes and reads the completed lifecycle across both roles',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-browser.cjs'],
+            input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),
+            text=True,timeout=95,check=True)
+     check('browser parcel quote and cancellation agree across Customer and Operator',True)
+    return
    if mode=='pickup-upgrade':
     stage='v71 historical branch checkout before upgrade'
     branch='d9720000-0000-4000-8000-000000000001'

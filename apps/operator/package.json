@@ -11,12 +11,13 @@
     "build:web": "vite build --sourcemap"
   },
   "dependencies": {
+    "@bthwani/api-client": "workspace:*",
+    "@bthwani/brand": "workspace:*",
+    "@bthwani/design-tokens": "workspace:*",
     "antd": "6.7.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "@bthwani/api-client": "workspace:*",
-    "@bthwani/design-tokens": "workspace:*",
-    "@bthwani/brand": "workspace:*"
+    "react-router": "^8.5.5"
   },
   "devDependencies": {
     "@types/react": "19.3.3",

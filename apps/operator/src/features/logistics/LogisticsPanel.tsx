@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  ServiceError,
+  formatMoney,
+  parseIntegerInput,
+  type ParcelRequest,
+  type ParcelStatus,
+  type Session,
+  type UpdateOperatorParcelInput,
+  type productClient,
+} from "@bthwani/api-client";
+import { OperatorIcon } from "../../ui/OperatorIcon";
+
+const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
+  requested: { label: "طلب جديد", color: "warning" },
+  quoted: { label: "تم التسعير", color: "processing" },
+  accepted: { label: "مقبول", color: "processing" },
+  in_transit: { label: "في الطريق", color: "processing" },
+  delivered: { label: "تم التسليم", color: "success" },
+  cancelled: { label: "ملغي", color: "default" },
+};
+
+const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"] }[] = [
+  { label: "تم التسعير", value: "quoted" },
+  { label: "مقبول", value: "accepted" },
+  { label: "في الطريق", value: "in_transit" },
+  { label: "تم التسليم", value: "delivered" },
+  { label: "ملغي", value: "cancelled" },
+];
+
+type Props = {
+  client: ReturnType<typeof productClient>;
+  session: Session;
+  onUnauthorized: () => void;
+  onForbidden: () => void;
+};
+
+export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
+  const [rows, setRows] = useState<ParcelRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<ParcelRequest | null>(null);
+  const [nextStatus, setNextStatus] = useState<UpdateOperatorParcelInput["status"]>("quoted");
+  const [quoteInput, setQuoteInput] = useState("");
+  const [currencyInput, setCurrencyInput] = useState("YER");
+  const [noteInput, setNoteInput] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async (message: string | null = null) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setRows(await client.operatorParcels(session));
+      setError(message);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return;
+        }
+      }
+      setError("تعذر تحميل طلبات الطرود.");
+    } finally {
+      setLoading(false);
+    }
+  }, [client, session, onUnauthorized, onForbidden]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  function openEdit(row: ParcelRequest) {
+    setEditing(row);
+    setNextStatus(row.status === "requested" ? "quoted" : row.status === "quoted" ? "accepted" : row.status === "accepted" ? "in_transit" : "delivered");
+    setQuoteInput(row.quoteMinor !== null && row.quoteMinor !== undefined ? String(row.quoteMinor) : "");
+    setCurrencyInput(row.quoteCurrency ?? "YER");
+    setNoteInput(row.operatorNote ?? "");
+  }
+
+  async function saveUpdate() {
+    if (!editing) return;
+    const trimmedQuote = quoteInput.trim();
+    const parsedQuote = trimmedQuote ? parseIntegerInput(trimmedQuote, 0, Number.MAX_SAFE_INTEGER) : null;
+    if (nextStatus === "quoted" && parsedQuote === null) {
+      setError("أدخل قيمة عرض سعر صالحة.");
+      return;
+    }
+    const curr = trimmedQuote ? currencyInput.trim().toUpperCase() : null;
+    if (trimmedQuote && (!curr || !/^[A-Z]{3}$/.test(curr))) {
+      setError("أدخل رمز عملة من 3 أحرف كبيرة مثل YER.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await client.updateOperatorParcel(session, editing.id, {
+        revision: editing.revision,
+        status: nextStatus,
+        quoteMinor: parsedQuote,
+        quoteCurrency: curr,
+        operatorNote: noteInput.trim(),
+      });
+      setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setEditing(null);
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 409) {
+        setEditing(null);
+        await load("تغيّرت بيانات الطرد. تم تحديث القائمة.");
+      } else {
+        setError("تعذر تحديث حالة الطرد.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const columns: ColumnsType<ParcelRequest> = [
+    {
+      title: "الطلب",
+      key: "id",
+      render: (_, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>#{row.id}</Typography.Text>
+          <Typography.Text type="secondary">عميل #{row.customerPersonId}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "الوصف والمستلم",
+      key: "desc",
+      render: (_, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text strong>{row.parcelDescription}</Typography.Text>
+          <Typography.Text type="secondary">{row.recipientName}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "المسار",
+      key: "route",
+      render: (_, row) => (
+        <Space orientation="vertical" size={0}>
+          <Typography.Text>{`من: ${row.pickupAddress}`}</Typography.Text>
+          <Typography.Text type="secondary">{`إلى: ${row.dropoffAddress}`}</Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: "عرض السعر",
+      key: "quote",
+      render: (_, row) =>
+        row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency
+          ? formatMoney(row.quoteMinor, row.quoteCurrency)
+          : "—",
+    },
+    {
+      title: "الحالة",
+      key: "status",
+      render: (_, row) => <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>,
+    },
+    {
+      title: "الإجراء",
+      key: "action",
+      render: (_, row) => (
+        <Button size="small" disabled={row.status === "delivered" || row.status === "cancelled"} onClick={() => openEdit(row)}>
+          تسعير / تحديث
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="طلبات توصيل الطرود المستقلة"
+      extra={
+        <Button icon={<OperatorIcon name="refresh" size={16} />} loading={loading} onClick={() => void load()}>
+          تحديث الطلبات
+        </Button>
+      }
+    >
+      <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+        {error ? <Alert type="warning" showIcon title={error} /> : null}
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={loading}
+          scroll={{ x: 760 }}
+          pagination={{ pageSize: 10, hideOnSinglePage: true }}
+          locale={{ emptyText: <Empty description="لا توجد طلبات طرود مستقلة بعد" /> }}
+        />
+      </Space>
+      <Modal
+        open={!!editing}
+        title={editing ? `تحديث الطرد #${editing.id}` : "تحديث الطرد"}
+        okText="حفظ التحديث"
+        cancelText="إلغاء"
+        okButtonProps={{ loading: saving }}
+        onCancel={() => setEditing(null)}
+        onOk={() => void saveUpdate()}
+      >
+        <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+          <Select style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
+          <Input placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
+          <Input placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
+        </Space>
+      </Modal>
+    </Card>
+  );
+}

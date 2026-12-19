@@ -17,3 +17,4 @@ A signed-in person reviews active sessions and ends a selected session while ret
 - AC-001 Revoking one session leaves current, other and foreign sessions valid.
 - AC-002 Cancellation has no effect.
 - AC-003 Browser and native clients can read and revoke authorized sessions.
+- Ending all other sessions refreshes any open session list automatically so revoked sessions are no longer shown.

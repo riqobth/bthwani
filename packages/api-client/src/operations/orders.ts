@@ -19,6 +19,7 @@ parseAfterDeliveryReview,
 parseOrder,
 parseOrderPage,
 parseOrders,
+parseOperatorPlatformAnalytics,
 parseReturnInspection,
 parseStorePerformance,
 validReturnCondition,
@@ -51,6 +52,15 @@ export function ordersOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseStorePerformance(r.data, id, days);
+      }),
+    operatorPlatformAnalytics: (s: Session, days: StorePerformanceDays) =>
+      bounded(async (signal) => {
+        if (!validStorePerformanceDays(days)) throw new ServiceError(400);
+        const r = await api.GET("/operator/analytics/summary", {
+          signal, headers: headers(s), params: { query: { days } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseOperatorPlatformAnalytics(r.data, days);
       }),
     storeOrders: (s: Session, id: number) =>
       bounded(async (signal) => {

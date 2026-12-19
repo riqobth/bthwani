@@ -8,6 +8,7 @@ import { router,useGlobalSearchParams } from 'expo-router';
 import { useEffect,useState } from 'react';
 import { draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
+import type { CustomerPage } from '../home/CustomerNavigation';
 import { BasketReview } from '../checkout/BasketReview';
 import { recordReviewOutcome,type BasketReviewFlow } from '../checkout/basket-review-flow';
 import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
@@ -17,10 +18,10 @@ import { FavoriteButton,FavoriteStores } from './FavoriteStores';
 import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 
-type Props={session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
+type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
 type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
 
-export function Market({api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
+export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
  const {shop:legacyShop,id,cart:cartPage,browse,favorites,location}=useGlobalSearchParams<{shop?:string;id?:string;cart?:string;browse?:string;favorites?:string;location?:string}>();
  const shop=id??legacyShop;
@@ -66,9 +67,10 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
  const [recoveryView,setRecoveryView]=useState<{scope:string;requestId:string|null}>();
  const activeAttempts=scope?pending:[];
  const recovery=recoveryView?.scope===scope?recoveryView:undefined;
- const retry=activeAttempts.find(attempt=>String(attempt.storeId)===shop)
-  ?? (shop===undefined&&recovery?.requestId!==null?
-   activeAttempts.find(attempt=>attempt.requestId===recovery?.requestId)??activeAttempts[0]:undefined);
+ // A saved attempt owns its Store, not the rest of the Customer workspace.
+ const retry=shop!==undefined?activeAttempts.find(attempt=>String(attempt.storeId)===shop):
+  page!=='market'?undefined:
+  recovery?activeAttempts.find(attempt=>attempt.requestId===recovery.requestId):activeAttempts[0];
  function showRecovery(requestId:string|null){
   if(!scope||!canCheckout)return;
   setRecoveryView({scope,requestId});router.replace('/');
@@ -296,7 +298,7 @@ export function Market({api,session,scope,busy,commit,pending,journey,journeyHis
      <Button disabled={busy} onPress={()=>setDiscard(undefined)}>تراجع</Button>
     </Stack>:<Button variant="ghost" disabled={busy} onPress={()=>setDiscard({owner,id:unavailableId})}>إفراغ سلة المتجر غير المتاح</Button>)}
    </Stack>:
-   shop===undefined&&matches?<MarketplaceResults openLocation={location==='1'} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
+   shop===undefined&&matches?<MarketplaceResults filtersOpen={location==='1'} onToggleFilters={()=>router.setParams({location:location==='1'?'0':'1'})} browseOnly={browse==='1'} onRefresh={()=>setRefresh(n=>n+1)} refreshing={loading} allStores={stores??[]} stores={matches} serviceAreas={serviceAreas} carts={storesForScope} query={query} busy={busy}
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}

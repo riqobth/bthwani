@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Body, Button, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, EmptyState, Field, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { validDraftText, type ActiveServiceArea, type StoreBranch, type StoreBranchInput } from '@bthwani/api-client';
 import { merchantRequestId, supportsMerchantRequestId } from '../request-id';
 
@@ -68,9 +68,9 @@ export function BranchesPanel({busy,areas,onRead,onSave,onReloadAreas}:Props){
   <SectionTitle>فروع المتجر</SectionTitle>
   <Body color="muted">السجل خاص. انشر عنوان فرع فقط إذا كان العملاء يستطيعون الاستلام منه. لا يتغيّر رصيد المخزون بنشر العنوان.</Body>
   <Button disabled={busy} onPress={read}>{rows===undefined?'عرض الفروع':'تحديث الفروع'}</Button>
-  {message?<Body role="status">{message}</Body>:null}
-  {rows===null?<Body role="alert" color="warning">تعذّر عرض الفروع. أعد المحاولة.</Body>:null}
-  {rows?.length===0?<Body>لا توجد فروع مسجلة.</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {rows===null?<Banner tone="warning" role="alert">تعذّر عرض الفروع. أعد المحاولة.</Banner>:null}
+  {rows?.length===0?<EmptyState role="status" title="لا توجد فروع مسجلة."/>:null}
   {rows?.map(row=><Stack key={row.id} gap="xs" borderTopWidth={1} borderColor="border" padding="sm">
    <Body emphasis="strong">{row.name}</Body>
    <Body>{row.cityName} — {row.serviceAreaName} · {row.address}</Body>

@@ -1,7 +1,8 @@
 """Owned local services recover from stale supervisors without duplication."""
 import unittest
+from pathlib import Path
 
-from lifecycle import service_start_action
+from lifecycle import owned_failed_unit, service_start_action
 
 
 class ServiceStartActionTests(unittest.TestCase):
@@ -13,6 +14,19 @@ class ServiceStartActionTests(unittest.TestCase):
 
     def test_active_but_unready_service_is_restarted(self):
         self.assertEqual(service_start_action(True, False), "restart")
+
+
+class FailedUnitOwnershipTests(unittest.TestCase):
+    def test_reset_only_applies_to_the_failed_owned_transient_fragment(self):
+        runtime = Path("/run/user/1001")
+        name = "bthwani-live-7cf4ae679517-preview-operator.service"
+        failed = {"LoadState": "loaded", "ActiveState": "failed", "Transient": "yes",
+                  "FragmentPath": str(runtime / "systemd/transient" / name)}
+        self.assertTrue(owned_failed_unit(name, failed, runtime))
+        for key, wrong in [("LoadState", "not-found"), ("ActiveState", "active"),
+                           ("Transient", "no"), ("FragmentPath", "/etc/systemd/user/" + name)]:
+            with self.subTest(key=key):
+                self.assertFalse(owned_failed_unit(name, {**failed, key: wrong}, runtime))
 
 
 if __name__ == "__main__":

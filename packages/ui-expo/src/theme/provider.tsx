@@ -15,7 +15,7 @@ const DesignContext=createContext<{
  theme:Theme;scheme:'light'|'dark';fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void;
  setPersonalAccent:(accent:string|null)=>void;
 }|null>(null);
-export function useDesignAppearance(){const {appearance,setAppearance,setPersonalAccent}=useDesign();return {appearance,setAppearance,setPersonalAccent};}
+export function useDesignAppearance(){const {appearance,scheme,setAppearance,setPersonalAccent}=useDesign();return {appearance,scheme,setAppearance,setPersonalAccent};}
 function useDesign(){
  const value=useContext(DesignContext);
  if(!value)throw new Error('Missing product ThemeProvider');

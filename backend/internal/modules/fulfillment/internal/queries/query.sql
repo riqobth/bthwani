@@ -58,3 +58,27 @@ SELECT order_id,store_id,completed_at FROM fulfillment.captain_completed_mission
 WHERE provider_subject=sqlc.arg(subject)::uuid
   AND (sqlc.narg(before)::bigint IS NULL OR order_id<sqlc.narg(before)::bigint)
 ORDER BY order_id DESC LIMIT 21;
+
+-- name: GetCaptainVehicle :one
+SELECT fulfillment.get_captain_vehicle(sqlc.arg(subject)::uuid)::jsonb AS vehicle;
+
+-- name: UpsertCaptainVehicle :one
+SELECT fulfillment.upsert_captain_vehicle(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(vehicle_type)::text,
+    sqlc.arg(plate_number)::text,
+    sqlc.arg(make_model)::text,
+    sqlc.arg(color)::text,
+    sqlc.arg(expected_revision)::bigint
+)::jsonb AS vehicle;
+
+-- name: OperatorListVehicles :one
+SELECT fulfillment.operator_list_vehicles()::jsonb AS vehicles;
+
+-- name: OperatorReviewVehicle :one
+SELECT fulfillment.operator_review_vehicle(
+    sqlc.arg(target_captain)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_state)::text,
+    sqlc.arg(note)::text
+)::jsonb AS vehicle;

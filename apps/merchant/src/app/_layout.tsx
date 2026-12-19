@@ -1,3 +1,5 @@
+import {useEffect} from 'react';
+import {registerPwa} from '@bthwani/ui-expo/pwa';
 import {PlatformDirection} from '@bthwani/ui-expo/direction';
 import {useCalendars} from 'expo-localization';
 import {ProductTimeProvider} from '@bthwani/ui-expo/date-time';
@@ -14,6 +16,7 @@ function AppRoutes(){
 }
 
 export default function Layout(){
+ useEffect(()=>{registerPwa()},[]);
  const [calendar]=useCalendars();
  return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="merchant" initialAppearance={Platform.OS==='web'?'light':'system'}><AppRoutes/></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

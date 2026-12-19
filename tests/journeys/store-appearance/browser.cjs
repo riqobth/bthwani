@@ -45,7 +45,10 @@ async function run(){
   await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
   await m.getByRole('button',{name:'بارز',exact:true}).click();
-  await m.getByLabel('اللون بصيغة HEX').fill('#2455E6');
+  await m.getByRole('button',{name:'أزرق',exact:true}).click();
+  assert.equal(await m.getByLabel('اللون بصيغة HEX').inputValue(),'#2455E6');
+  await m.getByText('احفظ المسودة أولًا قبل الإرسال للمراجعة.',{exact:true}).waitFor();
+  assert.equal(await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).isDisabled(),true);
   await m.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
   await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
@@ -78,7 +81,11 @@ async function run(){
   const personal=await request(m,origins.merchant,'GET','/merchant/appearance');
   if(personal.allowed){
    try{
-    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#176344');
+    await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').fill('#FFFFFF');
+    await m.getByRole('dialog').getByText('اختر لوناً بتباين كافٍ مع الأبيض.',{exact:true}).waitFor();
+    assert.equal(await m.getByRole('dialog').getByRole('button',{name:'حفظ اللون',exact:true}).isDisabled(),true);
+    await m.getByRole('dialog').getByRole('button',{name:'أخضر',exact:true}).click();
+    assert.equal(await m.getByRole('dialog').getByLabel('اللون بصيغة HEX').inputValue(),'#176344');
     let release;
     const gate=new Promise(resolve=>{release=resolve});
     await m.route('**/merchant/appearance',async route=>{

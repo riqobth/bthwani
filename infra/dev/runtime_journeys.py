@@ -6,6 +6,7 @@ import subprocess
 
 
 JOURNEYS = (
+    ("operator-store-navigation", r"apps/operator/src/(app/App\.tsx|features/dashboard/(OperationsOverview|OperatorPanels)\.tsx|features/analytics/|ui/navigation-search\.ts)|backend/internal/modules/commerce/operator_analytics\.go|backend/database/migrations/00107_operator_platform_analytics\.sql|tests/journeys/operator/operator-browser\.cjs"),
     ("draft-restore", r"apps/merchant/src/features/(dashboard/MerchantWorkspace|auth/useMerchantSessionRestore|stores/DraftEditor)\."),
     ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|Mission|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|apps/captain/src/features/delivery/mission-directions|tests/journeys/delivery/captain-directions-browser\.cjs|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
     ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/live-location|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104)_|tests/journeys/delivery/live-location-browser\.cjs"),
@@ -17,11 +18,13 @@ JOURNEYS = (
     ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/(MerchantWorkspace|MerchantOverview|StorePerformance)\.tsx)|backend/internal/modules/commerce/(order_page|orders|order_commands|order_inputs|order_projection|store_performance)\.go|backend/database/migrations/(000(77|78)|00106)_|tests/journeys/(delivery/delivery-browser\.cjs|navigation/merchant-activity-browser\.cjs|merchant-store-access/navigation-browser\.cjs)"),
     ("support", r"apps/(customer|operator)/src/features/support/|backend/internal/modules/support/|packages/api-client/src/operations/support\.ts|backend/database/migrations/000(83|84|85|86|88|89|90|91)_|tests/journeys/support/live-browser\.cjs"),
     ("favorites", r"apps/customer/src/features/discovery/|backend/internal/modules/discovery/|packages/api-client/src/operations/favorites\.ts|backend/database/migrations/00087_|tests/journeys/favorites/"),
+    ("commerce-admin-foundations", r"apps/customer/src/features/checkout/CouponPreview\.tsx$|apps/(merchant|operator|captain)/src/features/(promotions|staff|fleet)/|backend/internal/modules/(promotions/|identity/store_staff|fulfillment/vehicles)|backend/database/migrations/001(08|09|10)_|tests/journeys/commerce-admin/"),
+    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/0011[1234]_|tests/journeys/mobility/"),
     ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|tests/journeys/support/(password|session-list)"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
 SHARED = re.compile(
-    r"^(apps/customer/src/features/(cart|checkout|stores)/|apps/merchant/src/features/agreements/|apps/operator/src/features/(dashboard|session)/|apps/captain/src/features/availability/|apps/merchant/src/features/dashboard/MerchantWorkspace\.tsx$|packages/api-client/src/(operations/|client-context\.ts$|validation/)|backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
+    r"^(apps/customer/src/features/(?:(?:cart|stores)/|checkout/(?!CouponPreview\.tsx$))|apps/merchant/src/features/agreements/|apps/operator/src/features/(dashboard|session)/|apps/captain/src/features/availability/|apps/merchant/src/features/dashboard/MerchantWorkspace\.tsx$|packages/api-client/src/(operations/|client-context\.ts$|validation/)|backend/internal/modules/identity/|backend/contracts/http/openapi\.json$|packages/(api-client/src/(index|contracts)\.ts$|ui-expo/)|"
     r"tests/journeys/(_shared/|merchant-store-access/qualification/verify_dev\.py$)|"
     r"infra/dev/runtime_journeys\.py$|\.github/workflows/product\.yml$)"
 )

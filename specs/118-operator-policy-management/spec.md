@@ -1,0 +1,14 @@
+# Operator policy management hub
+
+## Scope
+- Add a dedicated `السياسات` (`#/policies`) route in `@bthwani/operator`, separated from visual design (`#/appearance`) and financial ledger execution (`#/ledger`), as the first authoritative vertical slice of Issue `#85`.
+- Keep single write authority at the owning domains (no duplicate commission or appearance forms):
+  - **Finance (`#23`)**: live readback of Store commissions via `GET /operator/commissions` with a shortcut to `#/ledger`.
+  - **Appearance (`#29` / `#58`)**: live readback of the published Merchant personalization policy (`published.personalAllowed` and `publishedRevision`) via `GET /operator/appearance/apps/merchant` with a shortcut to `#/appearance`.
+  - **Pending owner-approved policies**: explicitly display Commerce cancellation/refund rules (`#52`) and Identity privacy/retention/account-rights controls (`#53`) as not yet active, without inventing default commercial or legal terms.
+- Enforce `401` / `403` auth boundaries and preserve successful readbacks on partial failures with explicit manual refresh.
+
+## Acceptance
+- Operator can navigate to `#/policies`, inspect live owner-backed commission and Merchant personalization readbacks, refresh them, and jump directly to `#/ledger` or `#/appearance`.
+- Unauthorized (`401` / `403`) errors trigger the Operator session handlers cleanly.
+- `pnpm run check:fast`, `pnpm --filter @bthwani/operator run build:web`, and `operator-navigation-browser.cjs` pass against the running local `preview` environment.

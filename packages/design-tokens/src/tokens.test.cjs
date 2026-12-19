@@ -57,7 +57,14 @@ test('semantic metrics have coherent scale and platform density',async()=>{
 });
 
 test('application accents preserve contrast and status roles in both schemes',async()=>{
- const {applicationTheme,validApplicationAccent,themes,defaultApplicationAccent}=await tokens;
+ const {applicationTheme,appearanceAccentPresets,validApplicationAccent,themes,defaultApplicationAccent}=await tokens;
+ for(const preset of appearanceAccentPresets){
+  assert.equal(validApplicationAccent(preset.hex),true,'preset '+preset.hex);
+  for(const mode of ['light','dark']){
+   const t=applicationTheme(mode,preset.hex);
+   assert.ok(contrast(t.onAction,t.action)>=4.5,mode+' preset '+preset.hex);
+  }
+ }
  for(const bad of ['#FFFFFF','#ffff00','red','#000',null])assert.equal(validApplicationAccent(bad),false);
  for(const accent of ['#000000','#2455E6','#176344','#B94700','#767676']){
   assert.equal(validApplicationAccent(accent),true,accent);

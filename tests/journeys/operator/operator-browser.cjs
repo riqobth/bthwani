@@ -46,6 +46,96 @@ async function verify() {
    return page;
   };
 
+  if(process.argv[2]==='--store-shortcut'){
+   const page=await openOperatorApp(operatorCreds);
+   const {storeIds:[selected,other],name,city}=nonOperatorCreds;
+   const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم',{exact:true});
+   const list=page.getByLabel('البحث في القائمة',{exact:true});
+   const localized=String(selected).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
+   const choose=async()=>{
+    await search.fill(localized);
+    await page.getByText(name+' · '+city+' · #'+selected,{exact:true}).click();
+    await page.getByRole('row').filter({has:page.getByText('#'+selected,{exact:true})}).waitFor();
+    assert.equal(await list.inputValue(),String(selected));
+    assert.equal(await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).count(),0);
+   };
+   await choose();
+   await list.fill(name);
+   await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).waitFor();
+   await choose();
+   await page.evaluate(id=>{window.location.hash=`#/stores//${id}///`;},selected);
+   await page.getByText(`تصفية على طلب المتجر رقم #${selected}`,{exact:true}).waitFor();
+   await page.evaluate(()=>{window.location.hash='#/unknown';});
+   await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+   for(const [section,heading] of [
+    ['السياسات','سياسة تخصيص مظهر تطبيق التاجر'],
+    ['التحليلات','ملخص المنصة المباشر'],
+    ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
+    ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
+    ['الطرود واللوجستيات','طلبات توصيل الطرود المستقلة'],
+    ['نقل الركاب','رحلات نقل الركاب المستقلة'],
+   ]){
+    await openOperatorSection(page,section);
+    await page.getByText(heading,{exact:true}).waitFor();
+    if(section==='السياسات'){
+     await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+    }
+    if(section==='التحليلات'){
+     await page.getByText('المتاجر المنشورة',{exact:true}).waitFor();
+     const summary=days=>url=>url.pathname==='/operator/analytics/summary'&&url.searchParams.get('days')===String(days);
+     const readPeriod=async response=>{
+      const {from,until}=await response.json();
+      return [from,until].map(value=>new Date(value).toLocaleDateString('ar-YE')).join(' — ');
+     };
+     const actual7=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
+     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).click();
+     const sevenDays=await readPeriod(await actual7);
+     await page.getByText(sevenDays,{exact:true}).waitFor();
+     await page.route(summary(30),route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+     await page.getByText('آخر 30 يومًا',{exact:true}).click();
+     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor();
+     assert.equal(await page.getByText(sevenDays,{exact:true}).count(),0,'Failed window must not display another window’s figures');
+     assert.equal(await page.getByText('لا توجد مبيعات مكتملة خلال الفترة',{exact:true}).count(),0,'A failed read is not an empty report');
+     const recovery=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
+     await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+     const thirtyDays=await readPeriod(await recovery);
+     assert.notEqual(thirtyDays,sevenDays);
+     await page.getByText(thirtyDays,{exact:true}).waitFor();
+     await page.getByText('تعذر تحميل تحليلات المنصة حاليًا.',{exact:true}).waitFor({state:'hidden'});
+
+     let releaseOlder;
+     const holdOlder=new Promise(resolve=>{releaseOlder=resolve;});
+     const started=page.waitForRequest(r=>summary(7)(new URL(r.url())));
+     await page.route(summary(7),async route=>{
+      const original=await route.fetch();
+      await holdOlder;
+      await route.fulfill({response:original});
+     },{times:1});
+     try {
+      await page.getByText('آخر 7 أيام',{exact:true}).click();
+      await started;
+      const latest=page.waitForResponse(response=>summary(30)(new URL(response.url()))&&response.status()===200);
+      await page.getByText('آخر 30 يومًا',{exact:true}).click();
+      const latestPeriod=await readPeriod(await latest);
+      await page.getByText(latestPeriod,{exact:true}).waitFor();
+      const older=page.waitForResponse(response=>summary(7)(new URL(response.url()))&&response.status()===200);
+      releaseOlder();
+      const stalePeriod=await readPeriod(await older);
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await page.getByText(stalePeriod,{exact:true}).count(),0,'A delayed response cannot replace the selected window');
+      await page.getByText(latestPeriod,{exact:true}).waitFor();
+     } finally {
+      releaseOlder();
+     }
+     console.log('PASS analytics uses the selected window after failure, retry and delayed replies');
+    }
+   }
+   console.log('PASS Operator opens a same-name Store by Arabic ID and resets manual filtering on reselection');
+   await coverage.finishAll();
+   return;
+  }
+
   if(process.argv[2]==='--return-payment-evidence'){
    const page=await openOperatorApp(operatorCreds);
    const {orderId,entryId,itemId,version}=nonOperatorCreds;

@@ -1,7 +1,9 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {orderPageByPriority} from './order-priority';
 import { useState } from 'react';
-import { Button, SectionTitle, Body, Field, Row, Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Badge, Banner, Button, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
 import type { Client } from '@bthwani/ui-expo/delivery-board';
@@ -45,6 +47,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 };
 
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
+ const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
  const [priority,setPriority]=useState(false);
  const [lookupText,setLookupText]=useState('');
@@ -61,6 +64,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    </Row>
    <Stack gap="xs" testID="merchant-order-lookup">
     <Field aria-label="رقم الطلب" placeholder="رقم الطلب" keyboardType="numeric"
+     returnKeyType="search" onSubmitEditing={()=>{if(!busy&&lookupNumber!==null){setConfirmation(undefined);onLookup(lookupNumber)}}}
      value={lookupText} onChangeText={setLookupText} disabled={busy}/>
     <Row gap="sm" flexWrap="wrap">
      <Button variant="secondary" disabled={busy||lookupNumber===null} onPress={()=>{
@@ -75,17 +79,27 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    {lookup===null?<Button variant="secondary" selected={priority} onPress={()=>setPriority(v=>!v)}>
     الأولوية في الصفحة
    </Button>:null}
-   {orders===null?<Body role="alert" color="warning">{busy?'جارٍ قراءة طلبات المتجر…':'تعذّر عرض طلبات المتجر. أعد المحاولة.'}</Body>:orders.length === 0 ? (
-    <Body>{lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}</Body>
+   {orders===null?(busy?<Stack gap="sm">
+    <Body role="status" color="muted">جارٍ قراءة طلبات المتجر…</Body>
+    <SkeletonCard lines={3}/>
+   </Stack>:
+    <Banner tone="warning">تعذّر عرض طلبات المتجر. أعد المحاولة.</Banner>):orders.length === 0 ? (
+    <EmptyState icon={<Feather name="clipboard" size={24} color={theme.accent}/>}
+     title={lookup!==null?'لا يوجد طلب بهذا الرقم لهذا المتجر.':onNewer?'لا توجد طلبات أقدم في هذه الصفحة.':filter==='active'?'لا توجد طلبات قيد التنفيذ.':filter==='past'?'لا توجد طلبات سابقة.':filter==='follow_up'?'لا توجد طلبات تحتاج متابعة الآن.':'لا توجد طلبات لهذا المتجر بعد.'}/>
    ) : (
     (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
      const report=order.afterDeliveryReview;
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
-     <Stack key={order.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
-      <Body>
+     <Stack key={order.id} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
+      <Body emphasis="strong">
        طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
+      {order.handoverMethod||report?<Row gap="xs" flexWrap="wrap">
+       {order.handoverMethod==='delivery'?<Badge tone="neutral">توصيل</Badge>:
+        order.handoverMethod==='pickup'?<Badge tone="neutral">استلام</Badge>:null}
+       {report?<Badge tone="warning">بلاغ ما بعد التسليم</Badge>:null}
+      </Row>:null}
       {order.totalMinor===0?<Body>لا يتطلب دفعًا · الاستلام من المتجر</Body>:null}
       {order.handoverMethod==='delivery'&&order.deliveryDestination?<Body>توصيل إلى: {order.deliveryDestination.cityName} — {order.deliveryDestination.serviceAreaName} · {order.deliveryDestination.recipientName} · {order.deliveryDestination.address}</Body>:
        order.handoverMethod==='pickup'?<Body>{order.pickupLocation?

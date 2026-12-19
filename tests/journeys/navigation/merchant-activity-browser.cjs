@@ -56,6 +56,14 @@ async function run(){
   assert.equal((await refreshed.json()).days,30);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),404);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=14`)).status(),400);
+  if(!fixture){
+   await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
+   await page.waitForURL(u=>u.searchParams.get('section')==='catalog');
+   await page.getByRole('heading',{name:'الكتالوج والأسعار',exact:true}).waitFor();
+   await page.reload();
+   await page.getByRole('heading',{name:'الكتالوج والأسعار',exact:true}).waitFor();
+   assert.equal(new URL(page.url()).searchParams.get('section'),'catalog');
+  }
   console.log('Merchant authorized performance, period selection and refresh passed');
  }finally{await browser.close()}
 }

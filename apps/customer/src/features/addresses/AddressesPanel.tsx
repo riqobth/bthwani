@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Body, Button, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
@@ -14,9 +14,9 @@ type Props = {
 };
 
 export function AddressesPanel({ addresses, addressesReady, serviceAreas, serviceAreasReady, busy, commit }: Props) {
- const [expanded, setExpanded] = useState(false);
- const [editingId, setEditingId] = useState<number | null>(null);
- const [editingRevision, setEditingRevision] = useState<string>('1');
+ const [editor, setEditor] = useState<{kind:'new'}|{kind:'edit'; id:number; revision:string}>();
+ const editing = editor?.kind === 'edit' ? editor : undefined;
+ const adding = editor?.kind === 'new';
  const [label, setLabel] = useState('');
  const [serviceAreaId, setServiceAreaId] = useState<number | undefined>(() =>
   serviceAreas.length === 1 ? serviceAreas[0]?.serviceAreaId : undefined,
@@ -26,9 +26,9 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
  const [isDefault, setIsDefault] = useState(false);
  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
- function resetForm() {
-  setEditingId(null);
-  setEditingRevision('1');
+ function startNew() {
+  setEditor({kind:'new'});
+  setConfirmDeleteId(null);
   setLabel('');
   setServiceAreaId(serviceAreas.length === 1 ? serviceAreas[0]?.serviceAreaId : undefined);
   setRecipientName('');
@@ -37,9 +37,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
  }
 
  function startEdit(item: CustomerAddress) {
-  setExpanded(true);
-  setEditingId(item.id);
-  setEditingRevision(item.revision);
+  setEditor({kind:'edit', id:item.id, revision:item.revision});
   setLabel(item.label);
   setServiceAreaId(item.serviceAreaId);
   setRecipientName(item.recipientName);
@@ -59,7 +57,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
   trimmedAddress.length > 0 && Array.from(trimmedAddress).length <= 240 && validDraftText(trimmedAddress);
 
  function saveAddress() {
-  if (!formValid || serviceAreaId === undefined) return;
+  if (!editor || !formValid || serviceAreaId === undefined) return;
   const payload = {
    label: trimmedLabel,
    serviceAreaId,
@@ -68,13 +66,13 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
    isDefault,
   };
   commit(async (client, session) => {
-   if (editingId !== null) {
-    await client.updateCustomerAddress(session, editingId, { ...payload, revision: editingRevision });
-    resetForm();
+   if (editing) {
+    await client.updateCustomerAddress(session, editing.id, { ...payload, revision: editing.revision });
+    setEditor(undefined);
     return 'تم تحديث العنوان المحفوظ.';
    }
    await client.createCustomerAddress(session, payload);
-   resetForm();
+   setEditor(undefined);
    return 'تم حفظ العنوان الجديد.';
   }, 'تعذّر حفظ العنوان. راجع البيانات وحاول مرة أخرى.');
  }
@@ -97,69 +95,13 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
   commit(async (client, session) => {
    await client.deleteCustomerAddress(session, item.id, item.revision);
    setConfirmDeleteId(null);
-   if (editingId === item.id) resetForm();
    return `تم حذف العنوان «${item.label}».`;
   }, 'تعذّر حذف العنوان. راجع القائمة المحدّثة.');
  }
 
- return (
-  <Stack testID="customer-addresses-panel" gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
-   <Row alignItems="center" gap="sm" flexWrap="wrap">
-    <SectionTitle>{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
-    <Button
-     compact
-     variant="tonal"
-     disabled={busy || !addressesReady || !serviceAreasReady}
-     expanded={expanded}
-     onPress={() => {
-      const next = !expanded;
-      setExpanded(next);
-      if (next && editingId === null) resetForm();
-     }}
-    >
-     {expanded ? 'إخفاء نموذج العنوان' : 'عنوان توصيل جديد'}
-    </Button>
-   </Row>
-
-   {!addressesReady ? <Body role="status" color="warning">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Body> : null}
-   {addressesReady && !serviceAreasReady ? <Body role="status" color="warning">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Body> : null}
-   {addressesReady && !addresses.length ? (
-    <Body color="muted">لا توجد عناوين توصيل محفوظة بعد.</Body>
-   ) : addressesReady ? (
-    <Stack gap="sm">
-     {addresses.map(item => (
-      <Stack key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" radius="control" background="tint" borderWidth={1} borderColor="border">
-       <Row alignItems="center" gap="xs" flexWrap="wrap">
-        <ItemTitle>{item.label}</ItemTitle>
-        {item.isDefault ? <Body color="accent" emphasis="strong">· افتراضي</Body> : null}
-       </Row>
-       <Body color="muted">{item.cityName} — {item.serviceAreaName}</Body>
-       <Body>{item.recipientName} · {item.address}</Body>
-       {!item.serviceAreaActive ? (
-        <Body color="warning" role="alert">منطقة الخدمة لهذا العنوان غير مفعّلة حاليًا. حدّثه لاختيار منطقة نشطة.</Body>
-       ) : null}
-       <Row gap="xs" flexWrap="wrap">
-        {!item.isDefault && item.serviceAreaActive ? (
-         <Button compact variant="secondary" disabled={busy} onPress={() => setDefaultAddress(item)}>تعيين كافتراضي</Button>
-        ) : null}
-        <Button compact variant="ghost" disabled={busy || !serviceAreasReady} onPress={() => startEdit(item)}>تعديل</Button>
-        {confirmDeleteId === item.id ? (
-         <>
-          <Button compact variant="danger" disabled={busy} onPress={() => removeAddress(item)}>تأكيد الحذف</Button>
-          <Button compact variant="ghost" disabled={busy} onPress={() => setConfirmDeleteId(null)}>إلغاء</Button>
-         </>
-        ) : (
-         <Button compact variant="danger" disabled={busy} onPress={() => setConfirmDeleteId(item.id)}>حذف</Button>
-        )}
-       </Row>
-      </Stack>
-     ))}
-    </Stack>
-   ) : null}
-
-   {expanded && addressesReady && serviceAreasReady ? (
+ const form = editor && addressesReady && serviceAreasReady ? (
     <Stack testID="address-form" gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
-     <ItemTitle>{editingId !== null ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
+     <ItemTitle>{editing ? 'تعديل العنوان' : 'إضافة عنوان توصيل'}</ItemTitle>
      <Field aria-label="تسمية العنوان" placeholder="مثال: المنزل أو العمل" maxLength={60} value={label} disabled={busy} onChangeText={setLabel} />
      <Body color="muted">اختر منطقة الخدمة. عند تغييرها، اكتب عنوان الشارع من جديد.</Body>
      {!serviceAreas.length ? (
@@ -188,7 +130,7 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
      )}
      <Field aria-label="اسم المستلم المحفوظ" placeholder="اسم المستلم" maxLength={100} value={recipientName} disabled={busy} onChangeText={setRecipientName} />
      <Field aria-label="عنوان التوصيل المحفوظ" placeholder="الشارع، المبنى، المعلم القريب" maxLength={240} value={address} disabled={busy} onChangeText={setAddress} />
-     {serviceAreaId!==undefined?<AddressLocation key={String(editingId)+':'+serviceAreaId} disabled={busy} onApply={setAddress}/>:null}
+     {serviceAreaId!==undefined?<AddressLocation key={String(editing?.id ?? 'new')+':'+serviceAreaId} disabled={busy} onApply={setAddress}/>:null}
      <Button
       compact
       selected={isDefault}
@@ -200,12 +142,69 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
      </Button>
      <Row gap="sm" flexWrap="wrap">
       <Button variant="primary" disabled={busy || !formValid} onPress={saveAddress}>
-       {editingId !== null ? 'حفظ التعديلات' : 'حفظ العنوان'}
+       {editing ? 'حفظ التعديلات' : 'حفظ العنوان'}
       </Button>
-      {editingId !== null ? (
-       <Button variant="ghost" disabled={busy} onPress={resetForm}>إلغاء التعديل</Button>
-      ) : null}
+      <Button variant="ghost" disabled={busy} onPress={()=>setEditor(undefined)}>
+       {editing ? 'إلغاء التعديل' : 'إلغاء إضافة العنوان'}
+      </Button>
      </Row>
+    </Stack>
+   ) : null;
+
+ return (
+  <Stack testID="customer-addresses-panel" gap="md" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
+   <Row alignItems="center" gap="sm" flexWrap="wrap">
+    <SectionTitle>{addressesReady ? `عناويني المحفوظة (${addresses.length})` : 'عناويني المحفوظة'}</SectionTitle>
+    <Button
+     compact
+     variant="tonal"
+     disabled={busy || !!editing || !addressesReady || !serviceAreasReady}
+     expanded={adding}
+     onPress={()=>adding ? setEditor(undefined) : startNew()}
+    >
+     {adding ? 'إغلاق نموذج العنوان' : 'عنوان توصيل جديد'}
+    </Button>
+   </Row>
+
+   {!addressesReady ? <Banner tone="warning" role="status">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Banner> : null}
+   {addressesReady && !serviceAreasReady ? <Banner tone="warning" role="status">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Banner> : null}
+   {adding ? form : null}
+   {addressesReady && !addresses.length ? (
+    <EmptyState title="لا توجد عناوين توصيل محفوظة بعد." description="أضف عنوان توصيل لتسهيل إتمام طلباتك." />
+   ) : addressesReady ? (
+    <Stack gap="sm">
+     {addresses.map(item => (
+      <Stack key={item.id} testID={`saved-address-${item.id}`} gap="xs" padding="md" radius="control" background="tint" borderWidth={1} borderColor="border">
+       <Row alignItems="center" gap="xs" flexWrap="wrap">
+        <ItemTitle>{item.label}</ItemTitle>
+        {item.isDefault ? <Body color="accent" emphasis="strong">· افتراضي</Body> : null}
+       </Row>
+       <Body color="muted">{item.cityName} — {item.serviceAreaName}</Body>
+       <Body>{item.recipientName} · {item.address}</Body>
+       {!item.serviceAreaActive ? (
+        <Body color="warning" role="alert">منطقة الخدمة لهذا العنوان غير مفعّلة حاليًا. حدّثه لاختيار منطقة نشطة.</Body>
+       ) : null}
+       <Row gap="xs" flexWrap="wrap">
+        {!item.isDefault && item.serviceAreaActive ? (
+         <Button compact variant="secondary" disabled={busy || !!editor} onPress={() => setDefaultAddress(item)}>تعيين كافتراضي</Button>
+        ) : null}
+        {confirmDeleteId === item.id ? (
+         <>
+          <Button compact variant="danger" disabled={busy} onPress={() => removeAddress(item)}>تأكيد الحذف</Button>
+          <Button compact variant="ghost" disabled={busy} onPress={() => setConfirmDeleteId(null)}>إلغاء</Button>
+         </>
+        ) : (
+         <Button compact variant="danger" disabled={busy || !!editor} onPress={() => setConfirmDeleteId(item.id)}>حذف</Button>
+        )}
+        <Button compact variant="ghost" expanded={editing?.id === item.id}
+         disabled={busy || !serviceAreasReady || (!!editor && editing?.id !== item.id)}
+         onPress={()=>editing?.id === item.id ? setEditor(undefined) : startEdit(item)}>
+         {editing?.id === item.id ? 'إغلاق التعديل' : 'تعديل'}
+        </Button>
+       </Row>
+       {editing?.id === item.id ? form : null}
+      </Stack>
+     ))}
     </Stack>
    ) : null}
   </Stack>

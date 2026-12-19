@@ -147,3 +147,6 @@ SELECT commerce.store_order_activity(sqlc.arg(subject)::uuid,sqlc.arg(store_id):
 
 -- name: StorePerformance :one
 SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(window_days)::integer)::jsonb AS performance;
+
+-- name: OperatorPlatformAnalytics :one
+SELECT commerce.operator_platform_analytics(sqlc.arg(window_days)::integer)::jsonb AS analytics;

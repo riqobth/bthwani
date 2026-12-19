@@ -8,15 +8,32 @@ import {useDesignTheme} from '@bthwani/ui-expo/theme';
 export const workspaceSections=[
  ['overview','نظرة عامة','home'],['orders','الطلبات','clipboard'],
  ['catalog','المنتجات والمخزون','box'],['store','إعدادات المتجر','settings'],
- ['finance','الاتفاقيات والمالية','credit-card'],['captains','الكباتن','users']
+ ['promotions','العروض والكوبونات','tag'],['finance','الاتفاقيات والمالية','credit-card'],['staff','الموظفون','user-check'],['captains','الكباتن','users']
 ] as const;
 export type WorkspaceSection=typeof workspaceSections[number][0];
 
-export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean}){
+export function WorkspaceNavigation({section,onChange,wide,disabled,pendingOrderCount=0}:{section:WorkspaceSection;onChange:(section:WorkspaceSection)=>void;wide:boolean;disabled:boolean;pendingOrderCount?:number}){
  const t=useDesignTheme();
  const [more,setMore]=useState(false);
  useEffect(()=>{if(wide)setMore(false)},[wide]);
  const secondaryActive=workspaceSections.slice(3).some(([id])=>id===section);
+ const countPill=(id:WorkspaceSection,mobile:boolean,brand:boolean)=>{
+  if(id!=='orders'||pendingOrderCount<=0)return null;
+  const label=pendingOrderCount>99?'99+':String(pendingOrderCount);
+  return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+   style={{
+    backgroundColor:brand?t.brandHighlight:t.accent,
+    borderRadius:999,
+    minWidth:mobile?18:22,
+    paddingHorizontal:mobile?4:6,
+    paddingVertical:1,
+    alignItems:'center',
+    justifyContent:'center',
+    marginStart:mobile?0:'auto',
+   }}>
+   <Body size="caption" color={brand?'brand':'onAction'} emphasis="strong">{label}</Body>
+  </View>;
+ };
  const link=([id,label,icon]:typeof workspaceSections[number],mobile=false,brand=false)=><Pressable key={id} accessibilityRole="button"
   accessibilityLabel={label} aria-pressed={section===id} accessibilityState={{selected:section===id,disabled}} disabled={disabled}
   onPress={()=>{onChange(id);setMore(false)}}
@@ -29,6 +46,7 @@ export function WorkspaceNavigation({section,onChange,wide,disabled}:{section:Wo
   <Feather name={icon} size={mobile?20:19} color={brand?t.onBrand:section===id?t.accent:t.muted}/>
   {mobile?<Body size="caption" align="center" color={section===id?'accent':'muted'}>{id==='catalog'?'المنتجات':label}</Body>:
    <Body emphasis={section===id?'strong':undefined} color={brand?'onBrand':section===id?'accent':undefined}>{label}</Body>}
+  {countPill(id,mobile,brand)}
  </Pressable>;
  if(wide)return <Stack width={220} background="brand" radius="control" padding="sm" gap="xs">
   <Stack padding="md" flexDirection="row" alignItems="center" gap="sm">

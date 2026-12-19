@@ -6,7 +6,7 @@ storeIdInput:string;setStoreIdInput:(v:string)=>void;bpsInput:string;setBpsInput
 export function CommissionSettings({commissions,columns,loading,busyKey,storeIdInput,setStoreIdInput,bpsInput,setBpsInput,onSave}:Props){
 return (
       <Card size="small" title="إعدادات العمولة التجريبية للمتاجر">
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
           <Typography.Text type="secondary">إعدادات للبيئة التجريبية فقط؛ ليست اتفاقيات تجارية معتمدة. لا تغيّر شروط الطلبات السابقة.</Typography.Text>
           <Form className="operator-form-grid" layout="vertical" onFinish={() => void onSave()} style={{ rowGap: 12 }}>
             <Form.Item label="رقم المتجر" htmlFor="commission-store-id" required>

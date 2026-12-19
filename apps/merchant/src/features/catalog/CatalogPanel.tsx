@@ -1,8 +1,10 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
-import { Body,Button,Field,ItemTitle,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import Feather from '@expo/vector-icons/Feather';
+import { Badge,Body,Button,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import { useMemo,useRef,useState } from 'react';
-import {Platform} from 'react-native';
+import {Platform,View,useWindowDimensions} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {catalogBatchSlot} from './catalog-batch-slot';
@@ -37,6 +39,7 @@ type Props = {
 };
 
 export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onBatch, onUpdate }: Props) {
+ const theme=useDesignTheme();
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -58,6 +61,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
  const [orderOpen,setOrderOpen]=useState(false);
+ const wideGrid=useWindowDimensions().width>=960;
  const activeItem=editingId??gtinItem??imageItem??activeSharedSource;
  const listLocked=activeItem!==null;
  const ordered=useMemo(()=>orderCatalog(items,order),[items,order]);
@@ -121,25 +125,39 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Body role="status">{filtered.length} من {items.length} صنف</Body>
     {listLocked?<Body>أغلق محرر الصنف لتغيير البحث أو الصفحة.</Body>:null}
    </Stack>
-   <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
-   {orderOpen?<Stack gap="xs">
+   <Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
+    {order!=='original'?<Badge tone="accent">
+     {{original:'الترتيب الأصلي',name:'حسب الاسم',quantity:'الأقل مخزونًا أولًا'}[order]}
+    </Badge>:null}
+   </Row>
+   {orderOpen?<Row gap="xs" flexWrap="wrap">
     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['quantity','الأقل مخزونًا أولًا']] as const).map(([value,label])=>
-     <Button key={value} selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
+     <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
-   </Stack>:null}
+   </Row>:null}
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
    {sharedAttempt&&!items.some(item=>item.id===sharedAttempt.sourceItemId)?<Body>لم يعد الصنف المصدر ظاهرًا. حدّث المتجر للتحقق من محاولة إنشاء العرض السابقة.</Body>:null}
    {items.length === 0 ? (
-    <Body>لا توجد أصناف في هذا المتجر بعد.</Body>
+    <EmptyState icon={<Feather name="box" size={24} color={theme.accent}/>} title="لا توجد أصناف في هذا المتجر بعد."/>
    ) : filtered.length===0?(
-    <Body role="status">لا توجد نتائج مطابقة للبحث.</Body>
+    <EmptyState icon={<Feather name="search" size={24} color={theme.accent}/>} role="status" title="لا توجد نتائج مطابقة للبحث."
+     action={query?<Button variant="ghost" disabled={listLocked} onPress={()=>search('')}>مسح البحث</Button>:undefined}/>
    ) : (
-    visible.items.map(item => (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+    <View style={{flexDirection:wideGrid?'row':'column',flexWrap:'wrap',gap:12}}>
+    {visible.items.map(item => {
+     const expanded=editingId===item.id||gtinItem===item.id||imageItem===item.id||activeSharedSource===item.id||detail?.itemId===item.id||actionsId===item.id;
+     return (
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} width={wideGrid&&!expanded?'49%':'100%'} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
       <ItemTitle>{item.title}</ItemTitle>
       <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
+      <Row gap="xs" flexWrap="wrap">
+       <Badge tone={item.available?'success':'warning'}>{item.available?'متاح للبيع':'موقوف مؤقتًا'}</Badge>
+       {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
+        item.stockQty<=3?<Badge tone="warning">مخزون منخفض</Badge>:null}
+      </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
        <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
@@ -192,7 +210,9 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
        </Button>
       </Stack>:null}
      </Stack>
-    ))
+     );
+    })}
+    </View>
    )}
    {visible.count>1?<Stack gap="sm">
     <Body role="status">الصفحة {visible.index+1} من {visible.count}</Body>
