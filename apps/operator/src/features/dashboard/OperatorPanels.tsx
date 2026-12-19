@@ -13,6 +13,7 @@ import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePane
 import { WalletCreditPanel } from "../finance/WalletCreditPanel";
 import { ServiceAreaPanel } from "../geography/ServiceAreaPanel";
 import { MerchantAdmissionPanel } from "../merchants/MerchantAdmissionPanel";
+import { PoliciesPanel } from "../policies/PoliciesPanel";
 import { SupportPanel } from "../support/SupportPanel";
 import { StoreReviewModeration } from "../stores/StoreReviewModeration";
 import { StoreReviewQueue } from "../stores/StoreReviewQueue";
@@ -31,6 +32,7 @@ export const sectionDescriptions: Record<string,string> = {
   ledger:"راجع القيود والأرصدة والطلبات التي تحتاج إلى تسوية.",
   "return-payment-evidence":"راجع أدلة دفع المرتجعات المسجلة.",
   geography:"أدر المدن ومناطق الخدمة المستخدمة في العناوين والتوصيل.",
+  policies:"استعرض السياسات المفعّلة من مالكيها المعماريين وانتقل إلى أدوات إدارتها.",
 };
 type Props = {
   client: ReturnType<typeof productClient>;
@@ -148,6 +150,19 @@ export function OperatorPanels({
               <ServiceAreaPanel
                 client={client}
                 session={BROWSER_SESSION}
+                onUnauthorized={onUnauthorized}
+                onForbidden={onForbidden}
+              />
+            ),
+          },
+          {
+            key: "policies",
+            label: "السياسات",
+            children: (
+              <PoliciesPanel
+                client={client}
+                session={BROWSER_SESSION}
+                onNavigate={onNavigate}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />

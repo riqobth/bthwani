@@ -41,7 +41,7 @@ async function run(){
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
    for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
     assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),12);
+   assert.equal(await menu.getByRole('menuitem').count(),13);
    await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
    if(width<992)await open.click();
@@ -58,6 +58,14 @@ async function run(){
     await page.getByRole('button',{name:'تحديث القائمة',exact:true}).waitFor();
     await page.goBack();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+    await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
+    await page.getByRole('heading',{name:'السياسات',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/policies');
+    await page.getByText('سياسة العمولات والاتفاقيات التجارية',{exact:true}).waitFor();
+    await page.getByText('سياسة تخصيص مظهر تطبيق التاجر',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
    }
    await page.close();
   }
