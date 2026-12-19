@@ -21,6 +21,9 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  const [orders,setOrders]=useState<Orders|null>(null);
  const [cases,setCases]=useState<Cases|null>(null);
  const [captains,setCaptains]=useState<number|null>(null);
+ const [activeParcels,setActiveParcels]=useState<number|null>(null);
+ const [activeRides,setActiveRides]=useState<number|null>(null);
+ const [publishedBanners,setPublishedBanners]=useState<number|null>(null);
  const [failed,setFailed]=useState(false);
  const [refresh,setRefresh]=useState(0);
  const [reading,setReading]=useState(true);
@@ -28,13 +31,23 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  useEffect(()=>{
   let current=true;
   setReading(true);setFailed(false);
-  void Promise.allSettled([client.operatorUnsettledOrders(session),client.supportCases(session,true,undefined,'open'),client.operatorCaptains(session)])
-   .then(([o,s,c])=>{
+  void Promise.allSettled([
+   client.operatorUnsettledOrders(session),
+   client.supportCases(session,true,undefined,'open'),
+   client.operatorCaptains(session),
+   client.operatorParcels(session),
+   client.operatorRides(session),
+   client.operatorBanners(session),
+  ])
+   .then(([o,s,c,p,r,b])=>{
     if(!current)return;
     setOrders(o.status==='fulfilled'?o.value:null);
     setCases(s.status==='fulfilled'?s.value:null);
     setCaptains(c.status==='fulfilled'?c.value.filter(x=>x.active).length:null);
-    setFailed([o,s,c].some(x=>x.status==='rejected'));setReading(false);
+    setActiveParcels(p.status==='fulfilled'?p.value.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length:null);
+    setActiveRides(r.status==='fulfilled'?r.value.filter(x=>x.status!=='completed'&&x.status!=='cancelled').length:null);
+    setPublishedBanners(b.status==='fulfilled'?b.value.filter(x=>x.status==='published').length:null);
+    setFailed([o,s,c,p,r,b].some(x=>x.status==='rejected'));setReading(false);
    });
   return ()=>{current=false};
  },[client,refresh]);
@@ -53,6 +66,9 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
   {label:'متاجر بانتظار المراجعة',value:submissions.length,icon:'stores',target:'stores'},
   {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
   {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):null,icon:'support',target:'support'},
+  {label:'طرود مستقلة نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
+  {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility'},
+  {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners'},
  ] as const;
  const orderColumns:ColumnsType<Orders[number]>=[
   {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},

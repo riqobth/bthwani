@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
@@ -39,6 +39,7 @@ type Props = {
 
 export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const [rows, setRows] = useState<ParcelRequest[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | ParcelStatus>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ParcelRequest | null>(null);
@@ -120,6 +121,25 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     }
   }
 
+  const counts = useMemo(() => {
+    const out: Record<"all" | ParcelStatus, number> = {
+      all: rows.length,
+      requested: 0,
+      quoted: 0,
+      accepted: 0,
+      in_transit: 0,
+      delivered: 0,
+      cancelled: 0,
+    };
+    for (const row of rows) out[row.status] += 1;
+    return out;
+  }, [rows]);
+
+  const visibleRows = useMemo(
+    () => (statusFilter === "all" ? rows : rows.filter((row) => row.status === statusFilter)),
+    [rows, statusFilter],
+  );
+
   const columns: ColumnsType<ParcelRequest> = [
     {
       title: "الطلب",
@@ -160,6 +180,16 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
           : "—",
     },
     {
+      title: "الكابتن",
+      key: "captain",
+      render: (_, row) =>
+        row.captainPersonId ? (
+          <Tag color="processing">{`كابتن #${row.captainPersonId}`}</Tag>
+        ) : (
+          <Typography.Text type="secondary">غير مسند</Typography.Text>
+        ),
+    },
+    {
       title: "الحالة",
       key: "status",
       render: (_, row) => <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>,
@@ -186,14 +216,27 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     >
       <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
         {error ? <Alert type="warning" showIcon title={error} /> : null}
+        <Segmented
+          value={statusFilter}
+          onChange={(value) => setStatusFilter(value as "all" | ParcelStatus)}
+          options={[
+            { value: "all", label: `الكل (${counts.all})` },
+            { value: "requested", label: `جديد (${counts.requested})` },
+            { value: "quoted", label: `مسعّر (${counts.quoted})` },
+            { value: "accepted", label: `مقبول (${counts.accepted})` },
+            { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
+            { value: "delivered", label: `مسلّم (${counts.delivered})` },
+            { value: "cancelled", label: `ملغي (${counts.cancelled})` },
+          ]}
+        />
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={rows}
+          dataSource={visibleRows}
           loading={loading}
-          scroll={{ x: 760 }}
+          scroll={{ x: 840 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: <Empty description="لا توجد طلبات طرود مستقلة بعد" /> }}
+          locale={{ emptyText: <Empty description={statusFilter === "all" ? "لا توجد طلبات طرود مستقلة بعد" : "لا توجد طرود بهذه الحالة"} /> }}
         />
       </Space>
       <Modal

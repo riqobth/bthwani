@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Space, Table, Tag, Typography } from "antd";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Empty, Segmented, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
@@ -35,6 +35,7 @@ type Props = {
 
 export function MobilityPanel({ active, client, session, onUnauthorized, onForbidden }: Props) {
   const [rows, setRows] = useState<Ride[]>([]);
+  const [filter, setFilter] = useState<"all" | "waiting" | "active" | "completed" | "cancelled">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -93,6 +94,24 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
     setRefresh(value => value + 1);
   }
 
+  const counts = useMemo(() => {
+    const out = { all: rows.length, waiting: 0, active: 0, completed: 0, cancelled: 0 };
+    for (const row of rows) {
+      if (row.status === "requested") out.waiting += 1;
+      else if (row.status === "assigned" || row.status === "arrived" || row.status === "in_progress") out.active += 1;
+      else if (row.status === "completed") out.completed += 1;
+      else if (row.status === "cancelled") out.cancelled += 1;
+    }
+    return out;
+  }, [rows]);
+
+  const visibleRows = useMemo(() => {
+    if (filter === "all") return rows;
+    if (filter === "waiting") return rows.filter((r) => r.status === "requested");
+    if (filter === "active") return rows.filter((r) => r.status === "assigned" || r.status === "arrived" || r.status === "in_progress");
+    return rows.filter((r) => r.status === filter);
+  }, [rows, filter]);
+
   const columns: ColumnsType<Ride> = [
     {
       title: "الرحلة",
@@ -147,14 +166,25 @@ export function MobilityPanel({ active, client, session, onUnauthorized, onForbi
           title="الأسعار التقديرية والنهائية غير مفعّلة في هذه المرحلة الأولية حتى اعتماد التعرفة التجارية."
         />
         {error ? <Alert type="warning" showIcon title={error} /> : null}
+        <Segmented
+          value={filter}
+          onChange={(value) => setFilter(value as "all" | "waiting" | "active" | "completed" | "cancelled")}
+          options={[
+            { value: "all", label: `الكل (${counts.all})` },
+            { value: "waiting", label: `بانتظار كابتن (${counts.waiting})` },
+            { value: "active", label: `نشطة (${counts.active})` },
+            { value: "completed", label: `مكتملة (${counts.completed})` },
+            { value: "cancelled", label: `ملغاة (${counts.cancelled})` },
+          ]}
+        />
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={rows}
+          dataSource={visibleRows}
           loading={loading}
           scroll={{ x: 640 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: <Empty description="لا توجد رحلات ركاب مسجلة بعد" /> }}
+          locale={{ emptyText: <Empty description={filter === "all" ? "لا توجد رحلات ركاب مسجلة بعد" : "لا توجد رحلات بهذه الحالة"} /> }}
         />
       </Space>
     </Card>
