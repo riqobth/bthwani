@@ -7,7 +7,7 @@ import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
 import { type CustomerAddress,type Offer,type PublishedStore,type productClient } from '@bthwani/api-client';
 import { controlMetrics } from '@bthwani/design-tokens';
 import { Badge,Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
-import { useEffect,useMemo,useState,type ReactNode } from 'react';
+import { useEffect,useMemo,useRef,useState,type ReactNode } from 'react';
 import { Image,Modal,Platform,Pressable,ScrollView,StyleSheet,View,useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
@@ -146,6 +146,16 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const {width}=useWindowDimensions();
  const wide=width>=1100;
  const theme=useDesignTheme();
+ const cartSectionRef=useRef<any>(null);
+ const cartItemCount=review.items.reduce((sum,item)=>sum+item.quantity,0);
+ const cartHasErrors=Object.keys(review.errors).length>0||review.mixed||review.tooMany;
+ const cartCurrency=review.items[0]?.expected.currency;
+ const cartSubtotal=review.items.reduce((sum,item)=>sum+item.expected.priceMinor*item.quantity,0);
+ const mixedCurrencies=review.mixed;
+ function scrollToCart(){
+  const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
+  if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
+ }
  const cartPanel=review.lines.length?<CartReview key={store.id} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
  const results=useMemo(()=>browseStoreOffers(offers,query,order,requestedPage),[offers,query,order,requestedPage]);
  function search(value:string){setQuery(value);setRequestedPage(0)}
@@ -180,6 +190,15 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   </Stack>:null}
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack {...(wide?{flex:1}:{})} gap="md">
+    {!wide&&review.lines.length>0?<Stack testID="store-cart-summary-bar" background="tint" borderWidth={1} borderColor="border" radius="card" padding="md" gap="sm">
+     <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
+      <Row alignItems="center" gap="xs" flexWrap="wrap">
+       <Badge tone="accent">{`${cartItemCount} صنف في السلة`}</Badge>
+       {cartHasErrors?<Badge tone="warning">تحتاج السلة إلى مراجعة</Badge>:!mixedCurrencies&&cartCurrency?<Body emphasis="strong" color="accent">{formatMoney(cartSubtotal,cartCurrency)}</Body>:null}
+      </Row>
+      <Button compact variant="primary" onPress={scrollToCart}>مراجعة السلة</Button>
+     </Row>
+    </Stack>:null}
     <Row alignItems="center" gap="sm">
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
      <Body color="muted">{results.count} منتج</Body>
@@ -222,7 +241,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      <SectionTitle>سلة المتجر</SectionTitle>
      <Body color="muted">أضف المنتجات لتظهر هنا وتتمكن من مراجعة طلبك.</Body>
     </Stack>}
-   </View>:cartPanel}
+   </View>:<View ref={cartSectionRef}>{cartPanel}</View>}
   </Stack>
   {inspectedOffer?<Modal visible transparent animationType="fade" onRequestClose={()=>setInspectedId(null)}>
    <View style={{flex:1,justifyContent:'center',alignItems:'center',padding:16,backgroundColor:theme.overlay}}>

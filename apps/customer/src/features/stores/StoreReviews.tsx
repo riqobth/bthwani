@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {ServiceError,type CustomerStoreReview,type PublicStoreReview,type Session,validDraftText} from '@bthwani/api-client';
-import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {Banner,Body,Button,EmptyState,Field,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 
@@ -19,8 +19,8 @@ export function StoreReviewList({client,id}:{client:Client;id:number}){
  },[client,id,open,before,version]);
  return <Stack gap="xs">
   <Button variant="ghost" expanded={open} onPress={()=>{setOpen(v=>!v);setBefore(undefined);setBack([])}}>{open?'إغلاق مراجعات المتجر':'مراجعات المتجر'}</Button>
-  {open?<>{error?<><Body role="alert">تعذّر تحميل المراجعات.</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة المحاولة</Button></>:
-   !page?<Body role="status">جارٍ التحميل…</Body>:!page.items.length?<Body>لا توجد مراجعات منشورة بعد.</Body>:
+  {open?<>{error?<><Banner tone="warning" role="alert">تعذّر تحميل المراجعات.</Banner><Button onPress={()=>setVersion(v=>v+1)}>إعادة المحاولة</Button></>:
+   !page?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:!page.items.length?<EmptyState role="status" title="لا توجد مراجعات منشورة بعد."/>:
    page.items.map(v=><Stack key={v.id} gap="xs" padding="sm" background="surface" radius="card">
     <Body emphasis="strong">{v.score} من 5 · {date(v.publishedAt)}</Body><Body>{v.body}</Body>
    </Stack>)}

@@ -2,7 +2,7 @@ import {useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {useWindowDimensions} from 'react-native';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {Button,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Button,EmptyState,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
 import {parseIntegerInput,type StoreCaptain} from '@bthwani/api-client';
 
 type Props={
@@ -62,8 +62,9 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
     <Body color="muted">تفعيل المتجر مستقل عن حالة حساب الكابتن لدى الإدارة.</Body>
    </Stack>
    {captains.length>0?<Field aria-label="البحث برقم الكابتن" placeholder="ابحث برقم الكابتن" value={query} onChangeText={setQuery}/>:null}
-   {!captains.length?<Body color="muted">لا يوجد كباتن مرتبطون بهذا المتجر بعد.</Body>:
-    !filtered.length?<Body color="muted">لا توجد نتائج مطابقة.</Body>:null}
+   {!captains.length?<EmptyState icon={<Feather name="users" size={24} color={theme.accent}/>} role="status" title="لا يوجد كباتن مرتبطون بهذا المتجر بعد."/>:
+    !filtered.length?<EmptyState icon={<Feather name="search" size={24} color={theme.accent}/>} role="status" title="لا توجد نتائج مطابقة."
+     action={<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح البحث</Button>}/>:null}
    {filtered.map(captain=><Stack key={captain.personId} gap="md" padding="md" borderWidth={1} borderColor="border" radius="control">
     <Stack flexDirection="row" alignItems="center" gap="sm">
      <Feather name="user" size={22} color={theme.accent}/>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Body, Button, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, EmptyState, Field, ItemTitle, Row, SectionTitle, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import { validDraftText, type ActiveServiceArea, type CustomerAddress } from '@bthwani/api-client';
 import type { Commit } from '@bthwani/ui-expo/delivery-board';
@@ -166,11 +166,11 @@ export function AddressesPanel({ addresses, addressesReady, serviceAreas, servic
     </Button>
    </Row>
 
-   {!addressesReady ? <Body role="status" color="warning">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Body> : null}
-   {addressesReady && !serviceAreasReady ? <Body role="status" color="warning">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Body> : null}
+   {!addressesReady ? <Banner tone="warning" role="status">تعذّر تحميل عناوينك المحفوظة. استخدم تحديث الآن.</Banner> : null}
+   {addressesReady && !serviceAreasReady ? <Banner tone="warning" role="status">تعذّر تحميل مناطق الخدمة. استخدم تحديث الآن.</Banner> : null}
    {adding ? form : null}
    {addressesReady && !addresses.length ? (
-    <Body color="muted">لا توجد عناوين توصيل محفوظة بعد.</Body>
+    <EmptyState title="لا توجد عناوين توصيل محفوظة بعد." description="أضف عنوان توصيل لتسهيل إتمام طلباتك." />
    ) : addressesReady ? (
     <Stack gap="sm">
      {addresses.map(item => (

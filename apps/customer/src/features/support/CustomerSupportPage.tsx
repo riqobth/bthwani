@@ -1,6 +1,6 @@
 import {router} from 'expo-router';
 import {useCallback} from 'react';
-import {Body,Button} from '@bthwani/ui-expo/components';
+import {Button,EmptyState} from '@bthwani/ui-expo/components';
 import {DeliveryBoard,type Client} from '@bthwani/ui-expo/delivery-board';
 import type {Session} from '@bthwani/api-client';
 import {CustomerSupport} from './CustomerSupport';
@@ -16,5 +16,5 @@ export function CustomerSupportPage({orderId,onLogout}:{orderId?:number;onLogout
   market={()=> <Button variant="ghost" onPress={back}>العودة إلى المتاجر</Button>}
   render={([ready],_send,_busy,_commit,reader)=>ready?
    <CustomerSupport key={reader.scope+String(orderId)} client={reader.client} session={reader.session} orderId={orderId}/>:
-   <Body role="status">الدعم غير متاح.</Body>}/>;
+   <EmptyState role="status" title="الدعم غير متاح."/>}/>;
 }
