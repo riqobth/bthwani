@@ -2512,3 +2512,24 @@ test('catalog stock signals are validated against current owner quantities',asyn
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('basket budget preview checks scope inputs and exact returned arithmetic',async()=>{
+ try{
+  const body={currency:'YER',budgetMinor:600,items:[{itemId:11,quantity:2}]};
+  const result={currency:'YER',subtotalMinor:500,remainingMinor:100,
+   items:[{itemId:11,quantity:2,title:'أرز',unit:'كيلو',priceMinor:250}]};
+  let requests=fixture(result);
+  const api=client('browser');
+  assert.deepEqual(await api.previewStoreBudget(7,body),result);
+  assert.equal(new URL(requests[0].url).pathname,'/public/stores/7/basket-budget-preview');
+  assert.deepEqual(await requests[0].json(),body);
+  await assert.rejects(api.previewStoreBudget(0,body),rejected(400));
+  await assert.rejects(api.previewStoreBudget(7,{...body,items:[...body.items,...body.items]}),rejected(400));
+  assert.equal(requests.length,1);
+  for(const bad of [{...result,remainingMinor:101},{...result,currency:'USD'},
+   {...result,items:[{...result.items[0],itemId:12}]},{...result,subtotalMinor:499}]){
+   fixture(bad);await assert.rejects(api.previewStoreBudget(7,body),rejected(503));
+  }
+  fixture({},409);await assert.rejects(api.previewStoreBudget(7,body),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

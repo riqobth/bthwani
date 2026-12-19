@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/public/stores/{id}/basket-budget-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PreviewStoreBasketBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/captain/mission-history": {
         parameters: {
             query?: never;
@@ -2545,6 +2561,34 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BudgetPreviewLine: {
+            /** Format: int64 */
+            itemId: number;
+            quantity: number;
+        };
+        BudgetPreviewInput: {
+            currency: string;
+            /** Format: int64 */
+            budgetMinor: number;
+            items: components["schemas"]["BudgetPreviewLine"][];
+        };
+        BudgetPreviewItem: {
+            /** Format: int64 */
+            itemId: number;
+            quantity: number;
+            title: string;
+            unit: string;
+            /** Format: int64 */
+            priceMinor: number;
+        };
+        BudgetPreview: {
+            currency: string;
+            /** Format: int64 */
+            subtotalMinor: number;
+            /** Format: int64 */
+            remainingMinor: number;
+            items: components["schemas"]["BudgetPreviewItem"][];
+        };
         CheckoutJourneyHistory: {
             /** Format: uuid */
             journeyId: string;
@@ -4393,6 +4437,60 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    PreviewStoreBasketBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Current merchandise subtotal and budget difference, excluding fees and discounts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetPreview"];
+                };
+            };
+            /** @description Invalid budget or lines */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Store unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Offer, currency or quantity unavailable */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     ListCaptainMissionHistory: {
         parameters: {
             query?: {

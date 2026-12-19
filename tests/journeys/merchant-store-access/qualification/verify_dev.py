@@ -1625,6 +1625,18 @@ try:
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
+  stage='catalog budget preview'
+  budget_path=f'/public/stores/{pub_id}/basket-budget-preview'
+  budget_input={'currency':'YER','budgetMinor':400,'items':[{'itemId':item1['id'],'quantity':2}]}
+  stock_before_budget=get(f'/public/stores/{pub_id}/items')[1]
+  st,budget_result=call(url,budget_path,'POST',budget_input)
+  check('budget preview uses current prices and reports overage without reserving stock',
+   st==200 and budget_result['subtotalMinor']==500 and budget_result['remainingMinor']==-100 and
+   budget_result['items'][0]['priceMinor']==250 and get(f'/public/stores/{pub_id}/items')[1]==stock_before_budget)
+  check('budget preview refuses wrong currency, insufficient stock and duplicate lines',
+   call(url,budget_path,'POST',{**budget_input,'currency':'USD'})[0]==409 and
+   call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':item1['id'],'quantity':11}]})[0]==409 and
+   call(url,budget_path,'POST',{**budget_input,'items':budget_input['items']*2})[0]==400)
   def unit_history_fixture():
    body={'requestId':'b3600000-0000-4000-8000-000000000001','title':'Explicit unit recount fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
    status,item=create_item(d[1],body)

@@ -25,6 +25,15 @@ Operator analytics links nonzero pending Store, support and settlement counts
 to their existing authorized sections. These are read-only suggestions and
 never change stock, assignments or financial records automatically.
 
+## Store basket budget preview
+
+Catalog reads current published offers and compares their merchandise subtotal
+with the Customer's optional budget using exact minor units. It rejects
+unavailable quantities, mixed currencies, duplicate lines and overflow.
+Customer verifies the quoted offer details against the reviewed cart before
+showing the difference. The preview excludes fees and discounts, creates no
+reservation and never changes the cart or authorizes payment.
+
 ## Acceptance and remaining work
 
 - Verify publication and Store scope, deterministic ranking, empty results,
