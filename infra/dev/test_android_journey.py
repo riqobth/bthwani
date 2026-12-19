@@ -1,7 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location("android_journey", Path(__file__).with_name("android-journey.py"))
 journey = importlib.util.module_from_spec(spec)
@@ -38,6 +38,59 @@ class AndroidJourneyTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "not foreground"):
             device.nodes()
         device.adb.assert_called_once_with("shell", "dumpsys", "activity", "activities")
+
+    def test_swipe_uses_effective_display_size(self):
+        device = journey.Device("fixture")
+        device.adb = Mock(return_value="Physical size: 1440x3120\nOverride size: 1080x2340\n")
+        self.assertTrue(device.swipe_up())
+        self.assertEqual(device.adb.call_args.args,
+                         ("shell", "input", "swipe", "540", "1755", "540", "702", "450"))
+
+    def test_swipe_falls_back_to_valid_physical_size(self):
+        device = journey.Device("fixture")
+        device.adb = Mock(return_value="Physical size: 1080x2340\nOverride size: 0x999\n")
+        self.assertTrue(device.swipe_up())
+        self.assertEqual(device.adb.call_args.args,
+                         ("shell", "input", "swipe", "540", "1755", "540", "702", "450"))
+
+    def test_swipe_refuses_unusable_sizes_without_sending_input(self):
+        device = journey.Device("fixture")
+        device.adb = Mock(return_value=f"Physical size: {'9' * 20000}x2340\nUnknown size: 1080x2340")
+        self.assertFalse(device.swipe_up())
+        device.adb.assert_called_once_with("shell", "wm", "size")
+
+    @patch.object(journey.time, "sleep")
+    def test_locate_waits_for_target_after_bounded_scroll(self, sleep):
+        device = journey.Device("fixture")
+        device.package = "app"
+        device.nodes = Mock(side_effect=[[], [{"package": "app", "text": "target",
+                                              "clickable": "true", "bounds": "[10,20][30,40]"}]])
+        device.swipe_up = Mock(return_value=True)
+        self.assertEqual(device.locate("target", clickable=True, scroll=True), (20, 30))
+        device.swipe_up.assert_called_once_with()
+        sleep.assert_called_once_with(1)
+
+    @patch.object(journey.time, "sleep")
+    def test_price_requires_two_decimals_from_the_expected_app(self, sleep):
+        device = journey.Device("fixture")
+        device.package = "app"
+        device.nodes = Mock(side_effect=[
+            [{"package": "other", "text": "1,250.00 YER"}, {"package": "app", "text": "1250 YER"}],
+            [{"package": "app", "text": "1,250.00 YER"}],
+        ])
+        device.swipe_up = Mock(return_value=True)
+        device.price()
+        device.swipe_up.assert_called_once_with()
+        sleep.assert_called_once_with(1)
+
+    def test_discovery_stops_when_display_size_is_unavailable(self):
+        device = journey.Device("fixture")
+        device.nodes = Mock(return_value=[])
+        device.swipe_up = Mock(return_value=False)
+        with self.assertRaisesRegex(RuntimeError, "display size unavailable"):
+            device.locate("target", scroll=True)
+        with self.assertRaisesRegex(RuntimeError, "No two-decimal YER price"):
+            device.price()
 
     def test_search_clears_even_when_result_check_fails(self):
         device = journey.Device("fixture")

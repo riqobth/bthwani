@@ -7,7 +7,8 @@ const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 async function run(){
  const input=JSON.parse(readFileSync(0,'utf8'));
- const fixture=process.argv[2]==='--fixture';
+ const globalDefaults=process.argv[2]==='--fixture-global';
+ const fixture=process.argv[2]==='--fixture'||globalDefaults;
  const [url,merchantCreds,operatorCreds]=fixture?input:[];
  const {origins,merchant,operator}=fixture?{origins:{merchant:url,operator:url,customer:url},merchant:merchantCreds,operator:operatorCreds}:input;
  const coverage=new BrowserCoverage();
@@ -102,6 +103,50 @@ async function run(){
   await m.getByRole('button',{name:'إغلاق مظهر التطبيق',exact:true}).click();
   await m.getByRole('button',{name:'الحساب',exact:true}).waitFor();
   console.log('PASS Merchant draft, Operator publication and restoration, Customer rendering and account appearance');
+  if(globalDefaults){
+   // Global publication is exercised only against the disposable database.
+   const defaultsPath='/operator/appearance/store-default';
+   const publicPath='/stores/'+store.id+'/appearance/public';
+   await o.getByRole('tab',{name:'جميع المتاجر',exact:true}).click();
+   const panel=o.getByRole('tabpanel',{name:'جميع المتاجر',exact:true});
+   const alert=panel.getByRole('alert');
+   const publish=panel.getByRole('button',{name:'نشر للجميع',exact:true});
+   const save=panel.getByRole('button',{name:'حفظ المسودة',exact:true});
+   const accent=panel.getByLabel('اللون بصيغة HEX');
+   const initial=await request(o,origins.operator,'GET',defaultsPath);
+   assert.equal((await m.request.get(origins.merchant+defaultsPath)).status(),403);
+   assert.ok(await publish.isDisabled());
+   await accent.fill('#FFFFFF');
+   await alert.getByText('اختر لوناً داكناً بتباين كافٍ مع الأبيض.',{exact:true}).waitFor();
+   assert.ok(await save.isDisabled());
+   const publishColor=async color=>{
+    const before=await request(customer,origins.customer,'GET',publicPath);
+    await accent.fill(color);
+    await save.click();
+    await alert.getByText('حُفظت المسودة.',{exact:true}).waitFor();
+    assert.deepEqual(await request(customer,origins.customer,'GET',publicPath),before);
+    await publish.click();
+    await o.getByRole('button',{name:'تأكيد',exact:true}).click();
+    await alert.getByText('نُشر مظهر جميع المتاجر.',{exact:true}).waitFor();
+    assert.equal((await request(customer,origins.customer,'GET',publicPath)).accent,color);
+    return request(o,origins.operator,'GET',defaultsPath);
+   };
+   const first=await publishColor('#176344');
+   assert.notEqual(first.publishedRevision,initial.publishedRevision);
+   const second=await publishColor('#633817');
+   assert.notEqual(second.publishedRevision,first.publishedRevision);
+   await panel.getByRole('combobox',{name:'الإصدار السابق',exact:true}).click();
+   await o.getByText('إصدار '+first.publishedRevision,{exact:true}).click();
+   await panel.getByRole('button',{name:'استرجاع للجميع',exact:true}).click();
+   const restoredResponse=o.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith(defaultsPath));
+   await o.getByRole('button',{name:'تأكيد',exact:true}).click();
+   assert.equal((await restoredResponse).status(),200);
+   const restored=await request(o,origins.operator,'GET',defaultsPath);
+   assert.notEqual(restored.publishedRevision,second.publishedRevision);
+   assert.deepEqual(restored.published,first.published);
+   assert.deepEqual(await request(customer,origins.customer,'GET',publicPath),first.published);
+   console.log('PASS global Store appearance isolates drafts, publishes and restores the exact version');
+  }
  }finally{try{if(fixture)await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

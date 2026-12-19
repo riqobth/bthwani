@@ -22,6 +22,14 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
+    def test_appearance_selects_only_its_owned_runtime_journey(self):
+        for change in ("apps/operator/src/features/appearance/StoreDefaultsEditor.tsx",
+                       "backend/internal/modules/appearance/appearance.go",
+                       "backend/database/migrations/00102_application_appearance.sql",
+                       "tests/journeys/application-appearance/browser.cjs"):
+            with self.subTest(change=change):
+                self.assertEqual(select([change]), ("store-appearance",))
+
     def test_support_discovery_and_account_owners_select_real_journeys(self):
         self.assertIn("live-location", select(["apps/customer/src/features/orders/LiveDeliveryLocation.tsx"]))
         self.assertEqual(select(["backend/internal/modules/fulfillment/live_location.go"]), ("live-location",))

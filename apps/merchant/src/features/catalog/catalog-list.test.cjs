@@ -6,6 +6,7 @@ const {filterCatalog,catalogPage,catalogSearchText}=require(path.join(process.en
 const rows=Array.from({length:43},(_,i)=>({id:i+1,title:i===0?'خُبْز عربي':'صنف '+(i+1),unit:'رغيف',currency:'YER'}));
 test('search matches Arabic marks and all terms without merging distinct letters',()=>{
  assert.equal(catalogSearchText(' خـبز '),'خبز');
+ assert.equal(catalogSearchText(' خـ\u064Bبز '),'خبز');
  assert.deepEqual(filterCatalog(rows,'خبز YER'),[rows[0]]);
  assert.equal(filterCatalog(rows,'رغيف yer').length,43);
  assert.equal(filterCatalog(rows,'خبز USD').length,0);

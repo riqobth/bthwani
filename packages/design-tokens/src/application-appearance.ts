@@ -5,7 +5,7 @@ export function validApplicationAccent(value:unknown):value is string{
  if(typeof value!=='string'||!/^#[0-9A-F]{6}$/.test(value))return false;
  return (1.05/(luminance(value)+0.05))>=4.5;
 }
-function channels(hex:string){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
+function channels(hex:string){return [1,3,5].map(i=>Number.parseInt(hex.slice(i,i+2),16));}
 function luminance(hex:string){
  const c=channels(hex).map(v=>{const n=v/255;return n<=0.04045?n/12.92:((n+0.055)/1.055)**2.4});
  return 0.2126*c[0]!+0.7152*c[1]!+0.0722*c[2]!;

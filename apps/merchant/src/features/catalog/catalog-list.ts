@@ -4,7 +4,7 @@ export const catalogPageSize=20;
 
 // Ignore Arabic vowel marks and tatweel while keeping distinct letters intact.
 export function catalogSearchText(value:string){
- return value.normalize('NFKC').toLowerCase().replace(/[\u0640\u064B-\u065F\u0670]/g,'').trim();
+ return value.normalize('NFKC').toLowerCase().replace(/\u0640|[\u064B-\u065F\u0670]/g,'').trim();
 }
 export function filterCatalog(items:readonly CatalogItem[],query:string){
  const words=catalogSearchText(query).split(/\s+/).filter(Boolean);

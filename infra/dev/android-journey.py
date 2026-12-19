@@ -59,6 +59,25 @@ class Device:
             raise RuntimeError("Close the Expo development menu before testing")
         return nodes
 
+    def swipe_up(self):
+        sizes = {}
+        for line in self.adb("shell", "wm", "size").splitlines():
+            label, _, dimensions = line.partition(":")
+            if label not in ("Physical size", "Override size"):
+                continue
+            size = re.fullmatch(r"([0-9]{1,6})x([0-9]{1,6})", dimensions.strip())
+            if size:
+                width, height = map(int, size.groups())
+                if width and height:
+                    sizes[label] = width, height
+        size = sizes.get("Override size") or sizes.get("Physical size")
+        if size is None:
+            return False
+        width, height = size
+        self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
+                 str(width // 2), str(height * 30 // 100), "450")
+        return True
+
     def locate(self, label, clickable=False, scroll=False):
         for attempt in range(7):
             nodes = self.nodes()
@@ -67,14 +86,8 @@ class Device:
             point = find(nodes, label, self.package, clickable)
             if point:
                 return point
-            if scroll and attempt < 6:
-                # Use the device's actual display size for a bounded upward swipe.
-                size = re.search(r"(\d+)x(\d+)", self.adb("shell", "wm", "size"))
-                if not size:
-                    raise RuntimeError("Android display size unavailable")
-                width, height = map(int, size.groups())
-                self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
-                         str(width // 2), str(height * 30 // 100), "450")
+            if scroll and attempt < 6 and not self.swipe_up():
+                raise RuntimeError("Android display size unavailable")
             time.sleep(1)
         raise RuntimeError(f"Expected native control unavailable: {label}")
 
@@ -89,14 +102,9 @@ class Device:
                 text = n.get("text", "")
                 if n.get("package") == self.package and re.search(r"\d[\d,]*\.\d{2} YER\b", text):
                     return
-            if attempt < 6:
-                size = re.search(r"(\d+)x(\d+)", self.adb("shell", "wm", "size"))
-                if not size:
-                    break
-                width, height = map(int, size.groups())
-                self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
-                         str(width // 2), str(height * 30 // 100), "450")
-                time.sleep(1)
+            if attempt < 6 and not self.swipe_up():
+                break
+            time.sleep(1)
         raise RuntimeError("No two-decimal YER price found in the synthetic Store")
 
     def search(self, field, empty, clear):

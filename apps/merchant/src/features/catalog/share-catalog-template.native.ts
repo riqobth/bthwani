@@ -14,7 +14,7 @@ export async function shareCatalogCSV(csv:string,filename:string):Promise<void>{
     created = true;
     const file = new File(directory, filename);
     file.create();
-    file.write(csv);
+    await file.write(csv);
     await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
   } finally {
     if (created && directory.exists) directory.delete();

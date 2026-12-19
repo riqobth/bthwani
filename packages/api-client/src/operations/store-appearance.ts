@@ -10,7 +10,7 @@ export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange']
 export function validStoreAppearance(v:unknown):v is StoreAppearance{
  if(!record(v)||Object.keys(v).length!==2||(v.template!=='classic'&&v.template!=='featured')||
   typeof v.accent!=='string'||!/^#[0-9A-F]{6}$/.test(v.accent))return false;
- const channels=[1,3,5].map(i=>parseInt((v.accent as string).slice(i,i+2),16)/255)
+ const channels=[1,3,5].map(i=>Number.parseInt((v.accent as string).slice(i,i+2),16)/255)
   .map(c=>c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4);
  const luminance=0.2126*channels[0]!+0.7152*channels[1]!+0.0722*channels[2]!;
  return 1.05/(luminance+0.05)>=4.5;

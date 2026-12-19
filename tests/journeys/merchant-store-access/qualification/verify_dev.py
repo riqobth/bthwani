@@ -364,9 +364,12 @@ try:
     published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
     check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
     if os.environ.get('BTHWANI_BROWSER')=='1':
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/browser.cjs','--fixture'],
+            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
+     check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
     return
    st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)

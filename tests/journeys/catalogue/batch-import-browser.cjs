@@ -14,12 +14,11 @@ async function run(){
  const browser=await launchBrowser();
  async function login(role,origin,[email,password]){
    const page=await browser.newPage({viewport:{width:1250,height:900}});
-   if(fixture)await serveFixtureRole(page,origin,role);
+   if(fixture){await serveFixtureRole(page,origin,role);await coverage.start(page,role,origin);}
    await page.goto(origin);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
-   if(fixture)await coverage.start(page,role,origin);
    return page;
   }
  async function request(page,origin,method,path,body){
@@ -29,6 +28,11 @@ async function run(){
  try{
   const m=await login('merchant',origins.merchant,merchant);
   await m.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
+  const reloadMerchant=async()=>{
+   // Save the completed interaction before Chrome replaces its document.
+   if(fixture){await coverage.finish(m);await coverage.start(m,'merchant',origins.merchant);}
+   await m.reload();
+  };
   const name='متجر استيراد تجريبي '+Date.now();
   const store=await request(m,origins.merchant,'POST','/stores',{name,requestId:require('node:crypto').randomUUID()});
   const draft=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
@@ -38,7 +42,7 @@ async function run(){
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
   const sub=submissions.find(v=>v.id===store.id);assert.ok(sub);
   await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
-  await m.reload();
+  await reloadMerchant();
   await openMerchantSection(m,'المنتجات والمخزون',name);
   await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
   const chooser=m.waitForEvent('filechooser');
@@ -61,13 +65,13 @@ async function run(){
   await m.getByRole('button',{name:'تحديد جميع الصفوف',exact:true}).click();
   await m.getByRole('button',{name:'إضافة الأصناف المحددة',exact:true}).click();
   await m.getByText('تعذر تأكيد الصف التالي. أعد تأكيد الدفعة بالبيانات نفسها قبل المتابعة.',{exact:true}).waitFor();
-  await m.reload();
+  await reloadMerchant();
   await openMerchantSection(m,'المنتجات والمخزون',name);
   await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
   await m.getByText('توجد دفعة محفوظة للاستئناف من الصف التالي.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إعادة تأكيد المتبقي',exact:true}).click();
   await m.getByRole('button',{name:'تجاوز الصف المرفوض',exact:true}).click();
-  await m.reload();
+  await reloadMerchant();
   await openMerchantSection(m,'المنتجات والمخزون',name);
   await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
   await m.getByText(/تم التجاوز · صنف مرفوض/).waitFor();
@@ -98,7 +102,7 @@ async function run(){
   }
   await request(m,origins.merchant,'PUT','/stores/'+store.id+'/items/'+last.id+'/gtin',
    {expected:'',gtin:'04006381333931'});
-  await m.reload();
+  await reloadMerchant();
   await openMerchantSection(m,'المنتجات والمخزون',name);
   await m.getByText('الصفحة 1 من 2',{exact:true}).waitFor();
   await m.getByRole('button',{name:'الصفحة التالية',exact:true}).click();
