@@ -28,7 +28,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
  const [retry,setRetry]=useState(0);
  const [read,setRead]=useState<PageRead>();
  const before=cursors.at(-1);
- const key=filter+':'+(before??'newest')+':'+retry;
+ const key=`${filter}:${before??'newest'}:${retry}`;
  const current=read?.key===key?read.result:undefined;
 
  useEffect(()=>{
@@ -84,7 +84,7 @@ export function CustomerOrders({client,session,filter,onFilter,cursors,setCursor
    accessibilityElementsHidden={!visibleIds.has(order.id)} importantForAccessibility={visibleIds.has(order.id)?'auto':'no-hide-descendants'}>
    <Stack gap="xs" testID={`customer-history-order-${order.id}`}>
    <CustomerOrder key={`${order.revision}:${order.paymentStatus}`} order={order} send={send} busy={busy} commit={commit}/>
-   {order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
+   {visibleIds.has(order.id)&&order.status==='ready'&&['authorized','picked_up'].includes(order.deliveryStatus??'')?
     <LiveDeliveryLocation client={client} session={session} id={order.id}/>:null}
    <OrderConversation client={client} session={session} orderId={order.id} canSend={['pending','accepted','ready'].includes(order.status)}/>
    <Button variant="ghost" onPress={()=>onReceipt(order.id)}>عرض إيصال الطلب</Button>
