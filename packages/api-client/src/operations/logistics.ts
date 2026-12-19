@@ -7,7 +7,7 @@ import type {
   UpdateOperatorParcelInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { isNonNilUuid, storeId } from "../validation/primitives";
+import { isNonNilUuid, storeId, validOptionalPrice } from "../validation/primitives";
 
 const statuses = new Set([
   "requested",
@@ -35,6 +35,8 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.parcelDescription !== "string" ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
+    (r.status === "quoted" && (r.quoteMinor === null || r.quoteMinor === undefined)) ||
     typeof r.operatorNote !== "string" ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
@@ -90,7 +92,9 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     operatorParcels: (s: Session) =>
       bounded(async (signal): Promise<ParcelRequest[]> => {
@@ -115,7 +119,9 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
   };
 }

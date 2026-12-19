@@ -7,7 +7,7 @@ import type {
   TransitionCaptainRideInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { storeId } from "../validation/primitives";
+import { storeId, validOptionalPrice } from "../validation/primitives";
 
 const classes = new Set(["economy", "comfort", "motorcycle"]);
 const statuses = new Set([
@@ -37,6 +37,7 @@ function parseRide(value: unknown): Ride {
     !classes.has(r.vehicleClass) ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
   ) {
@@ -74,7 +75,9 @@ export function mobilityOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseRide(r.data);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     captainRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {
@@ -95,7 +98,9 @@ export function mobilityOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseRide(r.data);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     operatorRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {

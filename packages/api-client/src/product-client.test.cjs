@@ -2327,3 +2327,66 @@ test('commerce and mobility mutations reject invalid keys locally and never retr
   global.fetch = originalFetch;
  }
 });
+
+test('parcel and ride receipts reject incomplete or imprecise prices without discarding free or unquoted records', async t => {
+ const api = client('browser');
+ const at = '2026-12-19T00:00:00Z';
+ const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
+ const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'requested'};
+ const ride = {...base,vehicleClass:'economy',status:'requested'};
+ const readbacks = [
+  ['parcel quote', parcel, 'quoteMinor', 'quoteCurrency', api.customerParcels],
+  ['ride fare', ride, 'fareMinor', 'fareCurrency', api.customerRides]
+ ];
+ try {
+  for (const [name, row, minor, currency, read] of readbacks) {
+   await t.test(name, async () => {
+    for (const fields of [{}, {[minor]:null,[currency]:null}, {[minor]:0,[currency]:'YER'}, {[minor]:Number.MAX_SAFE_INTEGER,[currency]:'YER'}]) {
+     fixture([{...row,...fields}]);
+     assert.deepEqual(await read(browser),[{...row,...fields}]);
+    }
+    for (const fields of [
+     {[minor]:0}, {[currency]:'YER'}, {[minor]:-1,[currency]:'YER'}, {[minor]:1.5,[currency]:'YER'},
+     {[minor]:Number.MAX_SAFE_INTEGER+1,[currency]:'YER'}, {[minor]:100,[currency]:'yer'}, {[minor]:100,[currency]:'YER\n'}, {[minor]:'100',[currency]:'YER'}
+    ]) {
+     fixture([{...row,...fields}]);
+     await assert.rejects(read(browser),rejected(503));
+    }
+   });
+  }
+  const key = '13200000-0000-4000-8000-000000000001';
+  fixture({...parcel,status:'quoted',quoteMinor:0});
+  await assert.rejects(api.getParcelSubmission(browser,key),rejected(503));
+  fixture({...parcel,status:'quoted'});
+  await assert.rejects(api.getParcelSubmission(browser,key),rejected(503));
+ } finally {
+  global.fetch = originalFetch;
+ }
+});
+
+test('parcel and ride commands reject successful replies about the wrong record', async t => {
+ const api = client('browser');
+ const at = '2026-12-19T00:00:00Z';
+ const base = {id:7,customerPersonId:3,pickupAreaId:1,pickupAddress:'A',dropoffAreaId:2,dropoffAddress:'B',revision:2,createdAt:at,updatedAt:at};
+ const parcel = {...base,recipientName:'Synthetic',parcelDescription:'Fixture',operatorNote:'',status:'cancelled'};
+ const ride = {...base,vehicleClass:'economy',status:'cancelled'};
+ const cases = [
+  ['Customer cancels parcel', parcel, () => api.cancelCustomerParcel(browser,7,{revision:1})],
+  ['Operator quotes parcel', {...parcel,status:'quoted',quoteMinor:0,quoteCurrency:'YER'}, () => api.updateOperatorParcel(browser,7,{revision:1,status:'quoted',quoteMinor:0,quoteCurrency:'YER',operatorNote:''})],
+  ['Customer cancels ride', ride, () => api.cancelCustomerRide(browser,7,{revision:1})],
+  ['Captain accepts ride', {...ride,status:'assigned',captainPersonId:9}, () => api.transitionCaptainRide(browser,7,{revision:1,action:'accept'})]
+ ];
+ try {
+  for (const [name, expected, command] of cases) {
+   await t.test(name, async () => {
+    const requests = fixture({...expected,id:8});
+    await assert.rejects(command(),rejected(503));
+    assert.equal(requests.length,1,'unexpected receipt must not replay a write');
+    fixture(expected);
+    assert.deepEqual(await command(),expected);
+   });
+  }
+ } finally {
+  global.fetch = originalFetch;
+ }
+});
