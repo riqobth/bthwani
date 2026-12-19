@@ -36,3 +36,13 @@ never change stock, assignments or financial records automatically.
   each at its domain owner with permissions, freshness and recovery evidence.
 - Forecasts and optional assistants require separate quality and cost evidence.
   Model activation, paid usage and production release remain owner decisions.
+
+## Verification evidence
+
+At `e971be8`, `pnpm run check:live` passed affected lint, documentation,
+workspace, Go, client and type checks. The clean-source `./dev` qualification
+passed 604 runtime checks, source regeneration/lock parity, recovery and
+cleanup. The runtime checks cover existing integrated journeys. Focused Go and
+client tests cover ranking and stock signals. Interactive visual and native
+device acceptance for the changed screens remains open. Optional native exports
+were not run. No production activation or paid model use was tested.
