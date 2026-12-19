@@ -4,7 +4,7 @@ import {Body,Button,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import Feather from '@expo/vector-icons/Feather';
 import {router} from 'expo-router';
-import {Image,Pressable,View,useWindowDimensions} from 'react-native';
+import {Image,Platform,Pressable,View,useWindowDimensions} from 'react-native';
 import {type StoreCarts} from '../cart/cart';
 import {acceptsOrders,browsePublishedStores,type StoreFilters,type StoreOrder} from './store-search';
 
@@ -31,6 +31,20 @@ function activityIcon(activity:string):Icon{
  if(/سوبر|بقالة|ماركت/.test(activity))return 'shopping-cart';
  if(/صيدلية/.test(activity))return 'plus-circle';
  return 'grid';
+}
+
+function CategoryChip({category,selected,onPress}:{category:string;selected:boolean;onPress:()=>void}){
+ const t=useDesignTheme();
+ const [focused,setFocused]=useState(false);
+ return <Pressable {...(Platform.OS==='web'?{'aria-pressed':selected}:{})} accessibilityRole="button" accessibilityState={{selected}}
+  onPress={onPress} onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
+  style={{backgroundColor:selected?t.tint:t.surface,borderColor:focused?t.focus:selected?t.accent:t.border,borderWidth:1,
+   borderRadius:14,padding:12,minWidth:88,alignItems:'center',gap:6}}>
+  {categoryImage(category)?<Image source={categoryImage(category)} resizeMode="cover"
+   accessibilityLabel="صورة توضيحية للقسم" style={{width:56,height:38,borderRadius:8}}/>:
+   <Feather name={activityIcon(category)} size={23} color={t.accent}/>}
+  <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
+ </Pressable>;
 }
 
 export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
@@ -77,15 +91,8 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
    <Row gap="sm" flexWrap="wrap">
     {['',...categories].map(category=>{
      const selected=(filters.activity??'')===category;
-     return <Pressable key={category||'all'} accessibilityRole="button" accessibilityState={{selected}}
-      onPress={()=>onFilters({...filters,activity:category||undefined})}
-      style={{backgroundColor:selected?t.tint:t.surface,borderColor:selected?t.accent:t.border,borderWidth:1,
-       borderRadius:14,padding:12,minWidth:88,alignItems:'center',gap:6}}>
-      {categoryImage(category)?<Image source={categoryImage(category)} resizeMode="cover"
-       accessibilityLabel="صورة توضيحية للقسم" style={{width:56,height:38,borderRadius:8}}/>:
-       <Feather name={activityIcon(category)} size={23} color={t.accent}/>}
-      <Body align="center" color={selected?'accent':'text'} emphasis={selected?'strong':undefined}>{category||'الكل'}</Body>
-     </Pressable>
+     return <CategoryChip key={category||'all'} category={category} selected={selected}
+      onPress={()=>onFilters({...filters,activity:category||undefined})}/>;
     })}
    </Row>
   </Stack>:null}
@@ -112,11 +119,11 @@ export function MarketplaceResults({allStores,stores,serviceAreas,carts,query,bu
      </Button>
     })}
    </Row>:null}
-   {filterSummary?<Row alignItems="center" gap="sm" flexWrap="wrap">
-    <Body role="status" color="muted">{filterSummary} ({stores.length})</Body>
-    <Button compact variant="ghost" onPress={()=>onFilters({})}>إلغاء التصفية</Button>
-   </Row>:null}
   </Stack>:null}
+  {filterSummary?<Row alignItems="center" gap="sm" flexWrap="wrap">
+   <Body role="status" color="muted">{filterSummary} ({stores.length})</Body>
+   <Button compact variant="ghost" onPress={()=>onFilters({})}>إلغاء التصفية</Button>
+  </Row>:null}
   <Stack gap="md">
    <Row alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>المتاجر المتاحة</SectionTitle></Stack>

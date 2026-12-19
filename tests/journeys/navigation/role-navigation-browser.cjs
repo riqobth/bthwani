@@ -43,6 +43,16 @@ async function run(){
      await c.emulateMedia({colorScheme:'dark'});
      await assertCanvas(c,destination(c,'الرئيسية'),'dark');
      assert.equal(await destination(c,'الرئيسية').getAttribute('aria-pressed'),'true');
+     await c.getByTestId(/^market-store-/).first().waitFor();
+     const categoryChip=c.locator('button[aria-pressed="false"]').filter({hasNotText:/الرئيسية|المتاجر|المفضلة|طلباتي|السلة|حسابي|الكل|الترتيب الافتراضي|حسب الاسم|المتاح أولاً/}).first();
+     if(await categoryChip.count()){
+      const name=(await categoryChip.textContent())?.trim()??'';
+      await categoryChip.click();
+      await c.locator('button[aria-pressed="true"]').filter({hasText:name}).waitFor();
+      const clear=c.getByRole('button',{name:'إلغاء التصفية',exact:true});
+      await clear.waitFor();
+      await clear.click();
+     }
     }
     await destination(c,'المتاجر').focus();
     await c.keyboard.press('Enter');
@@ -56,7 +66,8 @@ async function run(){
    await p.goto(captain);
    await p.getByLabel('البريد الإلكتروني').fill(email);
    await p.getByLabel('كلمة المرور').fill(password);
-   await p.getByRole('button',{name:'دخول',exact:true}).click();
+   if(width===1200)await p.getByLabel('كلمة المرور').press('Enter');
+   else await p.getByRole('button',{name:'دخول',exact:true}).click();
    await p.getByText('المهمة الحالية',{exact:true}).waitFor();
    await assertCanvas(p,destination(p,'المهمة'),width===320?'dark':'light');
    if(width===320){

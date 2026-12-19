@@ -6,7 +6,7 @@ Session,
 WalletBalance,
 } from "@bthwani/api-client";
 import { formatMoney,ServiceError } from "@bthwani/api-client";
-import { Body,Button,Stack } from "@bthwani/ui-expo/components";
+import { Body,Button,SectionTitle,Stack } from "@bthwani/ui-expo/components";
 import { DeliveryBoard,partialBoardRead,type Client } from "@bthwani/ui-expo/delivery-board";
 import { router,useGlobalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -83,7 +83,14 @@ export default function Customer() {
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;
-    if(!Number.isSafeInteger(id))return <Body role="alert">رابط دعم الطلب غير صالح.</Body>;
+    if(!Number.isSafeInteger(id))return (
+      <Stack padding="lg">
+        <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+          <Body role="alert" color="warning">رابط دعم الطلب غير صالح.</Body>
+          <Button variant="secondary" onPress={()=>router.replace('/')}>العودة إلى الرئيسية</Button>
+        </Stack>
+      </Stack>
+    );
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
@@ -122,8 +129,8 @@ export default function Customer() {
         account!=='1'&&orders!=='1'?null:rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
-              {account==='1'?<Stack gap="md">
-               <Body emphasis="strong">حسابي</Body>
+              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+               <SectionTitle>حسابي</SectionTitle>
                <Button variant="secondary" onPress={()=>router.replace({pathname:'/',params:{support:'1'}})}>دعم الطلبات والإشعارات</Button>
               </Stack>:null}
               {account==='1'?<AddressesPanel
@@ -148,11 +155,14 @@ export default function Customer() {
                   </Body>
                 </Stack>
               ) : null}
-              {account==='1'?wallet.map((w) => (
+              {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="sm">
+               <SectionTitle>المحفظة</SectionTitle>
+               {wallet.length?wallet.map((w) => (
                 <Body key={w.accountId}>
                   الرصيد المتاح {formatMoney(w.balanceMinor,w.currency)}
                 </Body>
-              )):null}
+               )):!unavailable.includes("المحفظة")?<Body color="muted">لا يوجد رصيد متاح حاليًا.</Body>:null}
+              </Stack>:null}
               {orders==='1'&&reader.scope ? (
                 <CustomerOrders key={reader.scope} client={reader.client} session={reader.session} filter={orderFilter} onFilter={setOrderFilter}
                   cursors={orderPages?.scope===reader.scope?orderPages.cursors:[]}

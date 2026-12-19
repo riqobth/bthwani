@@ -1,4 +1,4 @@
-import { layout,spacing } from '@bthwani/design-tokens';
+import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
 import { Alert,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
 import {useState} from 'react';
 import {OperatorIcon} from '../ui/OperatorIcon';
@@ -88,7 +88,7 @@ export function App() {
   }
 
   const navigate=(key:string,caseId?:number)=>{setActive(key);setDrawer(false);setSearch("");setOverviewStore(undefined);setSupportTarget(key==="support"?caseId:undefined);window.scrollTo({top:0});};
-  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:token.colorPrimary}}>
+  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+operatorBrand+')'}}>
    <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
     <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
     <div style={{fontSize:14}}>لوحة المشغل</div>
@@ -110,7 +110,7 @@ export function App() {
         height:'auto',lineHeight:'normal',padding:spacing.lg,display:'flex',alignItems:'center',
         justifyContent:'space-between',gap:spacing.md,flexWrap:'wrap'}}>
         <div className="operator-header-start">
-         {!screens.lg?<Button aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
+         {!screens.lg?<Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="فتح القائمة" icon={<OperatorIcon name="menu"/>} onClick={()=>setDrawer(true)}/>:null}
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
@@ -127,7 +127,7 @@ export function App() {
          </AutoComplete>
         </div>
         <Space wrap>
-         <Tooltip title="حالات الدعم المفتوحة"><Button aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Tooltip>
+         <Tooltip title="حالات الدعم المفتوحة"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Tooltip>
          <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
           onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
           <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>

@@ -15,6 +15,15 @@ async function run(){
    await page.getByRole('button',{name:'دخول',exact:true}).click();
    const action=page.getByRole('button',{name:'عرض تفاصيل طلبات بانتظار التسوية',exact:true});
    await action.waitFor();
+   const supportButton=page.getByRole('button',{name:'حالات الدعم',exact:true});
+   const supportBox=await supportButton.boundingBox();
+   assert.ok(supportBox&&supportBox.width>=44&&supportBox.height>=44,
+    width+'px Operator support header button must be at least 44x44 CSS pixels: '+JSON.stringify(supportBox));
+   if(width<992){
+    const menuBox=await page.getByRole('button',{name:'فتح القائمة',exact:true}).boundingBox();
+    assert.ok(menuBox&&menuBox.width>=44&&menuBox.height>=44,
+     width+'px Operator menu header button must be at least 44x44 CSS pixels: '+JSON.stringify(menuBox));
+   }
    if(width<=430){
     const columns=await page.locator('.operator-metrics').evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/));
     assert.equal(columns.length,2,'Operator metrics must keep two compact columns');
