@@ -1,6 +1,6 @@
 import type { CatalogItem,CreateCatalogItemInput,CreateSharedOfferInput,UpdateCatalogItemInput } from '@bthwani/api-client';
 import { formatMoney,parseIntegerInput } from '@bthwani/api-client';
-import { Body,Button,Field,ItemTitle,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Body,Button,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useMemo,useRef,useState } from 'react';
 import {Platform} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
@@ -121,12 +121,17 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Body role="status">{filtered.length} من {items.length} صنف</Body>
     {listLocked?<Body>أغلق محرر الصنف لتغيير البحث أو الصفحة.</Body>:null}
    </Stack>
-   <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
-   {orderOpen?<Stack gap="xs">
+   <Row alignItems="center" gap="sm" flexWrap="wrap">
+    <Button variant="secondary" expanded={orderOpen} onPress={()=>setOrderOpen(v=>!v)}>ترتيب الكتالوج</Button>
+    {order!=='original'?<Body size="caption" color="accent" background="tint" radius="small" padding="xs" emphasis="strong">
+     {{original:'الترتيب الأصلي',name:'حسب الاسم',quantity:'الأقل مخزونًا أولًا'}[order]}
+    </Body>:null}
+   </Row>
+   {orderOpen?<Row gap="xs" flexWrap="wrap">
     {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['quantity','الأقل مخزونًا أولًا']] as const).map(([value,label])=>
-     <Button key={value} selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
+     <Button key={value} compact selected={order===value} disabled={listLocked} variant={order===value?'tonal':'ghost'}
       onPress={()=>{setOrder(value);setPage(0);setActionsId(null);onCloseStock();setOrderOpen(false)}}>{label}</Button>)}
-   </Stack>:null}
+   </Row>:null}
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Body>توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Body>:null}
@@ -137,9 +142,14 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <Body role="status">لا توجد نتائج مطابقة للبحث.</Body>
    ) : (
     visible.items.map(item => (
-     <Stack key={item.id} testID={"catalog-offer-"+item.id} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+     <Stack key={item.id} testID={"catalog-offer-"+item.id} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
       <ItemTitle>{item.title}</ItemTitle>
       <Body size="caption">{item.unit} · {formatMoney(item.priceMinor,item.currency)} · المخزون {item.stockQty} · {item.available?'متاح':'متوقف'}</Body>
+      <Row gap="xs" flexWrap="wrap">
+       <Body size="caption" color={item.available?'success':'warning'} background={item.available?'successSurface':'warningSurface'} radius="small" padding="xs" emphasis="strong">{item.available?'متاح للبيع':'موقوف مؤقتًا'}</Body>
+       {item.stockQty===0?<Body size="caption" color="danger" background="dangerSurface" radius="small" padding="xs" emphasis="strong">نفد المخزون</Body>:
+        item.stockQty<=3?<Body size="caption" color="warning" background="warningSurface" radius="small" padding="xs" emphasis="strong">مخزون منخفض</Body>:null}
+      </Row>
       <Stack flexDirection="row" flexWrap="wrap" gap="sm">
        {editingId!==item.id?<Button disabled={busy||editingId!==null} onPress={()=>setEditingId(item.id)}>تحرير العرض — {item.title}</Button>:null}
        <Button disabled={busy} onPress={()=>onStock(item.id)}>عرض المخزون — {item.title}</Button>
