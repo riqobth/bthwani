@@ -1,4 +1,5 @@
 import {LedgerTables} from './LedgerTables';
+import {CodCustodyPanel} from './CodCustodyPanel';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {CommissionSettings} from './CommissionSettings';
 import { useCallback, useEffect, useState } from 'react';
@@ -245,6 +246,7 @@ export function LedgerOverviewPanel({
       <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
        storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
        onSave={handleSaveCommission}/>
+      <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <LedgerTables accounts={accounts} entries={entries} loading={loading}/>
     </Space>
   );

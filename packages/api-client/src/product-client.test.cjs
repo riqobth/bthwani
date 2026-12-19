@@ -2423,3 +2423,47 @@ test('content banner operations validate target routes, shapes, and receipt ids'
   global.fetch = originalFetch;
  }
 });
+
+test('COD custody endpoints validate inputs, receipts, and handover states', async () => {
+ try {
+  const api = client('browser');
+  const reqId = '11111111-1111-4111-8111-111111111111';
+  const collected = {
+   orderId: 5,
+   captainPersonId: 9,
+   storeId: 2,
+   currency: 'YER',
+   amountMinor: 2500,
+   status: 'collected',
+   collectEntryId: 41,
+   collectedAt: '2026-12-19T12:00:00Z',
+   handoverEntryId: null,
+   handedOverAt: null,
+  };
+  const handed = {
+   ...collected,
+   status: 'handed_over',
+   handoverEntryId: 42,
+   handedOverAt: '2026-12-19T14:00:00Z',
+  };
+  const reqs = fixture(collected);
+  await assert.rejects(api.recordCaptainCodCollection(browser, 0, reqId), rejected(400));
+  await assert.rejects(api.recordCaptainCodCollection(browser, 5, 'bad-uuid'), rejected(400));
+  assert.equal(reqs.length, 0);
+  assert.deepEqual(await api.recordCaptainCodCollection(browser, 5, reqId), collected);
+  fixture({ balances: [{ currency: 'YER', balanceMinor: 2500 }], pendingOrders: [{ orderId: 6, storeId: 2, currency: 'YER', totalMinor: 1200 }], records: [collected] });
+  const summary = await api.captainCodCustody(browser);
+  assert.equal(summary.balances[0].balanceMinor, 2500);
+  assert.equal(summary.pendingOrders[0].orderId, 6);
+  fixture({ ...collected, handoverEntryId: 42 });
+  await assert.rejects(api.recordCaptainCodCollection(browser, 5, reqId), rejected(503));
+  fixture([collected]);
+  assert.equal((await api.operatorCodCustody(browser)).length, 1);
+  fixture(collected);
+  await assert.rejects(api.settleOperatorCodHandover(browser, 5, reqId), rejected(503));
+  fixture(handed);
+  assert.equal((await api.settleOperatorCodHandover(browser, 5, reqId)).status, 'handed_over');
+ } finally {
+  global.fetch = originalFetch;
+ }
+});

@@ -127,6 +127,17 @@ func (q *Queries) HoldOrderPayment(ctx context.Context, arg HoldOrderPaymentPara
 	return entry_id, err
 }
 
+const listCaptainCodCustody = `-- name: ListCaptainCodCustody :one
+SELECT finance.list_captain_cod_custody($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListCaptainCodCustody(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listCaptainCodCustody, subject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listCustomerWallets = `-- name: ListCustomerWallets :many
 SELECT account_id, currency, balance_minor
 FROM finance.customer_wallets WHERE provider_subject = $1 ORDER BY currency
@@ -209,6 +220,17 @@ func (q *Queries) ListMerchantWallets(ctx context.Context, providerSubject pgtyp
 		return nil, err
 	}
 	return items, nil
+}
+
+const listOperatorCodCustody = `-- name: ListOperatorCodCustody :one
+SELECT finance.list_operator_cod_custody($1::uuid)::jsonb AS result
+`
+
+func (q *Queries) ListOperatorCodCustody(ctx context.Context, operatorSubject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listOperatorCodCustody, operatorSubject)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const listOperatorLedgerAccounts = `-- name: ListOperatorLedgerAccounts :many
@@ -375,6 +397,24 @@ func (q *Queries) ReadReturnPaymentEvidence(ctx context.Context, arg ReadReturnP
 	return page, err
 }
 
+const recordCodCollection = `-- name: RecordCodCollection :one
+SELECT finance.record_cod_collection($1::uuid,$2::bigint,
+ $3::uuid)::jsonb AS result
+`
+
+type RecordCodCollectionParams struct {
+	Subject     pgtype.UUID
+	TargetOrder int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) RecordCodCollection(ctx context.Context, arg RecordCodCollectionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordCodCollection, arg.Subject, arg.TargetOrder, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const releaseOrderHold = `-- name: ReleaseOrderHold :one
 SELECT finance.release_order_hold($1::uuid, $2::bigint)::bigint AS entry_id
 `
@@ -407,6 +447,24 @@ func (q *Queries) SetStoreCommission(ctx context.Context, arg SetStoreCommission
 	var store_id int64
 	err := row.Scan(&store_id)
 	return store_id, err
+}
+
+const settleCodHandover = `-- name: SettleCodHandover :one
+SELECT finance.settle_cod_handover($1::uuid,$2::bigint,
+ $3::uuid)::jsonb AS result
+`
+
+type SettleCodHandoverParams struct {
+	OperatorSubject pgtype.UUID
+	TargetOrder     int64
+	RequestKey      pgtype.UUID
+}
+
+func (q *Queries) SettleCodHandover(ctx context.Context, arg SettleCodHandoverParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, settleCodHandover, arg.OperatorSubject, arg.TargetOrder, arg.RequestKey)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const settleCompletedOrder = `-- name: SettleCompletedOrder :one

@@ -869,6 +869,18 @@ try:
               sql("SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='release_coupon_after_order_close' AND tgrelid='commerce.orders'::regclass) "
                   "AND NOT has_function_privilege('scope_runtime','promotions.release_order_coupon(bigint)','EXECUTE') "
                   "AND NOT has_function_privilege('scope_runtime','commerce.release_coupon_on_order_close()','EXECUTE')")=="t")
+        result=finish(start(migrations,119))
+        if result[0]: print("Captain COD custody migration diagnostic",result[2][-2000:],flush=True)
+        check("v119 installs captain COD custody functions without exposing raw table",
+              result[0]==0 and version()=="119" and
+              sql("SELECT has_function_privilege('scope_runtime','finance.record_cod_collection(uuid,bigint,uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.list_captain_cod_custody(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.list_operator_cod_custody(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.settle_cod_handover(uuid,bigint,uuid)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','finance.cod_custody_json(finance.cod_custody)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','UPDATE')")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -1,8 +1,8 @@
 import { ServiceError } from '../service-error';
-import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
+import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
-const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.entryId)||
@@ -162,4 +162,54 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
   return item as unknown as ReturnPaymentEvidence;
  });
  return {items,more:value.more};
+}
+
+export function parseCodCustodyRecord(value:unknown):CodCustodyRecord{
+ if(!record(value)||Array.isArray(value)||
+  !storeId(value.orderId)||!storeId(value.captainPersonId)||!storeId(value.storeId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.amountMinor)||!storeId(value.collectEntryId)||
+  (value.status!=='collected'&&value.status!=='handed_over')||
+  typeof value.collectedAt!=='string'||!Number.isFinite(Date.parse(value.collectedAt)))throw new ServiceError(503);
+ const handoverEntryId=value.handoverEntryId===undefined?null:value.handoverEntryId;
+ const handedOverAt=value.handedOverAt===undefined?null:value.handedOverAt;
+ if(value.status==='handed_over'){
+  if(!storeId(handoverEntryId)||typeof handedOverAt!=='string'||!Number.isFinite(Date.parse(handedOverAt)))throw new ServiceError(503);
+ }else if(handoverEntryId!==null||handedOverAt!==null){
+  throw new ServiceError(503);
+ }
+ return {
+  orderId:value.orderId,
+  captainPersonId:value.captainPersonId,
+  storeId:value.storeId,
+  currency:value.currency,
+  amountMinor:value.amountMinor,
+  status:value.status,
+  collectEntryId:value.collectEntryId,
+  collectedAt:value.collectedAt,
+  handoverEntryId:handoverEntryId as number|null,
+  handedOverAt:handedOverAt as string|null,
+ };
+}
+
+export function parseCodCustodyRecords(value:unknown):CodCustodyRecord[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseCodCustodyRecord);
+ if(new Set(rows.map(r=>r.orderId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+
+export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySummary{
+ if(!record(value)||Array.isArray(value)||
+  !Array.isArray(value.balances)||!Array.isArray(value.pendingOrders)||!Array.isArray(value.records))throw new ServiceError(503);
+ const balances:CodCurrencyBalance[]=value.balances.map(b=>{
+  if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||!nonnegativeMinor(b.balanceMinor))throw new ServiceError(503);
+  return {currency:b.currency,balanceMinor:b.balanceMinor};
+ });
+ const pendingOrders:CodPendingOrder[]=value.pendingOrders.map(p=>{
+  if(!record(p)||Array.isArray(p)||!storeId(p.orderId)||!storeId(p.storeId)||typeof p.currency!=='string'||!/^[A-Z]{3}$/.test(p.currency)||!storeId(p.totalMinor))throw new ServiceError(503);
+  return {orderId:p.orderId,storeId:p.storeId,currency:p.currency,totalMinor:p.totalMinor};
+ });
+ const records=parseCodCustodyRecords(value.records);
+ return {balances,pendingOrders,records};
 }

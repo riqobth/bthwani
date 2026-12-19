@@ -23,6 +23,8 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   order_hold: { text: 'حجز طلب', color: 'processing' },
   order_release: { text: 'فك حجز', color: 'warning' },
   order_settle: { text: 'تسوية طلب', color: 'default' },
+  cod_collect: { text: 'تحصيل نقدي COD', color: 'warning' },
+  cod_handover: { text: 'تسليم نقدي COD', color: 'success' },
 };
 
 export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean}){

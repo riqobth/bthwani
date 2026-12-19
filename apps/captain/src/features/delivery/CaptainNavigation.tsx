@@ -3,8 +3,8 @@ import {Pressable,useWindowDimensions,View} from 'react-native';
 import {Body,Button,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
-export type CaptainPage='mission'|'rides'|'parcels'|'history'|'vehicle'|'account';
-const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
+export type CaptainPage='mission'|'rides'|'parcels'|'cod'|'history'|'vehicle'|'account';
+const links=[['mission','المهمة','navigation'],['rides','الرحلات','map'],['parcels','الطرود','package'],['cod','العهدة','briefcase'],['history','سجل المهام','clock'],['vehicle','المركبة','truck'],['account','الحساب','user']] as const;
 
 export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){
  const {width}=useWindowDimensions(),t=useDesignTheme();
@@ -33,8 +33,8 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
  </Stack>;
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
- return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة'}</Title>
-  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
+ return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة'}</Title>
+  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='cod'?'أكّد استلام النقد للطلبات المسلّمة وتابع حالة تسليمه للمشغل.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){

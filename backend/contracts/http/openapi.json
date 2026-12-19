@@ -3339,7 +3339,7 @@
             }
           }
         },
-        "description": "Read only the authenticated Person\u2019s requested or latest checkout journey, with independently recorded Store outcomes. No reservation or payment is created."
+        "description": "Read only the authenticated Person’s requested or latest checkout journey, with independently recorded Store outcomes. No reservation or payment is created."
       },
       "put": {
         "operationId": "SaveCheckoutJourneyStore",
@@ -3578,7 +3578,7 @@
             }
           }
         },
-        "description": "List the authenticated Person\u2019s active immutable Store reviews. No order, reservation or payment is created."
+        "description": "List the authenticated Person’s active immutable Store reviews. No order, reservation or payment is created."
       }
     },
     "/orders/checkout-attempt": {
@@ -3992,7 +3992,7 @@
             }
           }
         },
-        "description": "Explicitly close the authenticated Person\u2019s saved attempt. A committed order remains intact; an uncommitted closed identity cannot create an order later. Repeat closure is safe."
+        "description": "Explicitly close the authenticated Person’s saved attempt. A committed order remains intact; an uncommitted closed identity cannot create an order later. Repeat closure is safe."
       }
     },
     "/orders/{id}/cancel": {
@@ -5915,7 +5915,7 @@
             }
           }
         },
-        "description": "Change only the signed-in active Captain\u2019s availability for new tasks."
+        "description": "Change only the signed-in active Captain’s availability for new tasks."
       }
     },
     "/operator/merchants": {
@@ -23480,6 +23480,293 @@
           }
         }
       }
+    },
+    "/captain/cod-custody": {
+      "get": {
+        "operationId": "GetCaptainCodCustody",
+        "responses": {
+          "200": {
+            "description": "Captain COD escrow balances, pending delivered COD orders, and custody history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptainCodCustodySummary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/captain/deliveries/{id}/cod-collect": {
+      "post": {
+        "operationId": "RecordCaptainCodCollection",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded COD collection receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodCustodyRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/cod-custody": {
+      "get": {
+        "operationId": "ListOperatorCodCustody",
+        "responses": {
+          "200": {
+            "description": "All COD custody records ordered with open collections first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CodCustodyRecord"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/operator/cod-custody/{id}/handover": {
+      "post": {
+        "operationId": "SettleOperatorCodHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CodRequestInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settled COD handover receipt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodCustodyRecord"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -23652,7 +23939,7 @@
             "minLength": 1,
             "maxLength": 100,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "requestId": {
             "type": "string",
@@ -23678,25 +23965,25 @@
             "maxLength": 100,
             "minLength": 1,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
             "description": "Trimmed text without control characters or Unicode replacement character U+FFFD.",
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -23737,22 +24024,22 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "city": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "address": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "activity": {
             "type": "string",
             "maxLength": 80,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "stage": {
             "type": "string",
@@ -23769,7 +24056,7 @@
           "reviewNote": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -23797,7 +24084,7 @@
           "note": {
             "type": "string",
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -24048,13 +24335,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -24101,13 +24388,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -24146,13 +24433,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -24751,7 +25038,9 @@
               "topup",
               "order_hold",
               "order_release",
-              "order_settle"
+              "order_settle",
+              "cod_collect",
+              "cod_handover"
             ]
           },
           "referenceId": {
@@ -24955,7 +25244,7 @@
           },
           "deliverySource": {
             "$ref": "#/components/schemas/DeliverySource",
-            "description": "Pool selected on the order, independent of the Captain\u2019s Store memberships. Present on opt-in when known."
+            "description": "Pool selected on the order, independent of the Captain’s Store memberships. Present on opt-in when known."
           },
           "deliveryArea": {
             "$ref": "#/components/schemas/DeliveryAreaSnapshot",
@@ -25230,7 +25519,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "commissionBps": {
             "type": "integer",
@@ -25472,7 +25761,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "state": {
             "type": "string",
@@ -25551,14 +25840,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$",
             "nullable": true
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "availableBefore": {
             "type": "integer",
@@ -25801,7 +26090,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "availableQty": {
             "type": "integer",
@@ -25958,13 +26247,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 120,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "unit": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "priceMinor": {
             "type": "integer",
@@ -26159,7 +26448,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         },
         "description": "Create a city only from verified operating geography. No cities are preloaded."
@@ -26182,7 +26471,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "active": {
             "type": "boolean"
@@ -26205,7 +26494,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         },
         "description": "Add a named service area under an active city. No geographic boundaries or coverage are implied by the name."
@@ -26223,7 +26512,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "active": {
             "type": "boolean"
@@ -26260,7 +26549,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "active": {
             "type": "boolean"
@@ -26298,7 +26587,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "active": {
             "type": "boolean"
@@ -26338,7 +26627,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "cityActive": {
             "type": "boolean"
@@ -26395,7 +26684,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -26407,7 +26696,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           }
         }
       },
@@ -26439,7 +26728,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -26461,13 +26750,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaActive": {
             "type": "boolean"
@@ -26476,13 +26765,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -26508,7 +26797,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -26520,13 +26809,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -26549,7 +26838,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "serviceAreaId": {
             "type": "integer",
@@ -26561,13 +26850,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 240,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "recipientName": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100,
-            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\ufffd]*$"
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f�]*$"
           },
           "isDefault": {
             "type": "boolean"
@@ -30456,6 +30745,175 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 10000
+          }
+        }
+      },
+      "CodRequestInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "CodCustodyRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "captainPersonId",
+          "storeId",
+          "currency",
+          "amountMinor",
+          "status",
+          "collectEntryId",
+          "collectedAt"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "amountMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "collected",
+              "handed_over"
+            ]
+          },
+          "collectEntryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "collectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "handoverEntryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "handedOverAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "CodPendingOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "storeId",
+          "currency",
+          "totalMinor"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "totalMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "CodCurrencyBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "currency",
+          "balanceMinor"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "balanceMinor": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "CaptainCodCustodySummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "balances",
+          "pendingOrders",
+          "records"
+        ],
+        "properties": {
+          "balances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodCurrencyBalance"
+            }
+          },
+          "pendingOrders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodPendingOrder"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodCustodyRecord"
+            }
           }
         }
       }
