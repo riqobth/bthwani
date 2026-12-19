@@ -25,6 +25,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/customer/src/features/discovery/FavoriteStores.tsx"]), ("favorites",))
         self.assertEqual(select(["backend/cmd/api/main.go"]), ("mission-history", "account-security"))
         self.assertIn("mission-history", select(["apps/captain/src/features/delivery/MissionHistory.tsx"]))
+        self.assertEqual(select(["apps/captain/src/features/delivery/mission-directions.ts"]), ("mission-history",))
         self.assertEqual(select(["apps/captain/src/features/delivery/mission-history-search.ts"]), ("mission-history",))
         self.assertEqual(select(["backend/internal/modules/discovery/module.go"]), ("after-delivery-review", "favorites"))
 

@@ -1149,6 +1149,8 @@ try:
      if os.environ.get('BTHWANI_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-history-browser.cjs'],input=json.dumps([url,c[2:],first_page['items'][0]['orderId'],f_store_id,oid]),text=True,timeout=80,check=True)
       check('Captain history browser shows authorized receipt',True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-directions-browser.cjs'],input=json.dumps([url,c[2:]]),text=True,timeout=80,check=True)
+      check('Captain directions require confirmation before synthetic map handoff',True)
      check('revoked Captain cannot read completed history',call(url,'/operator/captains/3','PUT',{'active':False},token(c[1]))[0]==200 and
        get(history,c[1])==(200,{'items':[],'more':False}))
      return
