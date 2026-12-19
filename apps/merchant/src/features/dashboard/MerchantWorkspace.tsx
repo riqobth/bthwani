@@ -190,7 +190,9 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
  rawSectionRef.current=rawSection;
  const setSection=useCallback((next:WorkspaceSection)=>{
   if((next==='overview'&&rawSectionRef.current===undefined)||rawSectionRef.current===next)return;
-  router.replace(next==='overview'?'/':{pathname:'/',params:{section:next}});
+  // Sections share one authenticated workspace. Update its search param without
+  // replacing the route and losing the selected Store's current readback state.
+  router.setParams({section:next==='overview'?undefined:next});
  },[]);
  const [settingsSection,setSettingsSection]=useState<StoreSettingsSection>('details');
  const [securityOpen,setSecurityOpen]=useState(false);
