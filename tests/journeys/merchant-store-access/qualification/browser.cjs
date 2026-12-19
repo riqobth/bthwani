@@ -254,8 +254,9 @@ async function verify() {
     await page.getByText('استعدنا تعديلاتك غير المحفوظة.',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('العنوان').inputValue(),'عنوان تجريبي');
     assert.equal(await page.getByLabel('اسم المتجر',{exact:true}).inputValue(),renamed);
-    await page.getByText('حفظ التعديلات',{exact:true}).click();
+    await page.getByRole('button',{name:'حفظ التعديلات',exact:true}).click();
     await page.getByText('تم حفظ المسودة.',{exact:true}).waitFor();
+    if(process.argv[2]==='--draft-restore'){console.log('PASS Merchant returns to restored draft editor and saves changes');return;}
     await page.getByText('إرسال للمراجعة',{exact:true}).click();
     await page.getByText('بانتظار المراجعة',{exact:true}).waitFor();
     await page.reload();

@@ -171,6 +171,8 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      setNotice('تغيّرت المسودة. نعرض النسخة الحالية.');
     }
     setSelected(store);
+    setSection('store');
+    setSettingsSection('details');
     try{setAvailability(await client.storeAvailability(s,store.id))}catch{}
     await loadActiveServiceAreas(client);
    }
