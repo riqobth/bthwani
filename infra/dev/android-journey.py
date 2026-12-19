@@ -1,0 +1,154 @@
+"""Read-only Android smoke journeys for the local synthetic preview."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[2]
+PACKAGES = {role: json.loads((ROOT / "apps" / role / "app.json").read_text())["expo"]["android"]["package"]
+            for role in ("customer", "merchant", "captain")}
+
+
+def hierarchy(output):
+    start, end = output.find("<?xml"), output.rfind("</hierarchy>")
+    if start < 0 or end < 0:
+        raise RuntimeError("Android accessibility hierarchy unavailable")
+    return [node.attrib for node in ET.fromstring(output[start:end + 12]).iter("node")]
+
+
+def bounds(value):
+    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", value or "")
+    if not match:
+        return None
+    left, top, right, bottom = map(int, match.groups())
+    return ((left + right) // 2, (top + bottom) // 2) if right > left and bottom > top else None
+
+
+def find(nodes, label, package, clickable=False):
+    return next((bounds(n.get("bounds")) for n in nodes
+                 if n.get("package") == package
+                 and label in (n.get("text"), n.get("content-desc"))
+                 and (not clickable or n.get("clickable") == "true")
+                 and bounds(n.get("bounds")) is not None), None)
+
+
+class Device:
+    def __init__(self, serial):
+        self.serial = serial
+        self.package = ""
+
+    def adb(self, *args):
+        result = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True,
+                                text=True, timeout=25)
+        if result.returncode:
+            raise RuntimeError("ADB command failed")
+        return result.stdout
+
+    def nodes(self):
+        activity = self.adb("shell", "dumpsys", "activity", "activities")
+        resumed = next((line for line in activity.splitlines() if "topResumedActivity=" in line), "")
+        if not resumed:
+            resumed = next((line for line in activity.splitlines() if "mResumedActivity:" in line), "")
+        if not re.search(r"\b" + re.escape(self.package) + r"/", resumed):
+            raise RuntimeError("Expected BTHWANI development client is not foreground")
+        nodes = hierarchy(self.adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        if find(nodes, "Continue", self.package) or find(nodes, "Go home", self.package):
+            raise RuntimeError("Close the Expo development menu before testing")
+        return nodes
+
+    def locate(self, label, clickable=False, scroll=False):
+        for attempt in range(7):
+            nodes = self.nodes()
+            if find(nodes, "البريد الإلكتروني", self.package):
+                raise RuntimeError("Development session missing; sign in to the synthetic preview")
+            point = find(nodes, label, self.package, clickable)
+            if point:
+                return point
+            if scroll and attempt < 6:
+                # Use the device's actual display size for a bounded upward swipe.
+                size = re.search(r"(\d+)x(\d+)", self.adb("shell", "wm", "size"))
+                if not size:
+                    raise RuntimeError("Android display size unavailable")
+                width, height = map(int, size.groups())
+                self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
+                         str(width // 2), str(height * 30 // 100), "450")
+            time.sleep(1)
+        raise RuntimeError(f"Expected native control unavailable: {label}")
+
+    def tap(self, label, scroll=False):
+        x, y = self.locate(label, clickable=True, scroll=scroll)
+        self.adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(2)
+
+    def price(self):
+        for attempt in range(7):
+            for n in self.nodes():
+                text = n.get("text", "")
+                if n.get("package") == self.package and re.search(r"\d[\d,]*\.\d{2} YER\b", text):
+                    return
+            if attempt < 6:
+                size = re.search(r"(\d+)x(\d+)", self.adb("shell", "wm", "size"))
+                if not size:
+                    break
+                width, height = map(int, size.groups())
+                self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
+                         str(width // 2), str(height * 30 // 100), "450")
+                time.sleep(1)
+        raise RuntimeError("No two-decimal YER price found in the synthetic Store")
+
+    def search(self, field, empty, clear):
+        self.tap(field, scroll=True)
+        self.adb("shell", "input", "text", "bthwani-smoke")
+        self.adb("shell", "input", "keyevent", "4")
+        try:
+            self.locate(empty, scroll=True)
+        finally:
+            self.tap(clear, scroll=True)
+
+
+def journey(device, role):
+    device.package = PACKAGES[role]
+    if role == "customer":
+        device.tap("الرئيسية")
+        device.tap("تصفّح المتجر", scroll=True)
+        device.locate("المنتجات المتاحة")
+        device.price()
+        device.search("البحث في منتجات المتجر", "لا توجد منتجات مطابقة للبحث.", "مسح بحث المنتجات")
+        device.price()
+    elif role == "merchant":
+        device.tap("نظرة عامة")
+        device.locate("نظرة عامة")
+        device.tap("المنتجات والمخزون")
+        device.locate("الكتالوج والأسعار", scroll=True)
+        device.price()
+        device.search("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
+        device.price()
+    else:
+        device.tap("المهمة")
+        device.locate("المهمة الحالية", scroll=True)
+        device.tap("سجل المهام")
+        device.locate("راجع مهام التوصيل التي أكملتها.")
+        device.tap("المهمة")
+        device.locate("مركز المهمة")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--serial", required=True, help="Authorized Android device serial")
+    parser.add_argument("--role", choices=PACKAGES, required=True,
+                        help="Foreground development client, opened with ./dev live up ROLE")
+    args = parser.parse_args()
+    try:
+        journey(Device(args.serial), args.role)
+    except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as error:
+        print(f"BLOCKED {args.role}: {error}")
+        return 1
+    print(f"PASS {args.role}: Android read-only journey")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
