@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -248,10 +249,12 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if len(r.URL.Query()["includePickupStock"]) > 1 {
+	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 ||
+		!utf8.ValidString(r.URL.Query().Get("q")) || utf8.RuneCountInString(r.URL.Query().Get("q")) > 120 {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	query := r.URL.Query().Get("q")
 	if params.IncludePickupStock != nil && *params.IncludePickupStock {
 		raw, readErr := a.queries.PublicCatalogueWithPickup(r.Context(), id)
 		var items []httpapi.PublicCatalogItem
@@ -259,7 +262,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, items)
+		httpapi.WriteJSON(w, 200, rankOffers(items, query))
 		return
 	}
 	rows, err := a.queries.ListPublicStoreItems(r.Context(), id)
@@ -279,5 +282,5 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			StockQty:   v.StockQty,
 		})
 	}
-	httpapi.WriteJSON(w, 200, out)
+	httpapi.WriteJSON(w, 200, rankOffers(out, query))
 }

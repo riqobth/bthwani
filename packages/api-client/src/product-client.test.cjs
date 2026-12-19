@@ -2480,3 +2480,20 @@ test('COD custody endpoints validate inputs, receipts, and handover states', asy
   global.fetch = originalFetch;
  }
 });
+
+test('catalog search validates scope and preserves server ranking',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  let requests=fixture([row,{...row,id:12,title:'كيس أرز'}]);
+  const api=client('browser');
+  assert.deepEqual((await api.searchStoreOffers(7,'ارز')).map(x=>x.id),[11,12]);
+  assert.equal(new URL(requests[0].url).searchParams.get('q'),'ارز');
+  assert.equal(new URL(requests[0].url).searchParams.get('includePickupStock'),'true');
+  await assert.rejects(api.searchStoreOffers(0,'a'),rejected(400));
+  await assert.rejects(api.searchStoreOffers(7,'x'.repeat(121)),rejected(400));
+  assert.equal(requests.length,1);
+  fixture([{...row,storeId:8}]);await assert.rejects(api.searchStoreOffers(7,'ارز'),rejected(503));
+  fixture([row,row]);await assert.rejects(api.searchStoreOffers(7,'ارز'),rejected(503));
+  fixture({},503);await assert.rejects(api.searchStoreOffers(7,'ارز'),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

@@ -63,6 +63,15 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return stores;
       }),
+    searchStoreOffers: (id:number, query:string) => bounded(async(signal)=>{
+      if(!storeId(id)||[...query].length>120)throw new ServiceError(400);
+      const r=await api.GET("/public/stores/{id}/items",{signal,params:{path:{id},query:{includePickupStock:true,q:query}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
+      return offers;
+    }),
     shop: (id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

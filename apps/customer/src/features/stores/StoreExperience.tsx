@@ -157,8 +157,29 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
  }
  const cartPanel=review.lines.length?<CartReview key={store.id} api={api} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
- const results=useMemo(()=>browseStoreOffers(offers,query,order,requestedPage),[offers,query,order,requestedPage]);
- function search(value:string){setQuery(value);setRequestedPage(0)}
+ const [searchResult,setSearchResult]=useState<{storeId:number;query:string;ids:number[]}|null>(null);
+ const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
+ const [searchRetry,setSearchRetry]=useState(0);
+ const normalizedQuery=query.trim();
+ // biome-ignore lint/correctness/useExhaustiveDependencies: searchRetry explicitly repeats the failed read.
+ useEffect(()=>{
+  let live=true;
+  if(!normalizedQuery)return ()=>{live=false};
+  const timer=setTimeout(()=>{
+   void api.searchStoreOffers(store.id,normalizedQuery).then(rows=>{
+    if(live){setSearchResult({storeId:store.id,query:normalizedQuery,ids:rows.map(row=>row.id)});setSearchFailed(null)}
+   },()=>{if(live)setSearchFailed({storeId:store.id,query:normalizedQuery})});
+  },250);
+  return ()=>{live=false;clearTimeout(timer)};
+ },[api,store.id,normalizedQuery,searchRetry]);
+ const currentSearch=searchResult?.storeId===store.id&&searchResult.query===normalizedQuery?searchResult:null;
+ const failedSearch=searchFailed?.storeId===store.id&&searchFailed.query===normalizedQuery;
+ const results=useMemo(()=>{
+  const byId=new Map(offers.map(offer=>[offer.id,offer]));
+  const matching=normalizedQuery?(currentSearch?.ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[]})??[]):offers;
+  return browseStoreOffers(matching,'',order,requestedPage);
+ },[offers,normalizedQuery,currentSearch,order,requestedPage]);
+ function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0)}
  return <Stack gap="lg">
   <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
    <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
@@ -205,7 +226,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
     </Row>
     <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={search} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
     {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
-     <Body role="status" color="muted">النتائج {results.count} من {offers.length}</Body>
+     <Body role="status" color="muted">{currentSearch?`النتائج ${results.count} من ${offers.length}`:'البحث في المنتجات'}</Body>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>
     </Row>:null}
     <Row alignItems="center" gap="sm" flexWrap="wrap">
@@ -220,7 +241,10 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
        setOrder(value);setRequestedPage(0);setOrderOpen(false);
       }}>{label}</Button>)}
     </Row>:null}
-    {!results.count?<Stack background="surface" radius="card" padding="lg">
+    {normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
+     <Body role="alert" color="warning">تعذر البحث حاليًا.</Body>
+     <Button variant="secondary" onPress={()=>{setSearchFailed(null);setSearchResult(null);setSearchRetry(n=>n+1)}}>إعادة البحث</Button>
+    </Stack>:normalizedQuery&&!currentSearch?<Body role="status" color="muted">جارٍ البحث…</Body>:!results.count?<Stack background="surface" radius="card" padding="lg">
      <Body role="status" color="muted">{offers.length?'لا توجد منتجات مطابقة للبحث.':'لا توجد منتجات متاحة حاليًا.'}</Body>
     </Stack>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:12}}>
