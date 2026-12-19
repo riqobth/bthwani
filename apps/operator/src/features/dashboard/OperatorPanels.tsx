@@ -1,28 +1,51 @@
-import {AppearanceEditor} from '../appearance/AppearanceEditor';
-import {BannersPanel} from '../content/BannersPanel';
-import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
-import {PromotionsPanel} from '../promotions/PromotionsPanel';
-import {FleetPanel} from '../fleet/FleetPanel';
-import {LogisticsPanel} from '../logistics/LogisticsPanel';
-import {MobilityPanel} from '../mobility/MobilityPanel';
+import { Component, lazy, Suspense, type ReactNode } from "react";
+
 import type {
   Session,
   StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
-import { Tabs } from "antd";
+import { Alert, Button, Space, Spin, Tabs } from "antd";
 import { OperationsOverview } from "./OperationsOverview";
-import { PasswordPanel } from "../auth/PasswordPanel";
-import { CaptainAdmissionPanel } from "../captains/CaptainAdmissionPanel";
-import { LedgerOverviewPanel } from "../finance/LedgerOverviewPanel";
-import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePanel";
-import { WalletCreditPanel } from "../finance/WalletCreditPanel";
-import { ServiceAreaPanel } from "../geography/ServiceAreaPanel";
-import { MerchantAdmissionPanel } from "../merchants/MerchantAdmissionPanel";
-import { PoliciesPanel } from "../policies/PoliciesPanel";
-import { SupportPanel } from "../support/SupportPanel";
-import { StoreReviewModeration } from "../stores/StoreReviewModeration";
-import { StoreReviewQueue } from "../stores/StoreReviewQueue";
+
+// Load each workspace when it is first opened. Tabs retain visited panels.
+const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").then(module => ({ default: module.AppearanceEditor })));
+const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
+const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
+const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
+const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
+const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
+const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
+const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
+const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
+const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
+const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
+const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
+const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
+const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
+const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
+const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
+const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
+
+// A failed workspace download can occur after deployment or a connection
+// interruption. Keep navigation available and offer an explicit reload.
+class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return (
+      <Alert type="warning" showIcon title="تعذر فتح مساحة العمل"
+        description={<Space orientation="vertical">
+          <span>تحقق من الاتصال. قد تؤدي إعادة تحميل الصفحة إلى فقدان التعديلات غير المحفوظة.</span>
+          <Button onClick={() => window.location.reload()}>إعادة تحميل الصفحة</Button>
+        </Space>} />
+    );
+    return this.props.children;
+  }
+}
 
 const BROWSER_SESSION: Session = { mode: "browser" };
 export const sectionDescriptions: Record<string,string> = {
@@ -226,7 +249,11 @@ export function OperatorPanels({
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>
-            {item.children}
+            <WorkspaceBoundary>
+              <Suspense fallback={<div role="status" aria-label="جارٍ تحميل مساحة العمل"><Spin size="large" /></div>}>
+                {item.children}
+              </Suspense>
+            </WorkspaceBoundary>
           </div>
         }))}
       />

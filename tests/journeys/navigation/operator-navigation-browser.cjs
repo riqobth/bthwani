@@ -1,5 +1,6 @@
 // Synthetic local Operator. Credentials are supplied on stdin.
 const {readFileSync}=require('node:fs');
+const path=require('node:path');
 const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 async function run(){
@@ -8,7 +9,21 @@ async function run(){
  const browser=await launchBrowser();
  try{
   for(const width of [320,430,1200]){
-   const page=await browser.newPage({viewport:{width,height:850},colorScheme:width===320?"dark":"light"});
+   const page=await browser.newPage({viewport:{width,height:850},colorScheme:width===320?"dark":"light",
+    ...(process.env.BTHWANI_OPERATOR_DIST?{serviceWorkers:'block'}:{})});
+   if(process.env.BTHWANI_OPERATOR_DIST){
+    const root=path.resolve(process.env.BTHWANI_OPERATOR_DIST);
+    await page.route(url+'/**',route=>{
+     const pathname=new URL(route.request().url()).pathname;
+     if(pathname==='/')return route.fulfill({path:path.join(root,'index.html')});
+     if(pathname.startsWith('/assets/')){
+      const file=path.resolve(root,'.'+pathname);
+      assert.ok(file.startsWith(root+path.sep));
+      return route.fulfill({path:file});
+     }
+     return route.continue();
+    });
+   }
    await page.goto(url);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
@@ -58,7 +73,13 @@ async function run(){
     await page.getByRole('button',{name:'تحديث القائمة',exact:true}).waitFor();
     await page.goBack();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+    if(process.env.BTHWANI_OPERATOR_DIST)
+     await page.route('**/assets/PoliciesPanel-*.js',route=>route.abort(),{times:1});
     await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
+    if(process.env.BTHWANI_OPERATOR_DIST){
+     await page.getByText('تعذر فتح مساحة العمل',{exact:true}).waitFor();
+     await page.getByRole('button',{name:'إعادة تحميل الصفحة',exact:true}).click();
+    }
     await page.getByRole('heading',{name:'السياسات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/policies');
     await page.getByText('العمولات والاتفاقيات',{exact:true}).waitFor();

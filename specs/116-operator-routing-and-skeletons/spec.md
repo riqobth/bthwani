@@ -9,3 +9,17 @@
 - Navigating to an Operator section updates `window.location.hash`; reloading keeps the same section heading; browser Back returns to the previous section.
 - Invalid or unknown hash routes fall back safely to `overview` without crashing or exposing unauthorized data.
 - `pnpm run check:fast`, `pnpm --filter @bthwani/operator run build:web`, and affected Playwright browser journeys pass against the running local `preview` environment.
+
+## Workspace loading
+
+Operator loads secondary workspaces when opened. Visited panels retain their
+state through the existing tabs. A failed workspace download leaves navigation
+available and offers an explicit reload with a warning about unsaved edits.
+The built Web navigation journey can use `BTHWANI_OPERATOR_DIST` to verify
+production chunks and download failure recovery. It blocks service workers
+for that interception test. PWA behavior has its own verification.
+
+The initial minified build chunk decreased from 1,407.71 kB to 1,213.93 kB
+in the local build. The built navigation journey passed at 320, 430 and
+1200 pixels, including a failed policy download and reload. The remaining
+large shared chunk warrants further measurement before additional splitting.
