@@ -283,6 +283,7 @@ export function useMerchantCatalog({
        if(command.kind==='create')await client.createPurchaseOrder(session,command.storeId,command.itemId,command.input);
        else if(command.kind==='supplier')await client.createSupplier(session,command.storeId,command.input);
        else if(command.kind==='supplier-status')await client.setSupplierActive(session,command.storeId,command.input.supplierId,command.input.revision,command.input.active);
+       else if(command.kind==='cancel')await client.cancelPurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
        else{
         if(command.lot)await client.receivePurchaseLot(session,command.storeId,command.itemId,command.orderId,{...command.input,...command.lot});
         else await client.receivePurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);

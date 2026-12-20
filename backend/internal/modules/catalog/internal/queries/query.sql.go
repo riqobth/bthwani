@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const cancelPurchaseOrder = `-- name: CancelPurchaseOrder :one
+SELECT inventory.cancel_purchase_order($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::integer)::jsonb AS cancellation
+`
+
+type CancelPurchaseOrderParams struct {
+	Subject       pgtype.UUID
+	TargetStore   int64
+	TargetOffer   int64
+	OrderKey      pgtype.UUID
+	RequestKey    pgtype.UUID
+	TargetStock   pgtype.UUID
+	ExpectedUnits int32
+}
+
+func (q *Queries) CancelPurchaseOrder(ctx context.Context, arg CancelPurchaseOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, cancelPurchaseOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.TargetStock,
+		arg.ExpectedUnits,
+	)
+	var cancellation []byte
+	err := row.Scan(&cancellation)
+	return cancellation, err
+}
+
 const catalogueProposalCandidates = `-- name: CatalogueProposalCandidates :one
 SELECT catalog.proposal_candidates($1::uuid,$2::bigint,
  $3::text,$4::bigint)::jsonb AS result

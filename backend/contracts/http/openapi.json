@@ -26832,6 +26832,85 @@
         }
       }
     },
+    "/stores/{id}/items/{itemId}/purchase-orders/{orderId}/cancel": {
+      "post": {
+        "operationId": "CancelStoreItemPurchaseOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recorded result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseOrderCancellation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Conflicting state"
+          },
+          "503": {
+            "description": "Outcome unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrderCancellationInput"
+              }
+            }
+          }
+        },
+        "description": "Cancel the unreceived remainder. Repeating the same request is safe."
+      }
+    },
     "/logistics/parcels/{id}/approve-quote": {
       "post": {
         "operationId": "ApproveCustomerParcelQuote",
@@ -37003,10 +37082,17 @@
           {
             "type": "object",
             "required": [
-              "received"
+              "received",
+              "cancelled"
             ],
             "properties": {
               "received": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "cancelled": {
                 "type": "integer",
                 "format": "int32",
                 "minimum": 0,
@@ -37748,6 +37834,66 @@
           },
           "lot": {
             "$ref": "#/components/schemas/PurchaseLot"
+          }
+        }
+      },
+      "PurchaseOrderCancellationInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "stockId",
+          "quantity"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "PurchaseOrderCancellation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "orderId",
+          "stockId",
+          "cancelled",
+          "recordedAt"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "stockId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

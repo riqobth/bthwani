@@ -3007,6 +3007,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/purchase-orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancel the unreceived remainder. Repeating the same request is safe. */
+        post: operations["CancelStoreItemPurchaseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/logistics/parcels/{id}/approve-quote": {
         parameters: {
             query?: never;
@@ -5438,6 +5455,8 @@ export interface components {
         PurchaseOrderProgress: components["schemas"]["PurchaseOrder"] & {
             /** Format: int32 */
             received: number;
+            /** Format: int32 */
+            cancelled: number;
         };
         ApproveParcelQuoteInput: {
             /** Format: int64 */
@@ -5639,6 +5658,26 @@ export interface components {
         PurchaseLotReceipt: {
             receipt: components["schemas"]["StockReceipt"];
             lot: components["schemas"]["PurchaseLot"];
+        };
+        PurchaseOrderCancellationInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+        };
+        PurchaseOrderCancellation: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            cancelled: number;
+            /** Format: date-time */
+            recordedAt: string;
         };
     };
     responses: never;
@@ -21362,6 +21401,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CancelStoreItemPurchaseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseOrderCancellationInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrderCancellation"];
                 };
             };
             /** @description Invalid input */

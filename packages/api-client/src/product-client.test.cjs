@@ -2800,3 +2800,23 @@ test('ledger entry reconciliation validates exact totals, status and scope',asyn
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('purchase cancellation validates scope and rejects malformed receipts',async()=>{
+ const api=client('browser');
+ const id='12345678-1234-4234-8234-123456789012';
+ const stock='12345678-1234-4234-8234-123456789013';
+ const request='12345678-1234-4234-8234-123456789014';
+ const input={requestId:request,stockId:stock,quantity:2};
+ const receipt={requestId:request,stockId:stock,orderId:id,cancelled:2,recordedAt:'2026-12-20T00:00:00Z'};
+ try{
+  const calls=fixture(receipt);
+  assert.deepEqual(await api.cancelPurchaseOrder(browser,5,7,id,input),receipt);
+  assert.equal(new URL(calls[0].url).pathname,'/stores/5/items/7/purchase-orders/'+id+'/cancel');
+  for(const invalid of [{...receipt,stockId:id},{...receipt,orderId:stock},{...receipt,cancelled:0},{...receipt,recordedAt:'invalid'}]){
+   fixture(invalid);await assert.rejects(api.cancelPurchaseOrder(browser,5,7,id,input),rejected(503));
+  }
+  const blocked=fixture(receipt);
+  await assert.rejects(api.cancelPurchaseOrder(browser,5,7,id,{...input,requestId:'bad'}),rejected(400));
+  assert.equal(blocked.length,0);
+ }finally{global.fetch=originalFetch}
+});

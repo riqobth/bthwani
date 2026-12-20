@@ -28,6 +28,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
  const [lots,setLots]=useState<PurchaseLot[]|null>(null);
  const [quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[review,setReview]=useState(false);
+ const [cancelTarget,setCancelTarget]=useState<PurchaseOrderProgress|null>(null);
  const [message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
  const recovery=actions.recovery(itemId,stockId);
@@ -36,7 +37,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
  const units=parseIntegerInput(quantity,1,2147483647);
  const blocked=busy||running||recovery!==null;
  const valid=units!==null&&supportsMerchantRequestId()&&(selected?
-  !!order&&units<=order.quantity-order.received&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{})})&&(!branch||!!branchName)&&
+  !!order&&units<=order.quantity-order.received-order.cancelled&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{})})&&(!branch||!!branchName)&&
    (!lotEnabled||validPurchaseLotInput({requestId:stockId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{}),lotCode,...(expiry?{expiresOn:expiry}:{})})):
   !!supplier&&validPurchaseOrderInput({requestId:stockId,supplier:supplier.name,supplierId:supplier.id,quantity:units}));
  async function load(before?:string){
@@ -52,12 +53,12 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   lock.current=true;setRunning(true);setReview(false);setSupplierReview(false);setMessage('');
   try{
    await actions.submit(command);
-   setQuantity('');setReference('');setSelected(null);setStatusTarget(null);
+   setQuantity('');setReference('');setSelected(null);setStatusTarget(null);setCancelTarget(null);
    if(command.kind==='supplier'||command.kind==='supplier-status'){
     setSupplierName('');setSupplierId(null);await loadSuppliers();setMessage('تم تحديث الموردين.');
    }else{
     setLotEnabled(false);setLotCode('');setExpiry('');
-    setMessage(command.kind==='create'?'سُجّل أمر الشراء.':'سُجّل استلام أمر الشراء.');await load();
+    setMessage(command.kind==='create'?'سُجّل أمر الشراء.':command.kind==='cancel'?'أُلغي المتبقي من أمر الشراء.':'سُجّل استلام أمر الشراء.');await load();
    }
   }catch(error){
    setMessage(error instanceof ServiceError&&[400,409].includes(error.status)?
@@ -117,8 +118,18 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locatio
   <Button variant="secondary" disabled={busy||running} onPress={()=>load()}>{rows?'تحديث الأوامر':'عرض أوامر الشراء'}</Button>
   {rows?.map(p=><Stack key={p.id} gap="xs">
    <Body>{p.supplier} · استُلم {p.received} من {p.quantity} {p.unit}</Body>
-   {p.received<p.quantity?<Button variant="secondary" disabled={blocked} onPress={()=>choose(p.id)}>استلام من هذا الأمر</Button>:null}
+   {p.cancelled>0?<Body>أُلغي المتبقي · {p.cancelled} {p.unit}</Body>:null}
+   {p.received+p.cancelled<p.quantity?<>
+    <Button variant="secondary" disabled={blocked} onPress={()=>{setCancelTarget(null);choose(p.id)}}>استلام من هذا الأمر</Button>
+    <Button variant="ghost" disabled={blocked||!supportsMerchantRequestId()} onPress={()=>{choose(null);setCancelTarget(p);setReview(false)}}>إلغاء المتبقي</Button>
+   </>:null}
   </Stack>)}
+  {cancelTarget?<Stack gap="sm">
+   <Body>إلغاء {cancelTarget.quantity-cancelTarget.received-cancelTarget.cancelled} {cancelTarget.unit} المتبقية من أمر {cancelTarget.supplier}؟</Body>
+   <Button disabled={blocked||!supportsMerchantRequestId()} onPress={()=>void run({storeId,itemId,stockId,kind:'cancel',orderId:cancelTarget.id,
+    input:{requestId:merchantRequestId(),stockId,quantity:cancelTarget.quantity-cancelTarget.received-cancelTarget.cancelled}})}>تأكيد إلغاء المتبقي</Button>
+   <Button variant="secondary" disabled={blocked} onPress={()=>setCancelTarget(null)}>رجوع</Button>
+  </Stack>:null}
   {rows?.length&&rows.length%100===0?<Button variant="secondary" disabled={busy||running} onPress={()=>load(rows.at(-1)?.id)}>عرض أوامر أقدم</Button>:null}
   {rows&&!rows.length?<Body>لا توجد أوامر شراء لهذا الصنف.</Body>:null}
   {selected?<Body>استلام من {order?.supplier??'أمر الشراء'}</Body>:<Body>المورد المختار · {supplier?.name??'لم يُحدد'}</Body>}

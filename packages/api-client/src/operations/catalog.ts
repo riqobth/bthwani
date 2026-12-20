@@ -114,6 +114,19 @@ export function catalogOperations(context: ClientContext) {
       if(order.storeId!==id||order.itemId!==itemId||order.requestId!==body.requestId||order.supplier!==body.supplier||order.quantity!==body.quantity||order.supplierId!==body.supplierId)throw new ServiceError(503);
       return order;
     }),
+    cancelPurchaseOrder:(s:Session,id:number,itemId:number,orderId:string,body:{requestId:string;stockId:string;quantity:number})=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||!record(body)||Object.keys(body).length!==3||
+        !isNonNilUuid(body.requestId)||!isNonNilUuid(body.stockId)||!Number.isInteger(body.quantity)||
+        body.quantity<1||body.quantity>2147483647)throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/cancel',{
+        signal,headers:writeHeaders(s),params:{path:{id,itemId,orderId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const out=r.data;
+      if(!record(out)||Object.keys(out).length!==5||out.requestId!==body.requestId||out.orderId!==orderId||out.stockId!==body.stockId||
+        out.cancelled!==body.quantity||typeof out.recordedAt!=='string'||
+        !Number.isFinite(Date.parse(out.recordedAt)))throw new ServiceError(503);
+      return out;
+    }),
     receivePurchaseOrder:(s:Session,id:number,itemId:number,orderId:string,body:StockReceiptInput)=>bounded(async(signal)=>{
       if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||!validStockReceiptInput(body))throw new ServiceError(400);
       const r=await api.POST('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/receipts',{

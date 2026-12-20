@@ -164,11 +164,11 @@ export function parsePurchaseOrder(value:unknown):import('../contracts').Purchas
 export function parsePurchaseOrders(value:unknown):import('../contracts').PurchaseOrderProgress[]{
  if(!Array.isArray(value)||value.length>100)fail();
  return value.map(row=>{
-  if(!record(row)||!qty(row.received))fail();
-  const {received,...rest}=row;
+  if(!record(row)||!qty(row.received)||!qty(row.cancelled))fail();
+  const {received,cancelled,...rest}=row;
   const order=parsePurchaseOrder(rest);
-  if(received>order.quantity)fail();
-  return {...order,received};
+  if(received+cancelled>order.quantity)fail();
+  return {...order,received,cancelled};
  });
 }
 

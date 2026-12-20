@@ -83,6 +83,32 @@ async function verify(){
   await panel.getByRole('button',{name:'عرض دفعات الاستلام',exact:true}).click();
   await panel.getByText(new RegExp('LOT-BROWSER · 1 · 2090-12-31 · '+deliveryReference)).waitFor();
   console.log('PASS purchase lot receipt and lost-response recovery');
+  const purchased=panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3'));
+  await purchased.locator('..').getByRole('button',{name:'إلغاء المتبقي',exact:true}).click();
+  const cancelPath=/\/purchase-orders\/[^/]+\/cancel$/;
+  let cancelInput,cancelResult;
+  await page.route(cancelPath,async route=>{
+   cancelInput=route.request().postDataJSON();
+   const result=await route.fetch();
+   assert.equal(result.status(),200);
+   cancelResult=await result.json();
+   await route.abort();
+  });
+  await panel.getByRole('button',{name:'تأكيد إلغاء المتبقي',exact:true}).click();
+  await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
+  await page.unroute(cancelPath);
+  await page.reload();
+  panel=await inspect();
+  const cancelResponse=page.waitForResponse(r=>cancelPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
+  await panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true}).click();
+  const replay=await cancelResponse;
+  assert.equal(replay.status(),200);
+  assert.deepEqual(replay.request().postDataJSON(),cancelInput);
+  assert.deepEqual(await replay.json(),cancelResult);
+  assert.equal(cancelResult.cancelled,2);
+  await panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).locator('..')
+   .getByText('أُلغي المتبقي · 2 '+receipt.receipt.unit,{exact:true}).waitFor();
+  console.log('PASS purchase remainder cancellation and lost-response recovery');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error('Purchase order browser:',e.message);process.exitCode=1});

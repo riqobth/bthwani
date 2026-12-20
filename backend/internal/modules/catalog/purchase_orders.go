@@ -105,7 +105,8 @@ func (a Catalog) ListStoreItemPurchaseOrders(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	for _, p := range out {
-		if p.StoreId != store || p.ItemId != item || p.Quantity < 1 || p.Received < 0 || p.Received > p.Quantity {
+		if p.StoreId != store || p.ItemId != item || p.Quantity < 1 || p.Received < 0 || p.Cancelled < 0 ||
+			int64(p.Received)+int64(p.Cancelled) > int64(p.Quantity) {
 			httpapi.WriteError(w, 503)
 			return
 		}
@@ -148,4 +149,39 @@ func (a Catalog) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Re
 		return
 	}
 	httpapi.WriteJSON(w, 200, receipt)
+}
+
+func (a Catalog) CancelStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || order == uuid.Nil || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity"}, nil)
+	request, requestOK := stockUUID(fields["requestId"])
+	stock, stockOK := stockUUID(fields["stockId"])
+	quantity, quantityOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
+	if !ok || !requestOK || !stockOK || !quantityOK {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CancelPurchaseOrder(r.Context(), queries.CancelPurchaseOrderParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+		OrderKey: pgtype.UUID{Bytes: order, Valid: true}, RequestKey: pgtype.UUID{Bytes: request, Valid: true},
+		TargetStock:   pgtype.UUID{Bytes: stock, Valid: true},
+		ExpectedUnits: quantity,
+	})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var out httpapi.PurchaseOrderCancellation
+	if json.Unmarshal(raw, &out) != nil || out.RequestId != request || out.OrderId != order || out.StockId != stock ||
+		out.Cancelled != quantity || out.RecordedAt.IsZero() {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, out)
 }

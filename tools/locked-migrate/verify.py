@@ -1223,6 +1223,11 @@ try:
         with (SOURCE.parent/"tests/purchase_lot_branch.sql").open() as fixture:
             branch_lot=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Branch lot receipts preserve parent and location identities",branch_lot.returncode==0)
+        result=finish(start(migrations,164))
+        check("v164 installs purchase remainder cancellation",result[0]==0 and version()=="164")
+        with (SOURCE.parent/"tests/purchase_order_cancellation.sql").open() as fixture:
+            cancellation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase cancellation preserves receipts, scope and replay",cancellation.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

@@ -210,3 +210,8 @@ SELECT inventory.receive_purchase_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 -- name: PurchaseLotPage :one
 SELECT inventory.purchase_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: CancelPurchaseOrder :one
+SELECT inventory.cancel_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(target_stock)::uuid,sqlc.arg(expected_units)::integer)::jsonb AS cancellation;
