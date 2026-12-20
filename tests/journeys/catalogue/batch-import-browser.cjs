@@ -84,6 +84,26 @@ async function run(){
   assert.equal(items.filter(i=>i.title==='تمر تجريبي').length,1);
   assert.equal(items.filter(i=>i.title==='خبز تجريبي'&&i.priceMinor===250&&i.stockQty===10).length,1);
   assert.equal(items.filter(i=>i.title==='حليب تجريبي'&&i.priceMinor===500&&i.stockQty===4&&!i.available).length,1);
+  // A new import must review existing and in-file matches before creating offers.
+  await m.getByRole('button',{name:'إغلاق استيراد المستند',exact:true}).click();
+  await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
+  const duplicateChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف الأصناف',exact:true}).click();
+  await (await duplicateChooser).setFiles({name:'matches.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty\nخبز تجريبي,رغيف,250,YER,1\nخبز تجريبي,رغيف,250,YER,2\n')});
+  await m.getByRole('button',{name:'تحديد جميع الصفوف',exact:true}).click();
+  const add=m.getByRole('button',{name:'إضافة الأصناف المحددة',exact:true});
+  assert.equal(await add.isDisabled(),true);
+  const review=m.getByRole('button',{name:'تأكيد إنشاء صنف مستقل',exact:true});
+  assert.equal(await review.count(),2);
+  await review.nth(0).click();await review.nth(0).click();
+  assert.equal(await add.isEnabled(),true);
+  await m.getByRole('button',{name:/^2 — خبز تجريبي/}).click();
+  assert.equal(await add.isDisabled(),true);
+  await m.getByRole('button',{name:'تأكيد إنشاء صنف مستقل',exact:true}).click();
+  assert.equal(await add.isEnabled(),true);
+  await m.getByRole('button',{name:'إغلاق استيراد المستند',exact:true}).click();
+  assert.equal(writes,5);
   await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
   const download=m.waitForEvent('download');
   await m.getByRole('button',{name:'تنزيل أو مشاركة الملف 1 من 1',exact:true}).click();

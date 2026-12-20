@@ -2,17 +2,19 @@ import {formatMoney} from '@bthwani/api-client';
 import { Banner, Body, Button, Card, ItemTitle, Stack } from '@bthwani/ui-expo/components';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { useRef, useState } from 'react';
-import type { CreateCatalogItemInput } from '@bthwani/api-client';
+import { useMemo,useRef, useState } from 'react';
+import type { CatalogItem,CreateCatalogItemInput } from '@bthwani/api-client';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import type {catalogBatchSlot} from './catalog-batch-slot';
 import { type CatalogDocumentRow, parseCatalogDocument } from './catalog-document';
+import {catalogDocumentMatches} from './catalog-document-matches';
 import { shareCatalogTemplate } from './share-catalog-template';
 
-export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, onClose }: {
+export function CatalogDocumentImport({ busy, pending, slot, items, onApply, onBatch, onClose }: {
   busy: boolean;
   pending: boolean;
   slot:ReturnType<typeof catalogBatchSlot>;
+  items:readonly CatalogItem[];
   onApply: (row: CatalogDocumentRow) => void;
   onBatch: (inputs:readonly CreateCatalogItemInput[],confirmed:(input:CreateCatalogItemInput)=>void)=>Promise<'confirmed'|'rejected'|'unknown'>;
   onClose: () => void;
@@ -23,6 +25,16 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
   const [loading, setLoading] = useState(false);
   const [templateError, setTemplateError] = useState(false);
   const [marked,setMarked]=useState<Set<number>>(new Set());
+  const [reviewed,setReviewed]=useState<Map<number,string>>(new Map());
+  const matches=useMemo(()=>catalogDocumentMatches(rows,items),[rows,items]);
+  function matchSignature(line:number){
+    const match=matches.get(line);
+    if(!match)return '';
+    const selectedLines=match.otherLines.filter(other=>marked.has(other));
+    return match.offerIds.length||selectedLines.length?JSON.stringify([match.offerIds,selectedLines]):'';
+  }
+  const needsReview=(line:number)=>{const signature=matchSignature(line);return !!signature&&reviewed.get(line)!==signature};
+  const unresolved=[...marked].some(needsReview);
   const [saved]=useState(()=>slot?slot.read():'unavailable');
   const [batch,setBatch]=useState<CreateCatalogItemInput[]|null>(()=>saved&&saved!=='unavailable'?saved.commands:null);
   const [completed,setCompleted]=useState(()=>saved&&saved!=='unavailable'?saved.completed:0);
@@ -42,6 +54,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     setRows([]);
     setSelected(null);
     setMarked(new Set());
+    setReviewed(new Map());
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['text/csv', 'text/plain', 'application/vnd.ms-excel'],
@@ -68,7 +81,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     }
   }
   async function importMarked(){
-    if(busy||executing.current||!slot||storageError||(!batch&&(pending||!marked.size||!supportsMerchantRequestId())))return;
+    if(busy||executing.current||!slot||storageError||(!batch&&(pending||!marked.size||unresolved||!supportsMerchantRequestId())))return;
     const commands=batch??rows.filter(row=>marked.has(row.line)).map(({title,unit,priceMinor,currency,stockQty,available})=>({
       requestId:merchantRequestId(),title,unit,priceMinor,currency,stockQty,available
     }));
@@ -107,15 +120,28 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
     {storageError?<Banner tone="danger" role="alert">تعذر الوصول إلى نقطة استئناف الاستيراد. لم تبدأ أي عمليات إضافية. أعد فتح المستورد للتحقق.</Banner>:null}
     {batch&&!outcome&&completed<batch.length?<Banner tone="info">توجد دفعة محفوظة للاستئناف من الصف التالي.</Banner>:null}
     {!batch&&rows.length>0?<Button disabled={busy||pending} onPress={()=>{setSelected(null);setMarked(new Set(rows.map(row=>row.line)))}}>تحديد جميع الصفوف</Button>:null}
-    {!batch?rows.map(row => <Button key={row.line} disabled={busy || loading || pending}
+    {!batch?rows.map(row => <Stack key={row.line} gap="xs"><Button disabled={busy || loading || pending}
       selected={marked.has(row.line)} variant={marked.has(row.line)?'tonal':'secondary'}
       onPress={()=>{setSelected(null);setMarked(current=>{const next=new Set(current);if(next.has(row.line))next.delete(row.line);else next.add(row.line);return next})}}>
       {row.line - 1} — {row.title} · {row.unit} · {formatMoney(row.priceMinor,row.currency)} · {row.stockQty} · {row.available?'متاح':'متوقف'}
-    </Button>):null}
-    {!batch&&marked.size===1?<Button disabled={busy||pending} onPress={()=>setSelected(rows.find(row=>marked.has(row.line))??null)}>تعبئة نموذج صنف واحد</Button>:null}
+    </Button>
+      {marked.has(row.line)&&matchSignature(row.line)?<>
+        <Body color="warning">قد يطابق هذا الصف أصنافًا موجودة أو صفوفًا محددة. راجعها قبل إنشاء صنف مستقل.</Body>
+        {matches.get(row.line)?.offerIds.slice(0,3).map(id=>{
+          const item=items.find(i=>i.id===id);
+          return item?<Body key={id}>صنف {id} · {item.title} · {item.unit} · {formatMoney(item.priceMinor,item.currency)} · {item.stockQty}</Body>:null;
+        })}
+        {(matches.get(row.line)?.offerIds.length??0)>3?<Body>توجد مطابقات إضافية في الكتالوج.</Body>:null}
+        {matches.get(row.line)?.otherLines.filter(line=>marked.has(line)).map(line=><Body key={line}>صف مطابق في الملف · {line-1}</Body>)}
+        <Button disabled={busy||pending||!needsReview(row.line)} onPress={()=>setReviewed(old=>new Map(old).set(row.line,matchSignature(row.line)))}>
+          {needsReview(row.line)?'تأكيد إنشاء صنف مستقل':'تمت مراجعة المطابقة'}
+        </Button>
+      </>:null}
+    </Stack>):null}
+    {!batch&&marked.size===1?<Button disabled={busy||pending||unresolved} onPress={()=>setSelected(rows.find(row=>marked.has(row.line))??null)}>تعبئة نموذج صنف واحد</Button>:null}
     {selected&&!batch ? <Stack gap="sm">
       <Body>سيستبدل اختيار {selected.title} بيانات نموذج الصنف الحالي. راجعها قبل إضافة المنتج.</Body>
-      <Button disabled={busy || loading} onPress={() => onApply(selected)}>تأكيد تعبئة النموذج</Button>
+      <Button disabled={busy || loading || unresolved} onPress={() => {if(!unresolved)onApply(selected)}}>تأكيد تعبئة النموذج</Button>
       <Button onPress={() => setSelected(null)}>إلغاء الاختيار</Button>
     </Stack> : null}
     {(marked.size>0||batch)?<Stack gap="sm">
@@ -129,7 +155,7 @@ export function CatalogDocumentImport({ busy, pending, slot, onApply, onBatch, o
         <Button disabled={busy||running||storageError} onPress={skipRejected}>تجاوز الصف المرفوض</Button>
       </Stack>:null}
       {outcome==='confirmed'||(batch&&completed===batch.length)?<Body role="status">{skipped.length?'انتهت الدفعة مع تجاوز الصفوف المرفوضة.':'اكتملت إضافة الأصناف المحددة.'}</Body>:
-       <Button variant="primary" disabled={busy||running||loading||storageError||(!batch&&pending)||outcome==='rejected'||!supportsMerchantRequestId()}
+       <Button variant="primary" disabled={busy||running||loading||storageError||(!batch&&(pending||unresolved))||outcome==='rejected'||!supportsMerchantRequestId()}
         onPress={()=>void importMarked()}>{batch?'إعادة تأكيد المتبقي':'إضافة الأصناف المحددة'}</Button>}
     </Stack>:null}
     <Button disabled={loading||running||busy||(!!batch&&pending)} onPress={()=>{
