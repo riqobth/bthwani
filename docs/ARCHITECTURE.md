@@ -385,6 +385,12 @@ Core operation and recovery must work without a model. Search in the catalog
 ranks published offers using Arabic normalization and stable tie breaking.
 No shared AI service or duplicate business authority is required.
 
+For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
+
+For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. A conversational adapter may share transport and presentation across Customer, Merchant and Operator without sharing their sessions or granting domain authority. Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
+
+Where paid calls are admitted, use the authorized financial and operational owners to enforce a bounded cost before dispatch. Account for concurrent reservations, outstanding unknown outcomes, price version, currency, period and provider usage. Reject calls with unknown maximum cost or insufficient allowance. Reconcile actual usage and preserve uncertain reservations until resolved. Stopping a capability blocks new calls including retries and background work, while tracking already dispatched calls and committed domain effects. Do not introduce a separate ledger or paid fallback. An unavailable control must fail closed for paid calls while ordinary product functions continue.
+
 ## Decisions and acceptance
 
 Validate choices through real vertical slices, not tool installation. Use proportionate decision notes for material choices, alternatives, evidence and reversal conditions; no ADR per edit. Specific dependencies, supported versions and boundaries are qualified/pinned in native sources. Distinguish binding requirements, preferred defaults, candidates and verified facts; revisit decisions when requirements, risk, evidence or alternatives change, not for uniformity. Product licensing remains an owner decision, not inferred from reference licenses or repository visibility; never publish or adopt assets with unresolved rights. No required final stack migration before first working slice. Follow PRODUCT and DEVELOPMENT for actual acceptance and authorization.
