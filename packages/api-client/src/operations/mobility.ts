@@ -1,6 +1,8 @@
 import type { ClientContext } from "../client-context";
 import type {
   CancelRideInput,
+  CaptainRide,
+  CaptainRideOffer,
   RequestRideInput,
   Ride,
   Session,
@@ -19,6 +21,23 @@ const statuses = new Set([
   "cancelled",
 ]);
 const actions = new Set(["accept", "arrive", "start", "complete"]);
+
+function parseCaptainRide(value: unknown): CaptainRide {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  if (r.status !== "requested") {
+    if (!storeId(r.captainPersonId)) throw new ServiceError(503);
+    return parseRide(value);
+  }
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","createdAt","updatedAt"]);
+  if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
+    !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
+    !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
+    !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    typeof r.vehicleClass !== "string" || !classes.has(r.vehicleClass) ||
+    typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
+  return value as CaptainRideOffer;
+}
 
 function parseRide(value: unknown): Ride {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -80,11 +99,11 @@ export function mobilityOperations(context: ClientContext) {
         return receipt;
       }),
     captainRides: (s: Session) =>
-      bounded(async (signal): Promise<Ride[]> => {
+      bounded(async (signal): Promise<CaptainRide[]> => {
         const r = await api.GET("/captain/rides", { signal, headers: headers(s) });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseRide);
+        return r.data.map(parseCaptainRide);
       }),
     transitionCaptainRide: (s: Session, id: number, body: TransitionCaptainRideInput) =>
       bounded(async (signal): Promise<Ride> => {

@@ -2675,3 +2675,24 @@ test('basket budget preview checks scope inputs and exact returned arithmetic',a
   fixture({},409);await assert.rejects(api.previewStoreBudget(7,body),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('Captain offers reject private fields and retain assigned receipts', async () => {
+ const api=client('browser'), stamp='2026-12-19T00:00:00Z';
+ const base={id:1,revision:1,pickupAreaId:1,dropoffAreaId:2,pickupAreaName:'منطقة أ',dropoffAreaName:null,createdAt:stamp,updatedAt:stamp};
+ const ride={...base,status:'requested',vehicleClass:'economy'};
+ const parcel={...base,status:'quoted',quoteMinor:0,quoteCurrency:'YER'};
+ const originalFetch=global.fetch;
+ const fixture=body=>{global.fetch=async()=>new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}})};
+ try {
+  for(const [read,offer] of [[api.captainRides,ride],[api.captainParcels,parcel]]){
+   fixture([offer]); assert.deepEqual(await read({mode:'browser'}),[offer]);
+   for(const extra of [{pickupAddress:'عنوان خاص'},{customerPersonId:7},{operatorNote:'خاص'}]){
+    fixture([{...offer,...extra}]); await assert.rejects(read({mode:'browser'}),rejected(503));
+   }
+   for(const change of [{revision:0},{pickupAreaName:undefined},{dropoffAreaId:0}]){
+    fixture([{...offer,...change}]); await assert.rejects(read({mode:'browser'}),rejected(503));
+   }
+  }
+  fixture([{...parcel,quoteMinor:null}]); await assert.rejects(api.captainParcels({mode:'browser'}),rejected(503));
+ } finally {global.fetch=originalFetch}
+});

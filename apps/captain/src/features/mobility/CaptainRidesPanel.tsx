@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import {
-  type Ride,
+  type CaptainRide,
   type RideStatus,
   type RideVehicleClass,
   type TransitionCaptainRideInput,
@@ -44,7 +44,7 @@ const nextAction: Partial<Record<RideStatus, { action: TransitionCaptainRideInpu
 };
 
 type Props = {
-  rides: Ride[];
+  rides: CaptainRide[];
   busy: boolean;
   commit: Commit;
 };
@@ -55,14 +55,14 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
   const openRequests = rides.filter(r => r.status === 'requested');
   const history = rides.filter(r => r.status === 'completed' || r.status === 'cancelled');
 
-  function transition(ride: Ride, action: TransitionCaptainRideInput['action']) {
+  function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
     commit(async (client, session) => {
       const updated = await client.transitionCaptainRide(session, ride.id, {revision: ride.revision, action});
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الرحلة أو لم تعد متاحة. راجع القائمة المحدّثة.');
   }
 
-  function renderRide(ride: Ride) {
+  function renderRide(ride: CaptainRide) {
     const step = nextAction[ride.status];
     return (
       <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
@@ -73,8 +73,8 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
             <Badge tone={statusMeta[ride.status].tone}>{statusMeta[ride.status].label}</Badge>
           </Row>
         </Row>
-        <Body size="caption" color="muted">{`من: ${ride.pickupAddress}`}</Body>
-        <Body size="caption" color="muted">{`إلى: ${ride.dropoffAddress}`}</Body>
+        <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
+        <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
         {step ? (
           <Button
             compact

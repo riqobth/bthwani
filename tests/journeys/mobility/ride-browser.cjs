@@ -70,12 +70,16 @@ async function verify() {
     ]) {
       if(status==='assigned') {
         await driver.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+        await card.getByRole('button',{name:label,exact:true}).waitFor();
+        assert.equal(await card.getByText('من: نقطة اختبار '+marker,{exact:true}).count(),0);
+        assert.equal(await card.getByText('إلى: وجهة اختبار '+marker,{exact:true}).count(),0);
       }
       const changed = driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${ride.id}/transition` && r.request().method()==='POST');
       await card.getByRole('button',{name:label,exact:true}).click();
       const result = await changed;
       assert.equal(result.status(),200);
       assert.equal((await result.json()).status,status);
+      if(status==='assigned') await card.getByText('من: نقطة اختبار '+marker,{exact:true}).waitFor();
     }
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');

@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import {
   formatMoney,
-  type ParcelRequest,
+  type CaptainParcel,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
 } from '@bthwani/api-client';
@@ -36,7 +36,7 @@ const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelI
 };
 
 type Props = {
-  parcels: ParcelRequest[];
+  parcels: CaptainParcel[];
   busy: boolean;
   commit: Commit;
 };
@@ -47,14 +47,14 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const openRequests = parcels.filter(p => p.status === 'quoted');
   const history = parcels.filter(p => p.status === 'delivered' || p.status === 'cancelled');
 
-  function transition(parcel: ParcelRequest, action: TransitionCaptainParcelInput['action']) {
+  function transition(parcel: CaptainParcel, action: TransitionCaptainParcelInput['action']) {
     commit(async (client, session) => {
       const updated = await client.transitionCaptainParcel(session, parcel.id, {revision: parcel.revision, action});
       return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الطرد أو لم يعد متاحًا. راجع القائمة المحدّثة.');
   }
 
-  function renderParcel(parcel: ParcelRequest) {
+  function renderParcel(parcel: CaptainParcel) {
     const step = nextAction[parcel.status];
     const hasQuote = parcel.quoteMinor !== null && parcel.quoteMinor !== undefined && parcel.quoteCurrency;
     return (
@@ -68,11 +68,11 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
             <Badge tone={statusMeta[parcel.status].tone}>{statusMeta[parcel.status].label}</Badge>
           </Row>
         </Row>
-        <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body>
-        <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body>
-        <Body size="caption" color="muted">{`من: ${parcel.pickupAddress}`}</Body>
-        <Body size="caption" color="muted">{`إلى: ${parcel.dropoffAddress}`}</Body>
-        {parcel.operatorNote ? (
+        {'recipientName' in parcel ? <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body> : null}
+        {'parcelDescription' in parcel ? <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body> : null}
+        <Body size="caption" color="muted">{`من: ${'pickupAddress' in parcel ? parcel.pickupAddress : parcel.pickupAreaName ?? `منطقة #${parcel.pickupAreaId}`}`}</Body>
+        <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in parcel ? parcel.dropoffAddress : parcel.dropoffAreaName ?? `منطقة #${parcel.dropoffAreaId}`}`}</Body>
+        {'operatorNote' in parcel && parcel.operatorNote ? (
           <Body size="caption" color="muted">{`ملاحظة المشغل: ${parcel.operatorNote}`}</Body>
         ) : null}
         {step ? (

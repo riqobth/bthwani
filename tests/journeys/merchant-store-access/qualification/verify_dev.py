@@ -1203,6 +1203,10 @@ try:
           call(url,'/operator/captains/3','PUT',{'active':True},token(operator))[0]==200)
     st,requested=call(url,rides,'POST',ride,token(customer))
     check('ride records an unassigned request',st==201 and requested['status']=='requested' and requested.get('captainPersonId') is None)
+    ride_offer=next(x for x in get('/captain/rides',operator)[1] if x['id']==requested['id'])
+    check('unassigned ride offer excludes private customer and address details',
+          set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','createdAt','updatedAt'} and
+          ride_offer['pickupAreaName'] is not None)
     ride_id=requested['id']
     transition=f'/captain/rides/{ride_id}/transition'
     cancel=f'{rides}/{ride_id}/cancel'
@@ -1255,6 +1259,10 @@ try:
           call(url,parcel_status,'POST',{**quote,'quoteMinor':-1},token(operator))[0]==400)
     st,quoted=call(url,parcel_status,'POST',quote,token(operator))
     check('Customer reads the exact Operator quote',st==200 and quoted['quoteMinor']==1500 and get(parcels,customer)==(200,[quoted]))
+    parcel_offer=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)
+    check('unassigned parcel offer excludes recipient, addresses, description and notes',
+          set(parcel_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','quoteMinor','quoteCurrency','createdAt','updatedAt'} and
+          parcel_offer['quoteMinor']==1500)
     check('stale cancellation leaves the parcel quote intact',
           call(url,parcel_cancel,'POST',{'revision':1},token(customer))[0]==409 and get(parcels,customer)==(200,[quoted]))
     check('Operator cannot bypass Captain custody',
@@ -1265,6 +1273,9 @@ try:
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
      accepted=list(pool.map(accept_parcel,range(2)))
     check('concurrent Captain acceptance assigns exactly once',sorted(r[0] for r in accepted)==[200,409])
+    assigned=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)
+    check('assigned Captain receives the exact parcel details',
+          assigned['recipientName']==parcel['recipientName'] and assigned['pickupAddress']==parcel['pickupAddress'])
     check('assigned parcel cannot be repriced or cancelled by Operator',
           call(url,parcel_status,'POST',{**quote,'revision':3,'quoteMinor':1},token(operator))[0]==409 and
           call(url,parcel_status,'POST',{'revision':3,'status':'cancelled','operatorNote':''},token(operator))[0]==409 and

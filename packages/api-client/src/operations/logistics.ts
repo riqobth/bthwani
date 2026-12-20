@@ -1,5 +1,7 @@
 import type { ClientContext } from "../client-context";
 import type {
+  CaptainParcel,
+  CaptainParcelOffer,
   CancelParcelInput,
   CreateParcelRequestInput,
   ParcelRequest,
@@ -19,6 +21,23 @@ const statuses = new Set([
   "cancelled",
 ]);
 const captainActions = new Set(["accept", "pickup", "deliver"]);
+
+function parseCaptainParcel(value: unknown): CaptainParcel {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  if (r.status !== "quoted") {
+    if (!storeId(r.captainPersonId)) throw new ServiceError(503);
+    return parseParcel(value);
+  }
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","createdAt","updatedAt"]);
+  if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
+    !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
+    !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
+    !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || r.quoteMinor === null || r.quoteMinor === undefined ||
+    typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
+  return value as CaptainParcelOffer;
+}
 
 function parseParcel(value: unknown): ParcelRequest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -127,11 +146,11 @@ export function logisticsOperations(context: ClientContext) {
         return receipt;
       }),
     captainParcels: (s: Session) =>
-      bounded(async (signal): Promise<ParcelRequest[]> => {
+      bounded(async (signal): Promise<CaptainParcel[]> => {
         const r = await api.GET("/captain/parcels", { signal, headers: headers(s) });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseParcel);
+        return r.data.map(parseCaptainParcel);
       }),
     transitionCaptainParcel: (s: Session, id: number, body: TransitionCaptainParcelInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {

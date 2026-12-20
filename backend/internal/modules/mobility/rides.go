@@ -158,7 +158,7 @@ func (a Mobility) ListCaptainRides(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 403)
 		return
 	}
-	var rows []httpapi.Ride
+	var rows []httpapi.CaptainRide
 	if json.Unmarshal(raw, &rows) != nil {
 		httpapi.WriteError(w, 503)
 		return

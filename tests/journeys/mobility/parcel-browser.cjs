@@ -117,11 +117,14 @@ async function verify(){
   const captain=await open('captain',operator,'/?page=parcels');
   const panel=captain.getByTestId('captain-parcel-'+second.id);
   await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();
+  assert.equal(await panel.getByText('المستلم: مستلم تجريبي',{exact:true}).count(),0);
+  assert.equal(await panel.getByText('من: شارع استلام اختبار',{exact:true}).count(),0);
   for(const action of ['قبول الطرد','تأكيد الاستلام','تأكيد التسليم']){
    const control=panel.getByRole('button',{name:action,exact:true});
    await control.click();
    await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();
    if(action==='قبول الطرد'){
+    await panel.getByText('من: شارع استلام اختبار',{exact:true}).waitFor();
     await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
     await assignedRow.getByText('مقبول',{exact:true}).waitFor();
     assert.ok(await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
@@ -129,7 +132,7 @@ async function verify(){
   }
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   await buyer.getByText('طرد #'+second.id,{exact:true}).waitFor();
-  await buyer.getByTestId('customer-parcels-panel').getByText('تم التسليم',{exact:true}).waitFor();
+  await buyer.getByText('طرد #'+second.id,{exact:true}).locator('..').locator('..').getByText('تم التسليم',{exact:true}).waitFor();
   console.log('PASS assigned parcel is read-only for Operator and Captain completes custody transitions');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

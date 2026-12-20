@@ -281,7 +281,7 @@ func (a Logistics) ListCaptainParcels(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 403)
 		return
 	}
-	var rows []httpapi.ParcelRequest
+	var rows []httpapi.CaptainParcel
 	if json.Unmarshal(raw, &rows) != nil {
 		httpapi.WriteError(w, 503)
 		return

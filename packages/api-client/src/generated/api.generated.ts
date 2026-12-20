@@ -4330,6 +4330,48 @@ export interface components {
         };
         /** @enum {string} */
         ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "delivered" | "cancelled";
+        CaptainRideOffer: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            status: "requested";
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            pickupAreaId: number;
+            /** Format: int64 */
+            dropoffAreaId: number;
+            pickupAreaName: string | null;
+            dropoffAreaName: string | null;
+            vehicleClass: components["schemas"]["RideVehicleClass"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CaptainParcelOffer: {
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            status: "quoted";
+            /** Format: int64 */
+            revision: number;
+            /** Format: int64 */
+            pickupAreaId: number;
+            /** Format: int64 */
+            dropoffAreaId: number;
+            pickupAreaName: string | null;
+            dropoffAreaName: string | null;
+            /** Format: int64 */
+            quoteMinor: number;
+            quoteCurrency: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CaptainRide: components["schemas"]["Ride"] | components["schemas"]["CaptainRideOffer"];
+        CaptainParcel: components["schemas"]["ParcelRequest"] | components["schemas"]["CaptainParcelOffer"];
         ParcelRequest: {
             /** Format: int64 */
             id: number;
@@ -17434,7 +17476,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ride"][];
+                    "application/json": components["schemas"]["CaptainRide"][];
                 };
             };
             /** @description Unauthorized */
@@ -17623,7 +17665,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ParcelRequest"][];
+                    "application/json": components["schemas"]["CaptainParcel"][];
                 };
             };
             /** @description Unauthorized */

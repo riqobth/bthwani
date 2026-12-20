@@ -22736,7 +22736,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Ride"
+                    "$ref": "#/components/schemas/CaptainRide"
                   }
                 }
               }
@@ -23089,7 +23089,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ParcelRequest"
+                    "$ref": "#/components/schemas/CaptainParcel"
                   }
                 }
               }
@@ -31013,6 +31013,171 @@
           "cancelled"
         ]
       },
+        "CaptainRideOffer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "revision",
+            "pickupAreaId",
+            "dropoffAreaId",
+            "pickupAreaName",
+            "dropoffAreaName",
+            "vehicleClass",
+            "createdAt",
+            "updatedAt"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "requested"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pickupAreaId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "dropoffAreaId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pickupAreaName": {
+              "type": "string",
+              "nullable": true,
+              "maxLength": 203
+            },
+            "dropoffAreaName": {
+              "type": "string",
+              "nullable": true,
+              "maxLength": 203
+            },
+            "vehicleClass": {
+              "$ref": "#/components/schemas/RideVehicleClass"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "CaptainParcelOffer": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "status",
+            "revision",
+            "pickupAreaId",
+            "dropoffAreaId",
+            "pickupAreaName",
+            "dropoffAreaName",
+            "quoteMinor",
+            "quoteCurrency",
+            "createdAt",
+            "updatedAt"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "quoted"
+              ]
+            },
+            "revision": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pickupAreaId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "dropoffAreaId": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pickupAreaName": {
+              "type": "string",
+              "nullable": true,
+              "maxLength": 203
+            },
+            "dropoffAreaName": {
+              "type": "string",
+              "nullable": true,
+              "maxLength": 203
+            },
+            "quoteMinor": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "quoteCurrency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "CaptainRide": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Ride"
+            },
+            {
+              "$ref": "#/components/schemas/CaptainRideOffer"
+            }
+          ]
+        },
+        "CaptainParcel": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ParcelRequest"
+            },
+            {
+              "$ref": "#/components/schemas/CaptainParcelOffer"
+            }
+          ]
+        },
       "ParcelRequest": {
         "type": "object",
         "additionalProperties": false,
