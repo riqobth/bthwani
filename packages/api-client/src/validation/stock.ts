@@ -152,10 +152,11 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
 }
 
 export function validPurchaseOrderInput(value:unknown):value is import('../contracts').PurchaseOrderInput{
- return record(value)&&Object.keys(value).length===3&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
+ return record(value)&&(Object.keys(value).length===3&&value.supplierId===undefined||
+  Object.keys(value).length===4&&isNonNilUuid(value.supplierId))&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
 }
 export function parsePurchaseOrder(value:unknown):import('../contracts').PurchaseOrder{
- if(!record(value)||Object.keys(value).length!==8||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||
+ if(!record(value)||!(Object.keys(value).length===8&&value.supplierId===undefined||Object.keys(value).length===9&&isNonNilUuid(value.supplierId))||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||
   !isNonNilUuid(value.stockId)||!storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.supplier))fail();
  unit(value.unit);
  return value as unknown as import('../contracts').PurchaseOrder;
@@ -195,4 +196,17 @@ export function parseStockShipmentEvents(v:unknown):import('../contracts').Stock
    typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))fail();
  }
  return v as import('../contracts').StockShipmentEvent[];
+}
+
+export function validSupplierInput(v:unknown):v is import('../contracts').SupplierInput{
+ return record(v)&&Object.keys(v).length===2&&isNonNilUuid(v.requestId)&&reference(v.name);
+}
+export function parseSupplier(v:unknown):import('../contracts').Supplier{
+ if(!record(v)||Object.keys(v).length!==6||!isNonNilUuid(v.id)||!isNonNilUuid(v.requestId)||!storeId(v.storeId)||
+  !reference(v.name)||typeof v.active!=='boolean'||!validStockMovementCursor(v.revision))fail();
+ return v as unknown as import('../contracts').Supplier;
+}
+export function parseSuppliers(v:unknown):import('../contracts').Supplier[]{
+ if(!Array.isArray(v)||v.length>100)fail();
+ return v.map(parseSupplier);
 }

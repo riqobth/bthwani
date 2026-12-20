@@ -181,3 +181,15 @@ SELECT inventory.shipment_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::b
 -- name: StockShipmentEvents :one
 SELECT inventory.shipment_events(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: CreateSupplier :one
+SELECT inventory.create_supplier(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(name)::text)::jsonb AS result;
+-- name: SupplierPage :one
+SELECT inventory.supplier_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+-- name: SetSupplierActive :one
+SELECT inventory.set_supplier_active(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(supplier)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(enabled)::boolean)::jsonb AS result;
+-- name: CreateSupplierPurchase :one
+SELECT inventory.create_supplier_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,sqlc.arg(name)::text,sqlc.arg(units)::integer)::jsonb AS result;

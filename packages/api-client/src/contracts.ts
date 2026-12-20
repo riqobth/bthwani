@@ -171,3 +171,5 @@ export type PurchaseOrderProgress=components['schemas']['PurchaseOrderProgress']
 export type StockShipmentInput=components['schemas']['StockShipmentInput'];
 export type StockShipment=components['schemas']['StockShipment'];
 export type StockShipmentEvent=components['schemas']['StockShipmentEvent'];
+export type Supplier=components['schemas']['Supplier'];
+export type SupplierInput=components['schemas']['SupplierInput'];

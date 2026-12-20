@@ -783,6 +783,16 @@ try:
     st,balanced=get(locations,a[1])
     check('return restores original unlocated free amount and preserves original order hold',st==200 and balanced['availableQty']==8 and balanced['branches'][0]['availableQty']==0 and get(item_path+'/stock',a[1])[1]['heldQty']=='2')
     import uuid
+    supplier_path=f'/stores/{f_store_id}/suppliers'
+    supplier_input={'requestId':str(uuid.uuid4()),'name':'مورد اختبار API'}
+    def add_supplier(body,who=a):return call(url,supplier_path,'POST',body,token(who[1]))
+    status,supplier=add_supplier(supplier_input)
+    check('supplier directory is scoped and creation replays',status==200 and add_supplier(supplier_input)==(status,supplier) and
+     add_supplier(supplier_input,b)[0]==404 and get(supplier_path,b[1])[0]==404 and add_supplier({**supplier_input,'requestId':str(uuid.uuid4())})[0]==409)
+    supplier_status=supplier_path+'/'+supplier['id']+'/status'
+    status,disabled=call(url,supplier_status,'POST',{'revision':supplier['revision'],'active':False},token(a[1]))
+    check('supplier deactivation is revision guarded',status==200 and not disabled['active'] and
+     call(url,supplier_status,'POST',{'revision':supplier['revision'],'active':False},token(a[1]))==(status,disabled))
     purchase_path=item_path+'/purchase-orders'
     purchase={'requestId':str(uuid.uuid4()),'supplier':'مورد اختبار','quantity':3}
     def create_purchase(body,who=a):return call(url,purchase_path,'POST',body,token(who[1]))

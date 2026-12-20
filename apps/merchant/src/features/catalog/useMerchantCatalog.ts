@@ -217,6 +217,10 @@ export function useMerchantCatalog({
     return purchaseOrderSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
   const purchases:PurchaseActions={
+    suppliers:async(after)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.suppliers(session,selected.id,after);
+    },
     read:async(itemId,before)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.purchaseOrders(session,selected.id,itemId,before);
@@ -241,6 +245,8 @@ export function useMerchantCatalog({
       setBusy(true);
       try{
        if(command.kind==='create')await client.createPurchaseOrder(session,command.storeId,command.itemId,command.input);
+       else if(command.kind==='supplier')await client.createSupplier(session,command.storeId,command.input);
+       else if(command.kind==='supplier-status')await client.setSupplierActive(session,command.storeId,command.input.supplierId,command.input.revision,command.input.active);
        else{
         await client.receivePurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
         const [offers,snapshot]=await Promise.allSettled([client.items(session,command.storeId),client.stockDetail(session,command.storeId,command.itemId)]);

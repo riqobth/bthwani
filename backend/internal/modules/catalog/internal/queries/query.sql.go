@@ -212,6 +212,60 @@ func (q *Queries) CreateSharedOffer(ctx context.Context, arg CreateSharedOfferPa
 	return item_id, err
 }
 
+const createSupplier = `-- name: CreateSupplier :one
+SELECT inventory.create_supplier($1::uuid,$2::bigint,
+ $3::uuid,$4::text)::jsonb AS result
+`
+
+type CreateSupplierParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Name        string
+}
+
+func (q *Queries) CreateSupplier(ctx context.Context, arg CreateSupplierParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createSupplier,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Name,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const createSupplierPurchase = `-- name: CreateSupplierPurchase :one
+SELECT inventory.create_supplier_purchase($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::uuid,$6::text,$7::integer)::jsonb AS result
+`
+
+type CreateSupplierPurchaseParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Supplier    pgtype.UUID
+	Name        string
+	Units       int32
+}
+
+func (q *Queries) CreateSupplierPurchase(ctx context.Context, arg CreateSupplierPurchaseParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createSupplierPurchase,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Supplier,
+		arg.Name,
+		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const findOwnerGTIN = `-- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items($1::uuid,$2::bigint,$3::text)::bigint AS item_id
 `
@@ -976,6 +1030,32 @@ func (q *Queries) SetOperatorVariantImage(ctx context.Context, arg SetOperatorVa
 	return status, err
 }
 
+const setSupplierActive = `-- name: SetSupplierActive :one
+SELECT inventory.set_supplier_active($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::boolean)::jsonb AS result
+`
+
+type SetSupplierActiveParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Supplier    pgtype.UUID
+	Expected    int64
+	Enabled     bool
+}
+
+func (q *Queries) SetSupplierActive(ctx context.Context, arg SetSupplierActiveParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setSupplierActive,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Supplier,
+		arg.Expected,
+		arg.Enabled,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const sharedVariantStores = `-- name: SharedVariantStores :one
 SELECT catalog.shared_variant_stores($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
 `
@@ -1096,6 +1176,23 @@ func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalog
 		arg.Attributes,
 		arg.Gtin,
 	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const supplierPage = `-- name: SupplierPage :one
+SELECT inventory.supplier_page($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type SupplierPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) SupplierPage(ctx context.Context, arg SupplierPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, supplierPage, arg.Subject, arg.TargetStore, arg.AfterID)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

@@ -40,7 +40,7 @@ func (a Catalog) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Req
 		httpapi.WriteError(w, 400)
 		return
 	}
-	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "supplier", "quantity")
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "supplier", "quantity"}, []string{"supplierId"})
 	request, requestOK := stockUUID(fields["requestId"])
 	supplier, supplierOK := fields["supplier"].(string)
 	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
@@ -48,14 +48,29 @@ func (a Catalog) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Req
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.CreatePurchaseOrder(r.Context(), queries.CreatePurchaseOrderParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
-		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Supplier: supplier, Units: units})
+	var raw []byte
+	var err error
+	var supplierID uuid.UUID
+	if value, present := fields["supplierId"]; present {
+		var valid bool
+		supplierID, valid = stockUUID(value)
+		if !valid {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, err = a.queries.CreateSupplierPurchase(r.Context(), queries.CreateSupplierPurchaseParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+			RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Supplier: pgtype.UUID{Bytes: supplierID, Valid: true}, Name: supplier, Units: units})
+	} else {
+		raw, err = a.queries.CreatePurchaseOrder(r.Context(), queries.CreatePurchaseOrderParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+			RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Supplier: supplier, Units: units})
+	}
 	if !purchaseStatus(w, raw, err) {
 		return
 	}
 	var out httpapi.PurchaseOrder
-	if json.Unmarshal(raw, &out) != nil || out.StoreId != store || out.ItemId != item || out.RequestId != request || out.Supplier != supplier || out.Quantity != units || !httpapi.ValidSafeID(out.ItemId) || out.Id.String() == "00000000-0000-0000-0000-000000000000" || out.StockId.String() == "00000000-0000-0000-0000-000000000000" || out.Unit == "" {
+	if json.Unmarshal(raw, &out) != nil || (supplierID != uuid.Nil && (out.SupplierId == nil || *out.SupplierId != supplierID)) || (supplierID == uuid.Nil && out.SupplierId != nil) || out.StoreId != store || out.ItemId != item || out.RequestId != request || out.Supplier != supplier || out.Quantity != units || !httpapi.ValidSafeID(out.ItemId) || out.Id.String() == "00000000-0000-0000-0000-000000000000" || out.StockId.String() == "00000000-0000-0000-0000-000000000000" || out.Unit == "" {
 		httpapi.WriteError(w, 503)
 		return
 	}

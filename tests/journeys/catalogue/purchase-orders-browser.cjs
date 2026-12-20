@@ -28,12 +28,17 @@ async function verify(){
   }
   let panel=await inspect();
   const supplier='مورد اختبار '+Date.now();
-  await panel.getByLabel('اسم المورد').fill(supplier);
+  await panel.getByRole('button',{name:'عرض الموردين',exact:true}).click();
+  await panel.getByLabel('اسم المورد الجديد').fill(supplier);
+  await panel.getByRole('button',{name:'مراجعة إضافة المورد',exact:true}).click();
+  await panel.getByRole('button',{name:'تأكيد المورد',exact:true}).click();
+  await panel.getByText('تم تحديث الموردين.',{exact:true}).waitFor();
+  await panel.getByRole('button',{name:supplier,exact:true}).click();
   await panel.getByLabel('الكمية').fill('٣');
   await panel.getByRole('button',{name:'مراجعة أمر الشراء',exact:true}).click();
   await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
   await panel.getByText('سُجّل أمر الشراء.',{exact:true}).waitFor();
-  const order=panel.getByText(new RegExp(supplier));
+  const order=panel.getByText(new RegExp('^'+supplier+' · استُلم'));
   await order.waitFor();
   await order.locator('..').getByRole('button',{name:'استلام من هذا الأمر',exact:true}).click();
   await panel.getByLabel('الكمية').fill('١');
@@ -61,7 +66,7 @@ async function verify(){
   assert.equal(result.status(),200);
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
-  await panel.getByText(new RegExp(supplier+'.*1.*3')).waitFor();
+  await panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).waitFor();
   console.log('PASS purchase order partial receipt and lost-response recovery');
  }finally{await browser.close()}
 }
