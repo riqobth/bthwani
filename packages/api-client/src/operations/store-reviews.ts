@@ -11,13 +11,13 @@ function date(v:unknown):v is string{return typeof v==='string'&&Number.isFinite
 function score(v:unknown):v is number{return typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=5}
 function customer(v:unknown,id:number):CustomerStoreReview{
  if(!record(v)||Object.keys(v).length!==3||v.orderId!==id||
-  !['none','pending','published','rejected'].includes(String(v.state)))throw new ServiceError(503);
+  typeof v.state!=='string'||!['none','pending','published','rejected'].includes(v.state))throw new ServiceError(503);
  if(v.state==='none'?v.body!==null:typeof v.body!=='string')throw new ServiceError(503);
  return {orderId:id,state:v.state as CustomerStoreReview['state'],body:v.body===null?null:trimmedText(v.body,500,503)};
 }
 function operator(v:unknown):OperatorStoreReview{
  if(!record(v)||Object.keys(v).length!==7||!storeId(v.id)||!storeId(v.orderId)||!storeId(v.storeId)||!score(v.score)||
-  !['pending','published','rejected'].includes(String(v.state))||!date(v.createdAt))throw new ServiceError(503);
+  typeof v.state!=='string'||!['pending','published','rejected'].includes(v.state)||!date(v.createdAt))throw new ServiceError(503);
  return {id:v.id,orderId:v.orderId,storeId:v.storeId,score:v.score,body:trimmedText(v.body,500,503),
   state:v.state as OperatorStoreReview['state'],createdAt:v.createdAt};
 }

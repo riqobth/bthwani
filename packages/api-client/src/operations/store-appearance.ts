@@ -11,7 +11,7 @@ export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange']
 export const defaultStoreAppearance:StoreAppearance={template:'classic',accent:'#176344'};
 function revision(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
 function state(v:unknown):StoreAppearanceState{
- if(!record(v)||!revision(v.revision)||!['draft','submitted','published'].includes(String(v.state))||
+ if(!record(v)||!revision(v.revision)||typeof v.state!=='string'||!['draft','submitted','published'].includes(v.state)||
   !validStoreAppearance(v.draft)||(v.publishedRevision!==null&&!revision(v.publishedRevision))||
   !Array.isArray(v.history)||!v.history.every(revision))throw new ServiceError(503);
  return v as StoreAppearanceState;

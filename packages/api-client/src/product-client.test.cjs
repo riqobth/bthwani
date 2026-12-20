@@ -1640,6 +1640,7 @@ test('discovery contracts isolate private and public review and favorite results
   for(const [label,invoke,value] of [
    ['customer review state cannot inherit text from a different order',()=>api.customerStoreReview(browser,9),{...customer,orderId:10}],
    ['unknown review state',()=>api.customerStoreReview(browser,9),{...customer,state:'hidden'}],
+   ['review state must be a string',()=>api.customerStoreReview(browser,9),{...customer,state:['pending']}],
    ['unsent review contains text',()=>api.customerStoreReview(browser,9),{...customer,state:'none'}],
    ['pending review lacks body',()=>api.customerStoreReview(browser,9),{...customer,body:null}],
    ['submit receipt changed body',()=>api.customerStoreReview(browser,9,'Original'),customer],
@@ -1928,6 +1929,9 @@ test('appearance responses reject malformed and unexpected fields',async()=>{
   await assert.rejects(c.applicationAppearance('merchant'),rejected(503));
   fixture({template:'classic',accent:'#176344'});
   assert.deepEqual(await c.publicStoreAppearance(7),{template:'classic',accent:'#176344'});
+  const state={revision:'1',state:'draft',draft:{template:'classic',accent:'#176344'},publishedRevision:null,history:[]};
+  fixture(state);assert.deepEqual(await c.storeAppearance(browser,7),state);
+  fixture({...state,state:['draft']});await assert.rejects(c.storeAppearance(browser,7),rejected(503));
  }finally{global.fetch=originalFetch}
 });
 
