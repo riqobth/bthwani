@@ -190,3 +190,11 @@ export type SetStoreCouponScheduleInput=components['schemas']['SetStoreCouponSch
 export type StockLotBalance=components['schemas']['StockLotBalance'];
 export type StockLotAdjustmentInput=components['schemas']['StockLotAdjustmentInput'];
 export type StockLotAdjustmentReceipt=components['schemas']['StockLotAdjustmentReceipt'];
+
+export type StoreMarketingCampaign=components['schemas']['StoreMarketingCampaign'];
+export type OperatorMarketingCampaign=components['schemas']['OperatorMarketingCampaign'];
+export type CreateMarketingCampaignInput=components['schemas']['CreateMarketingCampaignInput'];
+export type SetMarketingCampaignStateInput=components['schemas']['SetMarketingCampaignStateInput'];
+export type FeaturedMarketingCampaign=components['schemas']['FeaturedMarketingCampaign'];
+export type MarketingResults=components['schemas']['MarketingResults'];
+export type MarketingDays=MarketingResults['days'];

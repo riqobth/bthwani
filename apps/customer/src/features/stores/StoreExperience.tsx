@@ -1,3 +1,4 @@
+import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {formatMoney,type StoreAppearance} from '@bthwani/api-client';
@@ -170,6 +171,7 @@ export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage
    {!store.pickupEnabled&&!supportsDelivery(store)?<Body color="warning">لا توجد مناطق توصيل متاحة حاليًا.</Body>:null}
    {store.scheduleEnabled?<StoreHours hours={store.weeklyHours}/>:null}
   </Stack>
+  <StoreMarketingCampaigns api={api} storeId={store.id}/>
   {!store.acceptingOrders?<Stack background="warningSurface" radius="card" padding="lg" gap="xs" borderWidth={1} borderColor="border">
    <Body role="alert" color="warning" emphasis="strong">المتجر لا يستقبل طلبات جديدة حاليًا</Body>
    {store.pauseReason?<Body color="muted">{store.pauseReason}</Body>:null}

@@ -2914,3 +2914,25 @@ test('stock lot adjustment validates intent and rejects mismatched receipts', as
   await assert.rejects(client('native').stockLotBalances(native,4,7),rejected(503));
  } finally {global.fetch=originalFetch}
 });
+
+test('marketing validates store scope, consent and result periods',async()=>{
+ try{
+  const api=client('browser');
+  const campaign={id:4,storeId:7,couponId:9,title:'حملة',startsAt:'2026-12-20T00:00:00Z',endsAt:'2026-12-27T00:00:00Z',enabled:true,platformOptIn:true,featured:false,revision:1};
+  let requests=fixture([campaign]);
+  assert.deepEqual(await api.storeCampaigns(browser,7),[campaign]);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/marketing/campaigns');
+  fixture([{...campaign,storeId:8}]);
+  await assert.rejects(api.storeCampaigns(browser,7),rejected(503));
+  fixture([{...campaign,platformOptIn:false,featured:true}]);
+  await assert.rejects(api.storeCampaigns(browser,7),rejected(503));
+  requests=fixture({...campaign,revision:2,enabled:false});
+  assert.equal((await api.setStoreCampaign(browser,7,4,{revision:1,enabled:false,platformOptIn:true})).revision,2);
+  assert.deepEqual(await requests[0].json(),{revision:1,enabled:false,platformOptIn:true});
+  fixture({from:'2026-12-20T00:00:00Z',until:'2026-12-27T00:00:00Z',days:7,rows:[]});
+  assert.equal((await api.storeMarketingResults(browser,7,7)).days,7);
+  await assert.rejects(api.storeMarketingResults(browser,7,30),rejected(503));
+  fixture([{id:4,storeId:7,storeName:'متجر',title:'حملة',code:'SAVE10'}]);
+  assert.equal((await api.featuredCampaigns())[0].code,'SAVE10');
+ }finally{global.fetch=originalFetch}
+});

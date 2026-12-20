@@ -1,6 +1,7 @@
 const paths:Record<string,React.ReactNode>={
  bell:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10M10 21h4"/></>,
  overview:<><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></>,
+ marketing:<><path d="M3 10l15-6v16L3 14zM7 15l2 6h4l-2-8M21 9v6"/></>,
  analytics:<><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></>,
  stores:<><path d="M3 10l2-6h14l2 6M4 12v9h16v-9M9 21v-7h6v7"/><path d="M3 10c0 4 5 4 5 0 0 4 4 4 4 0 0 4 4 4 4 0 0 4 5 4 5 0"/></>,
  support:<><path d="M3 13v-2a9 9 0 0 1 18 0v2M3 13h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h2a2 2 0 0 0 2-2zM18 19c0 2-2 3-5 3"/></>,

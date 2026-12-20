@@ -41,3 +41,35 @@ SELECT promotions.operator_list_coupons()::jsonb AS coupons;
 SELECT promotions.set_store_coupon_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(coupon_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.narg(starts_at)::timestamptz,
  sqlc.narg(expires_at)::timestamptz)::jsonb AS coupon;
+
+-- name: StoreCampaigns :one
+SELECT promotions.store_campaigns(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint)::jsonb AS result;
+
+-- name: CreateCampaign :one
+SELECT promotions.create_campaign(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+    sqlc.arg(coupon_id)::bigint,sqlc.arg(title)::text,sqlc.arg(starts_at)::timestamptz,
+    sqlc.arg(ends_at)::timestamptz,sqlc.arg(opt_in)::boolean)::jsonb AS result;
+
+-- name: UpdateStoreCampaign :one
+SELECT promotions.update_store_campaign(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,
+    sqlc.arg(campaign_id)::bigint,sqlc.arg(revision)::bigint,sqlc.arg(enabled)::boolean,
+    sqlc.arg(opt_in)::boolean)::jsonb AS result;
+
+-- name: OperatorCampaigns :one
+SELECT promotions.operator_campaigns()::jsonb AS result;
+
+-- name: FeatureCampaign :one
+SELECT promotions.feature_campaign(sqlc.arg(subject)::uuid,sqlc.arg(campaign_id)::bigint,
+    sqlc.arg(revision)::bigint,sqlc.arg(featured)::boolean)::jsonb AS result;
+
+-- name: FeaturedCampaigns :one
+SELECT promotions.featured_campaigns()::jsonb AS result;
+
+-- name: StoreCampaignResults :one
+SELECT promotions.campaign_results(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(days)::integer)::jsonb AS result;
+
+-- name: OperatorCampaignResults :one
+SELECT promotions.operator_campaign_results(sqlc.arg(subject)::uuid,sqlc.arg(days)::integer)::jsonb AS result;
+
+-- name: PublicStoreCampaigns :one
+SELECT promotions.public_store_campaigns(sqlc.arg(store_id)::bigint)::jsonb AS result;

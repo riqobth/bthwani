@@ -13,6 +13,7 @@ const SharedCataloguePanel = lazy(() => import("../catalog/SharedCataloguePanel"
 const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").then(module => ({ default: module.AppearanceEditor })));
 const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
 const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
+const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(module => ({ default: module.MarketingPanel })));
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
@@ -54,6 +55,8 @@ export const sectionDescriptions: Record<string,string> = {
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
  catalog:"إدارة هوية المنتجات المشتركة ومتغيراتها للمتاجر.",
+ "marketing-campaigns":"إدارة ظهور الحملات التي سمح بها التجار في المنصة.",
+ "marketing-results":"متابعة نتائج الطلبات المرتبطة بكوبونات الحملات.",
  promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
   "content-banners":"إدارة لافتات الواجهة المنشورة في الصفحة الرئيسية لتطبيق العميل.",
@@ -106,6 +109,8 @@ export function OperatorPanels({
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},

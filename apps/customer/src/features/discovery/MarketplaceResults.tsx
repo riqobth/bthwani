@@ -1,6 +1,7 @@
+import {MarketingCampaigns} from './MarketingCampaigns';
 import {MarketplaceBanner} from './MarketplaceBanner';
 import {useEffect,useState} from 'react';
-import type {ActiveServiceArea,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
+import type {ActiveServiceArea,FeaturedMarketingCampaign,MerchandisingBanner,PublishedStore} from '@bthwani/api-client';
 import {Badge,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
 import {elevation} from '@bthwani/design-tokens';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
@@ -49,9 +50,9 @@ function CategoryChip({category,selected,onPress}:{category:string;selected:bool
  </Pressable>;
 }
 
-export function MarketplaceResults({allStores,stores,serviceAreas,banners=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
+export function MarketplaceResults({allStores,stores,serviceAreas,banners=[],campaigns=[],carts,query,busy,filters,onFilters,onQuery,onOpen,onRefresh,refreshing,browseOnly,filtersOpen,onToggleFilters}:{
  filtersOpen:boolean;onToggleFilters:()=>void;browseOnly:boolean;onRefresh:()=>void;refreshing:boolean;allStores:PublishedStore[];filters:StoreFilters;onFilters:(filters:StoreFilters)=>void;
- stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];carts:StoreCarts;query:string;busy:boolean;
+ stores:PublishedStore[];serviceAreas:ActiveServiceArea[];banners?:MerchandisingBanner[];campaigns?:FeaturedMarketingCampaign[];carts:StoreCarts;query:string;busy:boolean;
  onQuery:(value:string)=>void;onOpen:(id:number)=>void;
 }){
  const {width}=useWindowDimensions();
@@ -82,6 +83,7 @@ export function MarketplaceResults({allStores,stores,serviceAreas,banners=[],car
    <Image source={wide?foodWide:foodMobile} resizeMode="cover" accessibilityLabel="صورة توضيحية للمقاضي الطازجة"
     style={{width:wide?'55%':'42%',height:wide?250:165}}/>
   </View>:null}
+  {!browseOnly?<MarketingCampaigns rows={campaigns} onOpen={onOpen}/>:null}
   {!browseOnly&&banners.length>0?<Stack gap="sm" testID="customer-merchandising-banners">
    {banners.map(banner=>{
     const go=()=>{

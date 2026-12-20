@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createCampaign = `-- name: CreateCampaign :one
+SELECT promotions.create_campaign($1::uuid,$2::bigint,
+    $3::bigint,$4::text,$5::timestamptz,
+    $6::timestamptz,$7::boolean)::jsonb AS result
+`
+
+type CreateCampaignParams struct {
+	Subject  pgtype.UUID
+	StoreID  int64
+	CouponID int64
+	Title    string
+	StartsAt pgtype.Timestamptz
+	EndsAt   pgtype.Timestamptz
+	OptIn    bool
+}
+
+func (q *Queries) CreateCampaign(ctx context.Context, arg CreateCampaignParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createCampaign,
+		arg.Subject,
+		arg.StoreID,
+		arg.CouponID,
+		arg.Title,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.OptIn,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createStoreCoupon = `-- name: CreateStoreCoupon :one
 SELECT promotions.create_store_coupon(
     $1::uuid,
@@ -63,6 +94,41 @@ func (q *Queries) CreateStoreCoupon(ctx context.Context, arg CreateStoreCouponPa
 	return coupon, err
 }
 
+const featureCampaign = `-- name: FeatureCampaign :one
+SELECT promotions.feature_campaign($1::uuid,$2::bigint,
+    $3::bigint,$4::boolean)::jsonb AS result
+`
+
+type FeatureCampaignParams struct {
+	Subject    pgtype.UUID
+	CampaignID int64
+	Revision   int64
+	Featured   bool
+}
+
+func (q *Queries) FeatureCampaign(ctx context.Context, arg FeatureCampaignParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, featureCampaign,
+		arg.Subject,
+		arg.CampaignID,
+		arg.Revision,
+		arg.Featured,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const featuredCampaigns = `-- name: FeaturedCampaigns :one
+SELECT promotions.featured_campaigns()::jsonb AS result
+`
+
+func (q *Queries) FeaturedCampaigns(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, featuredCampaigns)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listStoreCoupons = `-- name: ListStoreCoupons :one
 SELECT promotions.list_store_coupons($1::uuid, $2::bigint)::jsonb AS coupons
 `
@@ -79,6 +145,33 @@ func (q *Queries) ListStoreCoupons(ctx context.Context, arg ListStoreCouponsPara
 	return coupons, err
 }
 
+const operatorCampaignResults = `-- name: OperatorCampaignResults :one
+SELECT promotions.operator_campaign_results($1::uuid,$2::integer)::jsonb AS result
+`
+
+type OperatorCampaignResultsParams struct {
+	Subject pgtype.UUID
+	Days    int32
+}
+
+func (q *Queries) OperatorCampaignResults(ctx context.Context, arg OperatorCampaignResultsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorCampaignResults, arg.Subject, arg.Days)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const operatorCampaigns = `-- name: OperatorCampaigns :one
+SELECT promotions.operator_campaigns()::jsonb AS result
+`
+
+func (q *Queries) OperatorCampaigns(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorCampaigns)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorListCoupons = `-- name: OperatorListCoupons :one
 SELECT promotions.operator_list_coupons()::jsonb AS coupons
 `
@@ -88,6 +181,17 @@ func (q *Queries) OperatorListCoupons(ctx context.Context) ([]byte, error) {
 	var coupons []byte
 	err := row.Scan(&coupons)
 	return coupons, err
+}
+
+const publicStoreCampaigns = `-- name: PublicStoreCampaigns :one
+SELECT promotions.public_store_campaigns($1::bigint)::jsonb AS result
+`
+
+func (q *Queries) PublicStoreCampaigns(ctx context.Context, storeID int64) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicStoreCampaigns, storeID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const setStoreCouponActive = `-- name: SetStoreCouponActive :one
@@ -148,6 +252,68 @@ func (q *Queries) SetStoreCouponSchedule(ctx context.Context, arg SetStoreCoupon
 	var coupon []byte
 	err := row.Scan(&coupon)
 	return coupon, err
+}
+
+const storeCampaignResults = `-- name: StoreCampaignResults :one
+SELECT promotions.campaign_results($1::uuid,$2::bigint,$3::integer)::jsonb AS result
+`
+
+type StoreCampaignResultsParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+	Days    int32
+}
+
+func (q *Queries) StoreCampaignResults(ctx context.Context, arg StoreCampaignResultsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeCampaignResults, arg.Subject, arg.StoreID, arg.Days)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeCampaigns = `-- name: StoreCampaigns :one
+SELECT promotions.store_campaigns($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type StoreCampaignsParams struct {
+	Subject pgtype.UUID
+	StoreID int64
+}
+
+func (q *Queries) StoreCampaigns(ctx context.Context, arg StoreCampaignsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeCampaigns, arg.Subject, arg.StoreID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const updateStoreCampaign = `-- name: UpdateStoreCampaign :one
+SELECT promotions.update_store_campaign($1::uuid,$2::bigint,
+    $3::bigint,$4::bigint,$5::boolean,
+    $6::boolean)::jsonb AS result
+`
+
+type UpdateStoreCampaignParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	CampaignID int64
+	Revision   int64
+	Enabled    bool
+	OptIn      bool
+}
+
+func (q *Queries) UpdateStoreCampaign(ctx context.Context, arg UpdateStoreCampaignParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateStoreCampaign,
+		arg.Subject,
+		arg.StoreID,
+		arg.CampaignID,
+		arg.Revision,
+		arg.Enabled,
+		arg.OptIn,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const validateStoreCoupon = `-- name: ValidateStoreCoupon :one

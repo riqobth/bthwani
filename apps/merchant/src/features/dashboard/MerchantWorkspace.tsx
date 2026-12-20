@@ -20,7 +20,7 @@ import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
-import { CouponsPanel } from '../promotions/CouponsPanel';
+import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
@@ -514,7 +514,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
-         {client&&session?<CouponsPanel key={"coupons-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
+         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}

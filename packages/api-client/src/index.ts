@@ -33,6 +33,7 @@ import { messageOperations } from "./operations/messages";
 import { mobilityOperations } from "./operations/mobility";
 import { ordersOperations } from "./operations/orders";
 import { promotionsOperations } from "./operations/promotions";
+import { marketingOperations } from "./operations/marketing";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { storeStaffOperations } from "./operations/store-staff";
 import { supportOperations } from "./operations/support";
@@ -77,6 +78,7 @@ export function productClient(
     ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
+    ...marketingOperations(context),
     ...messageOperations(context),
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
