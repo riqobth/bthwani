@@ -9,6 +9,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
+import { VehicleMaintenancePanel } from "./VehicleMaintenancePanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
@@ -31,6 +32,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [showMaintenance, setShowMaintenance] = useState(false);
   const [showInspections, setShowInspections] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
@@ -201,6 +203,14 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       onUnauthorized={onUnauthorized}
       onForbidden={onForbidden}
     />
+    <Card title="سجل صيانة المركبات" extra={
+      <Button onClick={() => setShowMaintenance(value => !value)}>
+        {showMaintenance ? "إخفاء الصيانة" : "عرض الصيانة"}
+      </Button>
+    }>
+      {showMaintenance ? <VehicleMaintenancePanel client={client} session={session} vehicles={rows}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
     <Card title="تقارير فحص المركبات" extra={
       <Button onClick={() => setShowInspections(value => !value)}>
         {showInspections ? "إخفاء التقارير" : "عرض التقارير"}

@@ -173,3 +173,6 @@ export type StockShipment=components['schemas']['StockShipment'];
 export type StockShipmentEvent=components['schemas']['StockShipmentEvent'];
 export type Supplier=components['schemas']['Supplier'];
 export type SupplierInput=components['schemas']['SupplierInput'];
+
+export type VehicleMaintenanceRecord=components['schemas']['VehicleMaintenanceRecord'];
+export type RecordVehicleMaintenanceInput=components['schemas']['RecordVehicleMaintenanceInput'];

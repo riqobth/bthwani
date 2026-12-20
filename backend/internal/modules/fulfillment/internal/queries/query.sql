@@ -127,3 +127,12 @@ SELECT fulfillment.captain_vehicle_inspections_before(sqlc.arg(subject)::uuid,sq
 
 -- name: OperatorVehicleInspectionsBefore :one
 SELECT fulfillment.operator_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;
+
+-- name: RecordVehicleMaintenance :one
+SELECT fulfillment.record_vehicle_maintenance(
+ sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
+ sqlc.arg(vehicle_revision)::bigint,sqlc.arg(category)::text,sqlc.arg(completed_on)::date,sqlc.arg(notes)::text
+)::jsonb AS record;
+
+-- name: VehicleMaintenancePage :one
+SELECT fulfillment.vehicle_maintenance_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;

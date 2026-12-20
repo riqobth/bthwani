@@ -11,6 +11,13 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
                          ("agreement-preview",))
 
+    def test_vehicle_maintenance_selects_its_journey(self):
+        for path in ("apps/operator/src/features/fleet/VehicleMaintenancePanel.tsx",
+                     "backend/database/migrations/00157_vehicle_maintenance.sql",
+                     "backend/internal/modules/fulfillment/vehicle_maintenance.go"):
+            self.assertEqual(select([path]), ("vehicle-maintenance",))
+        self.assertEqual(select(["packages/api-client/src/operations/vehicle-maintenance.ts"]), select(None))
+
     def test_narrow_owners_do_not_schedule_other_journeys(self):
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
@@ -62,7 +69,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "vehicle-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):

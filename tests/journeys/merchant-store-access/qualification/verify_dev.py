@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation','vehicle-maintenance')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -353,6 +353,23 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='vehicle-maintenance':
+    stage='vehicle maintenance'
+    sql('INSERT INTO fulfillment.captains(person_id,active) VALUES (2,true)')
+    st,vehicle=call(url,'/captain/vehicle','PUT',{'vehicleType':'car','plateNumber':'TEST-1','makeModel':'Toyota','color':'Red','revision':0},token(b[1]))
+    check('maintenance vehicle registered',st==200)
+    import datetime
+    day=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date().isoformat()
+    body={'requestId':'96904000-0000-4000-8000-000000000004','captainPersonId':2,'vehicleRevision':vehicle['revision'],'category':'service','completedOn':day,'notes':'تغيير الزيت'}
+    endpoint='/operator/fleet/vehicle-maintenance'
+    check('maintenance denies non-operators',call(url,endpoint,'POST',body,token(b[1]))[0]==403 and get(endpoint,b[1])[0]==403)
+    st,record=call(url,endpoint,'POST',body,token(c[1]))
+    check('maintenance records and replays exactly',st==200 and call(url,endpoint,'POST',body,token(c[1]))==(200,record) and get(endpoint,c[1])==(200,[record]))
+    check('maintenance rejects changed intent',call(url,endpoint,'POST',{**body,'category':'repair'},token(c[1]))[0]==409)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/vehicle-maintenance-browser.cjs'],input=json.dumps([url,c[2:],day]),text=True,timeout=90,check=True)
+     check('Operator maintenance browser recovery',True)
+    return
    if mode=='operator-store-navigation':
     stage='operator exact Store navigation'
     name='متجران باسم واحد'; ids=[]
