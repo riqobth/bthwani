@@ -1193,6 +1193,11 @@ try:
         with (SOURCE.parent/"tests/vehicle_maintenance.sql").open() as fixture:
             maintenance=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Vehicle maintenance preserves authorization, snapshots and replay",maintenance.returncode==0)
+        result=finish(start(migrations,158))
+        check("v158 installs vehicle fuel reports",result[0]==0 and version()=="158")
+        with (SOURCE.parent/"tests/vehicle_fuel_reports.sql").open() as fixture:
+            fuel=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Fuel reports preserve quantities, authorization and replay",fuel.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

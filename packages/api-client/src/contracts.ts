@@ -176,3 +176,5 @@ export type SupplierInput=components['schemas']['SupplierInput'];
 
 export type VehicleMaintenanceRecord=components['schemas']['VehicleMaintenanceRecord'];
 export type RecordVehicleMaintenanceInput=components['schemas']['RecordVehicleMaintenanceInput'];
+export type VehicleFuelReport=components['schemas']['VehicleFuelReport'];
+export type RecordVehicleFuelInput=components['schemas']['RecordVehicleFuelInput'];

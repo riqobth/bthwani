@@ -9,6 +9,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
+import { VehicleFuelPanel } from "./VehicleFuelPanel";
 import { VehicleMaintenancePanel } from "./VehicleMaintenancePanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
@@ -32,6 +33,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [showFuel, setShowFuel] = useState(false);
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showInspections, setShowInspections] = useState(false);
 
@@ -203,6 +205,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       onUnauthorized={onUnauthorized}
       onForbidden={onForbidden}
     />
+    <Card title="تقارير وقود المركبات" extra={
+      <Button onClick={() => setShowFuel(value => !value)}>{showFuel ? "إخفاء الوقود" : "عرض الوقود"}</Button>
+    }>
+      {showFuel ? <VehicleFuelPanel client={client} session={session} vehicles={rows}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
     <Card title="سجل صيانة المركبات" extra={
       <Button onClick={() => setShowMaintenance(value => !value)}>
         {showMaintenance ? "إخفاء الصيانة" : "عرض الصيانة"}

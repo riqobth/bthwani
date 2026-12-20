@@ -3104,6 +3104,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/fleet/vehicle-fuel-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListVehicleFuelReports"];
+        put?: never;
+        post: operations["RecordVehicleFuel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5470,6 +5486,48 @@ export interface components {
             category: "service" | "repair" | "tyres" | "other";
             completedOn: string;
             notes: string;
+            /** Format: int64 */
+            operatorPersonId: number;
+            /** @enum {string} */
+            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
+            plateNumber: string;
+            makeModel: string;
+            /** Format: date-time */
+            recordedAt: string;
+        };
+        RecordVehicleFuelInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            captainPersonId: number;
+            /** Format: int64 */
+            vehicleRevision: number;
+            /** @enum {string} */
+            fuelType: "petrol" | "diesel" | "other";
+            /** Format: int64 */
+            volumeMl: number;
+            /** Format: int64 */
+            odometerKm: number;
+            fueledOn: string;
+            reference: string;
+        };
+        VehicleFuelReport: {
+            /** Format: int64 */
+            id: number;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            captainPersonId: number;
+            /** Format: int64 */
+            vehicleRevision: number;
+            /** @enum {string} */
+            fuelType: "petrol" | "diesel" | "other";
+            /** Format: int64 */
+            volumeMl: number;
+            /** Format: int64 */
+            odometerKm: number;
+            fueledOn: string;
+            reference: string;
             /** Format: int64 */
             operatorPersonId: number;
             /** @enum {string} */
@@ -21825,6 +21883,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleMaintenanceRecord"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle or cursor not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting revision or request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListVehicleFuelReports: {
+        parameters: {
+            query?: {
+                before?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleFuelReport"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle or cursor not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting revision or request */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RecordVehicleFuel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVehicleFuelInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleFuelReport"];
                 };
             };
             /** @description Invalid input */

@@ -18,6 +18,14 @@ class RuntimeJourneysTest(unittest.TestCase):
             self.assertEqual(select([path]), ("vehicle-maintenance",))
         self.assertEqual(select(["packages/api-client/src/operations/vehicle-maintenance.ts"]), select(None))
 
+    def test_vehicle_fuel_selects_its_journey(self):
+        for path in ("apps/operator/src/features/fleet/VehicleFuelPanel.tsx",
+                     "backend/database/migrations/00158_vehicle_fuel_reports.sql",
+                     "backend/internal/modules/fulfillment/vehicle_fuel.go"):
+            self.assertEqual(select([path]), ("vehicle-fuel",))
+        self.assertIn("vehicle-maintenance", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
+        self.assertIn("vehicle-fuel", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
+
     def test_narrow_owners_do_not_schedule_other_journeys(self):
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
@@ -69,7 +77,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "vehicle-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "vehicle-fuel", "vehicle-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):

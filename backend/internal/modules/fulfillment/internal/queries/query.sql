@@ -136,3 +136,11 @@ SELECT fulfillment.record_vehicle_maintenance(
 
 -- name: VehicleMaintenancePage :one
 SELECT fulfillment.vehicle_maintenance_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;
+
+-- name: RecordVehicleFuel :one
+SELECT fulfillment.record_vehicle_fuel(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
+ sqlc.arg(vehicle_revision)::bigint,sqlc.arg(fuel)::text,sqlc.arg(volume)::bigint,sqlc.arg(odometer)::bigint,
+ sqlc.arg(fueled_on)::date,sqlc.arg(reference)::text)::jsonb AS record;
+
+-- name: VehicleFuelPage :one
+SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;

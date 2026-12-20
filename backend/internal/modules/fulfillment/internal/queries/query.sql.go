@@ -439,6 +439,41 @@ func (q *Queries) ReadLiveLocation(ctx context.Context, arg ReadLiveLocationPara
 	return location, err
 }
 
+const recordVehicleFuel = `-- name: RecordVehicleFuel :one
+SELECT fulfillment.record_vehicle_fuel($1::uuid,$2::uuid,$3::bigint,
+ $4::bigint,$5::text,$6::bigint,$7::bigint,
+ $8::date,$9::text)::jsonb AS record
+`
+
+type RecordVehicleFuelParams struct {
+	Subject         pgtype.UUID
+	RequestID       pgtype.UUID
+	Captain         int64
+	VehicleRevision int64
+	Fuel            string
+	Volume          int64
+	Odometer        int64
+	FueledOn        pgtype.Date
+	Reference       string
+}
+
+func (q *Queries) RecordVehicleFuel(ctx context.Context, arg RecordVehicleFuelParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordVehicleFuel,
+		arg.Subject,
+		arg.RequestID,
+		arg.Captain,
+		arg.VehicleRevision,
+		arg.Fuel,
+		arg.Volume,
+		arg.Odometer,
+		arg.FueledOn,
+		arg.Reference,
+	)
+	var record []byte
+	err := row.Scan(&record)
+	return record, err
+}
+
 const recordVehicleMaintenance = `-- name: RecordVehicleMaintenance :one
 SELECT fulfillment.record_vehicle_maintenance(
  $1::uuid,$2::uuid,$3::bigint,
@@ -621,6 +656,22 @@ func (q *Queries) UpsertCaptainVehicleDocument(ctx context.Context, arg UpsertCa
 	var document []byte
 	err := row.Scan(&document)
 	return document, err
+}
+
+const vehicleFuelPage = `-- name: VehicleFuelPage :one
+SELECT fulfillment.vehicle_fuel_page($1::uuid,$2::bigint)::jsonb AS records
+`
+
+type VehicleFuelPageParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+}
+
+func (q *Queries) VehicleFuelPage(ctx context.Context, arg VehicleFuelPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, vehicleFuelPage, arg.Subject, arg.BeforeID)
+	var records []byte
+	err := row.Scan(&records)
+	return records, err
 }
 
 const vehicleMaintenancePage = `-- name: VehicleMaintenancePage :one

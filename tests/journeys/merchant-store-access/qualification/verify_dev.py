@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation','vehicle-maintenance')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation','vehicle-maintenance','vehicle-fuel')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -353,6 +353,24 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='vehicle-fuel':
+    stage='vehicle fuel reports'
+    sql('INSERT INTO fulfillment.captains(person_id,active) VALUES (2,true)')
+    st,vehicle=call(url,'/captain/vehicle','PUT',{'vehicleType':'car','plateNumber':'FUEL-1','makeModel':'Toyota','color':'Red','revision':0},token(b[1]))
+    check('fuel vehicle registered',st==200)
+    import datetime
+    day=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).date().isoformat()
+    body={'requestId':'96804000-0000-4000-8000-000000000004','captainPersonId':2,'vehicleRevision':vehicle['revision'],'fuelType':'petrol','volumeMl':12550,'odometerKm':0,'fueledOn':day,'reference':'Receipt 1'}
+    endpoint='/operator/fleet/vehicle-fuel-reports'
+    check('fuel denies non-operators',call(url,endpoint,'POST',body,token(b[1]))[0]==403 and get(endpoint,b[1])[0]==403)
+    check('fuel rejects missing odometer',call(url,endpoint,'POST',{k:v for k,v in body.items() if k!='odometerKm'},token(c[1]))[0]==400)
+    st,report=call(url,endpoint,'POST',body,token(c[1]))
+    check('fuel reports exact quantities and replays',st==200 and report['volumeMl']==12550 and report['odometerKm']==0 and call(url,endpoint,'POST',body,token(c[1]))==(200,report) and get(endpoint,c[1])==(200,[report]))
+    check('fuel rejects changed intent',call(url,endpoint,'POST',{**body,'volumeMl':12551},token(c[1]))[0]==409)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/vehicle-fuel-browser.cjs'],input=json.dumps([url,c[2:],day]),text=True,timeout=90,check=True)
+     check('Operator fuel browser recovery',True)
+    return
    if mode=='vehicle-maintenance':
     stage='vehicle maintenance'
     sql('INSERT INTO fulfillment.captains(person_id,active) VALUES (2,true)')
