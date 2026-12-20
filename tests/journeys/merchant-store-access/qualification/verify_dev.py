@@ -1380,6 +1380,23 @@ try:
     check('exact authorized receipt reads committed order and original currency',status==200 and receipt['referenceId']==oid and receipt['referenceType']=='order_settle' and receipt['currency']=='YER')
     check('repeated read does not create a second posting',get(path,c[1])==(200,receipt) and sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={oid}")=='1')
     check('wallet state and synthetic ledger remain balanced after settlement',get(f'/orders/{oid}',b[1])[1]['paymentStatus']=='settled' and sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING sum(amount_minor)<>0) bad")=='0')
+    # A disposable historical COD fixture exercises both HTTP representations.
+    # It does not enable COD checkout or create commercial terms.
+    cash_id=int(sql(f"WITH fixture AS (INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor) VALUES (9000001,'e9900000-0000-4000-8000-000000000004',2,{f_store_id},'completed','YER',250) RETURNING id) SELECT id FROM fixture"))
+    sql(f"INSERT INTO fulfillment.captains(person_id,active) VALUES (3,true) ON CONFLICT (person_id) DO NOTHING; INSERT INTO fulfillment.deliveries(order_id,captain_id,stage) VALUES ({cash_id},3,'delivered')")
+    sql(f"SELECT finance.record_cod_collection('{c[0]}'::uuid,{cash_id},'e9900000-0000-4000-8000-000000000005'::uuid)")
+    path=f'/orders/{cash_id}'
+    opt={'X-BTHWANI-Order-Payment':'cash-custody-v1'}
+    check('legacy and current Customer reads distinguish cash collection safely',
+          get(path,b[1])[1]['paymentStatus']=='unpaid' and get(path,b[1],opt)[1]['paymentStatus']=='cash_collected' and
+          get(path,a[1],opt)[0]==404)
+    sql(f"SELECT finance.settle_cod_handover('{c[0]}'::uuid,{cash_id},'e9900000-0000-4000-8000-000000000006'::uuid)")
+    legacy_page=get('/orders/page?state=past',b[1])[1]['items']
+    current_page=get('/orders/page?state=past',b[1],opt)[1]['items']
+    check('cash handover remains compatible on detail and paginated reads',
+          get(path,b[1])[1]['paymentStatus']=='unpaid' and get(path,b[1],opt)[1]['paymentStatus']=='cash_handed_over' and
+          next(o for o in legacy_page if o['id']==cash_id)['paymentStatus']=='unpaid' and
+          next(o for o in current_page if o['id']==cash_id)['paymentStatus']=='cash_handed_over')
    elif mode=='pickup-branch':
     stage='focused branch pickup from public address to durable order'
     qualify_pickup(f_store_id,'متجر سريع',f_city,f_zone,f_item,a,b)

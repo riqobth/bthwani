@@ -27,11 +27,12 @@ func (a Commerce) ListCustomerOrderPage(w http.ResponseWriter, r *http.Request, 
 	}
 	rows, err := a.readCustomerOrderRows(r.Context(), commercequeries.ReadCustomerOrdersParams{
 		ProviderSubject: pgtype.UUID{Bytes: subject, Valid: true}, PageState: filter, BeforeID: before,
-	})
+	}, supportsCashCustody(r))
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
+	w.Header().Add("Vary", "X-BTHWANI-Order-Payment")
 	writeOrderPage(w, rows)
 }
 

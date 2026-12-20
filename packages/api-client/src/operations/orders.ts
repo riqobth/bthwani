@@ -27,7 +27,7 @@ validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
 export function ordersOperations(context: ClientContext) {
-  const { api, headers, contexts, writeHeaders, bounded } = context;
+  const { api, headers, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
   return {
     storeOrderActivity: (s: Session, id: number) =>
       bounded(async (signal): Promise<StoreOrderActivity> => {
@@ -161,7 +161,7 @@ export function ordersOperations(context: ClientContext) {
       bounded(async (signal) => {
         const r = await api.GET("/orders", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseOrders(r.data, customerOrder);
@@ -180,7 +180,7 @@ export function ordersOperations(context: ClientContext) {
           throw new ServiceError(400);
         const r = await api.GET("/orders/page", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           params: {
             query: { state, ...(before === undefined ? {} : { before }) },
           },
@@ -198,7 +198,7 @@ export function ordersOperations(context: ClientContext) {
         if (!contexts.has(s) || !storeId(id)) throw new ServiceError(400);
         const r = await api.GET("/orders/{id}", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           params: {
             path: { id },
             ...(includeAfterDeliveryReview || includeReturnInspection

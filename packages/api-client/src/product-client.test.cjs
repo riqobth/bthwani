@@ -409,6 +409,7 @@ test('order receipt reads one authenticated order and fails closed on mismatched
    assert.equal(path,'/orders/8');
    assert.equal(request.method,'GET');
    assert.equal(request.headers.get('X-Merchant-Context'),scope);
+   assert.equal(request.headers.get('X-BTHWANI-Order-Payment'),'cash-custody-v1');
    calls++;
    return Response.json(result,{status});
   };

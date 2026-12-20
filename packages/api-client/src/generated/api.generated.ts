@@ -2866,7 +2866,7 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
-             * @description Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement.
+             * @description Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement. Clients opt in with X-BTHWANI-Order-Payment: cash-custody-v1. Without it, cash states retain the legacy unpaid representation.
              * @enum {string}
              */
             paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over";

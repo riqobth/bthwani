@@ -13,13 +13,32 @@ import (
 	"net/http"
 )
 
-func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8, includeReview, includeReturns bool) ([]httpapi.Order, error) {
-	return a.readCustomerOrderRows(ctx, commercequeries.ReadCustomerOrdersParams{
-		ProviderSubject: subj, OrderID: orderID, IncludeReview: includeReview, IncludeReturns: includeReturns,
-	})
+// Older clients validate the payment enum strictly. Cash custody is exposed
+// only when the client explicitly supports its representation.
+func supportsCashCustody(r *http.Request) bool {
+	values := r.Header.Values("X-BTHWANI-Order-Payment")
+	return len(values) == 1 && values[0] == "cash-custody-v1"
 }
 
-func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequeries.ReadCustomerOrdersParams) ([]httpapi.Order, error) {
+func customerPaymentStatus(status string, cashCustody bool) httpapi.OrderPaymentStatus {
+	if !cashCustody && (status == "cash_collected" || status == "cash_handed_over") {
+		return httpapi.OrderPaymentStatusUnpaid
+	}
+	return httpapi.OrderPaymentStatus(status)
+}
+
+func writeCustomerOrderJSON(w http.ResponseWriter, value any) {
+	w.Header().Add("Vary", "X-BTHWANI-Order-Payment")
+	httpapi.WriteJSON(w, 200, value)
+}
+
+func (a Commerce) readCustomerOrders(ctx context.Context, subj pgtype.UUID, orderID pgtype.Int8, includeReview, includeReturns, cashCustody bool) ([]httpapi.Order, error) {
+	return a.readCustomerOrderRows(ctx, commercequeries.ReadCustomerOrdersParams{
+		ProviderSubject: subj, OrderID: orderID, IncludeReview: includeReview, IncludeReturns: includeReturns,
+	}, cashCustody)
+}
+
+func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequeries.ReadCustomerOrdersParams, cashCustody bool) ([]httpapi.Order, error) {
 	rows, err := a.queries.ReadCustomerOrders(ctx, params)
 	if err != nil {
 		return nil, err
@@ -47,7 +66,7 @@ func (a Commerce) readCustomerOrderRows(ctx context.Context, params commercequer
 		if err := attachAppliedCoupon(&order, row.AppliedCoupon); err != nil {
 			return nil, err
 		}
-		payment := httpapi.OrderPaymentStatus(row.PaymentStatus)
+		payment := customerPaymentStatus(row.PaymentStatus, cashCustody)
 		order.PaymentStatus = &payment
 		out = append(out, order)
 	}
@@ -106,8 +125,8 @@ func oneOrder(rows []httpapi.Order, err error) (httpapi.Order, error) {
 	return rows[0], nil
 }
 
-func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64) (httpapi.Order, error) {
-	return oneOrder(a.readCustomerOrders(ctx, subj, pgtype.Int8{Int64: id, Valid: true}, false, false))
+func (a Commerce) loadCustomerOrder(ctx context.Context, subj pgtype.UUID, id int64, cashCustody bool) (httpapi.Order, error) {
+	return oneOrder(a.readCustomerOrders(ctx, subj, pgtype.Int8{Int64: id, Valid: true}, false, false, cashCustody))
 }
 
 func (a Commerce) loadStoreOrder(ctx context.Context, subj pgtype.UUID, storeID, orderID int64) (httpapi.Order, error) {
@@ -119,12 +138,12 @@ func (a Commerce) ListCustomerOrders(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, pgtype.Int8{}, false, false)
+	out, err := a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true}, pgtype.Int8{}, false, false, supportsCashCustody(r))
 	if err != nil {
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, out)
+	writeCustomerOrderJSON(w, out)
 }
 
 // Compare the reserved snapshot before commit, including on idempotent replay.
@@ -143,7 +162,7 @@ func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id in
 		return
 	}
 	order, err := oneOrder(a.readCustomerOrders(r.Context(), pgtype.UUID{Bytes: subject, Valid: true},
-		pgtype.Int8{Int64: id, Valid: true}, reviewRequested(params.IncludeAfterDeliveryReview, params.IncludeReturnInspection), boolRequested(params.IncludeReturnInspection)))
+		pgtype.Int8{Int64: id, Valid: true}, reviewRequested(params.IncludeAfterDeliveryReview, params.IncludeReturnInspection), boolRequested(params.IncludeReturnInspection), supportsCashCustody(r)))
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -152,7 +171,7 @@ func (a Commerce) GetCustomerOrder(w http.ResponseWriter, r *http.Request, id in
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, order)
+	writeCustomerOrderJSON(w, order)
 }
 
 // GetCustomerOrderRequest is a read-only reconciliation of a prior checkout.
@@ -178,7 +197,7 @@ func (a Commerce) GetCustomerOrderRequest(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 404)
 		return
 	}
-	order, err := a.loadCustomerOrder(r.Context(), subj, id)
+	order, err := a.loadCustomerOrder(r.Context(), subj, id, supportsCashCustody(r))
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.WriteError(w, 404)
 		return
@@ -187,7 +206,7 @@ func (a Commerce) GetCustomerOrderRequest(w http.ResponseWriter, r *http.Request
 		httpapi.WriteError(w, 503)
 		return
 	}
-	httpapi.WriteJSON(w, 200, httpapi.CheckoutReceipt{RequestId: requestId, Order: order})
+	writeCustomerOrderJSON(w, httpapi.CheckoutReceipt{RequestId: requestId, Order: order})
 }
 
 func (a Commerce) ListStoreOrders(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListStoreOrdersParams) {

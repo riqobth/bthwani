@@ -53,6 +53,9 @@ export function createClientContext(
     const scope = contexts.get(s);
     return { ...headers(s), ...(scope ? { "X-Merchant-Context": scope } : {}) };
   }
+  function customerOrderHeaders(s: Session) {
+    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-custody-v1" };
+  }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
@@ -242,6 +245,7 @@ export function createClientContext(
     headers,
     contexts,
     writeHeaders,
+    customerOrderHeaders,
     bounded,
     list,
     submitAuthFlow,

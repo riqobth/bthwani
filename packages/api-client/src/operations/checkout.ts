@@ -8,7 +8,7 @@ reviewedOrder,
 } from "../validation/commerce";
 import { isNonNilUuid,record,storeId } from "../validation/primitives";
 export function checkoutOperations(context: ClientContext) {
-  const { api, contexts, writeHeaders, bounded } = context;
+  const { api, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
   return {
     activeCheckoutAttempt: (s: Session) =>
       bounded(async (signal) => {
@@ -228,7 +228,7 @@ export function checkoutOperations(context: ClientContext) {
         const reviewed = parseReviewedCheckout(body, 400);
         const r = await api.POST("/orders", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           body: reviewed,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
@@ -246,7 +246,7 @@ export function checkoutOperations(context: ClientContext) {
         const reviewed = parseReviewedCheckout(body, 400);
         const r = await api.GET("/orders/requests/{requestId}", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           params: { path: { requestId: reviewed.requestId } },
         });
         // Absence is not proof of noncommit. Only the exact original command may be replayed.
@@ -271,7 +271,7 @@ export function checkoutOperations(context: ClientContext) {
           throw new ServiceError(400);
         const r = await api.POST("/orders/{id}/pay", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           params: { path: { id: order.id } },
           body: { requestId },
         });
@@ -292,7 +292,7 @@ export function checkoutOperations(context: ClientContext) {
         if (!contexts.has(s) || !storeId(order.id)) throw new ServiceError(400);
         const r = await api.POST("/orders/{id}/cancel", {
           signal,
-          headers: writeHeaders(s),
+          headers: customerOrderHeaders(s),
           params: { path: { id: order.id } },
           body: { revision: order.revision },
         });
