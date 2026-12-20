@@ -35,5 +35,16 @@ for(const role of roles){
  assert.equal(profile.developmentClient,true);
  assert.equal(profile.distribution,'internal');
  assert.equal(profile.android?.buildType,'apk');
+ if(role==='captain'){
+  const linking=spawnSync(path.join(cwd,'node_modules/.bin/expo-modules-autolinking'),
+   ['resolve','--platform','android','--json'],{cwd,encoding:'utf8',maxBuffer:16*1024*1024});
+  assert.equal(linking.status,0,'Captain Android autolinking failed');
+  const crypto=JSON.parse(linking.stdout).modules.find(module=>module.packageName==='expo-crypto');
+  assert.ok(crypto?.projects?.[0]?.sourceDir,'Captain Android must autolink expo-crypto');
+  const source=path.join(crypto.projects[0].sourceDir,'src/main/java/expo/modules/crypto/CryptoModule.kt');
+  assert.match(readFileSync(source,'utf8'),/@ExpoModule\("ExpoCrypto"\)/,'ExpoCrypto native registration');
+  assert.match(readFileSync(path.join(crypto.projects[0].sourceDir,'build.gradle'),'utf8'),/v2\s+true/,
+   'ExpoCrypto annotation registration must be enabled');
+ }
  console.log('PASS '+role+' native configuration');
 }
