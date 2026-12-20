@@ -1143,6 +1143,16 @@ try:
         with (SOURCE.parent/"tests/shared_catalogue.sql").open() as fixture:
             shared_catalogue=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Shared catalogue preserves Store ownership, revisions and replay",shared_catalogue.returncode==0)
+        result=finish(start(migrations,148))
+        check("v148 installs shared catalogue review",result[0]==0 and version()=="148")
+        with (SOURCE.parent/"tests/shared_catalogue_review.sql").open() as fixture:
+            review=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Shared catalogue review respects identity and Store privacy",review.returncode==0)
+        result=finish(start(migrations,149))
+        check("v149 installs Operator catalogue ownership",result[0]==0 and version()=="149")
+        with (SOURCE.parent/"tests/operator_catalogue_ownership.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Operator catalogue ownership preserves Store offers and restricts identity writes",ownership.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

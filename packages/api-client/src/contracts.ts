@@ -3,7 +3,6 @@ export type Store=components['schemas']['Store'];
 export type StoreDraft=components['schemas']['StoreDraftInput'];
 export type DraftProfile=components['schemas']['DraftProfile'];
 export type CatalogItem=components['schemas']['CatalogItem'];
-export type CreateCatalogItemInput=components['schemas']['CreateCatalogItemInput'];
 export type UpdateCatalogItemInput=components['schemas']['UpdateCatalogItemInput'];
 export type Availability=components['schemas']['CaptainAvailability'];
 export type DeliveryAreaSnapshot=components['schemas']['DeliveryAreaSnapshot'];
@@ -155,3 +154,8 @@ export type SharedCatalogueUpdateInput=components['schemas']['SharedCatalogueUpd
 export type SharedCatalogueVariantUpdateInput=components['schemas']['SharedCatalogueVariantUpdateInput'];
 export type SharedCatalogueOfferInput=components['schemas']['SharedCatalogueOfferInput'];
 export type SharedCatalogueOfferReceipt=components['schemas']['SharedCatalogueOfferReceipt'];
+
+export type SharedCatalogueReviewInput=components['schemas']['SharedCatalogueReviewInput'];
+export type SharedCatalogueReviewMatch=components['schemas']['SharedCatalogueReviewMatch'];
+
+export type OperatorLegacyCatalogueItem=components['schemas']['OperatorLegacyCatalogueItem'];

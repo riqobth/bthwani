@@ -7,7 +7,7 @@ const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function main(){
- const [url,merchant,operator,storeId,storeName]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,merchant,operator,storeId,storeName,legacyId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  async function login(role,creds){
   const page=await browser.newPage({viewport:{width:1280,height:900}});
@@ -33,6 +33,16 @@ async function main(){
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByRole('row').filter({hasText:'حليب الكتالوج الموحد'}).waitFor();
   await op.getByRole('dialog').waitFor({state:'hidden'});
+  await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+  await op.getByLabel('اسم المنتج',{exact:true}).fill('منتج آخر');
+  await op.getByLabel('اسم المتغير',{exact:true}).fill('عبوة');
+  await op.getByLabel('الباركود',{exact:true}).fill('00000000000017');
+  await op.getByRole('button',{name:'مراجعة المطابقات',exact:true}).click();
+  await op.getByText('باركود مستخدم',{exact:true}).waitFor();
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/operator-review.png'});
+  await op.getByLabel('الباركود',{exact:true}).fill('');
+  await op.getByText('باركود مستخدم',{exact:true}).waitFor({state:'hidden'});
+  await op.getByRole('button',{name:'إلغاء',exact:true}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/operator.png'});
   const m=await login('merchant',merchant);
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
@@ -84,22 +94,33 @@ async function main(){
   await op.getByLabel('اسم المتغير',{exact:true}).fill('نصف لتر');
   await op.getByRole('button',{name:'حفظ',exact:true}).click();
   await op.getByRole('row').filter({hasText:'نصف لتر'}).waitFor();
-  const created=await m.request.post(url+'/stores/'+storeId+'/items',{headers:{Origin:url},data:{
-   requestId:require('node:crypto').randomUUID(),title:'حليب خاص',unit:'قطعة',priceMinor:240,currency:'YER',stockQty:4,available:true
-  }});
-  assert.equal(created.status(),200);
-  const privateItem=await created.json();
-  await m.reload();await openMerchantSection(m,'المنتجات والمخزون',storeName);
-  const privateRow=m.getByTestId('catalog-offer-'+privateItem.id);
-  await m.getByRole('button',{name:'إجراءات إضافية — حليب خاص',exact:true}).click();
-  await m.getByRole('button',{name:'ربط بالكتالوج المشترك',exact:true}).click();
-  await privateRow.getByLabel('اسم المنتج أو الباركود').fill('حليب محدث');
-  await privateRow.getByRole('button',{name:'بحث في الكتالوج المشترك',exact:true}).click();
-  await privateRow.getByRole('button',{name:/حليب محدث.*نصف لتر/}).click();
-  await privateRow.getByRole('button',{name:'تأكيد ربط الصنف',exact:true}).click();
-  await m.getByText('حليب محدث · نصف لتر',{exact:true}).waitFor();
-  const linked=await request(m,'/stores/'+storeId+'/items');
-  assert.equal(linked.filter(x=>x.title==='حليب محدث · نصف لتر'&&x.priceMinor===240&&x.stockQty===4&&x.sharedVariantId).length,1);
+  await op.getByRole('row').filter({hasText:'عبوة لتر'}).getByRole('button',{name:'صورة المتغير'}).click();
+  await op.getByRole('dialog').locator('input[type=file]').setInputFiles({name:'sample.png',mimeType:'image/png',
+   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR4nGP4z8AARGDiPwMAHfAD/aAzCYkAAAAASUVORK5CYII=','base64')});
+  const imageResponse=op.waitForResponse(r=>r.url().includes('/operator/catalogue/variants/')&&r.url().endsWith('/image')&&r.request().method()==='PUT');
+  await op.getByRole('button',{name:'حفظ الصورة',exact:true}).click();
+  assert.equal((await imageResponse).status(),200);
+  await op.getByText('تم حفظ الصورة.',{exact:true}).waitFor();
+  await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  assert.equal(await m.getByRole('button',{name:'إضافة منتج',exact:true}).count(),0);
+  await op.getByRole('button',{name:'مراجعة هويات المتاجر السابقة',exact:true}).click();
+  const legacy=op.getByRole('row').filter({hasText:'حليب قديم'});
+  await legacy.getByRole('button',{name:'مراجعة الربط',exact:true}).click();
+  const dialog=op.getByRole('dialog');
+  await dialog.locator('input').fill('حليب محدث');
+  await dialog.getByRole('button',{name:/^بحث$/}).click();
+  await dialog.getByRole('button',{name:/حليب محدث.*نصف لتر/}).click();
+  await dialog.getByRole('button',{name:'تأكيد الربط',exact:true}).click();
+  await legacy.waitFor({state:'hidden'});
+  const migrated=(await request(m,'/stores/'+storeId+'/items')).find(x=>x.id===legacyId);
+  assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
+  await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
+  const importer=op.getByRole('dialog');
+  await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,');
+  await importer.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
+  await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
+  await importer.getByText('أُضيف',{exact:true}).waitFor();
+  await importer.getByRole('button',{name:'إغلاق',exact:true}).last().click();
   console.log('Shared catalogue browser journey passed');
  }finally{await browser.close()}
 }

@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {Banner,Body,Button,Card,ItemTitle} from '@bthwani/ui-expo/components';
-import type {GTINAccess} from './GTINPanel';
+import type {GTINAccess} from './GTINLookup';
 import {catalogExportChunks} from './catalog-export';
-import {readCatalogBarcodes} from './catalog-barcode-audit';
-import {shareCatalogCSV} from './share-catalog-template';
+import {readCatalogBarcodes} from './catalog-export-barcodes';
+import {shareCatalogCSV} from './share-offers';
 
 export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean}){
  const [chunks,setChunks]=useState<{number:number;csv:string}[]|null>(null);
@@ -39,20 +39,20 @@ export function CatalogExportPanel({access,busy}:{access:GTINAccess;busy:boolean
     if(!csv)return;
    }
    if(current!==generation.current)return;
-   await shareCatalogCSV(csv,`bthwani-catalog-${index+1}.csv`);
+   await shareCatalogCSV(csv,`bthwani-store-offers-${index+1}.csv`);
   }catch{if(current===generation.current){setChunks(null);setMessage('تعذر التصدير. تحقق من الصلاحية والبيانات. النصوص التي تبدأ بعلامات الصيغ غير مدعومة.');}}
   finally{if(current===generation.current)setLoading(false)}
  }
  return <Card gap="sm">
-  <ItemTitle>تصدير الكتالوج</ItemTitle>
-  <Body color="muted">تصدير لقطة الكتالوج بصيغة CSV. استيرادها ينشئ عروضًا ومخزونًا جديدين.</Body>
+  <ItemTitle>تصدير عروض المتجر</ItemTitle>
+  <Body color="muted">تصدير تصدير أسعار عروض المتجر وكمياتها بصيغة CSV.</Body>
   <Button variant={includeBarcodes?'tonal':'secondary'} selected={includeBarcodes} disabled={busy||loading||!active}
    onPress={()=>{setIncludeBarcodes(v=>!v);setChunks(null);setMessage('')}}>
    {includeBarcodes?'تضمين الباركودات مفعّل':'تضمين الباركودات'}
   </Button>
   {includeBarcodes?<Body color="muted">تُقرأ باركودات الملف عند التنزيل. احفظ عمود gtin كنص في برامج الجداول للحفاظ على الأصفار الأولى.</Body>:null}
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
-  <Button disabled={busy||loading||!active} onPress={()=>void prepare()}>تحضير تصدير الكتالوج</Button>
+  <Button disabled={busy||loading||!active} onPress={()=>void prepare()}>تحضير تصدير عروض المتجر</Button>
   {chunks?.map(file=><Button key={file.number} disabled={busy||loading||!active} onPress={()=>void prepare(file.number-1)}>تنزيل أو مشاركة الملف {file.number} من {chunks.length}</Button>)}
  </Card>;
 }

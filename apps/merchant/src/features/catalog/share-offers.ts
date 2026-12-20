@@ -1,8 +1,4 @@
-import { catalogTemplate } from './catalog-document';
 
-export async function shareCatalogTemplate(): Promise<void> {
-  return shareCatalogCSV(catalogTemplate,'bthwani-catalog.csv');
-}
 export async function shareCatalogCSV(csv:string,filename:string):Promise<void>{
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   try {

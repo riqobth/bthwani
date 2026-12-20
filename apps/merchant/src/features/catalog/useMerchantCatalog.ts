@@ -1,7 +1,6 @@
 import {
 ServiceError,
 type CatalogItem,
-type CreateCatalogItemInput,
 type CreateSharedOfferInput,
 type productClient,
 type Session,
@@ -27,7 +26,6 @@ import {stockCountSlot} from "../inventory/stock-count-slot";
 import {stockReceiptSlot} from "../inventory/stock-receipt-slot";
 import type {StockReceivingActions} from "../inventory/StockReceivingPanel";
 import type { CatalogAttempt } from "./catalog-attempt";
-import { reconcileCreatedItem,runCatalogBatch } from "./catalog-attempt";
 import type { OfferUpdateOutcome } from "./OfferEditForm";
 
 type Client = ReturnType<typeof productClient>;
@@ -320,67 +318,6 @@ export function useMerchantCatalog({
       }
     },
   };
-  async function performCatalogCreate(
-    input: CreateCatalogItemInput,
-  ): Promise<"confirmed" | "rejected" | "unknown"> {
-    if (!client || !session || !selected || logoutPending)
-      return "unknown";
-    const scope = client.context(session);
-    if (!scope) {
-      setError("لم يتم تأكيد سياق الحساب. حدّث المتاجر.");
-      return "unknown";
-    }
-    if (
-      !beginCatalogue({ kind: "private", scope, storeId: selected.id, input })
-    )
-      return "unknown";
-    setError("");
-    setNotice("");
-    setStockDetail(null);
-    try {
-      const created = await client.createItem(session, selected.id, input);
-      rememberCatalogue(null);
-      setItems((rows) => reconcileCreatedItem(rows, created));
-      setNotice("تمت إضافة المنتج.");
-      return "confirmed";
-    } catch (e) {
-      if (e instanceof ServiceError && e.status === 400) {
-        rememberCatalogue(null);
-        setError("تحقق من بيانات المنتج.");
-        return "rejected";
-      }
-      if (e instanceof ServiceError && e.status === 409) {
-        setError(
-          "تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.",
-        );
-        try {
-          setItems(await client.items(session, selected.id));
-        } catch {}
-        return "unknown";
-      }
-      setError(explain(e));
-      return "unknown";
-    }
-  }
-  async function createCatalogItem(input: CreateCatalogItemInput) {
-    if (busy) return "unknown" as const;
-    setBusy(true);
-    try { return await performCatalogCreate(input); }
-    finally { setBusy(false); }
-  }
-  // Each row uses the existing immutable creation receipt. Stop at the first
-  // unconfirmed result and keep that exact command in the recovery slot.
-  async function createCatalogBatch(
-    inputs: readonly CreateCatalogItemInput[],
-    confirmed: (input: CreateCatalogItemInput) => void,
-  ): Promise<"confirmed" | "rejected" | "unknown"> {
-    if (busy || logoutPending || !client || !session || !selected || inputs.length > 100)
-      return "unknown";
-    setBusy(true);
-    try {
-      return await runCatalogBatch(inputs,performCatalogCreate,confirmed);
-    } finally { setBusy(false); }
-  }
   async function createSharedOffer(
     itemId: number,
     input: CreateSharedOfferInput,
@@ -517,8 +454,6 @@ export function useMerchantCatalog({
     stockLocations,
     stockCounts,
     stockReceiving,
-    createCatalogItem,
-    createCatalogBatch,
     createSharedOffer,
     updateCatalogItem,
   };

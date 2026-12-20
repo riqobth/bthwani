@@ -1,7 +1,5 @@
 import type { ClientContext } from "../client-context";
 import type {
-CatalogItemCreationReceipt,
-CreateCatalogItemInput,
 CreateSharedOfferInput,
 Session,
 SharedOfferReceipt,
@@ -37,39 +35,6 @@ validStockTransferInput,
 } from "../validation/stock";
 export function catalogOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
-  async function readCreationReceipt(
-    s: Session,
-    id: number,
-    body: CreateCatalogItemInput,
-    signal: AbortSignal,
-  ): Promise<CatalogItemCreationReceipt> {
-    if (!storeId(id) || !isNonNilUuid(body.requestId))
-      throw new ServiceError(400);
-    validateCatalogInput(body);
-    const r = await api.GET("/stores/{id}/item-creations/{requestId}", {
-      signal,
-      headers: headers(s),
-      params: { path: { id, requestId: body.requestId } },
-    });
-    if (!r.response.ok) throw new ServiceError(r.response.status);
-    const v: unknown = r.data;
-    if (
-      !record(v) ||
-      Object.keys(v).length !== 9 ||
-      v.storeId !== id ||
-      !storeId(v.itemId) ||
-      v.requestId !== body.requestId ||
-      v.title !== body.title ||
-      v.unit !== body.unit ||
-      v.priceMinor !== body.priceMinor ||
-      v.currency !== body.currency ||
-      v.stockQty !== body.stockQty ||
-      v.available !== body.available
-    )
-      throw new ServiceError(503);
-    return v as unknown as CatalogItemCreationReceipt;
-  }
-
   return {
     items: (s: Session, id: number) =>
       bounded(async (signal) => {
@@ -280,38 +245,6 @@ export function catalogOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return v as unknown as SharedOfferReceipt;
-      }),
-    itemCreationReceipt: (
-      s: Session,
-      id: number,
-      body: CreateCatalogItemInput,
-    ) => bounded((signal) => readCreationReceipt(s, id, body, signal)),
-    createItem: (s: Session, id: number, body: CreateCatalogItemInput) =>
-      bounded(async (signal) => {
-        if (!storeId(id)) throw new ServiceError(400);
-        validateCatalogInput(body);
-        const r = await api.POST("/stores/{id}/items", {
-          signal,
-          headers: writeHeaders(s),
-          params: { path: { id } },
-          body,
-        });
-        if (!r.response.ok) throw new ServiceError(r.response.status);
-        const saved = parseCatalogItem(r.data);
-        if (saved.storeId !== id) throw new ServiceError(503);
-        if (
-          saved.title !== body.title ||
-          saved.unit !== body.unit ||
-          saved.priceMinor !== body.priceMinor ||
-          saved.currency !== body.currency ||
-          saved.stockQty !== body.stockQty ||
-          saved.available !== body.available
-        ) {
-          // An exact original receipt, not equal mutable fields, establishes replay.
-          const receipt = await readCreationReceipt(s, id, body, signal);
-          if (receipt.itemId !== saved.id) throw new ServiceError(503);
-        }
-        return saved;
       }),
     updateItem: (
       s: Session,

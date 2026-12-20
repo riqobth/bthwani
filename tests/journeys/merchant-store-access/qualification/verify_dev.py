@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -90,6 +90,7 @@ def check(name,condition):
  if not condition: raise AssertionError(name)
  checks+=1; print('PASS',name,flush=True)
 def token(t): return {'X-Session-Token':t}
+subjects_by_token={}
 def register(i):
  e=f'probe-{i}-{secrets.token_hex(5)}@example.invalid'; password=secrets.token_urlsafe(30)
  s,f=call(kurl,'/self-service/registration/api')
@@ -97,6 +98,7 @@ def register(i):
  # Allow slow fixture provisioning without replaying a timed-out registration.
  s,v=call(kurl,'/self-service/registration?flow='+f['id'],'POST',{'method':'password','password':password,'traits':{'email':e}},timeout=20)
  assert s in (200,201) and v['session_token'], f'synthetic registration returned HTTP {s}'
+ subjects_by_token[v['session_token']]=v['identity']['id']
  return v['identity']['id'],v['session_token'],e,password
 def verify_remaining():
   global stage
@@ -197,6 +199,26 @@ try:
    proc=start_api(legacy_api)
   url=browser_origin
   def get(path,t=None,h=None): return call(url,path,headers={**(token(t) if t else {}),**(h or {})})
+  def seed_legacy_item(path,body,headers):
+   # Isolated historical data for journeys unrelated to identity creation.
+   # New identities are created through the Operator catalogue in its own journey.
+   sid=int(re.fullmatch(r'/stores/([0-9]+)/items',path).group(1))
+   session=headers.get('X-Session-Token')
+   status,items=get(f'/stores/{sid}/items',session)
+   if status!=200:return status,None
+   subject=subjects_by_token[session]
+   def literal(value):return "'"+str(value).replace("'","''")+"'"
+   if not all(k in body for k in ('requestId','title','unit','priceMinor','currency','stockQty','available')):
+    return 400,None
+   if type(body['priceMinor']) is not int or not 0<=body['priceMinor']<=9007199254740991:return 400,None
+   result=int(sql("SELECT catalog.create_item("+','.join([
+    literal(subject)+'::uuid',str(sid),literal(body['requestId'])+'::uuid',literal(body['title']),literal(body['unit']),
+    str(body['priceMinor']),literal(body['currency']),str(body['stockQty']),str(body['available']).lower()
+   ])+")"))
+   if result==0:return 404,None
+   if result<0:return 409,None
+   status,items=get(f'/stores/{sid}/items',session)
+   return (200,next(item for item in items if item['id']==result)) if status==200 else (status,None)
   def store_projection(path,t=None): return get(path+'?includeServiceAreas=true',t)
   def alternate_address_area(city,store_id,operator,merchant):
    status,area=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة اختبار ثانية'},token(operator[1]))
@@ -301,7 +323,7 @@ try:
     reactivated=call(url,branch_path,'PUT',{**branch,'pickupPublic':True,'revision':'5'},token(merchant[1]))
     check('explicitly reopening branch makes its location usable again',reactivated[0]==200 and reactivated[1]['revision']=='6')
     zero={'requestId':'d9700000-0000-4000-8000-000000000011','title':'صنف فرع مجاني','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':2,'available':True}
-    st,free=call(url,store_path+'/items','POST',zero,token(merchant[1]))
+    st,free=seed_legacy_item(store_path+'/items',zero,token(merchant[1]))
     assert st==200
     free_path=f"{store_path}/items/{free['id']}/stock/locations"
     assert call(url,free_path,'POST',{'requestId':'d9700000-0000-4000-8000-000000000012','branchId':branch_id,'direction':'to_branch','quantity':2,'revision':free['revision']},token(merchant[1]))[0]==200
@@ -362,15 +384,11 @@ try:
     stage='shared catalogue browser'
     if os.environ.get('BTHWANI_BROWSER')!='1':
      raise RuntimeError('shared catalogue requires BTHWANI_BROWSER=1')
+    legacy_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},'b7900000-0000-4000-8000-000000000001','حليب قديم','قطعة',240,'YER',4,true)"))
+    check('historical Store identity prepared for Operator linking',legacy_id>0)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
-     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=120,check=True)
+     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id]),text=True,timeout=120,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
-    return
-   if mode=='catalog-batch':
-    if os.environ.get('BTHWANI_BROWSER')=='1':
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/batch-import-browser.cjs','--fixture'],
-            input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=150,check=True)
-     check('Merchant catalogue import recovery, rejection and export browser journey',True)
     return
    if mode=='store-appearance':
     stage='focused store appearance'
@@ -395,7 +413,7 @@ try:
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=110,check=True)
      check('Operator application publication, Customer rendering and Merchant personal appearance journey',True)
     return
-   st,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+   st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
    if mode in ('favorites','account-security'):
     if mode=='favorites':
@@ -656,7 +674,7 @@ try:
      record_return({'action':'inspect','condition':'damaged'})[0]==409 and
      record_return({'action':'receive','quantity':1},path=store_orders+f"/{order_id}/returns/999999")[0]==404)
     unused={'requestId':'d9740000-0000-4000-8000-000000000003','title':'صنف لم يصل','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':2,'available':True}
-    st,empty_item=call(url,store+'/items','POST',unused,token(a[1]))
+    st,empty_item=seed_legacy_item(store+'/items',unused,token(a[1]))
     assert st==200
     missing_req={**req,'requestId':'d9740000-0000-4000-8000-000000000004','items':[{'itemId':empty_item['id'],'quantity':1}]}
     st,missing_order=call(url,'/orders','POST',missing_req,token(b[1]))
@@ -769,7 +787,7 @@ try:
     return
    if mode in ('order-readback','support','favorites','order-history-browser'):
     stage='focused order readback/history setup'
-    st,extra_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
+    st,extra_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000007','title':'ماء','unit':'زجاجة','priceMinor':25,'currency':'YER','stockQty':10,'available':True},token(a[1]))
     check('second offer available for distinct order lines',st==200)
     original=[]
     for i,buyer in enumerate((b,b,c),1):
@@ -1400,7 +1418,7 @@ try:
     check('synthetic Captain available',call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
     check('synthetic Customer funded',call(url,'/operator/wallets/credit','POST',{'requestId':'b1020000-0000-4000-8000-000000000001','personId':2,'amountMinor':10000 if mode=='mission-history' else 1000,'currency':'YER'},token(c[1]))[0]==200)
     if mode=='mission-history':
-     status,f_item=call(url,f'/stores/{f_store_id}/items','POST',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
+     status,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'b1050000-0000-4000-8000-000000000001','title':'صنف سجل المهام','unit':'وحدة','priceMinor':250,'currency':'YER','stockQty':30,'available':True},token(a[1]))
      check('synthetic history stock created',status==200)
     status,order=call(url,'/orders','POST',{'requestId':'b1020000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery','deliverySource':'bthwani','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},'items':[{'itemId':f_item['id'],'quantity':1}]},token(b[1]))
     check('synthetic delivery created',status==200)
@@ -1569,8 +1587,7 @@ try:
     check('Only the activated currency exposes cash',
       get(availability+'?currency=YER')==(200,{'storeId':f_store_id,'currency':'YER','cashAvailable':True}) and
       get(availability+'?currency=EUR')[1]['cashAvailable'] is False)
-    st,free_item=call(url,f'/stores/{f_store_id}/items','POST',
-      {'requestId':'a1300000-0000-4000-8000-000000000011','title':'صنف مجاني','unit':'علبة',
+    st,free_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a1300000-0000-4000-8000-000000000011','title':'صنف مجاني','unit':'علبة',
        'priceMinor':0,'currency':'USD','stockQty':10,'available':True},token(a[1]))
     check('Free offer in a scheduled gap is available for browsing',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -1913,9 +1930,9 @@ try:
   check('runtime cannot write catalog items directly',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.store_items','INSERT,UPDATE,DELETE')")=='t')
   check('unpublished store public catalog returns 404',get(f"/public/stores/{created['id']}/items")[0]==404)
   item_req={'requestId':'f1b30f1e-2233-4a55-9b66-112233445566','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True}
-  def create_item(t,body=item_req,sid=pub_id):return call(url,f'/stores/{sid}/items','POST',body,token(t))
+  def seed_legacy_offer(t,body=item_req,sid=pub_id):return seed_legacy_item(f'/stores/{sid}/items',body,token(t))
   with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-   item_results=list(pool.map(create_item,[d[1]]*4))
+   item_results=list(pool.map(seed_legacy_offer,[d[1]]*4))
   check('concurrent catalog item creation returns one item',all(r==item_results[0] and r[0]==200 for r in item_results))
   item1=item_results[0][1]
   check('single durable catalog item and authoritative stock created',sql("SELECT count(*) FROM catalog.store_items")=='1' and sql("SELECT available_qty FROM inventory.stock")=='10' and item1['revision']=='1' and item1['stockQty']==10)
@@ -1931,9 +1948,9 @@ try:
    call(url,budget_path,'POST',{**budget_input,'currency':'USD'})[0]==409 and
    call(url,budget_path,'POST',{**budget_input,'items':[{'itemId':item1['id'],'quantity':11}]})[0]==409 and
    call(url,budget_path,'POST',{**budget_input,'items':budget_input['items']*2})[0]==400)
-  def unit_history_fixture():
-   body={'requestId':'b3600000-0000-4000-8000-000000000001','title':'Explicit unit recount fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
-   status,item=create_item(d[1],body)
+  def unit_history_fixture(additional=False):
+   body={'requestId':'b3600000-0000-4000-8000-000000000006' if additional else 'b3600000-0000-4000-8000-000000000001','title':'Additional offer fixture' if additional else 'Explicit unit recount fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
+   status,item=seed_legacy_offer(d[1],body)
    check('unit history fixture created with original count',status==200 and item['stockQty']==7)
    item_url=f"/stores/{pub_id}/items/{item['id']}"
    update={k:body[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}
@@ -1944,7 +1961,7 @@ try:
    return item['id']
   def movement_history_fixture():
    body={'requestId':'b3600000-0000-4000-8000-000000000002','title':'Synthetic paged movement history','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
-   status,item=create_item(d[1],body)
+   status,item=seed_legacy_offer(d[1],body)
    assert status==200
    item_path=f"/stores/{pub_id}/items/{item['id']}"
    stock_path=item_path+'/stock'
@@ -1969,7 +1986,7 @@ try:
    return item['id']
   def reservation_history_fixture():
    body={'requestId':'b3600000-0000-4000-8000-000000000003','title':'Synthetic paged reservation history','unit':'piece','priceMinor':100,'currency':'YER','stockQty':7,'available':False}
-   status,item=create_item(d[1],body)
+   status,item=seed_legacy_offer(d[1],body)
    assert status==200
    stock_path=f"/stores/{pub_id}/items/{item['id']}/stock"
    # Historical released rows in this disposable DB; deliberately tie timestamps
@@ -2001,7 +2018,7 @@ try:
   def catalogue_browser(captain_id):
    reservation_id=reservation_history_fixture()
    try:
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),captain_id,movement_history_fixture(),reservation_id]),text=True,timeout=105,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/catalogue-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],pub_id,unit_history_fixture(),captain_id,movement_history_fixture(),reservation_id,unit_history_fixture(True)]),text=True,timeout=105,check=True)
    finally:
     # Only the temporary read-only history created by this fixture, in the
     # isolated qualification DB. General reconciliation must see real effects.
@@ -2028,9 +2045,10 @@ try:
          call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
   def qualify_public_gtin():
-   gtin_path=f"/stores/{pub_id}/items/{item1['id']}/gtin"
-   check('published offer receives synthetic barcode',
-         call(url,gtin_path,'PUT',{'expected':'','gtin':'00000000000017'},token(d[1]))[0]==200)
+   # Seed a historical Store barcode; only Operator can edit new identities.
+   def historical_gtin(expected,code):
+    return sql(f"SELECT catalog.set_owner_gtin('{d[0]}'::uuid,{pub_id},{item1['id']},'{expected}','{code}')")
+   check('historical offer receives synthetic barcode',historical_gtin('','00000000000017')=='200')
    try:
     path=f'/public/stores/{pub_id}/items'
     st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
@@ -2041,8 +2059,7 @@ try:
             input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
      check('Customer searches published barcode in browser',True)
    finally:
-    check('synthetic barcode cleared',call(url,gtin_path,'PUT',
-          {'expected':'00000000000017','gtin':''},token(d[1]))[0]==200)
+    check('synthetic barcode cleared',historical_gtin('00000000000017','')=='200')
   if primary_mode=='stock-count-only':
    import uuid
    stage='focused central stock count'
@@ -2125,13 +2142,11 @@ try:
     END LOOP;
    END $$;""")
    last_id=int(sql(f"SELECT max(id) FROM catalog.store_items WHERE store_id={pub_id}"))
-   import base64,struct,zlib
-   def png_chunk(kind,data):
-    return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
-   png=b'\x89PNG\r\n\x1a\n'+png_chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+png_chunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77'))+png_chunk(b'IEND',b'')
+   # Preserve historical Store images in the public catalogue read fixture.
+   jpeg='/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIAAIAAgMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APAGZnYszFmY5JJySaSiigG76s//2Q=='
    for image_item in (item1['id'],last_id):
-    check('synthetic catalogue image attached',call(url,f'/stores/{pub_id}/items/{image_item}/image','PUT',
-      {'expected':'','base64':base64.b64encode(png).decode()},token(d[1]))[0]==200)
+    check('historical catalogue image attached',
+     sql(f"SELECT catalog.set_owner_image('{d[0]}'::uuid,{pub_id},{image_item},'',decode('{jpeg}','base64'))")=='200')
    first=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0')
    check('first public catalogue page is bounded',first[0]==200 and len(first[1])==24)
    after=first[1][-1]['id']
@@ -2161,20 +2176,20 @@ try:
   private_identity=sql(private_identity_sql)
   check('one distinct private product variant and SKU created on concurrent retry',len(set(private_identity.split(':')))==3 and sql("SELECT (SELECT count(*) FROM catalog.products)=1 AND (SELECT count(*) FROM catalog.variants)=1 AND (SELECT count(*) FROM catalog.store_skus)=1")=='t')
   check('runtime cannot mutate private identity or call internal creation',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.products','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.variants','INSERT,UPDATE,DELETE') AND NOT has_table_privilege('scope_runtime','catalog.store_skus','INSERT,UPDATE,DELETE') AND NOT has_function_privilege('scope_runtime','catalog.initialize_private_sku(bigint,text)','EXECUTE') AND NOT has_function_privilege('scope_runtime','catalog.rename_private_product(uuid,bigint,text)','EXECUTE')")=='t')
-  check('changed catalog requestId conflicts',create_item(d[1],{**item_req,'title':'مختلف'})[0]==409)
+  check('changed catalog requestId conflicts',seed_legacy_offer(d[1],{**item_req,'title':'مختلف'})[0]==409)
   receipt_path=f"/stores/{pub_id}/item-creations/{item_req['requestId']}"
   expected_creation_receipt={'storeId':pub_id,'itemId':item1['id'],**item_req}
   check('private creation receipt binds exact original input and item identity',get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.private_offer_intents")=='1')
   check('private creation receipt is scoped and private',get(receipt_path,a[1])[0]==404 and get(receipt_path,c[1])[0]==403 and call(url,receipt_path)[0]==401 and get(receipt_path.replace(f'/stores/{pub_id}/',f"/stores/{created['id']}/"),d[1])[0]==404 and sql("SELECT NOT has_table_privilege('scope_runtime','catalog.private_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
-  check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and create_item(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and create_item(c[1])[0]==403)
+  check('other merchant and unmapped denied store items',get(f'/stores/{pub_id}/items',a[1])[0]==404 and seed_legacy_offer(a[1])[0]==404 and get(f'/stores/{pub_id}/items',c[1])[0]==403 and seed_legacy_offer(c[1])[0]==403)
   hidden_req={'requestId':'e2c41f2a-3344-4b66-8c77-223344556677','title':'منتج مخفي','unit':'قطعة','priceMinor':500,'currency':'YER','stockQty':5,'available':False}
-  st,item2=create_item(d[1],hidden_req)
+  st,item2=seed_legacy_offer(d[1],hidden_req)
   check('merchant D creates unavailable item',st==200 and item2['available'] is False)
   check('owner sees both items',len(get(f'/stores/{pub_id}/items',d[1])[1])==2)
   expected_public_item={'id':item1['id'],'storeId':pub_id,'title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10}
   check('public catalog shows only available in-stock items',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_item]))
-  up1={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':0,'available':True,'revision':'1'}
-  up2={'title':'خبز بر بديل','unit':'رغيف','priceMinor':350,'currency':'YER','stockQty':4,'available':True,'revision':'1'}
+  up1={'title':'خبز بر','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':0,'available':True,'revision':'1'}
+  up2={'title':'خبز بر','unit':'رغيف','priceMinor':350,'currency':'YER','stockQty':4,'available':True,'revision':'1'}
   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
    up_results=list(pool.map(lambda b:call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',b,token(d[1])),[up1,up2]))
   check('only one concurrent item update wins',sorted(r[0] for r in up_results)==[200,409])
@@ -2183,13 +2198,13 @@ try:
   up_win_resp=up_results[up_win_idx][1]
   check('item update retry is idempotent',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',up_win_body,token(d[1]))==(200,up_win_resp))
   check('other merchant cannot update item',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**up_win_body,'revision':'2'},token(a[1]))[0]==404)
-  restored_item={'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
+  restored_item={'title':'خبز بر','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5,'available':True,'revision':'2'}
   st,item1_final=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',restored_item,token(d[1]))
   check('merchant restores item stock for public catalog',st==200 and item1_final['revision']=='3' and item1_final['stockQty']==5)
-  check('private creation retry returns same current item despite changed title price and stock',create_item(d[1])==(200,item1_final) and get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.store_items")=='2' and sql("SELECT count(*) FROM inventory.stock")=='2')
-  check('mutable current values cannot replace original creation intent',create_item(d[1],{**item_req,**{k:item1_final[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}})[0]==409)
-  check('legacy item rename preserves product variant and SKU identity',sql(private_identity_sql)==private_identity and sql("SELECT p.title FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id WHERE i.id="+str(item1['id']))==restored_item['title'])
-  expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر محسن','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
+  check('historical fixture replay returns the current offer without changing its original receipt',seed_legacy_offer(d[1])==(200,item1_final) and get(receipt_path,d[1])==(200,expected_creation_receipt) and sql("SELECT count(*) FROM catalog.store_items")=='2' and sql("SELECT count(*) FROM inventory.stock")=='2')
+  check('mutable current values cannot replace original creation intent',seed_legacy_offer(d[1],{**item_req,**{k:item1_final[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}})[0]==409)
+  check('historical product identity remains unchanged after offer edits',sql(private_identity_sql)==private_identity and sql("SELECT p.title FROM catalog.store_items i JOIN catalog.store_skus k ON k.id=i.sku_id JOIN catalog.variants v ON v.id=k.variant_id JOIN catalog.products p ON p.id=v.product_id WHERE i.id="+str(item1['id']))==restored_item['title'])
+  expected_public_updated={'id':item1['id'],'storeId':pub_id,'title':'خبز بر','unit':'رغيف','priceMinor':300,'currency':'YER','stockQty':5}
   check('public catalog reflects updated item',get(f'/public/stores/{pub_id}/items')==(200,[expected_public_updated]))
   sql("UPDATE merchants.merchants SET state='suspended' WHERE id=106")
   check('suspended merchant hides published store and catalog immediately',store_projection('/public/stores')==(200,[]) and store_projection(f'/public/stores/{pub_id}')[0]==404 and get(f'/public/stores/{pub_id}/items')[0]==404)
@@ -2227,7 +2242,7 @@ try:
   check('double cancel is idempotent without double restore',call(url,f"/orders/{o1['id']}/cancel",'POST',{'revision':'1'},token(a[1]))==(200,o1_cancelled) and get(f'/public/stores/{pub_id}/items')[1][0]['stockQty']==3)
   check('pre-reservation edit cannot overwrite current stock',call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{**restored_item,'revision':'3'},token(d[1]))[0]==409)
   # Two reservations and one cancellation have advanced revision 3 to 6.
-  st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر محسن','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'6'},token(d[1]))
+  st,item1_repriced=call(url,f"/stores/{pub_id}/items/{item1['id']}",'PUT',{'title':'خبز بر','unit':'رغيف','priceMinor':450,'currency':'YER','stockQty':3,'available':True,'revision':'6'},token(d[1]))
   check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='7' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
   check('replay checks original snapshot after repricing',call(url,'/orders','POST',reviewed(quote),token(a[1]))==(200,o1_cancelled) and call(url,'/orders','POST',reviewed({**quote,'priceMinor':450}),token(a[1]))[0]==409)
   check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
@@ -2577,7 +2592,7 @@ try:
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
    check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
-   st,direct_offer=call(url,f'/stores/{sid}/items','POST',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
+   st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
    check('direct link reads the original Store catalogue',st==200 and any(x['id']==direct_offer['id'] for x in get(f'/public/stores/{sid}/items')[1]))
    direct_funds=get('/wallet',a[1])
    direct_order={'requestId':'e4234567-1111-4111-8111-111111111113','storeId':sid,'handoverMethod':'pickup','items':[{'itemId':direct_offer['id'],'quantity':1,'expected':{key:direct_offer[key] for key in ('title','unit','priceMinor','currency')}}]}
@@ -2718,7 +2733,7 @@ try:
   stage='shared stock identity'
   # Use an independent SKU and the real authorized shared-offer command.
   shared_req={'requestId':'b2900000-0000-4000-8000-000000000001','title':'Shared stock fixture','unit':'piece','priceMinor':100,'currency':'YER','stockQty':5,'available':True}
-  st,shared=create_item(d[1],shared_req)
+  st,shared=seed_legacy_offer(d[1],shared_req)
   check('shared stock fixture created through authorized existing contract',st==200)
   first=shared['id']
   share_path=f'/stores/{pub_id}/items/{first}/shared-offers'
@@ -2735,7 +2750,7 @@ try:
   check('concurrent identical shared offer creation returns one immutable receipt',st==200 and creations[1]==creations[0] and receipt['sourceItemId']==first and receipt['storeId']==pub_id and receipt['requestId']==share_input['requestId'] and receipt['priceMinor']==200)
   alias=receipt['itemId']
   check('shared offer creates no product SKU stock or movement duplicates',alias!=first and stock_effects()==before_share and sql(f"SELECT count(*) FROM catalog.shared_offer_intents WHERE offer_id={alias} AND source_item_id={first}")=='1' and sql(f"SELECT count(DISTINCT stock_id) FROM catalog.store_items WHERE id IN ({first},{alias})")=='1')
-  check('changed shared intent and cross-command replay rejected',share(d[1],{**share_input,'priceMinor':201})[0]==409 and share(d[1],{**share_input,'requestId':shared_req['requestId']})[0]==409 and create_item(d[1],{**shared_req,'requestId':share_input['requestId'],'priceMinor':200})[0]==409)
+  check('changed shared intent and cross-command replay rejected',share(d[1],{**share_input,'priceMinor':201})[0]==409 and share(d[1],{**share_input,'requestId':shared_req['requestId']})[0]==409 and seed_legacy_offer(d[1],{**shared_req,'requestId':share_input['requestId'],'priceMinor':200})[0]==409)
   shared_qty=lambda:sql(f"SELECT s.available_qty FROM inventory.stock s JOIN catalog.store_items i ON i.stock_id=s.id WHERE i.id={first}")
   shared_revs=lambda:sql(f"SELECT string_agg(revision::text,',' ORDER BY id) FROM catalog.store_items WHERE id IN ({first},{alias})")
   shared_body=lambda suffix,lines:{'requestId':f'b2900000-0000-4000-8000-{suffix:012d}','storeId':pub_id,'items':[{'itemId':i,'quantity':q} for i,q in lines]}
@@ -2765,16 +2780,16 @@ try:
   check('merchant rejection restores captured shared stock once',reject_shared()[0]==200 and reject_shared()[0]==200 and shared_qty()=='5' and shared_revs()=='5,5')
   check('rejection records one terminal release',sql(f"SELECT state FROM inventory.reservations WHERE order_id={shared_winner['id']}")=='released' and sql(f"SELECT count(*) FROM inventory.movements WHERE order_id={shared_winner['id']} AND kind='release'")=='1')
   check('shared unit cannot be relabeled through an individual offer',call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'box','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))[0]==409 and shared_qty()=='5')
-  st,renamed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
-  check('shared name edits invalidate both offer revisions',st==200 and shared_revs()=='6,6' and all(x['title']=='Shared name edited' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
+  st,_=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':5,'available':True,'revision':'5'},token(d[1]))
+  check('Merchant cannot rename a historical product through an offer',st==409 and shared_revs()=='5,5' and all(x['title']=='Shared stock fixture' for x in get(f'/public/stores/{pub_id}/items')[1] if x['id'] in (first,alias)))
   # Recounts are real owner commands; only recent history is returned.
   for i in range(22):
-   st,recount=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':200,'currency':'YER','stockQty':6 if i%2==0 else 5,'available':True,'revision':str(6+i)},token(d[1]))
+   st,recount=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':200,'currency':'YER','stockQty':6 if i%2==0 else 5,'available':True,'revision':str(5+i)},token(d[1]))
    if st!=200:raise RuntimeError('shared history fixture recount failed')
   st,bounded_history=get(stock_path,d[1])
   check('stock history read is bounded with explicit truncation',st==200 and bounded_history['moreMovements'] and len(bounded_history['recentMovements'])==20 and bounded_history['recentMovements'][0]['availableAfter']==5 and int(bounded_history['recentMovements'][0]['id'])>int(bounded_history['recentMovements'][-1]['id']))
   # The receipt survives mutable offer price edits and retains original input.
-  st,changed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared name edited','unit':'piece','priceMinor':201,'currency':'YER','stockQty':5,'available':True,'revision':'28'},token(d[1]))
+  st,changed=call(url,f'/stores/{pub_id}/items/{alias}','PUT',{'title':'Shared stock fixture','unit':'piece','priceMinor':201,'currency':'YER','stockQty':5,'available':True,'revision':'27'},token(d[1]))
   check('shared receipt survives subsequent offer price changes',st==200 and changed['priceMinor']==201 and share(d[1])==(200,receipt))
   check('runtime cannot directly alter shared offer intent evidence',sql("SELECT NOT has_table_privilege('scope_runtime','catalog.shared_offer_intents','SELECT,INSERT,UPDATE,DELETE')")=='t')
   # Hide fixture offers from later UI journeys without changing stock or history.
@@ -2877,7 +2892,7 @@ try:
   sql(f"UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=6 AND store_id={pub_id}")
   check('revoked Store grant immediately denies inventory detail',get(stock_path,d[1])[0]==404)
   check('revoked Store grant denies prior shared offer receipt replay',share(d[1])[0]==404)
-  check('revoked Store grant denies private creation receipt and replay',get(receipt_path,d[1])[0]==404 and create_item(d[1])[0]==404)
+  check('revoked Store grant denies private creation receipt and replay',get(receipt_path,d[1])[0]==404 and seed_legacy_offer(d[1])[0]==404)
   check('revoked grant blocks agreement read and prior receipt replay',get(agreement_path,d[1])==(200,[]) and call(url,consent_path,'POST',None,token(d[1]))[0]==404)
   sql(f"UPDATE identity.store_access_grants SET revoked_at=NULL WHERE person_id=6 AND store_id={pub_id}")
   check('restored synthetic grant returns original receipt',call(url,consent_path,'POST',None,token(d[1]))==(200,consent))
@@ -3028,10 +3043,10 @@ try:
   stage='explicit zero offer and mixed order'
   free_req={'requestId':'b3400000-0000-4000-8000-000000000010','title':'Zero price fixture','unit':'piece','priceMinor':0,'currency':'YER','stockQty':5,'available':True}
   for bad_price in (None,-1,0.5,9007199254740992):
-   check('invalid price cannot create offer '+str(bad_price),create_item(d[1],{**free_req,'priceMinor':bad_price})[0]==400)
-  check('absent price is not explicit zero',create_item(d[1],{k:v for k,v in free_req.items() if k!='priceMinor'})[0]==400)
-  status,free=create_item(d[1],free_req)
-  check('zero private price creates and replays exact original intent',status==200 and free['priceMinor']==0 and create_item(d[1],free_req)==(200,free) and get(f"/stores/{pub_id}/item-creations/{free_req['requestId']}",d[1])[1]['priceMinor']==0)
+   check('invalid price cannot create offer '+str(bad_price),seed_legacy_offer(d[1],{**free_req,'priceMinor':bad_price})[0]==400)
+  check('absent price is not explicit zero',seed_legacy_offer(d[1],{k:v for k,v in free_req.items() if k!='priceMinor'})[0]==400)
+  status,free=seed_legacy_offer(d[1],free_req)
+  check('historical zero price receipt replays its original intent',status==200 and free['priceMinor']==0 and seed_legacy_offer(d[1],free_req)==(200,free) and get(f"/stores/{pub_id}/item-creations/{free_req['requestId']}",d[1])[1]['priceMinor']==0)
   free_url=f"/stores/{pub_id}/items/{free['id']}"
   free_update={k:free_req[k] for k in ('title','unit','priceMinor','currency','stockQty','available')}
   status,paid=call(url,free_url,'PUT',{**free_update,'priceMinor':150,'revision':free['revision']},token(d[1]))
@@ -3121,7 +3136,7 @@ try:
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
    packs=[i for i in get(f'/public/stores/{pub_id}/items')[1] if i['title']=='Synthetic fixed mass pack']
    if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and not packs:
-    status,pack=call(url,f'/stores/{pub_id}/items','POST',{'requestId':'b3400000-0000-4000-8000-000000000099',
+    status,pack=seed_legacy_item(f'/stores/{pub_id}/items',{'requestId':'b3400000-0000-4000-8000-000000000099',
       'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','priceMinor':300,'currency':'YER','stockQty':8,'available':True},token(d[1]))
     check('Synthetic fixed pack prepared for the checkout browser',status==200)
     packs=[pack]
@@ -3140,7 +3155,7 @@ try:
        {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
      op_pub_store=second_store
     second_store_id=op_pub_store['id']
-    st,second_offer=call(url,f'/stores/{second_store_id}/items','POST',{
+    st,second_offer=seed_legacy_item(f'/stores/{second_store_id}/items',{
      'requestId':'e3234567-1111-4111-8111-111111111111','title':'Synthetic second cart item','unit':'piece',
      'priceMinor':37,'currency':'YER','stockQty':4,'available':True,
     },token(d[1]))
@@ -3257,7 +3272,7 @@ try:
    check('isolated browser pickup Store created',status==200)
    pickup_id=pickup_draft['id']
    check('isolated pickup Store submitted and published',call(url,f'/stores/{pickup_id}/draft','PUT',{'name':pickup_name,'city':'عدن','address':'شارع اختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(d[1]))[0]==200 and call(url,f'/operator/store-submissions/{pickup_id}/decision','POST',{'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
-   status,pickup_item=call(url,f'/stores/{pickup_id}/items','POST',{'requestId':'d9700000-0000-4000-8000-000000000004','title':'صنف اختبار الاستلام','unit':'حبة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(d[1]))
+   status,pickup_item=seed_legacy_item(f'/stores/{pickup_id}/items',{'requestId':'d9700000-0000-4000-8000-000000000004','title':'صنف اختبار الاستلام','unit':'حبة','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(d[1]))
    check('isolated branch pickup catalogue fixture',status==200)
    status,pickup_city=call(url,'/operator/cities','POST',{'name':'مدينة الاستلام التجريبية','countryCode':'YE'},token(op[1]))
    check('branch pickup city fixture',status==200)

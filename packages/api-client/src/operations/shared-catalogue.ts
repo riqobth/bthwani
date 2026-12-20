@@ -1,5 +1,5 @@
 import type {ClientContext} from '../client-context';
-import type {Session,SharedCatalogueVariant,SharedCatalogueStore,SharedCatalogueProductInput,SharedCatalogueAddVariantInput,SharedCatalogueUpdateInput,SharedCatalogueVariantUpdateInput,SharedCatalogueOfferInput,SharedCatalogueOfferReceipt} from '../contracts';
+import type {Session,OperatorLegacyCatalogueItem,SharedCatalogueReviewInput,SharedCatalogueReviewMatch,SharedCatalogueVariant,SharedCatalogueStore,SharedCatalogueProductInput,SharedCatalogueAddVariantInput,SharedCatalogueUpdateInput,SharedCatalogueVariantUpdateInput,SharedCatalogueOfferInput,SharedCatalogueOfferReceipt} from '../contracts';
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,record,storeId} from '../validation/primitives';
 import {normalizeGTIN} from './gtin';
@@ -27,6 +27,33 @@ export function validSharedCatalogueOffer(v:SharedCatalogueOfferInput){
 export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:ClientContext){
  const check=(q:string,after:number)=>{if(q.trim()!==q||Array.from(q).length>120||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400)};
  return {
+  operatorLegacyCatalogue:(s:Session,after=0)=>bounded(async signal=>{
+   if(!Number.isSafeInteger(after)||after<0)throw new ServiceError(400);
+   const r=await api.GET('/operator/catalogue/legacy',{signal,headers:headers(s),params:{query:{after}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!Array.isArray(data)||data.length>50||data.some((x,i)=>!record(x)||!storeId(x.itemId)||!storeId(x.storeId)||
+    x.itemId<=after||(i>0&&x.itemId<=data[i-1].itemId)||typeof x.storeName!=='string'||typeof x.title!=='string'||
+    !revision(x.revision)||typeof x.gtin!=='string'||(x.gtin!==''&&normalizeGTIN(x.gtin)!==x.gtin)))throw new ServiceError(503);
+   return data as OperatorLegacyCatalogueItem[];
+  }),
+  operatorLinkSharedIdentity:(s:Session,storeIdValue:number,itemId:number,variantId:number,revisionValue:string)=>bounded(async signal=>{
+   if(!storeId(storeIdValue)||!storeId(itemId)||!storeId(variantId)||!revision(revisionValue))throw new ServiceError(400);
+   const r=await api.POST('/operator/catalogue/legacy/{storeId}/items/{itemId}/link',{signal,headers:writeHeaders(s),
+    params:{path:{storeId:storeIdValue,itemId}},body:{variantId,revision:revisionValue}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(r.data?.itemId!==itemId)throw new ServiceError(503);
+  }),
+  reviewOperatorSharedCatalogue:(s:Session,body:SharedCatalogueReviewInput)=>bounded(async signal=>{
+   const r=await api.POST('/operator/catalogue/review',{signal,headers:writeHeaders(s),body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const data:unknown=r.data;
+   if(!Array.isArray(data)||data.length>50)throw new ServiceError(503);
+   return data.map((x):SharedCatalogueReviewMatch=>{
+    if(!record(x)||!['gtin','variant','product'].includes(String(x.reason)))throw new ServiceError(503);
+    return {reason:x.reason as SharedCatalogueReviewMatch['reason'],variant:variant(x.variant)};
+   });
+  }),
   operatorSharedVariantStores:(s:Session,id:number,after=0)=>bounded(async signal=>{
    if(!storeId(id)||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400);
    const r=await api.GET('/operator/catalogue/variants/{id}/stores',{signal,headers:headers(s),params:{path:{id},query:{after}}});
@@ -35,15 +62,6 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    if(!Array.isArray(rows)||rows.length>50||rows.some((x,i)=>!record(x)||!storeId(x.storeId)||typeof x.name!=='string'||
     x.storeId<=after||(i>0&&x.storeId<=rows[i-1].storeId)))throw new ServiceError(503);
    return rows as SharedCatalogueStore[];
-  }),
-  linkStoreSharedIdentity:(s:Session,id:number,itemId:number,variantId:number,revisionValue:string)=>bounded(async signal=>{
-   if(!storeId(id)||!storeId(itemId)||!storeId(variantId)||!revision(revisionValue))throw new ServiceError(400);
-   const r=await api.POST('/stores/{id}/items/{itemId}/shared-identity',{signal,headers:writeHeaders(s),
-    params:{path:{id,itemId}},body:{variantId,revision:revisionValue}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);
-   const item=parseCatalogItem(r.data);
-   if(item.id!==itemId||item.storeId!==id||item.sharedVariantId!==variantId)throw new ServiceError(503);
-   return item;
   }),
   operatorSharedCatalogue:(s:Session,q='',after=0)=>bounded(async signal=>{
    check(q,after);

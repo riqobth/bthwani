@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { CatalogItem,CreateCatalogItemInput,UpdateCatalogItemInput,Offer } from '../contracts';
+import type { CatalogItem,UpdateCatalogItemInput,Offer } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 export function parseOffer(value:unknown):Offer{
@@ -53,7 +53,7 @@ export function parseCatalogItems(value:unknown):CatalogItem[]{
  if(new Set(rows.map(item=>item.id)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
-export function validateCatalogInput(body:CreateCatalogItemInput|UpdateCatalogItemInput){
+export function validateCatalogInput(body:UpdateCatalogItemInput){
  trimmedText(body.title,120,400);
  trimmedText(body.unit,40,400);
  if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||

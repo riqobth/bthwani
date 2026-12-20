@@ -27,9 +27,9 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
  const stale=item.revision!==base.revision;
  const price=parseIntegerInput(draft.price,0,Number.MAX_SAFE_INTEGER);
  const stock=parseIntegerInput(draft.stock,0,2147483647);
- const title=draft.title.trim(),unit=draft.unit.trim(),currency=draft.currency.trim();
- const valid=title.length>0&&[...title].length<=120&&unit.length>0&&[...unit].length<=40&&/^[A-Z]{3}$/.test(currency)&&price!==null&&stock!==null;
- const changed=title!==base.title||unit!==base.unit||price!==base.priceMinor||currency!==base.currency||stock!==base.stockQty||draft.available!==base.available;
+ const title=base.title,unit=draft.unit.trim(),currency=draft.currency.trim();
+ const valid=unit.length>0&&[...unit].length<=40&&/^[A-Z]{3}$/.test(currency)&&price!==null&&stock!==null;
+ const changed=unit!==base.unit||price!==base.priceMinor||currency!==base.currency||stock!==base.stockQty||draft.available!==base.available;
  const locked=busy||submitting||!!attempt||stale;
  const canSave=!busy&&!submitting&&(!!attempt||(!stale&&valid&&changed));
  function change<K extends keyof typeof draft>(key:K,value:(typeof draft)[K]){
@@ -59,9 +59,8 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
   <Body color="muted">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
   <Stack gap="xs">
    <Body emphasis="strong">بيانات المنتج</Body>
-   <Body>اسم المنتج</Body>
-   <Field aria-label="اسم المنتج المعدّل" value={draft.title} maxLength={120} disabled={locked||!!item.sharedVariantId} onChangeText={v=>change('title',v)}/>
-   {item.sharedVariantId?<Body color="muted">تُدار هوية المنتج من الكتالوج المشترك.</Body>:null}
+   <Body>{base.title}</Body>
+   <Body color="muted">تُدار هوية المنتج من لوحة المشغّل.</Body>
   </Stack>
   <Stack gap="xs">
    <Body emphasis="strong">السعر والتوفر</Body>

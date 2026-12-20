@@ -1,11 +1,12 @@
-import {normalizeGTIN,ServiceError,validSharedCatalogueOffer,parseIntegerInput,type CatalogItem,type SharedCatalogueOfferInput,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {FixedPackForm} from './FixedPackForm';
+import {normalizeGTIN,ServiceError,validSharedCatalogueOffer,parseIntegerInput,type SharedCatalogueOfferInput,type SharedCatalogueVariant} from '@bthwani/api-client';
 import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
 import {useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
-import type {GTINAccess} from './GTINPanel';
+import type {GTINAccess} from './GTINLookup';
 
 function offerSlot(scope:string|undefined,storeId:number){
  if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
@@ -25,15 +26,15 @@ function offerSlot(scope:string|undefined,storeId:number){
  }catch{return null}
 }
 
-export function SharedCataloguePicker({access,blocked,onChanged,linkItem}:{access:GTINAccess;blocked:boolean;onChanged:()=>Promise<void>;linkItem?:CatalogItem}){
+export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAccess;blocked:boolean;onChanged:()=>Promise<void>}){
  const scope=access.client.context(access.session);
  const slot=useMemo(()=>offerSlot(scope,access.storeId),[scope,access.storeId]);
- const [pending,setPending]=useState<SharedCatalogueOfferInput|null|'unavailable'>(()=>linkItem?null:slot?.read()??(slot?null:'unavailable'));
- const [pendingIdentity,setPendingIdentity]=useState<SharedCatalogueVariant|null>(null);
+ const [pending,setPending]=useState<SharedCatalogueOfferInput|null|'unavailable'>(()=>slot?.read()??(slot?null:'unavailable'));
  const [query,setQuery]=useState('');
  const [rows,setRows]=useState<SharedCatalogueVariant[]>([]);
  const [term,setTerm]=useState('');
  const [selected,setSelected]=useState<SharedCatalogueVariant|null>(null);
+ const [packOpen,setPackOpen]=useState(false);
  const [unit,setUnit]=useState('قطعة');
  const [price,setPrice]=useState('');
  const [currency,setCurrency]=useState('YER');
@@ -74,39 +75,24 @@ export function SharedCataloguePicker({access,blocked,onChanged,linkItem}:{acces
    }else setError('لم تتأكد النتيجة. أعد تأكيد العملية نفسها لاستعادة نتيجتها.');
   }finally{lock.current=false;setBusy(false)}
  }
- async function link(){
-  const chosen=pendingIdentity??selected;
-  if(!linkItem||!chosen||lock.current||blocked||!access.active)return;
-  lock.current=true;setBusy(true);setError('');setPendingIdentity(chosen);
-  try{
-   await access.client.linkStoreSharedIdentity(access.session,access.storeId,linkItem.id,chosen.variantId,linkItem.revision);
-   setPendingIdentity(null);setSelected(null);
-   try{await onChanged()}catch{setError('تم الربط. تعذر تحديث القائمة.')}
-  }catch(e){
-   if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
-    setPendingIdentity(null);setError('تعذر الربط. راجع نسخة الصنف والباركود والمتغير المختار.');
-   }else setError('لم تتأكد نتيجة الربط. أعد تأكيد الربط نفسه.');
-  }finally{lock.current=false;setBusy(false)}
- }
  const p=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER),n=parseIntegerInput(qty,0,2147483647);
  const canSave=!!pending&&pending!=='unavailable'||!!selected&&p!==null&&n!==null&&!!unit.trim()&&/^[A-Z]{3}$/.test(currency.trim());
  return <Stack gap="sm">
-  <Body>{linkItem?'اختر الهوية المطابقة للصنف الحالي. تبقى عروض المتجر ومخزونه وطلباته السابقة محفوظة.':'ابحث عن منتج موحّد وأضفه إلى متجرك بسعر ومخزون مستقلين.'}</Body>
+  <Body>ابحث عن منتج موحّد وأضفه إلى متجرك بسعر ومخزون مستقلين.</Body>
   {error?<Banner tone="warning">{error}</Banner>:null}
   {pending==='unavailable'?<Banner tone="warning">تعذر قراءة مرجع العملية السابقة. لا تبدأ عملية جديدة حتى تستعيد سياق الحساب.</Banner>:null}
   {pending&&pending!=='unavailable'?<Button disabled={busy||blocked} onPress={()=>void submit()}>إعادة تأكيد إضافة المتغير #{pending.variantId}</Button>:null}
   {!pending?<>
-   <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked||!!pendingIdentity}/>
-   <Button variant="secondary" disabled={busy||blocked||!!pendingIdentity} onPress={()=>void search()}>بحث في الكتالوج المشترك</Button>
-   {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked||!!pendingIdentity}
-    onPress={()=>{setSelected(row);setError('')}}>{row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
+   <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked}/>
+   <Button variant="secondary" disabled={busy||blocked} onPress={()=>void search()}>بحث في الكتالوج المشترك</Button>
+   {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked}
+    onPress={()=>{setSelected(row);setPackOpen(false);setError('')}}>{row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
    {rows.length>0&&rows.length%50===0?<Button variant="secondary" disabled={busy||blocked} onPress={()=>void search(rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
-   {selected&&linkItem?<Stack gap="sm">
-    <Body>{linkItem.title} ← {selected.title} · {selected.label}</Body>
-    <Body>تحقق من تطابق المنتج والعبوة والباركود قبل الربط. ستتغير الهوية المعروضة لجميع عروض هذا الصنف.</Body>
-    <Button disabled={busy||blocked} onPress={()=>void link()}>{pendingIdentity?'إعادة تأكيد الربط':'تأكيد ربط الصنف'}</Button>
-   </Stack>:selected?<Stack gap="sm">
+   {selected?<Stack gap="sm">
     <Body>{selected.title} · {selected.label}</Body>
+    <Button variant="secondary" disabled={busy||blocked||!!pending} onPress={()=>setPackOpen(v=>!v)}>حساب عبوات ثابتة القياس</Button>
+    {packOpen?<FixedPackForm busy={busy||blocked} currency={currency.trim()} onClose={()=>setPackOpen(false)}
+     onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setQty(String(pack.stockQty));setPackOpen(false)}}/>:null}
     <Field label="وحدة البيع" value={unit} onChangeText={setUnit} disabled={busy||blocked}/>
     <Field label="السعر بالوحدة الصغرى للعملة" keyboardType="numeric" value={price} onChangeText={setPrice} disabled={busy||blocked}/>
     <Field label="العملة" value={currency} onChangeText={setCurrency} disabled={busy||blocked}/>

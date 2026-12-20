@@ -1,6 +1,9 @@
+import {CatalogueImport} from './CatalogueImport';
+import {LegacyCataloguePanel} from './LegacyCataloguePanel';
+import {SharedVariantImageEditor} from './SharedVariantImageEditor';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Form,Input,Modal,Select,Space,Table,Typography} from 'antd';
-import {normalizeGTIN,ServiceError,type Session,type SharedCatalogueStore,type SharedCatalogueVariant,type productClient} from '@bthwani/api-client';
+import {normalizeGTIN,ServiceError,type Session,type SharedCatalogueStore,type SharedCatalogueVariant,type SharedCatalogueReviewMatch,type productClient} from '@bthwani/api-client';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 type Editor={kind:'create'}|{kind:'variant'|'edit'|'editVariant';row:SharedCatalogueVariant};
@@ -14,8 +17,13 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  const [loading,setLoading]=useState(false);
  const [hasMore,setHasMore]=useState(false);
  const [saving,setSaving]=useState(false);
+ const [matches,setMatches]=useState<SharedCatalogueReviewMatch[]|null>(null);
+ const [reviewing,setReviewing]=useState(false);
+ const reviewGeneration=useRef(0);
  const [error,setError]=useState('');
  const [editor,setEditor]=useState<Editor|null>(null);
+ const [legacyOpen,setLegacyOpen]=useState(false);
+ const [imageVariant,setImageVariant]=useState<SharedCatalogueVariant|null>(null);
  const [storeVariant,setStoreVariant]=useState<SharedCatalogueVariant|null>(null);
  const [stores,setStores]=useState<SharedCatalogueStore[]>([]);
  const [storeLoading,setStoreLoading]=useState(false);
@@ -39,6 +47,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
  },[client,session,report]);
  useEffect(()=>{void load('');return()=>{generation.current++}},[load]);
  function open(next:Editor){
+  reviewGeneration.current++;setMatches(null);setReviewing(false);
   setError('');form.resetFields();
   const row=next.kind==='create'?null:next.row;
   form.setFieldsValue({title:row?.title??'',brand:row?.brand??'',label:next.kind==='editVariant'?row?.label??'':'',
@@ -55,6 +64,25 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    setStores(old=>after?[...old,...data]:data);setStoreMore(data.length===50);
   }catch(e){if(g===generation.current)report(e)}
   finally{if(g===generation.current)setStoreLoading(false)}
+ }
+ function invalidateReview(){
+  reviewGeneration.current++;setMatches(null);setReviewing(false);
+ }
+ async function review(){
+  if(!editor)return;
+  const values=form.getFieldsValue(true);
+  const title=(editor.kind==='editVariant'?editor.row.title:values.title??'').trim();
+  const brand=(editor.kind==='editVariant'?editor.row.brand:values.brand??'').trim();
+  const label=(editor.kind==='edit'?'':values.label??'').trim();
+  const raw=editor.kind==='edit'?'':values.gtin??'';
+  const gtin=raw?normalizeGTIN(raw):'';
+  if(!title||gtin===null){setError('أدخل اسم المنتج وباركودًا صالحًا إن وجد.');return}
+  const g=++reviewGeneration.current;setReviewing(true);setError('');setMatches(null);
+  try{
+   const result=await client.reviewOperatorSharedCatalogue(session,{title,brand,label,gtin,excluded:editor.kind==='editVariant'?editor.row.variantId:0});
+   if(g===reviewGeneration.current)setMatches(result.filter(x=>editor.kind!=='edit'||x.variant.productId!==editor.row.productId));
+  }catch(e){if(g===reviewGeneration.current)report(e)}
+  finally{if(g===reviewGeneration.current)setReviewing(false)}
  }
  async function save(){
   if(!editor||savingRef.current)return;
@@ -87,7 +115,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    setEditor(null);await load(term);
   }catch(e){report(e)}finally{savingRef.current=false;setSaving(false)}
  }
- return <Card title="الكتالوج المشترك" extra={<Button type="primary" onClick={()=>open({kind:'create'})}>إضافة منتج</Button>}>
+ return <Card title="الكتالوج المشترك" extra={<Space><CatalogueImport client={client} session={session} onChanged={()=>load(term)}/><Button type="primary" onClick={()=>open({kind:'create'})}>إضافة منتج</Button></Space>}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text type="secondary">تُدار هوية المنتج ومتغيراته هنا. يحدد كل متجر سعره ومخزونه وعروضه.</Typography.Text>
    <Input.Search aria-label="البحث في الكتالوج المشترك" placeholder="الاسم أو العلامة أو الباركود" value={query} onChange={e=>setQuery(e.target.value)} onSearch={v=>void load(v.trim())} enterButton="بحث"/>
@@ -96,10 +124,15 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
     {title:'المنتج',render:(_,r)=> <Space orientation="vertical" size={0}><Typography.Text strong>{r.title}</Typography.Text><Typography.Text type="secondary">{r.brand||'بدون علامة'}</Typography.Text></Space>},
     {title:'المتغير',dataIndex:'label'},
     {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
-    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
+    {title:'إجراءات',render:(_,r)=><Space wrap><Button onClick={()=>open({kind:'edit',row:r})}>تعديل المنتج</Button><Button onClick={()=>open({kind:'editVariant',row:r})}>تعديل المتغير</Button><Button onClick={()=>open({kind:'variant',row:r})}>إضافة متغير</Button><Button onClick={()=>setImageVariant(r)}>صورة المتغير</Button><Button onClick={()=>void showStores(r)}>المتاجر المرتبطة</Button></Space>},
    ]}/>
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
   </Space>
+  <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
+  {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+  <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>
+   {imageVariant?<SharedVariantImageEditor key={imageVariant.variantId} client={client} session={session} variantId={imageVariant.variantId}/>:null}
+  </Modal>
   <Modal open={!!storeVariant} title={'المتاجر المرتبطة'+(storeVariant?' · '+storeVariant.title+' · '+storeVariant.label:'')}
    onCancel={()=>{generation.current++;setStoreVariant(null);setError('')}} footer={<Button onClick={()=>{generation.current++;setStoreVariant(null);setError('')}}>إغلاق</Button>}>
    {error?<Alert type="warning" title={error} showIcon/>:null}
@@ -108,10 +141,10 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    ]}/>
    {storeMore&&storeVariant&&stores.length>0?<Button loading={storeLoading} onClick={()=>void showStores(storeVariant,stores[stores.length-1]!.storeId)}>تحميل المزيد</Button>:null}
   </Modal>
-  <Modal open={!!editor} title={editor?.kind==='edit'?'تعديل هوية المنتج':editor?.kind==='editVariant'?'تعديل المتغير':editor?.kind==='variant'?'إضافة متغير':'إضافة منتج مشترك'} okText="حفظ" cancelText="إلغاء" onCancel={()=>{if(!saving)setEditor(null)}} onOk={()=>void save()} confirmLoading={saving} destroyOnHidden>
+  <Modal open={!!editor} title={editor?.kind==='edit'?'تعديل هوية المنتج':editor?.kind==='editVariant'?'تعديل المتغير':editor?.kind==='variant'?'إضافة متغير':'إضافة منتج مشترك'} okText="حفظ" cancelText="إلغاء" onCancel={()=>{if(!saving){invalidateReview();setEditor(null)}}} onOk={()=>void save()} confirmLoading={saving} destroyOnHidden>
    {error?<Alert type="warning" title={error} showIcon/>:null}
    {editor?.kind==='edit'?<Alert type="info" title="سيظهر الاسم والعلامة المحدثان في جميع المتاجر المرتبطة." showIcon/>:null}
-   <Form form={form} layout="vertical">
+   <Form form={form} layout="vertical" onValuesChange={()=>{invalidateReview();setError('')}}>
     {editor?.kind!=='editVariant'?<>
      <Form.Item name="title" label="اسم المنتج" rules={[{required:true,max:120}]}><Input disabled={editor?.kind==='variant'}/></Form.Item>
      <Form.Item name="brand" label="العلامة التجارية" rules={[{max:120}]}><Input disabled={editor?.kind==='variant'}/></Form.Item>
@@ -130,6 +163,17 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
      </Space>}</Form.List>
     </>:null}
    </Form>
+   <Space orientation="vertical" style={{width:'100%'}}>
+    <Button loading={reviewing} onClick={()=>void review()}>مراجعة المطابقات</Button>
+    {matches!==null?matches.length===0?<Alert type="success" title="لا توجد مطابقات في الكتالوج المشترك." showIcon/>:
+     <><Alert type="warning" title="راجع الهويات الموجودة قبل الحفظ." description={matches.length===50?'تظهر أول 50 نتيجة. استخدم البحث في الكتالوج لمراجعة المزيد.':undefined} showIcon/>
+      <Table rowKey="variantId" size="small" pagination={{pageSize:5}} dataSource={matches.map(x=>({...x.variant,reason:x.reason}))} columns={[
+       {title:'المنتج',render:(_,r)=>r.title+' · '+r.label},
+       {title:'العلامة',dataIndex:'brand'},
+       {title:'سبب المطابقة',dataIndex:'reason',render:(v:string)=>v==='gtin'?'باركود مستخدم':v==='variant'?'اسم ومتغير مطابقان':'اسم وعلامة متطابقان'},
+       {title:'الباركود',dataIndex:'gtin',render:v=>v||'—'},
+      ]}/></>:null}
+   </Space>
   </Modal>
  </Card>;
 }

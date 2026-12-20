@@ -16,15 +16,15 @@ function imageResult(data:unknown){
 export function catalogImageOperations({api,apiUrl,headers,writeHeaders,bounded}:ClientContext){
  const valid=(store:number,item:number)=>storeId(store)&&storeId(item);
  return {
-  ownerCatalogImage:(session:Session,id:number,itemId:number)=>bounded(async signal=>{
-   if(!valid(id,itemId))throw new ServiceError(400);
-   const r=await api.GET('/stores/{id}/items/{itemId}/image',{signal,headers:headers(session),params:{path:{id,itemId}}});
+  operatorSharedVariantImage:(session:Session,id:number)=>bounded(async signal=>{
+   if(!storeId(id))throw new ServiceError(400);
+   const r=await api.GET('/operator/catalogue/variants/{id}/image',{signal,headers:headers(session),params:{path:{id}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return imageResult(r.data);
   }),
-  setOwnerCatalogImage:(session:Session,id:number,itemId:number,expected:string,base64:string)=>bounded(async signal=>{
-   if(!valid(id,itemId)||(expected!==''&&!digestPattern.test(expected))||(base64!==''&&!validCatalogBase64(base64)))throw new ServiceError(400);
-   const r=await api.PUT('/stores/{id}/items/{itemId}/image',{signal,headers:writeHeaders(session),params:{path:{id,itemId}},body:{expected,base64}});
+  setOperatorSharedVariantImage:(session:Session,id:number,expected:string,base64:string)=>bounded(async signal=>{
+   if(!storeId(id)||(expected!==''&&!digestPattern.test(expected))||(base64!==''&&!validCatalogBase64(base64)))throw new ServiceError(400);
+   const r=await api.PUT('/operator/catalogue/variants/{id}/image',{signal,headers:writeHeaders(session),params:{path:{id}},body:{expected,base64}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const image=imageResult(r.data);
    if((base64==='')!==(image.digest===''))throw new ServiceError(503);

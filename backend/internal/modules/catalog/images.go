@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"image"
 	"image/color"
 	"image/draw"
@@ -17,8 +16,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -62,88 +61,6 @@ func sanitizeCatalogImage(data []byte) ([]byte, bool) {
 func imageResponse(w http.ResponseWriter, data []byte) {
 	w.Header().Set("Cache-Control", "no-store")
 	httpapi.WriteJSON(w, 200, httpapi.CatalogImage{Digest: digestImage(data), Base64: base64.StdEncoding.EncodeToString(data)})
-}
-func (a Catalog) GetOwnerCatalogImage(w http.ResponseWriter, r *http.Request, id, item int64) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(item) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	_, err := a.queries.GetOwnerItem(r.Context(), queries.GetOwnerItemParams{ProviderSubject: subj, StoreID: id, ID: item})
-	if errors.Is(err, pgx.ErrNoRows) {
-		httpapi.WriteError(w, 404)
-		return
-	}
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	data, err := a.queries.OwnerImage(r.Context(), queries.OwnerImageParams{Subject: subj, TargetStore: id, TargetItem: item})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	imageResponse(w, data)
-}
-func (a Catalog) SetOwnerCatalogImage(w http.ResponseWriter, r *http.Request, id, item int64) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	_, ownerErr := a.queries.GetOwnerItem(r.Context(), queries.GetOwnerItemParams{ProviderSubject: subj, StoreID: id, ID: item})
-	if errors.Is(ownerErr, pgx.ErrNoRows) {
-		httpapi.WriteError(w, 404)
-		return
-	}
-	if ownerErr != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	fields, valid := httpapi.DecodeStringFields(r.Body, 2796400, "expected", "base64")
-	expected, encoded := fields["expected"], fields["base64"]
-	if !valid || (expected != "" && !imageDigest.MatchString(expected)) || len(encoded) > 2796204 {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	var data []byte
-	if encoded != "" {
-		raw, err := base64.StdEncoding.Strict().DecodeString(encoded)
-		if err != nil || base64.StdEncoding.EncodeToString(raw) != encoded {
-			httpapi.WriteError(w, 400)
-			return
-		}
-		var ok bool
-		data, ok = sanitizeCatalogImage(raw)
-		if !ok {
-			httpapi.WriteError(w, 400)
-			return
-		}
-	}
-	// A non-nil empty byte slice represents removal rather than SQL NULL.
-	if data == nil {
-		data = []byte{}
-	}
-	status, err := a.queries.SetOwnerImage(r.Context(), queries.SetOwnerImageParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetItem: item, Expected: expected, Content: data,
-	})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if status != 200 {
-		httpapi.WriteError(w, int(status))
-		return
-	}
-	imageResponse(w, data)
 }
 func (a Catalog) ListPublicCatalogImages(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicCatalogImagesParams) {
 	if !httpapi.ValidSafeID(id) {
@@ -202,4 +119,61 @@ func (a Catalog) GetPublicCatalogImage(w http.ResponseWriter, r *http.Request, i
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(data)
+}
+
+func (a Catalog) GetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data, err := a.queries.OperatorVariantImage(r.Context(), queries.OperatorVariantImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Variant: id,
+	})
+	sharedCatalogueResponse(w, data, err)
+}
+
+func (a Catalog) SetOperatorSharedVariantImage(w http.ResponseWriter, r *http.Request, id int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, valid := httpapi.DecodeStringFields(r.Body, 2796400, "expected", "base64")
+	expected, encoded := fields["expected"], fields["base64"]
+	if !valid || (expected != "" && !imageDigest.MatchString(expected)) || len(encoded) > 2796204 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data := []byte{}
+	if encoded != "" {
+		raw, err := base64.StdEncoding.Strict().DecodeString(encoded)
+		if err != nil || base64.StdEncoding.EncodeToString(raw) != encoded {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		data, ok = sanitizeCatalogImage(raw)
+		if !ok {
+			httpapi.WriteError(w, 400)
+			return
+		}
+	}
+	status, err := a.queries.SetOperatorVariantImage(r.Context(), queries.SetOperatorVariantImageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Variant: id, Expected: expected, Content: data,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if status != 200 {
+		httpapi.WriteError(w, int(status))
+		return
+	}
+	imageResponse(w, data)
 }

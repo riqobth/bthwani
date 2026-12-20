@@ -6,12 +6,6 @@ FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY 
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3;
 
--- name: CreateCatalogItem :one
-SELECT catalog.create_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
- sqlc.arg(request_key)::uuid, sqlc.arg(title)::text, sqlc.arg(unit)::text,
- sqlc.arg(price_minor)::bigint, sqlc.arg(currency)::text,
- sqlc.arg(stock_qty)::integer, sqlc.arg(available)::boolean)::bigint AS item_id;
-
 -- name: UpdateCatalogItem :one
 SELECT catalog.update_item(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint, sqlc.arg(expected)::bigint,
@@ -56,9 +50,6 @@ SELECT catalog.public_catalogue_with_pickup(sqlc.arg(target_store)::bigint)::jso
 
 -- name: GetOwnerGTIN :one
 SELECT coalesce(catalog.owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint),'!')::text AS gtin;
--- name: SetOwnerGTIN :one
-SELECT catalog.set_owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,
- sqlc.arg(expected)::text,sqlc.arg(next_code)::text)::integer AS status;
 -- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(code)::text)::bigint AS item_id;
 
@@ -66,11 +57,6 @@ SELECT catalog.owner_gtin_items(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::
 SELECT catalog.public_gtin_catalogue(sqlc.arg(target_store)::bigint,sqlc.arg(code)::text,
  sqlc.arg(include_pickup)::boolean)::jsonb AS catalogue;
 
--- name: OwnerImage :one
-SELECT coalesce(catalog.owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint),'\x'::bytea)::bytea AS content;
--- name: SetOwnerImage :one
-SELECT catalog.set_owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,
- sqlc.arg(expected)::text,sqlc.arg(content)::bytea)::integer AS status;
 -- name: PublicItemImages :one
 SELECT catalog.public_item_images(sqlc.arg(target_store)::bigint)::jsonb AS images;
 -- name: PublicItemImage :one
@@ -128,6 +114,20 @@ SELECT catalog.update_shared_variant(sqlc.arg(subject)::uuid,sqlc.arg(variant)::
 -- name: SharedVariantStores :one
 SELECT catalog.shared_variant_stores(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
 
--- name: LinkSharedIdentity :one
-SELECT catalog.link_shared_identity(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,
- sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint)::jsonb AS result;
+-- name: ReviewSharedCatalogue :one
+SELECT catalog.review_shared_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(title)::text,sqlc.arg(brand)::text,
+ sqlc.arg(label)::text,sqlc.arg(gtin)::text,sqlc.arg(excluded)::bigint)::jsonb AS result;
+
+-- name: OperatorVariantImage :one
+SELECT catalog.operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint)::jsonb AS result;
+
+-- name: SetOperatorVariantImage :one
+SELECT catalog.set_operator_variant_image(sqlc.arg(subject)::uuid,sqlc.arg(variant)::bigint,
+ sqlc.arg(expected)::text,sqlc.arg(content)::bytea)::integer AS status;
+
+-- name: OperatorLegacyCatalogue :one
+SELECT catalog.operator_legacy_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: OperatorLinkSharedIdentity :one
+SELECT catalog.operator_link_shared_identity(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint)::jsonb AS result;

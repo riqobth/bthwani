@@ -262,14 +262,6 @@ test('catalog items validate contract, inputs, retries, and conflicts',async()=>
    fixture([{...item,...bad}]);
    await assert.rejects(client('native').items(native,7),rejected(503));
   }
-  const createReqs=fixture(item);
-  assert.deepEqual(await client('browser').createItem(browser,7,createBody),item);
-  assert.deepEqual(await client('browser').createItem(browser,7,createBody),item);
-  assert.equal(createReqs.length,2);
-  await assert.rejects(client('browser').createItem(browser,7,{...createBody,priceMinor:1.5}),rejected(400));
-  await assert.rejects(client('browser').createItem(browser,7,{...createBody,stockQty:-1}),rejected(400));
-  await assert.rejects(client('browser').createItem(browser,7,{...createBody,currency:'bad'}),rejected(400));
-  assert.equal(createReqs.length,2);
   fixture({...item,...updateBody,revision:'1'});
   await assert.rejects(client('browser').updateItem(browser,7,11,updateBody),rejected(503));
   fixture({},409);
@@ -1066,28 +1058,6 @@ test('shared offer contract accepts only exact scoped immutable receipt',async()
  }finally{global.fetch=originalFetch}
 });
 
-test('private item replay after edit accepts current projection only with exact original receipt',async()=>{
- const body={requestId:'b3300000-0000-4000-8000-000000000001',title:'original',unit:'piece',priceMinor:100,currency:'YER',stockQty:5,available:true};
- const saved={id:9,storeId:7,title:'changed',unit:'piece',priceMinor:101,currency:'YER',stockQty:2,available:false,revision:'3'};
- const receipt={storeId:7,itemId:9,...body};
- try{
-  for(const [reply,expected] of [[receipt,200],[{...receipt,itemId:10},503],[{...receipt,stockQty:2},503],[{...receipt,storeId:8},503]]){
-   const requests=[];
-   global.fetch=async request=>{
-    requests.push(request);
-    return new Response(JSON.stringify(request.method==='POST'?saved:reply),{status:200,headers:{'Content-Type':'application/json'}});
-   };
-   const c=client('native');
-   if(expected===200)assert.deepEqual(await c.createItem(native,7,body),saved);
-   else await assert.rejects(c.createItem(native,7,body),rejected(503));
-   assert.equal(requests.length,2);
-   assert.equal(new URL(requests[1].url).pathname,'/stores/7/item-creations/'+body.requestId);
-  }
-  fixture(receipt);assert.deepEqual(await client('native').itemCreationReceipt(native,7,body),receipt);
- }finally{global.fetch=originalFetch}
-});
-
-
 test('explicit zero price is preserved and absent or invalid prices are rejected',async()=>{
  const item={id:11,storeId:7,title:'Free',unit:'piece',priceMinor:0,currency:'YER',stockQty:3,available:true,revision:'1'};
  const body={requestId:'b3400000-0000-4000-8000-000000000001',title:item.title,unit:item.unit,priceMinor:0,currency:item.currency,stockQty:3,available:true};
@@ -1095,11 +1065,9 @@ test('explicit zero price is preserved and absent or invalid prices are rejected
  const receipt={storeId:7,sourceItemId:11,itemId:12,...share};
  try{
   fixture([item]);assert.deepEqual(await client('native').items(native,7),[item]);
-  fixture(item);assert.deepEqual(await client('browser').createItem(browser,7,body),item);
   fixture(receipt);assert.deepEqual(await client('native').createSharedOffer(native,7,11,share),receipt);
   for(const priceMinor of [undefined,null,-1,0.5,Number.MAX_SAFE_INTEGER+1,'0']){
    const requests=fixture(item);
-   await assert.rejects(client('browser').createItem(browser,7,{...body,priceMinor}),rejected(400));
    await assert.rejects(client('native').createSharedOffer(native,7,11,{...share,priceMinor}),rejected(400));
    assert.equal(requests.length,0);
    fixture([{...item,priceMinor}]);await assert.rejects(client('native').items(native,7),rejected(503));
@@ -2011,14 +1979,10 @@ test('Store GTINs normalize check digits and scope writes',async()=>{
   let requests=fixture({gtin:''});
   assert.equal(await c.ownerGTIN(native,7,8),'');
   assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/gtin');
-  requests=fixture({gtin:'04006381333931'});
-  await c.setOwnerGTIN(native,7,8,'','04006381333931');
-  assert.deepEqual(await requests[0].json(),{expected:'',gtin:'04006381333931'});
   requests=fixture({itemIds:[8]});
   assert.deepEqual(await c.findOwnerGTIN(native,7,'04006381333931'),[8]);
   fixture({itemIds:[8,8]});
   await assert.rejects(c.findOwnerGTIN(native,7,'04006381333931'),rejected(503));
-  await assert.rejects(c.setOwnerGTIN(native,7,8,'','4006381333932'),rejected(400));
  }finally{global.fetch=originalFetch}
 });
 
@@ -2026,10 +1990,10 @@ test('catalog images validate responses and keep public URLs scoped',async()=>{
  const c=client('native'),digest='a'.repeat(64),base64='YWJjZA==';
  try{
   let requests=fixture({digest:'',base64:''});
-  assert.deepEqual(await c.ownerCatalogImage(native,7,8),{digest:'',base64:''});
-  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/image');
+  assert.deepEqual(await c.operatorSharedVariantImage(native,8),{digest:'',base64:''});
+  assert.equal(new URL(requests[0].url).pathname,'/operator/catalogue/variants/8/image');
   requests=fixture({digest,base64});
-  assert.deepEqual(await c.setOwnerCatalogImage(native,7,8,'',base64),{digest,base64});
+  assert.deepEqual(await c.setOperatorSharedVariantImage(native,8,'',base64),{digest,base64});
   assert.deepEqual(await requests[0].json(),{expected:'',base64});
   fixture([{itemId:8,digest}]);
   assert.deepEqual(await c.publicCatalogImages(7),[{itemId:8,uri:'http://127.0.0.1:1/public/stores/7/items/8/images/'+digest}]);
@@ -2042,8 +2006,8 @@ test('catalog images validate responses and keep public URLs scoped',async()=>{
   fixture([{itemId:8,digest:'invalid'}]);
   await assert.rejects(c.publicCatalogImages(7),rejected(503));
   fixture({digest,base64:''});
-  await assert.rejects(c.ownerCatalogImage(native,7,8),rejected(503));
-  await assert.rejects(c.setOwnerCatalogImage(native,7,8,'invalid',base64),rejected(400));
+  await assert.rejects(c.operatorSharedVariantImage(native,8),rejected(503));
+  await assert.rejects(c.setOperatorSharedVariantImage(native,8,'invalid',base64),rejected(400));
  }finally{global.fetch=originalFetch}
 });
 

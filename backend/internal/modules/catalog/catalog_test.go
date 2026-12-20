@@ -5,44 +5,6 @@ import (
 	"testing"
 )
 
-func TestDecodeCreateCatalogItem(t *testing.T) {
-	valid := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","title":"خبز بر","unit":"رغيف","priceMinor":250,"currency":"YER","stockQty":15,"available":true}`
-	got, ok := decodeCreateCatalogItem(strings.NewReader(valid))
-	if !ok || got.Title != "خبز بر" || got.PriceMinor != 250 || got.StockQty != 15 || !got.Available || got.Currency != "YER" {
-		t.Fatalf("valid create catalog item rejected: (%+v, %v)", got, ok)
-	}
-
-	invalid := []string{
-		`{}`,
-		valid + `{}`,
-		strings.Replace(valid, `"available":true`, `"available":true,"extra":1`, 1),
-		strings.Replace(valid, `"title":"خبز بر"`, `"title":"خبز بر","title":"مكرر"`, 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":250.5`, 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":250.0`, 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":-1`, 1),
-		strings.Replace(valid, `"priceMinor":250,`, "", 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":null`, 1),
-		strings.Replace(valid, `"priceMinor":250`, `"priceMinor":9007199254740992`, 1),
-		strings.Replace(valid, `"stockQty":15`, `"stockQty":-1`, 1),
-		strings.Replace(valid, `"stockQty":15`, `"stockQty":1.5`, 1),
-		strings.Replace(valid, `"stockQty":15`, `"stockQty":"15"`, 1),
-		strings.Replace(valid, `"currency":"YER"`, `"currency":"yer"`, 1),
-		strings.Replace(valid, `"currency":"YER"`, `"currency":"YE"`, 1),
-		strings.Replace(valid, `"title":"خبز بر"`, `"title":""`, 1),
-		strings.Replace(valid, `"title":"خبز بر"`, `"title":" خبز"`, 1),
-		strings.Replace(valid, `"title":"خبز بر"`, `"title":"bad\u0000item"`, 1),
-		strings.Replace(valid, `"title":"خبز بر"`, `"title":"bad\ufffditem"`, 1),
-		strings.Replace(valid, `"unit":"رغيف"`, `"unit":""`, 1),
-		strings.Replace(valid, `"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed"`, `"requestId":"bad"`, 1),
-		strings.Replace(valid, `"available":true`, `"available":"true"`, 1),
-	}
-	for _, raw := range invalid {
-		if _, ok := decodeCreateCatalogItem(strings.NewReader(raw)); ok {
-			t.Errorf("invalid create catalog item accepted: %s", raw)
-		}
-	}
-}
-
 func TestDecodeUpdateCatalogItem(t *testing.T) {
 	valid := `{"title":"خبز أبيض","unit":"ربطة","priceMinor":500,"currency":"YER","stockQty":0,"available":false,"revision":"2"}`
 	got, rev, ok := decodeUpdateCatalogItem(strings.NewReader(valid))
@@ -64,10 +26,6 @@ func TestDecodeUpdateCatalogItem(t *testing.T) {
 }
 
 func TestExplicitZeroOfferPrice(t *testing.T) {
-	create := `{"requestId":"50e74c88-456a-40cf-a116-36f96bea05ed","title":"Free","unit":"piece","priceMinor":0,"currency":"YER","stockQty":1,"available":true}`
-	if got, ok := decodeCreateCatalogItem(strings.NewReader(create)); !ok || got.PriceMinor != 0 {
-		t.Fatal("explicit zero create rejected")
-	}
 	update := `{"title":"Free","unit":"piece","priceMinor":0,"currency":"YER","stockQty":1,"available":true,"revision":"1"}`
 	if got, _, ok := decodeUpdateCatalogItem(strings.NewReader(update)); !ok || got.PriceMinor != 0 {
 		t.Fatal("explicit zero update rejected")

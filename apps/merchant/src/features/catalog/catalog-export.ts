@@ -1,5 +1,4 @@
 import type {CatalogItem} from '@bthwani/api-client';
-import {parseCatalogDocument} from './catalog-document';
 
 type ExportItem=Pick<CatalogItem,'title'|'unit'|'priceMinor'|'currency'|'stockQty'|'available'>;
 const header='title,unit,priceMinor,currency,stockQty,available';
@@ -23,10 +22,8 @@ export function catalogExportChunks(items:readonly ExportItem[],gtins?:readonly 
    quote(row.title),quote(row.unit),row.priceMinor,row.currency,row.stockQty,String(row.available),
    ...(gtins?[gtins[offset+index]??'']:[])
   ].join(',')).join('\r\n')+'\r\n';
-  // The importer owns the file size and field bounds. Refuse an unsupported
-  // snapshot rather than exporting a file the application cannot read.
+  // Bound each exported file.
   if(utf8Length(csv)>65536)throw Error('size');
-  parseCatalogDocument(csv);
   chunks.push(csv);
  }
  return chunks;

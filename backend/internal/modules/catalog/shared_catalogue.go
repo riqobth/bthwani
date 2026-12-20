@@ -243,12 +243,57 @@ func (a Catalog) CreateStoreSharedCatalogueOffer(w http.ResponseWriter, r *http.
 	sharedCatalogueResponse(w, data, err)
 }
 
-func (a Catalog) LinkStoreSharedIdentity(w http.ResponseWriter, r *http.Request, id, itemID int64, _ httpapi.LinkStoreSharedIdentityParams) {
+func (a Catalog) ReviewOperatorSharedCatalogue(w http.ResponseWriter, r *http.Request) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
 	}
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(itemID) || !httpapi.ValidJSONContentType(r) {
+	if !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 2048, "title", "brand", "label", "gtin", "excluded")
+	if !ok {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	title, t := fields["title"].(string)
+	brand, b := fields["brand"].(string)
+	label, l := fields["label"].(string)
+	code, c := fields["gtin"].(string)
+	excluded, e := httpapi.ParseStrictInt64(fields["excluded"], 0, 9007199254740991)
+	if !t || title == "" || !httpapi.ValidTextField(title, 120) || !b || !httpapi.ValidTextField(brand, 120) ||
+		!l || !httpapi.ValidTextField(label, 120) || !c || (code != "" && !validGTIN(code)) || !e {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data, err := a.queries.ReviewSharedCatalogue(r.Context(), queries.ReviewSharedCatalogueParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, Title: title, Brand: brand, Label: label, Gtin: code, Excluded: excluded,
+	})
+	sharedCatalogueResponse(w, data, err)
+}
+
+func (a Catalog) ListOperatorLegacyCatalogue(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorLegacyCatalogueParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if p.After < 0 || p.After > 9007199254740991 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	data, err := a.queries.OperatorLegacyCatalogue(r.Context(), queries.OperatorLegacyCatalogueParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, AfterID: p.After,
+	})
+	sharedCatalogueResponse(w, data, err)
+}
+
+func (a Catalog) OperatorLinkSharedIdentity(w http.ResponseWriter, r *http.Request, storeID, itemID int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(storeID) || !httpapi.ValidSafeID(itemID) || !httpapi.ValidJSONContentType(r) {
 		httpapi.WriteError(w, 400)
 		return
 	}
@@ -259,19 +304,8 @@ func (a Catalog) LinkStoreSharedIdentity(w http.ResponseWriter, r *http.Request,
 		httpapi.WriteError(w, 400)
 		return
 	}
-	sub := pgtype.UUID{Bytes: subject, Valid: true}
-	data, err := a.queries.LinkSharedIdentity(r.Context(), queries.LinkSharedIdentityParams{
-		Subject: sub, TargetStore: id, TargetItem: itemID, Variant: variant, Expected: revision,
+	data, err := a.queries.OperatorLinkSharedIdentity(r.Context(), queries.OperatorLinkSharedIdentityParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: storeID, TargetItem: itemID, Variant: variant, Expected: revision,
 	})
-	if err != nil || string(data) == "" || string(data) == "null" || string(data) == "400" || string(data) == "404" || string(data) == "409" {
-		sharedCatalogueResponse(w, data, err)
-		return
-	}
-	row, err := a.queries.GetOwnerItem(r.Context(), queries.GetOwnerItemParams{ProviderSubject: sub, StoreID: id, ID: itemID})
-	if err != nil || row.Title == "" || !row.SharedVariantID.Valid || row.SharedVariantID.Int64 != variant {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	httpapi.WriteJSON(w, 200, withSharedIdentity(catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision), row.SharedVariantID))
+	sharedCatalogueResponse(w, data, err)
 }
