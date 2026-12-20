@@ -253,8 +253,22 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
         await load('تغيّرت حالة الرحلة. تم تحديث القائمة.');
+      } else if (e instanceof ServiceError && [400, 401, 403, 404, 422].includes(e.status)) {
+        if ([401, 403].includes(e.status)) setRows(null);
+        setError('لم يُقبل إلغاء الرحلة. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
-        setError('تعذّر إلغاء الرحلة.');
+        try {
+          const current = await client.customerRides(session);
+          setRows(current);
+          if (current.some(item => item.id === ride.id && item.status === 'cancelled')) {
+            setNotice(`تم إلغاء الرحلة #${ride.id}.`);
+          } else {
+            setError('لم يتأكد إلغاء الطلب. راجع الحالة المحدّثة قبل إعادة المحاولة.');
+          }
+        } catch {
+          setRows(null);
+          setError('لم يتأكد إلغاء الطلب وتعذّر تحديث السجل. أعد تحميل السجل للتحقق.');
+        }
       }
     } finally {
       setBusy(false);

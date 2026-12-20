@@ -201,8 +201,22 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
         await load('تغيّرت حالة الطلب. تم تحديث القائمة.');
+      } else if (e instanceof ServiceError && [400, 401, 403, 404, 422].includes(e.status)) {
+        if ([401, 403].includes(e.status)) setRows(null);
+        setError('لم يُقبل إلغاء طلب الطرد. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
-        setError('تعذّر إلغاء طلب الطرد.');
+        try {
+          const current = await client.customerParcels(session);
+          setRows(current);
+          if (current.some(item => item.id === row.id && item.status === 'cancelled')) {
+            setNotice(`تم إلغاء طلب الطرد #${row.id}.`);
+          } else {
+            setError('لم يتأكد إلغاء الطلب. راجع الحالة المحدّثة قبل إعادة المحاولة.');
+          }
+        } catch {
+          setRows(null);
+          setError('لم يتأكد إلغاء الطلب وتعذّر تحديث السجل. أعد تحميل السجل للتحقق.');
+        }
       }
     } finally {
       setBusy(false);
@@ -273,7 +287,9 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         </Row>
         {loading && !rows ? (
           <SkeletonCard lines={2} />
-        ) : !rows || rows.length === 0 ? (
+        ) : rows === null ? (
+          <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل الطرود</Button>
+        ) : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
           rows.map(row => (

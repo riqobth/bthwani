@@ -98,10 +98,18 @@ async function verify(){
   await buyer.getByText('عرض السعر: 17.50 YER',{exact:true}).waitFor();
   await buyer.getByText('ملاحظة: تسعير تجريبي',{exact:true}).waitFor();
   await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
-  const cancelled=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/'+id+'/cancel'&&r.request().method()==='POST');
+  let cancellationWrites=0;
+  const cancelPath='**'+endpoint+'/'+id+'/cancel';
+  await buyer.route(cancelPath,async route=>{
+   cancellationWrites++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  });
   await card.getByRole('button',{name:'إلغاء الطلب',exact:true}).click();
-  assert.equal((await cancelled).status(),200);
   await buyer.getByText('تم إلغاء طلب الطرد #'+id+'.',{exact:true}).waitFor();
+  assert.equal(cancellationWrites,1);
+  await buyer.unroute(cancelPath);
   const staleUpdate=op.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+id+'/status')&&r.request().method()==='POST');
   await dialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
   assert.equal((await staleUpdate).status(),409);
