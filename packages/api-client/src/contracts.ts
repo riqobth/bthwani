@@ -181,3 +181,5 @@ export type RecordVehicleFuelInput=components['schemas']['RecordVehicleFuelInput
 export type PurchaseBatchInput=components['schemas']['PurchaseBatchInput'];
 export type PurchaseBatch=components['schemas']['PurchaseBatch'];
 export type PurchaseBatchInputLine=components['schemas']['PurchaseBatchInputLine'];
+export type MaintenanceSchedule=components['schemas']['MaintenanceSchedule'];
+export type MaintenanceScheduleInput=components['schemas']['MaintenanceScheduleInput'];

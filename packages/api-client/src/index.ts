@@ -12,6 +12,8 @@ import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fleetOperations } from "./operations/fleet";
 import { vehicleFuelOperations } from "./operations/vehicle-fuel";
+import { maintenanceScheduleOperations } from "./operations/maintenance-schedules";
+export { validMaintenanceScheduleInput } from "./operations/maintenance-schedules";
 import { vehicleMaintenanceOperations } from "./operations/vehicle-maintenance";
 import { vehicleInspectionOperations } from "./operations/vehicle-inspections";
 import { catalogImageOperations } from "./operations/catalog-images";
@@ -89,6 +91,7 @@ export function productClient(
     ...fleetOperations(context),
     ...vehicleInspectionOperations(context),
     ...vehicleMaintenanceOperations(context),
+    ...maintenanceScheduleOperations(context),
     ...vehicleFuelOperations(context),
     ...identityOperations(context),
     ...identitySessionOperations(context),

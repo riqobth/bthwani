@@ -10,6 +10,7 @@ import {
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
 import { VehicleFuelPanel } from "./VehicleFuelPanel";
+import { MaintenanceSchedulesPanel } from "./MaintenanceSchedulesPanel";
 import { VehicleMaintenancePanel } from "./VehicleMaintenancePanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
@@ -34,6 +35,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
   const [showFuel, setShowFuel] = useState(false);
+  const [showSchedules, setShowSchedules] = useState(false);
   const [showMaintenance, setShowMaintenance] = useState(false);
   const [showInspections, setShowInspections] = useState(false);
 
@@ -217,6 +219,12 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       </Button>
     }>
       {showMaintenance ? <VehicleMaintenancePanel client={client} session={session} vehicles={rows}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
+    <Card title="جدولة صيانة المركبات" extra={
+      <Button onClick={() => setShowSchedules(value => !value)}>{showSchedules ? "إخفاء الجدولة" : "عرض الجدولة"}</Button>
+    }>
+      {showSchedules ? <MaintenanceSchedulesPanel client={client} session={session} vehicles={rows}
         onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
     </Card>
     <Card title="تقارير فحص المركبات" extra={

@@ -384,9 +384,27 @@ try:
     st,record=call(url,endpoint,'POST',body,token(c[1]))
     check('maintenance records and replays exactly',st==200 and call(url,endpoint,'POST',body,token(c[1]))==(200,record) and get(endpoint,c[1])==(200,[record]))
     check('maintenance rejects changed intent',call(url,endpoint,'POST',{**body,'category':'repair'},token(c[1]))[0]==409)
+    schedules='/operator/fleet/maintenance-schedules'
+    import uuid
+    create={'requestId':str(uuid.uuid4()),'action':'create','captainPersonId':2,'vehicleRevision':vehicle['revision'],
+     'category':'repair','intervalDays':30,'nextDue':day}
+    def schedule(body,who=c):return call(url,schedules,'POST',body,token(who[1]))
+    check('schedules deny non-operators',schedule(create,b)[0]==403 and get(schedules,b[1])[0]==403)
+    st,scheduled=schedule(create)
+    check('schedule creation replays and rejects changed intent',st==200 and schedule(create)==(200,scheduled) and
+     schedule({**create,'intervalDays':31})[0]==409 and schedule({**create,'requestId':str(uuid.uuid4())})[0]==409)
+    pause={'requestId':str(uuid.uuid4()),'action':'pause','scheduleId':scheduled['id'],'revision':scheduled['revision']}
+    st,paused=schedule(pause)
+    check('schedule pause guards revision and replays',st==200 and not paused['active'] and schedule(pause)==(200,paused) and
+     schedule({**pause,'requestId':str(uuid.uuid4())})[0]==409)
+    resume={'requestId':str(uuid.uuid4()),'action':'resume','scheduleId':paused['id'],'revision':paused['revision']}
+    check('schedule resumes',schedule(resume)[0]==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/vehicle-maintenance-browser.cjs'],input=json.dumps([url,c[2:],day]),text=True,timeout=90,check=True)
      check('Operator maintenance browser recovery',True)
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/maintenance-schedules-browser.cjs'],
+      input=json.dumps([url,c[2:],day]),text=True,timeout=110,check=True)
+     check('Operator schedule recovery and linked completion',True)
     return
    if mode=='operator-store-navigation':
     stage='operator exact Store navigation'
