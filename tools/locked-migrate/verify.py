@@ -722,9 +722,9 @@ try:
         if result[0]: print("Application appearance migration diagnostic",result[2][-2000:],flush=True)
         check("v102 installs application appearance without exposing tables",result[0]==0 and version()=="102"
               and sql("SELECT NOT has_table_privilege('scope_runtime','appearance.personal','SELECT,INSERT,UPDATE,DELETE')")=="t")
-        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+        with (SOURCE.parent/"tests/application_appearance_v102.sql").open() as fixture:
             appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("Application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
+        check("v102 application appearance validates its historical contract",appearance_fixture.returncode==0)
         result=finish(start(migrations,103))
         if result[0]: print("Store activity migration diagnostic",result[2][-2000:],flush=True)
         check("v103 installs Store activity without exposing orders",result[0]==0 and version()=="103"
@@ -901,6 +901,24 @@ try:
             doc_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
         check("Captain vehicle documents enforce vehicle requirement, optimistic lock, reject note and reset on edit",
               doc_test.returncode==0)
+        result=finish(start(migrations,121))
+        if result[0]: print("Appearance font migration diagnostic",result[2][-2000:],flush=True)
+        check("v121 installs appearance font validation",result[0]==0 and version()=="121")
+        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+            appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Current application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
+        result=finish(start(migrations,122))
+        if result[0]: print("Exact coupon percentage migration diagnostic",result[2][-2000:],flush=True)
+        check("v122 installs exact coupon percentage arithmetic",result[0]==0 and version()=="122")
+        with (SOURCE.parent/"tests/exact_coupon_percentage.sql").open() as fixture:
+            coupon_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Percentage preview and redemption preserve exact amounts at the supported limit",coupon_fixture.returncode==0)
+        result=finish(start(migrations,123))
+        if result[0]: print("Cash readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v123 installs explicit cash payment readback",result[0]==0 and version()=="123")
+        with (SOURCE.parent/"tests/customer_cash_payment_readback.sql").open() as fixture:
+            cash_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Cash collection and handover are distinct from beneficiary settlement",cash_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

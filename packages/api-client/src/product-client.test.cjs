@@ -425,6 +425,14 @@ test('order receipt reads one authenticated order and fails closed on mismatched
   status=200;
   result={...order,id:9};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
   result={...order,paymentStatus:'invented'};await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+  for(const paymentStatus of ['cash_collected','cash_handed_over']){
+   result={...order,status:'completed',paymentStatus};
+   assert.deepEqual(await api.customerOrderByID(browser,8),result);
+   result={...order,paymentStatus};
+   await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+   result={...order,status:'completed',paymentStatus,handoverMethod:'pickup'};
+   await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
+  }
  }finally{global.fetch=originalFetch}
 });
 

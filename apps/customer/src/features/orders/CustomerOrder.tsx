@@ -10,7 +10,7 @@ const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'
 const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 const progressTone={expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
-const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية'};
+const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية',cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية'};
 export function CustomerOrderSummary({order}:{order:Order}){
  const {id,deliveryStatus:stage}=order;
  return <>

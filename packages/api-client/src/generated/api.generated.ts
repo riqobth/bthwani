@@ -2866,10 +2866,10 @@ export interface components {
             deliverySource?: components["schemas"]["DeliverySource"];
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             /**
-             * @description Customer responses only. A zero order total has not_required status for in-store pickup; positive orders derive payment status from posted journal entries.
+             * @description Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement.
              * @enum {string}
              */
-            paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled";
+            paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over";
             pickupLocation?: components["schemas"]["PickupLocation"];
             afterDeliveryReview?: components["schemas"]["AfterDeliveryReview"];
             returnedItems?: components["schemas"]["ReturnInspection"][];

@@ -22,6 +22,14 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
+    def test_cash_readback_selects_order_history(self):
+        self.assertEqual(select(["backend/database/migrations/00123_customer_cash_payment_readback.sql"]),
+                         ("order-history-browser",))
+
+    def test_coupon_arithmetic_selects_its_consumer_journey(self):
+        self.assertEqual(select(["backend/database/migrations/00122_exact_coupon_percentage.sql"]),
+                         ("commerce-admin-foundations",))
+
     def test_appearance_selects_only_its_owned_runtime_journey(self):
         for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",
                        "backend/internal/modules/appearance/appearance.go",

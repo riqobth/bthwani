@@ -89,11 +89,13 @@ export function parseOrder(value:unknown):Order{
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const payment=value.paymentStatus;
- if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required'].includes(payment)))throw new ServiceError(503);
+ if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required','cash_collected','cash_handed_over'].includes(payment)))throw new ServiceError(503);
  const handoverMethod=value.handoverMethod;
  const deliverySource=value.deliverySource;
  if(deliverySource!==undefined&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(503);
  if(handoverMethod!==undefined&&(handoverMethod!=='pickup'&&handoverMethod!=='delivery'))throw new ServiceError(503);
+ if((payment==='cash_collected'||payment==='cash_handed_over')&&
+    (value.status!=='completed'||handoverMethod==='pickup'))throw new ServiceError(503);
  if(handoverMethod!=='delivery'&&deliverySource!==undefined)throw new ServiceError(503);
  const hasDestination=value.deliveryDestination!==undefined;
  if(hasDestination&&handoverMethod!=='delivery')throw new ServiceError(503);
