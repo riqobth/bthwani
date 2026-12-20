@@ -105,7 +105,7 @@ export function App() {
   }
 
   const navigate=(key:string,targetId?:number)=>{
-   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
@@ -124,6 +124,7 @@ export function App() {
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
+           ...(searchId!==null?[{value:"order:"+searchId,label:"فتح الطلب #"+searchId}]:[]),
            ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
            ...campaignMatches.filter(c=>matchesOperatorSearch(search,[c.title,c.storeName,c.id])).slice(0,8)
             .map(c=>({value:'campaign:'+c.id,label:c.title+' · '+c.storeName})),
@@ -132,6 +133,7 @@ export function App() {
           ]}
           onSelect={value=>{
            if(value.startsWith('case:'))navigate('support',Number(value.slice(5)));
+           else if(value.startsWith('order:'))navigate('order-monitor',Number(value.slice(6)));
            else if(value.startsWith('section:'))navigate(value.slice(8));
            else if(value.startsWith('campaign:'))navigate('marketing-campaigns',Number(value.slice(9)));
            else {const store=submissions.find(s=>'store:'+s.id===value);if(store)navigate('stores',store.id)}

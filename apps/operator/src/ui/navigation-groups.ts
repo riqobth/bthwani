@@ -6,6 +6,7 @@ export const navigationGroups=[
  ]},
  {key:'marketing',label:'التسويق',items:[['marketing-overview','نظرة عامة على التسويق','marketing'],['marketing-campaigns','حملات المنصة','marketing'],['promotions','العروض والكوبونات','catalog'],['content-banners','لافتات الواجهة','stores'],['marketing-results','نتائج التسويق','analytics']]},
  {key:'operations',label:'التشغيل',items:[
+  ['order-monitor','متابعة الطلبات','catalog'],['dispatch-monitor','متابعة التوصيل','geography'],
   ['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
   ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],
  ]},

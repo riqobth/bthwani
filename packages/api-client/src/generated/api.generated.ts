@@ -3398,6 +3398,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/orders/monitor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Read-only operational order and delivery summaries. Excludes customer identity, address and custody proof. */
+        get: operations["ListOperatorOrderMonitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6072,6 +6089,33 @@ export interface components {
             /** @enum {integer} */
             days: 7 | 30;
             rows: components["schemas"]["MarketingResultRow"][];
+        };
+        OperatorOrderMonitorRow: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            storeId: number;
+            storeName: string;
+            /** @enum {string} */
+            status: "pending" | "accepted" | "ready" | "completed" | "cancelled" | "rejected";
+            currency: string;
+            /** Format: int64 */
+            totalMinor: number;
+            revision: string;
+            /** Format: date-time */
+            createdAt: string;
+            handoverMethod?: components["schemas"]["HandoverMethod"];
+            deliverySource?: components["schemas"]["DeliverySource"];
+            /** @enum {string} */
+            deliveryStage?: "unassigned" | "offered" | "expired" | "assigned" | "authorized" | "picked_up" | "delivered";
+            /** Format: int64 */
+            captainId?: number;
+            /** @enum {string} */
+            paymentStatus?: "unpaid" | "not_required" | "held" | "released" | "settled" | "cash_collected" | "cash_handed_over" | "cash_due";
+        };
+        OperatorOrderMonitorPage: {
+            items: components["schemas"]["OperatorOrderMonitorRow"][];
+            more: boolean;
         };
     };
     responses: never;
@@ -24110,6 +24154,69 @@ export interface operations {
             503: {
                 headers: {
                     "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ListOperatorOrderMonitor: {
+        parameters: {
+            query?: {
+                before?: number;
+                orderId?: number;
+                storeId?: number;
+                status?: "pending" | "accepted" | "ready" | "completed" | "cancelled" | "rejected";
+                stage?: "all" | "unassigned" | "offered" | "expired" | "assigned" | "authorized" | "picked_up" | "delivered";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bounded Operator order and delivery monitoring page */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrderMonitorPage"];
+                };
+            };
+            /** @description Invalid filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Operator access required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

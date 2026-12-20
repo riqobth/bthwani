@@ -26,9 +26,20 @@ validReturnCondition,
 validStorePerformanceDays,
 } from "../validation/commerce";
 import { storeId } from "../validation/primitives";
+import {record} from "../validation/primitives";
+import {validOperatorOrderMonitorFilters,validOperatorOrderMonitorPage,type OperatorOrderMonitorFilters,type OperatorOrderMonitorPage} from "../validation/operator-order-monitor";
+export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "../validation/operator-order-monitor";
 export function ordersOperations(context: ClientContext) {
   const { api, headers, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
   return {
+    operatorOrderMonitor:(s:Session,filters:OperatorOrderMonitorFilters={})=>bounded(async(signal):Promise<OperatorOrderMonitorPage>=>{
+      if(!validOperatorOrderMonitorFilters(filters))throw new ServiceError(400);
+      const r=await api.GET("/operator/orders/monitor",{signal,headers:headers(s),params:{query:filters}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const page=r.data;
+      if(!validOperatorOrderMonitorPage(page,filters))throw new ServiceError(503);
+      return page;
+    }),
     storeOrderActivity: (s: Session, id: number) =>
       bounded(async (signal): Promise<StoreOrderActivity> => {
         if (!storeId(id)) throw new ServiceError(400);

@@ -1,0 +1,76 @@
+const {readFileSync}=require('node:fs');
+const path=require('node:path');
+const assert=require('node:assert/strict');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
+
+async function verify(){
+ const [url,[email,password]]=JSON.parse(readFileSync(0,'utf8'));
+ const origin=new URL(url);
+ assert.equal(origin.protocol,'http:');
+ assert.ok(['operator.localhost','127.0.0.1'].includes(origin.hostname)&&origin.port);
+ const browser=await launchBrowser();
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  if(process.env.BTHWANI_WORKTREE){
+   const root=path.resolve(process.env.BTHWANI_WORKTREE,'apps/operator/dist');
+   await page.route(url+'/**',r=>{
+    const name=new URL(r.request().url()).pathname;
+    if(name==='/')return r.fulfill({path:path.join(root,'index.html')});
+    if(name.startsWith('/assets/')){
+     const file=path.resolve(root,'.'+name);assert.ok(file.startsWith(root+path.sep));return r.fulfill({path:file});
+    }
+    return r.continue();
+   });
+  }
+  await page.goto(url);
+  await page.getByLabel('البريد الإلكتروني').fill(email);
+  await page.getByLabel('كلمة المرور').fill(password);
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+  await openOperatorSection(page,'متابعة الطلبات');
+  await page.getByText('قائمة الطلبات',{exact:true}).waitFor();
+  const real=await page.evaluate(async()=>{
+   const r=await fetch('/operator/orders/monitor');return {status:r.status,body:await r.json()};
+  });
+  assert.equal(real.status,200);
+  assert.ok(Array.isArray(real.body.items));
+  for(const row of real.body.items)for(const key of ['customerId','recipientName','deliveryAddress','handoffCode'])assert.ok(!(key in row));
+  const rows=Array.from({length:21},(_,i)=>({id:98021-i,storeId:71,storeName:'متجر المتابعة',
+   status:'ready',currency:'YER',totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',
+   handoverMethod:'delivery',deliverySource:'bthwani',deliveryStage:'assigned',captainId:91,paymentStatus:'held'}));
+  const route='**/operator/orders/monitor*';
+  await page.route(route,r=>{
+   const q=new URL(r.request().url()).searchParams;
+   let filtered=rows.filter(x=>(!q.has('before')||x.id<Number(q.get('before')))&&
+    (!q.has('orderId')||x.id===Number(q.get('orderId')))&&(!q.has('storeId')||x.storeId===Number(q.get('storeId')))&&
+    (!q.has('status')||x.status===q.get('status'))&&(!q.has('stage')||q.get('stage')==='all'||x.deliveryStage===q.get('stage')));
+   return r.fulfill({json:{items:filtered.slice(0,20),more:filtered.length>20}});
+  });
+  await page.getByRole('button',{name:'تحديث',exact:true}).click();
+  await page.getByText('#98021',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'التالي',exact:true}).click();
+  await page.getByText('#98001',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'السابق',exact:true}).click();
+  await page.getByText('#98021',{exact:true}).waitFor();
+  await page.getByLabel('رقم الطلب',{exact:true}).fill('٩٨٠٢١');
+  const filteredRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor'&&new URL(r.url()).searchParams.get('orderId')==='98021');
+  await page.getByRole('button',{name:'بحث',exact:true}).click();
+  await filteredRead;
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
+  await page.getByText('محجوز',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'عرض متابعة التوصيل'}).click();
+  await page.getByText('سجل التوصيل',{exact:true}).waitFor();
+  assert.match(page.url(),/orderId=98021/);
+  await page.getByRole('tabpanel',{name:'متابعة التوصيل'}).getByText('#98021',{exact:true}).waitFor();
+  await page.unroute(route);
+  await page.route(route,r=>r.fulfill({status:503}));
+  await page.getByRole('button',{name:'تحديث',exact:true}).click();
+  await page.getByText('تعذر تحميل متابعة الطلبات.',{exact:true}).waitFor();
+  await page.unroute(route);
+  await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await page.getByText('سجل التوصيل',{exact:true}).waitFor();
+  console.log('Operator order and dispatch monitoring passed.');
+ }finally{await browser.close()}
+}
+verify().catch(e=>{console.error(e);process.exitCode=1});

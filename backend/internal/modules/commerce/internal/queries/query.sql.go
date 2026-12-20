@@ -213,6 +213,59 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorOrderMonitor = `-- name: OperatorOrderMonitor :many
+SELECT (jsonb_build_object(
+ 'id',m.id,'storeId',m.store_id,'storeName',m.store_name,'status',m.status,
+ 'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
+) || jsonb_strip_nulls(jsonb_build_object(
+ 'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+)))::jsonb AS document
+FROM commerce.operator_order_monitor m
+LEFT JOIN commerce.customer_orders p ON p.id=m.id
+WHERE ($1::bigint IS NULL OR m.id<$1::bigint)
+ AND ($2::bigint IS NULL OR m.id=$2::bigint)
+ AND ($3::bigint IS NULL OR m.store_id=$3::bigint)
+ AND ($4::text IS NULL OR m.status=$4::text)
+ AND ($5::text IS NULL OR
+      (m.handover_method='delivery' AND ($5::text='all' OR coalesce(m.delivery_stage,'unassigned')=$5::text)))
+ORDER BY m.id DESC LIMIT 21
+`
+
+type OperatorOrderMonitorParams struct {
+	BeforeID      pgtype.Int8
+	OrderID       pgtype.Int8
+	StoreID       pgtype.Int8
+	OrderStatus   pgtype.Text
+	DeliveryStage pgtype.Text
+}
+
+func (q *Queries) OperatorOrderMonitor(ctx context.Context, arg OperatorOrderMonitorParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, operatorOrderMonitor,
+		arg.BeforeID,
+		arg.OrderID,
+		arg.StoreID,
+		arg.OrderStatus,
+		arg.DeliveryStage,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var document []byte
+		if err := rows.Scan(&document); err != nil {
+			return nil, err
+		}
+		items = append(items, document)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const operatorPlatformAnalytics = `-- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics($1::integer)::jsonb AS analytics
 `

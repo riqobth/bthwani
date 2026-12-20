@@ -2936,3 +2936,28 @@ test('marketing validates store scope, consent and result periods',async()=>{
   assert.equal((await api.featuredCampaigns())[0].code,'SAVE10');
  }finally{global.fetch=originalFetch}
 });
+
+test('operator order monitor validates filters, page boundaries and privacy',async()=>{
+ const api=client('browser');
+ const row={id:42,storeId:7,storeName:'متجر',status:'ready',currency:'YER',totalMinor:500,revision:'3',
+  createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliverySource:'bthwani',deliveryStage:'assigned',captainId:9,paymentStatus:'held'};
+ try{
+  const requests=fixture({items:[row],more:false});
+  assert.deepEqual(await api.operatorOrderMonitor(browser,{orderId:42,stage:'all'}),{items:[row],more:false});
+  assert.match(requests[0].url,/orderId=42/);
+  for(const bad of [
+   {items:[{...row,customerName:'private'}],more:false},
+   {items:[{...row,deliveryStage:'unknown'}],more:false},
+   {items:[{...row,totalMinor:-1}],more:false},
+   {items:[row,row],more:false},{items:[row],more:true},
+  ]){
+   fixture(bad);await assert.rejects(api.operatorOrderMonitor(browser),rejected(503));
+  }
+  fixture({items:[row],more:false});
+  await assert.rejects(api.operatorOrderMonitor(browser,{storeId:8}),rejected(503));
+  const blocked=fixture({});
+  await assert.rejects(api.operatorOrderMonitor(browser,{before:0}),rejected(400));
+  assert.equal(blocked.length,0);
+  fixture({},403);await assert.rejects(api.operatorOrderMonitor(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});

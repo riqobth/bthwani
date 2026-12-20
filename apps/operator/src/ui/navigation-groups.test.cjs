@@ -9,7 +9,7 @@ test('each workspace belongs to exactly one expected domain',()=>{
  const expected={
   workspace:['overview'],commerce:['stores','merchants','catalog','content-reviews'],
   marketing:['marketing-overview','marketing-campaigns','promotions','content-banners','marketing-results'],
-  operations:['captains','fleet','logistics','mobility'],finance:['wallets','ledger','return-payment-evidence'],
+  operations:['order-monitor','dispatch-monitor','captains','fleet','logistics','mobility'],finance:['wallets','ledger','return-payment-evidence'],
   support:['support'],reports:['analytics'],platform:['geography','policies','appearance'],account:['security'],
  };
  assert.ok(JSON.stringify(Object.fromEntries(navigationGroups.map(g=>[g.key,g.items.map(([key])=>key)])))===JSON.stringify(expected),'Unexpected workspace grouping');

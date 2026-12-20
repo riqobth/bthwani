@@ -153,3 +153,21 @@ SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bi
 
 -- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics(sqlc.arg(window_days)::integer)::jsonb AS analytics;
+
+-- name: OperatorOrderMonitor :many
+SELECT (jsonb_build_object(
+ 'id',m.id,'storeId',m.store_id,'storeName',m.store_name,'status',m.status,
+ 'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
+) || jsonb_strip_nulls(jsonb_build_object(
+ 'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+)))::jsonb AS document
+FROM commerce.operator_order_monitor m
+LEFT JOIN commerce.customer_orders p ON p.id=m.id
+WHERE (sqlc.narg(before_id)::bigint IS NULL OR m.id<sqlc.narg(before_id)::bigint)
+ AND (sqlc.narg(order_id)::bigint IS NULL OR m.id=sqlc.narg(order_id)::bigint)
+ AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id=sqlc.narg(store_id)::bigint)
+ AND (sqlc.narg(order_status)::text IS NULL OR m.status=sqlc.narg(order_status)::text)
+ AND (sqlc.narg(delivery_stage)::text IS NULL OR
+      (m.handover_method='delivery' AND (sqlc.narg(delivery_stage)::text='all' OR coalesce(m.delivery_stage,'unassigned')=sqlc.narg(delivery_stage)::text)))
+ORDER BY m.id DESC LIMIT 21;

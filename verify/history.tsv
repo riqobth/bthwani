@@ -10,3 +10,13 @@ ts	id	event	commit	hash	note	result
 2026-12-20T22:48:03Z	operator-navigation-groups	mutate	ba9ea67	d8c22cb0d85bb652	killed 12, survived 0, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12
 2026-12-20T22:48:11Z	operator-navigation-groups	run	ba9ea67	d8c22cb0d85bb652	exit 0, 0.2 s	holds
 2026-12-20T22:48:13Z	operator-navigation-groups	mutate	ba9ea67	d8c22cb0d85bb652	killed 12, survived 0, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12
+2026-12-20T23:08:21Z	operator-navigation-groups	run	88080a1	ab1cdb20010990b2	exit 0, 0.2 s	holds
+2026-12-20T23:08:22Z	operator-navigation-groups	sync	88080a1	ab1cdb20010990b2	Reviewed the new order and dispatch navigation groups and matching expected test entries	holds
+2026-12-20T23:08:43Z	operator-order-monitor	add	88080a1	c863185ec47f62fd	Operator monitoring rejects invalid filters, out-of-scope rows, private fields and inconsistent pages	unchecked
+2026-12-20T23:08:43Z	operator-order-monitor	run	88080a1	c863185ec47f62fd	exit 126, 0 s	broken
+2026-12-20T23:08:51Z	operator-order-monitor	amend	88080a1	c863185ec47f62fd	was {"property":"Operator monitoring rejects invalid filters, out-of-scope rows, private fields and inconsistent pages","covers":"packages/api-client/src/operations/orders.ts","command":"tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"bounded"} evidence: Invoke the non-executable project test shell script with sh	unchecked
+2026-12-20T23:08:51Z	operator-order-monitor	run	88080a1	c863185ec47f62fd	exit 0, 5.1 s	holds
+2026-12-20T23:11:32Z	operator-order-monitor	amend	88080a1	dc7902ca7059da61	was {"property":"Operator monitoring rejects invalid filters, out-of-scope rows, private fields and inconsistent pages","covers":"packages/api-client/src/operations/orders.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"bounded"} evidence: Isolated wire validation allows independent mutation checks and covers zero-value orders.	unchecked
+2026-12-20T23:11:32Z	operator-order-monitor	run	88080a1	dc7902ca7059da61	exit 0, 0.2 s	holds
+2026-12-20T23:11:35Z	operator-order-monitor	mutate	88080a1	dc7902ca7059da61	killed 3, survived 5, invalid 0. 8 planted of 495 possible, seed 1. Report in verify/mutation/operator-order-monitor.txt	killed 3 of 8
+2026-12-20T23:11:47Z	operator-order-monitor	mutate	88080a1	dc7902ca7059da61	killed 12, survived 4, invalid 0. 16 planted of 495 possible, seed 1. Report in verify/mutation/operator-order-monitor.txt	killed 12 of 16

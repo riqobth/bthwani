@@ -1263,6 +1263,12 @@ try:
         with (SOURCE.parent/"tests/store_marketing_campaigns.sql").open() as fixture:
             marketing=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
         check("Marketing campaigns enforce scope, consent, revision and order results",marketing.returncode==0)
+        result=finish(start(migrations,172))
+        check("v172 installs Operator order monitoring",result[0]==0 and version()=="172")
+        with (SOURCE.parent/"tests/operator_order_monitor.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator monitor fixture:",result.stderr[-1200:],flush=True)
+        check("Operator order monitor projects only authorized operational fields and current delivery stages",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
