@@ -181,7 +181,7 @@ export function catalogOperations(context: ClientContext) {
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const receipt=parseStockCountReceipt(r.data);
       if(receipt.storeId!==id||receipt.itemId!==itemId||receipt.requestId!==body.requestId||
-        receipt.stockId!==body.stockId||receipt.expectedMovement!==body.expectedMovement||
+        receipt.stockId!==body.stockId||receipt.branchId!==body.branchId||receipt.expectedMovement!==body.expectedMovement||
         receipt.physicalQty!==body.physicalQty)throw new ServiceError(503);
       return receipt;
     }),

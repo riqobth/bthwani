@@ -3,6 +3,7 @@ import { Banner,Body,Button,Card,Field,Stack } from '@bthwani/ui-expo/components
 import { useRef,useState } from 'react';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import { StockTransferStorageError } from './stock-transfer-slot';
+import {StockCountPanel,type StockCountActions} from './StockCountPanel';
 
 export type StockLocationActions={
  recovery:(itemId:number,stockId:string)=>StockTransferInput|'unverified'|'different-offer'|'unavailable'|null;
@@ -10,7 +11,7 @@ export type StockLocationActions={
  transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
 };
 
-export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;stockId:string;actions:StockLocationActions;busy:boolean}){
+export function StockTransferPanel({itemId,stockId,actions,counts,busy}:{itemId:number;stockId:string;actions:StockLocationActions;counts:StockCountActions;busy:boolean}){
  const [current,setCurrent]=useState<StockLocationBalances>();
  const [branchId,setBranch]=useState('');
  const [quantity,setQuantity]=useState('');
@@ -71,6 +72,11 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
     onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}{branch.heldQty&&branch.heldQty!=='0'?' · محجوز: '+branch.heldQty:''}</Button>):
     <Body>أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
    {current.lastTransfer?<Body>آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
+   {selected?.countBasis&&selected.heldQty!==undefined?<StockCountPanel key={selected.countBasis.stockId}
+    detail={{itemId,stockId:selected.countBasis.stockId,expectedMovement:selected.countBasis.expectedMovement,
+     branchId:selected.id,branchName:selected.name,unit:current.unit,availableQty:selected.availableQty,heldQty:selected.heldQty}}
+    actions={counts} busy={blocked||!!confirming||!!pending}
+    onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
    {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" keyboardType="numeric"
     value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
    {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">

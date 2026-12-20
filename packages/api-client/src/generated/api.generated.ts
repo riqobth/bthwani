@@ -2693,6 +2693,8 @@ export interface components {
     schemas: {
         StockCountInput: {
             /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
             requestId: string;
             /** Format: uuid */
             stockId: string;
@@ -2701,6 +2703,8 @@ export interface components {
             physicalQty: number;
         };
         StockCountReceipt: {
+            /** Format: uuid */
+            branchId?: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -3567,6 +3571,11 @@ export interface components {
             revision: string;
         };
         StockBranchBalance: {
+            countBasis?: {
+                /** Format: uuid */
+                stockId: string;
+                expectedMovement: string;
+            } | null;
             /** Format: uuid */
             id: string;
             name: string;

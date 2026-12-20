@@ -160,8 +160,9 @@ export function useMerchantCatalog({
       return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:"different-offer";
     },
     count:async(itemId,stockId,input:StockCountInput)=>{
-      if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||
-        stockDetail.itemId!==itemId||typeof stockDetail.result!=="object"||stockDetail.result.stockId!==stockId)
+      if(!client||!session||!selected||busy||logoutPending||input.stockId!==stockId||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=="object"||
+        (!input.branchId&&stockDetail.result.stockId!==stockId))
         throw new ServiceError(403);
       const storeId=selected.id,slot=countSlot(stockId);
       if(!slot)throw new ServiceError(403);

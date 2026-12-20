@@ -1,4 +1,4 @@
-import {parseIntegerInput,ServiceError,type StockCountInput,type StockCountReceipt,type StockDetail} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,type StockCountInput,type StockCountReceipt} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -8,7 +8,9 @@ export type StockCountActions={
  recovery:(itemId:number,stockId:string)=>StockCountInput|'unverified'|'different-offer'|'unavailable'|null;
  count:(itemId:number,stockId:string,input:StockCountInput)=>Promise<StockCountReceipt>;
 };
-export function StockCountPanel({detail,actions,busy,onReload}:{detail:StockDetail;actions:StockCountActions;busy:boolean;onReload:()=>void}){
+type CountDetail={itemId:number;stockId:string;unit:string;availableQty:number;heldQty:string;
+ expectedMovement?:string;branchId?:string;branchName?:string};
+export function StockCountPanel({detail,actions,busy,onReload}:{detail:CountDetail;actions:StockCountActions;busy:boolean;onReload:()=>void}){
  const [raw,setRaw]=useState('');
  const [confirm,setConfirm]=useState(false);
  const [running,setRunning]=useState(false);
@@ -17,13 +19,14 @@ export function StockCountPanel({detail,actions,busy,onReload}:{detail:StockDeta
  const recovery=actions.recovery(detail.itemId,detail.stockId);
  const pending=typeof recovery==='object'?recovery:null;
  const qty=parseIntegerInput(raw,0,2147483647);
- const movement=detail.recentMovements[0]?.id;
+ const movement=detail.expectedMovement;
  const blocked=busy||running;
  const allowed=qty!==null&&BigInt(qty)>=BigInt(detail.heldQty)&&!!movement&&supportsMerchantRequestId()&&recovery===null;
  async function submit(){
   if(lock.current||busy||typeof recovery==='string')return;
   const input=pending??(allowed&&confirm&&qty!==null&&movement?{
-   requestId:merchantRequestId(),stockId:detail.stockId,expectedMovement:movement,physicalQty:qty
+   requestId:merchantRequestId(),stockId:detail.stockId,expectedMovement:movement,physicalQty:qty,
+   ...(detail.branchId?{branchId:detail.branchId}:{})
   }:null);
   if(!input)return;
   lock.current=true;setRunning(true);setConfirm(false);setMessage('');
@@ -37,9 +40,9 @@ export function StockCountPanel({detail,actions,busy,onReload}:{detail:StockDeta
    }else setMessage('النتيجة غير مؤكدة. أعد التحقق من نفس الجرد.');
   }finally{lock.current=false;setRunning(false)}
  }
- return <Card gap="sm" padding="md">
-  <Body emphasis="strong">جرد الرصيد غير المنقول إلى الفروع</Body>
-  <Body>أدخل العدد الموجود فعليًا في هذا الموقع شاملًا المحجوز. لا يشمل رصيد الفروع.</Body>
+ return <Card gap="sm" padding="md" testID={detail.branchId?'stock-count-'+detail.branchId:'stock-count-central'}>
+  <Body emphasis="strong">{detail.branchName?'جرد '+detail.branchName:'جرد الرصيد غير المنقول إلى الفروع'}</Body>
+  <Body>أدخل العدد الموجود فعليًا في هذا الموقع شاملًا المحجوز.</Body>
   <Body>المتاح {detail.availableQty} {detail.unit} · المحجوز {detail.heldQty} {detail.unit}</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {typeof recovery==='string'?<Banner tone="warning" role="alert">تعذر بدء جرد جديد. تحقق من الحساب أو افتح العرض صاحب العملية المعلقة.</Banner>:null}

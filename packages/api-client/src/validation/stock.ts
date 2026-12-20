@@ -28,11 +28,13 @@ export function validStockMovementCursor(value:unknown):value is string{
 }
 
 export function validStockCountInput(value:unknown):value is StockCountInput{
- return record(value)&&Object.keys(value).length===4&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+ return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
+  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
   validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
 }
 export function parseStockCountReceipt(value:unknown):StockCountReceipt{
- if(!record(value)||Object.keys(value).length!==10||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+ if(!record(value)||!(Object.keys(value).length===10&&value.branchId===undefined||
+  Object.keys(value).length===11&&isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
   !storeId(value.storeId)||!storeId(value.itemId)||!validStockMovementCursor(value.expectedMovement)||
   !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||
   value.heldQty+value.availableAfter!==value.physicalQty)fail();
@@ -117,7 +119,10 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
  unit(value.unit);
  const ids=new Set<string>();
  for(const row of value.branches){
-  if(!record(row)||!(Object.keys(row).length===4&&row.heldQty===undefined||Object.keys(row).length===5&&digit(row.heldQty))||!isNonNilUuid(row.id)||ids.has(row.id)||
+  if(!record(row)||!(Object.keys(row).length===4&&row.heldQty===undefined&&row.countBasis===undefined||
+    Object.keys(row).length===5&&digit(row.heldQty)&&row.countBasis===undefined||
+    Object.keys(row).length===6&&digit(row.heldQty)&&(row.countBasis===null||record(row.countBasis)&&Object.keys(row.countBasis).length===2&&
+      isNonNilUuid(row.countBasis.stockId)&&validStockMovementCursor(row.countBasis.expectedMovement)))||!isNonNilUuid(row.id)||ids.has(row.id)||
     typeof row.enabled!=='boolean'||!qty(row.availableQty))fail();
   trimmedText(row.name,100,503);ids.add(row.id);
  }

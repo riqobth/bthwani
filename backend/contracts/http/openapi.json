@@ -24721,6 +24721,10 @@
           "physicalQty"
         ],
         "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -24758,6 +24762,10 @@
           "availableAfter"
         ],
         "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -28174,6 +28182,16 @@
           "availableQty"
         ],
         "properties": {
+          "countBasis": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": false,
+            "required": ["stockId", "expectedMovement"],
+            "properties": {
+              "stockId": {"type": "string", "format": "uuid"},
+              "expectedMovement": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "maxLength": 19}
+            }
+          },
           "id": {
             "type": "string",
             "format": "uuid"

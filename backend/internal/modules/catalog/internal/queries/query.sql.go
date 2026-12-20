@@ -11,6 +11,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countBranchStock = `-- name: CountBranchStock :one
+SELECT inventory.count_branch_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::bigint,$8::integer)::jsonb AS receipt
+`
+
+type CountBranchStockParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	TargetOffer      int64
+	RequestKey       pgtype.UUID
+	Stock            pgtype.UUID
+	Branch           pgtype.UUID
+	ExpectedMovement int64
+	Physical         int32
+}
+
+func (q *Queries) CountBranchStock(ctx context.Context, arg CountBranchStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, countBranchStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.ExpectedMovement,
+		arg.Physical,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const countCentralStock = `-- name: CountCentralStock :one
 SELECT inventory.count_central_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,

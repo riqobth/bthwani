@@ -1118,6 +1118,11 @@ try:
         with (SOURCE.parent/"tests/central_stock_counts.sql").open() as fixture:
             counts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Central counts preserve held stock and reject stale or conflicting requests",counts.returncode==0)
+        result=finish(start(migrations,143))
+        check("v143 installs branch stock counts",result[0]==0 and version()=="143")
+        with (SOURCE.parent/"tests/branch_stock_counts.sql").open() as fixture:
+            branch_counts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Branch counts preserve location and held stock and reject stale requests",branch_counts.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

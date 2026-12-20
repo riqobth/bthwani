@@ -15,11 +15,11 @@ export function stockCountSlot(scope:string,stockId:string,storage:StockTransfer
    const raw=storage.read(key);
    if(!raw)return null;
    const value=JSON.parse(raw) as Pending;
-   return valid(value)?value:'unavailable';
+   return valid(value)&&value.input.stockId===stockId?value:'unavailable';
   }catch{return 'unavailable'}
  }
  function write(value:Pending){
-  try{if(!valid(value))return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
+  try{if(!valid(value)||value.input.stockId!==stockId)return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
  }
  function remove(requestId:string){
   const saved=read();
