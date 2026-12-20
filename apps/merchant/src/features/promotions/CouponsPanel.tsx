@@ -96,6 +96,15 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
     return () => { readGeneration.current++; };
   }, [active, load]);
 
+  function resetForm() {
+    setCode('');
+    setTitle('');
+    setValueInput('');
+    setMinSubtotalInput('0');
+    setMaxRedemptionsInput('');
+    setStartDay('');setEndDay('');setScheduleOpen(false);
+  }
+
   async function handleCreate() {
     if (saving || disabled) return;
     setError('');
@@ -142,6 +151,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       return;
     }
 
+    const generation = readGeneration.current;
     setSaving(true);
     try {
       const created = await client.createStoreCoupon(session, storeId, {
@@ -156,17 +166,34 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
         startsAt,
         expiresAt,
       });
+      if (!activeRef.current || generation !== readGeneration.current) return;
       setRows(prev => [created, ...(prev ?? [])]);
-      setCode('');
-      setTitle('');
-      setValueInput('');
-      setMinSubtotalInput('0');
-      setMaxRedemptionsInput('');
-      setStartDay('');setEndDay('');setScheduleOpen(false);
+      resetForm();
       setNotice(`تم إنشاء الكوبون ${created.code} بنجاح.`);
     } catch (e) {
+      if (!activeRef.current || generation !== readGeneration.current) return;
       if (e instanceof ServiceError && e.status === 409) {
         setError('يوجد كوبون بهذا الرمز مسبقًا في هذا المتجر.');
+      } else if (!(e instanceof ServiceError) || e.status >= 500) {
+        try {
+          const current = await client.storeCoupons(session, storeId);
+          if (!activeRef.current || generation !== readGeneration.current) return;
+          setRows(current);
+          const same = current.find(c => c.code === normCode && c.title === normTitle && c.active &&
+            c.discountType === discountType && c.discountValue === (discountType === 'percent_bps' ? parsedValue * 100 : parsedValue) &&
+            c.currency === (discountType === 'fixed_minor' ? normCurrency : null) &&
+            c.minSubtotalMinor === parsedMin && c.maxRedemptions === parsedMax &&
+            (c.startsAt ? Date.parse(c.startsAt) : null) === (startsAt ? Date.parse(startsAt) : null) &&
+            (c.expiresAt ? Date.parse(c.expiresAt) : null) === (expiresAt ? Date.parse(expiresAt) : null));
+          if (same) {
+            resetForm();
+            setNotice(`وجدنا الكوبون ${same.code} بالبيانات نفسها. لم نرسل طلب إنشاء آخر.`);
+          } else {
+            setError('تعذّر تأكيد الإنشاء. راجع قائمة الكوبونات قبل إعادة المحاولة.');
+          }
+        } catch {
+          if (activeRef.current && generation === readGeneration.current) setError('تعذّر تأكيد الإنشاء أو تحميل القائمة. حدّث الكوبونات قبل إعادة المحاولة.');
+        }
       } else {
         setError('تعذّر إنشاء الكوبون. راجع البيانات وأعد المحاولة.');
       }

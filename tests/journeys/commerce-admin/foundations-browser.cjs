@@ -54,6 +54,22 @@ async function verify(){
   assert.ok(Date.parse(scheduledInput.startsAt)>Date.now());
   assert.equal(Date.parse(scheduledInput.expiresAt)-Date.parse(scheduledInput.startsAt),7*86400000);
   await seller.getByText('FUTURE10',{exact:true}).locator('..').getByText('مجدول',{exact:true}).waitFor();
+  await seller.getByLabel('رمز الكوبون',{exact:true}).fill('LOST10');
+  await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم مستعاد');
+  await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('10');
+  const couponPath=/\/stores\/\d+\/coupons$/;
+  let creates=0;
+  await seller.route(couponPath,async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    creates++;
+    const result=await route.fetch();
+    assert.equal(result.status(),201);
+    await route.abort();
+  });
+  await click(seller,'إنشاء الكوبون');
+  await seller.getByText('وجدنا الكوبون LOST10 بالبيانات نفسها. لم نرسل طلب إنشاء آخر.',{exact:true}).waitFor();
+  assert.equal(creates,1);
+  await seller.unroute(couponPath);
 
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
