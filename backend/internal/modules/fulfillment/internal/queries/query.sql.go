@@ -28,6 +28,30 @@ func (q *Queries) CaptainAvailability(ctx context.Context, providerSubject pgtyp
 	return i, err
 }
 
+const captainMaintenanceReminder = `-- name: CaptainMaintenanceReminder :one
+SELECT fulfillment.captain_maintenance_reminder($1::uuid,$2::boolean,
+ $3::bigint,$4::date)::jsonb AS reminder
+`
+
+type CaptainMaintenanceReminderParams struct {
+	Subject          pgtype.UUID
+	WriteReminder    bool
+	ExpectedRevision pgtype.Int8
+	NextDue          pgtype.Date
+}
+
+func (q *Queries) CaptainMaintenanceReminder(ctx context.Context, arg CaptainMaintenanceReminderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainMaintenanceReminder,
+		arg.Subject,
+		arg.WriteReminder,
+		arg.ExpectedRevision,
+		arg.NextDue,
+	)
+	var reminder []byte
+	err := row.Scan(&reminder)
+	return reminder, err
+}
+
 const captainMissionHistory = `-- name: CaptainMissionHistory :many
 SELECT order_id,store_id,completed_at FROM fulfillment.captain_completed_missions
 WHERE provider_subject=$1::uuid
@@ -304,62 +328,6 @@ func (q *Queries) ListStoreCaptains(ctx context.Context, arg ListStoreCaptainsPa
 	return items, nil
 }
 
-const maintenanceScheduleCommand = `-- name: MaintenanceScheduleCommand :one
-SELECT fulfillment.maintenance_schedule_command($1::uuid,$2::uuid,
- $3::text,$4::bigint,$5::bigint,
- $6::text,$7::integer,$8::date,
- $9::bigint,$10::bigint,$11::bigint)::jsonb AS schedule
-`
-
-type MaintenanceScheduleCommandParams struct {
-	Subject          pgtype.UUID
-	RequestID        pgtype.UUID
-	Action           string
-	Captain          pgtype.Int8
-	VehicleRevision  pgtype.Int8
-	Category         pgtype.Text
-	IntervalDays     pgtype.Int4
-	NextDue          pgtype.Date
-	ScheduleID       pgtype.Int8
-	ExpectedRevision pgtype.Int8
-	MaintenanceID    pgtype.Int8
-}
-
-func (q *Queries) MaintenanceScheduleCommand(ctx context.Context, arg MaintenanceScheduleCommandParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, maintenanceScheduleCommand,
-		arg.Subject,
-		arg.RequestID,
-		arg.Action,
-		arg.Captain,
-		arg.VehicleRevision,
-		arg.Category,
-		arg.IntervalDays,
-		arg.NextDue,
-		arg.ScheduleID,
-		arg.ExpectedRevision,
-		arg.MaintenanceID,
-	)
-	var schedule []byte
-	err := row.Scan(&schedule)
-	return schedule, err
-}
-
-const maintenanceSchedulePage = `-- name: MaintenanceSchedulePage :one
-SELECT fulfillment.maintenance_schedule_page($1::uuid,$2::bigint)::jsonb AS schedules
-`
-
-type MaintenanceSchedulePageParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) MaintenanceSchedulePage(ctx context.Context, arg MaintenanceSchedulePageParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, maintenanceSchedulePage, arg.Subject, arg.BeforeID)
-	var schedules []byte
-	err := row.Scan(&schedules)
-	return schedules, err
-}
-
 const operatorListVehicleDocuments = `-- name: OperatorListVehicleDocuments :one
 SELECT fulfillment.operator_list_vehicle_documents()::jsonb AS documents
 `
@@ -530,38 +498,6 @@ func (q *Queries) RecordVehicleFuel(ctx context.Context, arg RecordVehicleFuelPa
 	return record, err
 }
 
-const recordVehicleMaintenance = `-- name: RecordVehicleMaintenance :one
-SELECT fulfillment.record_vehicle_maintenance(
- $1::uuid,$2::uuid,$3::bigint,
- $4::bigint,$5::text,$6::date,$7::text
-)::jsonb AS record
-`
-
-type RecordVehicleMaintenanceParams struct {
-	Subject         pgtype.UUID
-	RequestID       pgtype.UUID
-	Captain         int64
-	VehicleRevision int64
-	Category        string
-	CompletedOn     pgtype.Date
-	Notes           string
-}
-
-func (q *Queries) RecordVehicleMaintenance(ctx context.Context, arg RecordVehicleMaintenanceParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, recordVehicleMaintenance,
-		arg.Subject,
-		arg.RequestID,
-		arg.Captain,
-		arg.VehicleRevision,
-		arg.Category,
-		arg.CompletedOn,
-		arg.Notes,
-	)
-	var record []byte
-	err := row.Scan(&record)
-	return record, err
-}
-
 const setCaptainAvailability = `-- name: SetCaptainAvailability :one
 SELECT fulfillment.set_availability($1::uuid, $2::bigint,
  $3::integer)::bigint AS revision
@@ -725,22 +661,6 @@ type VehicleFuelPageParams struct {
 
 func (q *Queries) VehicleFuelPage(ctx context.Context, arg VehicleFuelPageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, vehicleFuelPage, arg.Subject, arg.BeforeID)
-	var records []byte
-	err := row.Scan(&records)
-	return records, err
-}
-
-const vehicleMaintenancePage = `-- name: VehicleMaintenancePage :one
-SELECT fulfillment.vehicle_maintenance_page($1::uuid,$2::bigint)::jsonb AS records
-`
-
-type VehicleMaintenancePageParams struct {
-	Subject  pgtype.UUID
-	BeforeID pgtype.Int8
-}
-
-func (q *Queries) VehicleMaintenancePage(ctx context.Context, arg VehicleMaintenancePageParams) ([]byte, error) {
-	row := q.db.QueryRow(ctx, vehicleMaintenancePage, arg.Subject, arg.BeforeID)
 	var records []byte
 	err := row.Scan(&records)
 	return records, err

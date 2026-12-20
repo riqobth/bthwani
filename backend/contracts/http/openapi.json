@@ -27404,99 +27404,6 @@
         }
       }
     },
-    "/operator/fleet/vehicle-maintenance": {
-      "get": {
-        "operationId": "ListVehicleMaintenance",
-        "parameters": [
-          {
-            "name": "before",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VehicleMaintenanceRecord"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthenticated"
-          },
-          "403": {
-            "description": "Not authorized"
-          },
-          "404": {
-            "description": "Vehicle or cursor not found"
-          },
-          "409": {
-            "description": "Conflicting revision or request"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        }
-      },
-      "post": {
-        "operationId": "RecordVehicleMaintenance",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordVehicleMaintenanceInput"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VehicleMaintenanceRecord"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input"
-          },
-          "401": {
-            "description": "Unauthenticated"
-          },
-          "403": {
-            "description": "Not authorized"
-          },
-          "404": {
-            "description": "Vehicle or cursor not found"
-          },
-          "409": {
-            "description": "Conflicting revision or request"
-          },
-          "503": {
-            "description": "Service unavailable"
-          }
-        }
-      }
-    },
     "/operator/fleet/vehicle-fuel-reports": {
       "get": {
         "operationId": "ListVehicleFuelReports",
@@ -27706,96 +27613,266 @@
         }
       }
     },
-    "/operator/fleet/maintenance-schedules": {
+    "/captain/maintenance-reminder": {
       "get": {
-        "operationId": "ListMaintenanceSchedules",
-        "parameters": [
-          {
-            "name": "before",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "format": "int64",
-              "minimum": 1,
-              "maximum": 9007199254740991
-            }
-          }
-        ],
+        "operationId": "GetCaptainMaintenanceReminder",
+        "description": "Read the authenticated Captain vehicle profile.",
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Vehicle profile",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MaintenanceSchedule"
-                  },
-                  "maxItems": 100
+                  "$ref": "#/components/schemas/CaptainMaintenanceReminder"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
               }
             }
           },
-          "400": {
-            "description": "Invalid input"
-          },
           "401": {
-            "description": "Unauthenticated"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "403": {
-            "description": "Not authorized"
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "404": {
-            "description": "Vehicle or cursor not found"
-          },
-          "409": {
-            "description": "Conflicting revision or request"
+            "description": "No vehicle registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "503": {
-            "description": "Service unavailable"
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           }
         }
       },
-      "post": {
-        "operationId": "CommandMaintenanceSchedule",
+      "put": {
+        "operationId": "UpdateCaptainMaintenanceReminder",
+        "description": "Create or update the authenticated Captain vehicle profile; updates reset verification to pending.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/MaintenanceScheduleInput"
+                "$ref": "#/components/schemas/UpdateCaptainMaintenanceReminderInput"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Success",
+            "description": "Saved vehicle profile",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MaintenanceSchedule"
+                  "$ref": "#/components/schemas/CaptainMaintenanceReminder"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid input"
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "401": {
-            "description": "Unauthenticated"
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "403": {
-            "description": "Not authorized"
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "404": {
-            "description": "Vehicle or cursor not found"
+            "description": "Not an active Captain",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "409": {
-            "description": "Conflicting revision or request"
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           },
           "503": {
-            "description": "Service unavailable"
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -37047,143 +37124,6 @@
           }
         }
       },
-      "RecordVehicleMaintenanceInput": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "requestId",
-          "captainPersonId",
-          "vehicleRevision",
-          "category",
-          "completedOn",
-          "notes"
-        ],
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "captainPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "service",
-              "repair",
-              "tyres",
-              "other"
-            ]
-          },
-          "completedOn": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "notes": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          }
-        }
-      },
-      "VehicleMaintenanceRecord": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "requestId",
-          "captainPersonId",
-          "vehicleRevision",
-          "category",
-          "completedOn",
-          "notes",
-          "operatorPersonId",
-          "vehicleType",
-          "plateNumber",
-          "makeModel",
-          "recordedAt"
-        ],
-        "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "captainPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "service",
-              "repair",
-              "tyres",
-              "other"
-            ]
-          },
-          "completedOn": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "notes": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
-          "operatorPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleType": {
-            "type": "string",
-            "enum": [
-              "bicycle",
-              "motorcycle",
-              "car",
-              "van"
-            ]
-          },
-          "plateNumber": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "makeModel": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "recordedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "RecordVehicleFuelInput": {
         "type": "object",
         "additionalProperties": false,
@@ -37486,59 +37426,16 @@
           }
         }
       },
-      "MaintenanceScheduleInput": {
+      "CaptainMaintenanceReminder": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "requestId",
-          "action"
+          "captainPersonId",
+          "revision",
+          "nextDue"
         ],
         "properties": {
-          "requestId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "action": {
-            "type": "string",
-            "enum": [
-              "create",
-              "pause",
-              "resume",
-              "complete"
-            ]
-          },
           "captainPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "service",
-              "repair",
-              "tyres",
-              "other"
-            ]
-          },
-          "intervalDays": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 3650
-          },
-          "nextDue": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "scheduleId": {
             "type": "integer",
             "format": "int64",
             "minimum": 1,
@@ -37547,104 +37444,34 @@
           "revision": {
             "type": "integer",
             "format": "int64",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
-          "maintenanceId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
+          "nextDue": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         }
       },
-      "MaintenanceSchedule": {
+      "UpdateCaptainMaintenanceReminderInput": {
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "id",
-          "captainPersonId",
-          "vehicleRevision",
-          "vehicleType",
-          "plateNumber",
-          "makeModel",
-          "category",
-          "intervalDays",
-          "nextDue",
-          "active",
-          "revision"
+          "revision",
+          "nextDue"
         ],
         "properties": {
-          "id": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "captainPersonId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleRevision": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          },
-          "vehicleType": {
-            "type": "string",
-            "enum": [
-              "bicycle",
-              "motorcycle",
-              "car",
-              "van"
-            ]
-          },
-          "plateNumber": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "makeModel": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "service",
-              "repair",
-              "tyres",
-              "other"
-            ]
-          },
-          "intervalDays": {
-            "type": "integer",
-            "format": "int32",
-            "minimum": 1,
-            "maximum": 3650
-          },
-          "nextDue": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-          },
-          "active": {
-            "type": "boolean"
-          },
           "revision": {
             "type": "integer",
             "format": "int64",
-            "minimum": 1,
+            "minimum": 0,
             "maximum": 9007199254740991
           },
-          "lastMaintenanceId": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
+          "nextDue": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
         }
       }

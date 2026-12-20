@@ -3088,22 +3088,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/fleet/vehicle-maintenance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListVehicleMaintenance"];
-        put?: never;
-        post: operations["RecordVehicleMaintenance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operator/fleet/vehicle-fuel-reports": {
         parameters: {
             query?: never;
@@ -3136,16 +3120,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operator/fleet/maintenance-schedules": {
+    "/captain/maintenance-reminder": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["ListMaintenanceSchedules"];
-        put?: never;
-        post: operations["CommandMaintenanceSchedule"];
+        /** @description Read the authenticated Captain vehicle profile. */
+        get: operations["GetCaptainMaintenanceReminder"];
+        /** @description Create or update the authenticated Captain vehicle profile; updates reset verification to pending. */
+        put: operations["UpdateCaptainMaintenanceReminder"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5493,40 +5479,6 @@ export interface components {
             revision: string;
             active: boolean;
         };
-        RecordVehicleMaintenanceInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            captainPersonId: number;
-            /** Format: int64 */
-            vehicleRevision: number;
-            /** @enum {string} */
-            category: "service" | "repair" | "tyres" | "other";
-            completedOn: string;
-            notes: string;
-        };
-        VehicleMaintenanceRecord: {
-            /** Format: int64 */
-            id: number;
-            /** Format: uuid */
-            requestId: string;
-            /** Format: int64 */
-            captainPersonId: number;
-            /** Format: int64 */
-            vehicleRevision: number;
-            /** @enum {string} */
-            category: "service" | "repair" | "tyres" | "other";
-            completedOn: string;
-            notes: string;
-            /** Format: int64 */
-            operatorPersonId: number;
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            /** Format: date-time */
-            recordedAt: string;
-        };
         RecordVehicleFuelInput: {
             /** Format: uuid */
             requestId: string;
@@ -5607,48 +5559,17 @@ export interface components {
             supplier: string;
             lines: components["schemas"]["PurchaseBatchLine"][];
         };
-        MaintenanceScheduleInput: {
-            /** Format: uuid */
-            requestId: string;
-            /** @enum {string} */
-            action: "create" | "pause" | "resume" | "complete";
-            /** Format: int64 */
-            captainPersonId?: number;
-            /** Format: int64 */
-            vehicleRevision?: number;
-            /** @enum {string} */
-            category?: "service" | "repair" | "tyres" | "other";
-            /** Format: int32 */
-            intervalDays?: number;
-            nextDue?: string;
-            /** Format: int64 */
-            scheduleId?: number;
-            /** Format: int64 */
-            revision?: number;
-            /** Format: int64 */
-            maintenanceId?: number;
-        };
-        MaintenanceSchedule: {
-            /** Format: int64 */
-            id: number;
+        CaptainMaintenanceReminder: {
             /** Format: int64 */
             captainPersonId: number;
             /** Format: int64 */
-            vehicleRevision: number;
-            /** @enum {string} */
-            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
-            plateNumber: string;
-            makeModel: string;
-            /** @enum {string} */
-            category: "service" | "repair" | "tyres" | "other";
-            /** Format: int32 */
-            intervalDays: number;
-            nextDue: string;
-            active: boolean;
+            revision: number;
+            nextDue: string | null;
+        };
+        UpdateCaptainMaintenanceReminderInput: {
             /** Format: int64 */
             revision: number;
-            /** Format: int64 */
-            lastMaintenanceId?: number;
+            nextDue: string | null;
         };
     };
     responses: never;
@@ -21912,136 +21833,6 @@ export interface operations {
             };
         };
     };
-    ListVehicleMaintenance: {
-        parameters: {
-            query?: {
-                before?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMaintenanceRecord"][];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Vehicle or cursor not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflicting revision or request */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    RecordVehicleMaintenance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RecordVehicleMaintenanceInput"];
-            };
-        };
-        responses: {
-            /** @description Success */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["VehicleMaintenanceRecord"];
-                };
-            };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not authorized */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Vehicle or cursor not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Conflicting revision or request */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Service unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     ListVehicleFuelReports: {
         parameters: {
             query?: {
@@ -22306,71 +22097,68 @@ export interface operations {
             };
         };
     };
-    ListMaintenanceSchedules: {
+    GetCaptainMaintenanceReminder: {
         parameters: {
-            query?: {
-                before?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Success */
+            /** @description Vehicle profile */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaintenanceSchedule"][];
+                    "application/json": components["schemas"]["CaptainMaintenanceReminder"];
                 };
             };
-            /** @description Invalid input */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Unauthenticated */
+            /** @description Unauthorized */
             401: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Not authorized */
+            /** @description Forbidden */
             403: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Vehicle or cursor not found */
+            /** @description No vehicle registered */
             404: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
-            };
-            /** @description Conflicting revision or request */
-            409: {
-                headers: {
-                    [name: string]: unknown;
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
-                content?: never;
             };
-            /** @description Service unavailable */
+            /** @description Dependency unavailable */
             503: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
-    CommandMaintenanceSchedule: {
+    UpdateCaptainMaintenanceReminder: {
         parameters: {
             query?: never;
             header?: never;
@@ -22379,60 +22167,79 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MaintenanceScheduleInput"];
+                "application/json": components["schemas"]["UpdateCaptainMaintenanceReminderInput"];
             };
         };
         responses: {
-            /** @description Success */
+            /** @description Saved vehicle profile */
             200: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MaintenanceSchedule"];
+                    "application/json": components["schemas"]["CaptainMaintenanceReminder"];
                 };
             };
             /** @description Invalid input */
             400: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Unauthenticated */
+            /** @description Unauthorized */
             401: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Not authorized */
+            /** @description Forbidden */
             403: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Vehicle or cursor not found */
+            /** @description Not an active Captain */
             404: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Conflicting revision or request */
+            /** @description Revision conflict */
             409: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
-            /** @description Service unavailable */
+            /** @description Dependency unavailable */
             503: {
                 headers: {
+                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

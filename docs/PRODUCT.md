@@ -74,6 +74,8 @@ Build new Customer and Captain Expo apps, selectively adopting qualified current
 
 Vehicle inspection observations belong to the Captain and vehicle context recorded at submission. Show the original vehicle and report time in authorized Captain and Operator history. An observation does not certify roadworthiness, grant eligibility or automatically assign work. Document review, inspection, maintenance and dispatch eligibility are separate decisions. Preserve reports when vehicle details change.
 
+Captain vehicle maintenance is personal and optional. Offer a simple next-maintenance reminder in the Captain vehicle screen, with direct edit and clear actions. The Captain owns the vehicle and decides when to service it. Maintenance reminders do not require Operator approval, create platform work orders or affect dispatch eligibility.
+
 ## Identity, finance and transactional integrity
 
 The BTHWANI internal balance is a liability ledger, not a licensed external wallet. Eligible Customers, Captains, Merchants and future FieldMarketers use official payment providers for Cash In and Cash Out. The same provider wallet normally supports both where contracted. BTHWANI selects providers and verifies wallet ownership on onboarding. Changing an approved wallet requires a request and verification by authorized staff, with an audit record. No self-service replacement.

@@ -11,19 +11,19 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
                          ("agreement-preview",))
 
-    def test_vehicle_maintenance_selects_its_journey(self):
-        for path in ("apps/operator/src/features/fleet/VehicleMaintenancePanel.tsx",
-                     "backend/database/migrations/00157_vehicle_maintenance.sql",
-                     "backend/internal/modules/fulfillment/vehicle_maintenance.go"):
-            self.assertEqual(select([path]), ("vehicle-maintenance",))
-        self.assertEqual(select(["packages/api-client/src/operations/vehicle-maintenance.ts"]), select(None))
+    def test_captain_maintenance_selects_its_journey(self):
+        for path in ("apps/captain/src/features/fleet/MaintenanceReminder.tsx",
+                     "backend/database/migrations/00161_captain_maintenance_reminder.sql",
+                     "backend/internal/modules/fulfillment/captain_maintenance_reminder.go"):
+            self.assertEqual(select([path]), ("captain-maintenance",))
+        self.assertEqual(select(["packages/api-client/src/operations/captain-maintenance-reminder.ts"]), select(None))
 
     def test_vehicle_fuel_selects_its_journey(self):
         for path in ("apps/operator/src/features/fleet/VehicleFuelPanel.tsx",
                      "backend/database/migrations/00158_vehicle_fuel_reports.sql",
                      "backend/internal/modules/fulfillment/vehicle_fuel.go"):
             self.assertEqual(select([path]), ("vehicle-fuel",))
-        self.assertIn("vehicle-maintenance", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
+        self.assertIn("captain-maintenance", select(["apps/captain/src/features/fleet/VehiclePanel.tsx"]))
         self.assertIn("vehicle-fuel", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
 
     def test_narrow_owners_do_not_schedule_other_journeys(self):
@@ -77,7 +77,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "vehicle-fuel", "vehicle-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
@@ -98,7 +98,6 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("backend/internal/modules/promotions/coupons.go",
                      "apps/merchant/src/features/staff/StoreStaffPanel.tsx",
                      "apps/customer/src/features/checkout/CouponPreview.tsx",
-                     "apps/captain/src/features/fleet/VehiclePanel.tsx",
                      "tests/journeys/commerce-admin/foundations-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("commerce-admin-foundations",))

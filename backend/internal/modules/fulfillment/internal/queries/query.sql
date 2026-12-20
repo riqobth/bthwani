@@ -128,15 +128,6 @@ SELECT fulfillment.captain_vehicle_inspections_before(sqlc.arg(subject)::uuid,sq
 -- name: OperatorVehicleInspectionsBefore :one
 SELECT fulfillment.operator_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;
 
--- name: RecordVehicleMaintenance :one
-SELECT fulfillment.record_vehicle_maintenance(
- sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
- sqlc.arg(vehicle_revision)::bigint,sqlc.arg(category)::text,sqlc.arg(completed_on)::date,sqlc.arg(notes)::text
-)::jsonb AS record;
-
--- name: VehicleMaintenancePage :one
-SELECT fulfillment.vehicle_maintenance_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;
-
 -- name: RecordVehicleFuel :one
 SELECT fulfillment.record_vehicle_fuel(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
  sqlc.arg(vehicle_revision)::bigint,sqlc.arg(fuel)::text,sqlc.arg(volume)::bigint,sqlc.arg(odometer)::bigint,
@@ -145,11 +136,6 @@ SELECT fulfillment.record_vehicle_fuel(sqlc.arg(subject)::uuid,sqlc.arg(request_
 -- name: VehicleFuelPage :one
 SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;
 
--- name: MaintenanceScheduleCommand :one
-SELECT fulfillment.maintenance_schedule_command(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,
- sqlc.arg(action)::text,sqlc.narg(captain)::bigint,sqlc.narg(vehicle_revision)::bigint,
- sqlc.narg(category)::text,sqlc.narg(interval_days)::integer,sqlc.narg(next_due)::date,
- sqlc.narg(schedule_id)::bigint,sqlc.narg(expected_revision)::bigint,sqlc.narg(maintenance_id)::bigint)::jsonb AS schedule;
-
--- name: MaintenanceSchedulePage :one
-SELECT fulfillment.maintenance_schedule_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS schedules;
+-- name: CaptainMaintenanceReminder :one
+SELECT fulfillment.captain_maintenance_reminder(sqlc.arg(subject)::uuid,sqlc.arg(write_reminder)::boolean,
+ sqlc.narg(expected_revision)::bigint,sqlc.narg(next_due)::date)::jsonb AS reminder;

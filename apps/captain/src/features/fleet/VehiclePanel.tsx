@@ -18,6 +18,7 @@ import {
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
+import { MaintenanceReminder } from './MaintenanceReminder';
 import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
 import { VehicleInspectionsPanel } from './VehicleInspectionsPanel';
 
@@ -169,6 +170,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
+      {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle} /> : null}
       {vehicle ? <VehicleDocumentsPanel key={`documents-${vehicle.revision}`} client={client} session={session} /> : null}
       {vehicle ? (
         <VehicleInspectionsPanel key={`inspections-${vehicle.captainPersonId}`} client={client} session={session}
