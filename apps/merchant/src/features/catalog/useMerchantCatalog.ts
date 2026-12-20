@@ -257,6 +257,10 @@ export function useMerchantCatalog({
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.purchaseLots(session,selected.id,itemId,before);
     },
+    searchLots:async(code,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.searchPurchaseLots(session,selected.id,code,before);
+    },
     suppliers:async(after)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.suppliers(session,selected.id,after);

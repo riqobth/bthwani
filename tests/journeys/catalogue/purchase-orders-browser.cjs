@@ -83,6 +83,16 @@ async function verify(){
   await panel.getByRole('button',{name:'عرض دفعات الاستلام',exact:true}).click();
   await panel.getByText(new RegExp('LOT-BROWSER · 1 · 2090-12-31 · '+deliveryReference)).waitFor();
   console.log('PASS purchase lot receipt and lost-response recovery');
+  await page.getByRole('button',{name:'البحث في استلامات الدفعات',exact:true}).click();
+  await page.getByLabel('رمز الدفعة',{exact:true}).fill('LOT-BROWSER');
+  const searchResponse=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/purchase-lots/search'));
+  await page.getByRole('button',{name:'بحث الدفعة',exact:true}).click();
+  const found=await searchResponse;
+  assert.equal(found.status(),200);
+  assert.ok((await found.json()).some(row=>row.requestId===receipt.lot.requestId));
+  await page.getByText(new RegExp('مرجع الاستلام · '+deliveryReference)).waitFor();
+  await page.getByRole('button',{name:'البحث في استلامات الدفعات',exact:true}).click();
+  console.log('PASS store-wide lot search finds the recorded receipt');
   const receivedRow=panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).locator('..');
   await receivedRow.getByRole('button',{name:'تسجيل رفض تسليم',exact:true}).click();
   await panel.getByLabel('الكمية',{exact:true}).fill('1');

@@ -13,6 +13,7 @@ function today(){
 export type PurchaseActions={
  read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
  lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
+ searchLots:(code:string,before?:string)=>Promise<PurchaseLot[]>;
  rejections:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseDeliveryRejection[]>;
  suppliers:(after?:string)=>Promise<Supplier[]>;
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;

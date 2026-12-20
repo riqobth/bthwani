@@ -832,6 +832,30 @@ func (q *Queries) PurchaseLotPage(ctx context.Context, arg PurchaseLotPageParams
 	return lots, err
 }
 
+const purchaseLotSearch = `-- name: PurchaseLotSearch :one
+SELECT inventory.purchase_lot_search($1::uuid,$2::bigint,
+ $3::text,$4::uuid)::jsonb AS lots
+`
+
+type PurchaseLotSearchParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Code        string
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) PurchaseLotSearch(ctx context.Context, arg PurchaseLotSearchParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseLotSearch,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Code,
+		arg.BeforeID,
+	)
+	var lots []byte
+	err := row.Scan(&lots)
+	return lots, err
+}
+
 const purchaseOrderPage = `-- name: PurchaseOrderPage :one
 SELECT inventory.purchase_order_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid)::jsonb AS result

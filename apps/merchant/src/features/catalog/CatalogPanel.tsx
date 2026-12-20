@@ -10,6 +10,7 @@ import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
 import {PurchaseBatchesPanel,type PurchaseBatchActions} from '../inventory/PurchaseBatchesPanel';
+import {PurchaseLotSearch} from '../inventory/PurchaseLotSearch';
 import type {PurchaseActions} from '../inventory/PurchaseOrdersPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import type {StockCountActions} from '../inventory/StockCountPanel';
@@ -52,6 +53,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [query,setQuery]=useState('');
  const [stockReview,setStockReview]=useState(false);
  const [batchesOpen,setBatchesOpen]=useState(false);
+ const [lotSearchOpen,setLotSearchOpen]=useState(false);
  const [lookupOpen,setLookupOpen]=useState(false);
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
@@ -105,6 +107,9 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
    </Button>
    <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
    {batchesOpen&&gtinAccess.active?<PurchaseBatchesPanel items={items} actions={purchaseBatches} busy={busy} onStock={revealStock}/>:null}
+   <Button variant="secondary" expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>
+   {lotSearchOpen&&gtinAccess.active?<PurchaseLotSearch key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items}
+    search={purchases.searchLots} onStock={revealStock} disabled={busy||listLocked}/>:null}
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}

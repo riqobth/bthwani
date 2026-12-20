@@ -2866,3 +2866,26 @@ test('coupon schedule correction rejects malformed and mismatched responses',asy
   await assert.rejects(api.setStoreCouponSchedule(browser,7,3,input),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('purchase lot search validates scope, code and pagination results', async () => {
+ try {
+  const lot = {
+   requestId:'11111111-1111-4111-8111-111111111111',
+   orderId:'22222222-2222-4222-8222-222222222222',
+   stockId:'33333333-3333-4333-8333-333333333333',
+   itemId:7,lotCode:'LOT-1',expiresOn:null,quantity:2,reference:'delivery-1',
+   branchId:null,recordedAt:'2028-01-01T00:00:00Z',
+  };
+  const requests=fixture([lot]);
+  assert.deepEqual(await client('native').searchPurchaseLots(native,4,'LOT-1'),[lot]);
+  assert.equal(new URL(requests[0].url).searchParams.get('lotCode'),'LOT-1');
+  await assert.rejects(client('native').searchPurchaseLots(native,4,' LOT-1'),rejected(400));
+  assert.equal(requests.length,1);
+  fixture([{...lot,lotCode:'OTHER'}]);
+  await assert.rejects(client('native').searchPurchaseLots(native,4,'LOT-1'),rejected(503));
+  fixture([lot,lot]);
+  await assert.rejects(client('native').searchPurchaseLots(native,4,'LOT-1'),rejected(503));
+  fixture([lot]);
+  await assert.rejects(client('native').searchPurchaseLots(native,4,'LOT-1',lot.requestId),rejected(503));
+ } finally {global.fetch=originalFetch}
+});

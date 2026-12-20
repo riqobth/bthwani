@@ -16,8 +16,8 @@ export function validPurchaseLotInput(v:unknown):v is PurchaseLotInput{
  const {lotCode,expiresOn,...receipt}=v;
  return validStockReceiptInput(receipt);
 }
-function parse(v:unknown,item:number):PurchaseLot{
- if(!record(v)||!isNonNilUuid(v.requestId)||!isNonNilUuid(v.orderId)||!isNonNilUuid(v.stockId)||v.itemId!==item||
+function parse(v:unknown,item?:number):PurchaseLot{
+ if(!record(v)||!isNonNilUuid(v.requestId)||!isNonNilUuid(v.orderId)||!isNonNilUuid(v.stockId)||!storeId(v.itemId)||(item!==undefined&&v.itemId!==item)||
   !code(v.lotCode)||(v.expiresOn!==null&&!date(v.expiresOn))||(v.branchId!==null&&!isNonNilUuid(v.branchId))||
   !storeId(v.quantity)||typeof v.reference!=='string'||!v.reference||!validDraftText(v.reference)||Array.from(v.reference).length>120||
   typeof v.recordedAt!=='string'||!Number.isFinite(Date.parse(v.recordedAt)))throw new ServiceError(503);
@@ -25,6 +25,15 @@ function parse(v:unknown,item:number):PurchaseLot{
 }
 export function purchaseLotOperations({api,headers,writeHeaders,bounded}:ClientContext){
  return {
+  searchPurchaseLots:(s:Session,id:number,lotCode:string,before?:string)=>bounded(async signal=>{
+   if(!storeId(id)||!code(lotCode)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+   const r=await api.GET('/stores/{id}/purchase-lots/search',{signal,headers:headers(s),params:{path:{id},query:{lotCode,before}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   if(!Array.isArray(r.data)||r.data.length>100)throw new ServiceError(503);
+   const rows=r.data.map(v=>parse(v));
+   if(new Set(rows.map(v=>v.requestId)).size!==rows.length||rows.some(v=>v.requestId===before||v.lotCode!==lotCode))throw new ServiceError(503);
+   return rows;
+  }),
   purchaseLots:(s:Session,id:number,item:number,before?:string)=>bounded(async signal=>{
    if(!storeId(id)||!storeId(item)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}/items/{itemId}/stock/purchase-lots',{signal,headers:headers(s),params:{path:{id,itemId:item},query:{before}}});

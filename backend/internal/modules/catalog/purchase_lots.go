@@ -130,3 +130,44 @@ func (a Catalog) ListStoreItemPurchaseLots(w http.ResponseWriter, r *http.Reques
 	}
 	httpapi.WriteJSON(w, 200, rows)
 }
+
+func (a Catalog) SearchStorePurchaseLots(w http.ResponseWriter, r *http.Request, store int64, params httpapi.SearchStorePurchaseLotsParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	code := params.LotCode
+	if !httpapi.ValidSafeID(store) || code == "" || strings.TrimSpace(code) != code || !httpapi.ValidTextField(code, 80) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var before pgtype.UUID
+	if params.Before != nil {
+		if *params.Before == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.UUID{Bytes: *params.Before, Valid: true}
+	}
+	raw, err := a.queries.PurchaseLotSearch(r.Context(), queries.PurchaseLotSearchParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, Code: code, BeforeID: before,
+	})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var rows []httpapi.PurchaseLot
+	if json.Unmarshal(raw, &rows) != nil || rows == nil || len(rows) > 100 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	seen := map[uuid.UUID]bool{}
+	for _, row := range rows {
+		if !httpapi.ValidSafeID(row.ItemId) || !validPurchaseLot(row, row.ItemId) || row.LotCode != code ||
+			seen[row.RequestId] || (params.Before != nil && row.RequestId == *params.Before) {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		seen[row.RequestId] = true
+	}
+	httpapi.WriteJSON(w, 200, rows)
+}

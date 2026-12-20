@@ -224,3 +224,7 @@ SELECT inventory.reject_purchase_delivery(sqlc.arg(subject)::uuid,sqlc.arg(targe
 -- name: PurchaseRejectionPage :one
 SELECT inventory.purchase_rejection_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS rejections;
+
+-- name: PurchaseLotSearch :one
+SELECT inventory.purchase_lot_search(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(code)::text,sqlc.narg(before_id)::uuid)::jsonb AS lots;
