@@ -1301,6 +1301,23 @@ try:
             input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),
             text=True,timeout=95,check=True)
      check('browser parcel quote and cancellation agree across Customer and Operator',True)
+    st,area=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'منطقة نقل مؤقتة'},token(operator))
+    check('temporary service area created',st==200)
+    temporary_ride={**ride,'dropoffAreaId':area['id']}
+    temporary_parcel={**parcel,'requestId':'13200000-0000-4000-8000-000000000002','dropoffAreaId':area['id']}
+    check('active area permits ride and parcel creation',
+          call(url,rides,'POST',temporary_ride,token(customer))[0]==201)
+    st,original=call(url,parcels,'POST',temporary_parcel,token(customer))
+    check('active area parcel has a durable receipt',st==201)
+    st,_=call(url,f"/operator/service-areas/{area['id']}",'PUT',
+              {'name':area['name'],'active':False,'revision':area['revision']},token(operator))
+    check('retired area blocks new requests while exact parcel replay survives',
+          st==200 and call(url,rides,'POST',temporary_ride,token(customer))[0]==400 and
+          call(url,parcels,'POST',{**temporary_parcel,'requestId':'13200000-0000-4000-8000-000000000003'},token(customer))[0]==400 and
+          call(url,parcels,'POST',temporary_parcel,token(customer))==(201,original))
+    check('unknown areas cannot create requests',
+          call(url,rides,'POST',{**ride,'pickupAreaId':9007199254740991},token(customer))[0]==400 and
+          call(url,parcels,'POST',{**parcel,'requestId':'13200000-0000-4000-8000-000000000004','pickupAreaId':9007199254740991},token(customer))[0]==400)
     return
    if mode=='pickup-upgrade':
     stage='v71 historical branch checkout before upgrade'

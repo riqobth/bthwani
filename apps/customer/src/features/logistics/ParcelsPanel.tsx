@@ -44,6 +44,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
+  const areaDefaultsInitialized = useRef(false);
 
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
@@ -68,10 +69,13 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
       ]);
       setRows(parcels);
       setAreas(serviceAreas);
-      if (serviceAreas.length > 0) {
-        setPickupAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
-        setDropoffAreaId(prev => prev ?? serviceAreas[0]!.serviceAreaId);
-      }
+      const firstArea = serviceAreas[0];
+      const initialize = !areaDefaultsInitialized.current;
+      if (firstArea) areaDefaultsInitialized.current = true;
+      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
       setError(message);
     } catch {
       setError('تعذّر تحميل طلبات الطرود.');
@@ -171,7 +175,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     } catch (err) {
       if (err instanceof ServiceError && err.status === 400) {
         setPending(undefined);
-        setError('لم يقبل الخادم بيانات الطرد. راجعها ثم أعد إرسال المحاولة نفسها.');
+        await load('لم يقبل الخادم بيانات الطرد. راجع البيانات ومناطق الخدمة المحدّثة ثم أعد إرسال المحاولة نفسها.');
       } else if (err instanceof ServiceError && err.status === 409) {
         setError('تعذّر مطابقة إعادة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {

@@ -104,6 +104,15 @@ async function verify() {
     assert.equal((await stale).status(),409);
     await buyer.getByText('تغيّرت حالة الرحلة. تم تحديث القائمة.',{exact:true}).waitFor();
     await nextCard(buyer).getByText('تم قبول الرحلة',{exact:true}).waitFor();
+    await buyer.route('**/mobility/rides',route=>route.request().method()==='POST'
+      ?route.fulfill({status:400,json:{error:'invalid area'}}):route.continue());
+    await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('عنوان محفوظ للاختبار');
+    await buyer.getByLabel('عنوان الوصول',{exact:true}).fill('وجهة محفوظة للاختبار');
+    await buyer.getByRole('button',{name:'طلب الرحلة',exact:true}).click();
+    await buyer.getByText('لم يُقبل طلب الرحلة. راجع البيانات ومناطق الخدمة المحدّثة.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('عنوان الانطلاق',{exact:true}).inputValue(),'عنوان محفوظ للاختبار');
+    assert.equal(await buyer.getByLabel('عنوان الوصول',{exact:true}).inputValue(),'وجهة محفوظة للاختبار');
+    await buyer.unroute('**/mobility/rides');
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
   } finally {
     try{await coverage.finishAll()}finally{await browser.close()}

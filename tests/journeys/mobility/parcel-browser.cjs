@@ -133,6 +133,15 @@ async function verify(){
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   await buyer.getByText('طرد #'+second.id,{exact:true}).waitFor();
   await buyer.getByText('طرد #'+second.id,{exact:true}).locator('..').locator('..').getByText('تم التسليم',{exact:true}).waitFor();
+  await buyer.route('**/logistics/parcels',route=>route.request().method()==='POST'
+   ?route.fulfill({status:400,json:{error:'invalid area'}}):route.continue());
+  for(const [label,value] of [['عنوان الاستلام','عنوان محفوظ'],['عنوان التسليم','وجهة محفوظة'],
+   ['اسم المستلم','مستلم محفوظ'],['وصف الطرد','وصف محفوظ']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
+  await buyer.getByText('لم يقبل الخادم بيانات الطرد. راجع البيانات ومناطق الخدمة المحدّثة ثم أعد إرسال المحاولة نفسها.',{exact:true}).waitFor();
+  assert.equal(await buyer.getByLabel('عنوان الاستلام',{exact:true}).inputValue(),'عنوان محفوظ');
+  assert.equal(await buyer.getByLabel('وصف الطرد',{exact:true}).inputValue(),'وصف محفوظ');
+  await buyer.unroute('**/logistics/parcels');
   console.log('PASS assigned parcel is read-only for Operator and Captain completes custody transitions');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }

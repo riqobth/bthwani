@@ -56,6 +56,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
   const [trackingStale, setTrackingStale] = useState(false);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
   const readGeneration = useRef(0);
+  const areaDefaultsInitialized = useRef(false);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
 
   useEffect(() => {
@@ -106,10 +107,12 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       setRows(rides);
       setAreas(serviceAreas);
       const firstArea = serviceAreas[0];
-      if (firstArea) {
-        setPickupAreaId(prev => prev ?? firstArea.serviceAreaId);
-        setDropoffAreaId(prev => prev ?? firstArea.serviceAreaId);
-      }
+      const initialize = !areaDefaultsInitialized.current;
+      if (firstArea) areaDefaultsInitialized.current = true;
+      setPickupAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
+      setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
+        serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
       setError(message);
     } catch {
       setRows(null);
@@ -149,7 +152,9 @@ function RidesContent({ client, session }: { client: Client; session: Session })
       setDropoffAddress('');
       setNotice(`تم إرسال طلب الرحلة #${created.id}.`);
     } catch (e) {
-      if (e instanceof ServiceError && [400, 403].includes(e.status)) {
+      if (e instanceof ServiceError && e.status === 400) {
+        await load('لم يُقبل طلب الرحلة. راجع البيانات ومناطق الخدمة المحدّثة.');
+      } else if (e instanceof ServiceError && e.status === 403) {
         setError('لم يُقبل طلب الرحلة. تحقّق من البيانات وأهلية الحساب.');
       } else {
         setError('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.');
