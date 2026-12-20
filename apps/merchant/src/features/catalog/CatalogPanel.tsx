@@ -3,12 +3,13 @@ import { formatMoney } from '@bthwani/api-client';
 import Feather from '@expo/vector-icons/Feather';
 import { Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
-import { useMemo,useRef,useState } from 'react';
+import { useMemo,useState } from 'react';
 import {View,useWindowDimensions} from 'react-native';
 import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
+import {PurchaseBatchesPanel,type PurchaseBatchActions} from '../inventory/PurchaseBatchesPanel';
 import type {PurchaseActions} from '../inventory/PurchaseOrdersPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import type {StockCountActions} from '../inventory/StockCountPanel';
@@ -34,12 +35,13 @@ type Props = {
  stockCounts: StockCountActions;
  stockReceiving: StockReceivingActions;
  purchases:PurchaseActions;
+ purchaseBatches:PurchaseBatchActions;
  shipments:ShipmentActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, shipments, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, purchaseBatches, shipments, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
  const theme=useDesignTheme();
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -49,6 +51,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [sharedCatalogueOpen,setSharedCatalogueOpen]=useState(false);
  const [query,setQuery]=useState('');
  const [stockReview,setStockReview]=useState(false);
+ const [batchesOpen,setBatchesOpen]=useState(false);
  const [lookupOpen,setLookupOpen]=useState(false);
  const [page,setPage]=useState(0);
  const [order,setOrder]=useState<CatalogOrder>('original');
@@ -100,6 +103,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     onPress={()=>{setStockReview(v=>!v);setPage(0);setActionsId(null);onCloseStock()}}>
     {stockReview?'عرض جميع المنتجات':`مراجعة المخزون المنخفض (${needsStock.length})`}
    </Button>
+   <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
+   {batchesOpen&&gtinAccess.active?<PurchaseBatchesPanel items={items} actions={purchaseBatches} busy={busy} onStock={revealStock}/>:null}
    <Button variant="secondary" expanded={lookupOpen} onPress={()=>setLookupOpen(v=>!v)}>البحث بباركود المنتج</Button>
    {lookupOpen?<GTINLookup access={gtinAccess} items={items} onStock={revealStock} canOpenStock={!listLocked}/>:null}
    {creationBlocked?<Banner tone="warning">توجد محاولة إنشاء غير مؤكدة في سياق آخر، أو لم يتم تأكيد سياق الحساب. حدّث المتاجر وارجع إلى المتجر المعني قبل إنشاء عرض جديد.</Banner>:null}

@@ -1,5 +1,7 @@
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
+import { purchaseBatchOperations } from "./operations/purchase-batches";
+export { validPurchaseBatchInput } from "./operations/purchase-batches";
 import { catalogOperations } from "./operations/catalog";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
@@ -65,6 +67,7 @@ export function productClient(
     ...storeAppearanceOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
+    ...purchaseBatchOperations(context),
     ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),

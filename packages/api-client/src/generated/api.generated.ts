@@ -3120,6 +3120,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/purchase-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStorePurchaseBatches"];
+        put?: never;
+        post: operations["CreateStorePurchaseBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5536,6 +5552,44 @@ export interface components {
             makeModel: string;
             /** Format: date-time */
             recordedAt: string;
+        };
+        PurchaseBatchInputLine: {
+            /** Format: int64 */
+            itemId: number;
+            /** Format: int32 */
+            quantity: number;
+        };
+        PurchaseBatchInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            supplierId: string;
+            lines: components["schemas"]["PurchaseBatchInputLine"][];
+        };
+        PurchaseBatchLine: {
+            /** Format: uuid */
+            orderId: string;
+            /** Format: int64 */
+            itemId: number;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            unit: string;
+            /** Format: int32 */
+            received: number;
+        };
+        PurchaseBatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            storeId: number;
+            /** Format: uuid */
+            supplierId: string;
+            supplier: string;
+            lines: components["schemas"]["PurchaseBatchLine"][];
         };
     };
     responses: never;
@@ -22051,6 +22105,140 @@ export interface operations {
                 content?: never;
             };
             /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListStorePurchaseBatches: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBatch"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CreateStorePurchaseBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseBatchInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseBatch"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

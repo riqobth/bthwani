@@ -116,6 +116,32 @@ func (q *Queries) CountCentralStock(ctx context.Context, arg CountCentralStockPa
 	return receipt, err
 }
 
+const createPurchaseBatch = `-- name: CreatePurchaseBatch :one
+SELECT inventory.create_purchase_batch($1::uuid,$2::bigint,
+ $3::uuid,$4::uuid,$5::jsonb)::jsonb AS batch
+`
+
+type CreatePurchaseBatchParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Supplier    pgtype.UUID
+	Lines       []byte
+}
+
+func (q *Queries) CreatePurchaseBatch(ctx context.Context, arg CreatePurchaseBatchParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createPurchaseBatch,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Supplier,
+		arg.Lines,
+	)
+	var batch []byte
+	err := row.Scan(&batch)
+	return batch, err
+}
+
 const createPurchaseOrder = `-- name: CreatePurchaseOrder :one
 SELECT inventory.create_purchase_order($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::integer)::jsonb AS result
@@ -731,6 +757,24 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	var images []byte
 	err := row.Scan(&images)
 	return images, err
+}
+
+const purchaseBatchPage = `-- name: PurchaseBatchPage :one
+SELECT inventory.purchase_batch_page($1::uuid,$2::bigint,
+ $3::uuid)::jsonb AS batches
+`
+
+type PurchaseBatchPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) PurchaseBatchPage(ctx context.Context, arg PurchaseBatchPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseBatchPage, arg.Subject, arg.TargetStore, arg.BeforeID)
+	var batches []byte
+	err := row.Scan(&batches)
+	return batches, err
 }
 
 const purchaseOrderPage = `-- name: PurchaseOrderPage :one

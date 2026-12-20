@@ -847,6 +847,27 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
      input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر']),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain purchase receipt',sql('SELECT count(*) FROM inventory.purchase_order_receipts')=='2')
+    second_status,second_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuid.uuid4()),'title':'صنف دفعة ثان','unit':'قطعة','priceMinor':100,'currency':'YER','stockQty':2,'available':True},token(a[1]))
+    check('second purchase item created',second_status==200)
+    second_item=second_item['id']
+    status,batch_supplier=add_supplier({'requestId':str(uuid.uuid4()),'name':'مورد دفعات الاختبار'})
+    check('batch supplier created',status==200)
+    batch_path=f'/stores/{f_store_id}/purchase-batches'
+    batch_input={'requestId':str(uuid.uuid4()),'supplierId':batch_supplier['id'],'lines':[{'itemId':item_id,'quantity':3},{'itemId':second_item,'quantity':5}]}
+    def batch(body,who=a):return call(url,batch_path,'POST',body,token(who[1]))
+    rejected=[batch(batch_input,b)[0],get(batch_path,b[1])[0],batch({**batch_input,'lines':[batch_input['lines'][0]]*2})[0]]
+    check(f'batch rejects other owners and duplicate lines {rejected}',rejected==[404,404,400])
+    before_count=sql('SELECT count(*) FROM inventory.purchase_orders')
+    check('batch failure rolls back every line',batch({**batch_input,'lines':[batch_input['lines'][0],{'itemId':9007199254740991,'quantity':1}]})[0]==404 and
+     sql('SELECT count(*) FROM inventory.purchase_orders')==before_count)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     batches=list(pool.map(batch,[batch_input,{**batch_input,'lines':list(reversed(batch_input['lines']))}]))
+    check('concurrent batch retries produce one immutable result',batches[0]==batches[1] and batches[0][0]==200 and
+     len(batches[0][1]['lines'])==2 and int(sql('SELECT count(*) FROM inventory.purchase_orders'))==int(before_count)+2)
+    check('changed batch intent conflicts',batch({**batch_input,'lines':[batch_input['lines'][0]]})[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-batches-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع','خبز بر','صنف دفعة ثان']),text=True,timeout=110,check=True)
+    check('merchant recovers multi-line purchase after lost response',True)
     check('enable branch for shipment receiving',call(url,branch_path,'PUT',{**branch,'revision':'2'},token(a[1]))[0]==200)
     shipment_path=item_path+'/stock/shipments'
     stock_before=get(item_path+'/stock',a[1])[1]

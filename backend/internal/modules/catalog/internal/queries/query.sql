@@ -193,3 +193,11 @@ SELECT inventory.set_supplier_active(sqlc.arg(subject)::uuid,sqlc.arg(target_sto
 -- name: CreateSupplierPurchase :one
 SELECT inventory.create_supplier_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
  sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,sqlc.arg(name)::text,sqlc.arg(units)::integer)::jsonb AS result;
+
+-- name: CreatePurchaseBatch :one
+SELECT inventory.create_purchase_batch(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,sqlc.arg(lines)::jsonb)::jsonb AS batch;
+
+-- name: PurchaseBatchPage :one
+SELECT inventory.purchase_batch_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(before_id)::uuid)::jsonb AS batches;

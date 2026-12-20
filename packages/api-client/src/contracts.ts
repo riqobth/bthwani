@@ -178,3 +178,6 @@ export type VehicleMaintenanceRecord=components['schemas']['VehicleMaintenanceRe
 export type RecordVehicleMaintenanceInput=components['schemas']['RecordVehicleMaintenanceInput'];
 export type VehicleFuelReport=components['schemas']['VehicleFuelReport'];
 export type RecordVehicleFuelInput=components['schemas']['RecordVehicleFuelInput'];
+export type PurchaseBatchInput=components['schemas']['PurchaseBatchInput'];
+export type PurchaseBatch=components['schemas']['PurchaseBatch'];
+export type PurchaseBatchInputLine=components['schemas']['PurchaseBatchInputLine'];

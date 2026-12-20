@@ -25,6 +25,8 @@ import type { StockCountActions } from "../inventory/StockCountPanel";
 import {stockCountSlot} from "../inventory/stock-count-slot";
 import {shipmentSlot} from '../inventory/shipment-slot';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
+import {purchaseBatchSlot} from '../inventory/purchase-batch-slot';
+import type {PurchaseBatchActions} from '../inventory/PurchaseBatchesPanel';
 import {purchaseOrderSlot} from '../inventory/purchase-order-slot';
 import type {PurchaseActions} from '../inventory/PurchaseOrdersPanel';
 import {stockReceiptSlot} from "../inventory/stock-receipt-slot";
@@ -207,6 +209,36 @@ export function useMerchantCatalog({
        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(command.input.requestId);
        throw error;
       }finally{setBusy(false)}
+    }
+  };
+  function batchSlot(){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope||!selected)return null;
+    if(isWeb)return purchaseBatchSlot(scope,selected.id,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return purchaseBatchSlot(scope,selected.id,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  const purchaseBatches:PurchaseBatchActions={
+    suppliers:async after=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.suppliers(session,selected.id,after);
+    },
+    read:async before=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseBatches(session,selected.id,before);
+    },
+    recovery:()=>batchSlot()?.read()??(batchSlot()?null:'unavailable'),
+    submit:async input=>{
+      if(!client||!session||!selected||busy||logoutPending)throw new ServiceError(403);
+      const slot=batchSlot();if(!slot)throw new StockTransferStorageError();
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&JSON.stringify(previous)!==JSON.stringify(input))throw new ServiceError(403);
+      if(!previous&&!slot.write(input))throw new StockTransferStorageError();
+      setBusy(true);
+      try{await client.createPurchaseBatch(session,selected.id,input);slot.remove(input.requestId)}
+      catch(error){if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);throw error}
+      finally{setBusy(false)}
     }
   };
   function purchaseSlot(stockId:string){
@@ -558,6 +590,7 @@ export function useMerchantCatalog({
     stockCounts,
     stockReceiving,
     purchases,
+    purchaseBatches,
     shipments,
     createSharedOffer,
     updateCatalogItem,
