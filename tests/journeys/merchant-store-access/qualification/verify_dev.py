@@ -8,7 +8,7 @@ APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2028,6 +2028,29 @@ try:
    finally:
     check('synthetic barcode cleared',call(url,gtin_path,'PUT',
           {'expected':'00000000000017','gtin':''},token(d[1]))[0]==200)
+  if primary_mode=='catalogue-pages-only':
+   stage='focused public catalogue pages'
+   subject=d[0]
+   sql(f"""DO $$ DECLARE i integer; BEGIN
+    FOR i IN 1..49 LOOP
+     PERFORM catalog.create_item('{subject}'::uuid,{pub_id},md5('page-browser-'||i)::uuid,
+       'صنف الصفحة '||lpad(i::text,2,'0'),'قطعة',500-i,'YER',10,true);
+    END LOOP;
+   END $$;""")
+   last_id=int(sql(f"SELECT max(id) FROM catalog.store_items WHERE store_id={pub_id}"))
+   first=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0')
+   check('first public catalogue page is bounded',first[0]==200 and len(first[1])==24)
+   after=first[1][-1]['id']
+   second=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId={after}')
+   check('second public catalogue page advances',second[0]==200 and len(second[1])==24 and second[1][0]['id']>after)
+   check('invalid page combinations rejected',call(url,f'/public/stores/{pub_id}/items?afterId=0')[0]==400 and
+     call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0&q=rice')[0]==400)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
+      input=json.dumps([url,pub_id,last_id,b[2:]]),text=True,timeout=90,check=True)
+    check('Customer catalogue pages and search in browser',True)
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='public-gtin-only':
    stage='focused public barcode discovery'
    qualify_public_gtin()

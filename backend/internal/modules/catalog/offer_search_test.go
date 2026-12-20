@@ -170,3 +170,24 @@ func TestCatalogStockAttentionUsesCurrentOwnerStock(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicCataloguePage(t *testing.T) {
+	db := &gtinReadback{searchReadback: searchReadback{raw: []byte("[]")}}
+	a := Catalog{queries: catalogqueries.New(db), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
+	yes := true
+	after := int64(24)
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/public/stores/42/items?includePickupStock=true&afterId=24", nil)
+	a.ListPublicStoreItems(w, r, 42, httpapi.ListPublicStoreItemsParams{IncludePickupStock: &yes, AfterId: &after})
+	if w.Code != 200 || !strings.Contains(db.statement, "catalog.public_catalogue_page") || !reflect.DeepEqual(db.args, []any{int64(42), int64(24)}) {
+		t.Fatalf("unexpected page %d %s %v", w.Code, db.statement, db.args)
+	}
+	for _, params := range []httpapi.ListPublicStoreItemsParams{{AfterId: &after}, {AfterId: &after, IncludePickupStock: &yes}} {
+		w = httptest.NewRecorder()
+		r = httptest.NewRequest(http.MethodGet, "/public/stores/42/items?afterId=24&q=rice", nil)
+		a.ListPublicStoreItems(w, r, 42, params)
+		if w.Code != 400 {
+			t.Fatalf("invalid page accepted: %d", w.Code)
+		}
+	}
+}

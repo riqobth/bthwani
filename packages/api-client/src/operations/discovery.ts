@@ -93,7 +93,16 @@ export function discoveryOperations(context: ClientContext) {
       if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
       return offers;
     }),
-    shop: (id: number) =>
+    cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
+      if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},query:{includePickupStock:true,afterId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      return offers;
+    }),
+    shop: (id: number, paged=false) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);
         const params = { path: { id } };
@@ -111,7 +120,7 @@ export function discoveryOperations(context: ClientContext) {
           }),
           api.GET("/public/stores/{id}/items", {
             signal,
-            params: { ...params, query: { includePickupStock: true } },
+            params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
           }),
         ]);
         for (const r of [profile, items])
@@ -122,7 +131,8 @@ export function discoveryOperations(context: ClientContext) {
         const offers = items.data.map(parseOffer);
         if (
           offers.some((i) => i.storeId !== id) ||
-          new Set(offers.map((i) => i.id)).size !== offers.length
+          new Set(offers.map((i) => i.id)).size !== offers.length ||
+          (paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
         )
           throw new ServiceError(503);
         return { store, offers };

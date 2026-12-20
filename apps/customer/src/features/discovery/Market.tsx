@@ -5,7 +5,7 @@ import { Body,Button,ItemTitle,Loading,Row,Stack } from '@bthwani/ui-expo/compon
 import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
 import { router,useGlobalSearchParams } from 'expo-router';
-import { useEffect,useState } from 'react';
+import { useCallback,useEffect,useRef,useState } from 'react';
 import { draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
@@ -19,7 +19,8 @@ import { MarketplaceResults } from './MarketplaceResults';
 import { searchPublishedStores,type StoreFilters } from './store-search';
 
 type Props={page:CustomerPage;session:Session|undefined;api:Client;scope:string|undefined;busy:boolean;commit:Commit;pending:ReviewedCheckout[];journey:Awaited<ReturnType<Client['checkoutJourney']>>;journeyHistory:Awaited<ReturnType<Client['checkoutJourneyHistory']>>;owner:string|undefined;canEditDraft:boolean;canCheckout:boolean;draftBook:CartDraftBook;savedAddresses:CustomerAddress[]};
-type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|{store:PublishedStore;offers:Offer[]}|null|'not-found'};
+type StoreDetail={store:PublishedStore;offers:Offer[];complete:boolean};
+type StoreRead={api:Client;shop:string|undefined;refresh:number;data:PublishedStore[]|StoreDetail|null|'not-found'};
 
 export function Market({page,api,session,scope,busy,commit,pending,journey,journeyHistory,owner,canEditDraft,canCheckout,draftBook,savedAddresses}:Props){
  const formatDate=useProductDateTime();
@@ -96,7 +97,8 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   async function load(){
    if(shop===undefined)return api.marketplace();
    if(typeof shop!=='string'||!/^[1-9][0-9]*$/.test(shop))throw new Error();
-   return api.shop(Number(shop));
+   const result=await api.shop(Number(shop),true);
+   return {...result,complete:result.offers.length<24};
   }
   void load().then(show,error=>show(error instanceof ServiceError&&error.status===404&&shop!==undefined?'not-found':null));
   if(shop===undefined){
@@ -147,6 +149,54 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
  // biome-ignore lint/correctness/useExhaustiveDependencies: navigation to the cart clears the transient review view.
  useEffect(()=>{if(cartPage==='1')setReviewFlow(undefined)},[cartPage]);
  const receiptLink=confirmed?<Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(confirmed.id)}>عرض إيصال الطلب رقم {confirmed.id}</Button>:null;
+ const [extra,setExtra]=useState<{api:Client;shop:string;refresh:number;offers:Offer[]}>();
+ const extras=extra?.api===api&&extra.shop===shop&&extra.refresh===refresh?extra.offers:[];
+ const offers=[...(detail?.offers??[]),...extras.filter(item=>!detail?.offers.some(row=>row.id===item.id))];
+ const review=reviewCart(cart,offers);
+ const allFlight=useRef<{api:Client;shop:string;refresh:number;promise:Promise<boolean>}|undefined>(undefined);
+ const [allError,setAllError]=useState<{api:Client;shop:string;refresh:number}>();
+ const requestAll=useCallback(()=>{
+  if(!shop)return Promise.resolve(false);
+  const current=allFlight.current;
+  if(current?.api===api&&current.shop===shop&&current.refresh===refresh)return current.promise;
+  setAllError(undefined);
+  const promise=api.shop(Number(shop)).then(result=>{
+   setRead(value=>value?.api===api&&value.shop===shop&&value.refresh===refresh?
+    {...value,data:{...result,complete:true}}:value);
+   return true;
+  },()=>{
+   setAllError({api,shop,refresh});return false;
+  }).finally(()=>{if(allFlight.current?.promise===promise)allFlight.current=undefined});
+  allFlight.current={api,shop,refresh,promise};return promise;
+ },[api,shop,refresh]);
+ const missingCart=!!detail&&!detail.complete&&Object.values(cart).some(line=>!offers.some(item=>item.id===line.itemId));
+ const failedAll=allError?.api===api&&allError.shop===shop&&allError.refresh===refresh;
+ useEffect(()=>{if(missingCart&&!failedAll)void requestAll()},[missingCart,failedAll,requestAll]);
+ function remember(item:Offer){
+  if(!shop||item.storeId!==Number(shop))return;
+  setRead(value=>{
+   if(value?.api!==api||value.shop!==shop||value.refresh!==refresh||!value.data||
+    typeof value.data!=='object'||Array.isArray(value.data))return value;
+   return {...value,data:{...value.data,offers:value.data.offers.map(row=>row.id===item.id?item:row)}};
+  });
+  setExtra(previous=>{
+   const rows=previous?.api===api&&previous.shop===shop&&previous.refresh===refresh?previous.offers:[];
+   return {api,shop,refresh,offers:[...rows.filter(row=>row.id!==item.id),item]};
+  });
+ }
+ async function nextCataloguePage(){
+  if(!shop||!detail||detail.complete)return false;
+  const after=detail.offers.at(-1)?.id??0;
+  try{
+   const rows=await api.cataloguePage(Number(shop),after);
+   setRead(value=>{
+    if(value?.api!==api||value.shop!==shop||value.refresh!==refresh||!value.data||typeof value.data!=='object'||Array.isArray(value.data)||value.data.complete)return value;
+    if(value.data.offers.at(-1)?.id!==after)return value;
+    return {...value,data:{...value.data,offers:[...value.data.offers,...rows],complete:rows.length<24}};
+   });
+   return true;
+  }catch{return false}
+ }
  if(retry)return <Stack gap="md" padding="lg" radius="card" background="surface">
   <ItemTitle>محاولة شراء محفوظة</ItemTitle>
   {receiptLink}
@@ -177,10 +227,9 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    <Button disabled={busy} onPress={()=>setConfirmClose(false)}>رجوع</Button>
   </Stack>:<Button disabled={busy} onPress={()=>setConfirmClose(true)}>إنهاء المحاولة السابقة</Button>}
  </Stack>;
- const offers=detail?.offers??[];
- const review=reviewCart(cart,offers);
  function change(item:Offer,delta:number){
   if(storeId===undefined)return;
+  remember(item);
   updateCart(storeId,prev=>{
    const qty=prev[item.id]?draftQuantity(prev[item.id]!):0;
    if(qty===null)return prev;
@@ -304,13 +353,14 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     filters={filters} onFilters={setFilters} onQuery={setQuery} onOpen={openStore}/>:
    detail&&String(detail.store.id)===shop?<Stack gap="md">
     {loading?<Body role="status" color="muted">جارٍ تحديث المتجر والعروض. انتظر قبل تأكيد الطلب.</Body>:null}
-    <StoreExperience api={api} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={offers} cart={cart} review={review}
-    busy={busy||loading} locked={!draftReady||!canCheckout} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
-    onEdit={(item,raw)=>updateCart(detail.store.id,prev=>editLine(prev,item,raw))}
-    onReview={item=>updateCart(detail.store.id,prev=>reviewLine(prev,item))}
+    {missingCart&&failedAll?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>void requestAll()}>إعادة تحديث السلة</Button></Stack>:null}
+    <StoreExperience api={api} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
+    busy={busy||loading||missingCart} locked={!draftReady||!canCheckout||missingCart} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    onEdit={(item,raw)=>{remember(item);updateCart(detail.store.id,prev=>editLine(prev,item,raw))}}
+    onReview={item=>{remember(item);updateCart(detail.store.id,prev=>reviewLine(prev,item))}}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}
     onClear={()=>updateCart(detail.store.id,()=>({}))}
-    onCheckout={choice=>{if(!loading)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
+    onCheckout={choice=>{if(!loading&&!missingCart&&review.valid)reserve({storeId:detail.store.id,requestId:uuid.v4(),items:review.items,...choice})}}/>
    </Stack>:<Loading/>}
  </Stack>;
 }

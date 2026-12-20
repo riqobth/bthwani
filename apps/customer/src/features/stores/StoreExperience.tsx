@@ -44,8 +44,8 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({api,store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
- api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
+ api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
@@ -55,7 +55,10 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const [requestedPage,setRequestedPage]=useState(0);
  const [inspectedId,setInspectedId]=useState<number|null>(null);
  const [failedModalImage,setFailedModalImage]=useState<string>();
- const inspectedOffer=inspectedId!==null?offers.find(o=>o.id===inspectedId):undefined;
+ const [searchResult,setSearchResult]=useState<{storeId:number;query:string;rows:Offer[]}|null>(null);
+ const inspectedOffer=inspectedId!==null?(offers.find(o=>o.id===inspectedId)??searchResult?.rows.find(o=>o.id===inspectedId)):undefined;
+ const [pageBusy,setPageBusy]=useState(false);
+ const [pageFailed,setPageFailed]=useState(false);
  const inspectedLine=inspectedOffer?cart[inspectedOffer.id]:undefined;
  const inspectedQty=inspectedLine?draftQuantity(inspectedLine):0;
  const inspectedMax=inspectedOffer?Math.min(inspectedOffer.stockQty,10000):0;
@@ -104,8 +107,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   const node=cartSectionRef.current as {scrollIntoView?:(options?:ScrollIntoViewOptions)=>void}|null;
   if(node&&typeof node.scrollIntoView==='function')node.scrollIntoView({behavior:'smooth',block:'start'});
  }
- const cartPanel=review.lines.length?<CartReview key={store.id} api={api} review={review} offers={offers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
- const [searchResult,setSearchResult]=useState<{storeId:number;query:string;ids:number[]}|null>(null);
+ const cartPanel=review.lines.length?<CartReview key={store.id} api={api} review={review} offers={cartOffers} busy={busy} locked={locked} signedIn={signedIn} store={store} savedAddresses={savedAddresses} onRemove={onRemove} onClear={onClear} onCheckout={onCheckout}/>:null;
  const [searchFailed,setSearchFailed]=useState<{storeId:number;query:string}|null>(null);
  const [searchRetry,setSearchRetry]=useState(0);
  const normalizedQuery=query.trim();
@@ -115,7 +117,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
   if(!normalizedQuery)return ()=>{live=false};
   const timer=setTimeout(()=>{
    void api.searchStoreOffers(store.id,normalizedQuery).then(rows=>{
-    if(live){setSearchResult({storeId:store.id,query:normalizedQuery,ids:rows.map(row=>row.id)});setSearchFailed(null)}
+    if(live){setSearchResult({storeId:store.id,query:normalizedQuery,rows});setSearchFailed(null)}
    },()=>{if(live)setSearchFailed({storeId:store.id,query:normalizedQuery})});
   },250);
   return ()=>{live=false;clearTimeout(timer)};
@@ -123,11 +125,26 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
  const currentSearch=searchResult?.storeId===store.id&&searchResult.query===normalizedQuery?searchResult:null;
  const failedSearch=searchFailed?.storeId===store.id&&searchFailed.query===normalizedQuery;
  const results=useMemo(()=>{
-  const byId=new Map(offers.map(offer=>[offer.id,offer]));
-  const matching=normalizedQuery?(currentSearch?.ids.flatMap(id=>{const item=byId.get(id);return item?[item]:[]})??[]):offers;
+  const matching=normalizedQuery?(currentSearch?.rows??[]):offers;
   return browseStoreOffers(matching,'',order,requestedPage);
  },[offers,normalizedQuery,currentSearch,order,requestedPage]);
  function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0)}
+ async function nextPage(){
+  if(pageBusy)return;
+  if(results.page+1<results.pages){setRequestedPage(results.page+1);return}
+  setPageBusy(true);setPageFailed(false);
+  try{if(await onNextPage())setRequestedPage(results.page+1);else if(!complete)setPageFailed(true)}
+  finally{setPageBusy(false)}
+ }
+ async function changeOrder(value:OfferOrder){
+  if(pageBusy)return;
+  setOrderOpen(false);setPageFailed(false);
+  if(value!=='original'&&!complete){
+   setPageBusy(true);
+   try{if(!await onRequestAll()){setPageFailed(true);return}}finally{setPageBusy(false)}
+  }
+  setOrder(value);setRequestedPage(0);
+ }
  return <Stack gap="lg">
   <Stack radius="panel" background="surface" padding="lg" gap="md" borderWidth={1} borderColor="border">
    <Stack flexDirection={wide?'row':'column'} gap="md" {...(wide?{alignItems:'center'}:{})}>
@@ -186,7 +203,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
     {orderOpen?<Row gap="xs" flexWrap="wrap">
      {([['original','الترتيب الأصلي'],['name','حسب الاسم'],['price','الأقل سعرًا لكل عملة']] as const).map(([value,label])=>
       <Button key={value} compact selected={order===value} variant={order===value?'tonal':'ghost'} onPress={()=>{
-       setOrder(value);setRequestedPage(0);setOrderOpen(false);
+       void changeOrder(value);
       }}>{label}</Button>)}
     </Row>:null}
     {normalizedQuery&&failedSearch?<Stack background="surface" radius="card" padding="lg">
@@ -202,10 +219,11 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
        onChange={delta=>onChange(item,delta)} onEdit={raw=>onEdit(item,raw)} onReview={()=>onReview(item)} onRemove={()=>onRemove(item.id)} onInspect={()=>{setFailedModalImage(undefined);setInspectedId(item.id)}}/>
      </View>)}
     </View>
-    {results.pages>1?<Row gap="sm" alignItems="center" flexWrap="wrap">
+    {pageFailed?<Body role="alert" color="warning">تعذر تحديث المنتجات. أعد المحاولة.</Body>:null}
+    {results.pages>1||(!normalizedQuery&&!complete)?<Row gap="sm" alignItems="center" flexWrap="wrap">
      <Button variant="ghost" disabled={results.page===0} onPress={()=>setRequestedPage(results.page-1)}>الصفحة السابقة للمنتجات</Button>
-     <Body role="status">صفحة {results.page+1} من {results.pages}</Body>
-     <Button variant="ghost" disabled={results.page+1>=results.pages} onPress={()=>setRequestedPage(results.page+1)}>الصفحة التالية للمنتجات</Button>
+     <Body role="status">صفحة {results.page+1}{complete||normalizedQuery?' من '+results.pages:''}</Body>
+     <Button variant="ghost" disabled={pageBusy||((complete||!!normalizedQuery)&&results.page+1>=results.pages)} onPress={()=>void nextPage()}>الصفحة التالية للمنتجات</Button>
     </Row>:null}
    </Stack>
    {wide?<View style={{width:360}}>

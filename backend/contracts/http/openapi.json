@@ -2616,6 +2616,12 @@
             "name": "q",
             "schema": {"type": "string", "maxLength": 120},
             "description": "Optional Arabic-aware offer search. Results are ranked by exact ID, title and token matches."
+          },
+          {
+            "in": "query",
+            "name": "afterId",
+            "schema": {"type":"integer","format":"int64","minimum":0,"maximum":9007199254740991},
+            "description": "Return up to 24 eligible offers after this ID in ascending ID order. Requires includePickupStock and an empty search."
           }
         ],
         "responses": {

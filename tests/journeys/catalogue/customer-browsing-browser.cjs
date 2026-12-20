@@ -9,13 +9,20 @@ async function run(){
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   await page.route(/\/public\/stores\/\d+\/items(?:\?|$)/,async route=>{
-   const response=await route.fetch();
+   const url=new URL(route.request().url());
+   const query=url.searchParams.get('q');
+   const after=url.searchParams.get('afterId');
+   url.searchParams.delete('q');url.searchParams.delete('afterId');
+   const response=await route.fetch({url:url.toString()});
    const original=await response.json();
    assert.ok(original.length);
    const base=original[0];
-   await route.fulfill({response,json:Array.from({length:50},(_,i)=>({
+   let rows=Array.from({length:50},(_,i)=>({
     ...base,id:9001+i,title:'صنف '+String(i+1).padStart(2,'0'),priceMinor:50-i,currency:'YER',stockQty:10,centralStockQty:10,pickupStock:[],
-   }))});
+   }));
+   if(query)rows=rows.filter(row=>row.title.includes(query));
+   if(after!==null)rows=rows.filter(row=>row.id>Number(after)).slice(0,24);
+   await route.fulfill({response,json:rows});
   });
   await page.goto(origin+'/store/'+storeId);
   const button=name=>page.getByRole('button',{name,exact:true});

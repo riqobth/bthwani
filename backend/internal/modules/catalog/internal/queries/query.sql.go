@@ -369,6 +369,22 @@ func (q *Queries) OwnerImage(ctx context.Context, arg OwnerImageParams) ([]byte,
 	return content, err
 }
 
+const publicCataloguePage = `-- name: PublicCataloguePage :one
+SELECT catalog.public_catalogue_page($1::bigint,$2::bigint)::jsonb AS catalogue
+`
+
+type PublicCataloguePageParams struct {
+	TargetStore int64
+	AfterID     int64
+}
+
+func (q *Queries) PublicCataloguePage(ctx context.Context, arg PublicCataloguePageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicCataloguePage, arg.TargetStore, arg.AfterID)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const publicCatalogueWithPickup = `-- name: PublicCatalogueWithPickup :one
 SELECT catalog.public_catalogue_with_pickup($1::bigint)::jsonb AS catalogue
 `

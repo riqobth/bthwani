@@ -75,3 +75,6 @@ SELECT catalog.set_owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::b
 SELECT catalog.public_item_images(sqlc.arg(target_store)::bigint)::jsonb AS images;
 -- name: PublicItemImage :one
 SELECT coalesce(catalog.public_item_image(sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint,sqlc.arg(version)::text),'\x'::bytea)::bytea AS content;
+
+-- name: PublicCataloguePage :one
+SELECT catalog.public_catalogue_page(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;

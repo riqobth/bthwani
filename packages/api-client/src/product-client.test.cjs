@@ -2640,6 +2640,23 @@ test('catalog search validates scope and preserves server ranking',async()=>{
  }finally{global.fetch=originalFetch}
 });
 
+test('catalogue pages enforce cursor, size and Store scope',async()=>{
+ try{
+  const row={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:3};
+  const api=client('browser');
+  let requests=fixture([row,{...row,id:12}]);
+  assert.deepEqual((await api.cataloguePage(7,10)).map(x=>x.id),[11,12]);
+  assert.equal(new URL(requests[0].url).searchParams.get('afterId'),'10');
+  await assert.rejects(api.cataloguePage(7,-1),rejected(400));
+  await assert.rejects(api.cataloguePage(0,0),rejected(400));
+  for(const rows of [[row],[{...row,storeId:8,id:12}],[{...row,id:12},{...row,id:12}],
+    Array.from({length:25},(_,i)=>({...row,id:i+12}))]){
+   fixture(rows);await assert.rejects(api.cataloguePage(7,11),rejected(503));
+  }
+  fixture([]);assert.deepEqual(await api.cataloguePage(7,12),[]);
+ }finally{global.fetch=originalFetch}
+});
+
 test('catalog stock signals are validated against current owner quantities',async()=>{
  try{
   const item={id:11,storeId:7,title:'أرز',unit:'كيلو',priceMinor:250,currency:'YER',stockQty:0,available:true,revision:'1'};

@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -258,12 +259,29 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 ||
+	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 || len(r.URL.Query()["afterId"]) > 1 ||
 		!utf8.ValidString(r.URL.Query().Get("q")) || utf8.RuneCountInString(r.URL.Query().Get("q")) > 120 {
 		httpapi.WriteError(w, 400)
 		return
 	}
 	query := r.URL.Query().Get("q")
+	if params.AfterId != nil {
+		if *params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
+			params.IncludePickupStock == nil || !*params.IncludePickupStock || strings.TrimSpace(query) != "" {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, readErr := a.queries.PublicCataloguePage(r.Context(), catalogqueries.PublicCataloguePageParams{
+			TargetStore: id, AfterID: *params.AfterId,
+		})
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, items)
+		return
+	}
 	if code, ok := publicGTINQuery(query); ok {
 		pickup := params.IncludePickupStock != nil && *params.IncludePickupStock
 		raw, readErr := a.queries.PublicGTINCatalogue(r.Context(), catalogqueries.PublicGTINCatalogueParams{
