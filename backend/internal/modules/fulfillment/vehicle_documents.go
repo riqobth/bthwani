@@ -121,6 +121,23 @@ func (a Fulfillment) ListOperatorVehicleDocuments(w http.ResponseWriter, r *http
 	httpapi.WriteJSON(w, 200, docs)
 }
 
+func (a Fulfillment) ListOperatorVehicleDocumentContexts(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	raw, err := a.queries.OperatorVehicleDocumentContexts(r.Context())
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	var contexts []httpapi.OperatorVehicleDocumentContext
+	if json.Unmarshal(raw, &contexts) != nil || contexts == nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, contexts)
+}
+
 func (a Fulfillment) ReviewOperatorVehicleDocument(w http.ResponseWriter, r *http.Request, personId int64) {
 	if _, ok := a.requireOperator(w, r); !ok {
 		return

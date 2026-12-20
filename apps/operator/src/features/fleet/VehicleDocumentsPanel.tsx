@@ -5,10 +5,12 @@ import {
   ServiceError,
   type CaptainVehicleDocument,
   type CaptainVehicleDocumentType,
+  type OperatorVehicleDocumentContext,
   type Session,
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
+import { vehicleTypeLabels } from "./vehicleLabels";
 
 const docTypeLabels: Record<CaptainVehicleDocumentType, string> = {
   driver_license: "رخصة القيادة",
@@ -34,7 +36,7 @@ type Props = {
 };
 
 export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
-  const [rows, setRows] = useState<CaptainVehicleDocument[]>([]);
+  const [rows, setRows] = useState<OperatorVehicleDocumentContext[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
     setLoading(true);
     setError(null);
     try {
-      setRows(await client.operatorVehicleDocuments(session));
+      setRows(await client.operatorVehicleDocumentContexts(session));
       setError(message);
     } catch (err) {
       if (err instanceof ServiceError) {
@@ -80,7 +82,8 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
         note: note.trim(),
       });
       setRows((prev) =>
-        prev.map((r) => (r.captainPersonId === updated.captainPersonId && r.docType === updated.docType ? updated : r)),
+        prev.map((r) => (r.document.captainPersonId === updated.captainPersonId && r.document.docType === updated.docType
+          ? { ...r, document: updated } : r)),
       );
       setRejectTarget(null);
       setRejectNote("");
@@ -97,17 +100,26 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
     }
   }
 
-  const columns: ColumnsType<CaptainVehicleDocument> = [
+  const columns: ColumnsType<OperatorVehicleDocumentContext> = [
     {
       title: "الكابتن",
-      dataIndex: "captainPersonId",
       key: "captainPersonId",
-      render: (id: number) => <Typography.Text strong>{`#${id}`}</Typography.Text>,
+      render: (_, { document: row }) => <Typography.Text strong>{`#${row.captainPersonId}`}</Typography.Text>,
+    },
+    {
+      title: "المركبة",
+      key: "vehicle",
+      render: (_, { vehicle, document: row }) => row.docType === "driver_license"
+        ? <Typography.Text type="secondary">رخصة الكابتن</Typography.Text>
+        : <Space orientation="vertical" size={0}>
+            <Typography.Text strong>{vehicle.plateNumber}</Typography.Text>
+            <Typography.Text type="secondary">{`${vehicleTypeLabels[vehicle.vehicleType]} · ${vehicle.makeModel}`}</Typography.Text>
+          </Space>,
     },
     {
       title: "الوثيقة",
       key: "docType",
-      render: (_, row) => (
+      render: (_, { document: row }) => (
         <Space orientation="vertical" size={0}>
           <Typography.Text strong>{docTypeLabels[row.docType]}</Typography.Text>
           <Typography.Text type="secondary">{row.documentNumber}</Typography.Text>
@@ -117,7 +129,7 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
     {
       title: "الانتهاء",
       key: "expiresOn",
-      render: (_, row) =>
+      render: (_, { document: row }) =>
         row.expiresOn ? (
           <Space size="small">
             <Typography.Text>{row.expiresOn}</Typography.Text>
@@ -130,7 +142,7 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
     {
       title: "الحالة",
       key: "state",
-      render: (_, row) => (
+      render: (_, { document: row }) => (
         <Space orientation="vertical" size={2}>
           <Tag color={stateLabels[row.verificationState].color}>
             {stateLabels[row.verificationState].label}
@@ -142,7 +154,7 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
     {
       title: "إجراءات",
       key: "actions",
-      render: (_, row) => {
+      render: (_, { document: row }) => {
         const key = `${row.captainPersonId}-${row.docType}`;
         return (
           <Space size="small">
@@ -184,11 +196,11 @@ export function VehicleDocumentsPanel({ client, session, onUnauthorized, onForbi
       <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
         {error ? <Alert type="warning" showIcon title={error} /> : null}
         <Table
-          rowKey={(r) => `${r.captainPersonId}-${r.docType}`}
+          rowKey={(r) => `${r.document.captainPersonId}-${r.document.docType}`}
           columns={columns}
           dataSource={rows}
           loading={loading}
-          scroll={{ x: 680 }}
+          scroll={{ x: 850 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description="لا توجد وثائق مركبات مسجلة بعد" /> }}
         />

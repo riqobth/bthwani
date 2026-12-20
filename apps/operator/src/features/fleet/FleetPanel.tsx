@@ -9,13 +9,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
-
-const typeLabels: Record<OperatorCaptainVehicle["vehicleType"], string> = {
-  bicycle: "دراجة هوائية",
-  motorcycle: "دراجة نارية",
-  car: "سيارة",
-  van: "فان توصيل",
-};
+import { vehicleTypeLabels } from "./vehicleLabels";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
   verified: { label: "موثقة", color: "success" },
@@ -107,7 +101,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       key: "vehicle",
       render: (_, row) => (
         <Space orientation="vertical" size={0}>
-          <Typography.Text strong>{`${typeLabels[row.vehicleType]} · ${row.makeModel}`}</Typography.Text>
+          <Typography.Text strong>{`${vehicleTypeLabels[row.vehicleType]} · ${row.makeModel}`}</Typography.Text>
           <Typography.Text type="secondary">{`${row.plateNumber} · ${row.color}`}</Typography.Text>
         </Space>
       ),

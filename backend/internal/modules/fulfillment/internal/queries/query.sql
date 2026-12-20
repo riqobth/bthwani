@@ -106,3 +106,6 @@ SELECT fulfillment.operator_review_vehicle_document(
     sqlc.arg(next_state)::text,
     sqlc.arg(note)::text
 )::jsonb AS document;
+
+-- name: OperatorVehicleDocumentContexts :one
+SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts;

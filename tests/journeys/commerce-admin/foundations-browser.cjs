@@ -162,6 +162,7 @@ async function verify(){
   await docs.getByText(/تم حفظ «التأمين»/).waitFor();
   await click(review,'تحديث الوثائق');
   const insurance=review.getByRole('row').filter({has:review.getByText('INS-FLEET',{exact:true})});
+  await insurance.getByText('FLEET77',{exact:true}).waitFor();
   await insurance.getByRole('button',{name:'اعتماد',exact:true}).click();
   await insurance.getByText('موثقة',{exact:true}).waitFor();
   await insurance.getByRole('button',{name:'رفض',exact:true}).click();
@@ -177,6 +178,7 @@ async function verify(){
   await documentDialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
   await review.getByText('تغيّرت بيانات الوثيقة. تم تحديث القائمة.',{exact:true}).waitFor();
   await insurance.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+  await insurance.getByText('FLEET88',{exact:true}).waitFor();
   console.log('PASS Vehicle change refreshes Captain documents and rejects stale Operator review');
 
   const oversight='/operator/promotions/coupons';

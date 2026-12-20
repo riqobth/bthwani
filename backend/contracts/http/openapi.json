@@ -24030,6 +24030,35 @@
         }
       }
     },
+      "/operator/fleet/vehicles/document-reviews": {
+        "get": {
+          "operationId": "ListOperatorVehicleDocumentContexts",
+          "responses": {
+            "200": {
+              "description": "Vehicle identities and qualification documents from the same snapshot",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/OperatorVehicleDocumentContext"
+                    }
+                  }
+                }
+              }
+            },
+            "401": {
+              "description": "Unauthenticated"
+            },
+            "403": {
+              "description": "Operator role required"
+            },
+            "503": {
+              "description": "Service unavailable"
+            }
+          }
+        }
+      },
     "/operator/fleet/vehicles/documents": {
       "get": {
         "operationId": "ListOperatorVehicleDocuments",
@@ -31439,6 +31468,55 @@
           }
         }
       },
+        "OperatorVehicleDocumentContext": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "document",
+            "vehicle"
+          ],
+          "properties": {
+            "document": {
+              "$ref": "#/components/schemas/CaptainVehicleDocument"
+            },
+            "vehicle": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "vehicleType",
+                "plateNumber",
+                "makeModel",
+                "revision"
+              ],
+              "properties": {
+                "vehicleType": {
+                  "type": "string",
+                  "enum": [
+                    "bicycle",
+                    "motorcycle",
+                    "car",
+                    "van"
+                  ]
+                },
+                "plateNumber": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                },
+                "makeModel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "revision": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        },
       "CaptainVehicleDocumentType": {
         "type": "string",
         "enum": [

@@ -61,6 +61,15 @@ func TestCaptainVehicleDocumentsAuthAndValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("operator context requires operator role", func(t *testing.T) {
+		f := Fulfillment{requireOperator: deny(403)}
+		rec := httptest.NewRecorder()
+		f.ListOperatorVehicleDocumentContexts(rec, httptest.NewRequest(http.MethodGet, "/operator/fleet/vehicles/document-reviews", nil))
+		if rec.Code != 403 {
+			t.Fatalf("expected 403, got %d", rec.Code)
+		}
+	})
+
 	t.Run("reject document requires non-empty note", func(t *testing.T) {
 		f := Fulfillment{requireOperator: allow}
 		rec := httptest.NewRecorder()

@@ -2145,6 +2145,15 @@ test('fleet vehicle operations validate shapes, 404 null, and rejection note',as
   await assert.rejects(api.upsertCaptainVehicleDocument(session,{docType:'driver_license',documentNumber:'DL-1',expiresOn:'bad-date',revision:0}),rejected(400));
   fixture([doc]);
   assert.deepEqual(await api.operatorVehicleDocuments(session),[doc]);
+  const context={document:doc,vehicle:{vehicleType:'motorcycle',plateNumber:'M-12',makeModel:'Honda',revision:1}};
+  fixture([context]);
+  assert.deepEqual(await api.operatorVehicleDocumentContexts(session),[context]);
+  fixture([]);
+  assert.deepEqual(await api.operatorVehicleDocumentContexts(session),[]);
+  fixture([{...context,vehicle:{...context.vehicle,revision:0}}]);
+  await assert.rejects(api.operatorVehicleDocumentContexts(session),rejected(503));
+  fixture([{...context,document:{...doc,docType:'passport'}}]);
+  await assert.rejects(api.operatorVehicleDocumentContexts(session),rejected(503));
   fixture({...doc,verificationState:'verified',revision:2});
   assert.equal((await api.reviewOperatorVehicleDocument(session,9,{docType:'driver_license',revision:1,state:'verified',note:''})).verificationState,'verified');
   await assert.rejects(api.reviewOperatorVehicleDocument(session,9,{docType:'driver_license',revision:1,state:'rejected',note:'  '}),rejected(400));

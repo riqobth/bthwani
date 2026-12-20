@@ -358,6 +358,17 @@ func (q *Queries) OperatorReviewVehicleDocument(ctx context.Context, arg Operato
 	return document, err
 }
 
+const operatorVehicleDocumentContexts = `-- name: OperatorVehicleDocumentContexts :one
+SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts
+`
+
+func (q *Queries) OperatorVehicleDocumentContexts(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorVehicleDocumentContexts)
+	var contexts []byte
+	err := row.Scan(&contexts)
+	return contexts, err
+}
+
 const readLiveLocation = `-- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location($1::uuid,$2::bigint) AS q
 `

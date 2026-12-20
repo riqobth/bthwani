@@ -106,6 +106,7 @@ export type UpsertCaptainVehicleInput=components['schemas']['UpsertCaptainVehicl
 export type ReviewCaptainVehicleInput=components['schemas']['ReviewCaptainVehicleInput'];
 export type CaptainVehicleDocumentType=components['schemas']['CaptainVehicleDocumentType'];
 export type CaptainVehicleDocument=components['schemas']['CaptainVehicleDocument'];
+export type OperatorVehicleDocumentContext=components['schemas']['OperatorVehicleDocumentContext'];
 export type UpsertCaptainVehicleDocumentInput=components['schemas']['UpsertCaptainVehicleDocumentInput'];
 export type ReviewCaptainVehicleDocumentInput=components['schemas']['ReviewCaptainVehicleDocumentInput'];
 export type ParcelStatus=components['schemas']['ParcelStatus'];

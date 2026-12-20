@@ -1148,6 +1148,10 @@ try:
     check('vehicle edits revoke prior verification and reject stale reviews',
           st==200 and edited['verificationState']=='pending' and
           call(url,review,'POST',{'revision':verified['revision'],'state':'verified','note':''},token(operator))[0]==409)
+    contexts='/operator/fleet/vehicles/document-reviews'
+    check('vehicle review contexts require Operator authority and return a list',
+          get(contexts,other)[0]==403 and get(contexts,operator)[0]==200 and
+          isinstance(get(contexts,operator)[1],list))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
             input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)

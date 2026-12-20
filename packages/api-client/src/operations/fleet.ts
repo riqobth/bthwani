@@ -3,6 +3,7 @@ import type {
   CaptainVehicle,
   CaptainVehicleDocument,
   OperatorCaptainVehicle,
+  OperatorVehicleDocumentContext,
   ReviewCaptainVehicleDocumentInput,
   ReviewCaptainVehicleInput,
   Session,
@@ -77,6 +78,20 @@ function parseVehicleDocument(value: unknown): CaptainVehicleDocument {
     throw new ServiceError(503);
   }
   return value as CaptainVehicleDocument;
+}
+
+function parseVehicleDocumentContext(value: unknown): OperatorVehicleDocumentContext {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  if (typeof r.vehicle !== "object" || r.vehicle === null || Array.isArray(r.vehicle)) throw new ServiceError(503);
+  const v = r.vehicle as Record<string, unknown>;
+  if (
+    !storeId(v.revision) ||
+    typeof v.vehicleType !== "string" || !vehicleTypes.has(v.vehicleType) ||
+    typeof v.plateNumber !== "string" || v.plateNumber.length < 1 || v.plateNumber.length > 32 ||
+    typeof v.makeModel !== "string" || v.makeModel.length < 1 || v.makeModel.length > 80
+  ) throw new ServiceError(503);
+  return { document: parseVehicleDocument(r.document), vehicle: v as OperatorVehicleDocumentContext["vehicle"] };
 }
 
 export function fleetOperations(context: ClientContext) {
@@ -154,6 +169,13 @@ export function fleetOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
         return r.data.map(parseVehicleDocument);
+      }),
+    operatorVehicleDocumentContexts: (s: Session) =>
+      bounded(async (signal): Promise<OperatorVehicleDocumentContext[]> => {
+        const r = await api.GET("/operator/fleet/vehicles/document-reviews", { signal, headers: headers(s) });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseVehicleDocumentContext);
       }),
     reviewOperatorVehicleDocument: (s: Session, personId: number, body: ReviewCaptainVehicleDocumentInput) =>
       bounded(async (signal): Promise<CaptainVehicleDocument> => {

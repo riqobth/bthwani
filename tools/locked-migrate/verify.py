@@ -958,6 +958,17 @@ try:
         check("Concurrent vehicle change rejects stale document review",
               vehicle_writer.returncode==0 and stale_review.returncode==0 and
               sql("SELECT verification_state='pending' AND revision=4 FROM fulfillment.captain_vehicle_documents WHERE captain_person_id=92501 AND doc_type='insurance'")=="t")
+        result=finish(start(migrations,126))
+        if result[0]: print("Vehicle context migration diagnostic",result[2][-2000:],flush=True)
+        check("v126 installs private vehicle document contexts",result[0]==0 and version()=="126" and
+              sql("SELECT has_function_privilege('scope_runtime','fulfillment.operator_vehicle_document_contexts()','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','SELECT')")=="t")
+        check("Vehicle document contexts contain matching current vehicle identity and document revision",
+              sql("""SELECT count(*) FROM jsonb_array_elements(fulfillment.operator_vehicle_document_contexts()) c
+                  WHERE c->'document'->>'captainPersonId'='92501'
+                    AND c->'document'->>'docType'='insurance' AND c->'document'->>'revision'='4'
+                    AND c->'vehicle'->>'plateNumber'='C-3' AND c->'vehicle'->>'makeModel'='Toyota'
+                    AND c->'vehicle'->>'revision'='2'""")=="1")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

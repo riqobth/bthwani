@@ -2541,6 +2541,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operator/fleet/vehicles/document-reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorVehicleDocumentContexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/fleet/vehicles/documents": {
         parameters: {
             query?: never;
@@ -4423,6 +4439,17 @@ export interface components {
             balances: components["schemas"]["CodCurrencyBalance"][];
             pendingOrders: components["schemas"]["CodPendingOrder"][];
             records: components["schemas"]["CodCustodyRecord"][];
+        };
+        OperatorVehicleDocumentContext: {
+            document: components["schemas"]["CaptainVehicleDocument"];
+            vehicle: {
+                /** @enum {string} */
+                vehicleType: "bicycle" | "motorcycle" | "car" | "van";
+                plateNumber: string;
+                makeModel: string;
+                /** Format: int64 */
+                revision: number;
+            };
         };
         /** @enum {string} */
         CaptainVehicleDocumentType: "driver_license" | "vehicle_registration" | "insurance";
@@ -18052,6 +18079,47 @@ export interface operations {
             };
             /** @description Revision conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorVehicleDocumentContexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vehicle identities and qualification documents from the same snapshot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorVehicleDocumentContext"][];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator role required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
