@@ -46,3 +46,7 @@ SELECT logistics.captain_transition_parcel(
     sqlc.arg(expected_revision)::bigint,
     sqlc.arg(action)::text
 )::jsonb AS parcel;
+
+-- name: ApproveCustomerParcelQuote :one
+SELECT logistics.approve_customer_parcel_quote(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
+ sqlc.arg(expected_revision)::bigint)::jsonb AS result;

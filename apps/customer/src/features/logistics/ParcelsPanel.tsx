@@ -63,6 +63,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [trackingStale, setTrackingStale] = useState(false);
+  const [quoteReview, setQuoteReview] = useState<{id:number;revision:number}|null>(null);
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
@@ -240,6 +241,38 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     }
   }
 
+  async function approveQuote(row: ParcelRequest) {
+    if (busy || quoteReview?.id !== row.id || quoteReview.revision !== row.revision ||
+        row.status !== 'quoted' || row.quoteApproved || row.quoteMinor == null || !row.quoteCurrency) return;
+    readGeneration.current++;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    setQuoteReview(null);
+    try {
+      const updated = await client.approveCustomerParcelQuote(session, row.id, row.revision);
+      if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency) throw new ServiceError(503);
+      setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
+      setNotice('تمت الموافقة على عرض السعر.');
+    } catch (e) {
+      if (e instanceof ServiceError && e.status === 409) {
+        await load('تغيّر عرض السعر. راجع العرض المحدّث قبل الموافقة.');
+      } else {
+        try {
+          const current = await client.customerParcels(session);
+          setRows(current);
+          const found = current.find(item => item.id === row.id);
+          if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency) {
+            setNotice('تمت الموافقة على عرض السعر.');
+          } else setError('لم تتأكد الموافقة. راجع حالة العرض قبل المحاولة.');
+        } catch {
+          setRows(null);
+          setError('لم تتأكد الموافقة وتعذّر تحديث السجل. أعد تحميله للتحقق.');
+        }
+      }
+    } finally { setBusy(false); }
+  }
+
   async function cancelParcel(row: ParcelRequest) {
     if (busy) return;
     readGeneration.current++;
@@ -370,6 +403,16 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
                 <Body emphasis="strong" color="accent">{`عرض السعر: ${formatMoney(row.quoteMinor, row.quoteCurrency)}`}</Body>
               ) : null}
               {row.operatorNote ? <Body size="caption" color="muted">{`ملاحظة: ${row.operatorNote}`}</Body> : null}
+              {row.status === 'quoted' && row.quoteApproved ? <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body> : null}
+              {row.status === 'quoted' && !row.quoteApproved && row.quoteMinor != null && row.quoteCurrency ? (
+                quoteReview?.id === row.id && quoteReview.revision === row.revision ? (
+                  <Stack gap="xs">
+                    <Body>{`تأكيد الموافقة على ${formatMoney(row.quoteMinor, row.quoteCurrency)}؟`}</Body>
+                    <Button disabled={busy} onPress={() => void approveQuote(row)}>تأكيد الموافقة على السعر</Button>
+                    <Button variant="ghost" disabled={busy} onPress={() => setQuoteReview(null)}>رجوع</Button>
+                  </Stack>
+                ) : <Button disabled={busy} onPress={() => setQuoteReview({id:row.id,revision:row.revision})}>مراجعة عرض السعر</Button>
+              ) : null}
               {row.status === 'requested' || row.status === 'quoted' ? (
                 <Button compact variant="ghost" disabled={busy} onPress={() => void cancelParcel(row)}>إلغاء الطلب</Button>
               ) : null}

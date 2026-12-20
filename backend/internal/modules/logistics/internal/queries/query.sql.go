@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveCustomerParcelQuote = `-- name: ApproveCustomerParcelQuote :one
+SELECT logistics.approve_customer_parcel_quote($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ApproveCustomerParcelQuoteParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) ApproveCustomerParcelQuote(ctx context.Context, arg ApproveCustomerParcelQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveCustomerParcelQuote, arg.Subject, arg.TargetID, arg.ExpectedRevision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelCustomerParcel = `-- name: CancelCustomerParcel :one
 SELECT logistics.cancel_customer_parcel(
     $1::uuid,

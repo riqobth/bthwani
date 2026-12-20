@@ -146,6 +146,10 @@ async function verify(){
   await buyer.getByRole('button',{name:'إعادة تحميل سجل الطرود',exact:true}).click();
   await customerCard.getByText('تم التسعير',{exact:true}).waitFor();
   console.log('PASS Denied parcel tracking clears private history until reloaded');
+  await customerCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
+  await customerCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
+  await customerCard.getByText('تمت الموافقة على السعر، بانتظار الكابتن.',{exact:true}).waitFor();
+  console.log('PASS Customer explicitly approves the parcel quote');
   const captain=await open('captain',operator,'/?page=parcels');
   const panel=captain.getByTestId('captain-parcel-'+second.id);
   await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();

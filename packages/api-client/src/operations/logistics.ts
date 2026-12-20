@@ -50,6 +50,7 @@ function parseParcel(value: unknown): ParcelRequest {
     (r.captainPersonId !== undefined && r.captainPersonId !== null && !storeId(r.captainPersonId)) ||
     !storeId(r.pickupAreaId) ||
     !storeId(r.dropoffAreaId) ||
+    (r.quoteApproved !== undefined && typeof r.quoteApproved !== "boolean") ||
     !storeId(r.revision) ||
     typeof r.pickupAddress !== "string" ||
     typeof r.dropoffAddress !== "string" ||
@@ -103,6 +104,17 @@ export function logisticsOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseParcel(r.data);
+      }),
+    approveCustomerParcelQuote: (s: Session, id: number, revision: number) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(revision)) throw new ServiceError(400);
+        const r = await api.POST("/logistics/parcels/{id}/approve-quote", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.quoteApproved !== true || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
       }),
     cancelCustomerParcel: (s: Session, id: number, body: CancelParcelInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
