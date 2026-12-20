@@ -132,6 +132,17 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 	return items, nil
 }
 
+const captainVehicleInspections = `-- name: CaptainVehicleInspections :one
+SELECT fulfillment.captain_vehicle_inspections($1::uuid)::jsonb AS reports
+`
+
+func (q *Queries) CaptainVehicleInspections(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainVehicleInspections, subject)
+	var reports []byte
+	err := row.Scan(&reports)
+	return reports, err
+}
+
 const clearLiveLocation = `-- name: ClearLiveLocation :one
 SELECT fulfillment.clear_live_location($1::uuid,$2::bigint)::integer AS status
 `
@@ -369,6 +380,17 @@ func (q *Queries) OperatorVehicleDocumentContexts(ctx context.Context) ([]byte, 
 	return contexts, err
 }
 
+const operatorVehicleInspections = `-- name: OperatorVehicleInspections :one
+SELECT fulfillment.operator_vehicle_inspections()::jsonb AS reports
+`
+
+func (q *Queries) OperatorVehicleInspections(ctx context.Context) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorVehicleInspections)
+	var reports []byte
+	err := row.Scan(&reports)
+	return reports, err
+}
+
 const readLiveLocation = `-- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location($1::uuid,$2::bigint) AS q
 `
@@ -442,6 +464,34 @@ func (q *Queries) StartLiveLocation(ctx context.Context, arg StartLiveLocationPa
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const submitVehicleInspection = `-- name: SubmitVehicleInspection :one
+SELECT fulfillment.submit_vehicle_inspection(
+    $1::uuid, $2::uuid, $3::bigint,
+    $4::text, $5::text
+)::jsonb AS report
+`
+
+type SubmitVehicleInspectionParams struct {
+	Subject         pgtype.UUID
+	RequestID       pgtype.UUID
+	VehicleRevision int64
+	Findings        string
+	Notes           string
+}
+
+func (q *Queries) SubmitVehicleInspection(ctx context.Context, arg SubmitVehicleInspectionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitVehicleInspection,
+		arg.Subject,
+		arg.RequestID,
+		arg.VehicleRevision,
+		arg.Findings,
+		arg.Notes,
+	)
+	var report []byte
+	err := row.Scan(&report)
+	return report, err
 }
 
 const upsertCaptainVehicle = `-- name: UpsertCaptainVehicle :one

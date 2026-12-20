@@ -969,6 +969,23 @@ try:
                     AND c->'document'->>'docType'='insurance' AND c->'document'->>'revision'='4'
                     AND c->'vehicle'->>'plateNumber'='C-3' AND c->'vehicle'->>'makeModel'='Toyota'
                     AND c->'vehicle'->>'revision'='2'""")=="1")
+        result=finish(start(migrations,127))
+        if result[0]: print("Vehicle inspection migration diagnostic",result[2][-2000:],flush=True)
+        check("v127 installs private vehicle inspection reports",result[0]==0 and version()=="127")
+        with (SOURCE.parent/"tests/vehicle_inspection_reports.sql").open() as fixture:
+            inspection_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle inspection reports preserve identity, isolation, replay and conflicts",inspection_fixture.returncode==0)
+        inspection_writer=sp.Popen(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "BEGIN; SELECT fulfillment.submit_vehicle_inspection('92501000-0000-4000-8000-000000000001','92705000-0000-4000-8000-000000000005',2,'none',''); SELECT pg_sleep(4); COMMIT;"],
+            stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        children.append(inspection_writer)
+        wait(lambda: sleeping()=="1")
+        inspection_retry=sp.run(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "SELECT fulfillment.submit_vehicle_inspection('92501000-0000-4000-8000-000000000001','92705000-0000-4000-8000-000000000005',2,'none','');"],
+            capture_output=True,text=True,timeout=20)
+        inspection_writer.communicate(timeout=20)
+        check("Concurrent inspection retries retain one report",inspection_writer.returncode==0 and inspection_retry.returncode==0 and
+              sql("SELECT count(*) FROM fulfillment.vehicle_inspection_reports WHERE captain_person_id=92501 AND request_id='92705000-0000-4000-8000-000000000005'")=="1")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -109,3 +109,15 @@ SELECT fulfillment.operator_review_vehicle_document(
 
 -- name: OperatorVehicleDocumentContexts :one
 SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts;
+
+-- name: SubmitVehicleInspection :one
+SELECT fulfillment.submit_vehicle_inspection(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(vehicle_revision)::bigint,
+    sqlc.arg(findings)::text, sqlc.arg(notes)::text
+)::jsonb AS report;
+
+-- name: CaptainVehicleInspections :one
+SELECT fulfillment.captain_vehicle_inspections(sqlc.arg(subject)::uuid)::jsonb AS reports;
+
+-- name: OperatorVehicleInspections :one
+SELECT fulfillment.operator_vehicle_inspections()::jsonb AS reports;

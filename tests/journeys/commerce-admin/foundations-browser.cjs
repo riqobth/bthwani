@@ -156,7 +156,8 @@ async function verify(){
   console.log('PASS Captain vehicle revision resets rejection and Operator verification reaches the owner');
 
   const docs=captain.getByTestId('captain-vehicle-documents-panel');
-  await docs.getByRole('button',{name:'التأمين',exact:true}).click();
+  assert.equal(await docs.count(),1,'Only the active Captain route renders vehicle documents');
+  await docs.getByText('التأمين',{exact:true}).click();
   await docs.getByLabel('رقم الوثيقة',{exact:true}).fill('INS-FLEET');
   await docs.getByRole('button',{name:'حفظ الوثيقة',exact:true}).click();
   await docs.getByText(/تم حفظ «التأمين»/).waitFor();
@@ -172,14 +173,48 @@ async function verify(){
   const refreshedDocs=captain.waitForResponse(r=>new URL(r.url()).pathname==='/captain/vehicle/documents'&&r.request().method()==='GET');
   await click(captain,'تحديث بيانات المركبة');
   assert.equal((await refreshedDocs).status(),200);
-  await docs.getByRole('button',{name:/التأمين.*قيد المراجعة/}).waitFor();
-  await docs.getByRole('button',{name:/التأمين/}).click();
+  await docs.getByText(/التأمين.*قيد المراجعة/).waitFor();
+  await docs.getByText(/التأمين.*قيد المراجعة/).click();
   await docs.getByText('النسخة #3',{exact:true}).waitFor();
   await documentDialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
   await review.getByText('تغيّرت بيانات الوثيقة. تم تحديث القائمة.',{exact:true}).waitFor();
   await insurance.getByText('بانتظار المراجعة',{exact:true}).waitFor();
   await insurance.getByText('FLEET88',{exact:true}).waitFor();
   console.log('PASS Vehicle change refreshes Captain documents and rejects stale Operator review');
+
+  const inspections=captain.getByTestId('captain-vehicle-inspections');
+  await inspections.getByRole('button',{name:'توجد ملاحظات',exact:true}).click();
+  await inspections.getByLabel('ملاحظات الفحص',{exact:true}).fill('صوت عند الفرملة');
+  const inspectionRequests=[];
+  captain.on('request',request=>{
+   if(new URL(request.url()).pathname==='/captain/vehicle/inspections'&&request.method()==='POST')
+    inspectionRequests.push(request.postDataJSON().requestId);
+  });
+  const inspectionRoute=async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  };
+  await captain.route('**/captain/vehicle/inspections',inspectionRoute);
+  await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).click();
+  await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).waitFor();
+  await captain.unroute('**/captain/vehicle/inspections',inspectionRoute);
+  await captain.reload();
+  await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).click();
+  await inspections.getByText('تم تسجيل تقرير الفحص.',{exact:true}).waitFor();
+  assert.equal(inspectionRequests.length,2);
+  assert.equal(inspectionRequests[0],inspectionRequests[1]);
+  await click(review,'عرض التقارير');
+  await review.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await captain.evaluate(()=>sessionStorage.setItem('bthwani.captain-inspection.3.v1','{'));
+  await captain.reload();
+  await inspections.getByText('تعذر استعادة الطلب المعلق.',{exact:true}).waitFor();
+  await inspections.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'مسح المسودة التالفة',exact:true}).click();
+  await inspections.getByRole('button',{name:'تأكيد مسح المسودة التالفة',exact:true}).click();
+  await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).waitFor();
+  console.log('PASS Inspection survives an unknown response and reload with one original report');
 
   const oversight='/operator/promotions/coupons';
   await review.route(u=>u.pathname===oversight,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

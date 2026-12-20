@@ -9,6 +9,7 @@ import {
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
+import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
@@ -30,6 +31,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [showInspections, setShowInspections] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
@@ -199,6 +201,14 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       onUnauthorized={onUnauthorized}
       onForbidden={onForbidden}
     />
+    <Card title="تقارير فحص المركبات" extra={
+      <Button onClick={() => setShowInspections(value => !value)}>
+        {showInspections ? "إخفاء التقارير" : "عرض التقارير"}
+      </Button>
+    }>
+      {showInspections ? <VehicleInspectionsPanel client={client} session={session}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
     </Space>
   );
 }

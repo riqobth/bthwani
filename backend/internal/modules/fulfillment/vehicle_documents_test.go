@@ -70,6 +70,35 @@ func TestCaptainVehicleDocumentsAuthAndValidation(t *testing.T) {
 		}
 	})
 
+	t.Run("inspection requires an authorized actor", func(t *testing.T) {
+		f := Fulfillment{linkedSubject: deny(401), requireOperator: deny(403)}
+		rec := httptest.NewRecorder()
+		f.ListCaptainVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/captain/vehicle/inspections", nil))
+		if rec.Code != 401 {
+			t.Fatalf("expected 401, got %d", rec.Code)
+		}
+		rec = httptest.NewRecorder()
+		f.ListOperatorVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/operator/fleet/vehicle-inspections", nil))
+		if rec.Code != 403 {
+			t.Fatalf("expected 403, got %d", rec.Code)
+		}
+	})
+
+	t.Run("inspection rejects malformed or incomplete requests", func(t *testing.T) {
+		f := Fulfillment{linkedSubject: allow}
+		for _, body := range []string{
+			`{"requestId":"00000000-0000-0000-0000-000000000000","vehicleRevision":1,"findings":"none","notes":""}`,
+			`{"requestId":"92703000-0000-4000-8000-000000000003","vehicleRevision":1,"findings":"reported","notes":""}`,
+			`{"requestId":"92703000-0000-4000-8000-000000000003","vehicleRevision":1,"findings":"none","notes":""}{}`,
+		} {
+			rec := httptest.NewRecorder()
+			f.SubmitCaptainVehicleInspection(rec, httptest.NewRequest(http.MethodPost, "/captain/vehicle/inspections", bytes.NewBufferString(body)))
+			if rec.Code != 400 {
+				t.Fatalf("expected 400, got %d", rec.Code)
+			}
+		}
+	})
+
 	t.Run("reject document requires non-empty note", func(t *testing.T) {
 		f := Fulfillment{requireOperator: allow}
 		rec := httptest.NewRecorder()

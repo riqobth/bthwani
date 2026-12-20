@@ -23961,6 +23961,110 @@
         }
       }
     },
+    "/captain/vehicle/inspections": {
+      "get": {
+        "operationId": "ListCaptainVehicleInspections",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleInspectionReport"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Captain not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "SubmitCaptainVehicleInspection",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitVehicleInspectionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleInspectionReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid inspection"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "404": {
+            "description": "Vehicle not found"
+          },
+          "409": {
+            "description": "Vehicle or request revision conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/fleet/vehicle-inspections": {
+      "get": {
+        "operationId": "ListOperatorVehicleInspections",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleInspectionReport"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Captain not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
     "/captain/vehicle/documents": {
       "get": {
         "operationId": "ListCaptainVehicleDocuments",
@@ -24030,35 +24134,35 @@
         }
       }
     },
-      "/operator/fleet/vehicles/document-reviews": {
-        "get": {
-          "operationId": "ListOperatorVehicleDocumentContexts",
-          "responses": {
-            "200": {
-              "description": "Vehicle identities and qualification documents from the same snapshot",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/OperatorVehicleDocumentContext"
-                    }
+    "/operator/fleet/vehicles/document-reviews": {
+      "get": {
+        "operationId": "ListOperatorVehicleDocumentContexts",
+        "responses": {
+          "200": {
+            "description": "Vehicle identities and qualification documents from the same snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OperatorVehicleDocumentContext"
                   }
                 }
               }
-            },
-            "401": {
-              "description": "Unauthenticated"
-            },
-            "403": {
-              "description": "Operator role required"
-            },
-            "503": {
-              "description": "Service unavailable"
             }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Operator role required"
+          },
+          "503": {
+            "description": "Service unavailable"
           }
         }
-      },
+      }
+    },
     "/operator/fleet/vehicles/documents": {
       "get": {
         "operationId": "ListOperatorVehicleDocuments",
@@ -31468,55 +31572,161 @@
           }
         }
       },
-        "OperatorVehicleDocumentContext": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "document",
-            "vehicle"
-          ],
-          "properties": {
-            "document": {
-              "$ref": "#/components/schemas/CaptainVehicleDocument"
-            },
-            "vehicle": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "vehicleType",
-                "plateNumber",
-                "makeModel",
-                "revision"
-              ],
-              "properties": {
-                "vehicleType": {
-                  "type": "string",
-                  "enum": [
-                    "bicycle",
-                    "motorcycle",
-                    "car",
-                    "van"
-                  ]
-                },
-                "plateNumber": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 32
-                },
-                "makeModel": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 80
-                },
-                "revision": {
-                  "type": "integer",
-                  "format": "int64",
-                  "minimum": 1
-                }
+      "VehicleInspectionFindings": {
+        "type": "string",
+        "enum": [
+          "none",
+          "reported"
+        ]
+      },
+      "SubmitVehicleInspectionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "vehicleRevision",
+          "findings",
+          "notes"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "findings": {
+            "$ref": "#/components/schemas/VehicleInspectionFindings"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "VehicleInspectionReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "captainPersonId",
+          "requestId",
+          "vehicleRevision",
+          "vehicleType",
+          "plateNumber",
+          "makeModel",
+          "findings",
+          "notes",
+          "reportedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "bicycle",
+              "motorcycle",
+              "car",
+              "van"
+            ]
+          },
+          "plateNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "makeModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "findings": {
+            "$ref": "#/components/schemas/VehicleInspectionFindings"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "OperatorVehicleDocumentContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "document",
+          "vehicle"
+        ],
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/CaptainVehicleDocument"
+          },
+          "vehicle": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "vehicleType",
+              "plateNumber",
+              "makeModel",
+              "revision"
+            ],
+            "properties": {
+              "vehicleType": {
+                "type": "string",
+                "enum": [
+                  "bicycle",
+                  "motorcycle",
+                  "car",
+                  "van"
+                ]
+              },
+              "plateNumber": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "makeModel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "revision": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
               }
             }
           }
-        },
+        }
+      },
       "CaptainVehicleDocumentType": {
         "type": "string",
         "enum": [

@@ -131,3 +131,7 @@ export type CodCurrencyBalance=components['schemas']['CodCurrencyBalance'];
 export type CaptainCodCustodySummary=components['schemas']['CaptainCodCustodySummary'];
 export type CreateMerchandisingBannerInput=components['schemas']['CreateMerchandisingBannerInput'];
 export type UpdateMerchandisingBannerInput=components['schemas']['UpdateMerchandisingBannerInput'];
+
+export type VehicleInspectionReport=components['schemas']['VehicleInspectionReport'];
+export type VehicleInspectionFindings=components['schemas']['VehicleInspectionFindings'];
+export type SubmitVehicleInspectionInput=components['schemas']['SubmitVehicleInspectionInput'];

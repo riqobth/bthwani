@@ -1152,6 +1152,21 @@ try:
     check('vehicle review contexts require Operator authority and return a list',
           get(contexts,other)[0]==403 and get(contexts,operator)[0]==200 and
           isinstance(get(contexts,operator)[1],list))
+    inspections='/captain/vehicle/inspections'
+    inspection={'requestId':'92706000-0000-4000-8000-000000000006',
+                'vehicleRevision':edited['revision'],'findings':'reported','notes':'ملاحظة اختبار'}
+    check('inspection access is scoped to Captains and Operators',
+          get(inspections,other)[0]==404 and get('/operator/fleet/vehicle-inspections',other)[0]==403 and
+          call(url,inspections,'POST',inspection,token(other))[0]==404)
+    st,report=call(url,inspections,'POST',inspection,token(operator))
+    check('inspection records the current vehicle and replays the original report',
+          st==200 and report['plateNumber']==vehicle['plateNumber'] and
+          call(url,inspections,'POST',inspection,token(operator))==(200,report) and
+          get(inspections,operator)[1]==[report] and
+          report in get('/operator/fleet/vehicle-inspections',operator)[1])
+    check('inspection rejects changed retries without changing vehicle qualification',
+          call(url,inspections,'POST',{**inspection,'notes':'تغيير'},token(operator))[0]==409 and
+          get('/captain/vehicle',operator)==(200,edited))
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
             input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)

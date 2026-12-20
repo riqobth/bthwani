@@ -2162,6 +2162,29 @@ test('fleet vehicle operations validate shapes, 404 null, and rejection note',as
  }finally{global.fetch=originalFetch}
 });
 
+test('vehicle inspection reports preserve request identity and reject malformed responses',async()=>{
+ const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
+ const api=productClient('https://captain.test','https://captain.test','browser');
+ const session={mode:'browser'}, originalFetch=global.fetch;
+ const request={requestId:'92703000-0000-4000-8000-000000000003',vehicleRevision:1,findings:'reported',notes:'Brake noise'};
+ const report={...request,id:1,captainPersonId:9,vehicleType:'car',plateNumber:'A-1',makeModel:'Toyota',reportedAt:'2026-12-19T00:00:00Z'};
+ const fixture=(body,status=200)=>{global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+ try{
+  fixture([report]);
+  assert.deepEqual(await api.captainVehicleInspections(session),[report]);
+  assert.deepEqual(await api.operatorVehicleInspections(session),[report]);
+  fixture(report);
+  assert.deepEqual(await api.submitVehicleInspection(session,request),report);
+  await assert.rejects(api.submitVehicleInspection(session,{...request,notes:''}),rejected(400));
+  fixture({...report,vehicleRevision:2});
+  await assert.rejects(api.submitVehicleInspection(session,request),rejected(503));
+  fixture([{...report,findings:'approved'}]);
+  await assert.rejects(api.captainVehicleInspections(session),rejected(503));
+  fixture({error:'conflict'},409);
+  await assert.rejects(api.submitVehicleInspection(session,request),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
 test('logistics parcel operations validate shapes, quote requirements, and auth errors',async()=>{
  const {productClient}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/index.js'));
  const api=productClient('https://customer.test','https://customer.test','browser');

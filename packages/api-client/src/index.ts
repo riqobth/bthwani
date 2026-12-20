@@ -7,6 +7,7 @@ import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fleetOperations } from "./operations/fleet";
+import { vehicleInspectionOperations } from "./operations/vehicle-inspections";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
@@ -78,6 +79,7 @@ export function productClient(
     ...favoriteOperations(context),
     ...financeOperations(context),
     ...fleetOperations(context),
+    ...vehicleInspectionOperations(context),
     ...identityOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
