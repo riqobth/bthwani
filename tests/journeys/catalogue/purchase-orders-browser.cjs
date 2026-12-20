@@ -14,7 +14,7 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  async function inspect(){
+  const inspect=async()=>{
    await openMerchantSection(page,'المنتجات والمخزون',storeName);
    if(!itemId){
     const button=page.getByRole('button',{name:/^عرض المخزون — /}).first();
@@ -43,7 +43,10 @@ async function verify(){
   await order.locator('..').getByRole('button',{name:'استلام من هذا الأمر',exact:true}).click();
   await panel.getByLabel('الكمية').fill('١');
   await panel.getByLabel('مرجع التسليم').fill('purchase-browser-'+Date.now());
-  const path=new RegExp('/purchase-orders/[^/]+/receipts$');
+  await panel.getByRole('button',{name:'تسجيل دفعة وصلاحية اختياري',exact:true}).click();
+  await panel.getByLabel('رمز الدفعة').fill('LOT-BROWSER');
+  await panel.getByLabel('تاريخ الصلاحية').fill('2090-12-31');
+  const path=/\/purchase-orders\/[^/]+\/lot-receipts$/;
   let input,receipt;
   await page.route(path,async route=>{
    input=route.request().postDataJSON();
@@ -67,7 +70,9 @@ async function verify(){
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
   await panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).waitFor();
-  console.log('PASS purchase order partial receipt and lost-response recovery');
+  await panel.getByRole('button',{name:'عرض دفعات الاستلام',exact:true}).click();
+  await panel.getByText(/LOT-BROWSER · 1 · 2090-12-31/).waitFor();
+  console.log('PASS purchase lot receipt and lost-response recovery');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error('Purchase order browser:',e.message);process.exitCode=1});

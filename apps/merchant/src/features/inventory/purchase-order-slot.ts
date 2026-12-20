@@ -1,14 +1,15 @@
-import {validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type PurchaseOrderInput,type StockReceiptInput,type SupplierInput} from '@bthwani/api-client';
+import {validPurchaseOrderInput,validStockReceiptInput,validPurchaseLotInput,validSupplierInput,type PurchaseOrderInput,type StockReceiptInput,type SupplierInput} from '@bthwani/api-client';
 import type {StockTransferStorage} from './stock-transfer-slot';
 export type SupplierStatusCommand={requestId:string;supplierId:string;revision:string;active:boolean};
 export type PurchaseCommand={storeId:number;itemId:number;stockId:string}&(
- {kind:'create';input:PurchaseOrderInput}|{kind:'receive';orderId:string;input:StockReceiptInput}|
+ {kind:'create';input:PurchaseOrderInput}|{kind:'receive';orderId:string;input:StockReceiptInput;lot?:{lotCode:string;expiresOn?:string}}|
  {kind:'supplier';input:SupplierInput}|{kind:'supplier-status';input:SupplierStatusCommand});
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)&&v!=='00000000-0000-0000-0000-000000000000';
 function valid(v:PurchaseCommand):boolean{
  if(!v||typeof v!=='object'||!Number.isSafeInteger(v.storeId)||v.storeId<1||!Number.isSafeInteger(v.itemId)||v.itemId<1||!uuid(v.stockId))return false;
  if(v.kind==='create')return Object.keys(v).length===5&&validPurchaseOrderInput(v.input);
- if(v.kind==='receive')return Object.keys(v).length===6&&uuid(v.orderId)&&validStockReceiptInput(v.input)&&v.input.stockId===v.stockId;
+ if(v.kind==='receive')return Object.keys(v).length===(v.lot?7:6)&&uuid(v.orderId)&&validStockReceiptInput(v.input)&&v.input.stockId===v.stockId&&
+  (!v.lot||typeof v.lot==='object'&&Object.keys(v.lot).every(k=>k==='lotCode'||k==='expiresOn')&&validPurchaseLotInput({...v.input,...v.lot}));
  if(v.kind==='supplier')return Object.keys(v).length===5&&validSupplierInput(v.input);
  if(v.kind==='supplier-status')return Object.keys(v).length===5&&!!v.input&&Object.keys(v.input).length===4&&
   uuid(v.input.requestId)&&uuid(v.input.supplierId)&&/^[1-9][0-9]{0,18}$/.test(v.input.revision)&&typeof v.input.active==='boolean';

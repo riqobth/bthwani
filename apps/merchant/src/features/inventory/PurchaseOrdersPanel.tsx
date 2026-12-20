@@ -1,12 +1,17 @@
-import {parseIntegerInput,ServiceError,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,
- type PurchaseOrderProgress,type Supplier} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,validPurchaseLotInput,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,
+ type PurchaseOrderProgress,type PurchaseLot,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import type {PurchaseCommand} from './purchase-order-slot';
 
+function today(){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ return ['year','month','day'].map(t=>parts.find(p=>p.type===t)?.value).join('-');
+}
 export type PurchaseActions={
  read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
+ lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
  suppliers:(after?:string)=>Promise<Supplier[]>;
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;
  submit:(command:PurchaseCommand)=>Promise<void>;
@@ -15,6 +20,8 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
  const [rows,setRows]=useState<PurchaseOrderProgress[]|null>(null),[suppliers,setSuppliers]=useState<Supplier[]|null>(null);
  const [supplierName,setSupplierName]=useState(''),[supplierId,setSupplierId]=useState<string|null>(null);
  const [statusTarget,setStatusTarget]=useState<Supplier|null>(null),[supplierReview,setSupplierReview]=useState(false);
+ const [lotEnabled,setLotEnabled]=useState(false),[lotCode,setLotCode]=useState(''),[expiry,setExpiry]=useState('');
+ const [lots,setLots]=useState<PurchaseLot[]|null>(null);
  const [quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[review,setReview]=useState(false);
  const [message,setMessage]=useState(''),[running,setRunning]=useState(false);
@@ -25,7 +32,8 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
  const units=parseIntegerInput(quantity,1,2147483647);
  const blocked=busy||running||recovery!==null;
  const valid=units!==null&&supportsMerchantRequestId()&&(selected?
-  !!order&&units<=order.quantity-order.received&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference}):
+  !!order&&units<=order.quantity-order.received&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference})&&
+   (!lotEnabled||validPurchaseLotInput({requestId:stockId,stockId,quantity:units,reference,lotCode,...(expiry?{expiresOn:expiry}:{})})):
   !!supplier&&validPurchaseOrderInput({requestId:stockId,supplier:supplier.name,supplierId:supplier.id,quantity:units}));
  async function load(before?:string){
   try{const page=await actions.read(itemId,before);setRows(prev=>before&&prev?[...prev,...page]:page)}
@@ -44,6 +52,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
    if(command.kind==='supplier'||command.kind==='supplier-status'){
     setSupplierName('');setSupplierId(null);await loadSuppliers();setMessage('تم تحديث الموردين.');
    }else{
+    setLotEnabled(false);setLotCode('');setExpiry('');
     setMessage(command.kind==='create'?'سُجّل أمر الشراء.':'سُجّل استلام أمر الشراء.');await load();
    }
   }catch(error){
@@ -62,10 +71,15 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
    void run({...base,kind:'supplier',input:{requestId,name:supplierName}});return;
   }
   if(!review||!valid||units===null)return;
-  if(selected)void run({...base,kind:'receive',orderId:selected,input:{requestId,stockId,quantity:units,reference}});
+  if(selected)void run({...base,kind:'receive',orderId:selected,input:{requestId,stockId,quantity:units,reference},
+   ...(lotEnabled?{lot:{lotCode,...(expiry?{expiresOn:expiry}:{})}}:{})});
   else if(supplier)void run({...base,kind:'create',input:{requestId,supplier:supplier.name,supplierId:supplier.id,quantity:units}});
  }
- function choose(id:string|null){setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('')}
+ async function loadLots(before?:string){
+  try{const page=await actions.lots(itemId,before);setLots(p=>before&&p?[...p,...page]:page)}
+  catch{setMessage('تعذر تحميل دفعات الاستلام. أعد المحاولة.')}
+ }
+ function choose(id:string|null){setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('');setLotEnabled(false);setLotCode('');setExpiry('')}
  return <Card gap="sm" padding="md" testID="purchase-orders">
   <Body emphasis="strong">أوامر شراء الصنف</Body>
   <Body>اختر المورد وسجّل الكميات التي تصل إلى الرصيد المركزي على دفعات.</Body>
@@ -99,11 +113,22 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
   {selected?<Body>استلام من {order?.supplier??'أمر الشراء'}</Body>:<Body>المورد المختار · {supplier?.name??'لم يُحدد'}</Body>}
   <Field aria-label="الكمية" keyboardType="numeric" value={quantity} disabled={blocked} onChangeText={v=>{setQuantity(v);setReview(false)}}/>
   {selected?<Field aria-label="مرجع التسليم" value={reference} disabled={blocked} onChangeText={v=>{setReference(v);setReview(false)}}/>:null}
+  {selected?<Button variant="ghost" expanded={lotEnabled} disabled={blocked} onPress={()=>{setLotEnabled(v=>!v);setReview(false)}}>تسجيل دفعة وصلاحية اختياري</Button>:null}
+  {selected&&lotEnabled?<>
+   <Field aria-label="رمز الدفعة" value={lotCode} maxLength={80} disabled={blocked} onChangeText={v=>{setLotCode(v);setReview(false)}}/>
+   <Field aria-label="تاريخ الصلاحية" placeholder="YYYY-MM-DD" value={expiry} maxLength={10} disabled={blocked} onChangeText={v=>{setExpiry(v);setReview(false)}}/>
+  </>:null}
   {review?<Stack gap="sm">
-   <Body>{selected?'تأكيد استلام':'تأكيد شراء'} {units} {selected?order?.unit:unit} · {selected?reference:supplier?.name}؟</Body>
+   <Body>{selected?'تأكيد استلام':'تأكيد شراء'} {units} {selected?order?.unit:unit} · {selected?reference:supplier?.name}{selected&&lotEnabled?' · '+lotCode+' · '+(expiry||'دون صلاحية محددة'):''}؟</Body>
    <Button disabled={blocked||!valid} onPress={submit}>تأكيد</Button>
    <Button variant="secondary" disabled={blocked} onPress={()=>setReview(false)}>رجوع</Button>
   </Stack>:<Button disabled={blocked||!valid} onPress={()=>setReview(true)}>مراجعة {selected?'الاستلام':'أمر الشراء'}</Button>}
   {selected?<Button variant="secondary" disabled={blocked} onPress={()=>choose(null)}>إنشاء أمر شراء</Button>:null}
+  <Button variant="secondary" disabled={busy||running} onPress={()=>void loadLots()}>{lots?'تحديث دفعات الاستلام':'عرض دفعات الاستلام'}</Button>
+  {lots?<Body size="caption">تعرض هذه القائمة كميات الاستلام التاريخية.</Body>:null}
+  {lots?.map(l=><Body key={l.requestId}>{l.lotCode} · {l.quantity} · {l.expiresOn??'دون صلاحية محددة'} · {l.reference}
+   {l.expiresOn&&l.expiresOn<today()?' · انتهت الصلاحية':''}</Body>)}
+  {lots&&lots.length>0&&lots.length%100===0?<Button variant="ghost" onPress={()=>void loadLots(lots.at(-1)?.requestId)}>دفعات أقدم</Button>:null}
+  {lots&&!lots.length?<Body>لا توجد دفعات مسجلة لهذا الصنف.</Body>:null}
  </Card>;
 }

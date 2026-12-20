@@ -855,6 +855,11 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
      input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر']),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain purchase receipt',sql('SELECT count(*) FROM inventory.purchase_order_receipts')=='2')
+    lots_path=item_path+'/stock/purchase-lots'
+    lots=get(lots_path,a[1])
+    check('purchase lot trace is scoped and records expiry',lots[0]==200 and len(lots[1])==1 and
+     lots[1][0]['lotCode']=='LOT-BROWSER' and lots[1][0]['expiresOn']=='2090-12-31' and get(lots_path,b[1])[0]==404)
+
     second_status,second_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':str(uuid.uuid4()),'title':'صنف دفعة ثان','unit':'قطعة','priceMinor':100,'currency':'YER','stockQty':2,'available':True},token(a[1]))
     check('second purchase item created',second_status==200)
     second_item=second_item['id']

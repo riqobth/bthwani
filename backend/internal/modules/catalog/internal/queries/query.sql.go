@@ -777,6 +777,30 @@ func (q *Queries) PurchaseBatchPage(ctx context.Context, arg PurchaseBatchPagePa
 	return batches, err
 }
 
+const purchaseLotPage = `-- name: PurchaseLotPage :one
+SELECT inventory.purchase_lot_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid)::jsonb AS lots
+`
+
+type PurchaseLotPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) PurchaseLotPage(ctx context.Context, arg PurchaseLotPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseLotPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.BeforeID,
+	)
+	var lots []byte
+	err := row.Scan(&lots)
+	return lots, err
+}
+
 const purchaseOrderPage = `-- name: PurchaseOrderPage :one
 SELECT inventory.purchase_order_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid)::jsonb AS result
@@ -828,6 +852,45 @@ func (q *Queries) ReceiveBranchStock(ctx context.Context, arg ReceiveBranchStock
 		arg.Branch,
 		arg.Units,
 		arg.Reference,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
+const receivePurchaseLot = `-- name: ReceivePurchaseLot :one
+SELECT inventory.receive_purchase_lot($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::uuid,$6::uuid,$7::uuid,
+ $8::integer,$9::text,$10::text,$11::date)::jsonb AS receipt
+`
+
+type ReceivePurchaseLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Units       int32
+	Reference   string
+	LotCode     string
+	ExpiresOn   pgtype.Date
+}
+
+func (q *Queries) ReceivePurchaseLot(ctx context.Context, arg ReceivePurchaseLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receivePurchaseLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Units,
+		arg.Reference,
+		arg.LotCode,
+		arg.ExpiresOn,
 	)
 	var receipt []byte
 	err := row.Scan(&receipt)

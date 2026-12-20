@@ -201,3 +201,12 @@ SELECT inventory.create_purchase_batch(sqlc.arg(subject)::uuid,sqlc.arg(target_s
 -- name: PurchaseBatchPage :one
 SELECT inventory.purchase_batch_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(before_id)::uuid)::jsonb AS batches;
+
+-- name: ReceivePurchaseLot :one
+SELECT inventory.receive_purchase_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text,sqlc.arg(lot_code)::text,sqlc.narg(expires_on)::date)::jsonb AS receipt;
+
+-- name: PurchaseLotPage :one
+SELECT inventory.purchase_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS lots;

@@ -249,6 +249,10 @@ export function useMerchantCatalog({
     return purchaseOrderSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
   const purchases:PurchaseActions={
+    lots:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseLots(session,selected.id,itemId,before);
+    },
     suppliers:async(after)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.suppliers(session,selected.id,after);
@@ -280,7 +284,8 @@ export function useMerchantCatalog({
        else if(command.kind==='supplier')await client.createSupplier(session,command.storeId,command.input);
        else if(command.kind==='supplier-status')await client.setSupplierActive(session,command.storeId,command.input.supplierId,command.input.revision,command.input.active);
        else{
-        await client.receivePurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
+        if(command.lot)await client.receivePurchaseLot(session,command.storeId,command.itemId,command.orderId,{...command.input,...command.lot});
+        else await client.receivePurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
         const [offers,snapshot]=await Promise.allSettled([client.items(session,command.storeId),client.stockDetail(session,command.storeId,command.itemId)]);
         if(offers.status==='fulfilled')setItems(offers.value);
         else setError('سُجّل الاستلام؛ حدّث المنتجات قبل تعديل المخزون.');

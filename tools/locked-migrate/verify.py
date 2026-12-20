@@ -1213,6 +1213,11 @@ try:
         with (SOURCE.parent/"tests/captain_maintenance_reminder.sql").open() as fixture:
             reminder=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Captain reminders are private, revisioned and recoverable",reminder.returncode==0)
+        result=finish(start(migrations,162))
+        check("v162 installs purchase lot trace",result[0]==0 and version()=="162")
+        with (SOURCE.parent/"tests/purchase_lot_trace.sql").open() as fixture:
+            lots=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase lots preserve receipt identity, scope and rollback",lots.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

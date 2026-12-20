@@ -18,6 +18,13 @@ class RuntimeJourneysTest(unittest.TestCase):
             self.assertEqual(select([path]), ("captain-maintenance",))
         self.assertEqual(select(["packages/api-client/src/operations/captain-maintenance-reminder.ts"]), select(None))
 
+    def test_purchase_lots_select_stock_journey(self):
+        for path in ("backend/database/migrations/00162_purchase_lot_trace.sql",
+                     "backend/database/tests/purchase_lot_trace.sql",
+                     "backend/internal/modules/catalog/purchase_lots.go",
+                     "tests/journeys/catalogue/purchase-orders-browser.cjs"):
+            self.assertEqual(select([path]), ("stock-transfer",))
+
     def test_vehicle_fuel_selects_its_journey(self):
         for path in ("apps/operator/src/features/fleet/VehicleFuelPanel.tsx",
                      "backend/database/migrations/00158_vehicle_fuel_reports.sql",
