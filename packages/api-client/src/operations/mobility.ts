@@ -9,7 +9,7 @@ import type {
   TransitionCaptainRideInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { storeId, validOptionalPrice } from "../validation/primitives";
+import { isNonNilUuid, storeId, validOptionalPrice } from "../validation/primitives";
 
 const classes = new Set(["economy", "comfort", "motorcycle"]);
 const statuses = new Set([
@@ -66,7 +66,7 @@ function parseRide(value: unknown): Ride {
 }
 
 export function mobilityOperations(context: ClientContext) {
-  const { api, headers, bounded } = context;
+  const { api, headers, bounded, writeHeaders } = context;
   return {
     customerRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {
@@ -77,10 +77,21 @@ export function mobilityOperations(context: ClientContext) {
       }),
     requestRide: (s: Session, body: RequestRideInput) =>
       bounded(async (signal): Promise<Ride> => {
-        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass)) {
+        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass) ||
+          (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
-        const r = await api.POST("/mobility/rides", { signal, headers: headers(s), body });
+        const r = await api.POST("/mobility/rides", { signal, headers: writeHeaders(s), body });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseRide(r.data);
+      }),
+    getRideSubmission: (s: Session, requestId: string) =>
+      bounded(async (signal): Promise<Ride | null> => {
+        if (!isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.GET("/mobility/rides/submissions/{requestId}", {
+          signal, headers: writeHeaders(s), params: { path: { requestId } },
+        });
+        if (r.response.status === 404) return null;
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseRide(r.data);
       }),

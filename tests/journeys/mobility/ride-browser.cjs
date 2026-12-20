@@ -44,6 +44,7 @@ async function verify() {
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill(`نقطة اختبار ${marker}`);
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill(`وجهة اختبار ${marker}`);
     let ride;
+    let requestId;
     let writes=0;
     let failTracking=false;
     await buyer.route('**/mobility/rides',async route=>{
@@ -53,6 +54,8 @@ async function verify() {
       }
       if(route.request().method()!=='POST')return route.continue();
       assert.equal(++writes,1,'A lost response must not replay a ride request');
+      requestId=route.request().postDataJSON().requestId;
+      assert.match(requestId,/^[0-9a-f-]{36}$/);
       const response=await route.fetch();
       assert.equal(response.status(),201);
       ride=await response.json();
@@ -85,6 +88,15 @@ async function verify() {
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
+    assert.equal(writes,1);
+    await buyer.route('**/mobility/rides/submissions/'+requestId,
+      route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await buyer.reload();
+    await buyer.getByText('تعذّر التحقق من الطلب المحفوظ. أعد قراءة حالته دون إعادة إرساله.',{exact:true}).waitFor();
+    const recovered=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/mobility/rides/submissions/'+requestId&&r.status()===200);
+    await buyer.getByRole('button',{name:'تحقّق من حالة طلب الرحلة المحفوظ',exact:true}).click();
+    assert.equal((await (await recovered).json()).id,ride.id);
+    await buyer.getByText('تم تأكيد طلب الرحلة #'+ride.id+'.',{exact:true}).waitFor();
     assert.equal(writes,1);
     await buyer.unroute('**/mobility/rides');
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('نقطة اختبار المراجعة');

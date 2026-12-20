@@ -1318,6 +1318,20 @@ try:
     check('unknown areas cannot create requests',
           call(url,rides,'POST',{**ride,'pickupAreaId':9007199254740991},token(customer))[0]==400 and
           call(url,parcels,'POST',{**parcel,'requestId':'13200000-0000-4000-8000-000000000004','pickupAreaId':9007199254740991},token(customer))[0]==400)
+    keyed_ride={**ride,'requestId':'13300000-0000-4000-8000-000000000001'}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     retries=list(pool.map(lambda _:call(url,rides,'POST',keyed_ride,token(customer)),range(2)))
+    status,original_ride=retries[0]
+    ride_receipt=rides+'/submissions/'+keyed_ride['requestId']
+    check('concurrent ride retries return one original identity',
+          status==201 and retries[1]==retries[0] and get(ride_receipt,customer)==(200,original_ride))
+    check('ride submission readback is owner scoped and intent cannot change',
+          get(ride_receipt,other)[0]==404 and get(ride_receipt)[0]==401 and
+          call(url,rides,'POST',{**keyed_ride,'pickupAddress':'عنوان مختلف'},token(customer))[0]==409)
+    st,cancelled_ride=call(url,f"/mobility/rides/{original_ride['id']}/cancel",'POST',{'revision':1},token(customer))
+    check('ride replay returns the current original receipt after cancellation',
+          st==200 and call(url,rides,'POST',keyed_ride,token(customer))==(201,cancelled_ride) and
+          get(ride_receipt,customer)==(200,cancelled_ride))
     return
    if mode=='pickup-upgrade':
     stage='v71 historical branch checkout before upgrade'

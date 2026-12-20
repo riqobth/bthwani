@@ -1085,6 +1085,12 @@ try:
         with (SOURCE.parent/"tests/active_service_areas.sql").open() as fixture:
             areas=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("New requests require active areas and historical replay remains valid",areas.returncode==0)
+        result=finish(start(migrations,137))
+        if result[0]: print("Ride request recovery migration diagnostic",result[2][-2000:],flush=True)
+        check("v137 installs ride request recovery",result[0]==0 and version()=="137")
+        with (SOURCE.parent/"tests/ride_request_recovery.sql").open() as fixture:
+            recovery=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Ride requests preserve identity, privacy and historical replay",recovery.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

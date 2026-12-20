@@ -25,7 +25,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
-import { clearParcelCheckpoint, readParcelCheckpoint, saveParcelCheckpoint } from './parcel-checkpoint';
+import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -97,7 +97,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     setDescription('');
     setNotice(`تم تأكيد طلب الطرد #${receipt.id}.`);
     try {
-      clearParcelCheckpoint(scope, requestId);
+      clearServiceCheckpoint('parcel', scope, requestId);
       setCheckpointId(undefined);
       setStorageBlocked(false);
     } catch {
@@ -112,7 +112,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     try {
       let id: string | undefined;
       try {
-        id = preferred ?? readParcelCheckpoint(scope);
+        id = preferred ?? readServiceCheckpoint('parcel', scope);
         setStorageBlocked(false);
       } catch {
         setStorageBlocked(true);
@@ -151,12 +151,12 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
       parcelDescription: description.trim(),
     };
     try {
-      const saved = readParcelCheckpoint(scope);
+      const saved = readServiceCheckpoint('parcel', scope);
       if (saved && !checkpointId) {
         await restore();
         return;
       }
-      saveParcelCheckpoint(scope, intent.requestId);
+      saveServiceCheckpoint('parcel', scope, intent.requestId);
     } catch {
       setStorageBlocked(true);
       setRecoveryMessage('تعذّر حفظ معرّف المحاولة على الجهاز؛ لم يُرسل الطلب.');

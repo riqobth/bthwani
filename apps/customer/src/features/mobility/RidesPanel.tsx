@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { uuid } from 'expo';
 import { router } from 'expo-router';
 import {
   ServiceError,
   type ActiveServiceArea,
   type Ride,
+  type RequestRideInput,
   type RideStatus,
   type RideVehicleClass,
   type Session,
@@ -24,6 +26,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -41,7 +44,9 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
   cancelled: { label: 'ملغاة', tone: 'neutral' },
 };
 
-function RidesContent({ client, session }: { client: Client; session: Session }) {
+type PendingRide = RequestRideInput & { requestId: string };
+
+function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
   const [pickupAreaId, setPickupAreaId] = useState<number>();
@@ -53,6 +58,12 @@ function RidesContent({ client, session }: { client: Client; session: Session })
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState<PendingRide>();
+  const [checkpointId, setCheckpointId] = useState<string>();
+  const [restoring, setRestoring] = useState(true);
+  const [storageBlocked, setStorageBlocked] = useState(false);
+  const [recoveryMessage, setRecoveryMessage] = useState('');
+  const sending = useRef(false);
   const [trackingStale, setTrackingStale] = useState(false);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
   const readGeneration = useRef(0);
@@ -129,38 +140,100 @@ function RidesContent({ client, session }: { client: Client; session: Session })
     void load();
   }, [load]);
 
+  const acceptReceipt = useCallback((ride: Ride, requestId: string) => {
+    setRows(prev => [ride, ...(prev ?? []).filter(item => item.id !== ride.id)]);
+    setPending(undefined);
+    setPickupAddress('');
+    setDropoffAddress('');
+    setNotice(`تم تأكيد طلب الرحلة #${ride.id}.`);
+    setError('');
+    try {
+      clearServiceCheckpoint('ride', scope, requestId);
+      setCheckpointId(undefined);
+      setStorageBlocked(false);
+      setRecoveryMessage('');
+    } catch {
+      setStorageBlocked(true);
+      setRecoveryMessage('تم تأكيد الرحلة وتعذّر تنظيف المحاولة المحفوظة.');
+    }
+  }, [scope]);
+
+  const restore = useCallback(async () => {
+    setRestoring(true);
+    setRecoveryMessage('');
+    try {
+      let id: string | undefined;
+      try {
+        id = readServiceCheckpoint('ride', scope);
+        setStorageBlocked(false);
+      } catch {
+        setStorageBlocked(true);
+        setRecoveryMessage('تعذّر قراءة المحاولة المحفوظة. لا يمكن بدء رحلة جديدة قبل استعادتها.');
+        return;
+      }
+      setCheckpointId(id);
+      if (!id) return;
+      const receipt = await client.getRideSubmission(session, id);
+      if (receipt) acceptReceipt(receipt, id);
+      else setRecoveryMessage('لم يظهر الطلب المحفوظ بعد. يمكنك إعادة إدخال بياناته وإرسال المحاولة نفسها.');
+    } catch {
+      setStorageBlocked(true);
+      setRecoveryMessage('تعذّر التحقق من الطلب المحفوظ. أعد قراءة حالته دون إعادة إرساله.');
+    } finally {
+      setRestoring(false);
+    }
+  }, [acceptReceipt, client, scope, session]);
+
+  useEffect(() => { void restore(); }, [restore]);
+
   async function submit() {
-    if (busy || !pickupAreaId || !dropoffAreaId) return;
+    if (busy || restoring || storageBlocked || sending.current || !pickupAreaId || !dropoffAreaId) return;
     if (!pickupAddress.trim() || !dropoffAddress.trim()) {
       setError('أدخل نقطة الانطلاق والوجهة.');
       return;
     }
+    const intent = pending ?? {
+      requestId: checkpointId ?? uuid.v4(), pickupAreaId, pickupAddress: pickupAddress.trim(),
+      dropoffAreaId, dropoffAddress: dropoffAddress.trim(), vehicleClass,
+    };
+    try {
+      const saved = readServiceCheckpoint('ride', scope);
+      if (saved && !checkpointId) {
+        await restore();
+        return;
+      }
+      saveServiceCheckpoint('ride', scope, intent.requestId);
+    } catch {
+      setStorageBlocked(true);
+      setRecoveryMessage('تعذّر حفظ معرّف المحاولة على الجهاز؛ لم يُرسل الطلب.');
+      return;
+    }
+    setCheckpointId(intent.requestId);
+    setPending(intent);
+    setRecoveryMessage('');
+    sending.current = true;
     readGeneration.current++;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      const created = await client.requestRide(session, {
-        pickupAreaId,
-        pickupAddress: pickupAddress.trim(),
-        dropoffAreaId,
-        dropoffAddress: dropoffAddress.trim(),
-        vehicleClass,
-      });
-      setRows(prev => [created, ...(prev ?? [])]);
-      setPickupAddress('');
-      setDropoffAddress('');
-      setNotice(`تم إرسال طلب الرحلة #${created.id}.`);
+      const created = await client.requestRide(session, intent);
+      acceptReceipt(created, intent.requestId);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 400) {
+        setPending(undefined);
         await load('لم يُقبل طلب الرحلة. راجع البيانات ومناطق الخدمة المحدّثة.');
       } else if (e instanceof ServiceError && e.status === 403) {
+        setPending(undefined);
         setError('لم يُقبل طلب الرحلة. تحقّق من البيانات وأهلية الحساب.');
+      } else if (e instanceof ServiceError && e.status === 409) {
+        setError('تعذّر مطابقة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {
         setError('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.');
         try {setRows(await client.customerRides(session));} catch {setRows(null);}
       }
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -198,7 +271,7 @@ function RidesContent({ client, session }: { client: Client; session: Session })
               compact
               selected={vehicleClass === option}
               variant={vehicleClass === option ? 'tonal' : 'secondary'}
-              disabled={busy}
+              disabled={busy || !!pending}
               onPress={() => setVehicleClass(option)}
             >
               {classLabels[option]}
@@ -210,30 +283,32 @@ function RidesContent({ client, session }: { client: Client; session: Session })
             <Body emphasis="strong">منطقة الانطلاق</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} onPress={() => setPickupAreaId(a.serviceAreaId)}>
+                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setPickupAreaId(a.serviceAreaId)}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان الانطلاق" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy} />
+        <Field label="عنوان الانطلاق" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الوصول</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
+                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
             </Row>
           </Stack>
         ) : null}
-        <Field label="عنوان الوصول" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy} />
-        <Button variant="primary" disabled={busy || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
-          طلب الرحلة
+        <Field label="عنوان الوصول" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
+          {pending ? 'إعادة محاولة الطلب نفسه' : 'طلب الرحلة'}
         </Button>
+        {recoveryMessage ? <Banner tone="warning" role="status">{recoveryMessage}</Banner> : null}
+        {checkpointId || storageBlocked ? <Button variant="secondary" disabled={busy || restoring} onPress={() => void restore()}>تحقّق من حالة طلب الرحلة المحفوظ</Button> : null}
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
         {!loading && rows === null ? <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل بيانات الرحلات</Button> : null}
@@ -283,7 +358,7 @@ export function CustomerRidesPage({ onLogout }: { onLogout: () => void }) {
       onLogout={onLogout}
       market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
       render={([ready], _send, _busy, _commit, reader) =>
-        ready ? <RidesContent client={reader.client} session={reader.session} /> : <EmptyState role="status" title="خدمة نقل الركاب غير متاحة." />
+        ready && reader.scope ? <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} /> : <EmptyState role="status" title="خدمة نقل الركاب غير متاحة." />
       }
     />
   );

@@ -8,17 +8,19 @@ const environment = web ? '' : Array.from(JSON.stringify([
   process.env.EXPO_PUBLIC_API_URL, process.env.EXPO_PUBLIC_IDENTITY_URL,
 ]), value => value.codePointAt(0)!.toString(16).padStart(6, '0')).join('');
 
-function prefix(scope: string) {
-  if (!/^[a-f0-9]{64}$/.test(scope)) throw new Error('Unverified parcel checkpoint owner');
-  return `bthwani.parcel.v1.${scope}.${environment}`;
+type ServiceKind = 'parcel' | 'ride';
+
+function prefix(kind: ServiceKind, scope: string) {
+  if (!/^[a-f0-9]{64}$/.test(scope)) throw new Error('Unverified service checkpoint owner');
+  return `bthwani.${kind}.v1.${scope}.${environment}`;
 }
 
-export function readParcelCheckpoint(scope: string): string | undefined {
-  const key = prefix(scope);
+export function readServiceCheckpoint(kind: ServiceKind, scope: string): string | undefined {
+  const key = prefix(kind, scope);
   if (!web) {
     const value = SecureStore.getItem(key, deviceOnly);
     if (!value) return undefined;
-    if (!isNonNilUuid(value)) throw new Error('Invalid parcel checkpoint');
+    if (!isNonNilUuid(value)) throw new Error('Invalid service checkpoint');
     return value;
   }
   const store = globalThis.localStorage;
@@ -27,26 +29,26 @@ export function readParcelCheckpoint(scope: string): string | undefined {
     const item = store.key(i);
     if (!item?.startsWith(key)) continue;
     const value = item.slice(key.length);
-    if (!isNonNilUuid(value)) throw new Error('Invalid parcel checkpoint');
+    if (!isNonNilUuid(value)) throw new Error('Invalid service checkpoint');
     return value;
   }
   return undefined;
 }
 
-export function saveParcelCheckpoint(scope: string, id: string): void {
-  const key = prefix(scope);
-  if (!isNonNilUuid(id)) throw new Error('Invalid parcel checkpoint');
+export function saveServiceCheckpoint(kind: ServiceKind, scope: string, id: string): void {
+  const key = prefix(kind, scope);
+  if (!isNonNilUuid(id)) throw new Error('Invalid service checkpoint');
   if (web) globalThis.localStorage.setItem(key + id, '1');
   else {
-    const existing = readParcelCheckpoint(scope);
+    const existing = readServiceCheckpoint(kind, scope);
     if (existing && existing !== id) throw new Error('Parcel checkpoint is already occupied');
     SecureStore.setItem(key, id, deviceOnly);
   }
 }
 
-export function clearParcelCheckpoint(scope: string, id: string): void {
-  const key = prefix(scope);
-  if (!isNonNilUuid(id)) throw new Error('Invalid parcel checkpoint');
+export function clearServiceCheckpoint(kind: ServiceKind, scope: string, id: string): void {
+  const key = prefix(kind, scope);
+  if (!isNonNilUuid(id)) throw new Error('Invalid service checkpoint');
   if (web) globalThis.localStorage.removeItem(key + id);
   // Keep synchronous behavior, as in the established cart checkpoint.
   else if (SecureStore.getItem(key, deviceOnly) === id) SecureStore.setItem(key, '', deviceOnly);

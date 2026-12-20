@@ -2696,3 +2696,22 @@ test('Captain offers reject private fields and retain assigned receipts', async 
   fixture([{...parcel,quoteMinor:null}]); await assert.rejects(api.captainParcels({mode:'browser'}),rejected(503));
  } finally {global.fetch=originalFetch}
 });
+
+test('Ride request identity and readback reject invalid IDs and preserve owner outcomes',async()=>{
+ const api=client('browser'), session={mode:'browser'}, id='13300000-0000-4000-8000-000000000001';
+ const ride={id:1,customerPersonId:7,captainPersonId:null,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy',status:'requested',fareMinor:null,fareCurrency:null,revision:1,createdAt:'2026-12-19T00:00:00Z',updatedAt:'2026-12-19T00:00:00Z'};
+ const input={requestId:id,pickupAreaId:1,pickupAddress:'أ',dropoffAreaId:2,dropoffAddress:'ب',vehicleClass:'economy'};
+ const originalFetch=global.fetch;
+ const fixture=(body,status=200)=>{global.fetch=async()=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json'}})};
+ try {
+  fixture(ride,201); assert.deepEqual(await api.requestRide(session,input),ride);
+  fixture(ride); assert.deepEqual(await api.getRideSubmission(session,id),ride);
+  fixture({},404); assert.equal(await api.getRideSubmission(session,id),null);
+  fixture({},409); await assert.rejects(api.requestRide(session,input),rejected(409));
+  fixture({},503); await assert.rejects(api.getRideSubmission(session,id),rejected(503));
+  let calls=0; global.fetch=async()=>{calls++;throw new Error('unexpected request')};
+  await assert.rejects(api.getRideSubmission(session,'00000000-0000-0000-0000-000000000000'),rejected(400));
+  await assert.rejects(api.requestRide(session,{...input,requestId:'invalid'}),rejected(400));
+  assert.equal(calls,0);
+ }finally{global.fetch=originalFetch}
+});
