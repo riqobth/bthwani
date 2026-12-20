@@ -29,6 +29,10 @@ function validCouponBase(value: unknown): value is StoreCoupon {
   if (value.maxRedemptions !== undefined && value.maxRedemptions !== null && (typeof value.maxRedemptions !== "number" || !Number.isSafeInteger(value.maxRedemptions) || value.maxRedemptions <= 0)) return false;
   if (value.fundingSource !== "merchant") return false;
   if (typeof value.active !== "boolean") return false;
+  for (const instant of [value.startsAt, value.expiresAt]) {
+    if (instant !== undefined && instant !== null &&
+        (typeof instant !== "string" || !Number.isFinite(Date.parse(instant)))) return false;
+  }
   return typeof value.createdAt === "string" && typeof value.updatedAt === "string";
 }
 

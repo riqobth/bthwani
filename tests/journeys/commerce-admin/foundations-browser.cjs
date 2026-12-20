@@ -37,6 +37,23 @@ async function verify(){
   await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('١٠');
   await click(seller,'إنشاء الكوبون');
   await seller.getByText('تم إنشاء الكوبون BROWSER10 بنجاح.',{exact:true}).waitFor();
+  await seller.getByLabel('رمز الكوبون',{exact:true}).fill('FUTURE10');
+  await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم مجدول');
+  await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('10');
+  await click(seller,'جدولة الكوبون اختياريًا');
+  await click(seller,'البدء غدًا');
+  await seller.getByLabel('تاريخ توقف الكوبون',{exact:true}).fill('1900-01-01');
+  await click(seller,'إنشاء الكوبون');
+  await seller.getByText('راجع تواريخ العرض. يجب أن ينتهي بعد البداية وفي وقت لاحق.',{exact:true}).waitFor();
+  await click(seller,'التوقف بعد أسبوع');
+  const scheduledResponse=seller.waitForResponse(r=>r.request().method()==='POST'&&/\/stores\/\d+\/coupons$/.test(new URL(r.url()).pathname));
+  await click(seller,'إنشاء الكوبون');
+  const scheduled=await scheduledResponse;
+  assert.equal(scheduled.status(),201);
+  const scheduledInput=scheduled.request().postDataJSON();
+  assert.ok(Date.parse(scheduledInput.startsAt)>Date.now());
+  assert.equal(Date.parse(scheduledInput.expiresAt)-Date.parse(scheduledInput.startsAt),7*86400000);
+  await seller.getByText('FUTURE10',{exact:true}).locator('..').getByText('مجدول',{exact:true}).waitFor();
 
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
@@ -46,6 +63,9 @@ async function verify(){
   await coverage.start(buyer,'customer',origin);
   await buyer.goto(origin+'/store/'+storeId);
   await buyer.getByTestId('market-offer-'+itemId).getByRole('button',{name:/^إضافة /}).click();
+  await buyer.getByLabel('رمز الكوبون',{exact:true}).fill('FUTURE10');
+  await click(buyer,'تحقق من الكوبون');
+  await buyer.getByText('لم يبدأ وقت استخدام هذا الكوبون بعد.',{exact:true}).waitFor();
   await buyer.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('كوبون صالح: خصم واجهة تجريبي',{exact:true}).waitFor();
@@ -88,13 +108,13 @@ async function verify(){
 
   const otherTab=await open('merchant',merchant,'/');
   await click(otherTab,'العروض والكوبونات');
-  await click(otherTab,'إيقاف');
+  await otherTab.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).click();
   await otherTab.getByText('تم إيقاف الكوبون BROWSER10.',{exact:true}).waitFor();
   const stale=seller.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/state')&&r.request().method()==='POST');
-  await click(seller,'إيقاف');
+  await seller.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).click();
   assert.equal((await stale).status(),409);
   await seller.getByText('تغيّرت حالة الكوبون. تم تحديث القائمة.',{exact:true}).waitFor({timeout:5000});
-  await seller.getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
+  await seller.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('هذا الكوبون متوقف حاليًا.',{exact:true}).waitFor();
   assert.equal(orderWrites,0);

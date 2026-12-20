@@ -1,3 +1,4 @@
+import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
 import {CouponExperience} from './CouponExperience';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -61,6 +62,16 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
   const [currency, setCurrency] = useState('YER');
   const [minSubtotalInput, setMinSubtotalInput] = useState('0');
   const [maxRedemptionsInput, setMaxRedemptionsInput] = useState('');
+  const [scheduleOpen,setScheduleOpen]=useState(false);
+  const [startDay,setStartDay]=useState(''),[endDay,setEndDay]=useState('');
+  const [now,setNow]=useState(Date.now);
+
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [active]);
 
   const load = useCallback(async (message = '') => {
     if (!activeRef.current) return;
@@ -123,6 +134,14 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       return;
     }
 
+    const startsAt=startDay?couponDateInstant(startDay):null;
+    const expiresAt=endDay?couponDateInstant(endDay):null;
+    if((startDay&&!startsAt)||(endDay&&!expiresAt)||(startsAt&&expiresAt&&startsAt>=expiresAt)||
+       (expiresAt&&Date.parse(expiresAt)<=Date.now())){
+      setError('راجع تواريخ العرض. يجب أن ينتهي بعد البداية وفي وقت لاحق.');
+      return;
+    }
+
     setSaving(true);
     try {
       const created = await client.createStoreCoupon(session, storeId, {
@@ -134,6 +153,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
         minSubtotalMinor: parsedMin,
         maxRedemptions: parsedMax,
         active: true,
+        startsAt,
+        expiresAt,
       });
       setRows(prev => [created, ...(prev ?? [])]);
       setCode('');
@@ -141,6 +162,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
       setValueInput('');
       setMinSubtotalInput('0');
       setMaxRedemptionsInput('');
+      setStartDay('');setEndDay('');setScheduleOpen(false);
       setNotice(`تم إنشاء الكوبون ${created.code} بنجاح.`);
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
@@ -227,6 +249,23 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           <Field flex={1} minWidth={140} label="الحد الأدنى للطلب" keyboardType="numeric" value={minSubtotalInput} onChangeText={setMinSubtotalInput} disabled={saving || disabled} />
           <Field flex={1} minWidth={140} label="حد الاستخدام (اختياري)" placeholder="غير محدود" keyboardType="numeric" value={maxRedemptionsInput} onChangeText={setMaxRedemptionsInput} disabled={saving || disabled} />
         </Row>
+        <Button variant="ghost" expanded={scheduleOpen} disabled={saving||disabled} onPress={()=>setScheduleOpen(v=>!v)}>جدولة الكوبون اختياريًا</Button>
+        {!scheduleOpen&&(startDay||endDay)?<Body size="caption" color="muted">
+          {startDay?'البدء '+startDay:'البدء الآن'} · {endDay?'التوقف '+endDay:'دون موعد توقف'} · بتوقيت اليمن
+        </Body>:null}
+        {scheduleOpen?<Stack gap="sm">
+          <Body size="caption" color="muted">التواريخ بتوقيت اليمن. يبدأ ويتوقف العرض عند بداية اليوم المحدد.</Body>
+          <Field label="تاريخ بدء الكوبون" placeholder="YYYY-MM-DD" value={startDay} onChangeText={setStartDay} maxLength={10} disabled={saving||disabled}/>
+          <Row gap="xs" flexWrap="wrap">
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setStartDay('')}>البدء الآن</Button>
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setStartDay(couponDateAfter(1)??'')}>البدء غدًا</Button>
+          </Row>
+          <Field label="تاريخ توقف الكوبون" placeholder="YYYY-MM-DD" value={endDay} onChangeText={setEndDay} maxLength={10} disabled={saving||disabled}/>
+          <Row gap="xs" flexWrap="wrap">
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setEndDay('')}>دون موعد توقف</Button>
+            <Button compact variant="secondary" disabled={saving||disabled||!!startDay&&!couponDateInstant(startDay)} onPress={()=>setEndDay(couponDateAfter(7,startDay||undefined)??'')}>التوقف بعد أسبوع</Button>
+          </Row>
+        </Stack>:null}
         <Button variant="primary" disabled={saving || disabled} onPress={() => void handleCreate()}>
           إنشاء الكوبون
         </Button>
@@ -253,12 +292,12 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
           />
         ) : (
           rows.map(coupon => (
-            <Card key={coupon.id} gap="xs" padding="md">
+            <Card key={coupon.id} gap="xs" padding="md" testID={'merchant-coupon-'+coupon.code}>
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
                   <ItemTitle>{coupon.code}</ItemTitle>
-                  <Badge tone={coupon.active ? 'success' : 'neutral'}>
-                    {coupon.active ? 'نشط' : 'متوقف'}
+                  <Badge tone={couponScheduleState(coupon,now)==='active'?'success':'neutral'}>
+                    {{active:'نشط',stopped:'متوقف',scheduled:'مجدول',expired:'منتهٍ'}[couponScheduleState(coupon,now)]}
                   </Badge>
                   <Badge tone="accent">{discountLabel(coupon)}</Badge>
                 </Row>
@@ -267,6 +306,8 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
                 </Button>
               </Row>
               <Body>{coupon.title}</Body>
+              {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
+              {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
               <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>
               <Body size="caption" color="muted">
                 تمويل التاجر · الاستخدام: {coupon.redeemedCount}
