@@ -141,6 +141,22 @@ async function run(){
   const csv=Buffer.concat(parts).toString('utf8');
   assert.ok(csv.includes('title,unit,priceMinor,currency,stockQty,available'));
   assert.ok(csv.includes('500,YER,4,false'));
+  await m.getByRole('button',{name:'تضمين الباركودات',exact:true}).click();
+  await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
+  await m.route('**/stores/'+store.id+'/items/*/gtin',route=>route.fulfill({status:503,body:'{}'}));
+  await m.getByRole('button',{name:'تنزيل أو مشاركة الملف 1 من 1',exact:true}).click();
+  await m.getByText(/تعذر التصدير/).waitFor();
+  await m.unroute('**/stores/'+store.id+'/items/*/gtin');
+  await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
+  const barcodeDownload=m.waitForEvent('download');
+  await m.getByRole('button',{name:'تنزيل أو مشاركة الملف 1 من 1',exact:true}).click();
+  const barcodeParts=[];
+  for await(const part of await (await barcodeDownload).createReadStream())barcodeParts.push(part);
+  const barcodeCSV=Buffer.concat(barcodeParts).toString('utf8');
+  assert.ok(barcodeCSV.includes('available,gtin'));
+  assert.ok(barcodeCSV.includes('05901234123457'));
+  assert.ok(barcodeCSV.includes('00012345678905'));
+  await m.getByRole('button',{name:'تضمين الباركودات مفعّل',exact:true}).click();
   // Populate a second page using the same authorized Store API.
   let last;
   for(let n=1;n<=21;n++){

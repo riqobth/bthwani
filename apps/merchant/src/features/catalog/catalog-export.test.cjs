@@ -21,3 +21,11 @@ test('large catalogues split into individually importable files',()=>{
  const chunks=catalogExportChunks(Array(161).fill(row));
  assert.deepEqual(chunks.map(c=>parseCatalogDocument(c).length),[80,80,1]);
 });
+test('optional barcodes round trip as text and remain aligned across files',()=>{
+ const codes=Array(81).fill('');codes[0]='00012345678905';codes[80]='04006381333931';
+ const chunks=catalogExportChunks(Array(81).fill(row),codes);
+ assert.equal(parseCatalogDocument(chunks[0])[0].gtin,codes[0]);
+ assert.equal(parseCatalogDocument(chunks[1])[0].gtin,codes[80]);
+ assert.throws(()=>catalogExportChunks([row],[]));
+ assert.throws(()=>catalogExportChunks([row],['=1+1']));
+});
