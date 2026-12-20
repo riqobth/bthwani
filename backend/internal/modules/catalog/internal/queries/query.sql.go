@@ -380,6 +380,24 @@ func (q *Queries) PublicCatalogueWithPickup(ctx context.Context, targetStore int
 	return catalogue, err
 }
 
+const publicGTINCatalogue = `-- name: PublicGTINCatalogue :one
+SELECT catalog.public_gtin_catalogue($1::bigint,$2::text,
+ $3::boolean)::jsonb AS catalogue
+`
+
+type PublicGTINCatalogueParams struct {
+	TargetStore   int64
+	Code          string
+	IncludePickup bool
+}
+
+func (q *Queries) PublicGTINCatalogue(ctx context.Context, arg PublicGTINCatalogueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicGTINCatalogue, arg.TargetStore, arg.Code, arg.IncludePickup)
+	var catalogue []byte
+	err := row.Scan(&catalogue)
+	return catalogue, err
+}
+
 const publicItemImage = `-- name: PublicItemImage :one
 SELECT coalesce(catalog.public_item_image($1::bigint,$2::bigint,$3::text),'\x'::bytea)::bytea AS content
 `

@@ -62,6 +62,10 @@ SELECT catalog.set_owner_gtin(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bi
 -- name: FindOwnerGTIN :many
 SELECT catalog.owner_gtin_items(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(code)::text)::bigint AS item_id;
 
+-- name: PublicGTINCatalogue :one
+SELECT catalog.public_gtin_catalogue(sqlc.arg(target_store)::bigint,sqlc.arg(code)::text,
+ sqlc.arg(include_pickup)::boolean)::jsonb AS catalogue;
+
 -- name: OwnerImage :one
 SELECT coalesce(catalog.owner_image(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint),'\x'::bytea)::bytea AS content;
 -- name: SetOwnerImage :one

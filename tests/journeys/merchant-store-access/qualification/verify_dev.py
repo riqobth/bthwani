@@ -8,7 +8,7 @@ APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2012,6 +2012,27 @@ try:
    check('isolated affiliation fixture deactivated',
          call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
+  def qualify_public_gtin():
+   gtin_path=f"/stores/{pub_id}/items/{item1['id']}/gtin"
+   check('published offer receives synthetic barcode',
+         call(url,gtin_path,'PUT',{'expected':'','gtin':'00000000000017'},token(d[1]))[0]==200)
+   try:
+    path=f'/public/stores/{pub_id}/items'
+    st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
+    check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
+    check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
+            input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
+     check('Customer searches published barcode in browser',True)
+   finally:
+    check('synthetic barcode cleared',call(url,gtin_path,'PUT',
+          {'expected':'00000000000017','gtin':''},token(d[1]))[0]==200)
+  if primary_mode=='public-gtin-only':
+   stage='focused public barcode discovery'
+   qualify_public_gtin()
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='catalogue-browser-only':
    stage='focused catalogue creation remount journey'
    qualify_catalogue_and_affiliation()

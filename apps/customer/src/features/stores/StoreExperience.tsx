@@ -172,7 +172,7 @@ export function StoreExperience({api,store,offers,cart,review,busy,locked,signed
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
      <Body color="muted">{results.count} منتج</Body>
     </Row>
-    <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={search} placeholder="اسم المنتج أو الوحدة أو الرقم"/>
+    <Field aria-label="البحث في منتجات المتجر" value={query} onChangeText={search} placeholder="اسم المنتج أو الوحدة أو الرقم أو الباركود"/>
     {query?<Row gap="sm" alignItems="center" flexWrap="wrap">
      <Body role="status" color="muted">{currentSearch?`النتائج ${results.count} من ${offers.length}`:'البحث في المنتجات'}</Body>
      <Button variant="ghost" onPress={()=>search('')}>مسح بحث المنتجات</Button>

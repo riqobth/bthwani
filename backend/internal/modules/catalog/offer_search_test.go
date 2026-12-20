@@ -66,6 +66,79 @@ type searchReadback struct {
 func (r searchReadback) QueryRow(context.Context, string, ...any) pgx.Row { return r }
 func (r searchReadback) Scan(dest ...any) error                           { *(dest[0].(*[]byte)) = r.raw; return nil }
 
+type gtinReadback struct {
+	searchReadback
+	statement string
+	args      []any
+}
+
+func (r *gtinReadback) QueryRow(ctx context.Context, statement string, args ...any) pgx.Row {
+	r.statement, r.args = statement, args
+	return r.searchReadback
+}
+
+type itemNumberReadback struct {
+	pgx.Rows
+	read bool
+}
+
+func (r *itemNumberReadback) Next() bool {
+	if r.read {
+		return false
+	}
+	r.read = true
+	return true
+}
+func (r *itemNumberReadback) Close()     {}
+func (r *itemNumberReadback) Err() error { return nil }
+func (r *itemNumberReadback) Scan(dest ...any) error {
+	*(dest[0].(*int64)) = 12345678901231
+	*(dest[1].(*int64)) = 42
+	*(dest[2].(*string)) = "منتج"
+	*(dest[3].(*string)) = "قطعة"
+	*(dest[4].(*int64)) = 100
+	*(dest[5].(*string)) = "YER"
+	*(dest[6].(*int32)) = 2
+	return nil
+}
+
+func (r *gtinReadback) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return &itemNumberReadback{}, nil
+}
+
+func TestPublicGTINFallsBackToExistingItemNumber(t *testing.T) {
+	db := &gtinReadback{searchReadback: searchReadback{raw: []byte("[]")}}
+	a := Catalog{queries: catalogqueries.New(db), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/public/stores/42/items?q=12345678901231", nil)
+	a.ListPublicStoreItems(w, r, 42, httpapi.ListPublicStoreItemsParams{})
+	var items []httpapi.PublicCatalogItem
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &items) != nil || len(items) != 1 || items[0].Id != 12345678901231 {
+		t.Fatalf("item-number fallback failed: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestPublicGTINDiscoveryUsesScopedRead(t *testing.T) {
+	for _, query := range []string{"00000000000017", "٠٠٠٠٠٠٠٠٠٠٠٠١٧", "۰۰۰۰۰۰۰۰۰۰۰۰۱۷"} {
+		db := &gtinReadback{searchReadback: searchReadback{raw: []byte("[]")}}
+		a := Catalog{queries: catalogqueries.New(db), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/public/stores/42/items?includePickupStock=true&q="+query, nil)
+		yes := true
+		a.ListPublicStoreItems(w, r, 42, httpapi.ListPublicStoreItemsParams{IncludePickupStock: &yes})
+		if w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" ||
+			!strings.Contains(db.statement, "catalog.public_gtin_catalogue") ||
+			!reflect.DeepEqual(db.args, []any{int64(42), "00000000000017", true}) {
+			t.Fatalf("unexpected lookup for %q: %d %s %v", query, w.Code, db.statement, db.args)
+		}
+	}
+	for _, query := range []string{"00000000000018", "123", "أرز", "00000000000017x"} {
+		if _, ok := publicGTINQuery(query); ok {
+			t.Errorf("accepted invalid barcode %q", query)
+		}
+	}
+}
+
 func TestPublicOfferSearchRanksAuthorizedPickupReadback(t *testing.T) {
 	raw := []byte(`[{"id":2,"storeId":42,"title":"كيس أرز","unit":"كيلو","priceMinor":200,"currency":"YER","stockQty":2,"centralStockQty":2,"pickupStock":[]},{"id":1,"storeId":42,"title":"أرز","unit":"كيلو","priceMinor":100,"currency":"YER","stockQty":1,"centralStockQty":1,"pickupStock":[]}]`)
 	a := Catalog{queries: catalogqueries.New(searchReadback{raw: raw}), isPublishedStore: func(context.Context, int64) (bool, error) { return true, nil }}

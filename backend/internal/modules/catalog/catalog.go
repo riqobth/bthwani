@@ -264,6 +264,23 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		return
 	}
 	query := r.URL.Query().Get("q")
+	if code, ok := publicGTINQuery(query); ok {
+		pickup := params.IncludePickupStock != nil && *params.IncludePickupStock
+		raw, readErr := a.queries.PublicGTINCatalogue(r.Context(), catalogqueries.PublicGTINCatalogueParams{
+			TargetStore: id, Code: code, IncludePickup: pickup,
+		})
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if len(items) > 0 || code[0] == '0' {
+			httpapi.WriteJSON(w, 200, items)
+			return
+		}
+		// A valid numeric item ID can also pass the GTIN checksum. Preserve
+		// ordinary item-number search when no barcode is assigned.
+	}
 	if params.IncludePickupStock != nil && *params.IncludePickupStock {
 		raw, readErr := a.queries.PublicCatalogueWithPickup(r.Context(), id)
 		var items []httpapi.PublicCatalogItem

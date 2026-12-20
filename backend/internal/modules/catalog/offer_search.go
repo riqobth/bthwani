@@ -27,6 +27,21 @@ func offerSearchText(s string) string {
 	}, s)
 }
 
+// A barcode lookup is exact. Preserve leading zeroes and reject other text.
+func publicGTINQuery(query string) (string, bool) {
+	code := strings.Map(func(r rune) rune {
+		switch {
+		case r >= '٠' && r <= '٩':
+			return '0' + r - '٠'
+		case r >= '۰' && r <= '۹':
+			return '0' + r - '۰'
+		default:
+			return r
+		}
+	}, strings.TrimSpace(query))
+	return code, validGTIN(code)
+}
+
 // rankOffers returns only matching published offers, preserving the input on
 // an empty query and using the ID as a deterministic tie breaker.
 func rankOffers(items []httpapi.PublicCatalogItem, query string) []httpapi.PublicCatalogItem {
