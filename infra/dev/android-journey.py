@@ -35,6 +35,17 @@ def find(nodes, label, package, clickable=False):
                  and bounds(n.get("bounds")) is not None), None)
 
 
+def missing_native_module(nodes, package):
+    for node in nodes:
+        if node.get("package") != package:
+            continue
+        for text in (node.get("text", ""), node.get("content-desc", "")):
+            match = re.search(r"Cannot find native module ['\"]([A-Za-z0-9_.]+)['\"]", text)
+            if match:
+                return match.group(1)
+    return None
+
+
 class Device:
     def __init__(self, serial):
         self.serial = serial
@@ -55,6 +66,9 @@ class Device:
         if not re.search(r"\b" + re.escape(self.package) + r"/", resumed):
             raise RuntimeError("Expected BTHWANI development client is not foreground")
         nodes = hierarchy(self.adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        missing = missing_native_module(nodes, self.package)
+        if missing:
+            raise RuntimeError(f"Development client missing native module {missing}; rebuild a compatible client")
         if find(nodes, "Continue", self.package) or find(nodes, "Go home", self.package):
             raise RuntimeError("Close the Expo development menu before testing")
         return nodes

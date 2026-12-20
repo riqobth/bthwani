@@ -9,6 +9,22 @@ spec.loader.exec_module(journey)
 
 
 class AndroidJourneyTests(unittest.TestCase):
+    def test_missing_native_module_is_reported_only_for_expected_app(self):
+        nodes = [{"package": "app", "text": "Cannot find native module 'ExpoCrypto'"}]
+        self.assertEqual(journey.missing_native_module(nodes, "app"), "ExpoCrypto")
+        self.assertIsNone(journey.missing_native_module(nodes, "other"))
+
+    def test_native_error_blocks_before_navigation(self):
+        device = journey.Device("fixture")
+        device.package = "app"
+        device.adb = Mock(side_effect=[
+            "topResumedActivity=ActivityRecord{app/.Main}",
+            """<?xml version="1.0"?><hierarchy><node package="app" text="Cannot find native module 'ExpoCrypto'"/></hierarchy>""",
+        ])
+        with self.assertRaisesRegex(RuntimeError, "missing native module ExpoCrypto"):
+            device.tap("المهمة")
+        self.assertEqual(device.adb.call_count, 2)
+
     def test_hierarchy_and_bounds(self):
         xml = '<?xml version="1.0"?><hierarchy><node package="app" text="test" clickable="true" bounds="[10,20][50,80]"/></hierarchy>'
         nodes = journey.hierarchy("noise\n" + xml + "\ncomplete")
