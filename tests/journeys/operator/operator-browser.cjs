@@ -436,7 +436,7 @@ async function verify() {
    return;
   }
 
-  if (process.argv[2] === '--order-terms') {
+  if (process.argv[2] === '--order-terms' || process.argv[2] === '--recorded-cash-settlement') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'دفتر الأستاذ');
@@ -451,7 +451,8 @@ async function verify() {
     assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
    }
    await zero.waitFor();
-   assert.equal((await zero.locator('td').nth(4).innerText()).trim(), '0');
+   const recordedCash = process.argv[2] === '--recorded-cash-settlement';
+   assert.equal((await zero.locator('td').nth(4).innerText()).trim(), recordedCash ? '400' : '0');
    const settle=zero.getByRole('button',{name:'تسوية الطلب',exact:true});
    const endpoint=url+'/operator/orders/'+zeroId+'/settle';
    let writes=0, reads=0, receiptId;
@@ -486,7 +487,7 @@ async function verify() {
    assert.equal(writes,1);
    assert.equal(reads,2);
    if(unknown)assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
-   console.log('PASS Operator confirms once, reads the exact zero-rate settlement after lost reply, never replays the write');
+   console.log('PASS Operator confirms once, reads the exact settlement after lost reply, never replays the write');
    return;
   }
 

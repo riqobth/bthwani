@@ -76,7 +76,7 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
         requestIds.current.delete(orderId);
-        setNotice({ type: "warning", text: `تم تسوية هذا الطلب مسبقًا. تم تحديث القائمة.` });
+        setNotice({ type: "warning", text: `تعذر تأكيد التسليم بالحالة الحالية. جارٍ تحديث القائمة.` });
         await load();
       } else {
         setNotice({ type: "error", text: `تعذر تأكيد تسليم النقد للطلب #${orderId}.` });

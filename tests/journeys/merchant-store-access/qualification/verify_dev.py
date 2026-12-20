@@ -1434,6 +1434,27 @@ try:
           get(path,b[1])[1]['paymentStatus']=='unpaid' and get(path,b[1],opt)[1]['paymentStatus']=='cash_handed_over' and
           next(o for o in legacy_page if o['id']==cash_id)['paymentStatus']=='unpaid' and
           next(o for o in current_page if o['id']==cash_id)['paymentStatus']=='cash_handed_over')
+    # Captured synthetic terms permit allocation of the recorded handover.
+    sql(f"INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES ({cash_id},400,'preview_configured')")
+    cash_settle=f'/operator/orders/{cash_id}/settle'
+    check('recorded cash settlement remains operator-only',call(url,cash_settle,'POST',None,token(b[1]))[0]==403)
+    check('recorded cash appears in the authorized unsettled queue',
+          any(u['orderId']==cash_id for u in get('/operator/orders/unsettled',c[1])[1]))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     cash_results=list(pool.map(lambda _:call(url,cash_settle,'POST',None,token(c[1])),range(2)))
+    check('concurrent cash allocation returns one original receipt',
+          cash_results[0][0]==200 and cash_results[0]==cash_results[1] and
+          cash_results[0][1]['referenceId']==cash_id and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={cash_id}")=='1')
+    check('cash allocation is visible to Customer and Operator',
+          get(path,b[1],opt)[1]['paymentStatus']=='settled' and get(cash_settle,c[1])[1]==cash_results[0][1] and
+          not any(u['orderId']==cash_id for u in get('/operator/orders/unsettled',c[1])[1]))
+    browser_cash_id=int(sql(f"WITH fixture AS (INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor) VALUES (9000002,'e9900000-0000-4000-8000-000000000007',2,{f_store_id},'completed','YER',250) RETURNING id) SELECT id FROM fixture"))
+    sql(f"INSERT INTO fulfillment.deliveries(order_id,captain_id,stage) VALUES ({browser_cash_id},3,'delivered'); SELECT finance.record_cod_collection('{c[0]}'::uuid,{browser_cash_id},'e9900000-0000-4000-8000-000000000008'::uuid); SELECT finance.settle_cod_handover('{c[0]}'::uuid,{browser_cash_id},'e9900000-0000-4000-8000-000000000009'::uuid); INSERT INTO finance.order_commission_terms(order_id,commission_bps,source) VALUES ({browser_cash_id},400,'preview_configured')")
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--recorded-cash-settlement'],input=json.dumps([url,c[2:],None,browser_cash_id]),text=True,timeout=90,check=True)
+    check('Operator browser recovers recorded cash settlement without duplicate posting',
+          get(f'/orders/{browser_cash_id}',b[1],opt)[1]['paymentStatus']=='settled' and
+          sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_type='order_settle' AND reference_id={browser_cash_id}")=='1')
    elif mode=='pickup-branch':
     stage='focused branch pickup from public address to durable order'
     qualify_pickup(f_store_id,'متجر سريع',f_city,f_zone,f_item,a,b)

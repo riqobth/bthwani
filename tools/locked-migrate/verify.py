@@ -986,6 +986,12 @@ try:
         inspection_writer.communicate(timeout=20)
         check("Concurrent inspection retries retain one report",inspection_writer.returncode==0 and inspection_retry.returncode==0 and
               sql("SELECT count(*) FROM fulfillment.vehicle_inspection_reports WHERE captain_person_id=92501 AND request_id='92705000-0000-4000-8000-000000000005'")=="1")
+        result=finish(start(migrations,128))
+        if result[0]: print("Recorded cash settlement migration diagnostic",result[2][-2000:],flush=True)
+        check("v128 installs recorded cash settlement",result[0]==0 and version()=="128")
+        with (SOURCE.parent/"tests/recorded_cash_settlement.sql").open() as fixture:
+            recorded_cash=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Recorded cash settlement preserves authorization, amounts and replay",recorded_cash.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
