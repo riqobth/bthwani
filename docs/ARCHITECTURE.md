@@ -418,6 +418,8 @@ For forecasting or optimization, define the owner, objective, constraints and da
 
 For optional model calls, the owning capability validates the actor, purpose, data scope and current availability before sending data or invoking a provider. A conversational adapter may share transport and presentation across Customer, Merchant and Operator without sharing their sessions or granting domain authority. Tool results and committed outcomes come from the owning domains. Captain task guidance remains independent of conversational models.
 
+For an admitted external communication channel, Identity owns verified account linking and consent, and Notifications owns recipient eligibility, delivery attempts and opt-out enforcement for its messages. Domain owners retain authority over the underlying order or other action. Optional persistent assistant context requires an explicit owner, actor and role scope, retention and deletion contract before storage is admitted. Do not reuse another role's session or infer consent from channel availability.
+
 Where paid calls are admitted, use the authorized financial and operational owners to enforce a bounded cost before dispatch. Account for concurrent reservations, outstanding unknown outcomes, price version, currency, period and provider usage. Reject calls with unknown maximum cost or insufficient allowance. Reconcile actual usage and preserve uncertain reservations until resolved. Stopping a capability blocks new calls including retries and background work, while tracking already dispatched calls and committed domain effects. Do not introduce a separate ledger or paid fallback. An unavailable control must fail closed for paid calls while ordinary product functions continue.
 
 ## Decisions and acceptance

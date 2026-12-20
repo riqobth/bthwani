@@ -57,6 +57,8 @@ Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [A
 
 Record focused evidence and unresolved limits at the owning work item. Business agreement, legal review, provider activation and spending remain separate owner decisions.
 
+For an admitted assistant memory or external channel, verify explicit opt-in and revocation, role and account isolation, correction and deletion under the approved retention policy, and delayed or duplicate delivery. Check that an unavailable channel leaves the native journey usable. Exercise provider failures and zero budget without exposing private context or repeating committed effects.
+
 ## Defects, evidence and continuous improvement
 
 Establish intended behavior and responsible owner, reproduce or otherwise substantiate the defect, identify root cause and class (not only the symptom), affected data/contracts, dependency and consumer paths, and select the smallest sufficient correction. Verify regression at the owner and affected consumers; add effective tests or guardrails for recurrence when feasible. For structural defects, correct ownership and remove superseded code once valid behavior and affected consumers are verified. Preserve data, contracts and recovery paths; destructive actions require applicable authorization. Temporary containment is not final acceptance: retain the cause, limitation, risk, next action and removal condition in the existing work record. Reassess repeated defects and avoid broad rewrites, weakened assertions or disabling behavior as fixes.
