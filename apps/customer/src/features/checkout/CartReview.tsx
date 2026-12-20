@@ -81,11 +81,11 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
  const payableTotal=appliedCoupon?.finalSubtotalMinor??review.total;
- const eligibilityScope=signedIn&&review.valid&&payableTotal!==null&&payableTotal>0&&review.currency
+ const eligibilityScope=signedIn&&review.valid&&payableTotal!==null&&payableTotal>=0&&review.currency
   ? `${store.id}:${review.currency}` : null;
  const [availability,setAvailability]=useState<{scope:string;cash:boolean}|{scope:string;failed:true}|null>(null);
  const [attempt,setAttempt]=useState(0);
- const selectionScope=eligibilityScope&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'
+ const selectionScope=eligibilityScope&&payableTotal!==null&&payableTotal>0&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'
   ? `${eligibilityScope}:${payableTotal}` : null;
  const requestScope=eligibilityScope?`${eligibilityScope}:${attempt}`:null;
  const [cashSelection,setCashSelection]=useState<string|null>(null);
@@ -102,7 +102,7 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
   return ()=>{active=false};
  },[api,requestScope,store.id,review.currency]);
  const currentAvailability=availability?.scope===requestScope?availability:null;
- const cashRequired=currentAvailability&&'cash' in currentAvailability&&currentAvailability.cash;
+ const cashRequired=payableTotal!==null&&payableTotal>0&&currentAvailability&&'cash' in currentAvailability&&currentAvailability.cash;
  const eligibilityBlocked=!!eligibilityScope&&(!currentAvailability||'failed' in currentAvailability||
   (cashRequired&&(!selectionScope||cashSelection!==selectionScope)));
 

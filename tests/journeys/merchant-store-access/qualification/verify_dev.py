@@ -1460,12 +1460,27 @@ try:
         UPDATE finance.accounts SET balance_minor=balance_minor-750 WHERE id=clearing;
         UPDATE finance.accounts SET balance_minor=balance_minor+750 WHERE id=a;
       END $$;""")
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('a1300000-0000-4000-8000-000000000010',{f_store_id},'USD',400,'order_total','platform','cash','truncate_minor',
+       tstzrange(now()+interval '1 day',now()+interval '2 days','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a1300000-0000-4000-8000-000000000010',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref)
+       VALUES ('a1300000-0000-4000-8000-000000000010',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+       SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a1300000-0000-4000-8000-000000000010';""")
+    check('Scheduled currency gaps are unavailable without exposing agreement details',
+      get(availability+'?currency=USD')[0]==404 and
+      get(availability+'?currency=EUR')==(200,{'storeId':f_store_id,'currency':'EUR','cashAvailable':False}))
     check('Only the activated currency exposes cash',
       get(availability+'?currency=YER')==(200,{'storeId':f_store_id,'currency':'YER','cashAvailable':True}) and
-      get(availability+'?currency=USD')[1]['cashAvailable'] is False)
+      get(availability+'?currency=EUR')[1]['cashAvailable'] is False)
+    st,free_item=call(url,f'/stores/{f_store_id}/items','POST',
+      {'requestId':'a1300000-0000-4000-8000-000000000011','title':'صنف مجاني','unit':'علبة',
+       'priceMinor':0,'currency':'USD','stockQty':10,'available':True},token(a[1]))
+    check('Free offer in a scheduled gap is available for browsing',st==200)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-cash-browser.cjs'],
-       input=json.dumps([url,b[2:],f_store_id,f_item['id']]),text=True,timeout=100,check=True)
+       input=json.dumps([url,b[2:],f_store_id,f_item['id'],free_item['id']]),text=True,timeout=100,check=True)
      check('Customer browser selects cash, submits and reads the receipt',True)
     payload={'requestId':'a1300000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery',
       'deliverySource':'bthwani','paymentMode':'cash','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
@@ -2884,14 +2899,28 @@ try:
         and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])==held_stock)
   status,cancelled=call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
    packs=[i for i in get(f'/public/stores/{pub_id}/items')[1] if i['title']=='Synthetic fixed mass pack']
-   pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' else None
+   if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and not packs:
+    status,pack=call(url,f'/stores/{pub_id}/items','POST',{'requestId':'b3400000-0000-4000-8000-000000000099',
+      'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','priceMinor':300,'currency':'YER','stockQty':8,'available':True},token(d[1]))
+    check('Synthetic fixed pack prepared for the checkout browser',status==200)
+    packs=[pack]
+   pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' else None
    if pack_id is not None:
     check('Merchant fixed pack stored as exact unit, count and price',len(packs)==1 and packs[0]['unit']=='عبوة 250 غ' and packs[0]['stockQty']==8 and packs[0]['priceMinor']==300)
    second_cart=None
    if pack_id is not None:
+    if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and os.environ.get('BTHWANI_BROWSER')!='1':
+     st,second_store=create(d[1],{'name':'متجر سلة ثان','requestId':'e5234567-1111-4111-8111-111111111111'})
+     check('Second checkout Store draft created',st==200)
+     sid=second_store['id']
+     check('Second checkout Store submitted',call(url,f'/stores/{sid}/draft','PUT',
+       {'name':'متجر سلة ثان','city':'عدن','address':'شارع المعلا','activity':'مخبز','revision':'1','stage':'submitted'},token(d[1]))[0]==200)
+     check('Second checkout Store published',call(url,f'/operator/store-submissions/{sid}/decision','POST',
+       {'decision':'publish','note':'','revision':'2'},token(op[1]))[0]==200)
+     op_pub_store=second_store
     second_store_id=op_pub_store['id']
     st,second_offer=call(url,f'/stores/{second_store_id}/items','POST',{
      'requestId':'e3234567-1111-4111-8111-111111111111','title':'Synthetic second cart item','unit':'piece',

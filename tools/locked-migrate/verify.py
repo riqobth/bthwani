@@ -1061,6 +1061,12 @@ try:
         with (SOURCE.parent/"tests/ledger_account_reconciliation.sql").open() as fixture:
             reconciliation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Account reconciliation preserves exact amounts, currency and access",reconciliation.returncode==0)
+        result=finish(start(migrations,133))
+        if result[0]: print("Checkout agreement gaps migration diagnostic",result[2][-2000:],flush=True)
+        check("v133 installs scheduled checkout availability",result[0]==0 and version()=="133")
+        with (SOURCE.parent/"tests/checkout_agreement_gaps.sql").open() as fixture:
+            gaps=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Scheduled gaps reject paid and free checkout without effects",gaps.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

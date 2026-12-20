@@ -91,7 +91,7 @@
             "description": "Invalid store or currency"
           },
           "404": {
-            "description": "Store unavailable"
+            "description": "Store or current checkout terms unavailable"
           },
           "503": {
             "description": "Dependency unavailable"

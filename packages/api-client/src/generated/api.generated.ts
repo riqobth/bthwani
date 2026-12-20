@@ -4706,7 +4706,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Store unavailable */
+            /** @description Store or current checkout terms unavailable */
             404: {
                 headers: {
                     [name: string]: unknown;

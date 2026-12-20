@@ -5,7 +5,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 
 (async()=>{
- const [origin,[email,password],storeId,itemId]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,[email,password],storeId,itemId,freeItemId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  let page;
  try{
@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
   await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
   await page.goto(origin+'/store/'+storeId);
   const availability=u=>u.pathname===`/public/stores/${storeId}/checkout-cash-availability`;
-  await page.route(availability,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+  await page.route(availability,route=>route.fulfill({status:404,json:{error:'unavailable'}}),{times:1});
   await page.getByTestId('market-offer-'+itemId).getByText('+',{exact:true}).click();
   await page.getByText('تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.',{exact:true}).waitFor();
   const confirm=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
@@ -46,6 +46,14 @@ const assert=require('node:assert/strict');
   const receipt=page.getByTestId('customer-order-receipt');
   await receipt.getByText('الدفع نقدًا للكابتن عند الاستلام',{exact:true}).waitFor();
   assert.equal(await receipt.getByRole('button',{name:'الدفع بالمحفظة',exact:true}).count(),0);
+  await page.goto(origin+'/store/'+storeId);
+  await page.getByTestId('market-offer-'+freeItemId).getByText('+',{exact:true}).click();
+  await page.getByText('تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.',{exact:true}).waitFor();
+  assert.ok(await page.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
+  const retry=page.waitForResponse(r=>availability(new URL(r.url()))&&r.status()===404);
+  await page.getByRole('button',{name:'إعادة التحقق',exact:true}).click();
+  await retry;
+  assert.ok(await page.getByRole('button',{name:'تأكيد الطلب',exact:true}).isDisabled());
   console.log('PASS Customer cash selection, retry, submission and receipt');
  }catch(e){if(page)console.error('Customer screen:',(await page.locator('body').innerText()).slice(-4000));throw e}finally{await browser.close()}
 })().catch(e=>{console.error(e.message);process.exitCode=1});
