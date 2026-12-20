@@ -81,3 +81,8 @@ SELECT catalog.public_catalogue_page(sqlc.arg(target_store)::bigint,sqlc.arg(aft
 
 -- name: PublicItemImagesFor :one
 SELECT catalog.public_item_images_for(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS images;
+
+-- name: CountCentralStock :one
+SELECT inventory.count_central_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;

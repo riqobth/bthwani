@@ -12,6 +12,7 @@ import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orde
 import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
+import type {StockCountActions} from '../inventory/StockCountPanel';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import type { CatalogAttempt } from './catalog-attempt';
 import {CatalogImageEditor} from './CatalogImageEditor';
@@ -32,13 +33,14 @@ type Props = {
  onCloseStock: ()=>void;
  stockHistory: ReadStockHistory;
  stockLocations: StockLocationActions;
+ stockCounts: StockCountActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onCreate: (input: CreateCatalogItemInput) => Promise<'confirmed'|'rejected'|'unknown'>;
  onBatch: (inputs:readonly CreateCatalogItemInput[],confirmed:(input:CreateCatalogItemInput)=>void)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, onCreateShared, onCreate, onBatch, onUpdate }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, onCreateShared, onCreate, onBatch, onUpdate }: Props) {
  const theme=useDesignTheme();
  const privateAttempt=pending?.kind==='private'?pending.input:null;
  const sharedAttempt=pending?.kind==='shared'?pending:null;
@@ -179,7 +181,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
       </Stack>:null}
       {imageItem===item.id?<CatalogImageEditor access={gtinAccess} itemId={item.id} onClose={()=>setImageItem(null)}/>:null}
       {gtinItem===item.id?<GTINEditor access={gtinAccess} itemId={item.id} onClose={()=>setGtinItem(null)}/>:null}
-      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations}/>:null}
+      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts}/>:null}
       {activeSharedSource===item.id?<SharedOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked||!!privateAttempt} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
       {actionsId===item.id?<Stack flexDirection="row" flexWrap="wrap" gap="sm">

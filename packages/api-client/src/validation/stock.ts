@@ -1,4 +1,4 @@
-import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt } from '../contracts';
+import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
@@ -25,6 +25,19 @@ export function parseStockDetail(value:unknown):StockDetail{
 export function validStockMovementCursor(value:unknown):value is string{
  return typeof value==='string'&&/^[1-9][0-9]{0,18}$/.test(value)&&
   (value.length<19||value<='9223372036854775807');
+}
+
+export function validStockCountInput(value:unknown):value is StockCountInput{
+ return record(value)&&Object.keys(value).length===4&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+  validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
+}
+export function parseStockCountReceipt(value:unknown):StockCountReceipt{
+ if(!record(value)||Object.keys(value).length!==10||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+  !storeId(value.storeId)||!storeId(value.itemId)||!validStockMovementCursor(value.expectedMovement)||
+  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||
+  value.heldQty+value.availableAfter!==value.physicalQty)fail();
+ unit(value.unit);
+ return value as unknown as StockCountReceipt;
 }
 
 function validateMovements(rows:unknown[],before?:string){

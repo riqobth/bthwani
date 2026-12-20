@@ -6,6 +6,7 @@ type CreateSharedOfferInput,
 type productClient,
 type Session,
 type Store,
+type StockCountInput,
 type UpdateCatalogItemInput,
 } from "@bthwani/api-client";
 import type { Dispatch,SetStateAction } from "react";
@@ -20,6 +21,8 @@ webStockTransferStorage,
 } from "../inventory/stock-transfer-storage";
 import type { ReadStockHistory,StockInspection } from "../inventory/StockDetailPanel";
 import type { StockLocationActions } from "../inventory/StockTransferPanel";
+import type { StockCountActions } from "../inventory/StockCountPanel";
+import {stockCountSlot} from "../inventory/stock-count-slot";
 import type { CatalogAttempt } from "./catalog-attempt";
 import { reconcileCreatedItem,runCatalogBatch } from "./catalog-attempt";
 import type { OfferUpdateOutcome } from "./OfferEditForm";
@@ -140,6 +143,50 @@ export function useMerchantCatalog({
       nativeStockTransferEnvironment(nativeApi, nativeIdentity),
     );
   }
+  function countSlot(stockId:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return stockCountSlot(scope,stockId,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return stockCountSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  const stockCounts:StockCountActions={
+    recovery:(itemId,stockId)=>{
+      const slot=countSlot(stockId);
+      if(!slot)return "unverified";
+      const pending=slot.read();
+      if(pending==="unavailable")return "unavailable";
+      if(!pending)return null;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:"different-offer";
+    },
+    count:async(itemId,stockId,input:StockCountInput)=>{
+      if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=="object"||stockDetail.result.stockId!==stockId)
+        throw new ServiceError(403);
+      const storeId=selected.id,slot=countSlot(stockId);
+      if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==="unavailable")throw new StockTransferStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
+        JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+      setBusy(true);setError("");
+      try{
+        const receipt=await client.countStock(session,storeId,itemId,input);
+        slot.remove(input.requestId);
+        const [offers,snapshot]=await Promise.allSettled([
+          client.items(session,storeId),client.stockDetail(session,storeId,itemId)
+        ]);
+        if(offers.status==="fulfilled")setItems(offers.value);
+        else setError("سُجّل الجرد؛ حدّث المنتجات قبل تعديل المخزون.");
+        if(snapshot.status==="fulfilled")setStockDetail({storeId,itemId,result:snapshot.value});
+        return receipt;
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
+    }
+  };
   const stockLocations: StockLocationActions = {
     recovery: (itemId, stockId) => {
       const slot = attemptSlot(stockId);
@@ -416,6 +463,7 @@ export function useMerchantCatalog({
     loadStock,
     stockHistory,
     stockLocations,
+    stockCounts,
     createCatalogItem,
     createCatalogBatch,
     createSharedOffer,

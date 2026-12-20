@@ -8,7 +8,7 @@ APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
 BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
-PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
+PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
  while i<len(argv):
@@ -2028,6 +2028,30 @@ try:
    finally:
     check('synthetic barcode cleared',call(url,gtin_path,'PUT',
           {'expected':'00000000000017','gtin':''},token(d[1]))[0]==200)
+  if primary_mode=='stock-count-only':
+   import uuid
+   stage='focused central stock count'
+   item_path=f"/stores/{pub_id}/items/{item1['id']}"
+   snapshot=get(item_path+'/stock',d[1])[1]
+   movement=snapshot['recentMovements'][0]['id']
+   def count_body(quantity):
+    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity}
+   bodies=[count_body(8),count_body(7)]
+   def count(body,who=d):return call(url,item_path+'/stock/count','POST',body,token(who[1]))
+   check('count requires current Store ownership',count(bodies[0],b)[0]==404 and call(url,item_path+'/stock/count','POST',bodies[0])[0]==401)
+   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    results=list(pool.map(count,bodies))
+   check('concurrent counts accept one movement revision',sorted(r[0] for r in results)==[200,409])
+   winner=next(i for i,r in enumerate(results) if r[0]==200)
+   check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
+     count({**bodies[winner],'physicalQty':9})[0]==409)
+   check('count creates exactly one durable receipt',sql('SELECT count(*) FROM inventory.central_counts')=='1')
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-count-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain count in browser',sql('SELECT count(*) FROM inventory.central_counts')=='2')
+   print('FOCUSED RESULT',checks,'checks passed',flush=True)
+   raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':
    stage='focused public catalogue pages'
    subject=d[0]

@@ -11,6 +11,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countCentralStock = `-- name: CountCentralStock :one
+SELECT inventory.count_central_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::bigint,$7::integer)::jsonb AS receipt
+`
+
+type CountCentralStockParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	TargetOffer      int64
+	RequestKey       pgtype.UUID
+	Stock            pgtype.UUID
+	ExpectedMovement int64
+	Physical         int32
+}
+
+func (q *Queries) CountCentralStock(ctx context.Context, arg CountCentralStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, countCentralStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.ExpectedMovement,
+		arg.Physical,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const createCatalogItem = `-- name: CreateCatalogItem :one
 SELECT catalog.create_item($1::uuid, $2::bigint,
  $3::uuid, $4::text, $5::text,

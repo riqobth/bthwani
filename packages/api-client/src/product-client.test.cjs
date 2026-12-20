@@ -900,6 +900,29 @@ test('branch stock transfer verifies exact receipt scope and current Stock',asyn
  }finally{global.fetch=originalFetch}
 });
 
+test('central stock count validates held quantities and exact replay scope',async()=>{
+ const stockId='a0710000-0000-4000-8000-000000000001';
+ const requestId='a0710000-0000-4000-8000-000000000003';
+ const input={requestId,stockId,expectedMovement:'9007199254740995',physicalQty:8};
+ const receipt={requestId,stockId,expectedMovement:input.expectedMovement,physicalQty:8,
+  storeId:7,itemId:8,unit:'piece',heldQty:3,availableBefore:7,availableAfter:5};
+ const count=()=>client('native').countStock(native,7,8,input);
+ try{
+  const requests=fixture(receipt);
+  assert.deepEqual(await count(),receipt);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock/count');
+  assert.deepEqual(await requests[0].json(),input);
+  for(const bad of [{...receipt,heldQty:2},{...receipt,itemId:9},{...receipt,stockId:requestId},
+   {...receipt,expectedMovement:'2'},{...receipt,availableBefore:-1},{...receipt,extra:true}]){
+   fixture(bad);await assert.rejects(count(),rejected(503));
+  }
+  const none=fixture(receipt);
+  await assert.rejects(client('native').countStock(native,7,8,{...input,physicalQty:-1}),rejected(400));
+  await assert.rejects(client('native').countStock(native,7,8,{...input,expectedMovement:'9223372036854775808'}),rejected(400));
+  assert.equal(none.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('older inventory movement pages preserve scope and exact exclusive cursor order',async()=>{
  const stockId='b2900000-0000-4000-8000-000000000001';
  const before='9007199254740995';

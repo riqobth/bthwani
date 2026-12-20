@@ -1113,6 +1113,11 @@ try:
         with (SOURCE.parent/"tests/scoped_catalogue_images.sql").open() as fixture:
             images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Scoped catalogue images preserve publication and stock eligibility",images.returncode==0)
+        result=finish(start(migrations,142))
+        check("v142 installs central stock counts",result[0]==0 and version()=="142")
+        with (SOURCE.parent/"tests/central_stock_counts.sql").open() as fixture:
+            counts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Central counts preserve held stock and reject stale or conflicting requests",counts.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

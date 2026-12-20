@@ -214,7 +214,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,setAvailability,
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock
  });
- const {loadStock,stockHistory,stockLocations,createCatalogItem,createCatalogBatch,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
+ const {loadStock,stockHistory,stockLocations,stockCounts,createCatalogItem,createCatalogBatch,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
   client,session,selected,busy,logoutPending,isWeb,nativeApi,nativeIdentity,setBusy,setError,setNotice,setItems,
   stockDetail,setStockDetail,beginCatalogue,rememberCatalogue,explain,clearData
  });
@@ -497,7 +497,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           onReadBranches={readBranches} onSaveBranch={saveBranch}/>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
-         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onBatch={createCatalogBatch} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} stockCounts={stockCounts} onCreate={createCatalogItem} onBatch={createCatalogBatch} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
           <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
           <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
          </Stack>}

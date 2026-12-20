@@ -6,6 +6,7 @@ CreateSharedOfferInput,
 Session,
 SharedOfferReceipt,
 StockTransferInput,
+StockCountInput,
 UpdateCatalogItemInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
@@ -26,6 +27,8 @@ parseStockLocationBalances,
 parseStockMovementPage,
 parseStockReservationPage,
 parseStockTransferReceipt,
+parseStockCountReceipt,
+validStockCountInput,
 validStockMovementCursor,
 validStockTransferInput,
 } from "../validation/stock";
@@ -170,6 +173,18 @@ export function catalogOperations(context: ClientContext) {
           throw new ServiceError(503);
         return current;
       }),
+    countStock:(s:Session,id:number,itemId:number,body:StockCountInput)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!validStockCountInput(body))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/stock/count',{
+        signal,headers:writeHeaders(s),params:{path:{id,itemId}},body
+      });
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const receipt=parseStockCountReceipt(r.data);
+      if(receipt.storeId!==id||receipt.itemId!==itemId||receipt.requestId!==body.requestId||
+        receipt.stockId!==body.stockId||receipt.expectedMovement!==body.expectedMovement||
+        receipt.physicalQty!==body.physicalQty)throw new ServiceError(503);
+      return receipt;
+    }),
     transferStock: (
       s: Session,
       id: number,

@@ -2,6 +2,7 @@ import type { StockDetail,StockMovementPage,StockReservationPage } from '@bthwan
 import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
 import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
+import {StockCountPanel,type StockCountActions} from './StockCountPanel';
 
 const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
@@ -16,7 +17,7 @@ export type ReadStockHistory={
  reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
 };
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions}){
  const detail=typeof result==='object'?result:null;
  return <Card gap="sm" padding="md">
   <SectionTitle>تفاصيل المخزون</SectionTitle>
@@ -25,6 +26,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
    <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} busy={busy}/>
+   <StockCountPanel key={'count-'+detail.stockId} detail={detail} actions={counts} busy={busy} onReload={onReload}/>
    <StockSnapshot detail={detail} busy={busy} history={history}/>
   </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>
