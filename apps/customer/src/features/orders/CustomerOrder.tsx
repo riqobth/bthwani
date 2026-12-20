@@ -4,14 +4,13 @@ import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwan
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
+import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
 
-const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
 const progress={expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 const progressTone={expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
-const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',cash_due:'الدفع نقدًا للكابتن عند الاستلام',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية',cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية'};
-export function CustomerOrderSummary({order}:{order:Order}){
+export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showPrices?:boolean}){
  const {id,deliveryStatus:stage}=order;
  return <>
   <ItemTitle>طلب رقم {id}</ItemTitle>
@@ -23,7 +22,8 @@ export function CustomerOrderSummary({order}:{order:Order}){
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}</Body>)}
+  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}
+   {showPrices?` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
   {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}

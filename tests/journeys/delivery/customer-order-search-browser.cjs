@@ -31,6 +31,16 @@ async function run(){
   await lookup.fill(id);
   await lookup.press('Enter');
   await page.waitForURL(url=>url.searchParams.get('order')===id);
+  const receiptCard=page.getByTestId('customer-order-receipt');
+  await receiptCard.getByText('طلب رقم '+id,{exact:true}).waitFor();
+  const downloading=page.waitForEvent('download');
+  await receiptCard.getByRole('button',{name:'تنزيل أو مشاركة ملخص الطلب',exact:true}).click();
+  const download=await downloading;
+  assert.equal(download.suggestedFilename(),'bthwani-order-'+id+'.txt');
+  let summary='';
+  for await(const chunk of await download.createReadStream())summary+=chunk.toString('utf8');
+  assert.ok(summary.includes('ملخص الطلب رقم '+id)&&summary.includes('إجمالي الطلب:'));
+  assert.ok(!summary.includes('عنوان التوصيل:'));
   console.log('Customer order page search passed');
  }finally{await browser.close()}
 }

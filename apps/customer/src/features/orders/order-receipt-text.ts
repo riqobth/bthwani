@@ -1,0 +1,27 @@
+import {formatMoney,type Order} from '@bthwani/api-client';
+
+export const orderStatusLabel:Record<Order['status'],string>={
+  pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',
+  completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى',
+};
+export const orderPaymentLabel:Record<NonNullable<Order['paymentStatus']>,string>={
+  not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',
+  cash_due:'الدفع نقدًا للكابتن عند الاستلام',held:'المبلغ محجوز في المحفظة',
+  released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية',
+  cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية',
+};
+
+// This is a copy of the recorded order summary. It does not establish tax or payment status.
+export function orderReceiptText(order:Order):string {
+  const money=(amount:number)=>formatMoney(amount,order.currency);
+  return [
+    'بثواني · ملخص الطلب رقم '+order.id,
+    'المتجر رقم '+order.storeId,
+    'حالة الطلب: '+orderStatusLabel[order.status],
+    '',
+    ...order.items.map(item=>`${item.title} · ${item.quantity} × ${money(item.unitPriceMinor)} = ${money(item.lineTotalMinor)}`),
+    ...(order.appliedCoupon?['الكوبون: '+order.appliedCoupon.code+' · الخصم '+money(order.appliedCoupon.discountMinor)]:[]),
+    'إجمالي الطلب: '+money(order.totalMinor),
+    ...(order.paymentStatus?['حالة الدفع: '+orderPaymentLabel[order.paymentStatus]]:[]),
+  ].join('\n');
+}

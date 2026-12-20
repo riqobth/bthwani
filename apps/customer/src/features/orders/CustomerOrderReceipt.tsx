@@ -7,6 +7,7 @@ import { OrderStoreRatingPanel } from '../stores/StoreRating';
 import { CustomerOrderSummary } from './CustomerOrder';
 import {OrderConversation} from '@bthwani/ui-expo/order-conversation';
 import {LiveDeliveryLocation} from './LiveDeliveryLocation';
+import {shareOrderReceipt} from './share-order-receipt';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
@@ -16,6 +17,20 @@ export function openOrderReceipt(id:number){
 
 function OrdersLink(){
  return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>العودة إلى طلباتي</Button>;
+}
+
+function ReceiptDownload({order}:{order:Order}){
+ const [error,setError]=useState(false);
+ const [busy,setBusy]=useState(false);
+ async function share(){
+  if(busy)return;
+  setBusy(true);setError(false);
+  try{await shareOrderReceipt(order)}catch{setError(true)}finally{setBusy(false)}
+ }
+ return <Stack gap="xs">
+  <Button variant="secondary" disabled={busy} onPress={()=>void share()}>تنزيل أو مشاركة ملخص الطلب</Button>
+  {error?<Banner tone="warning" role="alert">تعذّر تنزيل الملخص أو مشاركته. أعد المحاولة.</Banner>:null}
+ </Stack>;
 }
 
 export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()=>void}){
@@ -43,7 +58,8 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
     !entry||entry==='missing'?<Banner tone="info" role="status">هذا الطلب غير متاح لهذا الحساب.</Banner>:
     <>
-     <CustomerOrderSummary order={entry}/>
+     <CustomerOrderSummary order={entry} showPrices/>
+     <ReceiptDownload order={entry}/>
      {entry.status==='ready'&&['authorized','picked_up'].includes(entry.deliveryStatus??'')?
       <LiveDeliveryLocation client={reader.client} session={reader.session} id={entry.id}/>:null}
      <OrderConversation client={reader.client} session={reader.session} orderId={entry.id}
