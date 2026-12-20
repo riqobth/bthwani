@@ -5612,6 +5612,8 @@ export interface components {
             unit: string;
             /** Format: int32 */
             received: number;
+            /** Format: int32 */
+            cancelled: number;
         };
         PurchaseBatch: {
             /** Format: uuid */

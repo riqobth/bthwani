@@ -50,7 +50,17 @@ async function verify(){
   const orders=page.getByTestId('purchase-orders');
   await orders.getByRole('button',{name:'عرض أوامر الشراء',exact:true}).click();
   await orders.getByText(/استُلم 0 من 3/).first().waitFor();
-  console.log('PASS multi-line purchase and lost-response recovery');
+  await orders.getByRole('button',{name:'إلغاء المتبقي',exact:true}).first().click();
+  await orders.getByRole('button',{name:'تأكيد إلغاء المتبقي',exact:true}).click();
+  await orders.getByText(/أُلغي المتبقي · 3 /).waitFor();
+  await page.reload();panel=await inspect();
+  await panel.getByRole('button',{name:'عرض دفعات الشراء',exact:true}).click();
+  const cancelled=panel.getByText(new RegExp('^'+first+' · استُلم 0 من 3 .*أُلغي 3'));
+  await cancelled.waitFor();
+  assert.match(await cancelled.textContent(),/أُلغي 3/);
+  assert.equal(await cancelled.locator('..').getByRole('button',{name:'فتح استلام '+first,exact:true}).count(),0);
+  await panel.getByRole('button',{name:'فتح استلام '+second,exact:true}).first().waitFor();
+  console.log('PASS multi-line purchase, lost-response recovery and cancelled remainder readback');
  }finally{await browser.close()}
 }
 verify().catch(e=>{console.error('Purchase batches browser:',e.message);process.exitCode=1});

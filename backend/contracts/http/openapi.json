@@ -37598,7 +37598,8 @@
           "stockId",
           "quantity",
           "unit",
-          "received"
+          "received",
+          "cancelled"
         ],
         "properties": {
           "orderId": {
@@ -37627,6 +37628,12 @@
             "maxLength": 40
           },
           "received": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "cancelled": {
             "type": "integer",
             "format": "int32",
             "minimum": 0,

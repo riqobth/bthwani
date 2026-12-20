@@ -74,8 +74,8 @@ export function PurchaseBatchesPanel({items,actions,busy,onStock}:{items:Catalog
   {rows?.map(b=><Stack key={b.id} gap="xs">
    <Body emphasis="strong">{b.supplier}</Body>
    {b.lines.map(l=><Stack key={l.orderId} gap="xs">
-    <Body>{items.find(i=>i.id===l.itemId)?.title??l.itemId} · استُلم {l.received} من {l.quantity} {l.unit}</Body>
-    {l.received<l.quantity&&items.some(i=>i.id===l.itemId)?<Button variant="ghost" disabled={busy||running} onPress={()=>onStock(l.itemId)}>فتح استلام {items.find(i=>i.id===l.itemId)?.title}</Button>:null}
+    <Body>{items.find(i=>i.id===l.itemId)?.title??l.itemId} · استُلم {l.received} من {l.quantity} {l.unit}{l.cancelled?' · أُلغي '+l.cancelled:''}</Body>
+    {l.received+l.cancelled<l.quantity&&items.some(i=>i.id===l.itemId)?<Button variant="ghost" disabled={busy||running} onPress={()=>onStock(l.itemId)}>فتح استلام {items.find(i=>i.id===l.itemId)?.title}</Button>:null}
    </Stack>)}
   </Stack>)}
   {rows&&rows.length>0&&rows.length%50===0?<Button variant="ghost" disabled={busy||running} onPress={()=>void load(rows.at(-1)?.id)}>دفعات أقدم</Button>:null}

@@ -2820,3 +2820,17 @@ test('purchase cancellation validates scope and rejects malformed receipts',asyn
   assert.equal(blocked.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('purchase batch readback validates cancelled quantities',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const line={orderId:id,stockId:id,itemId:7,quantity:5,received:2,cancelled:3,unit:'قطعة'};
+ const batch={id,requestId:id,storeId:7,supplierId:id,supplier:'مورد',lines:[line]};
+ try{
+  const api=client('browser');
+  fixture([batch]);assert.deepEqual(await api.purchaseBatches(browser,7),[batch]);
+  for(const cancelled of [undefined,-1,0.5,4]){
+   fixture([{...batch,lines:[{...line,cancelled}]}]);
+   await assert.rejects(api.purchaseBatches(browser,7),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});

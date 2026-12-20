@@ -20,7 +20,7 @@ function parseBatch(v:unknown,id:number):PurchaseBatch{
  const items=new Set<number>(),orders=new Set<string>();
  for(const l of v.lines){
   if(!record(l)||!storeId(l.itemId)||!isNonNilUuid(l.orderId)||!isNonNilUuid(l.stockId)||!quantity(l.quantity)||
-   typeof l.received!=='number'||!Number.isSafeInteger(l.received)||l.received<0||l.received>l.quantity||
+   typeof l.received!=='number'||!Number.isSafeInteger(l.received)||l.received<0||typeof l.cancelled!=='number'||!Number.isSafeInteger(l.cancelled)||l.cancelled<0||l.received+l.cancelled>l.quantity||
    typeof l.unit!=='string'||!l.unit||Array.from(l.unit).length>40||!validDraftText(l.unit)||
    items.has(l.itemId)||orders.has(l.orderId))throw new ServiceError(503);
   items.add(l.itemId);orders.add(l.orderId);
@@ -44,7 +44,7 @@ export function purchaseBatchOperations({api,headers,writeHeaders,bounded}:Clien
    if(!r.response.ok)throw new ServiceError(r.response.status);
    const out=parseBatch(r.data,id);
    if(out.requestId!==body.requestId||out.supplierId!==body.supplierId||out.lines.length!==body.lines.length||
-    out.lines.some(l=>l.received!==0||!body.lines.some(x=>x.itemId===l.itemId&&x.quantity===l.quantity)))throw new ServiceError(503);
+    out.lines.some(l=>l.received!==0||l.cancelled!==0||!body.lines.some(x=>x.itemId===l.itemId&&x.quantity===l.quantity)))throw new ServiceError(503);
    return out;
   })
  };
