@@ -925,6 +925,39 @@ try:
         with (SOURCE.parent/"tests/synthetic_agreement_preview.sql").open() as fixture:
             preview_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Synthetic agreement previews preserve exact amounts, authorization and ledger",preview_fixture.returncode==0)
+        # Seed old reviews before applying the binding migration in this disposable database.
+        seed=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],input="""
+            INSERT INTO identity.people(id) VALUES (92501);
+            INSERT INTO identity.identity_links(provider_subject,person_id)
+            VALUES ('92501000-0000-4000-8000-000000000001',92501);
+            INSERT INTO fulfillment.captains(person_id,active) VALUES (92501,true);
+            SELECT fulfillment.upsert_captain_vehicle('92501000-0000-4000-8000-000000000001','car','A-1','Toyota','Red',0);
+            SELECT fulfillment.upsert_captain_vehicle_document('92501000-0000-4000-8000-000000000001','insurance','INS-1',NULL,0);
+            SELECT fulfillment.operator_review_vehicle_document(92501,'insurance',1,'verified','old');
+            SELECT fulfillment.upsert_captain_vehicle_document('92501000-0000-4000-8000-000000000001','driver_license','LIC-1',NULL,0);
+            SELECT fulfillment.operator_review_vehicle_document(92501,'driver_license',1,'verified','license');
+        """,text=True,capture_output=True,timeout=30)
+        check("Seed historical vehicle reviews before binding migration",seed.returncode==0)
+        result=finish(start(migrations,125))
+        if result[0]: print("Vehicle review integrity migration diagnostic",result[2][-2000:],flush=True)
+        check("v125 installs vehicle review integrity",result[0]==0 and version()=="125")
+        with (SOURCE.parent/"tests/vehicle_document_review_integrity.sql").open() as fixture:
+            integrity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle review binding preserves history and rejects stale revisions",integrity_fixture.returncode==0)
+        # Hold the vehicle lock while a stale Operator review attempts to proceed.
+        vehicle_writer=sp.Popen(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "BEGIN; SELECT fulfillment.upsert_captain_vehicle('92501000-0000-4000-8000-000000000001','car','C-3','Toyota','Red',1); SELECT pg_sleep(4); COMMIT;"],
+            stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        children.append(vehicle_writer)
+        wait(lambda: sleeping()=="1")
+        stale_review=sp.run(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "DO $$ BEGIN BEGIN PERFORM fulfillment.operator_review_vehicle_document(92501,'insurance',3,'verified',''); "
+            "RAISE EXCEPTION 'stale review accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END; END $$;"],
+            capture_output=True,text=True,timeout=20)
+        writer_out,writer_err=vehicle_writer.communicate(timeout=20)
+        check("Concurrent vehicle change rejects stale document review",
+              vehicle_writer.returncode==0 and stale_review.returncode==0 and
+              sql("SELECT verification_state='pending' AND revision=4 FROM fulfillment.captain_vehicle_documents WHERE captain_person_id=92501 AND doc_type='insurance'")=="t")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ServiceError,
   type CaptainVehicleDocument,
@@ -44,6 +44,7 @@ type Props = {
 };
 
 export function VehicleDocumentsPanel({ client, session }: Props) {
+  const requestVersion = useRef(0);
   const [docs, setDocs] = useState<CaptainVehicleDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingType, setSavingType] = useState<CaptainVehicleDocumentType | null>(null);
@@ -57,20 +58,22 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
   const current = byType.get(selectedType);
 
   const load = useCallback(async () => {
+    const request = ++requestVersion.current;
     setLoading(true);
     setError('');
     try {
       const list = await client.captainVehicleDocuments(session);
-      setDocs(list);
+      if (request === requestVersion.current) setDocs(list);
     } catch {
-      setError('تعذّر تحميل وثائق تأهيل المركبة.');
+      if (request === requestVersion.current) setError('تعذّر تحميل وثائق تأهيل المركبة.');
     } finally {
-      setLoading(false);
+      if (request === requestVersion.current) setLoading(false);
     }
   }, [client, session]);
 
   useEffect(() => {
     void load();
+    return () => { requestVersion.current++; };
   }, [load]);
 
   useEffect(() => {
@@ -122,7 +125,7 @@ export function VehicleDocumentsPanel({ client, session }: Props) {
         <Badge tone={docs.length ? 'accent' : 'neutral'}>{`${docs.length} / ${docTypes.length}`}</Badge>
       </Row>
       <Body color="muted">
-        أضف بيانات الرخصة والاستمارة والتأمين لمراجعة المشغل. تعديل أي وثيقة يعيد حالتها إلى «قيد المراجعة».
+        أضف بيانات الرخصة والاستمارة والتأمين لمراجعة المشغل. تغيير نوع المركبة أو لوحتها أو موديلها يعيد مراجعة الاستمارة والتأمين.
       </Body>
       {loading ? (
         <SkeletonCard lines={2} />

@@ -168,7 +168,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
-      {vehicle ? <VehicleDocumentsPanel client={client} session={session} /> : null}
+      {vehicle ? <VehicleDocumentsPanel key={vehicle.revision} client={client} session={session} /> : null}
     </Stack>
   );
 }

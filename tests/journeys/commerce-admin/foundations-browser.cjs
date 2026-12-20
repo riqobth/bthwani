@@ -155,6 +155,30 @@ async function verify(){
   await captain.getByText('موثقة',{exact:true}).waitFor();
   console.log('PASS Captain vehicle revision resets rejection and Operator verification reaches the owner');
 
+  const docs=captain.getByTestId('captain-vehicle-documents-panel');
+  await docs.getByRole('button',{name:'التأمين',exact:true}).click();
+  await docs.getByLabel('رقم الوثيقة',{exact:true}).fill('INS-FLEET');
+  await docs.getByRole('button',{name:'حفظ الوثيقة',exact:true}).click();
+  await docs.getByText(/تم حفظ «التأمين»/).waitFor();
+  await click(review,'تحديث الوثائق');
+  const insurance=review.getByRole('row').filter({has:review.getByText('INS-FLEET',{exact:true})});
+  await insurance.getByRole('button',{name:'اعتماد',exact:true}).click();
+  await insurance.getByText('موثقة',{exact:true}).waitFor();
+  await insurance.getByRole('button',{name:'رفض',exact:true}).click();
+  const documentDialog=review.getByRole('dialog');
+  await documentDialog.getByPlaceholder(/سبب/).fill('مراجعة قديمة');
+  await captain.getByLabel('رقم اللوحة',{exact:true}).fill('FLEET88');
+  const refreshedDocs=captain.waitForResponse(r=>new URL(r.url()).pathname==='/captain/vehicle/documents'&&r.request().method()==='GET');
+  await click(captain,'تحديث بيانات المركبة');
+  assert.equal((await refreshedDocs).status(),200);
+  await docs.getByRole('button',{name:/التأمين.*قيد المراجعة/}).waitFor();
+  await docs.getByRole('button',{name:/التأمين/}).click();
+  await docs.getByText('النسخة #3',{exact:true}).waitFor();
+  await documentDialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
+  await review.getByText('تغيّرت بيانات الوثيقة. تم تحديث القائمة.',{exact:true}).waitFor();
+  await insurance.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+  console.log('PASS Vehicle change refreshes Captain documents and rejects stale Operator review');
+
   const oversight='/operator/promotions/coupons';
   await review.route(u=>u.pathname===oversight,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
   await review.evaluate(()=>{location.hash='#/promotions';});
