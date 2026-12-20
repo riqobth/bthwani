@@ -5190,6 +5190,11 @@ export interface components {
             note: string;
             variant: components["schemas"]["SharedCatalogueVariant"] | null;
             promotionVariants: components["schemas"]["SharedCatalogueVariant"][] | null;
+            promotionImages: {
+                /** Format: int64 */
+                variantId: number;
+                digest: string;
+            }[] | null;
         };
         CatalogueProposalPage: components["schemas"]["CatalogueProposal"][];
         CatalogueProposalDecision: {

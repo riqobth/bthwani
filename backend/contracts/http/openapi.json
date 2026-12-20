@@ -35317,7 +35317,8 @@
           "state",
           "note",
           "variant",
-          "promotionVariants"
+          "promotionVariants",
+          "promotionImages"
         ],
         "properties": {
           "id": {
@@ -35402,6 +35403,30 @@
             "nullable": true,
             "items": {
               "$ref": "#/components/schemas/SharedCatalogueVariant"
+            }
+          },
+          "promotionImages": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "variantId",
+                "digest"
+              ],
+              "properties": {
+                "variantId": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^([0-9a-f]{64})?$"
+                }
+              }
             }
           }
         }

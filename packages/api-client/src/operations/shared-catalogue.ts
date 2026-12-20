@@ -36,6 +36,12 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
   if(v.promotionVariants!==null){
    if(!Array.isArray(v.promotionVariants)||!v.promotionVariants.length||v.scope!=='shared'||
     v.promotionVariants.some(x=>variant(x).scopeStoreId!==v.storeId))throw new ServiceError(503);
+   const variants=v.promotionVariants;
+   if(!Array.isArray(v.promotionImages)||v.promotionImages.length!==variants.length||
+    v.promotionImages.some((image,i)=>!record(image)||image.variantId!==variants[i]?.variantId||
+     typeof image.digest!=='string'||(image.digest!==''&&!/^[0-9a-f]{64}$/.test(image.digest))))throw new ServiceError(503);
+  }else if(v.promotionImages!==null){
+   throw new ServiceError(503);
   }
   if(v.state==='approved'){
    const row=variant(v.variant);

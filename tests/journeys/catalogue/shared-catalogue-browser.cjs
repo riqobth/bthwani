@@ -152,6 +152,14 @@ async function main(){
   await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
   await op.getByRole('button',{name:'اعتماد وإنشاء',exact:true}).click();
   await proposalRow.waitFor({state:'hidden'});
+  await op.getByRole('button',{name:'جميع الاقتراحات',exact:true}).click();
+  await proposalRow.getByRole('button',{name:'الصورة',exact:true}).click();
+  await op.getByRole('dialog').locator('input[type=file]').setInputFiles({name:'sample.png',mimeType:'image/png',
+   buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEUlEQVR4nGP4z8AARGDiPwMAHfAD/aAzCYkAAAAASUVORK5CYII=','base64')});
+  await op.getByRole('button',{name:'حفظ الصورة',exact:true}).click();
+  await op.getByText('تم حفظ الصورة.',{exact:true}).waitFor();
+  await op.getByRole('dialog').getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  await op.getByRole('button',{name:'قيد المراجعة',exact:true}).click();
   await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
   await m.getByRole('button',{name:'استخدام المنتج المعتمد',exact:true}).click();
   await m.getByText('خاص بمتجرك',{exact:true}).first().waitFor();
@@ -169,8 +177,24 @@ async function main(){
   await m.getByText('أُرسل طلب نشر المنتج للمراجعة.').waitFor();
   await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
   proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'}).filter({hasText:'قيد المراجعة'});
+  let releaseImage;
+  const imageGate=new Promise(resolve=>{releaseImage=resolve});
+  await op.route('**/operator/catalogue/variants/*/image',async route=>{await imageGate;await route.continue()});
+  const imageRequested=op.waitForRequest(r=>r.url().includes('/operator/catalogue/variants/')&&r.url().endsWith('/image'));
   await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
+  await imageRequested;
+  assert.equal(await op.getByRole('button',{name:'اعتماد النشر',exact:true}).isDisabled(),true);
+  releaseImage();
   await op.getByText('طلب نشر المنتج الخاص بجميع متغيراته وصوره',{exact:true}).waitFor();
+  await op.getByAltText('صورة المتغير المطلوب نشره').waitFor();
+  const imageWidth=await op.getByAltText('صورة المتغير المطلوب نشرها').evaluate(async image=>{
+   await image.decode();return image.naturalWidth;
+  });
+  assert.ok(imageWidth>0);
+  await op.getByRole('button',{name:'اعتماد النشر',exact:true}).click({trial:true});
+  if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({
+   path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/promotion-review.png',animations:'disabled'
+  });
   await op.getByRole('button',{name:'اعتماد النشر',exact:true}).click();
   await proposalRow.waitFor({state:'hidden'});
   await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
