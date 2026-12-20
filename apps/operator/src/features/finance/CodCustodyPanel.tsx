@@ -86,7 +86,7 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
     }
   }
 
-  const openRows = rows.filter((r) => r.status === "collected");
+  const openRows = rows.filter((r) => r.status === "collected" && r.collectionMode !== "retain");
   const columns: ColumnsType<CodCustodyRecord> = [
     { title: "الطلب", dataIndex: "orderId", key: "orderId", render: (id: number) => `#${id}` },
     { title: "الكابتن", dataIndex: "captainPersonId", key: "captainPersonId", render: (id: number) => `#${id}` },
@@ -101,7 +101,7 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
       key: "status",
       render: (_, r) => (
         <Tag color={r.status === "handed_over" ? "success" : "warning"}>
-          {r.status === "handed_over" ? "تم التسليم" : "في عهدة الكابتن"}
+          {r.collectionMode === "retain" ? "يحتفظ الكابتن بالنقد" : r.status === "handed_over" ? "تم التسليم" : "في عهدة الكابتن"}
         </Tag>
       ),
     },
@@ -121,7 +121,9 @@ export function CodCustodyPanel({ client, session, onUnauthorized, onForbidden }
       title: "إجراء",
       key: "action",
       render: (_, r) =>
-        r.status === "collected" ? (
+        r.collectionMode === "retain" ? (
+          <Typography.Text type="secondary">لا يتطلب تسليماً نقدياً</Typography.Text>
+        ) : r.status === "collected" ? (
           <Popconfirm
             title="تأكيد استلام النقد من الكابتن"
             description={`سيتم ترحيل ${formatMoney(r.amountMinor, r.currency)} من حساب عهدة الكابتن إلى المقاصة.`}

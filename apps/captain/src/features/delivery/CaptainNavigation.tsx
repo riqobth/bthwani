@@ -35,7 +35,7 @@ export function CaptainNavigation({page,onPage}:{page:CaptainPage;onPage:(p:Capt
 }
 export function CaptainHeading({page}:{page:CaptainPage}){
  return <Stack gap="xs"><Title>{page==='account'?'الحساب':page==='rides'?'رحلات الركاب':page==='parcels'?'الطرود':page==='cod'?'العهدة النقدية':page==='history'?'سجل المهام':page==='vehicle'?'المركبة':'مركز المهمة'}</Title>
-  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='cod'?'أكّد استلام النقد للطلبات المسلّمة وتابع حالة تسليمه للمشغل.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
+  <Body color="muted">{page==='account'?'إدارة حسابك وأمان تسجيل الدخول.':page==='rides'?'تابع طلبات نقل الركاب ورحلاتك الحالية.':page==='parcels'?'اقبل طلبات توصيل الطرود وحدث حالتها.':page==='cod'?'أكّد استلام النقد وتابع التغطية وحالة العهدة.':page==='history'?'راجع مهام التوصيل التي أكملتها.':page==='vehicle'?'إدارة بيانات مركبتك وحالة توثيقها.':'تابع مهامك وحالة استقبال العروض.'}</Body></Stack>;
 }
 
 export function CaptainTabBar({page,onPage}:{page:CaptainPage;onPage:(p:CaptainPage)=>void}){

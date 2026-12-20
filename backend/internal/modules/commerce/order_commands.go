@@ -129,6 +129,10 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	if input.CouponCode != nil {
 		couponCode = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*input.CouponCode)), Valid: true}
 	}
+	tender := "wallet"
+	if input.PaymentMode != nil {
+		tender = string(*input.PaymentMode)
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -142,6 +146,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		DeliverySource:  deliverySource,
 		PickupBranch:    branch, PickupRevision: pickupRevision,
 		CouponCode: couponCode,
+		Tender:     tender,
 	})
 	var pgErr *pgconn.PgError
 	switch {

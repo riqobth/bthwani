@@ -2,14 +2,14 @@ package commerce
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"strconv"
-
-	"encoding/json"
 	"strings"
+	"unicode/utf8"
+
 	"github.com/google/uuid"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
-	"unicode/utf8"
 )
 
 func validCouponCodeSyntax(code string) bool {
@@ -29,7 +29,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -81,6 +81,16 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	}
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
+	}
+	if raw, found := fields["paymentMode"]; found {
+		value, ok := raw.(string)
+		mode := httpapi.CreateOrderInputPaymentMode(value)
+		if !ok || !mode.Valid() || (mode == httpapi.CreateOrderInputPaymentModeCash &&
+			(out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
+				out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani)) {
+			return out, nil, nil, false
+		}
+		out.PaymentMode = &mode
 	}
 
 	if raw, found := fields["pickupSelection"]; found {
@@ -150,6 +160,7 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		RequestId:           reqID,
 		StoreId:             storeID,
 		Items:               items,
+		PaymentMode:         out.PaymentMode,
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,

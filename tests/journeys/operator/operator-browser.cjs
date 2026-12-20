@@ -436,6 +436,18 @@ async function verify() {
    return;
   }
 
+  if (process.argv[2] === '--platform-cash') {
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const panel=page.getByRole('region',{name:'تسوية عهدة الدفع عند الاستلام (COD)'});
+   const row=panel.getByRole('row').filter({has:page.getByRole('cell',{name:'#'+nonOperatorCreds,exact:true})});
+   await row.getByText('يحتفظ الكابتن بالنقد',{exact:true}).waitFor();
+   await row.getByText('لا يتطلب تسليماً نقدياً',{exact:true}).waitFor();
+   assert.equal(await row.getByRole('button',{name:'تأكيد تسليم النقد'}).count(),0);
+   console.log('PASS Operator reads retained cash without a handover action');
+   return;
+  }
+
   if (process.argv[2] === '--order-terms' || process.argv[2] === '--recorded-cash-settlement') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);

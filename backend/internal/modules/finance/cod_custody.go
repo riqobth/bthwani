@@ -24,6 +24,9 @@ func decodeCodRequest(body io.Reader) (uuid.UUID, bool) {
 }
 
 func validCodCustodyRecord(rec httpapi.CodCustodyRecord) bool {
+	if rec.CollectionMode != nil && (*rec.CollectionMode != httpapi.Retain || rec.Status != httpapi.Collected) {
+		return false
+	}
 	if !httpapi.ValidSafeID(rec.OrderId) || !httpapi.ValidSafeID(rec.CaptainPersonId) ||
 		!httpapi.ValidSafeID(rec.StoreId) || !httpapi.ValidSafeID(rec.AmountMinor) ||
 		!httpapi.ValidSafeID(rec.CollectEntryId) || !rec.Status.Valid() ||
@@ -91,6 +94,14 @@ func validCaptainCodSummaryBytes(raw []byte) bool {
 	for _, b := range summary.Balances {
 		if len(b.Currency) != 3 || b.BalanceMinor < 0 {
 			return false
+		}
+	}
+	if summary.Coverage != nil {
+		for _, b := range *summary.Coverage {
+			if len(b.Currency) != 3 || b.AvailableMinor < 0 || b.ReservedMinor < 0 ||
+				b.AvailableMinor > 9007199254740991 || b.ReservedMinor > 9007199254740991 {
+				return false
+			}
 		}
 	}
 	for _, p := range summary.PendingOrders {

@@ -25350,6 +25350,11 @@
           "items"
         ],
         "properties": {
+          "paymentMode": {
+            "type": "string",
+            "enum": ["wallet", "cash"],
+            "description": "Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior."
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -26360,7 +26365,8 @@
           "paymentMode": {
             "type": "string",
             "enum": [
-              "wallet"
+              "wallet",
+              "cash"
             ]
           },
           "rounding": {
@@ -27006,6 +27012,10 @@
           "items"
         ],
         "properties": {
+          "paymentMode": {
+            "type": "string",
+            "enum": ["wallet", "cash"]
+          },
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -31462,6 +31472,11 @@
           "collectedAt"
         ],
         "properties": {
+          "collectionMode": {
+            "type": "string",
+            "enum": ["retain"],
+            "description": "Platform Captain retains cash. Omission preserves the historical handover model."
+          },
           "orderId": {
             "type": "integer",
             "format": "int64",
@@ -31575,6 +31590,16 @@
           }
         }
       },
+      "CodCoverageBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["currency", "availableMinor", "reservedMinor"],
+        "properties": {
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "availableMinor": { "type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991 },
+          "reservedMinor": { "type": "integer", "format": "int64", "minimum": 0, "maximum": 9007199254740991 }
+        }
+      },
       "CaptainCodCustodySummary": {
         "type": "object",
         "additionalProperties": false,
@@ -31584,6 +31609,10 @@
           "records"
         ],
         "properties": {
+          "coverage": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CodCoverageBalance" }
+          },
           "balances": {
             "type": "array",
             "items": {

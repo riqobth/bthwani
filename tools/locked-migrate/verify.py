@@ -998,6 +998,57 @@ try:
         with (SOURCE.parent/"tests/vehicle_inspection_history.sql").open() as fixture:
             history=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Vehicle inspection history preserves scope, ordering and complete pages",history.returncode==0)
+        result=finish(start(migrations,130))
+        if result[0]: print("Platform cash coverage migration diagnostic",result[2][-2000:],flush=True)
+        check("v130 installs platform Captain cash coverage",result[0]==0 and version()=="130")
+        with (SOURCE.parent/"tests/platform_captain_cash_coverage.sql").open() as fixture:
+            cash=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Platform cash coverage preserves selection, assignment, settlement and replay",cash.returncode==0)
+        with (SOURCE.parent/"tests/platform_captain_cash_coverage.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","cash_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Platform cash concurrency fixture committed in disposable database",setup.returncode==0)
+        def cash_writer(query):
+            proc=sp.Popen(["docker","exec",name,"psql","-XAtq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",query],
+                          stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            children.append(proc)
+            return proc
+        first="(SELECT id FROM commerce.orders WHERE request_id='93003000-0000-4000-8000-000000000011')"
+        second="(SELECT id FROM commerce.orders WHERE request_id='93003000-0000-4000-8000-000000000012')"
+        captain="'93004000-0000-4000-8000-000000000001'"
+        customer="'93003000-0000-4000-8000-000000000001'"
+        merchant="'93002000-0000-4000-8000-000000000001'"
+        def cash_transition(subject,order,action,extra="NULL"):
+            return f"SELECT fulfillment.transition({subject},{order},(SELECT revision FROM commerce.orders WHERE id={order}),'{action}',{extra})"
+        sql(f"UPDATE fulfillment.deliveries SET offer_expires_at=clock_timestamp()+interval '2 seconds' WHERE order_id={first}")
+        account_lock=cash_writer("BEGIN; SELECT id FROM finance.accounts WHERE owner_type='captain' AND owner_id=93004 AND account_kind='available' AND currency='YER' FOR UPDATE; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        expired_claim=cash_writer(cash_transition(captain,first,"claim"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        lock_result,expired=finish(account_lock),finish(expired_claim)
+        check("Offer expiry during coverage contention releases the reservation",lock_result[0]==expired[0]==0 and expired[1].strip()=="-1" and
+              sql(f"SELECT count(*) FROM finance.cod_reservations WHERE order_id={first} AND state='reserved'")=="0")
+        sql(cash_transition(customer,first,"request"))
+        claim1=cash_writer("BEGIN; "+cash_transition(captain,first,"claim")+"; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        claim2=cash_writer(cash_transition(captain,second,"claim"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        check("Concurrent platform cash claim waits for the coverage account",claim1.poll() is None and claim2.poll() is None)
+        c1,c2=finish(claim1),finish(claim2)
+        check("Concurrent platform claims cannot oversubscribe coverage",c1[0]==c2[0]==0 and c2[1].strip()=="-1" and
+              sql("SELECT sum(amount_minor) FROM finance.cod_reservations WHERE captain_person_id=93004 AND state='reserved'")=="500")
+        sql(cash_transition(merchant,first,"authorize",f"(SELECT store_id FROM commerce.orders WHERE id={first})"))
+        sql(cash_transition(captain,first,"pickup"))
+        sql(cash_transition(customer,first,"receive"))
+        collect=f"SELECT finance.record_cod_collection({captain},{first},'93004000-0000-4000-8000-000000000099')"
+        collect1=cash_writer("BEGIN; "+collect+"; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        collect2=cash_writer(collect)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%finance.record_cod_collection%'")=="1")
+        t1,t2=finish(collect1),finish(collect2)
+        check("Concurrent platform cash collection returns the original receipt once",t1[0]==t2[0]==0 and
+              t1[1].strip()==t2[1].strip() and
+              sql(f"SELECT count(*) FROM finance.cod_custody WHERE order_id={first}")=="1" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='captain' AND owner_id=93004 AND account_kind='available' AND currency='YER'")=="250")
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

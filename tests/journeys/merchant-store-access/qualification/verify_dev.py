@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1411,6 +1411,64 @@ try:
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--agreement-preview'],input=json.dumps([url,c[2:],f_store_id]),text=True,timeout=100,check=True)
      check('Operator preview browser handles failure, retry and changed inputs',True)
+   elif mode=='platform-cash':
+    stage='synthetic platform cash coverage through HTTP and Captain workspace'
+    check('Captain admitted and available',
+      call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200 and
+      call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
+    sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
+      VALUES ('a1300000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','cash','truncate_minor',tstzrange(now()-interval '1 hour',now()+interval '1 day','[)'),'synthetic_preview');
+      INSERT INTO finance.agreement_consents(version_id,person_id,evidence_ref) VALUES ('a1300000-0000-4000-8000-000000000001',1,gen_random_uuid());
+      INSERT INTO finance.agreement_reviews(version_id,consenting_person_id,reviewer_person_id,evidence_ref) VALUES ('a1300000-0000-4000-8000-000000000001',1,3,gen_random_uuid());
+      INSERT INTO finance.agreement_activations(version_id,store_id,currency,effective,activated_by,evidence_ref)
+        SELECT id,store_id,currency,effective,3,gen_random_uuid() FROM finance.store_agreement_versions WHERE id='a1300000-0000-4000-8000-000000000001';
+      DO $$ DECLARE a bigint; clearing bigint; e bigint; BEGIN
+        a:=finance.ensure_account('captain',3,'available','YER');
+        clearing:=finance.ensure_account('platform',0,'clearing','YER');
+        e:=finance.next_entry('fixture_cash_coverage','topup',3,'YER',750);
+        INSERT INTO finance.postings(entry_id,account_id,amount_minor) VALUES(e,clearing,-750),(e,a,750);
+        UPDATE finance.accounts SET balance_minor=balance_minor-750 WHERE id=clearing;
+        UPDATE finance.accounts SET balance_minor=balance_minor+750 WHERE id=a;
+      END $$;""")
+    payload={'requestId':'a1300000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery',
+      'deliverySource':'bthwani','paymentMode':'cash','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
+      'items':[{'itemId':f_item['id'],'quantity':1}]}
+    check('conflicting wallet selection does not create an order',
+      call(url,'/orders','POST',{**payload,'paymentMode':'wallet'},token(b[1]))[0]==409)
+    st,order=call(url,'/orders','POST',payload,token(b[1]))
+    check('eligible cash order is created and replayable',st==200 and call(url,'/orders','POST',payload,token(b[1]))==(st,order))
+    oid=order['id']
+    def cash_step(action,revision):
+     return call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':str(revision)},token(a[1]))[0]
+    def cash_delivery(who,action,revision,**extra):
+     return call(url,f'/orders/{oid}/delivery','POST',{'action':action,'revision':str(revision),**extra},token(who[1]))[0]
+    check('cash order prepared and assigned with coverage',
+      cash_step('accept',1)==cash_step('mark_ready',2)==cash_delivery(b,'request',3)==cash_delivery(c,'claim',4)==200 and
+      get('/captain/cod-custody',c[1])[1]['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':250}])
+    check('cash pickup authorized',cash_step('authorize',5)==cash_delivery(c,'pickup',6)==200)
+    proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
+    check('Customer confirms delivery',cash_delivery(b,'receive',7,handoffCode=proof)==200)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-cash-browser.cjs'],
+       input=json.dumps([url,c[2:],oid]),text=True,timeout=100,check=True)
+     check('Captain browser confirms cash and reads retained balance',True)
+    else:
+     check('Captain confirms cash through HTTP',
+       call(url,f'/captain/deliveries/{oid}/cod-collect','POST',{'requestId':'a1300000-0000-4000-8000-000000000003'},token(c[1]))[0]==200)
+    summary=get('/captain/cod-custody',c[1])[1]
+    check('retained collection and coverage are private and durable',
+      summary['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':0}] and
+      summary['records'][0]['collectionMode']=='retain' and get('/captain/cod-custody',b[1])[0]==404)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--platform-cash'],
+       input=json.dumps([url,c[2:],oid]),text=True,timeout=100,check=True)
+     check('Operator browser preserves cash retention without handover',True)
+    check('physical handover is rejected',
+      call(url,f'/operator/cod-custody/{oid}/handover','POST',{'requestId':'a1300000-0000-4000-8000-000000000004'},token(c[1]))[0] in (404,409))
+    st,settled=call(url,f'/operator/orders/{oid}/settle','POST',None,token(c[1]))
+    check('allocation posts once under captured terms',st==200 and settled['referenceId']==oid and
+      call(url,f'/operator/orders/{oid}/settle','POST',None,token(c[1]))==(st,settled) and
+      get(f'/orders/{oid}',b[1],{'X-BTHWANI-Order-Payment':'cash-custody-v1'})[1]['paymentStatus']=='settled')
    elif mode=='settlement':
     stage='focused Operator readback of synthetic settlement'
     check('explicit synthetic zero commission fixture',call(url,f'/operator/stores/{f_store_id}/commission','PUT',{'commissionBps':0},token(c[1]))[0]==200)

@@ -80,12 +80,12 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 }
 
 const createOrder = `-- name: CreateOrder :one
-SELECT commerce.create_order_with_coupon($1::uuid, $2::bigint,
+SELECT commerce.create_order_with_tender($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
  $6::text, $7::bigint,
  $8::text, $9::text,
  $10::text,$11::uuid,$12::bigint,
- $13::text)::bigint AS order_id
+ $13::text, $14::text)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
@@ -102,6 +102,7 @@ type CreateOrderParams struct {
 	PickupBranch    pgtype.UUID
 	PickupRevision  pgtype.Int8
 	CouponCode      pgtype.Text
+	Tender          string
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -119,6 +120,7 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.PickupBranch,
 		arg.PickupRevision,
 		arg.CouponCode,
+		arg.Tender,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)

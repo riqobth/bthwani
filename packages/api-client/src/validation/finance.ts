@@ -104,7 +104,7 @@ export function parseMerchantAgreementVersions(value:unknown,id:number):Merchant
   if(!record(v)||Array.isArray(v)||Object.keys(v).length!==14||
    !isNonNilUuid(v.versionId)||v.storeId!==id||
    typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)||!isValidBps(v.commissionBps)||
-   v.commissionBasis!=='order_total'||v.collector!=='platform'||v.paymentMode!=='wallet'||
+   v.commissionBasis!=='order_total'||v.collector!=='platform'||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash')||
    v.rounding!=='truncate_minor'||v.scope!=='synthetic_preview'||
    typeof v.effectiveFrom!=='string'||typeof v.effectiveUntil!=='string'||
    !Number.isFinite(Date.parse(v.effectiveFrom))||!Number.isFinite(Date.parse(v.effectiveUntil))||
@@ -186,6 +186,7 @@ export function parseCodCustodyRecord(value:unknown):CodCustodyRecord{
   !storeId(value.amountMinor)||!storeId(value.collectEntryId)||
   (value.status!=='collected'&&value.status!=='handed_over')||
   typeof value.collectedAt!=='string'||!Number.isFinite(Date.parse(value.collectedAt)))throw new ServiceError(503);
+ if(value.collectionMode!==undefined&&(value.collectionMode!=='retain'||value.status!=='collected'))throw new ServiceError(503);
  const handoverEntryId=value.handoverEntryId===undefined?null:value.handoverEntryId;
  const handedOverAt=value.handedOverAt===undefined?null:value.handedOverAt;
  if(value.status==='handed_over'){
@@ -194,6 +195,7 @@ export function parseCodCustodyRecord(value:unknown):CodCustodyRecord{
   throw new ServiceError(503);
  }
  return {
+  ...(value.collectionMode==='retain'?{collectionMode:'retain' as const}:{}),
   orderId:value.orderId,
   captainPersonId:value.captainPersonId,
   storeId:value.storeId,
@@ -226,5 +228,13 @@ export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySu
   return {orderId:p.orderId,storeId:p.storeId,currency:p.currency,totalMinor:p.totalMinor};
  });
  const records=parseCodCustodyRecords(value.records);
- return {balances,pendingOrders,records};
+ if(value.coverage===undefined)return {balances,pendingOrders,records};
+ if(!Array.isArray(value.coverage))throw new ServiceError(503);
+ const coverage=value.coverage.map(b=>{
+  if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||
+   !nonnegativeMinor(b.availableMinor)||!nonnegativeMinor(b.reservedMinor))throw new ServiceError(503);
+  return {currency:b.currency,availableMinor:b.availableMinor,reservedMinor:b.reservedMinor};
+ });
+ if(new Set(coverage.map(b=>b.currency)).size!==coverage.length)throw new ServiceError(503);
+ return {balances,pendingOrders,records,coverage};
 }

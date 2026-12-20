@@ -2888,6 +2888,11 @@ export interface components {
             serviceAreaName: string;
         };
         CreateOrderInput: {
+            /**
+             * @description Explicit tender selection. Cash requires eligible synthetic terms and platform delivery. Omission preserves wallet behavior.
+             * @enum {string}
+             */
+            paymentMode?: "wallet" | "cash";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -3157,7 +3162,7 @@ export interface components {
             /** @enum {string} */
             collector: "platform";
             /** @enum {string} */
-            paymentMode: "wallet";
+            paymentMode: "wallet" | "cash";
             /** @enum {string} */
             rounding: "truncate_minor";
             /** Format: date-time */
@@ -3326,6 +3331,8 @@ export interface components {
             expected: components["schemas"]["ExpectedOffer"];
         };
         ReviewedCheckoutInput: {
+            /** @enum {string} */
+            paymentMode?: "wallet" | "cash";
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */
@@ -4433,6 +4440,11 @@ export interface components {
             requestId: string;
         };
         CodCustodyRecord: {
+            /**
+             * @description Platform Captain retains cash. Omission preserves the historical handover model.
+             * @enum {string}
+             */
+            collectionMode?: "retain";
             /** Format: int64 */
             orderId: number;
             /** Format: int64 */
@@ -4467,7 +4479,15 @@ export interface components {
             /** Format: int64 */
             balanceMinor: number;
         };
+        CodCoverageBalance: {
+            currency: string;
+            /** Format: int64 */
+            availableMinor: number;
+            /** Format: int64 */
+            reservedMinor: number;
+        };
         CaptainCodCustodySummary: {
+            coverage?: components["schemas"]["CodCoverageBalance"][];
             balances: components["schemas"]["CodCurrencyBalance"][];
             pendingOrders: components["schemas"]["CodPendingOrder"][];
             records: components["schemas"]["CodCustodyRecord"][];

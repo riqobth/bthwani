@@ -87,7 +87,7 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
     }
   }
 
-  const openCount = summary.records.filter((r) => r.status === "collected").length;
+  const openCount = summary.records.filter((r) => r.status === "collected" && r.collectionMode !== "retain").length;
 
   return (
     <Stack gap="lg" testID="captain-cod-custody">
@@ -108,6 +108,22 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
             label={`الرصيد غير المسلّم (${b.currency})`}
             value={formatMoney(b.balanceMinor, b.currency)}
             tone="warning"
+          />
+        ))}
+        {summary.coverage?.map((b) => (
+          <MetricTile
+            key={b.currency}
+            label={`تغطية الطلبات المتاحة (${b.currency})`}
+            value={formatMoney(b.availableMinor, b.currency)}
+            tone="accent"
+          />
+        ))}
+        {summary.coverage?.filter((b) => b.reservedMinor > 0).map((b) => (
+          <MetricTile
+            key={b.currency}
+            label={`تغطية محجوزة للطلبات (${b.currency})`}
+            value={formatMoney(b.reservedMinor, b.currency)}
+            tone="neutral"
           />
         ))}
       </Row>
@@ -159,7 +175,7 @@ export function CodCustodyPanel({ client, session, initialSummary }: Props) {
             <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
               <Body emphasis="strong">{`طلب #${rec.orderId} · ${formatMoney(rec.amountMinor, rec.currency)}`}</Body>
               <Badge tone={rec.status === "handed_over" ? "success" : "warning"}>
-                {rec.status === "handed_over" ? "تم التسليم للمشغل" : "في عهدة الكابتن"}
+                {rec.collectionMode === "retain" ? "النقد يحتفظ به الكابتن" : rec.status === "handed_over" ? "تم التسليم للمشغل" : "في عهدة الكابتن"}
               </Badge>
             </Row>
             <Body size="caption" color="muted">{`تاريخ التحصيل: ${formatDate(rec.collectedAt)} · قيد #${rec.collectEntryId}`}</Body>

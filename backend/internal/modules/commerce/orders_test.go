@@ -36,8 +36,16 @@ func TestDecodeCreateOrder(t *testing.T) {
 	if got, _, _, ok = decodeCreateOrder(strings.NewReader(legacyDelivery)); !ok || got.DeliverySource != nil {
 		t.Fatalf("legacy delivery without a source must retain the Store Captain default: (%+v, %v)", got, ok)
 	}
+	cashDelivery := strings.Replace(validDelivery, `"items":`, `"paymentMode":"cash","items":`, 1)
+	if got, _, _, ok = decodeCreateOrder(strings.NewReader(cashDelivery)); !ok || got.PaymentMode == nil || string(*got.PaymentMode) != "cash" {
+		t.Fatalf("valid platform cash delivery rejected: (%+v, %v)", got, ok)
+	}
 
 	invalid := []string{
+		strings.Replace(cashDelivery, `"bthwani"`, `"store"`, 1),
+		strings.Replace(cashDelivery, `"cash"`, `"unknown"`, 1),
+		strings.Replace(cashDelivery, `"cash"`, `42`, 1),
+		strings.Replace(validPickup, `"items":`, `"paymentMode":"cash","items":`, 1),
 		`{}`,
 		valid + `{}`,
 		strings.Replace(valid, `"items":`, `"extra":1,"items":`, 1),

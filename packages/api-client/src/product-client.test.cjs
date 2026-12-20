@@ -1156,6 +1156,11 @@ test('checkout and orders enforce handover method and delivery destination snaps
 
   result=deliveryBody;
   assert.deepEqual(await api.saveCheckoutAttempt(browser,deliveryBody),deliveryBody);
+  const cashBody={...deliveryBody,paymentMode:'cash'};
+  result=cashBody;
+  assert.deepEqual(await api.saveCheckoutAttempt(browser,cashBody),cashBody);
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,deliverySource:'store'}),rejected(400));
+  await assert.rejects(api.saveCheckoutAttempt(browser,{...cashBody,paymentMode:'other'}),rejected(400));
 
   result=deliveryOrder;
   assert.deepEqual(await api.checkout(browser,deliveryBody),deliveryOrder);
@@ -2548,6 +2553,23 @@ test('COD custody endpoints validate inputs, receipts, and handover states', asy
   const summary = await api.captainCodCustody(browser);
   assert.equal(summary.balances[0].balanceMinor, 2500);
   assert.equal(summary.pendingOrders[0].orderId, 6);
+  const retained = { ...collected, collectionMode: 'retain' };
+  const coverage = [{ currency: 'YER', availableMinor: 250, reservedMinor: 500 }];
+  fixture({ balances: [], pendingOrders: [], records: [retained], coverage });
+  const covered = await api.captainCodCustody(browser);
+  assert.deepEqual(covered.coverage, coverage);
+  assert.equal(covered.records[0].collectionMode, 'retain');
+  for (const invalid of [
+   { ...coverage[0], availableMinor: -1 },
+   { ...coverage[0], reservedMinor: 1.5 },
+  ]) {
+   fixture({ balances: [], pendingOrders: [], records: [], coverage: [invalid] });
+   await assert.rejects(api.captainCodCustody(browser), rejected(503));
+  }
+  fixture({ balances: [], pendingOrders: [], records: [], coverage: [...coverage, ...coverage] });
+  await assert.rejects(api.captainCodCustody(browser), rejected(503));
+  fixture({ ...retained, status: 'handed_over', handoverEntryId: 42, handedOverAt: handed.handedOverAt });
+  await assert.rejects(api.recordCaptainCodCollection(browser, 5, reqId), rejected(503));
   fixture({ ...collected, handoverEntryId: 42 });
   await assert.rejects(api.recordCaptainCodCollection(browser, 5, reqId), rejected(503));
   fixture([collected]);
