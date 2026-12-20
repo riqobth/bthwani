@@ -87,9 +87,13 @@ async function verify(){
   await op.getByText('أدخل قيمة عرض سعر صالحة.',{exact:true}).waitFor();
   await dialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('١٧٥٠');
   await dialog.getByPlaceholder('ملاحظة تشغيلية للعميل').fill('تسعير تجريبي');
+  const deadline=new Date(Date.now()+3*3600000+3600000).toISOString().slice(0,16);
+  await dialog.getByLabel('انتهاء العرض اختياريًا بتوقيت اليمن',{exact:true}).fill(deadline);
   const quote=op.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+id+'/status')&&r.request().method()==='POST');
   await dialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
-  assert.equal((await quote).status(),200);
+  const quoted=await quote;
+  assert.equal(quoted.status(),200);
+  assert.ok((await quoted.json()).quoteExpiresAt);
   await row.getByText('تم التسعير',{exact:true}).waitFor();
   const stale=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/'+id+'/cancel'&&r.request().method()==='POST');
   const card=buyer.getByTestId('customer-parcels-panel');
@@ -97,6 +101,7 @@ async function verify(){
   assert.equal((await stale).status(),409);
   await buyer.getByText('تغيّرت حالة الطلب. تم تحديث القائمة.',{exact:true}).waitFor({timeout:5000});
   await buyer.getByText('عرض السعر: 17.50 YER',{exact:true}).waitFor();
+  await buyer.getByText(/ينتهي العرض/).waitFor();
   await buyer.getByText('ملاحظة: تسعير تجريبي',{exact:true}).waitFor();
   await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
   let cancellationWrites=0;

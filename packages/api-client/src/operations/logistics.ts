@@ -21,6 +21,9 @@ const statuses = new Set([
   "cancelled",
 ]);
 const captainActions = new Set(["accept", "pickup", "deliver"]);
+function validQuoteExpiry(value:unknown):boolean {
+  return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
+}
 
 function parseCaptainParcel(value: unknown): CaptainParcel {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
@@ -29,12 +32,12 @@ function parseCaptainParcel(value: unknown): CaptainParcel {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseParcel(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
-    !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || r.quoteMinor === null || r.quoteMinor === undefined ||
+    !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || !validQuoteExpiry(r.quoteExpiresAt) || r.quoteMinor === null || r.quoteMinor === undefined ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainParcelOffer;
 }
@@ -59,6 +62,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
+    !validQuoteExpiry(r.quoteExpiresAt) ||
     (r.status === "quoted" && (r.quoteMinor === null || r.quoteMinor === undefined)) ||
     typeof r.operatorNote !== "string" ||
     typeof r.createdAt !== "string" ||
@@ -146,6 +150,7 @@ export function logisticsOperations(context: ClientContext) {
         if (body.status === "quoted" && (body.quoteMinor === null || body.quoteMinor === undefined || !body.quoteCurrency)) {
           throw new ServiceError(400);
         }
+        if (!validQuoteExpiry(body.quoteExpiresAt) || body.quoteExpiresAt && body.status !== "quoted") throw new ServiceError(400);
         const r = await api.POST("/operator/logistics/parcels/{id}/status", {
           signal,
           headers: headers(s),
@@ -154,7 +159,8 @@ export function logisticsOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const receipt = parseParcel(r.data);
-        if (receipt.id !== id) throw new ServiceError(503);
+        if (receipt.id !== id || (receipt.quoteExpiresAt ? Date.parse(receipt.quoteExpiresAt) : null) !==
+          (body.quoteExpiresAt ? Date.parse(body.quoteExpiresAt) : null)) throw new ServiceError(503);
         return receipt;
       }),
     captainParcels: (s: Session) =>

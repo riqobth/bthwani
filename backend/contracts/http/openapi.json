@@ -35617,6 +35617,12 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "quoteExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           }
         }
       },
@@ -35745,6 +35751,12 @@
           "quoteApproved": {
             "type": "boolean",
             "description": "Whether the Customer approved the current quote before assignment."
+          },
+          "quoteExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           }
         }
       },
@@ -35850,6 +35862,12 @@
           "operatorNote": {
             "type": "string",
             "maxLength": 240
+          },
+          "quoteExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
           }
         }
       },

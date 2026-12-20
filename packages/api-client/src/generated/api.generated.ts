@@ -5083,6 +5083,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
+             */
+            quoteExpiresAt?: string | null;
         };
         CaptainRide: components["schemas"]["Ride"] | components["schemas"]["CaptainRideOffer"];
         CaptainParcel: components["schemas"]["ParcelRequest"] | components["schemas"]["CaptainParcelOffer"];
@@ -5114,6 +5119,11 @@ export interface components {
             captainPersonId?: number | null;
             /** @description Whether the Customer approved the current quote before assignment. */
             quoteApproved?: boolean;
+            /**
+             * Format: date-time
+             * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
+             */
+            quoteExpiresAt?: string | null;
         };
         CreateParcelRequestInput: {
             /** Format: int64 */
@@ -5143,6 +5153,11 @@ export interface components {
             quoteMinor?: number | null;
             quoteCurrency?: string | null;
             operatorNote: string;
+            /**
+             * Format: date-time
+             * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
+             */
+            quoteExpiresAt?: string | null;
         };
         /** @enum {string} */
         RideVehicleClass: "economy" | "comfort" | "motorcycle";

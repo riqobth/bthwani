@@ -5,6 +5,9 @@ import {
   ServiceError,
   formatMoney,
   parseIntegerInput,
+  parcelQuoteTimeInput,
+  parcelQuoteTimeInstant,
+  parcelQuoteTimeLabel,
   type ParcelRequest,
   type ParcelStatus,
   type Session,
@@ -44,6 +47,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [quoteInput, setQuoteInput] = useState("");
   const [currencyInput, setCurrencyInput] = useState("YER");
   const [noteInput, setNoteInput] = useState("");
+  const [expiryInput, setExpiryInput] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
@@ -74,11 +78,13 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   }, [load]);
 
   function openEdit(row: ParcelRequest) {
+    setError(null);
     setEditing(row);
     setNextStatus("quoted");
     setQuoteInput(row.quoteMinor !== null && row.quoteMinor !== undefined ? String(row.quoteMinor) : "");
     setCurrencyInput(row.quoteCurrency ?? "YER");
     setNoteInput(row.operatorNote ?? "");
+    setExpiryInput(parcelQuoteTimeInput(row.quoteExpiresAt));
   }
 
   async function saveUpdate() {
@@ -94,6 +100,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setError("أدخل رمز عملة من 3 أحرف كبيرة مثل YER.");
       return;
     }
+    const expiresAt=nextStatus==="quoted"&&expiryInput?parcelQuoteTimeInstant(expiryInput):null;
+    if(nextStatus==="quoted"&&expiryInput&&(!expiresAt||Date.parse(expiresAt)<=Date.now())){
+      setError("اختر موعد انتهاء لاحقًا بتوقيت اليمن.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -103,6 +114,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         quoteMinor: parsedQuote,
         quoteCurrency: curr,
         operatorNote: noteInput.trim(),
+        ...(expiresAt?{quoteExpiresAt:expiresAt}:{}),
       });
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setEditing(null);
@@ -171,10 +183,10 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     {
       title: "عرض السعر",
       key: "quote",
-      render: (_, row) =>
-        row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency
-          ? formatMoney(row.quoteMinor, row.quoteCurrency)
-          : "—",
+      render: (_, row) => row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency
+        ? <Space orientation="vertical" size={0}>{formatMoney(row.quoteMinor, row.quoteCurrency)}
+          {row.quoteExpiresAt?<Typography.Text type="secondary">ينتهي {parcelQuoteTimeLabel(row.quoteExpiresAt)}</Typography.Text>:null}
+          </Space> : "—",
     },
     {
       title: "الكابتن",
@@ -212,7 +224,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       }
     >
       <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-        {error ? <Alert type="warning" showIcon title={error} /> : null}
+        {error&&!editing ? <Alert type="warning" showIcon title={error} /> : null}
         <Segmented
           value={statusFilter}
           onChange={(value) => setStatusFilter(value as "all" | ParcelStatus)}
@@ -246,9 +258,14 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         onOk={() => void saveUpdate()}
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+          {error?<Alert type="warning" showIcon title={error}/>:null}
           <Select style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
           <Input disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
           <Input disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <label htmlFor="parcel-quote-expiry">انتهاء العرض اختياريًا بتوقيت اليمن
+            <Input id="parcel-quote-expiry" type="datetime-local" dir="ltr" disabled={nextStatus!=="quoted"} value={expiryInput}
+              onChange={e=>setExpiryInput(e.target.value)} />
+          </label>
           <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
         </Space>
       </Modal>

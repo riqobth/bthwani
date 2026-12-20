@@ -236,6 +236,14 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var expires pgtype.Timestamptz
+	if body.QuoteExpiresAt != nil {
+		if body.Status != httpapi.UpdateOperatorParcelInputStatusQuoted {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		expires = pgtype.Timestamptz{Time: *body.QuoteExpiresAt, Valid: true}
+	}
 	raw, err := a.queries.OperatorUpdateParcel(r.Context(), queries.OperatorUpdateParcelParams{
 		TargetID:         id,
 		ExpectedRevision: body.Revision,
@@ -243,6 +251,7 @@ func (a Logistics) UpdateOperatorParcel(w http.ResponseWriter, r *http.Request, 
 		QuoteMinor:       qMinor,
 		QuoteCurrency:    qCurr,
 		OperatorNote:     strings.TrimSpace(body.OperatorNote),
+		QuoteExpiresAt:   expires,
 	})
 	if err != nil {
 		switch parcelPgCode(err) {

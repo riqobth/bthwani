@@ -1228,6 +1228,11 @@ try:
         with (SOURCE.parent/"tests/purchase_order_cancellation.sql").open() as fixture:
             cancellation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Purchase cancellation preserves receipts, scope and replay",cancellation.returncode==0)
+        result=finish(start(migrations,165))
+        check("v165 installs optional parcel quote deadlines",result[0]==0 and version()=="165")
+        with (SOURCE.parent/"tests/parcel_quote_expiry.sql").open() as fixture:
+            expiry=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Expired parcel quotes cannot be approved or assigned",expiry.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

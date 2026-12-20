@@ -7,6 +7,12 @@ from runtime_journeys import main, select
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_parcel_expiry_selects_mobility_journey(self):
+        for path in ("backend/database/migrations/00165_parcel_quote_expiry.sql",
+                     "backend/database/tests/parcel_quote_expiry.sql",
+                     "packages/api-client/src/parcel-quote-time.ts"):
+            self.assertEqual(select([path]), ("mobility-logistics",))
+
     def test_agreement_preview_selects_its_journey(self):
         self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
                          ("agreement-preview",))

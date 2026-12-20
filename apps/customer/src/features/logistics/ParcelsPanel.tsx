@@ -5,6 +5,8 @@ import { router } from 'expo-router';
 import {
   ServiceError,
   formatMoney,
+  parcelQuoteExpired,
+  parcelQuoteTimeLabel,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
   type ParcelRequest,
@@ -64,6 +66,14 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [notice, setNotice] = useState('');
   const [trackingStale, setTrackingStale] = useState(false);
   const [quoteReview, setQuoteReview] = useState<{id:number;revision:number}|null>(null);
+  const [quoteNow,setQuoteNow]=useState(Date.now);
+  useEffect(()=>{
+    const next=Math.min(...(rows??[]).filter(row=>row.status==='quoted'&&row.quoteExpiresAt)
+      .map(row=>Date.parse(row.quoteExpiresAt??'')).filter(time=>time>quoteNow));
+    if(!Number.isFinite(next))return;
+    const timer=setTimeout(()=>setQuoteNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[rows,quoteNow]);
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
@@ -243,7 +253,8 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
 
   async function approveQuote(row: ParcelRequest) {
     if (busy || quoteReview?.id !== row.id || quoteReview.revision !== row.revision ||
-        row.status !== 'quoted' || row.quoteApproved || row.quoteMinor == null || !row.quoteCurrency) return;
+        row.status !== 'quoted' || row.quoteApproved || row.quoteMinor == null || !row.quoteCurrency ||
+        parcelQuoteExpired(row.quoteExpiresAt)) return;
     readGeneration.current++;
     setBusy(true);
     setError('');
@@ -251,7 +262,8 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     setQuoteReview(null);
     try {
       const updated = await client.approveCustomerParcelQuote(session, row.id, row.revision);
-      if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency) throw new ServiceError(503);
+      if (updated.quoteMinor !== row.quoteMinor || updated.quoteCurrency !== row.quoteCurrency ||
+          (updated.quoteExpiresAt??null)!==(row.quoteExpiresAt??null)) throw new ServiceError(503);
       setRows(prev => (prev ?? []).map(item => item.id === updated.id ? updated : item));
       setNotice('تمت الموافقة على عرض السعر.');
     } catch (e) {
@@ -262,7 +274,8 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
           const current = await client.customerParcels(session);
           setRows(current);
           const found = current.find(item => item.id === row.id);
-          if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency) {
+          if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency &&
+              (found.quoteExpiresAt??null)===(row.quoteExpiresAt??null)) {
             setNotice('تمت الموافقة على عرض السعر.');
           } else setError('لم تتأكد الموافقة. راجع حالة العرض قبل المحاولة.');
         } catch {
@@ -402,9 +415,13 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
               {row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency ? (
                 <Body emphasis="strong" color="accent">{`عرض السعر: ${formatMoney(row.quoteMinor, row.quoteCurrency)}`}</Body>
               ) : null}
+              {row.status==='quoted'&&row.quoteExpiresAt?<Body color="muted">
+                ينتهي العرض {parcelQuoteTimeLabel(row.quoteExpiresAt)}
+              </Body>:null}
               {row.operatorNote ? <Body size="caption" color="muted">{`ملاحظة: ${row.operatorNote}`}</Body> : null}
-              {row.status === 'quoted' && row.quoteApproved ? <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body> : null}
-              {row.status === 'quoted' && !row.quoteApproved && row.quoteMinor != null && row.quoteCurrency ? (
+              {row.status==='quoted'&&parcelQuoteExpired(row.quoteExpiresAt,quoteNow)?<Body role="status">انتهى عرض السعر. انتظر تحديثه من المشغل.</Body>:
+               row.status === 'quoted' && row.quoteApproved ? <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body> : null}
+              {row.status === 'quoted' && !parcelQuoteExpired(row.quoteExpiresAt,quoteNow) && !row.quoteApproved && row.quoteMinor != null && row.quoteCurrency ? (
                 quoteReview?.id === row.id && quoteReview.revision === row.revision ? (
                   <Stack gap="xs">
                     <Body>{`تأكيد الموافقة على ${formatMoney(row.quoteMinor, row.quoteCurrency)}؟`}</Body>

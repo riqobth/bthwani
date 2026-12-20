@@ -168,13 +168,14 @@ func (q *Queries) OperatorListParcels(ctx context.Context) ([]byte, error) {
 }
 
 const operatorUpdateParcel = `-- name: OperatorUpdateParcel :one
-SELECT logistics.operator_update_parcel(
+SELECT logistics.operator_update_parcel_expiry(
     $1::bigint,
     $2::bigint,
     $3::text,
     $4::bigint,
     $5::text,
-    $6::text
+    $6::text,
+    $7::timestamptz
 )::jsonb AS parcel
 `
 
@@ -185,6 +186,7 @@ type OperatorUpdateParcelParams struct {
 	QuoteMinor       pgtype.Int8
 	QuoteCurrency    pgtype.Text
 	OperatorNote     string
+	QuoteExpiresAt   pgtype.Timestamptz
 }
 
 func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdateParcelParams) ([]byte, error) {
@@ -195,6 +197,7 @@ func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdatePa
 		arg.QuoteMinor,
 		arg.QuoteCurrency,
 		arg.OperatorNote,
+		arg.QuoteExpiresAt,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)

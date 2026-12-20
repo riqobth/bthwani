@@ -3,10 +3,13 @@ import { DirectionsButton } from '../delivery/DirectionsButton';
 import { parcelDestination } from '../delivery/transport-directions';
 import {
   formatMoney,
+  parcelQuoteExpired,
+  parcelQuoteTimeLabel,
   type CaptainParcel,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
 } from '@bthwani/api-client';
+import {useEffect,useState} from 'react';
 import {
   Badge,
   Body,
@@ -45,6 +48,14 @@ type Props = {
 
 export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const theme = useDesignTheme();
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const next=Math.min(...parcels.filter(p=>p.status==='quoted'&&p.quoteExpiresAt)
+      .map(p=>Date.parse(p.quoteExpiresAt??'')).filter(time=>time>now));
+    if(!Number.isFinite(next))return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
+    return ()=>clearTimeout(timer);
+  },[parcels,now]);
   const mine = parcels.filter(p => p.status === 'accepted' || p.status === 'in_transit');
   const openRequests = parcels.filter(p => p.status === 'quoted');
   const history = parcels.filter(p => p.status === 'delivered' || p.status === 'cancelled');
@@ -57,7 +68,8 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   }
 
   function renderParcel(parcel: CaptainParcel) {
-    const step = nextAction[parcel.status];
+    const expired=parcel.status==='quoted'&&parcelQuoteExpired(parcel.quoteExpiresAt,now);
+    const step = expired?undefined:nextAction[parcel.status];
     const destination = parcelDestination(parcel);
     const hasQuote = parcel.quoteMinor !== null && parcel.quoteMinor !== undefined && parcel.quoteCurrency;
     return (
@@ -78,6 +90,9 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         {'operatorNote' in parcel && parcel.operatorNote ? (
           <Body size="caption" color="muted">{`ملاحظة المشغل: ${parcel.operatorNote}`}</Body>
         ) : null}
+        {parcel.status==='quoted'&&parcel.quoteExpiresAt?<Body color="muted">
+          {expired?'انتهى العرض':'ينتهي العرض'} · {parcelQuoteTimeLabel(parcel.quoteExpiresAt)}
+        </Body>:null}
         {destination ? <DirectionsButton context={`parcel:${parcel.id}:${parcel.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${parcel.status === 'accepted' ? 'نقطة الاستلام' : 'نقطة التسليم'}`} /> : null}
         {step ? (

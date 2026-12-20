@@ -27,13 +27,14 @@ SELECT logistics.cancel_customer_parcel(
 SELECT logistics.operator_list_parcels()::jsonb AS parcels;
 
 -- name: OperatorUpdateParcel :one
-SELECT logistics.operator_update_parcel(
+SELECT logistics.operator_update_parcel_expiry(
     sqlc.arg(target_id)::bigint,
     sqlc.arg(expected_revision)::bigint,
     sqlc.arg(next_status)::text,
     sqlc.narg(quote_minor)::bigint,
     sqlc.narg(quote_currency)::text,
-    sqlc.arg(operator_note)::text
+    sqlc.arg(operator_note)::text,
+    sqlc.narg(quote_expires_at)::timestamptz
 )::jsonb AS parcel;
 
 -- name: CaptainListParcels :one
