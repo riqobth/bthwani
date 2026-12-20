@@ -213,7 +213,7 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
     'failed' in currentAvailability?<Stack gap="xs">
      <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>
      <Button compact variant="secondary" disabled={busy} onPress={()=>{setAvailability(null);setAttempt(n=>n+1)}}>إعادة التحقق</Button>
-    </Stack>:cashRequired?<Stack gap="sm">
+    </Stack>:cashRequired?<Stack gap="sm" testID="checkout-payment-choice">
      <Body emphasis="strong">طريقة الدفع</Body>
      {selectionScope?<><Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
       disabled={busy||locked} onPress={()=>setCashSelection(selectionScope)}>الدفع نقدًا عند الاستلام</Button>

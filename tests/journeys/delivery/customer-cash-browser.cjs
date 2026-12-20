@@ -1,6 +1,7 @@
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {readFileSync}=require('node:fs');
+const path=require('node:path');
 const assert=require('node:assert/strict');
 
 (async()=>{
@@ -30,6 +31,8 @@ const assert=require('node:assert/strict');
   await page.getByLabel('عنوان التوصيل',{exact:true}).fill('شارع الاختبار');
   assert.ok(await confirm.isDisabled());
   await cash.click();
+  await require('../_shared/visual-baseline.cjs').assertVisualBaseline(
+   page.getByTestId('checkout-payment-choice'),path.join(__dirname,'customer-cash-choice.png'));
   assert.ok(await confirm.isEnabled());
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
   const result=page.waitForResponse(r=>new URL(r.url()).pathname==='/orders'&&r.request().method()==='POST');
