@@ -2714,7 +2714,7 @@ try:
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    order_ids_before={o['id'] for o in get('/orders',a[1])[1]}
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:]]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs'],input=json.dumps([url,a[2:],other[2:],None,{'storeId':pub_id,'item':next(row for row in stock_before if row['id']==item1['id'])}]),text=True,timeout=125,check=True)
    browser_orders=[o for o in get('/orders',a[1])[1] if o['id'] not in order_ids_before]
    check('two intended browser orders after lost replies, both cancelled with stock and wallet restored',
       len(browser_orders)==2 and all(o['status']=='cancelled' for o in browser_orders)

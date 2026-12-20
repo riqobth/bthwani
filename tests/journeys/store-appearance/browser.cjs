@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 // Runs against an authorized synthetic local profile. Credentials arrive on stdin.
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -53,7 +54,7 @@ async function run(){
   await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
   await m.getByText('أُرسلت للمراجعة.',{exact:true}).waitFor();
-  await o.getByRole('menuitem',{name:'مراجعة المتاجر',exact:true}).click();
+  await openOperatorSection(o,'مراجعة المتاجر');
   await o.getByLabel('البحث في قائمة مراجعة المتاجر').fill(String(store.id));
   await o.getByRole('button',{name:'مراجعة مظهر المتجر #'+store.id,exact:true}).click();
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();

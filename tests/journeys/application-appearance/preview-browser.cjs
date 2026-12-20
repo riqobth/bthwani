@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 // Run with synthetic Operator credentials on stdin against the local live profile.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -16,7 +17,7 @@ async function run(){
   await page.getByLabel('البريد الإلكتروني').fill(operator[0]);
   await page.getByLabel('كلمة المرور').fill(operator[1]);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await page.getByText('محرر المظهر',{exact:true}).first().click();
+  await openOperatorSection(page,'محرر المظهر');
   const panel=page.getByRole('region',{name:'التطبيقات',exact:true});
   await panel.getByLabel('اللون بصيغة HEX').waitFor();
   const frame=page.frameLocator('iframe[title="معاينة التطبيق"]');

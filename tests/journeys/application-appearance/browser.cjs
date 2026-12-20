@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 // Synthetic local profile only. Credentials are supplied on stdin.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -32,7 +33,7 @@ async function run(){
  const restorationErrors=[];
  try{
   o=await login('operator',origins.operator,operator);
-  await o.getByText('محرر المظهر',{exact:true}).first().click();
+  await openOperatorSection(o,'محرر المظهر');
   const panel=o.getByRole('region',{name:'التطبيقات',exact:true});
   const statePath='/operator/appearance/apps/customer';
   original=await request(o,origins.operator,'GET',statePath);
@@ -67,7 +68,7 @@ async function run(){
    await o.getByText('نُشر المظهر.',{exact:true}).waitFor();
   }
   const oAuth=await login('operator',origins.operator,operator);
-  await oAuth.getByText('محرر المظهر',{exact:true}).first().click();
+  await openOperatorSection(oAuth,'محرر المظهر');
   const authPanel=oAuth.getByRole('region',{name:'التطبيقات',exact:true});
   await authPanel.getByLabel('اللون بصيغة HEX').waitFor();
   await oAuth.route('**/operator/appearance/apps/captain',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));

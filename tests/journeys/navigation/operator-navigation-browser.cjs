@@ -1,3 +1,5 @@
+const {openOperatorMenu,revealOperatorGroup,openOperatorSection}=require('../_shared/operator-navigation.cjs');
+const {navigationGroups}=require('../../../apps/operator/src/ui/navigation-groups.ts');
 // Synthetic local Operator. Credentials are supplied on stdin.
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
@@ -49,23 +51,22 @@ async function run(){
    await action.focus();
    await page.keyboard.press('Enter');
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-   const open=page.getByRole('button',{name:'فتح القائمة'});
-   if(width<992)await open.click();
-   const menu=page.getByRole('menu');
-   await menu.waitFor();
+   const menu=await openOperatorMenu(page);
    if(width===1200&&process.env.BTHWANI_NAV_SCREENSHOT)await page.screenshot({path:process.env.BTHWANI_NAV_SCREENSHOT});
-   for(const group of ['مساحة العمل','المتاجر والمحتوى','التشغيل والدعم','المالية','الحساب'])
-    assert.equal(await menu.getByText(group,{exact:true}).count(),1);
-   assert.equal(await menu.getByRole('menuitem').count(),19);
-   await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
+   // Each real section must be accessible through its one owning group.
+   for(const group of navigationGroups){
+    await revealOperatorGroup(menu,group);
+    for(const [,name] of group.items)await menu.getByRole('menuitem',{name,exact:true}).waitFor();
+   }
+   await openOperatorSection(page,'دفتر الأستاذ');
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-   if(width<992)await open.click();
-   assert.match(await menu.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).getAttribute('class'),/selected/);
+   const selected=await openOperatorMenu(page);
+   assert.match(await selected.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).getAttribute('class'),/selected/);
    if(width===1200){
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
     await page.reload();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-    await menu.getByRole('menuitem',{name:'مراجعة المتاجر',exact:true}).click();
+    await openOperatorSection(page,'مراجعة المتاجر');
     await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');
     await page.getByLabel('البحث في قائمة مراجعة المتاجر',{exact:true}).fill('لا يوجد متجر 987654321');
@@ -75,7 +76,7 @@ async function run(){
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     if(process.env.BTHWANI_OPERATOR_DIST)
      await page.route('**/assets/PoliciesPanel-*.js',route=>route.abort(),{times:1});
-    await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
+    await openOperatorSection(page,'السياسات');
     if(process.env.BTHWANI_OPERATOR_DIST){
      await page.getByText('تعذر فتح مساحة العمل',{exact:true}).waitFor();
      await page.getByRole('button',{name:'إعادة تحميل الصفحة',exact:true}).click();
@@ -95,7 +96,7 @@ async function run(){
     assert.equal(await page.evaluate(()=>window.location.hash),'#/appearance/merchant');
     await page.getByLabel('التطبيق',{exact:true}).waitFor();
     assert.match(await page.locator('#appearance-app-select').evaluate(el=>el.parentElement.parentElement.innerText),/تطبيق التاجر/);
-    await menu.getByRole('menuitem',{name:'السياسات',exact:true}).click();
+    await openOperatorSection(page,'السياسات');
     await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
@@ -104,7 +105,7 @@ async function run(){
     await page.getByText('تصفية على طلب المتجر رقم #1',{exact:true}).waitFor();
     await page.getByRole('button',{name:'عرض جميع الطلبات',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');
-    await menu.getByRole('menuitem',{name:'التحليلات',exact:true}).click();
+    await openOperatorSection(page,'التحليلات');
     await page.getByRole('heading',{name:'التحليلات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/analytics');
     await page.getByText('ملخص المنصة المباشر',{exact:true}).waitFor();
@@ -113,19 +114,19 @@ async function run(){
     await page.getByText('أعلى المتاجر نشاطًا',{exact:true}).waitFor();
     await page.getByText('آخر 30 يومًا',{exact:true}).click();
     await page.getByRole('button',{name:'تحديث التحليلات',exact:true}).waitFor();
-    await menu.getByRole('menuitem',{name:'العروض والكوبونات',exact:true}).click();
+    await openOperatorSection(page,'العروض والكوبونات');
     await page.getByRole('heading',{name:'العروض والكوبونات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/promotions');
     await page.getByText('كوبونات المتاجر المفعّلة بتمويل التاجر',{exact:true}).waitFor();
-    await menu.getByRole('menuitem',{name:'الأسطول والمركبات',exact:true}).click();
+    await openOperatorSection(page,'الأسطول والمركبات');
     await page.getByRole('heading',{name:'الأسطول والمركبات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/fleet');
     await page.getByText('الأسطول ومركبات الكباتن',{exact:true}).waitFor();
-    await menu.getByRole('menuitem',{name:'الطرود واللوجستيات',exact:true}).click();
+    await openOperatorSection(page,'الطرود واللوجستيات');
     await page.getByRole('heading',{name:'الطرود واللوجستيات',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/logistics');
     await page.getByText('طلبات توصيل الطرود المستقلة',{exact:true}).waitFor();
-    await menu.getByRole('menuitem',{name:'نقل الركاب',exact:true}).click();
+    await openOperatorSection(page,'نقل الركاب');
     await page.getByRole('heading',{name:'نقل الركاب',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/mobility');
     await page.getByText('رحلات نقل الركاب المستقلة',{exact:true}).waitFor();

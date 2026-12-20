@@ -1133,11 +1133,16 @@ async function verify() {
    await customerTab('حسابي');
    await buyer.getByText(`الرصيد المتاح ${(minor/100).toFixed(2)} YER`,{exact:true}).waitFor();
   };
+  assert.ok(review?.storeId && review.item?.id && review.item.title,'checkout requires the published fixture identity');
+  assert.equal(review.item.storeId,review.storeId);
+  const addOffer=buyer.getByRole('button',{name:'إضافة '+review.item.title,exact:true});
+  const reopenStore=()=>buyer.getByTestId(`market-store-${review.storeId}`).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+  const expectStore=()=>buyer.waitForURL(u=>u.pathname===`/store/${review.storeId}`);
   await customerTab('الرئيسية');
-  await click('تصفّح المتجر');
-  await buyer.waitForURL(/\/store\/[0-9]+$/);
+  await reopenStore();
+  await expectStore();
   await buyer.reload();
-  await buyer.getByLabel('إضافة خبز بر محسن').click();
+  await addOffer.click();
   // First lose the command before commit, then lose its committed response.
   // Both failures must retain one exact intent; the third action only reads.
   let intent,committed,submissions=0;
@@ -1146,6 +1151,9 @@ async function verify() {
    submissions++;
    const body=route.request().postDataJSON();
    if(submissions===1){
+    assert.equal(body.storeId,review.storeId);
+    assert.equal(body.items.length,1);
+    assert.equal(body.items[0].itemId,review.item.id);
     intent=body;
     return route.abort();
    }
@@ -1262,10 +1270,10 @@ async function verify() {
   // lost. Do not reload: it would mask stale cart contents in this process.
   await buyer.unroute(url+'/orders');
   await customerTab('الرئيسية');
-  const reopenStore=()=>buyer.getByTestId(`market-store-${committed.storeId}`).getByRole('button',{name:'تصفّح المتجر',exact:true}).click();
+  assert.equal(committed.storeId,review.storeId);
   await reopenStore();
-  await buyer.waitForURL(u=>u.pathname===`/store/${committed.storeId}`);
-  await buyer.getByLabel('إضافة خبز بر محسن',{exact:true}).click();
+  await expectStore();
+  await addOffer.click();
   await buyer.getByTestId(`cart-line-${committed.items[0].itemId}`).waitFor();
   const isClose=r=>new URL(r.url()).pathname.startsWith('/orders/checkout-attempt/')&&new URL(r.url()).pathname.endsWith('/close')&&r.method()==='POST';
   let closeCalls=0;
@@ -1305,9 +1313,9 @@ async function verify() {
   assert.equal(closeCalls,1);
   await buyer.unroute(url+'/orders/checkout-attempt/*/close',loseClose);
   await reopenStore();
-  await buyer.waitForURL(u=>u.pathname===`/store/${committed.storeId}`);
-  await buyer.getByLabel('إضافة خبز بر محسن').waitFor();
-  assert.equal(await buyer.getByText('إزالة خبز بر محسن من السلة',{exact:true}).count(),0);
+  await expectStore();
+  await addOffer.waitFor();
+  assert.equal(await buyer.getByRole('button',{name:'إزالة '+review.item.title+' من السلة',exact:true}).count(),0);
   assert.equal(await buyer.getByText('تأكيد الطلب',{exact:true}).count(),0);
   await customerTab('طلباتي');
   const secondOrder=buyer.getByText('طلب رقم '+newOrder.id,{exact:true}).locator('..');

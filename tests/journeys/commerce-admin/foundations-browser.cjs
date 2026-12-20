@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -26,10 +27,10 @@ async function verify(){
    if(request.method()==='GET'&&/\/stores\/\d+\/(coupons|staff)$/.test(path))merchantReads.push(path);
   }));
   const click=(page,name)=>page.getByRole('button',{name,exact:true}).click();
-  await seller.getByRole('button',{name:'العروض والكوبونات',exact:true}).waitFor();
+  await seller.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
   assert.deepEqual(merchantReads,[],'Inactive Merchant sections must not load');
   const couponsRead=seller.waitForResponse(response=>response.request().method()==='GET'&&/\/stores\/\d+\/coupons$/.test(new URL(response.url()).pathname));
-  await click(seller,'العروض والكوبونات');
+  await openMerchantSection(seller,'التسويق');
   await couponsRead;
   assert.equal(merchantReads.filter(path=>path.endsWith('/staff')).length,0,'Opening coupons must not load staff');
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
@@ -141,7 +142,7 @@ async function verify(){
   console.log('PASS coupon preview discards the old basket after a quantity change and retries a reading failure');
 
   const otherTab=await open('merchant',merchant,'/');
-  await click(otherTab,'العروض والكوبونات');
+  await openMerchantSection(otherTab,'التسويق');
   await otherTab.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).click();
   await otherTab.getByText('تم إيقاف الكوبون BROWSER10.',{exact:true}).waitFor();
   const stale=seller.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/state')&&r.request().method()==='POST');
@@ -153,7 +154,7 @@ async function verify(){
   await buyer.getByText('هذا الكوبون متوقف حاليًا.',{exact:true}).waitFor();
   assert.equal(orderWrites,0);
 
-  await click(seller,'الموظفون');
+  await openMerchantSection(seller,'الموظفون');
   await seller.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
   await click(seller,'حفظ صلاحية الموظف');
   await seller.getByText(/تم حفظ صلاحية «.+» للموظف #2\./).waitFor();
@@ -161,7 +162,7 @@ async function verify(){
   await click(seller,'إلغاء');
   await seller.getByRole('button',{name:'سحب الصلاحية',exact:true}).waitFor();
   await click(seller,'سحب الصلاحية');
-  await click(otherTab,'الموظفون');
+  await openMerchantSection(otherTab,'الموظفون');
   await otherTab.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
   await click(otherTab,'مدير متجر');
   await click(otherTab,'حفظ صلاحية الموظف');

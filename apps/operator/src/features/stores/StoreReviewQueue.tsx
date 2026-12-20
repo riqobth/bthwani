@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Button, Input, Modal, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -43,9 +43,6 @@ export function StoreReviewQueue({
   const [busyId, setBusyId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  useEffect(() => {
-    if (initialStoreId !== undefined) setQuery('');
-  }, [initialStoreId]);
   const [appearanceTarget,setAppearanceTarget]=useState<number|null>(null);
   const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
   const [note, setNote] = useState('');

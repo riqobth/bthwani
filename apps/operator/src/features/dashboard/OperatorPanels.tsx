@@ -87,6 +87,7 @@ type Props = {
   activeKey: string;
   storeTarget?: {id:number};
   storeReviewTarget?: number;
+  storeReviewNavigationKey: string;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number)=>void;
   onReload: () => Promise<void>;
@@ -101,6 +102,7 @@ export function OperatorPanels({
   activeKey,
   storeTarget,
   storeReviewTarget,
+  storeReviewNavigationKey,
   supportTarget,
   onNavigate,
   onReload,
@@ -131,6 +133,7 @@ export function OperatorPanels({
             label: "مراجعة المتاجر",
             children: (
               <StoreReviewQueue
+                key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
                 client={client}
                 session={BROWSER_SESSION}
                 submissions={submissions}
