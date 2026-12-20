@@ -131,3 +131,26 @@ SELECT catalog.operator_legacy_catalogue(sqlc.arg(subject)::uuid,sqlc.arg(after_
 -- name: OperatorLinkSharedIdentity :one
 SELECT catalog.operator_link_shared_identity(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(variant)::bigint,sqlc.arg(expected)::bigint)::jsonb AS result;
+
+-- name: SubmitCatalogueProposal :one
+SELECT catalog.submit_proposal(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+ sqlc.arg(scope)::text,sqlc.arg(title)::text,sqlc.arg(brand)::text,sqlc.arg(label)::text,
+ sqlc.arg(attributes)::jsonb,sqlc.arg(gtin)::text)::jsonb AS result;
+
+-- name: CatalogueProposalPage :one
+SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,sqlc.narg(store_id)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: ResolveCatalogueProposal :one
+SELECT catalog.resolve_proposal(sqlc.arg(subject)::uuid,sqlc.arg(proposal_id)::bigint,
+ sqlc.arg(action)::text,sqlc.arg(variant)::bigint,sqlc.arg(note)::text)::jsonb AS result;
+
+-- name: CatalogueProposalCandidates :one
+SELECT catalog.proposal_candidates(sqlc.arg(subject)::uuid,sqlc.arg(proposal_id)::bigint,
+ sqlc.arg(term)::text,sqlc.arg(after_id)::bigint)::jsonb AS result;
+
+-- name: RequestCataloguePromotion :one
+SELECT catalog.request_promotion(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bigint,sqlc.arg(request_id)::uuid,
+ sqlc.arg(variant_id)::bigint,sqlc.arg(consent)::boolean)::jsonb AS result;
+
+-- name: OperatorCatalogueProposalPage :one
+SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.arg(after_id)::bigint,sqlc.arg(pending)::boolean)::jsonb AS result;

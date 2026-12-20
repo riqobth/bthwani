@@ -1153,6 +1153,11 @@ try:
         with (SOURCE.parent/"tests/operator_catalogue_ownership.sql").open() as fixture:
             ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Operator catalogue ownership preserves Store offers and restricts identity writes",ownership.returncode==0)
+        result=finish(start(migrations,150))
+        check("v150 installs scoped catalogue proposals",result[0]==0 and version()=="150")
+        with (SOURCE.parent/"tests/catalogue_proposals.sql").open() as fixture:
+            proposals=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Catalogue proposals enforce Store privacy, consent and reviewed publication",proposals.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

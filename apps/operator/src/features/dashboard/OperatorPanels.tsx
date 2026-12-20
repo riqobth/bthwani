@@ -105,7 +105,7 @@ export function OperatorPanels({
           {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"catalog",label:"الكتالوج المشترك",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},

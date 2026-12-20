@@ -1,3 +1,4 @@
+import {CatalogueProposalsPanel} from './CatalogueProposalsPanel';
 import {CatalogueImport} from './CatalogueImport';
 import {LegacyCataloguePanel} from './LegacyCataloguePanel';
 import {SharedVariantImageEditor} from './SharedVariantImageEditor';
@@ -115,7 +116,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    setEditor(null);await load(term);
   }catch(e){report(e)}finally{savingRef.current=false;setSaving(false)}
  }
- return <Card title="الكتالوج المشترك" extra={<Space><CatalogueImport client={client} session={session} onChanged={()=>load(term)}/><Button type="primary" onClick={()=>open({kind:'create'})}>إضافة منتج</Button></Space>}>
+ return <Card title="كتالوج المنتجات" extra={<Space><CatalogueImport client={client} session={session} onChanged={()=>load(term)}/><Button type="primary" onClick={()=>open({kind:'create'})}>إضافة منتج</Button></Space>}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text type="secondary">تُدار هوية المنتج ومتغيراته هنا. يحدد كل متجر سعره ومخزونه وعروضه.</Typography.Text>
    <Input.Search aria-label="البحث في الكتالوج المشترك" placeholder="الاسم أو العلامة أو الباركود" value={query} onChange={e=>setQuery(e.target.value)} onSearch={v=>void load(v.trim())} enterButton="بحث"/>
@@ -128,6 +129,8 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
    ]}/>
    {hasMore&&rows.length>0?<Button loading={loading} onClick={()=>void load(term,rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
   </Space>
+  <CatalogueProposalsPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+   onProduct={v=>open({kind:'edit',row:v})} onManage={v=>open({kind:'editVariant',row:v})} onImage={setImageVariant}/>
   <Button onClick={()=>setLegacyOpen(v=>!v)}>{legacyOpen?'إغلاق الهويات السابقة':'مراجعة هويات المتاجر السابقة'}</Button>
   {legacyOpen?<LegacyCataloguePanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
   <Modal open={!!imageVariant} title={imageVariant?'صورة '+imageVariant.title+' · '+imageVariant.label:'صورة المتغير'} onCancel={()=>setImageVariant(null)} footer={<Button onClick={()=>setImageVariant(null)}>إغلاق</Button>} destroyOnHidden>
@@ -164,7 +167,7 @@ export function SharedCataloguePanel({client,session,onUnauthorized,onForbidden}
     </>:null}
    </Form>
    <Space orientation="vertical" style={{width:'100%'}}>
-    <Button loading={reviewing} onClick={()=>void review()}>مراجعة المطابقات</Button>
+    {(editor?.kind==='create'||(editor&&editor.row.scopeStoreId==null))?<Button loading={reviewing} onClick={()=>void review()}>مراجعة المطابقات</Button>:null}
     {matches!==null?matches.length===0?<Alert type="success" title="لا توجد مطابقات في الكتالوج المشترك." showIcon/>:
      <><Alert type="warning" title="راجع الهويات الموجودة قبل الحفظ." description={matches.length===50?'تظهر أول 50 نتيجة. استخدم البحث في الكتالوج لمراجعة المزيد.':undefined} showIcon/>
       <Table rowKey="variantId" size="small" pagination={{pageSize:5}} dataSource={matches.map(x=>({...x.variant,reason:x.reason}))} columns={[

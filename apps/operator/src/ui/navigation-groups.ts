@@ -2,7 +2,7 @@ export const navigationGroups=[
  {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview'],['analytics','التحليلات','analytics']]},
  {key:'commerce',label:'المتاجر والمحتوى',items:[
   ['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
-  ['catalog','الكتالوج المشترك','catalog'],['promotions','العروض والكوبونات','catalog'],['content-banners','لافتات الواجهة','stores'],['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
+  ['catalog','كتالوج المنتجات','catalog'],['promotions','العروض والكوبونات','catalog'],['content-banners','لافتات الواجهة','stores'],['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
  ]},
  {key:'operations',label:'التشغيل والدعم',items:[
   ['support','دعم الطلبات','support'],['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],

@@ -1,0 +1,90 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts=on;
+INSERT INTO identity.people(id) VALUES(8951),(8952),(8953);
+INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+ ('89510000-0000-4000-8000-000000000001',8951),('89520000-0000-4000-8000-000000000001',8952),
+ ('89530000-0000-4000-8000-000000000001',8953);
+INSERT INTO operators.operators(id,person_id,state) VALUES(8951,8951,'active');
+INSERT INTO merchants.merchants(id,person_id,state) VALUES(8952,8952,'active'),(8953,8953,'active');
+SELECT merchants.create_draft('89520000-0000-4000-8000-000000000001','89520000-0000-4000-8000-000000000002','متجر أ') AS a \gset
+SELECT merchants.create_draft('89530000-0000-4000-8000-000000000001','89530000-0000-4000-8000-000000000002','متجر ب') AS b \gset
+SELECT set_config('test.a',:'a',true),set_config('test.b',:'b',true);
+SET LOCAL ROLE scope_runtime;
+DO $$
+DECLARE op uuid:='89510000-0000-4000-8000-000000000001'; a uuid:='89520000-0000-4000-8000-000000000001';
+ b uuid:='89530000-0000-4000-8000-000000000001'; sa bigint:=current_setting('test.a')::bigint;
+ sb bigint:=current_setting('test.b')::bigint; j jsonb; proposal bigint; private_variant bigint; shared_variant bigint; offer bigint;
+ promotion bigint; product bigint; other_variant bigint; other_offer bigint;
+BEGIN
+ ASSERT catalog.submit_proposal(b,sa,'89520000-0000-4000-8000-000000000003','store','خبز','مخبز','حبة','{}','') IS NULL;
+ ASSERT catalog.proposal_page(b,sa,0) IS NULL;
+ ASSERT catalog.proposal_page(a,NULL,0) IS NULL;
+ j:=catalog.submit_proposal(a,sa,'89520000-0000-4000-8000-000000000003','store','خبز','مخبز','حبة','{}','');
+ proposal:=(j->>'id')::bigint;
+ ASSERT j->>'state'='pending';
+ ASSERT catalog.proposal_page(a,NULL,0,true) IS NULL;
+ ASSERT jsonb_array_length(catalog.proposal_page(op,NULL,0,true))=1;
+ ASSERT catalog.submit_proposal(a,sa,'89520000-0000-4000-8000-000000000003','store','خبز','مخبز','حبة','{}','')->>'id'=proposal::text;
+ ASSERT catalog.submit_proposal(a,sa,'89520000-0000-4000-8000-000000000004','store','خبز','مخبز','حبة','{}','')='409'::jsonb;
+ ASSERT catalog.resolve_proposal(a,proposal,'create',0,'') IS NULL;
+ j:=catalog.resolve_proposal(op,proposal,'create',0,'');
+ private_variant:=(j->'variant'->>'variantId')::bigint;
+ ASSERT j->>'state'='approved' AND (j->'variant'->>'scopeStoreId')::bigint=sa;
+ ASSERT catalog.resolve_proposal(op,proposal,'create',0,'')=j;
+ ASSERT catalog.proposal_page(op,NULL,0,true)='[]'::jsonb;
+ ASSERT catalog.resolve_proposal(op,proposal,'reject',0,'سبب')='409'::jsonb;
+ ASSERT catalog.shared_catalogue_page(b,sb,'خبز',0)='[]'::jsonb;
+ ASSERT catalog.shared_catalogue_page(op,NULL,'خبز',0)='[]'::jsonb;
+ ASSERT jsonb_array_length(catalog.shared_catalogue_page(a,sa,'خبز',0))=1;
+ ASSERT catalog.create_shared_catalogue_offer(b,sb,private_variant,'89530000-0000-4000-8000-000000000003','حبة',100,'YER',5,true)='404'::jsonb;
+ j:=catalog.create_shared_catalogue_offer(a,sa,private_variant,'89520000-0000-4000-8000-000000000005','حبة',100,'YER',5,true);
+ offer:=(j->>'itemId')::bigint; ASSERT offer>0;
+ j:=catalog.submit_proposal(b,sb,'89530000-0000-4000-8000-000000000004','shared','خبز','مخبز','حبة','{}','');
+ proposal:=(j->>'id')::bigint;
+ ASSERT catalog.resolve_proposal(op,proposal,'link',private_variant,'')='409'::jsonb;
+ j:=catalog.resolve_proposal(op,proposal,'create',0,'');
+ shared_variant:=(j->'variant'->>'variantId')::bigint;
+ ASSERT shared_variant<>private_variant AND j->'variant'->'scopeStoreId'='null'::jsonb;
+ ASSERT jsonb_array_length(catalog.shared_catalogue_page(a,sa,'خبز',0))=2;
+ ASSERT jsonb_array_length(catalog.shared_catalogue_page(b,sb,'خبز',0))=1;
+ ASSERT jsonb_array_length(catalog.shared_catalogue_page(op,NULL,'خبز',0))=1;
+ j:=catalog.submit_proposal(a,sa,'89520000-0000-4000-8000-000000000006','store','منتج مرفوض','','قطعة','{}','');
+ proposal:=(j->>'id')::bigint;
+ ASSERT catalog.resolve_proposal(op,proposal,'link',shared_variant,'')='409'::jsonb;
+ ASSERT catalog.resolve_proposal(op,proposal,'reject',0,'سبب')->>'state'='rejected';
+ ASSERT jsonb_array_length(catalog.proposal_page(b,sb,0))=1;
+ j:=catalog.submit_proposal(a,sa,'89520000-0000-4000-8000-000000000007','store','عسل خاص','منحل','مرطبان','{}','');
+ j:=catalog.resolve_proposal(op,(j->>'id')::bigint,'create',0,'');
+ other_variant:=(j->'variant'->>'variantId')::bigint;
+ product:=(j->'variant'->>'productId')::bigint;
+ j:=catalog.create_shared_catalogue_offer(a,sa,other_variant,'89520000-0000-4000-8000-000000000010','مرطبان',450,'YER',8,true);
+ other_offer:=(j->>'itemId')::bigint;
+ ASSERT other_offer>0;
+ ASSERT catalog.request_promotion(b,sb,'89530000-0000-4000-8000-000000000007',other_variant,true)='404'::jsonb;
+ ASSERT catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000008',other_variant,false)='400'::jsonb;
+ j:=catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000008',other_variant,true);
+ promotion:=(j->>'id')::bigint;
+ ASSERT jsonb_array_length(j->'promotionVariants')=1;
+ ASSERT catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000008',other_variant,true)->>'id'=promotion::text;
+ ASSERT catalog.update_shared_product(op,product,1,'عسل خاص محدث','منحل')->>'revision'='2';
+ ASSERT catalog.resolve_proposal(op,promotion,'create',0,'')='409'::jsonb;
+ ASSERT catalog.resolve_proposal(op,promotion,'reject',0,'تغيرت البيانات')->>'state'='rejected';
+ j:=catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000009',other_variant,true);
+ promotion:=(j->>'id')::bigint;
+ ASSERT catalog.set_operator_variant_image(op,other_variant,'',decode('ffd8ff00000000000000000000000000','hex'))=200;
+ ASSERT catalog.resolve_proposal(op,promotion,'create',0,'')='409'::jsonb;
+ ASSERT catalog.resolve_proposal(op,promotion,'reject',0,'تغيرت الصورة')->>'state'='rejected';
+ j:=catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000011',other_variant,true);
+ promotion:=(j->>'id')::bigint;
+ ASSERT catalog.resolve_proposal(op,promotion,'link',shared_variant,'')='409'::jsonb;
+ j:=catalog.resolve_proposal(op,promotion,'create',0,'');
+ ASSERT j->>'state'='approved' AND j->'variant'->'scopeStoreId'='null'::jsonb;
+ ASSERT jsonb_array_length(catalog.shared_catalogue_page(b,sb,'عسل خاص محدث',0))=1;
+ ASSERT EXISTS(SELECT FROM catalog.owner_items WHERE id=other_offer AND shared_variant_id=other_variant
+  AND price_minor=450 AND stock_qty=8);
+ ASSERT catalog.request_promotion(a,sa,'89520000-0000-4000-8000-000000000011',other_variant,true)->>'id'=promotion::text;
+ ASSERT NOT has_table_privilege(current_user,'catalog.catalogue_proposals','SELECT');
+END;
+$$;
+ROLLBACK;

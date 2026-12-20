@@ -387,7 +387,7 @@ try:
     legacy_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},'b7900000-0000-4000-8000-000000000001','حليب قديم','قطعة',240,'YER',4,true)"))
     check('historical Store identity prepared for Operator linking',legacy_id>0)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
-     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id]),text=True,timeout=120,check=True)
+     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id]),text=True,timeout=180,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
     return
    if mode=='store-appearance':

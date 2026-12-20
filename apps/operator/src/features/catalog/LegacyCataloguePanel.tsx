@@ -54,7 +54,8 @@ export function LegacyCataloguePanel({client,session,onUnauthorized,onForbidden}
    {more&&rows.length?<Button loading={loading} onClick={()=>void load(rows[rows.length-1]!.itemId)}>تحميل المزيد</Button>:null}
   </Space>
   <Modal open={!!current} title="مراجعة ربط الهوية" onCancel={()=>{if(!busy)setCurrent(null)}}
-   onOk={()=>void link()} okText="تأكيد الربط" cancelText="إلغاء" confirmLoading={busy} okButtonProps={{disabled:!selected||busy}} destroyOnHidden>
+   onOk={()=>void link()} okText="تأكيد الربط" cancelText="إلغاء" confirmLoading={busy}
+   okButtonProps={{disabled:!selected||busy,'aria-label':'تأكيد الربط'}} destroyOnHidden>
    {current?<Space orientation="vertical" style={{width:'100%'}}>
     <Typography.Text strong>{current.storeName} · {current.title}</Typography.Text>
     <Input.Search value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);setOptions([])}} onSearch={v=>void search(v)} enterButton="بحث"/>

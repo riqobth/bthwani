@@ -1,6 +1,7 @@
+import {CatalogueProposals} from './CatalogueProposals';
 import {FixedPackForm} from './FixedPackForm';
 import {normalizeGTIN,ServiceError,validSharedCatalogueOffer,parseIntegerInput,type SharedCatalogueOfferInput,type SharedCatalogueVariant} from '@bthwani/api-client';
-import {Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Field,Row,Stack} from '@bthwani/ui-expo/components';
 import {useMemo,useRef,useState} from 'react';
 import {Platform} from 'react-native';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
@@ -50,7 +51,7 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
    const q=after?term:(normalizeGTIN(query)??query.trim());
    const data=await access.client.storeSharedCatalogue(access.session,access.storeId,q,after);
    setRows(old=>after?[...old,...data]:data);setTerm(q);setSelected(null);
-  }catch{setError('تعذر تحميل الكتالوج المشترك.')}finally{lock.current=false;setBusy(false)}
+  }catch{setError('تعذر تحميل الكتالوج.')}finally{lock.current=false;setBusy(false)}
  }
  async function submit(){
   if(lock.current||blocked||!access.active||!slot||pending==='unavailable')return;
@@ -78,18 +79,18 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
  const p=parseIntegerInput(price,0,Number.MAX_SAFE_INTEGER),n=parseIntegerInput(qty,0,2147483647);
  const canSave=!!pending&&pending!=='unavailable'||!!selected&&p!==null&&n!==null&&!!unit.trim()&&/^[A-Z]{3}$/.test(currency.trim());
  return <Stack gap="sm">
-  <Body>ابحث عن منتج موحّد وأضفه إلى متجرك بسعر ومخزون مستقلين.</Body>
+  <Body>ابحث عن منتج مشترك أو خاص بمتجرك وحدد سعره ومخزونه.</Body>
   {error?<Banner tone="warning">{error}</Banner>:null}
   {pending==='unavailable'?<Banner tone="warning">تعذر قراءة مرجع العملية السابقة. لا تبدأ عملية جديدة حتى تستعيد سياق الحساب.</Banner>:null}
   {pending&&pending!=='unavailable'?<Button disabled={busy||blocked} onPress={()=>void submit()}>إعادة تأكيد إضافة المتغير #{pending.variantId}</Button>:null}
   {!pending?<>
    <Field label="اسم المنتج أو الباركود" value={query} onChangeText={setQuery} disabled={busy||blocked}/>
-   <Button variant="secondary" disabled={busy||blocked} onPress={()=>void search()}>بحث في الكتالوج المشترك</Button>
+   <Button variant="secondary" disabled={busy||blocked} onPress={()=>void search()}>بحث في الكتالوج</Button>
    {rows.map(row=><Button key={row.variantId} variant={selected?.variantId===row.variantId?'tonal':'ghost'} disabled={busy||blocked}
-    onPress={()=>{setSelected(row);setPackOpen(false);setError('')}}>{row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
+    onPress={()=>{setSelected(row);setPackOpen(false);setError('')}}>{row.scopeStoreId===null?'مشترك':'خاص بمتجرك'} · {row.title} · {row.brand} · {row.label}{row.gtin?' · '+row.gtin:''}</Button>)}
    {rows.length>0&&rows.length%50===0?<Button variant="secondary" disabled={busy||blocked} onPress={()=>void search(rows[rows.length-1]!.variantId)}>تحميل المزيد</Button>:null}
    {selected?<Stack gap="sm">
-    <Body>{selected.title} · {selected.label}</Body>
+    <Badge tone="accent">{selected.scopeStoreId===null?'منتج مشترك':'خاص بمتجرك'}</Badge><Body>{selected.title} · {selected.label}</Body>
     <Button variant="secondary" disabled={busy||blocked||!!pending} onPress={()=>setPackOpen(v=>!v)}>حساب عبوات ثابتة القياس</Button>
     {packOpen?<FixedPackForm busy={busy||blocked} currency={currency.trim()} onClose={()=>setPackOpen(false)}
      onApply={pack=>{setUnit(pack.unit);setPrice(String(pack.priceMinor));setQty(String(pack.stockQty));setPackOpen(false)}}/>:null}
@@ -101,5 +102,6 @@ export function SharedCataloguePicker({access,blocked,onChanged }:{access:GTINAc
     <Button disabled={busy||blocked||!canSave} onPress={()=>void submit()}>إضافة إلى المتجر</Button>
    </Stack>:null}
   </>:null}
+  <CatalogueProposals access={access} selected={selected} blocked={blocked||busy} onSelect={v=>{setSelected(v);setPackOpen(false);setError('')}}/>
  </Stack>;
 }

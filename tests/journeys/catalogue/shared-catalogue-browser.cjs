@@ -24,7 +24,7 @@ async function main(){
  }
  try{
   const op=await login('operator',operator);
-  await openOperatorSection(op,'الكتالوج المشترك');
+  await openOperatorSection(op,'كتالوج المنتجات');
   await op.getByRole('button',{name:'إضافة منتج',exact:true}).click();
   await op.getByLabel('اسم المنتج',{exact:true}).fill('حليب الكتالوج الموحد');
   await op.getByLabel('العلامة التجارية',{exact:true}).fill('علامة اختبار');
@@ -46,9 +46,9 @@ async function main(){
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await op.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/operator.png'});
   const m=await login('merchant',merchant);
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
-  await m.getByRole('button',{name:'إضافة من الكتالوج المشترك',exact:true}).click();
+  await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByLabel('اسم المنتج أو الباركود').fill('00000000000017');
-  await m.getByRole('button',{name:'بحث في الكتالوج المشترك',exact:true}).click();
+  await m.getByRole('button',{name:'بحث في الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:/حليب الكتالوج الموحد.*لتر/}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
   await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('125');
@@ -63,7 +63,7 @@ async function main(){
   await m.getByText('لم تتأكد النتيجة. أعد تأكيد العملية نفسها لاستعادة نتيجتها.').waitFor();
   await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
-  await m.getByRole('button',{name:'إضافة من الكتالوج المشترك',exact:true}).click();
+  await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   let retryId;
   await m.route('**/stores/'+storeId+'/shared-catalogue-offers',async route=>{
    retryId=route.request().postDataJSON().requestId;await route.continue();
@@ -110,7 +110,8 @@ async function main(){
   await dialog.locator('input').fill('حليب محدث');
   await dialog.getByRole('button',{name:/^بحث$/}).click();
   await dialog.getByRole('button',{name:/حليب محدث.*نصف لتر/}).click();
-  await dialog.getByRole('button',{name:'تأكيد الربط',exact:true}).click();
+  try{await dialog.getByRole('button',{name:'تأكيد الربط',exact:true}).click({timeout:8000})}
+  catch(e){console.error('Legacy dialog',await op.getByRole('dialog').allTextContents());throw e}
   await legacy.waitFor({state:'hidden'});
   const migrated=(await request(m,'/stores/'+storeId+'/items')).find(x=>x.id===legacyId);
   assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
@@ -121,6 +122,60 @@ async function main(){
   await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await importer.getByText('أُضيف',{exact:true}).waitFor();
   await importer.getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
+  await m.getByLabel('اسم المنتج المقترح').fill('خبز خاص بالمتجر');
+  await m.getByLabel('العلامة التجارية المقترحة').fill('مخبز الاختبار');
+  await m.getByLabel('المتغير أو الحجم المقترح').fill('حبة');
+  let proposalRequest;
+  await m.route('**/catalogue-proposals',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   proposalRequest=route.request().postDataJSON().requestId;
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'إرسال الاقتراح',exact:true}).click();
+  await m.getByText('لم تتأكد النتيجة. أعد تأكيد الاقتراح نفسه.').waitFor();
+  await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
+  await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
+  let retryProposal;
+  await m.route('**/catalogue-proposals',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   retryProposal=route.request().postDataJSON().requestId;await route.continue();
+  },{times:1});
+  await m.getByRole('button',{name:'إعادة تأكيد الاقتراح',exact:true}).click();
+  await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
+  assert.equal(retryProposal,proposalRequest);
+  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  let proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'});
+  await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
+  await op.getByRole('button',{name:'اعتماد وإنشاء',exact:true}).click();
+  await proposalRow.waitFor({state:'hidden'});
+  await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
+  await m.getByRole('button',{name:'استخدام المنتج المعتمد',exact:true}).click();
+  await m.getByText('خاص بمتجرك',{exact:true}).first().waitFor();
+  await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('90');
+  await m.getByLabel('المخزون الأولي').fill('4');
+  const added=m.waitForResponse(r=>r.url().endsWith('/shared-catalogue-offers')&&r.request().method()==='POST');
+  await m.getByRole('button',{name:'إضافة إلى المتجر',exact:true}).click();
+  assert.equal((await added).status(),200);
+  await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
+  await m.getByLabel('اسم المنتج أو الباركود').fill('خبز خاص بالمتجر');
+  await m.getByRole('button',{name:'بحث في الكتالوج',exact:true}).click();
+  await m.getByRole('button',{name:/خاص بمتجرك.*خبز خاص بالمتجر/}).click();
+  await m.getByRole('button',{name:'أؤكد حصولي على موافقة أصحاب الحقوق للنشر',exact:true}).click();
+  await m.getByRole('button',{name:'طلب نشر المنتج كمشترك',exact:true}).click();
+  await m.getByText('أُرسل طلب نشر المنتج للمراجعة.').waitFor();
+  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'}).filter({hasText:'قيد المراجعة'});
+  await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
+  await op.getByText('طلب نشر المنتج الخاص بجميع متغيراته وصوره',{exact:true}).waitFor();
+  await op.getByRole('button',{name:'اعتماد النشر',exact:true}).click();
+  await proposalRow.waitFor({state:'hidden'});
+  await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
+  const published=await request(m,'/stores/'+storeId+'/shared-catalogue?q='+encodeURIComponent('خبز خاص بالمتجر')+'&after=0');
+  assert.equal(published.length,1);assert.equal(published[0].scopeStoreId,null);
   console.log('Shared catalogue browser journey passed');
  }finally{await browser.close()}
 }

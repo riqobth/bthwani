@@ -11,6 +11,47 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const catalogueProposalCandidates = `-- name: CatalogueProposalCandidates :one
+SELECT catalog.proposal_candidates($1::uuid,$2::bigint,
+ $3::text,$4::bigint)::jsonb AS result
+`
+
+type CatalogueProposalCandidatesParams struct {
+	Subject    pgtype.UUID
+	ProposalID int64
+	Term       string
+	AfterID    int64
+}
+
+func (q *Queries) CatalogueProposalCandidates(ctx context.Context, arg CatalogueProposalCandidatesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, catalogueProposalCandidates,
+		arg.Subject,
+		arg.ProposalID,
+		arg.Term,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const catalogueProposalPage = `-- name: CatalogueProposalPage :one
+SELECT catalog.proposal_page($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type CatalogueProposalPageParams struct {
+	Subject pgtype.UUID
+	StoreID pgtype.Int8
+	AfterID int64
+}
+
+func (q *Queries) CatalogueProposalPage(ctx context.Context, arg CatalogueProposalPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, catalogueProposalPage, arg.Subject, arg.StoreID, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const countBranchStock = `-- name: CountBranchStock :one
 SELECT inventory.count_branch_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -429,6 +470,23 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Li
 	return items, nil
 }
 
+const operatorCatalogueProposalPage = `-- name: OperatorCatalogueProposalPage :one
+SELECT catalog.proposal_page($1::uuid,NULL::bigint,$2::bigint,$3::boolean)::jsonb AS result
+`
+
+type OperatorCatalogueProposalPageParams struct {
+	Subject pgtype.UUID
+	AfterID int64
+	Pending bool
+}
+
+func (q *Queries) OperatorCatalogueProposalPage(ctx context.Context, arg OperatorCatalogueProposalPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorCatalogueProposalPage, arg.Subject, arg.AfterID, arg.Pending)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorLegacyCatalogue = `-- name: OperatorLegacyCatalogue :one
 SELECT catalog.operator_legacy_catalogue($1::uuid,$2::bigint)::jsonb AS result
 `
@@ -657,6 +715,58 @@ func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]b
 	return receipt, err
 }
 
+const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
+SELECT catalog.request_promotion($1::uuid,$2::bigint,$3::uuid,
+ $4::bigint,$5::boolean)::jsonb AS result
+`
+
+type RequestCataloguePromotionParams struct {
+	Subject   pgtype.UUID
+	StoreID   int64
+	RequestID pgtype.UUID
+	VariantID int64
+	Consent   bool
+}
+
+func (q *Queries) RequestCataloguePromotion(ctx context.Context, arg RequestCataloguePromotionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, requestCataloguePromotion,
+		arg.Subject,
+		arg.StoreID,
+		arg.RequestID,
+		arg.VariantID,
+		arg.Consent,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const resolveCatalogueProposal = `-- name: ResolveCatalogueProposal :one
+SELECT catalog.resolve_proposal($1::uuid,$2::bigint,
+ $3::text,$4::bigint,$5::text)::jsonb AS result
+`
+
+type ResolveCatalogueProposalParams struct {
+	Subject    pgtype.UUID
+	ProposalID int64
+	Action     string
+	Variant    int64
+	Note       string
+}
+
+func (q *Queries) ResolveCatalogueProposal(ctx context.Context, arg ResolveCatalogueProposalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, resolveCatalogueProposal,
+		arg.Subject,
+		arg.ProposalID,
+		arg.Action,
+		arg.Variant,
+		arg.Note,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const reviewSharedCatalogue = `-- name: ReviewSharedCatalogue :one
 SELECT catalog.review_shared_catalogue($1::uuid,$2::text,$3::text,
  $4::text,$5::text,$6::bigint)::jsonb AS result
@@ -779,6 +889,41 @@ func (q *Queries) StoreSharedCatalogue(ctx context.Context, arg StoreSharedCatal
 	var page []byte
 	err := row.Scan(&page)
 	return page, err
+}
+
+const submitCatalogueProposal = `-- name: SubmitCatalogueProposal :one
+SELECT catalog.submit_proposal($1::uuid,$2::bigint,$3::uuid,
+ $4::text,$5::text,$6::text,$7::text,
+ $8::jsonb,$9::text)::jsonb AS result
+`
+
+type SubmitCatalogueProposalParams struct {
+	Subject    pgtype.UUID
+	StoreID    int64
+	RequestID  pgtype.UUID
+	Scope      string
+	Title      string
+	Brand      string
+	Label      string
+	Attributes []byte
+	Gtin       string
+}
+
+func (q *Queries) SubmitCatalogueProposal(ctx context.Context, arg SubmitCatalogueProposalParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, submitCatalogueProposal,
+		arg.Subject,
+		arg.StoreID,
+		arg.RequestID,
+		arg.Scope,
+		arg.Title,
+		arg.Brand,
+		arg.Label,
+		arg.Attributes,
+		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one

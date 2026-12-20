@@ -159,3 +159,8 @@ export type SharedCatalogueReviewInput=components['schemas']['SharedCatalogueRev
 export type SharedCatalogueReviewMatch=components['schemas']['SharedCatalogueReviewMatch'];
 
 export type OperatorLegacyCatalogueItem=components['schemas']['OperatorLegacyCatalogueItem'];
+
+export type CatalogueProposal=components['schemas']['CatalogueProposal'];
+export type CatalogueProposalInput=components['schemas']['CatalogueProposalInput'];
+export type CatalogueProposalDecision=components['schemas']['CatalogueProposalDecision'];
+export type CataloguePromotionInput=components['schemas']['CataloguePromotionInput'];

@@ -184,8 +184,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     <ItemTitle>إضافة عرض من الكتالوج</ItemTitle>
     <Body>اختر منتجًا من كتالوج المشغّل وحدد سعره ومخزونه في متجرك.</Body>
     {!pending?<Button variant="secondary" expanded={sharedCatalogueOpen} disabled={formLocked}
-     onPress={()=>setSharedCatalogueOpen(v=>!v)}>إضافة من الكتالوج المشترك</Button>:null}
-    {sharedCatalogueOpen&&gtinAccess.active?<SharedCataloguePicker access={gtinAccess} blocked={busy||creationBlocked||!!pending}
+     onPress={()=>setSharedCatalogueOpen(v=>!v)}>إضافة من الكتالوج</Button>:null}
+    {sharedCatalogueOpen&&gtinAccess.active?<SharedCataloguePicker key={gtinAccess.storeId+':'+gtinAccess.client.context(gtinAccess.session)} access={gtinAccess} blocked={busy||creationBlocked||!!pending}
      onChanged={async()=>{await onCatalogueChanged();setSharedCatalogueOpen(false)}}/>:null}
    </Card>
   </Stack>

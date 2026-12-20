@@ -1,0 +1,132 @@
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {Platform} from 'react-native';
+import {Badge,Banner,Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {normalizeGTIN,ServiceError,type CatalogueProposal,type CatalogueProposalInput,type CataloguePromotionInput,type SharedCatalogueVariant} from '@bthwani/api-client';
+import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
+import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
+import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
+import type {GTINAccess} from './GTINLookup';
+
+function proposalSlot(scope:string|undefined,storeId:number,kind='proposal'){
+ if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
+ try{
+  const env=Platform.OS==='web'?'':nativeStockTransferEnvironment(process.env.EXPO_PUBLIC_API_URL??'',process.env.EXPO_PUBLIC_IDENTITY_URL??'');
+  const storage=Platform.OS==='web'?webStockTransferStorage:nativeStockTransferStorage;
+  const key='bthwani.merchant.catalogue-'+kind+'.v1.'+(env?env+'.':'')+scope+'.'+storeId;
+  return {
+   read:()=>storage.read(key),
+   write:(v:string)=>{if(storage.read(key)!==null)throw Error('pending');storage.write(key,v)},
+   clear:(id:string)=>{try{const raw=storage.read(key);if(raw&&JSON.parse(raw).requestId===id)storage.clear(key)}catch{}},
+  };
+ }catch{return null}
+}
+export function CatalogueProposals({access,blocked,selected,onSelect}:{access:GTINAccess;blocked:boolean;selected:SharedCatalogueVariant|null;onSelect:(v:SharedCatalogueVariant)=>void}){
+ const slot=useMemo(()=>proposalSlot(access.client.context(access.session),access.storeId),[access]);
+ const [pending,setPending]=useState<CatalogueProposalInput|null>(()=>{try{
+  const raw=slot?.read();return raw?JSON.parse(raw) as CatalogueProposalInput:null;
+ }catch{return null}});
+ const promotionSlot=useMemo(()=>proposalSlot(access.client.context(access.session),access.storeId,'promotion'),[access]);
+ const [promotion,setPromotion]=useState<CataloguePromotionInput|null>(()=>{try{
+  const raw=promotionSlot?.read();return raw?JSON.parse(raw) as CataloguePromotionInput:null;
+ }catch{return null}});
+ const [consentProduct,setConsentProduct]=useState<number|null>(null);
+ const consent=consentProduct!==null&&consentProduct===selected?.productId;
+ const [unreadable,setUnreadable]=useState(false);
+ const [open,setOpen]=useState(false);
+ const [scope,setScope]=useState<'shared'|'store'>('store');
+ const [title,setTitle]=useState(''),[brand,setBrand]=useState(''),[label,setLabel]=useState(''),[gtin,setGtin]=useState('');
+ const [rows,setRows]=useState<CatalogueProposal[]>([]);
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const lock=useRef(false);
+ async function load(after=0){
+  const data=await access.client.storeCatalogueProposals(access.session,access.storeId,after);
+  setRows(old=>after?[...old,...data]:data);
+ }
+ useEffect(()=>{try{if(slot?.read()&&!pending)setUnreadable(true)}catch{setUnreadable(true)}},[slot,pending]);
+ async function refresh(){
+  if(lock.current)return;lock.current=true;setBusy(true);setMessage('');
+  try{await load()}catch{setMessage('تعذر تحميل الاقتراحات. أعد المحاولة.')}
+  finally{lock.current=false;setBusy(false)}
+ }
+ async function submit(){
+  if(lock.current||blocked||!access.active||!slot||unreadable)return;
+  let body=pending;
+  if(!body){
+   const code=gtin.trim()?normalizeGTIN(gtin):'';
+   if(!title.trim()||!label.trim()||code===null||!supportsMerchantRequestId()){
+    setMessage('أدخل اسم المنتج والمتغير وباركودًا صحيحًا إن وجد.');return;
+   }
+   body={requestId:merchantRequestId(),scope,title:title.trim(),brand:brand.trim(),label:label.trim(),gtin:code,attributes:{}};
+   try{slot.write(JSON.stringify(body))}catch{setMessage('تعذر حفظ مرجع الاقتراح للاستعادة.');return}
+   setPending(body);
+  }
+  lock.current=true;setBusy(true);setMessage('');
+  try{
+   const row=await access.client.submitCatalogueProposal(access.session,access.storeId,body);
+   slot.clear(body.requestId);setPending(null);setTitle('');setBrand('');setLabel('');setGtin('');
+   setRows(old=>[...old.filter(x=>x.id!==row.id),row].sort((a,b)=>a.id-b.id));
+   setMessage('أُرسل الاقتراح للمراجعة.');
+  }catch(e){
+   if(e instanceof ServiceError&&[400,409].includes(e.status)){
+    slot.clear(body.requestId);setPending(null);setMessage(e.status===409?'توجد هوية أو اقتراح مطابق. ابحث في الكتالوج وراجع اقتراحاتك.':'تحقق من بيانات الاقتراح.');
+   }else setMessage('لم تتأكد النتيجة. أعد تأكيد الاقتراح نفسه.');
+  }finally{lock.current=false;setBusy(false)}
+ }
+ async function promote(){
+  if(lock.current||blocked||!access.active||!promotionSlot)return;
+  let body=promotion;
+  if(!body){
+   if(!selected||selected.scopeStoreId!==access.storeId||!consent||!supportsMerchantRequestId())return;
+   body={requestId:merchantRequestId(),variantId:selected.variantId,consent:true};
+   try{promotionSlot.write(JSON.stringify(body))}catch{setMessage('تعذر حفظ مرجع طلب النشر.');return}
+   setPromotion(body);
+  }
+  lock.current=true;setBusy(true);setMessage('');
+  try{
+   await access.client.requestCataloguePromotion(access.session,access.storeId,body);
+   promotionSlot.clear(body.requestId);setPromotion(null);setConsentProduct(null);setOpen(true);
+   setMessage('أُرسل طلب نشر المنتج للمراجعة.');
+   try{await load()}catch{setMessage('أُرسل طلب النشر. تعذر تحديث قائمة الاقتراحات.')}
+  }catch(e){
+   if(e instanceof ServiceError&&[400,404,409].includes(e.status)){
+    promotionSlot.clear(body.requestId);setPromotion(null);setConsentProduct(null);
+    setMessage('تعذر طلب النشر. راجع الاقتراحات أو حدّث بيانات المنتج.');
+   }else setMessage('لم تتأكد نتيجة طلب النشر. أعد تأكيد الطلب نفسه.');
+  }finally{lock.current=false;setBusy(false)}
+ }
+ return <Stack gap="sm">
+  {(promotion||selected?.scopeStoreId===access.storeId)?<Stack gap="xs">
+   <Body>طلب نشر المنتج الخاص يشمل جميع متغيراته وصوره للمتاجر المؤهلة بعد مراجعة المشغّل.</Body>
+   {!promotion?<Button variant="secondary" selected={consent} disabled={busy} onPress={()=>setConsentProduct(consent?null:selected?.productId??null)}>
+    {consent?'تم تأكيد حقوق النشر':'أؤكد حصولي على موافقة أصحاب الحقوق للنشر'}</Button>:null}
+   <Button disabled={busy||blocked||!promotionSlot||(!promotion&&!consent)} onPress={()=>void promote()}>
+    {promotion?'إعادة تأكيد طلب النشر':'طلب نشر المنتج كمشترك'}</Button>
+  </Stack>:null}
+  {message&&!open?<Banner tone="info" role="status">{message}</Banner>:null}
+  <Button variant="secondary" expanded={open} onPress={()=>{setOpen(v=>!v);if(!open)void refresh()}}>اقتراح منتج ومتابعة الاقتراحات</Button>
+  {open?<Stack gap="sm">
+   <Body>ابحث أولًا عن المنتج الموجود. يراجع المشغّل الاقتراح قبل إتاحته.</Body>
+   {message?<Banner tone="info" role="status">{message}</Banner>:null}
+   {!slot||unreadable?<Banner tone="warning">تعذر استعادة مرجع الاقتراح في سياق الحساب الحالي.</Banner>:null}
+   <Button variant="secondary" selected={scope==='store'} disabled={busy||!!pending} onPress={()=>setScope('store')}>خاص بمتجري</Button>
+   <Button variant="secondary" selected={scope==='shared'} disabled={busy||!!pending} onPress={()=>setScope('shared')}>مشترك للمتاجر</Button>
+   <Field label="اسم المنتج المقترح" value={title} onChangeText={setTitle} disabled={busy||!!pending} maxLength={120}/>
+   <Field label="العلامة التجارية المقترحة" value={brand} onChangeText={setBrand} disabled={busy||!!pending} maxLength={120}/>
+   <Field label="المتغير أو الحجم المقترح" value={label} onChangeText={setLabel} disabled={busy||!!pending} maxLength={120}/>
+   <Field label="الباركود المقترح" value={gtin} onChangeText={setGtin} disabled={busy||!!pending} keyboardType="numeric"/>
+   <Button disabled={busy||blocked||!slot||unreadable} onPress={()=>void submit()}>{pending?'إعادة تأكيد الاقتراح':'إرسال الاقتراح'}</Button>
+   <ItemTitle>اقتراحات المتجر</ItemTitle>
+   <Button variant="ghost" disabled={busy} onPress={()=>void refresh()}>تحديث الاقتراحات</Button>
+   {rows.map(r=><Stack key={r.id} gap="xs">
+    <Body>{r.title} · {r.label}</Body>
+    <Badge tone={r.state==='approved'?'success':r.state==='rejected'?'warning':'neutral'}>
+     {r.scope==='store'?'خاص بمتجرك':'مشترك'} · {r.state==='pending'?'قيد المراجعة':r.state==='approved'?'معتمد':'مرفوض'}
+    </Badge>
+    {r.note?<Body>{r.note}</Body>:null}
+    {r.state==='approved'&&r.variant?<Button disabled={blocked||busy} onPress={()=>onSelect(r.variant!)}>استخدام المنتج المعتمد</Button>:null}
+   </Stack>)}
+   {rows.length===50||rows.length>50?<Button disabled={busy} onPress={()=>{if(lock.current)return;lock.current=true;setBusy(true);
+    void load(rows[rows.length-1]!.id).catch(()=>setMessage('تعذر تحميل المزيد.')).finally(()=>{lock.current=false;setBusy(false)})}}>تحميل المزيد</Button>:null}
+  </Stack>:null}
+ </Stack>;
+}
