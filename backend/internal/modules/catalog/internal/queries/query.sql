@@ -167,3 +167,17 @@ SELECT inventory.purchase_order_page(sqlc.arg(subject)::uuid,sqlc.arg(target_sto
 SELECT inventory.receive_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
  sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
  sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS result;
+
+-- name: RecordStockShipment :one
+SELECT inventory.record_stock_shipment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.narg(shipment_key)::uuid,
+ sqlc.narg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(action)::text,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text)::jsonb AS result;
+
+-- name: StockShipmentPage :one
+SELECT inventory.shipment_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: StockShipmentEvents :one
+SELECT inventory.shipment_events(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(before_id)::uuid)::jsonb AS result;

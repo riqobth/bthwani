@@ -802,6 +802,31 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
      input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر']),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain purchase receipt',sql('SELECT count(*) FROM inventory.purchase_order_receipts')=='2')
+    check('enable branch for shipment receiving',call(url,branch_path,'PUT',{**branch,'revision':'2'},token(a[1]))[0]==200)
+    shipment_path=item_path+'/stock/shipments'
+    stock_before=get(item_path+'/stock',a[1])[1]
+    branch_before=get(locations,a[1])[1]['branches'][0]['availableQty']
+    stock_id=stock_before['stockId']
+    dispatch={'requestId':str(uuid.uuid4()),'action':'dispatch','stockId':stock_id,'branchId':branch_id,'quantity':2,'reference':'shipment-api'}
+    def shipment(body,who=a):return call(url,shipment_path,'POST',body,token(who[1]))
+    status,shipped=shipment(dispatch)
+    check('dispatch removes central stock without making it available at the branch',status==200 and
+     get(item_path+'/stock',a[1])[1]['availableQty']==stock_before['availableQty']-2 and get(locations,a[1])[1]['branches'][0]['availableQty']==branch_before and
+     shipment(dispatch)==(status,shipped) and shipment(dispatch,b)[0]==404)
+    arrival={'requestId':str(uuid.uuid4()),'action':'receive','shipmentId':shipped['id'],'quantity':1,'reference':'arrival-api'}
+    status,arrived=shipment(arrival)
+    check('partial arrival and replay preserve transit quantity',status==200 and arrived['received']==1 and
+     shipment(arrival)==(status,arrived) and shipment({**arrival,'quantity':2})[0]==409)
+    lost={'requestId':str(uuid.uuid4()),'action':'loss','shipmentId':shipped['id'],'quantity':1,'reference':'فرق مثبت'}
+    check('loss closes the remaining shipment without adding stock',shipment(lost)[1]['lost']==1 and
+     shipment({**lost,'requestId':str(uuid.uuid4())})[0]==409)
+    _,second_shipment=shipment({**dispatch,'requestId':str(uuid.uuid4()),'quantity':1,'reference':'shipment-race'})
+    race={'requestId':str(uuid.uuid4()),'action':'receive','shipmentId':second_shipment['id'],'quantity':1,'reference':'race-arrival'}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     outcomes=list(pool.map(shipment,[race,{**race,'requestId':str(uuid.uuid4()),'action':'loss','reference':'race-loss'}]))
+    check('concurrent shipment resolution cannot exceed dispatched stock',sorted(x[0] for x in outcomes)==[200,409])
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-shipments-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,branch_name]),text=True,timeout=90,check=True)
     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
     return

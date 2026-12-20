@@ -7,6 +7,7 @@ StockTransferInput,
 StockCountInput,
 StockReceiptInput,
 PurchaseOrderInput,
+StockShipmentInput,
 UpdateCatalogItemInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
@@ -24,6 +25,10 @@ storeId,
 import {
 parseStockDetail,
 parsePurchaseOrder,
+parseStockShipment,
+parseStockShipments,
+parseStockShipmentEvents,
+validStockShipmentInput,
 parsePurchaseOrders,
 validPurchaseOrderInput,
 parseStockLocationBalances,
@@ -40,6 +45,31 @@ validStockTransferInput,
 export function catalogOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    stockShipmentEvents:(s:Session,id:number,itemId:number,shipmentId:string,before?:string)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(shipmentId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/events',{
+       signal,headers:headers(s),params:{path:{id,itemId,shipmentId},query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseStockShipmentEvents(r.data);
+    }),
+    stockShipments:(s:Session,id:number,itemId:number,before?:string)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/items/{itemId}/stock/shipments',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const rows=parseStockShipments(r.data);
+      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId))throw new ServiceError(503);
+      return rows;
+    }),
+    recordStockShipment:(s:Session,id:number,itemId:number,body:StockShipmentInput)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!validStockShipmentInput(body))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/stock/shipments',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const out=parseStockShipment(r.data);
+      if(out.storeId!==id||out.itemId!==itemId||(body.action==='dispatch'?
+       out.id!==body.requestId||out.stockId!==body.stockId||out.branchId!==body.branchId||out.quantity!==body.quantity||out.reference!==body.reference:
+       out.id!==body.shipmentId))throw new ServiceError(503);
+      return out;
+    }),
     purchaseOrders:(s:Session,id:number,itemId:number,before?:string)=>bounded(async(signal)=>{
       if(!storeId(id)||!storeId(itemId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});

@@ -168,3 +168,6 @@ export type CataloguePromotionInput=components['schemas']['CataloguePromotionInp
 export type PurchaseOrderInput=components['schemas']['PurchaseOrderInput'];
 export type PurchaseOrder=components['schemas']['PurchaseOrder'];
 export type PurchaseOrderProgress=components['schemas']['PurchaseOrderProgress'];
+export type StockShipmentInput=components['schemas']['StockShipmentInput'];
+export type StockShipment=components['schemas']['StockShipment'];
+export type StockShipmentEvent=components['schemas']['StockShipmentEvent'];

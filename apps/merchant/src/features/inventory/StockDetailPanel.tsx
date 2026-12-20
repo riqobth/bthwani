@@ -3,6 +3,7 @@ import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui
 import { useRef,useState } from 'react';
 import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
 import {StockCountPanel,type StockCountActions} from './StockCountPanel';
+import {StockShipmentsPanel,type ShipmentActions} from './StockShipmentsPanel';
 import {PurchaseOrdersPanel,type PurchaseActions} from './PurchaseOrdersPanel';
 import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
 
@@ -19,7 +20,7 @@ export type ReadStockHistory={
  reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
 };
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
  const detail=typeof result==='object'?result:null;
  return <Card gap="sm" padding="md">
   <SectionTitle>تفاصيل المخزون</SectionTitle>
@@ -30,6 +31,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
    <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
    <StockCountPanel key={'count-'+detail.stockId} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <StockReceivingPanel key={'receive-'+detail.stockId} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
+   <StockShipmentsPanel key={'shipments-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
    <PurchaseOrdersPanel key={'purchases-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={purchases} busy={busy}/>
    <StockSnapshot detail={detail} busy={busy} history={history}/>
   </>:null}

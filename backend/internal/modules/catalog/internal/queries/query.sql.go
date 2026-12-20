@@ -802,6 +802,44 @@ func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]b
 	return receipt, err
 }
 
+const recordStockShipment = `-- name: RecordStockShipment :one
+SELECT inventory.record_stock_shipment($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::uuid,$8::text,$9::integer,
+ $10::text)::jsonb AS result
+`
+
+type RecordStockShipmentParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	ShipmentKey pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Action      string
+	Units       int32
+	Reference   string
+}
+
+func (q *Queries) RecordStockShipment(ctx context.Context, arg RecordStockShipmentParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, recordStockShipment,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.ShipmentKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Action,
+		arg.Units,
+		arg.Reference,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one
 SELECT catalog.request_promotion($1::uuid,$2::bigint,$3::uuid,
  $4::bigint,$5::boolean)::jsonb AS result
@@ -950,6 +988,56 @@ type SharedVariantStoresParams struct {
 
 func (q *Queries) SharedVariantStores(ctx context.Context, arg SharedVariantStoresParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, sharedVariantStores, arg.Subject, arg.Variant, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const stockShipmentEvents = `-- name: StockShipmentEvents :one
+SELECT inventory.shipment_events($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type StockShipmentEventsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) StockShipmentEvents(ctx context.Context, arg StockShipmentEventsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, stockShipmentEvents,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const stockShipmentPage = `-- name: StockShipmentPage :one
+SELECT inventory.shipment_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid)::jsonb AS result
+`
+
+type StockShipmentPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) StockShipmentPage(ctx context.Context, arg StockShipmentPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, stockShipmentPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.BeforeID,
+	)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

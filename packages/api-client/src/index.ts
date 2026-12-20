@@ -98,3 +98,4 @@ export { formatMoney,parseMoneyInput,moneyInputText } from "./money-display";
 
 export { isNonNilUuid } from './validation/primitives';
 export {validPurchaseOrderInput} from './validation/stock';
+export {validStockShipmentInput} from './validation/stock';
