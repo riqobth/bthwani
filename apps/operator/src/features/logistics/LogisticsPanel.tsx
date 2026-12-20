@@ -24,9 +24,6 @@ const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
 
 const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"] }[] = [
   { label: "تم التسعير", value: "quoted" },
-  { label: "مقبول", value: "accepted" },
-  { label: "في الطريق", value: "in_transit" },
-  { label: "تم التسليم", value: "delivered" },
   { label: "ملغي", value: "cancelled" },
 ];
 
@@ -78,7 +75,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
 
   function openEdit(row: ParcelRequest) {
     setEditing(row);
-    setNextStatus(row.status === "requested" ? "quoted" : row.status === "quoted" ? "accepted" : row.status === "accepted" ? "in_transit" : "delivered");
+    setNextStatus("quoted");
     setQuoteInput(row.quoteMinor !== null && row.quoteMinor !== undefined ? String(row.quoteMinor) : "");
     setCurrencyInput(row.quoteCurrency ?? "YER");
     setNoteInput(row.operatorNote ?? "");
@@ -86,7 +83,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
 
   async function saveUpdate() {
     if (!editing) return;
-    const trimmedQuote = quoteInput.trim();
+    const trimmedQuote = nextStatus === "quoted" ? quoteInput.trim() : "";
     const parsedQuote = trimmedQuote ? parseIntegerInput(trimmedQuote, 0, Number.MAX_SAFE_INTEGER) : null;
     if (nextStatus === "quoted" && parsedQuote === null) {
       setError("أدخل قيمة عرض سعر صالحة.");
@@ -198,7 +195,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       title: "الإجراء",
       key: "action",
       render: (_, row) => (
-        <Button size="small" disabled={row.status === "delivered" || row.status === "cancelled"} onClick={() => openEdit(row)}>
+        <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
           تسعير / تحديث
         </Button>
       ),
@@ -250,8 +247,8 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
           <Select style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
-          <Input placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
-          <Input placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <Input disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
+          <Input disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
           <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
         </Space>
       </Modal>

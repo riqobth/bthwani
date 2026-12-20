@@ -101,6 +101,36 @@ async function verify(){
   await row.getByText('ملغي',{exact:true}).waitFor();
   assert.ok(await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
   console.log('PASS Parcel browser request, quote validation and Customer cancellation verified by Operator readback');
+  for(const [label,value] of [['عنوان الاستلام','شارع استلام اختبار'],['عنوان التسليم','شارع تسليم اختبار'],
+   ['اسم المستلم','مستلم تجريبي'],['وصف الطرد','طرد حيازة اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  const created=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
+  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
+  const second=await (await created).json();
+  await buyer.getByText('تم تأكيد طلب الطرد #'+second.id+'.',{exact:true}).waitFor();
+  await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+  const assignedRow=op.getByRole('row').filter({has:op.getByText('طرد حيازة اختبار',{exact:true})});
+  await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
+  const quoteDialog=op.getByRole('dialog');
+  await quoteDialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('2000');
+  await quoteDialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
+  await assignedRow.getByText('تم التسعير',{exact:true}).waitFor();
+  const captain=await open('captain',operator,'/?page=parcels');
+  const panel=captain.getByTestId('captain-parcel-'+second.id);
+  await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();
+  for(const action of ['قبول الطرد','تأكيد الاستلام','تأكيد التسليم']){
+   const control=panel.getByRole('button',{name:action,exact:true});
+   await control.click();
+   await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();
+   if(action==='قبول الطرد'){
+    await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+    await assignedRow.getByText('مقبول',{exact:true}).waitFor();
+    assert.ok(await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
+   }
+  }
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await buyer.getByText('طرد #'+second.id,{exact:true}).waitFor();
+  await buyer.getByTestId('customer-parcels-panel').getByText('تم التسليم',{exact:true}).waitFor();
+  console.log('PASS assigned parcel is read-only for Operator and Captain completes custody transitions');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(error=>{console.error(error.message);process.exitCode=1;});

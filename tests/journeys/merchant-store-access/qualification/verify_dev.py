@@ -1242,6 +1242,10 @@ try:
           get(receipt)[0]==401)
     parcel_status=f'/operator/logistics/parcels/{parcel_id}/status'
     parcel_cancel=f'{parcels}/{parcel_id}/cancel'
+    transition=f'/captain/parcels/{parcel_id}/transition'
+    check('unquoted parcels cannot be assigned to a Captain',
+          call(url,transition,'POST',{'revision':1,'action':'accept'},token(operator))[0]==400 and
+          all(p['id']!=parcel_id for p in get('/captain/parcels',operator)[1]))
     quote={'revision':1,'status':'quoted','quoteMinor':1500,'quoteCurrency':'YER','operatorNote':'عرض تجريبي'}
     check('parcel owner and Operator roles stay separate',get(parcels,other)==(200,[]) and
           call(url,parcel_cancel,'POST',{'revision':1},token(other))[0]==404 and
@@ -1253,10 +1257,22 @@ try:
     check('Customer reads the exact Operator quote',st==200 and quoted['quoteMinor']==1500 and get(parcels,customer)==(200,[quoted]))
     check('stale cancellation leaves the parcel quote intact',
           call(url,parcel_cancel,'POST',{'revision':1},token(customer))[0]==409 and get(parcels,customer)==(200,[quoted]))
-    st,in_transit=call(url,parcel_status,'POST',{'revision':2,'status':'in_transit','operatorNote':'في الطريق'},token(operator))
-    check('in-transit parcel cannot be cancelled',st==200 and in_transit['status']=='in_transit' and
+    check('Operator cannot bypass Captain custody',
+          call(url,parcel_status,'POST',{'revision':2,'status':'delivered','operatorNote':''},token(operator))[0]==400 and
+          get(receipt,customer)==(200,quoted))
+    def accept_parcel(_):
+     return call(url,transition,'POST',{'revision':2,'action':'accept'},token(operator))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     accepted=list(pool.map(accept_parcel,range(2)))
+    check('concurrent Captain acceptance assigns exactly once',sorted(r[0] for r in accepted)==[200,409])
+    check('assigned parcel cannot be repriced or cancelled by Operator',
+          call(url,parcel_status,'POST',{**quote,'revision':3,'quoteMinor':1},token(operator))[0]==409 and
+          call(url,parcel_status,'POST',{'revision':3,'status':'cancelled','operatorNote':''},token(operator))[0]==409 and
           call(url,parcel_cancel,'POST',{'revision':3},token(customer))[0]==400)
-    st,delivered=call(url,parcel_status,'POST',{'revision':3,'status':'delivered','operatorNote':'تم التسليم'},token(operator))
+    st,in_transit=call(url,transition,'POST',{'revision':3,'action':'pickup'},token(operator))
+    check('in-transit parcel cannot be cancelled',st==200 and in_transit['status']=='in_transit' and
+          call(url,parcel_cancel,'POST',{'revision':4},token(customer))[0]==400)
+    st,delivered=call(url,transition,'POST',{'revision':4,'action':'deliver'},token(operator))
     check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
           delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
     check('parcel replay after delivery returns the current receipt without re-creating',

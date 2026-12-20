@@ -30,7 +30,6 @@ const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent
 };
 
 const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelInput['action']; label: string; variant: 'primary' | 'tonal'}>> = {
-  requested: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
   quoted: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
   accepted: {action: 'pickup', label: 'تأكيد الاستلام', variant: 'tonal'},
   in_transit: {action: 'deliver', label: 'تأكيد التسليم', variant: 'primary'},
@@ -45,7 +44,7 @@ type Props = {
 export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const theme = useDesignTheme();
   const mine = parcels.filter(p => p.status === 'accepted' || p.status === 'in_transit');
-  const openRequests = parcels.filter(p => p.status === 'requested' || p.status === 'quoted');
+  const openRequests = parcels.filter(p => p.status === 'quoted');
   const history = parcels.filter(p => p.status === 'delivered' || p.status === 'cancelled');
 
   function transition(parcel: ParcelRequest, action: TransitionCaptainParcelInput['action']) {
@@ -59,7 +58,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
     const step = nextAction[parcel.status];
     const hasQuote = parcel.quoteMinor !== null && parcel.quoteMinor !== undefined && parcel.quoteCurrency;
     return (
-      <Stack key={parcel.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+      <Stack key={parcel.id} testID={`captain-parcel-${parcel.id}`} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <ItemTitle>{`طرد #${parcel.id}`}</ItemTitle>
           <Row gap="xs" flexWrap="wrap">

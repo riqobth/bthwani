@@ -2313,7 +2313,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Operator updates quote and status of a parcel request with optimistic revision locking. */
+        /** @description Operator quotes or cancels an unassigned parcel request with optimistic revision locking. */
         post: operations["UpdateOperatorParcel"];
         delete?: never;
         options?: never;
@@ -2414,7 +2414,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description List unassigned requested/quoted parcels and parcels assigned to the authenticated Captain. */
+        /** @description List unassigned quoted parcels and parcels assigned to the authenticated Captain. */
         get: operations["ListCaptainParcels"];
         put?: never;
         post?: never;
@@ -4380,7 +4380,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
-            status: "quoted" | "accepted" | "in_transit" | "delivered" | "cancelled";
+            status: "quoted" | "cancelled";
             /** Format: int64 */
             quoteMinor?: number | null;
             quoteCurrency?: string | null;

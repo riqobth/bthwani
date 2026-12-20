@@ -22178,7 +22178,7 @@
     "/operator/logistics/parcels/{id}/status": {
       "post": {
         "operationId": "UpdateOperatorParcel",
-        "description": "Operator updates quote and status of a parcel request with optimistic revision locking.",
+        "description": "Operator quotes or cancels an unassigned parcel request with optimistic revision locking.",
         "parameters": [
           {
             "name": "id",
@@ -23080,7 +23080,7 @@
     "/captain/parcels": {
       "get": {
         "operationId": "ListCaptainParcels",
-        "description": "List unassigned requested/quoted parcels and parcels assigned to the authenticated Captain.",
+        "description": "List unassigned quoted parcels and parcels assigned to the authenticated Captain.",
         "responses": {
           "200": {
             "description": "Captain parcels",
@@ -31202,9 +31202,6 @@
             "type": "string",
             "enum": [
               "quoted",
-              "accepted",
-              "in_transit",
-              "delivered",
               "cancelled"
             ]
           },
