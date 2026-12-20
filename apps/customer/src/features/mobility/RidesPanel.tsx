@@ -95,6 +95,8 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
         setTrackingStale(true);
         if (e instanceof ServiceError && [401, 403].includes(e.status)) {
           setRows(null);
+          setTrackingStale(false);
+          setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
           return;
         }
       }

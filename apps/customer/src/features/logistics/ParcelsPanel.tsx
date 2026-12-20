@@ -89,6 +89,8 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         setTrackingStale(true);
         if (e instanceof ServiceError && [401, 403].includes(e.status)) {
           setRows(null);
+          setTrackingStale(false);
+          setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
           return;
         }
       }
