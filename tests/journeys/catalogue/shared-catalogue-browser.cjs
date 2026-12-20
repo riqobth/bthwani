@@ -200,6 +200,20 @@ async function main(){
   await m.getByRole('button',{name:'تحديث الاقتراحات',exact:true}).click();
   const published=await request(m,'/stores/'+storeId+'/shared-catalogue?q='+encodeURIComponent('خبز خاص بالمتجر')+'&after=0');
   assert.equal(published.length,1);assert.equal(published[0].scopeStoreId,null);
+  await m.getByRole('button',{name:'مشترك للمتاجر',exact:true}).click();
+  await m.getByLabel('اسم المنتج المقترح').fill('منتج بباركود مختلف');
+  await m.getByLabel('المتغير أو الحجم المقترح').fill('عبوة');
+  await m.getByLabel('الباركود المقترح').fill('00000000000024');
+  await m.getByRole('button',{name:'إرسال الاقتراح',exact:true}).click();
+  await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
+  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await op.getByRole('row').filter({hasText:'منتج بباركود مختلف'}).getByRole('button',{name:'مراجعة',exact:true}).click();
+  const review=op.getByRole('dialog');
+  await review.locator('input').fill('حليب محدث');
+  await review.locator('input').press('Enter');
+  const mismatch=review.getByRole('button',{name:/عبوة لتر.*باركود غير مطابق/});
+  await mismatch.waitFor();assert.equal(await mismatch.isDisabled(),true);
+  assert.equal(await review.getByRole('button',{name:'ربط بالمحدد',exact:true}).isDisabled(),true);
   console.log('Shared catalogue browser journey passed');
  }finally{await browser.close()}
 }

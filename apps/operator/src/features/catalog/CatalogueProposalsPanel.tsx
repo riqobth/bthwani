@@ -80,8 +80,13 @@ export function CatalogueProposalsPanel({client,session,onUnauthorized,onForbidd
      session={session} onReviewed={setImagesReviewed}/>:null}
     <Tag>{current.scope==='store'?'خاص بـ '+current.storeName:'مشترك لجميع المتاجر'}</Tag>
     {!current.promotionVariants?<Input.Search value={query} onChange={e=>{setQuery(e.target.value);setSelected(null)}} onSearch={()=>void search()} enterButton="بحث عن مطابق"/>:null}
-    {options.map(v=><Button key={v.variantId} type={selected===v.variantId?'primary':'default'} onClick={()=>setSelected(v.variantId)}>
-     {v.title} · {v.brand} · {v.label} · {v.gtin||'—'}</Button>)}
+    {options.map(v=>{
+     const conflict=!!current.gtin&&current.gtin!==v.gtin;
+     return <Button key={v.variantId} disabled={conflict} type={selected===v.variantId?'primary':'default'}
+      onClick={()=>setSelected(v.variantId)}>
+      {v.title} · {v.brand} · {v.label} · {v.gtin||'—'}{conflict?' · باركود غير مطابق':''}
+     </Button>;
+    })}
     {options.length>0&&options.length%50===0?<Button onClick={()=>void search(options[options.length-1]!.variantId)}>تحميل المزيد</Button>:null}
     <Input.TextArea placeholder="ملاحظة للتاجر، مطلوبة عند الرفض" value={note} maxLength={500} onChange={e=>setNote(e.target.value)}/>
     {error?<Alert type="warning" title={error} showIcon/>:null}

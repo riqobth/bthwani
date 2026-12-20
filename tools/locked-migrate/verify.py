@@ -1163,6 +1163,11 @@ try:
         with (SOURCE.parent/"tests/catalogue_promotion_images.sql").open() as fixture:
             images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Promotion image fingerprints match the reviewed snapshot",images.returncode==0)
+        result=finish(start(migrations,152))
+        check("v152 installs catalogue proposal barcode linking",result[0]==0 and version()=="152")
+        with (SOURCE.parent/"tests/catalogue_proposal_gtin_link.sql").open() as fixture:
+            links=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Proposal links preserve the submitted barcode",links.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
