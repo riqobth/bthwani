@@ -1500,7 +1500,14 @@ try:
     accounts=get('/operator/ledger/accounts',c[1])[1]
     account=next(x['id'] for x in accounts if x['ownerType']=='customer' and x['ownerId']==person)
     path=f'/operator/ledger/accounts/{account}/reconciliation'
+    entry=int(sql("SELECT id FROM finance.journal_entries WHERE idempotency_key='topup:a1320000-0000-4000-8000-000000000001'"))
+    entry_path=f'/operator/ledger/entries/{entry}/reconciliation'
     before=sql("SELECT count(*) FROM finance.postings")
+    st,entry_result=get(entry_path,c[1])
+    check('Operator reads exact balanced journal postings',st==200 and entry_result['status']=='balanced' and
+      entry_result['debitMinor']==entry_result['creditMinor']=='250' and entry_result['postingCount']=='2')
+    check('Entry reconciliation denies non-Operators and unknown entries',get(entry_path,b[1])[0]==403 and
+      call(url,entry_path)[0]==401 and get('/operator/ledger/entries/9007199254740991/reconciliation',c[1])[0]==404)
     st,result=get(path,c[1])
     check('Operator reads exact matched balance without writing',st==200 and result['status']=='matched' and
       result['recordedMinor']==result['postedMinor']=='250' and result['differenceMinor']=='0' and
@@ -1512,7 +1519,7 @@ try:
       get(path,c[1])[1]['status']=='balance_mismatch' and sql(f"SELECT balance_minor FROM finance.accounts WHERE id={account}")=='251')
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--ledger-reconciliation'],
-       input=json.dumps([url,c[2:],account]),text=True,timeout=100,check=True)
+       input=json.dumps([url,c[2:],account,entry]),text=True,timeout=100,check=True)
      check('Operator browser retries and refreshes account reconciliation',True)
     check('Reconciliation leaves postings and stored balance unchanged',
       sql("SELECT count(*) FROM finance.postings")==before and sql(f"SELECT balance_minor FROM finance.accounts WHERE id={account}")=='251')

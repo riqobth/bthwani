@@ -145,3 +145,4 @@ export type VehicleInspectionFindings=components['schemas']['VehicleInspectionFi
 export type SubmitVehicleInspectionInput=components['schemas']['SubmitVehicleInspectionInput'];
 
 export type LedgerAccountReconciliation=components['schemas']['LedgerAccountReconciliation'];
+export type LedgerEntryReconciliation=components['schemas']['LedgerEntryReconciliation'];

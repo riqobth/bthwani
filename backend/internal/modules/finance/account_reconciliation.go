@@ -27,11 +27,11 @@ func validAccountReconciliation(v httpapi.LedgerAccountReconciliation, id int64)
 		mismatches.Sign() < 0 || new(big.Int).Sub(recorded, posted).Cmp(difference) != 0 {
 		return false
 	}
-	expected := httpapi.Matched
+	expected := httpapi.LedgerAccountReconciliationStatusMatched
 	if mismatches.Sign() > 0 {
-		expected = httpapi.CurrencyMismatch
+		expected = httpapi.LedgerAccountReconciliationStatusCurrencyMismatch
 	} else if difference.Sign() != 0 {
-		expected = httpapi.BalanceMismatch
+		expected = httpapi.LedgerAccountReconciliationStatusBalanceMismatch
 	}
 	return v.Status == expected
 }

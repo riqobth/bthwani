@@ -27,7 +27,7 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   cod_handover: { text: 'تسليم نقدي COD', color: 'success' },
 };
 
-export function LedgerTables({accounts,entries,loading,onReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void}){
+export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){
   const [accountQuery,setAccountQuery]=useState('');
   const [entryQuery,setEntryQuery]=useState('');
   const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesOperatorSearch(query,values);
@@ -75,6 +75,7 @@ export function LedgerTables({accounts,entries,loading,onReconcile}:{accounts:Le
     { title: 'المرجع', dataIndex: 'referenceId', key: 'referenceId', width: 110 },
     { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor', render:(amount:number,row:LedgerEntrySummary)=>formatMoney(amount,row.currency) },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
+    {title:'المطابقة',key:'reconcile',render:(_,row)=><Button size="small" data-entry-reconciliation={row.entryId} onClick={()=>onEntryReconcile(row.entryId)}>مطابقة القيد</Button>},
   ];
 
  return (<>

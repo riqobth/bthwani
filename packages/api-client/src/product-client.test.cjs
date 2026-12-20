@@ -2814,3 +2814,25 @@ test('Ride request identity and readback reject invalid IDs and preserve owner o
   assert.equal(calls,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('ledger entry reconciliation validates exact totals, status and scope',async()=>{
+ const result={entryId:7,currency:'YER',debitMinor:'18014398509481982',creditMinor:'18014398509481982',
+  postingCount:'4',currencyMismatchCount:'0',status:'balanced'};
+ try{
+  const requests=fixture(result);
+  assert.deepEqual(await client('native').operatorLedgerEntryReconciliation(native,7),result);
+  assert.equal(new URL(requests[0].url).pathname,'/operator/ledger/entries/7/reconciliation');
+  for(const bad of [{...result,entryId:8},{...result,creditMinor:'1'},{...result,debitMinor:'01'},
+   {...result,currencyMismatchCount:'5'},{...result,status:'missing_postings'}]){
+   fixture(bad);await assert.rejects(client('native').operatorLedgerEntryReconciliation(native,7),rejected(503));
+  }
+  for(const change of [
+   {creditMinor:'1',status:'unbalanced'},
+   {debitMinor:'0',creditMinor:'0',postingCount:'0',status:'missing_postings'},
+   {currencyMismatchCount:'1',status:'currency_mismatch'}
+  ]){
+   const row={...result,...change};fixture(row);
+   assert.deepEqual(await client('native').operatorLedgerEntryReconciliation(native,7),row);
+  }
+ }finally{global.fetch=originalFetch}
+});

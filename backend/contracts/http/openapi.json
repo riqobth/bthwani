@@ -5,6 +5,51 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/operator/ledger/entries/{id}/reconciliation": {
+      "get": {
+        "operationId": "GetOperatorLedgerEntryReconciliation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Journal entry posting balance",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerEntryReconciliation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid entry"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator required"
+          },
+          "404": {
+            "description": "Entry unavailable"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
     "/operator/ledger/accounts/{id}/reconciliation": {
       "get": {
         "operationId": "GetOperatorLedgerAccountReconciliation",
@@ -25102,6 +25147,60 @@
             "format": "int32",
             "minimum": 0,
             "maximum": 2147483647
+          }
+        }
+      },
+      "LedgerEntryReconciliation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "entryId",
+          "currency",
+          "debitMinor",
+          "creditMinor",
+          "postingCount",
+          "currencyMismatchCount",
+          "status"
+        ],
+        "properties": {
+          "entryId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "debitMinor": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "creditMinor": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "postingCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "currencyMismatchCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "balanced",
+              "unbalanced",
+              "currency_mismatch",
+              "missing_postings"
+            ]
           }
         }
       },

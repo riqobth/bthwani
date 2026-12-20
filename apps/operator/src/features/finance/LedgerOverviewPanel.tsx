@@ -1,4 +1,5 @@
 import {AccountReconciliationPanel} from './AccountReconciliationPanel';
+import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
@@ -34,6 +35,7 @@ export function LedgerOverviewPanel({
   onForbidden,
 }: LedgerOverviewPanelProps) {
   const [reconciliationId,setReconciliationId]=useState<number|null>(null);
+  const [entryReconciliationId,setEntryReconciliationId]=useState<number|null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [entries, setEntries] = useState<LedgerEntrySummary[]>([]);
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
@@ -259,7 +261,13 @@ export function LedgerOverviewPanel({
          setReconciliationId(null);
          requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-account-reconciliation="${id}"]`)?.focus());
         }}/>:null}
-      <LedgerTables accounts={accounts} entries={entries} loading={loading} onReconcile={setReconciliationId}/>
+      {entryReconciliationId!==null?<EntryReconciliationPanel key={entryReconciliationId} id={entryReconciliationId}
+        client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+        onClose={()=>{
+         const id=entryReconciliationId;setEntryReconciliationId(null);
+         requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-entry-reconciliation="${id}"]`)?.focus());
+        }}/>:null}
+      <LedgerTables accounts={accounts} entries={entries} loading={loading} onReconcile={setReconciliationId} onEntryReconcile={setEntryReconciliationId}/>
     </Space>
   );
 }

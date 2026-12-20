@@ -373,6 +373,22 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 	return items, nil
 }
 
+const operatorEntryReconciliation = `-- name: OperatorEntryReconciliation :one
+SELECT finance.operator_entry_reconciliation($1::uuid,$2::bigint)::jsonb AS result
+`
+
+type OperatorEntryReconciliationParams struct {
+	Subject     pgtype.UUID
+	TargetEntry int64
+}
+
+func (q *Queries) OperatorEntryReconciliation(ctx context.Context, arg OperatorEntryReconciliationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorEntryReconciliation, arg.Subject, arg.TargetEntry)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorLedgerAccountReconciliation = `-- name: OperatorLedgerAccountReconciliation :one
 SELECT finance.operator_account_reconciliation($1::uuid,$2::bigint)::jsonb AS result
 `

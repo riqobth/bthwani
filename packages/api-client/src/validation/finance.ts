@@ -253,3 +253,18 @@ export function parseLedgerAccountReconciliation(value:unknown,id:number):import
  return {accountId:id,currency:value.currency,recordedMinor:String(recorded),postedMinor:String(posted),
   differenceMinor:String(difference),currencyMismatchCount:String(mismatches),status};
 }
+
+export function parseLedgerEntryReconciliation(value:unknown,id:number):import('../contracts').LedgerEntryReconciliation {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||value.entryId!==id||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency))throw new ServiceError(503);
+ const integer=(v:unknown):bigint=>{
+  if(typeof v!=='string'||v.length>100||!/^(0|[1-9][0-9]*)$/.test(v))throw new ServiceError(503);
+  return BigInt(v);
+ };
+ const debit=integer(value.debitMinor),credit=integer(value.creditMinor),count=integer(value.postingCount);
+ const mismatches=integer(value.currencyMismatchCount);
+ const status=mismatches>0n?'currency_mismatch':count<2n?'missing_postings':debit!==credit||debit===0n?'unbalanced':'balanced';
+ if(mismatches>count||value.status!==status)throw new ServiceError(503);
+ return {entryId:id,currency:value.currency,debitMinor:String(debit),creditMinor:String(credit),
+  postingCount:String(count),currencyMismatchCount:String(mismatches),status};
+}

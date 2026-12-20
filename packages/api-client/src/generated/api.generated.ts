@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/operator/ledger/entries/{id}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorLedgerEntryReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator/ledger/accounts/{id}/reconciliation": {
         parameters: {
             query?: never;
@@ -2776,6 +2792,17 @@ export interface components {
             /** Format: int32 */
             availableAfter: number;
         };
+        LedgerEntryReconciliation: {
+            /** Format: int64 */
+            entryId: number;
+            currency: string;
+            debitMinor: string;
+            creditMinor: string;
+            postingCount: string;
+            currencyMismatchCount: string;
+            /** @enum {string} */
+            status: "balanced" | "unbalanced" | "currency_mismatch" | "missing_postings";
+        };
         LedgerAccountReconciliation: {
             /** Format: int64 */
             accountId: number;
@@ -4788,6 +4815,63 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetOperatorLedgerEntryReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Journal entry posting balance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerEntryReconciliation"];
+                };
+            };
+            /** @description Invalid entry */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Entry unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetOperatorLedgerAccountReconciliation: {
         parameters: {
             query?: never;

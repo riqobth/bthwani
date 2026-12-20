@@ -461,6 +461,19 @@ async function verify() {
    const png=await require('../_shared/visual-baseline.cjs').assertVisualBaseline(reconciliation,path.join(__dirname,'ledger-reconciliation.png'));
    if(process.env.BTHWANI_VISUAL_EVIDENCE)require('node:fs').writeFileSync(process.env.BTHWANI_VISUAL_EVIDENCE,png);
    await page.getByRole('button',{name:'إغلاق',exact:true}).click();
+   await page.getByLabel('البحث في القيود المحمّلة',{exact:true}).fill(String(customerPersonId));
+   const entryRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:String(customerPersonId),exact:true})});
+   const entryEndpoint=url+'/operator/ledger/entries/'+customerPersonId+'/reconciliation';
+   await page.route(entryEndpoint,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   await entryRow.getByRole('button',{name:'مطابقة القيد',exact:true}).click();
+   await page.getByText('تعذّر التحقق من القيد. أعد المحاولة.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText('القيد متوازن',{exact:true}).waitFor();
+   const entryRefresh=page.waitForResponse(r=>r.url()===entryEndpoint&&r.status()===200);
+   await page.getByRole('button',{name:'تحديث المطابقة',exact:true}).click();
+   await entryRefresh;
+   await page.getByText('القيد متوازن',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إغلاق',exact:true}).click();
    console.log('PASS Operator reconciliation failure, retry and refresh');
    return;
   }

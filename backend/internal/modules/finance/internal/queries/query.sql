@@ -98,3 +98,6 @@ SELECT coalesce(finance.customer_checkout_cash_available(sqlc.arg(target_store):
 
 -- name: OperatorLedgerAccountReconciliation :one
 SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_account)::bigint)::jsonb AS result;
+
+-- name: OperatorEntryReconciliation :one
+SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_entry)::bigint)::jsonb AS result;

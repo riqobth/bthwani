@@ -7,7 +7,7 @@ import (
 
 func TestAccountReconciliationExactAmounts(t *testing.T) {
 	good := httpapi.LedgerAccountReconciliation{AccountId: 1, Currency: "YER", RecordedMinor: "1",
-		PostedMinor: "18014398509481982", DifferenceMinor: "-18014398509481981", CurrencyMismatchCount: "0", Status: httpapi.BalanceMismatch}
+		PostedMinor: "18014398509481982", DifferenceMinor: "-18014398509481981", CurrencyMismatchCount: "0", Status: httpapi.LedgerAccountReconciliationStatusBalanceMismatch}
 	if !validAccountReconciliation(good, 1) {
 		t.Fatal("valid exact difference rejected")
 	}
@@ -16,7 +16,9 @@ func TestAccountReconciliationExactAmounts(t *testing.T) {
 		func(v *httpapi.LedgerAccountReconciliation) { v.PostedMinor = "018014398509481982" },
 		func(v *httpapi.LedgerAccountReconciliation) { v.DifferenceMinor = "0" },
 		func(v *httpapi.LedgerAccountReconciliation) { v.CurrencyMismatchCount = "-1" },
-		func(v *httpapi.LedgerAccountReconciliation) { v.Status = httpapi.Matched },
+		func(v *httpapi.LedgerAccountReconciliation) {
+			v.Status = httpapi.LedgerAccountReconciliationStatusMatched
+		},
 	} {
 		v := good
 		change(&v)
@@ -25,7 +27,7 @@ func TestAccountReconciliationExactAmounts(t *testing.T) {
 		}
 	}
 	good.CurrencyMismatchCount = "1"
-	good.Status = httpapi.CurrencyMismatch
+	good.Status = httpapi.LedgerAccountReconciliationStatusCurrencyMismatch
 	if !validAccountReconciliation(good, 1) {
 		t.Fatal("currency mismatch rejected")
 	}

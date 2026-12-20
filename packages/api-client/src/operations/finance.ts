@@ -10,6 +10,7 @@ isValidBps,
 parseAgreementConsentReceipt,
 parseLedgerAccounts,
 parseLedgerAccountReconciliation,
+parseLedgerEntryReconciliation,
 parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
 parseMerchantAgreementVersions,
@@ -29,6 +30,14 @@ import { isNonNilUuid,storeId } from "../validation/primitives";
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    operatorLedgerEntryReconciliation:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/operator/ledger/entries/{id}/reconciliation',{
+        signal,headers:writeHeaders(s),params:{path:{id}}
+      });
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseLedgerEntryReconciliation(r.data,id);
+    }),
     operatorAgreementPreview: (s:Session,id:number,totalMinor:number) =>
       bounded(async signal=>{
         if(!storeId(id)||!Number.isSafeInteger(totalMinor)||totalMinor<0)throw new ServiceError(400);
