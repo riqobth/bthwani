@@ -130,6 +130,21 @@ function featureBoundaryViolation(unit, file, spec) {
   return 'feature must not depend on application routes';
 }
 
+// Use TypeScript's resolver for source modules, including platform variants and
+// .js imports that resolve to TypeScript. Literal asset imports may be files
+// without TypeScript declarations, so check their actual path as well.
+const relativeResolutionOptions = {
+ moduleResolution: ts.ModuleResolutionKind.Bundler,
+ allowJs: true,
+ resolveJsonModule: true,
+ moduleSuffixes: ['', '.web', '.native', '.ios', '.android'],
+};
+function relativeImportExists(file, spec, cache) {
+ if(!spec.startsWith('.'))return true;
+ if(ts.sys.fileExists(path.resolve(path.dirname(file),spec)))return true;
+ return !!ts.resolveModuleName(spec,file,relativeResolutionOptions,ts.sys,cache).resolvedModule;
+}
+
 function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8'), trees=null) {
  const known=new Set(files), active=new Set(),done=new Set(),cycles=[];
  function visit(file,stack){
@@ -151,6 +166,7 @@ function sourceCycles(files, readText= f=>fs.readFileSync(f,'utf8'), trees=null)
 
 function check() {
  const errors=[], units=new Map(), roles=['customer','merchant','captain','operator'];
+ const resolutionCache=ts.createModuleResolutionCache(root, f=>f, relativeResolutionOptions);
  const fail=(where,msg)=>errors.push(where+': '+msg);
  for(const kind of ['apps','packages']) for(const ent of fs.readdirSync(path.join(root,kind),{withFileTypes:true})) {
   if(!ent.isDirectory() || ent.name.startsWith('.'))continue;
@@ -192,6 +208,9 @@ function check() {
    for(const spec of imports(f,text,tree)){
     const why=importViolation(u,f,spec,units)||featureBoundaryViolation(u,f,spec);
     if(why){fail(path.relative(root,f),spec+' — '+why);continue;}
+    if(!relativeImportExists(f,spec,resolutionCache)){
+     fail(path.relative(root,f),spec+' — unresolved relative import');continue;
+    }
     if(!spec.startsWith('@bthwani/'))continue;
     const name=spec.split('/').slice(0,2).join('/'),target=units.get(name),key=spec===name?'.':'.'+spec.slice(name.length);
     try{
@@ -219,5 +238,5 @@ function check() {
  if(errors.length){console.error(errors.join('\n'));process.exitCode=1;}
  else console.log('PASS workspace names, imports, exports, dependency direction, cycles, resolved runtime owners and literal UI colors');
 }
-module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles};
+module.exports={directionOverrides,imports,importViolation,cycles,rawColors,dependencyPath,featureBoundaryViolation,sourceCycles,relativeImportExists};
 if(require.main===module)check();

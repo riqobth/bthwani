@@ -17,6 +17,23 @@ test('owner-local and declared public imports remain allowed',()=>{
 test('reject relative cross-owner, private, app, missing and undeclared imports',()=>{
  for(const spec of ['../../../packages/api-client/src','@bthwani/api-client/src/index','@bthwani/merchant','@bthwani/missing','openapi-fetch'])assert.ok(importViolation(app,file,spec,units),spec);
 });
+
+test('resolve relative source, platform, index and asset imports and reject missing paths',t=>{
+ const fs=require('node:fs'),os=require('node:os');
+ const {relativeImportExists}=require('./check-workspace.cjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bthwani-import-test-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(dir,'screen'));
+ for(const name of ['source.ts','button.native.tsx','screen/index.ts','icon.png'])
+  fs.writeFileSync(path.join(dir,name),'');
+ const importer=path.join(dir,'entry.ts');
+ for(const spec of ['./source','./source.js','./button','./screen','./icon.png'])
+  assert.equal(relativeImportExists(importer,spec),true,spec);
+ for(const spec of ['./missing','./missing.js','./missing.png','./empty'])
+  assert.equal(relativeImportExists(importer,spec),false,spec);
+ fs.mkdirSync(path.join(dir,'empty'));
+ assert.equal(relativeImportExists(importer,'./empty'),false,'a directory without an entry is not a module');
+});
 test('reject cycles across workspace packages',()=>{
  const a={...api,manifest:{dependencies:{'@bthwani/ui':'workspace:*'}}};
  const b={name:'@bthwani/ui',manifest:{dependencies:{[a.name]:'workspace:*'}}};

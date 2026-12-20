@@ -347,16 +347,25 @@ Operator development administration is the authorized surface for integration ma
 
 ### Local reference locations
 
-On the current Linux development host, the reference workspace is
-`/home/bthwani-dev/bthwani-research-lab` (`~/bthwani-research-lab` for the
-`bthwani-dev` user). Its local collections are:
+On the current Linux development host, `/home/bthwani-dev/bthwani-research-lab`
+contains the reference and research collections. `/home/bthwani-dev/bthwani`
+remains the sole active product repository. Reference repositories are read-only
+research inputs.
 
 | Location | Contents |
 | --- | --- |
-| `/home/bthwani-dev/bthwani-research-lab/git-references` | Git reference checkouts and bare repositories, including Core API, Storefront, Delivery Plus, Enatega and Shopify. |
-| `/home/bthwani-dev/bthwani-research-lab/public-source-archives` | Archived upstream source snapshots. Check the recorded revision and applicable rights before using an asset. |
-| `/tmp/bthwani-colors-samrim` | Observed temporary Samrim checkout. The intelligence reference is at `docs/reference/intelligence-implementation-reference.md`. |
-| `/tmp/bthwani-colors-Sambthwani` | Observed temporary Sambthwani checkout. |
+| `~/bthwani-research-lab/bthwani-workspace` | Historical multi-repository workspace, including its nested Git repositories. |
+| `~/bthwani-research-lab/references` | Reference entry point. Its `repositories/upstream`, `archives` and `research` links point to the existing Git references, source archives and qualification collection. |
+| `~/bthwani-research-lab/temporary-tests` | Relocated test and qualification workspaces, with a relocation manifest. |
+| `~/bthwani-research-lab/git-references` | Git reference checkouts and bare repositories, including Core API, Storefront, Delivery Plus, Enatega and Shopify. |
+| `~/bthwani-research-lab/public-source-archives` | Archived upstream snapshots. Check recorded revisions and applicable rights before reuse. |
+| `~/bthwani-research-lab/qualification` | Existing qualification evidence and workspaces. |
+
+Other historical backups and recovery directories also reside in the research lab.
+Legacy home-directory paths remain as compatibility symlinks. Temporary reference
+locations may also exist at `/tmp/bthwani-colors-samrim` and
+`/tmp/bthwani-colors-Sambthwani`. The Samrim intelligence reference is at
+`docs/reference/intelligence-implementation-reference.md` in that checkout.
 
 The temporary checkouts may disappear or change. If absent, use the upstream
 links below and resolve the relevant revision. Local paths are discovery aids
