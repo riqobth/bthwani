@@ -138,6 +138,13 @@ async function verify(){
   await customerCard.getByText('تم التسعير',{exact:true}).waitFor({timeout:30000});
   assert.equal(await buyer.getByText('تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).count(),0);
   console.log('PASS Customer parcel quote updates automatically');
+  await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
+   ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
+  await buyer.getByText('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.',{exact:true}).waitFor({timeout:30000});
+  assert.equal(await customerCard.count(),0);
+  await buyer.getByRole('button',{name:'إعادة تحميل سجل الطرود',exact:true}).click();
+  await customerCard.getByText('تم التسعير',{exact:true}).waitFor();
+  console.log('PASS Denied parcel tracking clears private history until reloaded');
   const captain=await open('captain',operator,'/?page=parcels');
   const panel=captain.getByTestId('captain-parcel-'+second.id);
   await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();

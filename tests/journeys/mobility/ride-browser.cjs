@@ -82,6 +82,13 @@ async function verify() {
     await buyer.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.',{exact:true}).waitFor();
     assert.ok(Number.isSafeInteger(ride?.id));
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
+      ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
+    await buyer.getByText('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.',{exact:true}).waitFor({timeout:30000});
+    assert.equal(await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).count(),0);
+    await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
+    await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    console.log('PASS Denied ride tracking clears private history until reloaded');
     failTracking=true;
     const card = driver.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     for (const [label,status] of [
