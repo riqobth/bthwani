@@ -1243,6 +1243,11 @@ try:
         with (SOURCE.parent/"tests/purchase_delivery_rejections.sql").open() as fixture:
             rejected=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Purchase rejections preserve stock, scope and replay",rejected.returncode==0)
+        result=finish(start(migrations,168))
+        check("v168 installs coupon schedule correction",result[0]==0 and version()=="168")
+        with (SOURCE.parent/"tests/coupon_schedule_correction.sql").open() as fixture:
+            schedule=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Coupon schedule correction preserves scope and historical redemption",schedule.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

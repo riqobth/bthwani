@@ -5,6 +5,7 @@ import type {
   OperatorStoreCoupon,
   Session,
   SetStoreCouponStateInput,
+  SetStoreCouponScheduleInput,
   StoreCoupon,
   ValidateStoreCouponInput,
 } from "../contracts";
@@ -87,6 +88,24 @@ export function promotionsOperations(context: ClientContext) {
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseCoupon(r.data);
+      }),
+    setStoreCouponSchedule: (s: Session, id: number, couponId: number, body: SetStoreCouponScheduleInput) =>
+      bounded(async (signal): Promise<StoreCoupon> => {
+        const instant = (v: unknown) => v === null || typeof v === "string" && Number.isFinite(Date.parse(v));
+        if (!storeId(id) || !storeId(couponId) || !storeId(body.revision) ||
+          !instant(body.startsAt) || !instant(body.expiresAt) ||
+          body.startsAt && body.expiresAt && Date.parse(body.expiresAt) <= Date.parse(body.startsAt))
+          throw new ServiceError(400);
+        const r = await api.POST("/stores/{id}/coupons/{couponId}/schedule", {
+          signal, headers: headers(s), params: { path: { id, couponId } }, body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const out = parseCoupon(r.data);
+        const time = (v: string | null | undefined) => v ? Date.parse(v) : null;
+        if (out.id !== couponId || out.storeId !== id || out.revision !== body.revision + 1 ||
+          time(out.startsAt) !== time(body.startsAt) || time(out.expiresAt) !== time(body.expiresAt))
+          throw new ServiceError(503);
+        return out;
       }),
     setStoreCouponState: (s: Session, id: number, couponId: number, body: SetStoreCouponStateInput) =>
       bounded(async (signal): Promise<StoreCoupon> => {

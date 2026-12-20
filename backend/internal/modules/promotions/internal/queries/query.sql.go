@@ -121,6 +121,35 @@ func (q *Queries) SetStoreCouponActive(ctx context.Context, arg SetStoreCouponAc
 	return coupon, err
 }
 
+const setStoreCouponSchedule = `-- name: SetStoreCouponSchedule :one
+SELECT promotions.set_store_coupon_schedule($1::uuid,$2::bigint,
+ $3::bigint,$4::bigint,$5::timestamptz,
+ $6::timestamptz)::jsonb AS coupon
+`
+
+type SetStoreCouponScheduleParams struct {
+	Subject          pgtype.UUID
+	TargetStore      int64
+	CouponID         int64
+	ExpectedRevision int64
+	StartsAt         pgtype.Timestamptz
+	ExpiresAt        pgtype.Timestamptz
+}
+
+func (q *Queries) SetStoreCouponSchedule(ctx context.Context, arg SetStoreCouponScheduleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setStoreCouponSchedule,
+		arg.Subject,
+		arg.TargetStore,
+		arg.CouponID,
+		arg.ExpectedRevision,
+		arg.StartsAt,
+		arg.ExpiresAt,
+	)
+	var coupon []byte
+	err := row.Scan(&coupon)
+	return coupon, err
+}
+
 const validateStoreCoupon = `-- name: ValidateStoreCoupon :one
 SELECT promotions.validate_store_coupon(
     $1::bigint,

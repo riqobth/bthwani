@@ -1,5 +1,6 @@
 import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
 import {CouponExperience} from './CouponExperience';
+import {CouponScheduleEditor} from './CouponScheduleEditor';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
@@ -46,6 +47,7 @@ function discountLabel(coupon: StoreCoupon) {
 export function CouponsPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
   const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
+  const [scheduleCoupon,setScheduleCoupon]=useState<StoreCoupon|null>(null);
   const [rows, setRows] = useState<StoreCoupon[] | null>(null);
   const [loading, setLoading] = useState(true);
   const activeRef = useRef(active);
@@ -336,6 +338,11 @@ export function CouponsPanel({ client, session, storeId, disabled = false, activ
               {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
               {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
               <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>
+              {coupon.redeemedCount===0?<Button compact variant="ghost" disabled={saving||disabled}
+               onPress={()=>setScheduleCoupon(coupon)}>تعديل الموعد</Button>:null}
+              {scheduleCoupon?.id===coupon.id?<CouponScheduleEditor key={coupon.id} client={client} session={session}
+               storeId={storeId} coupon={coupon} onClose={()=>setScheduleCoupon(null)}
+               onUpdate={updated=>{setRows(prev=>(prev??[]).map(row=>row.id===updated.id?updated:row))}}/>:null}
               <Body size="caption" color="muted">
                 تمويل التاجر · الاستخدام: {coupon.redeemedCount}
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}

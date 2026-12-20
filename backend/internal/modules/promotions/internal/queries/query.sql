@@ -36,3 +36,8 @@ SELECT promotions.validate_store_coupon(
 
 -- name: OperatorListCoupons :one
 SELECT promotions.operator_list_coupons()::jsonb AS coupons;
+
+-- name: SetStoreCouponSchedule :one
+SELECT promotions.set_store_coupon_schedule(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(coupon_id)::bigint,sqlc.arg(expected_revision)::bigint,sqlc.narg(starts_at)::timestamptz,
+ sqlc.narg(expires_at)::timestamptz)::jsonb AS coupon;

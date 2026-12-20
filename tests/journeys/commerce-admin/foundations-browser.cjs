@@ -54,6 +54,24 @@ async function verify(){
   assert.ok(Date.parse(scheduledInput.startsAt)>Date.now());
   assert.equal(Date.parse(scheduledInput.expiresAt)-Date.parse(scheduledInput.startsAt),7*86400000);
   await seller.getByText('FUTURE10',{exact:true}).locator('..').getByText('مجدول',{exact:true}).waitFor();
+  const futureCard=seller.getByTestId('merchant-coupon-FUTURE10');
+  await futureCard.getByRole('button',{name:'تعديل الموعد',exact:true}).click();
+  const scheduleEditor=futureCard.getByTestId('coupon-schedule-editor');
+  await scheduleEditor.getByLabel('تاريخ توقف الكوبون',{exact:true}).fill('2090-12-31');
+  const schedulePath=/\/stores\/\d+\/coupons\/\d+\/schedule$/;
+  let scheduleWrites=0,scheduleResult;
+  await seller.route(schedulePath,async route=>{
+   scheduleWrites++;
+   const response=await route.fetch();assert.equal(response.status(),200);
+   scheduleResult=await response.json();await route.abort();
+  });
+  await scheduleEditor.getByRole('button',{name:'مراجعة الموعد',exact:true}).click();
+  await scheduleEditor.getByRole('button',{name:'تأكيد تعديل الموعد',exact:true}).click();
+  await scheduleEditor.waitFor({state:'hidden'});
+  assert.equal(scheduleWrites,1);
+  assert.equal(Date.parse(scheduleResult.expiresAt),Date.parse('2090-12-30T21:00:00Z'));
+  await seller.unroute(schedulePath);
+  console.log('PASS coupon schedule correction recovers a lost response without another write');
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('LOST10');
   await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم مستعاد');
   await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('10');

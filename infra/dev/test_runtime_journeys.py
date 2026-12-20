@@ -13,6 +13,12 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "packages/api-client/src/parcel-quote-time.ts"):
             self.assertEqual(select([path]), ("mobility-logistics",))
 
+    def test_coupon_schedule_selects_its_journey(self):
+        for path in ("backend/database/migrations/00168_coupon_schedule_correction.sql",
+                     "backend/database/tests/coupon_schedule_correction.sql",
+                     "apps/merchant/src/features/promotions/CouponScheduleEditor.tsx"):
+            self.assertEqual(select([path]), ("commerce-admin-foundations",))
+
     def test_agreement_preview_selects_its_journey(self):
         self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
                          ("agreement-preview",))

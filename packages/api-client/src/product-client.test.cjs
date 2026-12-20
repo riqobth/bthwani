@@ -2851,3 +2851,18 @@ test('purchase delivery rejection validates intent and scoped receipts',async()=
   await assert.rejects(api.rejectPurchaseDelivery(browser,7,8,id,input),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('coupon schedule correction rejects malformed and mismatched responses',async()=>{
+ const coupon={id:3,storeId:7,code:'SAVE10',title:'خصم',discountType:'percent_bps',discountValue:1000,
+  currency:null,minSubtotalMinor:0,maxRedemptions:null,redeemedCount:0,fundingSource:'merchant',active:true,
+  startsAt:null,expiresAt:'2090-12-30T21:00:00Z',revision:2,createdAt:'2026-01-01T00:00:00Z',updatedAt:'2026-01-01T00:00:00Z'};
+ const input={revision:1,startsAt:null,expiresAt:coupon.expiresAt};
+ try{
+  const api=client('browser'),requests=fixture(coupon);
+  await assert.rejects(api.setStoreCouponSchedule(browser,7,3,{...input,expiresAt:'invalid'}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.setStoreCouponSchedule(browser,7,3,input),coupon);
+  fixture({...coupon,revision:3});
+  await assert.rejects(api.setStoreCouponSchedule(browser,7,3,input),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
