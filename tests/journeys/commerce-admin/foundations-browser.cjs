@@ -202,7 +202,7 @@ async function verify(){
   await captain.unroute('**/captain/vehicle/inspections',inspectionRoute);
   await captain.reload();
   await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).click();
-  await inspections.getByText('تم تسجيل تقرير الفحص.',{exact:true}).waitFor();
+  await inspections.getByText(/تم تسجيل تقرير الفحص\./).waitFor();
   assert.equal(inspectionRequests.length,2);
   assert.equal(inspectionRequests[0],inspectionRequests[1]);
   await click(review,'عرض التقارير');
@@ -215,6 +215,19 @@ async function verify(){
   await inspections.getByRole('button',{name:'تأكيد مسح المسودة التالفة',exact:true}).click();
   await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).waitFor();
   console.log('PASS Inspection survives an unknown response and reload with one original report');
+  const failHistory=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+  await captain.route(u=>u.pathname==='/captain/vehicle/inspections'&&u.searchParams.has('before'),failHistory,{times:1});
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تعذر تحميل التقارير الأقدم. أعد المحاولة.',{exact:true}).waitFor();
+  await inspections.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تقرير تاريخي 55',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تقرير تاريخي 1',{exact:true}).waitFor();
+  await review.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await review.locator('.ant-pagination-item-11').click();
+  await review.getByText('تقرير تاريخي 1',{exact:true}).waitFor();
+  console.log('PASS Captain and Operator load older inspection reports');
 
   const oversight='/operator/promotions/coupons';
   await review.route(u=>u.pathname===oversight,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

@@ -992,6 +992,12 @@ try:
         with (SOURCE.parent/"tests/recorded_cash_settlement.sql").open() as fixture:
             recorded_cash=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Recorded cash settlement preserves authorization, amounts and replay",recorded_cash.returncode==0)
+        result=finish(start(migrations,129))
+        if result[0]: print("Vehicle inspection history migration diagnostic",result[2][-2000:],flush=True)
+        check("v129 installs scoped vehicle inspection history",result[0]==0 and version()=="129")
+        with (SOURCE.parent/"tests/vehicle_inspection_history.sql").open() as fixture:
+            history=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle inspection history preserves scope, ordering and complete pages",history.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

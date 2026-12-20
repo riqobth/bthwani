@@ -121,3 +121,9 @@ SELECT fulfillment.captain_vehicle_inspections(sqlc.arg(subject)::uuid)::jsonb A
 
 -- name: OperatorVehicleInspections :one
 SELECT fulfillment.operator_vehicle_inspections()::jsonb AS reports;
+
+-- name: CaptainVehicleInspectionsBefore :one
+SELECT fulfillment.captain_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;
+
+-- name: OperatorVehicleInspectionsBefore :one
+SELECT fulfillment.operator_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;

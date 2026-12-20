@@ -2179,6 +2179,14 @@ test('vehicle inspection reports preserve request identity and reject malformed 
   fixture([report]);
   assert.deepEqual(await api.captainVehicleInspections(session),[report]);
   assert.deepEqual(await api.operatorVehicleInspections(session),[report]);
+  const urls=[];
+  global.fetch=async url=>{urls.push(url instanceof Request ? url.url : String(url));return new Response(JSON.stringify([report]),{status:200,headers:{'Content-Type':'application/json'}})};
+  assert.deepEqual(await api.captainVehicleInspections(session,2),[report]);
+  assert.deepEqual(await api.operatorVehicleInspections(session,2),[report]);
+  assert.ok(urls.every(url=>new URL(url).searchParams.get('before')==='2'));
+  await assert.rejects(api.captainVehicleInspections(session,0),rejected(400));
+  await assert.rejects(api.operatorVehicleInspections(session,1),rejected(503));
+  fixture([report]);
   fixture(report);
   assert.deepEqual(await api.submitVehicleInspection(session,request),report);
   await assert.rejects(api.submitVehicleInspection(session,{...request,notes:''}),rejected(400));

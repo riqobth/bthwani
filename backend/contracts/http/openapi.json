@@ -23985,12 +23985,28 @@
             "description": "Not authorized"
           },
           "404": {
-            "description": "Captain not found"
+            "description": "Report cursor or actor not found"
           },
           "503": {
             "description": "Service unavailable"
+          },
+          "400": {
+            "description": "Invalid cursor"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Return reports older than this authorized report ID.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ]
       },
       "post": {
         "operationId": "SubmitCaptainVehicleInspection",
@@ -24057,12 +24073,28 @@
             "description": "Not authorized"
           },
           "404": {
-            "description": "Captain not found"
+            "description": "Report cursor or actor not found"
           },
           "503": {
             "description": "Service unavailable"
+          },
+          "400": {
+            "description": "Invalid cursor"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Return reports older than this authorized report ID.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ]
       }
     },
     "/captain/vehicle/documents": {

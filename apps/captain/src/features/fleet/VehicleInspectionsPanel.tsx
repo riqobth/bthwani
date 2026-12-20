@@ -18,6 +18,8 @@ type Props = {
 export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVehicle }: Props) {
   const formatDate = useProductDateTime();
   const [reports, setReports] = useState<VehicleInspectionReport[]>([]);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [pending, setPending] = useState<SubmitVehicleInspectionInput | null>(null);
   const [finding, setFinding] = useState<VehicleInspectionFindings | null>(null);
   const [notes, setNotes] = useState('');
@@ -47,7 +49,9 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
       setError('تعذر استعادة الطلب المعلق.');
     }
     try {
-      setReports(await client.captainVehicleInspections(session));
+      const page = await client.captainVehicleInspections(session);
+      setReports(page);
+      setHasOlder(page.length === 50);
       setReportsLoaded(true);
     } catch {
       setError('تعذر تحميل تقارير الفحص.');
@@ -57,6 +61,21 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
   }, [client, session, vehicle.captainPersonId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function loadOlder() {
+    const cursor = reports.at(-1)?.id;
+    if (!cursor || loadingOlder || busy || loading) return;
+    setLoadingOlder(true);
+    setError('');
+    try {
+      const page = await client.captainVehicleInspections(session, cursor);
+      if (page.some(item => reports.some(previous => previous.id === item.id))) throw new Error('Duplicate report');
+      setReports(previous => [...previous, ...page]);
+      setHasOlder(page.length === 50);
+    } catch {
+      setError('تعذر تحميل التقارير الأقدم. أعد المحاولة.');
+    } finally { setLoadingOlder(false); }
+  }
 
   async function discardInvalidDraft() {
     if (!confirmDiscard) { setConfirmDiscard(true); return; }
@@ -87,12 +106,18 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
       }
       if (!command) return;
       const report = await client.submitVehicleInspection(session, command);
-      setReports(previous => [report, ...previous.filter(item => item.id !== report.id)].slice(0, 50));
       await saveInspectionDraft(vehicle.captainPersonId, null);
       setPending(null);
       setFinding(null);
       setNotes('');
-      setNotice('تم تسجيل تقرير الفحص.');
+      setNotice(`تم تسجيل تقرير الفحص. #${report.id}`);
+      try {
+        const page = await client.captainVehicleInspections(session);
+        setReports(page);
+        setHasOlder(page.length === 50);
+      } catch {
+        setError('تم تسجيل التقرير، وتعذر تحديث القائمة. حدّث التقارير لعرضها.');
+      }
     } catch (err) {
       if (err instanceof ServiceError && err.status === 400 && command) {
         try {
@@ -125,7 +150,7 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
   return (
     <Card padding="lg" gap="md" testID="captain-vehicle-inspections">
       <SectionTitle>تقارير فحص المركبة</SectionTitle>
-      <Body color="muted">سجّل ملاحظاتك على المركبة. التقرير لا يمنح اعتمادًا للقيادة أو الإسناد. تظهر آخر 50 نتيجة.</Body>
+      <Body color="muted">سجّل ملاحظاتك على المركبة. التقرير لا يمنح اعتمادًا للقيادة أو الإسناد. يمكن تحميل التقارير الأقدم.</Body>
       {loading ? <SkeletonCard lines={2} /> : (
         <Stack gap="sm">
           {invalidDraft ? (
@@ -145,10 +170,10 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
             </>
           )}
           <Row gap="sm" flexWrap="wrap">
-            <Button variant="primary" disabled={busy || !ready || (!pending && !finding)} onPress={() => void submit()}>
+            <Button variant="primary" disabled={busy || loadingOlder || !ready || (!pending && !finding)} onPress={() => void submit()}>
               {pending ? 'إعادة إرسال التقرير' : 'تسجيل تقرير الفحص'}
             </Button>
-            <Button variant="ghost" disabled={busy} onPress={() => void load()}>تحديث التقارير</Button>
+            <Button variant="ghost" disabled={busy || loadingOlder} onPress={() => void load()}>تحديث التقارير</Button>
           </Row>
           {reports.length === 0 ? <Body color="muted">لا توجد تقارير فحص مسجلة.</Body> : reports.map(report => (
             <Stack key={report.id} gap="xs">
@@ -161,6 +186,9 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
               {report.notes ? <Body color="muted">{report.notes}</Body> : null}
             </Stack>
           ))}
+          {hasOlder ? <Button variant="secondary" disabled={loadingOlder || busy} onPress={() => void loadOlder()}>
+            {loadingOlder ? 'جارٍ التحميل…' : 'تحميل تقارير أقدم'}
+          </Button> : null}
         </Stack>
       )}
       {notice ? <Banner tone="success">{notice}</Banner> : null}

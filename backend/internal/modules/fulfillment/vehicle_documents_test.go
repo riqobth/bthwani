@@ -73,14 +73,30 @@ func TestCaptainVehicleDocumentsAuthAndValidation(t *testing.T) {
 	t.Run("inspection requires an authorized actor", func(t *testing.T) {
 		f := Fulfillment{linkedSubject: deny(401), requireOperator: deny(403)}
 		rec := httptest.NewRecorder()
-		f.ListCaptainVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/captain/vehicle/inspections", nil))
+		f.ListCaptainVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/captain/vehicle/inspections", nil), httpapi.ListCaptainVehicleInspectionsParams{})
 		if rec.Code != 401 {
 			t.Fatalf("expected 401, got %d", rec.Code)
 		}
 		rec = httptest.NewRecorder()
-		f.ListOperatorVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/operator/fleet/vehicle-inspections", nil))
+		f.ListOperatorVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/operator/fleet/vehicle-inspections", nil), httpapi.ListOperatorVehicleInspectionsParams{})
 		if rec.Code != 403 {
 			t.Fatalf("expected 403, got %d", rec.Code)
+		}
+	})
+
+	t.Run("inspection history rejects invalid cursors", func(t *testing.T) {
+		f := Fulfillment{linkedSubject: allow, requireOperator: allow}
+		for _, before := range []int64{0, -1, 9007199254740992} {
+			rec := httptest.NewRecorder()
+			f.ListCaptainVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/", nil), httpapi.ListCaptainVehicleInspectionsParams{Before: &before})
+			if rec.Code != 400 {
+				t.Fatalf("Captain cursor %d: got %d", before, rec.Code)
+			}
+			rec = httptest.NewRecorder()
+			f.ListOperatorVehicleInspections(rec, httptest.NewRequest(http.MethodGet, "/", nil), httpapi.ListOperatorVehicleInspectionsParams{Before: &before})
+			if rec.Code != 400 {
+				t.Fatalf("Operator cursor %d: got %d", before, rec.Code)
+			}
 		}
 	})
 

@@ -1167,6 +1167,17 @@ try:
     check('inspection rejects changed retries without changing vehicle qualification',
           call(url,inspections,'POST',{**inspection,'notes':'تغيير'},token(operator))[0]==409 and
           get('/captain/vehicle',operator)==(200,edited))
+    sql("INSERT INTO fulfillment.vehicle_inspection_reports(captain_person_id,request_id,vehicle_revision,vehicle_type,plate_number,make_model,findings,notes,reported_at) SELECT captain_person_id,md5('history-browser-'||i)::uuid,revision,vehicle_type,plate_number,make_model,'reported','تقرير تاريخي '||i,'2020-01-01'::timestamptz+i*interval '1 second' FROM fulfillment.captain_vehicles CROSS JOIN generate_series(1,105) i WHERE captain_person_id=3")
+    captain_page=get(inspections,operator)[1]
+    older=get(inspections+'?before='+str(captain_page[-1]['id']),operator)[1]
+    operator_page=get('/operator/fleet/vehicle-inspections',operator)[1]
+    operator_older=get('/operator/fleet/vehicle-inspections?before='+str(operator_page[-1]['id']),operator)[1]
+    check('inspection history pages are disjoint and role-scoped',
+          len(captain_page)==50 and len(older)==50 and len(operator_page)==100 and len(operator_older)==6 and
+          not ({r['id'] for r in captain_page}&{r['id'] for r in older}) and
+          get(inspections+'?before='+str(captain_page[-1]['id']),other)[0]==404 and
+          get('/operator/fleet/vehicle-inspections?before='+str(captain_page[-1]['id']),other)[0]==403 and
+          get(inspections+'?before=0',operator)[0]==400)
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
             input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)

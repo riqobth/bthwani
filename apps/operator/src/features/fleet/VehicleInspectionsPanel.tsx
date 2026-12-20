@@ -31,11 +31,14 @@ export function VehicleInspectionsPanel({ client, session, onUnauthorized, onFor
   const [reports, setReports] = useState<VehicleInspectionReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
   const load = useCallback(async () => {
     setLoading(true);
     setError(false);
     try {
-      setReports(await client.operatorVehicleInspections(session));
+      const page = await client.operatorVehicleInspections(session);
+      setReports(page);
+      setHasOlder(page.length === 100);
     } catch (err) {
       if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
       if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
@@ -45,12 +48,29 @@ export function VehicleInspectionsPanel({ client, session, onUnauthorized, onFor
     }
   }, [client, session, onUnauthorized, onForbidden]);
   useEffect(() => { void load(); }, [load]);
+  async function loadOlder() {
+    const cursor = reports.at(-1)?.id;
+    if (!cursor || loading) return;
+    setLoading(true);
+    setError(false);
+    try {
+      const page = await client.operatorVehicleInspections(session, cursor);
+      if (page.some(item => reports.some(previous => previous.id === item.id))) throw new Error('Duplicate report');
+      setReports(previous => [...previous, ...page]);
+      setHasOlder(page.length === 100);
+    } catch (err) {
+      if (err instanceof ServiceError && err.status === 401) { onUnauthorized(); return; }
+      if (err instanceof ServiceError && err.status === 403) { onForbidden(); return; }
+      setError(true);
+    } finally { setLoading(false); }
+  }
   return <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-    <Typography.Text type="secondary">آخر 100 تقرير مسجل. الملاحظات لا تمنح اعتمادًا للقيادة.</Typography.Text>
+    <Typography.Text type="secondary">تقارير الفحص من الأحدث إلى الأقدم. الملاحظات لا تمنح اعتمادًا للقيادة.</Typography.Text>
     <Button loading={loading} onClick={() => void load()}>تحديث التقارير</Button>
     {error ? <Alert type="warning" showIcon title="تعذر تحميل تقارير الفحص." /> : null}
     <Table rowKey="id" columns={columns} dataSource={reports} loading={loading} scroll={{ x: 700 }}
       pagination={{ pageSize: 10, hideOnSinglePage: true }}
       locale={{ emptyText: <Empty description="لا توجد تقارير فحص مسجلة" /> }} />
+    {hasOlder ? <Button disabled={loading} onClick={() => void loadOlder()}>تحميل تقارير أقدم</Button> : null}
   </Space>;
 }

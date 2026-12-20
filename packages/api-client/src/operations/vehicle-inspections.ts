@@ -30,15 +30,21 @@ function parseReports(value: unknown): VehicleInspectionReport[] {
 
 export function vehicleInspectionOperations({ api, headers, bounded }: ClientContext) {
   return {
-    captainVehicleInspections: (s: Session) => bounded(async signal => {
-      const r = await api.GET("/captain/vehicle/inspections", { signal, headers: headers(s) });
+    captainVehicleInspections: (s: Session, before?: number) => bounded(async signal => {
+      if (before !== undefined && !storeId(before)) throw new ServiceError(400);
+      const r = await api.GET("/captain/vehicle/inspections", { signal, headers: headers(s), params: { query: { before } } });
       if (!r.response.ok) throw new ServiceError(r.response.status);
-      return parseReports(r.data);
+      const reports = parseReports(r.data);
+      if (reports.length > 50 || reports.some(report => report.id === before)) throw new ServiceError(503);
+      return reports;
     }),
-    operatorVehicleInspections: (s: Session) => bounded(async signal => {
-      const r = await api.GET("/operator/fleet/vehicle-inspections", { signal, headers: headers(s) });
+    operatorVehicleInspections: (s: Session, before?: number) => bounded(async signal => {
+      if (before !== undefined && !storeId(before)) throw new ServiceError(400);
+      const r = await api.GET("/operator/fleet/vehicle-inspections", { signal, headers: headers(s), params: { query: { before } } });
       if (!r.response.ok) throw new ServiceError(r.response.status);
-      return parseReports(r.data);
+      const reports = parseReports(r.data);
+      if (reports.length > 100 || reports.some(report => report.id === before)) throw new ServiceError(503);
+      return reports;
     }),
     submitVehicleInspection: (s: Session, body: SubmitVehicleInspectionInput) => bounded(async signal => {
       const notes = body.notes.trim();

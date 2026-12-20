@@ -30,17 +30,44 @@ func writeInspectionReports(w http.ResponseWriter, raw []byte, err error) {
 	httpapi.WriteJSON(w, 200, reports)
 }
 
-func (a Fulfillment) ListCaptainVehicleInspections(w http.ResponseWriter, r *http.Request) {
+func validInspectionCursor(before *int64) bool {
+	return before == nil || (*before > 0 && *before <= 9007199254740991)
+}
+
+func (a Fulfillment) ListCaptainVehicleInspections(w http.ResponseWriter, r *http.Request, params httpapi.ListCaptainVehicleInspectionsParams) {
 	subject, ok := a.linkedSubject(w, r)
 	if !ok {
+		return
+	}
+	if !validInspectionCursor(params.Before) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if params.Before != nil {
+		raw, err := a.queries.CaptainVehicleInspectionsBefore(r.Context(), queries.CaptainVehicleInspectionsBeforeParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: *params.Before,
+		})
+		writeInspectionReports(w, raw, err)
 		return
 	}
 	raw, err := a.queries.CaptainVehicleInspections(r.Context(), pgtype.UUID{Bytes: subject, Valid: true})
 	writeInspectionReports(w, raw, err)
 }
 
-func (a Fulfillment) ListOperatorVehicleInspections(w http.ResponseWriter, r *http.Request) {
-	if _, ok := a.requireOperator(w, r); !ok {
+func (a Fulfillment) ListOperatorVehicleInspections(w http.ResponseWriter, r *http.Request, params httpapi.ListOperatorVehicleInspectionsParams) {
+	subject, ok := a.requireOperator(w, r)
+	if !ok {
+		return
+	}
+	if !validInspectionCursor(params.Before) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if params.Before != nil {
+		raw, err := a.queries.OperatorVehicleInspectionsBefore(r.Context(), queries.OperatorVehicleInspectionsBeforeParams{
+			Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: *params.Before,
+		})
+		writeInspectionReports(w, raw, err)
 		return
 	}
 	raw, err := a.queries.OperatorVehicleInspections(r.Context())

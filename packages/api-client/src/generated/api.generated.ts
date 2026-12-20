@@ -18055,7 +18055,10 @@ export interface operations {
     };
     ListCaptainVehicleInspections: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Return reports older than this authorized report ID. */
+                before?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -18071,6 +18074,13 @@ export interface operations {
                     "application/json": components["schemas"]["VehicleInspectionReport"][];
                 };
             };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthenticated */
             401: {
                 headers: {
@@ -18085,7 +18095,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Captain not found */
+            /** @description Report cursor or actor not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -18162,7 +18172,10 @@ export interface operations {
     };
     ListOperatorVehicleInspections: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Return reports older than this authorized report ID. */
+                before?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -18178,6 +18191,13 @@ export interface operations {
                     "application/json": components["schemas"]["VehicleInspectionReport"][];
                 };
             };
+            /** @description Invalid cursor */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthenticated */
             401: {
                 headers: {
@@ -18192,7 +18212,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Captain not found */
+            /** @description Report cursor or actor not found */
             404: {
                 headers: {
                     [name: string]: unknown;
