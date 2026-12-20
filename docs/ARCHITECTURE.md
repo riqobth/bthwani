@@ -297,6 +297,12 @@ Operator policy management composes authorized views and links to domain workflo
 
 Separate platform rules from Merchant Store settings and daily commands. A local setting may narrow an allowed choice only where the owning domain supports it. The server resolves and enforces applicable constraints at the protected operation. Keep fixed invariants outside editable policy values. For material changes preserve applicable historical terms or decision context as required by the owner. Use revision checks, audit and review proportional to the effect. Add scope, scheduling or versioning where the domain needs them.
 
+### Interactive experience and simulation
+
+Expose editing and experiments from the relevant Operator or Merchant workspace when authorized. Reuse the shared experience state, presentation controls and actual product components where their semantics match. Each domain owns its editable values, validation, simulation calculations, permissions and commit operations. A shared experience must not become a second policy, pricing, inventory or financial authority.
+
+Use local synthetic state or authorized read-only evaluation for previews. Multi-step simulations must isolate persistence and external effects. Recheck permissions, current data and revisions at commitment. Offer comparison, reset and accessible reordering where useful, with bounded element types and domain validation. Do not promise exact predictions for external or future events. Routine changes may save directly where the owner permits it.
+
 ## Data, contracts and integrity
 
 PostgreSQL 18 is the selected initial database release line; qualify exact patch/image, spatial needs/PostGIS, adopted components, consistency, backup and cost. Start with one database/ordered migration stream, logical domain ownership and schemas only when useful. Schema names alone do not isolate privileges: define roles, grants, search path, separate migration/user privileges and negative tests. Use SQL constraints, exact money and quantity representation, atomic writes, idempotency and durable readback. Use pgx, sqlc and Goose as designated above: sqlc generates typed queries, not migrations. No competing ORM/migration authority. Queries at owner; migrations are executable schema truth. Verify fresh create, upgrade, interrupted migration, concurrency and restore; do not mutate applied migrations. Shared data reads must be explicitly authorized.
