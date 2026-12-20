@@ -7,37 +7,32 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func TestCustomerCashCustodyRepresentation(t *testing.T) {
+func TestCustomerCashRepresentations(t *testing.T) {
 	for _, tc := range []struct {
 		values []string
-		accept bool
+		caps   paymentCapabilities
 	}{
-		{nil, false},
-		{[]string{"cash-custody-v1"}, true},
-		{[]string{"unknown"}, false},
-		{[]string{"cash-custody-v1", "cash-custody-v1"}, false},
-		{[]string{"cash-custody-v1, unknown"}, false},
+		{nil, paymentCapabilities{}},
+		{[]string{"cash-custody-v1"}, paymentCapabilities{custody: true}},
+		{[]string{"cash-coverage-v1"}, paymentCapabilities{custody: true, cashDue: true}},
+		{[]string{"unknown"}, paymentCapabilities{}},
+		{[]string{"cash-coverage-v1", "cash-coverage-v1"}, paymentCapabilities{}},
+		{[]string{"cash-coverage-v1, unknown"}, paymentCapabilities{}},
 	} {
 		r := httptest.NewRequest("GET", "/orders/1", nil)
 		for _, value := range tc.values {
 			r.Header.Add("X-BTHWANI-Order-Payment", value)
 		}
-		if supportsCashCustody(r) != tc.accept {
-			t.Errorf("unexpected capability for %v", tc.values)
+		if got := customerPaymentCapabilities(r); got != tc.caps {
+			t.Errorf("%v: %v", tc.values, got)
 		}
-	}
-	for _, status := range []string{"cash_collected", "cash_handed_over"} {
-		if got := customerPaymentStatus(status, false); got != httpapi.OrderPaymentStatusUnpaid {
-			t.Errorf("legacy status %q: %s", status, got)
-		}
-		if got := customerPaymentStatus(status, true); string(got) != status {
-			t.Errorf("cash status %q: %s", status, got)
-		}
-	}
-	for _, status := range []string{"unpaid", "held", "released", "settled", "not_required"} {
-		for _, enabled := range []bool{false, true} {
-			if got := customerPaymentStatus(status, enabled); string(got) != status {
-				t.Errorf("changed %q with capability %v: %s", status, enabled, got)
+		for _, status := range []string{"cash_collected", "cash_handed_over", "cash_due", "unpaid", "held", "released", "settled", "not_required"} {
+			want := status
+			if (status == "cash_collected" || status == "cash_handed_over") && !tc.caps.custody || status == "cash_due" && !tc.caps.cashDue {
+				want = "unpaid"
+			}
+			if got := customerPaymentStatus(status, tc.caps); got != httpapi.OrderPaymentStatus(want) {
+				t.Errorf("%v %s: %s", tc.values, status, got)
 			}
 		}
 	}

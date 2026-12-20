@@ -52,7 +52,7 @@ function ReviewedTotal({total,currency}:{total:number;currency:string|undefined}
  return <Animated.View style={{alignSelf:'flex-end',transform:[{scale}]}}><SectionTitle>الإجمالي {currency?formatMoney(total,currency):'—'}</SectionTitle></Animated.View>;
 }
 
-export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string};
+export type CheckoutChoice={handoverMethod?:HandoverMethod;deliverySource?:DeliverySource;deliveryDestination?:DeliveryDestinationInput;pickupSelection?:PickupSelection;couponCode?:string;paymentMode?:'cash'|'wallet'};
 
 export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAddresses,onRemove,onClear,onCheckout}:{
  api?:ReturnType<typeof productClient>;review:Review;offers:Offer[];busy:boolean;locked:boolean;signedIn:boolean;store:PublishedStore;savedAddresses:CustomerAddress[];onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
@@ -70,7 +70,7 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
  const [couponState,setCouponState]=useState<{scope:string;coupon:AppliedCouponPreview}|null>(null);
  const appliedCoupon=couponState?.scope===couponScope?couponState.coupon:null;
  const canOrder=acceptsOrders(store);
- const requiresPickup=review.valid&&review.total===0;
+ const requiresPickup=review.valid&&(appliedCoupon?.finalSubtotalMinor??review.total)===0;
  const pickupBlocked=requiresPickup&&!store.pickupEnabled;
  const supportsDeliveryChoice=!requiresPickup&&supportsDelivery(store);
  const effectiveMethod:HandoverMethod|undefined=supportsDeliveryChoice?(store.pickupEnabled?handoverMethod:'delivery'):(store.pickupEnabled?'pickup':undefined);
@@ -80,6 +80,32 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
   (selectedSourceAvailable?deliverySource:undefined);
  const effectiveAreaId=store.serviceAreas.some(area=>area.serviceAreaId===selectedAreaId)?selectedAreaId:(store.serviceAreas.length===1?store.serviceAreas[0]!.serviceAreaId:undefined);
  const address=street&&street.areaId===effectiveAreaId?street.value:'';
+ const payableTotal=appliedCoupon?.finalSubtotalMinor??review.total;
+ const eligibilityScope=signedIn&&review.valid&&payableTotal!==null&&payableTotal>0&&review.currency
+  ? `${store.id}:${review.currency}` : null;
+ const [availability,setAvailability]=useState<{scope:string;cash:boolean}|{scope:string;failed:true}|null>(null);
+ const [attempt,setAttempt]=useState(0);
+ const selectionScope=eligibilityScope&&effectiveMethod==='delivery'&&effectiveSource==='bthwani'
+  ? `${eligibilityScope}:${payableTotal}` : null;
+ const requestScope=eligibilityScope?`${eligibilityScope}:${attempt}`:null;
+ const [cashSelection,setCashSelection]=useState<string|null>(null);
+ useEffect(()=>{
+  setCashSelection(value=>value===selectionScope?value:null);
+ },[selectionScope]);
+ useEffect(()=>{
+  if(!requestScope||!api||!review.currency)return;
+  let active=true;
+  const currency=review.currency;
+  void api.checkoutCashAvailability(store.id,currency).then(cash=>{
+   if(active)setAvailability({scope:requestScope,cash});
+  }).catch(()=>{if(active)setAvailability({scope:requestScope,failed:true})});
+  return ()=>{active=false};
+ },[api,requestScope,store.id,review.currency]);
+ const currentAvailability=availability?.scope===requestScope?availability:null;
+ const cashRequired=currentAvailability&&'cash' in currentAvailability&&currentAvailability.cash;
+ const eligibilityBlocked=!!eligibilityScope&&(!currentAvailability||'failed' in currentAvailability||
+  (cashRequired&&(!selectionScope||cashSelection!==selectionScope)));
+
  useEffect(()=>{
   setStreet(value=>value?.areaId===effectiveAreaId?value:undefined);
  },[effectiveAreaId]);
@@ -96,7 +122,8 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
  const baseChoice:CheckoutChoice=effectiveMethod==='delivery'&&effectiveSource!==undefined&&effectiveAreaId!==undefined?
   {handoverMethod:'delivery',deliverySource:effectiveSource,deliveryDestination:{serviceAreaId:effectiveAreaId,address:trimmedAddress,recipientName:trimmedRecipient}}:
   effectiveMethod==='pickup'?{handoverMethod:'pickup',...(pickupSelection===undefined?{}:{pickupSelection})}:{};
- const checkoutChoice:CheckoutChoice=appliedCoupon?{...baseChoice,couponCode:appliedCoupon.code}:baseChoice;
+ const checkoutChoice:CheckoutChoice={...baseChoice,...(appliedCoupon?{couponCode:appliedCoupon.code}:{}),
+  ...(cashRequired&&selectionScope&&cashSelection===selectionScope?{paymentMode:'cash' as const}:{})};
  return <Stack background="surface" radius="panel" borderWidth={1} borderColor="border" padding="lg" gap="lg">
   <Stack gap="xs">
    <SectionTitle>سلة المتجر</SectionTitle>
@@ -123,7 +150,7 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
     store.scheduleEnabled&&!store.openNow?<Body role="alert" color="warning">تأكيد الطلب متاح خلال ساعات عمل المتجر فقط.</Body>:null}
    {pickupBlocked?<Body role="alert" color="warning">الطلب المجاني يتطلب الاستلام من المتجر، وهو غير متاح حاليًا.</Body>:
     !effectiveMethod?<Body role="alert" color="warning">لا يمكن تأكيد الطلب الآن. لا توجد منطقة توصيل متاحة والاستلام من المتجر متوقف.</Body>:
-    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.</Body>}
+    requiresPickup?<Body color="success">هذا الطلب لا يتطلب دفعًا. الاستلام من المتجر.</Body>:<Body color="muted">{cashRequired?'تأكيد الطلب يحجز المنتجات. تدفع للكابتن عند الاستلام.':'تأكيد الطلب يحجز المنتجات. الدفع من المحفظة خطوة منفصلة.'}</Body>}
    {effectiveMethod==='pickup'&&!supportsDeliveryChoice&&!requiresPickup?<Body>طريقة التسليم: الاستلام من المتجر</Body>:null}
    {supportsDeliveryChoice?<Stack gap="sm" testID="checkout-handover-choice">
     <Body emphasis="strong">طريقة التسليم</Body>
@@ -182,8 +209,19 @@ export function CartReview({api,review,offers,busy,locked,signedIn,store,savedAd
      {location.name} · {location.cityName} — {location.serviceAreaName} · {location.address}
     </Button>)}
    </Stack>:null}
+   {eligibilityScope&&(!currentAvailability?<Body color="muted">جارٍ التحقق من طريقة الدفع…</Body>:
+    'failed' in currentAvailability?<Stack gap="xs">
+     <Body role="alert" color="warning">تعذّر التحقق من طريقة الدفع. احتفظنا بسلتك وعنوانك.</Body>
+     <Button compact variant="secondary" disabled={busy} onPress={()=>{setAvailability(null);setAttempt(n=>n+1)}}>إعادة التحقق</Button>
+    </Stack>:cashRequired?<Stack gap="sm">
+     <Body emphasis="strong">طريقة الدفع</Body>
+     {selectionScope?<><Button compact selected={cashSelection===selectionScope} variant={cashSelection===selectionScope?'primary':'secondary'}
+      disabled={busy||locked} onPress={()=>setCashSelection(selectionScope)}>الدفع نقدًا عند الاستلام</Button>
+      <Body color="muted">سلّم المبلغ للكابتن عند استلام الطلب.</Body></>:
+      <Body role="alert" color="warning">{platformDeliveryOk?'الدفع النقدي متاح مع كابتن بثواني فقط. اختره لإكمال الطلب.':'هذا المتجر يتطلب التوصيل بكابتن بثواني للطلبات المدفوعة.'}</Body>}
+    </Stack>:null)}
    {locationShort&&!stalePickup?<Body role="alert" color="warning">{effectiveMethod==='pickup'&&pickupSelection?'رصيد هذا الفرع لا يكفي لجميع الأصناف. اختر موقعًا آخر أو عدّل السلة.':'الرصيد المركزي لا يكفي لجميع الأصناف. اختر فرع استلام أو عدّل السلة.'}</Body>:null}
-   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
+   {signedIn?<Button variant="primary" disabled={busy||locked||!review.valid||!canOrder||pickupBlocked||stalePickup||locationShort||eligibilityBlocked||(effectiveMethod==='delivery'&&!deliveryValid)} onPress={()=>onCheckout(checkoutChoice)}>تأكيد الطلب</Button>:<Body>سجّل الدخول لإتمام الطلب.</Body>}
   </Stack>
   {confirmClear?<Stack padding="md" radius="control" background="dangerSurface" gap="sm">
    <Body color="danger">سيؤدي إفراغ السلة إلى إزالة جميع الأصناف المختارة لهذا المتجر.</Body>

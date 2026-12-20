@@ -89,13 +89,14 @@ export function parseOrder(value:unknown):Order{
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const payment=value.paymentStatus;
- if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required','cash_collected','cash_handed_over'].includes(payment)))throw new ServiceError(503);
+ if(payment!==undefined&&(typeof payment!=='string'||!['unpaid','held','released','settled','not_required','cash_collected','cash_handed_over','cash_due'].includes(payment)))throw new ServiceError(503);
  const handoverMethod=value.handoverMethod;
  const deliverySource=value.deliverySource;
  if(deliverySource!==undefined&&deliverySource!=='bthwani'&&deliverySource!=='store')throw new ServiceError(503);
  if(handoverMethod!==undefined&&(handoverMethod!=='pickup'&&handoverMethod!=='delivery'))throw new ServiceError(503);
  if((payment==='cash_collected'||payment==='cash_handed_over')&&
     (value.status!=='completed'||handoverMethod==='pickup'))throw new ServiceError(503);
+ if(payment==='cash_due'&&(handoverMethod!=='delivery'||deliverySource!=='bthwani'||!['pending','accepted','ready','completed'].includes(String(value.status))||typeof value.totalMinor!=='number'||value.totalMinor<=0))throw new ServiceError(503);
  if(handoverMethod!=='delivery'&&deliverySource!==undefined)throw new ServiceError(503);
  const hasDestination=value.deliveryDestination!==undefined;
  if(hasDestination&&handoverMethod!=='delivery')throw new ServiceError(503);
@@ -218,6 +219,9 @@ export function reviewedOrder(value:unknown,body:Checkout):Order{
  if((body.pickupSelection===undefined)!==(order.pickupLocation===undefined)||
     body.pickupSelection&&order.pickupLocation&&(body.pickupSelection.branchId!==order.pickupLocation.branchId||
       body.pickupSelection.revision!==order.pickupLocation.revision))throw new ServiceError(503);
+ if(body.paymentMode==='cash'&&!['cash_due','cash_collected','cash_handed_over','settled'].includes(order.paymentStatus??'')&&
+    !(order.paymentStatus==='unpaid'&&(order.status==='cancelled'||order.status==='rejected')))throw new ServiceError(503);
+ if(body.paymentMode!=='cash'&&['cash_due','cash_collected','cash_handed_over'].includes(order.paymentStatus!))throw new ServiceError(503);
  const expectedCoupon=body.couponCode?.trim().toUpperCase();
  if((expectedCoupon===undefined)!==(order.appliedCoupon===undefined)||
     (expectedCoupon!==undefined&&expectedCoupon!==order.appliedCoupon?.code))throw new ServiceError(503);

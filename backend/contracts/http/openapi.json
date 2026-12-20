@@ -5,6 +5,55 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/public/stores/{id}/checkout-cash-availability": {
+      "get": {
+        "operationId": "GetStoreCheckoutCashAvailability",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current synthetic cash availability for the public store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutCashAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid store or currency"
+          },
+          "404": {
+            "description": "Store unavailable"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
     "/public/stores/{id}/basket-budget-preview": {
       "post": {
         "operationId": "PreviewStoreBasketBudget",
@@ -24284,6 +24333,30 @@
   },
   "components": {
     "schemas": {
+      "CheckoutCashAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "storeId",
+          "currency",
+          "cashAvailable"
+        ],
+        "properties": {
+          "storeId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "cashAvailable": {
+            "type": "boolean"
+          }
+        }
+      },
       "BudgetPreviewLine": {
         "type": "object",
         "additionalProperties": false,
@@ -25520,9 +25593,10 @@
               "released",
               "settled",
               "cash_collected",
-              "cash_handed_over"
+              "cash_handed_over",
+              "cash_due"
             ],
-            "description": "Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement. Clients opt in with X-BTHWANI-Order-Payment: cash-custody-v1. Without it, cash states retain the legacy unpaid representation."
+            "description": "Customer responses only. Zero totals do not require payment. Cash states report recorded collection and custody handover, independently of beneficiary settlement. Clients opt in with X-BTHWANI-Order-Payment: cash-custody-v1 for custody or cash-coverage-v1 for custody and cash due. Unrecognized clients receive the legacy unpaid representation."
           },
           "pickupLocation": {
             "$ref": "#/components/schemas/PickupLocation"

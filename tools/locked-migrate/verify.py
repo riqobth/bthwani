@@ -1049,6 +1049,12 @@ try:
               t1[1].strip()==t2[1].strip() and
               sql(f"SELECT count(*) FROM finance.cod_custody WHERE order_id={first}")=="1" and
               sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='captain' AND owner_id=93004 AND account_kind='available' AND currency='YER'")=="250")
+        result=finish(start(migrations,131))
+        if result[0]: print("Customer cash checkout migration diagnostic",result[2][-2000:],flush=True)
+        check("v131 installs customer cash checkout",result[0]==0 and version()=="131")
+        with (SOURCE.parent/"tests/customer_cash_checkout.sql").open() as fixture:
+            checkout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Customer cash checkout preserves eligibility, privacy and free pickup",checkout.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

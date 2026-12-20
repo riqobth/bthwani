@@ -7,10 +7,10 @@ import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanne
 
 const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
-const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
+const progress={expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 const progressTone={expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
-const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية',cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية'};
+const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',cash_due:'الدفع نقدًا للكابتن عند الاستلام',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية',cash_collected:'سُجل تحصيل النقد',cash_handed_over:'سُجل تسليم العهدة النقدية'};
 export function CustomerOrderSummary({order}:{order:Order}){
  const {id,deliveryStatus:stage}=order;
  return <>
@@ -57,7 +57,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    }}>{confirm==='pay'?'تأكيد حجز '+formatMoney(order.totalMinor,order.currency):'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>

@@ -10,6 +10,18 @@ import { isNonNilUuid,record,storeId } from "../validation/primitives";
 export function checkoutOperations(context: ClientContext) {
   const { api, contexts, writeHeaders, customerOrderHeaders, bounded } = context;
   return {
+    checkoutCashAvailability: (id: number, currency: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !/^[A-Z]{3}$/.test(currency)) throw new ServiceError(400);
+        const r = await api.GET("/public/stores/{id}/checkout-cash-availability", {
+          signal, params: { path: { id }, query: { currency } },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const value: unknown = r.data;
+        if (!record(value) || Object.keys(value).length !== 3 || value.storeId !== id ||
+            value.currency !== currency || typeof value.cashAvailable !== "boolean") throw new ServiceError(503);
+        return value.cashAvailable;
+      }),
     activeCheckoutAttempt: (s: Session) =>
       bounded(async (signal) => {
         if (!contexts.has(s)) throw new ServiceError(400);

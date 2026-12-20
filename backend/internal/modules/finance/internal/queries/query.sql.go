@@ -78,6 +78,22 @@ func (q *Queries) CreditCustomerWallet(ctx context.Context, arg CreditCustomerWa
 	return entry_id, err
 }
 
+const customerCheckoutCashAvailable = `-- name: CustomerCheckoutCashAvailable :one
+SELECT coalesce(finance.customer_checkout_cash_available($1::bigint,$2::text)::integer,-1)::integer AS availability
+`
+
+type CustomerCheckoutCashAvailableParams struct {
+	TargetStore int64
+	Curr        string
+}
+
+func (q *Queries) CustomerCheckoutCashAvailable(ctx context.Context, arg CustomerCheckoutCashAvailableParams) (int32, error) {
+	row := q.db.QueryRow(ctx, customerCheckoutCashAvailable, arg.TargetStore, arg.Curr)
+	var availability int32
+	err := row.Scan(&availability)
+	return availability, err
+}
+
 const getLedgerEntrySummary = `-- name: GetLedgerEntrySummary :one
 SELECT entry_id, reference_type, reference_id, currency, amount_minor
 FROM finance.entry_summaries WHERE entry_id = $1

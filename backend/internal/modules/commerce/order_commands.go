@@ -165,7 +165,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, orderID, supportsCashCustody(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID, customerPaymentCapabilities(r))
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -214,7 +214,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, id, supportsCashCustody(r))
+		order, err := a.loadCustomerOrder(r.Context(), subj, id, customerPaymentCapabilities(r))
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return

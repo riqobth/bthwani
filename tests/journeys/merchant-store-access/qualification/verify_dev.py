@@ -1413,6 +1413,11 @@ try:
      check('Operator preview browser handles failure, retry and changed inputs',True)
    elif mode=='platform-cash':
     stage='synthetic platform cash coverage through HTTP and Captain workspace'
+    availability=f'/public/stores/{f_store_id}/checkout-cash-availability'
+    check('Public cash availability starts false and validates scope',
+      get(availability+'?currency=YER')==(200,{'storeId':f_store_id,'currency':'YER','cashAvailable':False}) and
+      get(availability+'?currency=yer')[0]==400 and get(availability+'?currency=YER&currency=USD')[0]==400 and
+      get('/public/stores/9007199254740991/checkout-cash-availability?currency=YER')[0]==404)
     check('Captain admitted and available',
       call(url,'/operator/captains/3','PUT',{'active':True},token(c[1]))[0]==200 and
       call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(c[1]))[0]==200)
@@ -1430,6 +1435,13 @@ try:
         UPDATE finance.accounts SET balance_minor=balance_minor-750 WHERE id=clearing;
         UPDATE finance.accounts SET balance_minor=balance_minor+750 WHERE id=a;
       END $$;""")
+    check('Only the activated currency exposes cash',
+      get(availability+'?currency=YER')==(200,{'storeId':f_store_id,'currency':'YER','cashAvailable':True}) and
+      get(availability+'?currency=USD')[1]['cashAvailable'] is False)
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-cash-browser.cjs'],
+       input=json.dumps([url,b[2:],f_store_id,f_item['id']]),text=True,timeout=100,check=True)
+     check('Customer browser selects cash, submits and reads the receipt',True)
     payload={'requestId':'a1300000-0000-4000-8000-000000000002','storeId':f_store_id,'handoverMethod':'delivery',
       'deliverySource':'bthwani','paymentMode':'cash','deliveryDestination':{'serviceAreaId':f_zone['id'],'address':'شارع الاختبار','recipientName':'اختبار'},
       'items':[{'itemId':f_item['id'],'quantity':1}]}
@@ -1438,6 +1450,9 @@ try:
     st,order=call(url,'/orders','POST',payload,token(b[1]))
     check('eligible cash order is created and replayable',st==200 and call(url,'/orders','POST',payload,token(b[1]))==(st,order))
     oid=order['id']
+    check('Cash due is opt-in and legacy representations remain compatible',
+      get(f'/orders/{oid}',b[1],{'X-BTHWANI-Order-Payment':'cash-coverage-v1'})[1]['paymentStatus']=='cash_due' and
+      get(f'/orders/{oid}',b[1],{'X-BTHWANI-Order-Payment':'cash-custody-v1'})[1]['paymentStatus']=='unpaid')
     def cash_step(action,revision):
      return call(url,f'/stores/{f_store_id}/orders/{oid}/transition','POST',{'action':action,'revision':str(revision)},token(a[1]))[0]
     def cash_delivery(who,action,revision,**extra):

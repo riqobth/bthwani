@@ -54,7 +54,7 @@ export function createClientContext(
     return { ...headers(s), ...(scope ? { "X-Merchant-Context": scope } : {}) };
   }
   function customerOrderHeaders(s: Session) {
-    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-custody-v1" };
+    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1" };
   }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,

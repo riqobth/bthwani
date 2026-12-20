@@ -92,3 +92,6 @@ SELECT finance.settle_cod_handover(sqlc.arg(operator_subject)::uuid,sqlc.arg(tar
 
 -- name: PreviewOperatorAgreements :one
 SELECT finance.preview_operator_agreements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(sample_minor)::bigint)::jsonb AS preview;
+
+-- name: CustomerCheckoutCashAvailable :one
+SELECT coalesce(finance.customer_checkout_cash_available(sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text)::integer,-1)::integer AS availability;

@@ -409,7 +409,7 @@ test('order receipt reads one authenticated order and fails closed on mismatched
    assert.equal(path,'/orders/8');
    assert.equal(request.method,'GET');
    assert.equal(request.headers.get('X-Merchant-Context'),scope);
-   assert.equal(request.headers.get('X-BTHWANI-Order-Payment'),'cash-custody-v1');
+   assert.equal(request.headers.get('X-BTHWANI-Order-Payment'),'cash-coverage-v1');
    calls++;
    return Response.json(result,{status});
   };
@@ -434,6 +434,24 @@ test('order receipt reads one authenticated order and fails closed on mismatched
    result={...order,status:'completed',paymentStatus,handoverMethod:'pickup'};
    await assert.rejects(api.customerOrderByID(browser,8),rejected(503));
   }
+ }finally{global.fetch=originalFetch}
+});
+
+test('cash availability validates public scope and cash due requires platform delivery',async()=>{
+ let result={storeId:7,currency:'YER',cashAvailable:true};
+ try{
+  global.fetch=async request=>{
+   const u=new URL(request.url);
+   assert.equal(u.pathname,'/public/stores/7/checkout-cash-availability');
+   assert.equal(u.searchParams.get('currency'),'YER');
+   return Response.json(result);
+  };
+  const api=client('browser');
+  assert.equal(await api.checkoutCashAvailability(7,'YER'),true);
+  for(const bad of [{storeId:8,currency:'YER',cashAvailable:true},{storeId:7,currency:'USD',cashAvailable:true},{storeId:7,currency:'YER',cashAvailable:'true'}]){
+   result=bad;await assert.rejects(api.checkoutCashAvailability(7,'YER'),rejected(503));
+  }
+  await assert.rejects(api.checkoutCashAvailability(7,'yer'),rejected(400));
  }finally{global.fetch=originalFetch}
 });
 
