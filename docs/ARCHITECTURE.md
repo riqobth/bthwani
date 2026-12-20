@@ -309,6 +309,8 @@ Keep provider-specific adapters at the owner of the external responsibility, wit
 
 Use structured diagnostic events and correlation across affected components, excluding or minimizing secrets and personal, financial and location data. Measure latency, throughput, resource use, errors/retries, cost and capacity against actual journey requirements and representative data. Profile bottlenecks and optimize queries/indexes and work at owners before adding caches, queues, replicas, processes or services; qualify consistency, failure and restore effects. Use OpenTelemetry or equivalent instrumentation when useful, not a monitoring stack for its own sake. Define measurable operational/recovery objectives (including acceptable data loss and recovery time for admitted persistent data) at actual scope, not invented targets.
 
+Operator development administration is the authorized surface for integration management. Evaluate API credentials, webhook configuration and delivery, event and request diagnostics, and socket visibility against actual integration needs. Credential authority, event production and delivery remain with their owning backend domains. Enforce scoped authorization and audit, minimize sensitive diagnostics and protect secrets. A separate developer engine is unnecessary. The Fleetbase reference and acceptance work are tracked in [#89](https://github.com/riqobth/bthwani/issues/89).
+
 ## Reference-driven adoption
 
 ### Local reference locations
