@@ -1,3 +1,4 @@
+import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {formatMoney,type StoreAppearance} from '@bthwani/api-client';
 import { CartReview,type CheckoutChoice } from "../checkout/CartReview";
@@ -13,7 +14,7 @@ import { Image as ExpoImage } from 'expo-image';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
-import { draftQuantity,reviewCart,type Cart,type DraftLine } from '../cart/cart';
+import { draftQuantity,reviewCart,type Cart } from '../cart/cart';
 import { browseStoreOffers,type OfferOrder } from "../discovery/offer-search";
 import { supportsDelivery } from "../discovery/store-search";
 
@@ -40,64 +41,11 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
  </Stack>;
 }
 
-type Review=ReturnType<typeof reviewCart>;
-type OfferCardProps={
- imageUri?:string;item:Offer;line:DraftLine|undefined;issue:Review['errors'][number]|undefined;busy:boolean;
- locked:boolean;limitReached:boolean;onChange:(delta:number)=>void;onEdit:(raw:string)=>void;onReview:()=>void;onRemove:()=>void;onInspect:()=>void;
-};
-function OfferCard({item,imageUri,line,issue,busy,locked,limitReached,onChange,onEdit,onReview,onRemove,onInspect}:OfferCardProps){
- const [failedImage,setFailedImage]=useState<string>();
- const quantity=line?draftQuantity(line):0;
- const max=Math.min(item.stockQty,10000);
- const theme=useDesignTheme();
- return <Stack testID={'market-offer-'+item.id} padding="md" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
-  <Row gap="sm" alignItems="center">
-   {imageUri&&failedImage!==imageUri?<ExpoImage source={{uri:imageUri}} accessibilityLabel={item.title}
-    onError={()=>setFailedImage(imageUri)} contentFit="cover" cachePolicy="none" style={{width:64,height:64,borderRadius:14}}/>:
-    <View style={{padding:12,borderRadius:14,backgroundColor:theme.tint}}>
-     <Feather name="package" size={24} color={theme.accent}/>
-    </View>}
-   <Stack flex={1} gap="xs">
-    <ItemTitle>{item.title}</ItemTitle>
-    <Body color="muted">{item.unit}</Body>
-   </Stack>
-  </Row>
-  <Stack gap="xs">
-   <Body emphasis="strong" color="accent">{formatMoney(item.priceMinor,item.currency)}</Body>
-   <Body color="muted">{item.pickupStock?.length?'أكبر كمية في موقع واحد':'المتاح'} {item.stockQty}</Body>
-   {item.stockQty===0||item.stockQty<=3||(quantity!==null&&quantity>0)?<Row gap="xs" flexWrap="wrap">
-    {item.stockQty===0?<Badge tone="danger">نفد المخزون</Badge>:
-     item.stockQty<=3?<Badge tone="warning">الكمية محدودة</Badge>:null}
-    {quantity!==null&&quantity>0?<Badge tone="accent">في السلة</Badge>:null}
-   </Row>:null}
-  </Stack>
-  <Stack gap="xs">
-   <View style={{alignSelf:'flex-start',width:190,maxWidth:'100%'}}>
-   <Row radius="panel" background="tint" padding="xs" alignItems="center" gap="sm">
-    <Button compact touchTarget variant="tonal" aria-label={'إضافة '+item.title} disabled={busy||locked||quantity===null||quantity>=max||limitReached||issue==='changed'} onPress={()=>onChange(1)}>+</Button>
-    <View style={{flex:1,minWidth:controlMetrics.quantityInputMinWidth,flexBasis:0}}>
-     <Field touchTarget aria-label={'كمية '+item.title} align="center" keyboardType="numeric"
-      value={line?.raw??'0'} disabled={busy||locked||issue==='changed'||limitReached} onChangeText={onEdit}/>
-    </View>
-    <Button compact touchTarget variant="tonal" aria-label={'إنقاص '+item.title} disabled={busy||locked||quantity===null||quantity===0||issue==='changed'} onPress={()=>onChange(-1)}>−</Button>
-   </Row>
-   </View>
-   {issue==='quantity'?<Body role="alert" color="danger">أدخل عددًا صحيحًا من 1 إلى {max}، أو صفرًا لإزالة الصنف.</Body>:null}
-   {issue==='changed'?<Stack gap="sm" background="warningSurface" radius="control" padding="md">
-    <Body role="alert" color="warning">تغير العرض. السابق: {line!.expected.title} · {formatMoney(line!.expected.priceMinor,line!.expected.currency)} / {line!.expected.unit}. راجع بيانات العرض أعلاه.</Body>
-    <Button disabled={busy||locked} onPress={onReview}>اعتماد العرض الحالي — {item.title}</Button>
-   </Stack>:null}
-  </Stack>
-  {line?<Button compact variant="danger" disabled={busy||locked} onPress={onRemove}>إزالة {item.title} من السلة</Button>:null}
-  <Button compact variant="ghost" aria-label={`تفاصيل ${item.title}`} onPress={onInspect}>تفاصيل المنتج</Button>
- </Stack>;
-}
-
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
 export function StoreExperience({api,store,offers,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
- api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:Review;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+ api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){

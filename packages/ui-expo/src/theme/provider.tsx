@@ -1,3 +1,4 @@
+import {subscribeAppearancePreview,isEmbeddedAppearancePreview,type AppearancePreview} from '@bthwani/experience';
 import {createContext,useContext,useEffect,useMemo,useState,type ReactNode} from 'react';
 import {AppState,Platform,useColorScheme} from 'react-native';
 import {useFonts,loadAsync} from 'expo-font';
@@ -14,7 +15,7 @@ function fontAssets(family:AppearanceFont){
 const defaultFontAssets=fontAssets('readex');
 type Appearance='system'|'light'|'dark';
 const DesignContext=createContext<{
- theme:Theme;typographyFont:AppearanceFont;scheme:'light'|'dark';fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void;
+ preview:AppearancePreview|null;theme:Theme;typographyFont:AppearanceFont;scheme:'light'|'dark';fontsReady:boolean;appearance:Appearance;setAppearance:(mode:Appearance)=>void;
  setPersonalAccent:(accent:string|null)=>void;
 }|null>(null);
 export function useDesignAppearance(){const {appearance,scheme,setAppearance,setPersonalAccent}=useDesign();return {appearance,scheme,setAppearance,setPersonalAccent};}
@@ -23,6 +24,7 @@ function useDesign(){
  if(!value)throw new Error('Missing product ThemeProvider');
  return value;
 }
+export function useDesignPreview(){return useDesign().preview}
 export function useDesignTheme(){return useDesign().theme;}
 export function DesignPreview({accent,children}:{accent:string;children:ReactNode}){
  const design=useDesign();
@@ -51,12 +53,14 @@ async function writeCache(key:string,value:ApplicationAppearance){
  }catch{}
 }
 export function ThemeProvider({children,app,initialAppearance='system'}:{children:ReactNode;app:AppearanceApp;initialAppearance?:Appearance}){
+ const [preview,setPreview]=useState<AppearancePreview|null>(null);
+ useEffect(()=>Platform.OS==='web'?subscribeAppearancePreview(setPreview,process.env.EXPO_PUBLIC_APPEARANCE_HOST):undefined,[]);
  const scheme=useColorScheme();
  const [appearance,setAppearance]=useState<Appearance>(initialAppearance);
  const [published,setPublished]=useState<ApplicationAppearance|null>(null);
  const [personalAccent,setPersonalAccent]=useState<string|null>(null);
  const [defaultFontsReady]=useFonts(defaultFontAssets);
- const typographyFont=published?.font??'readex';
+ const typographyFont=preview?.font??published?.font??'readex';
  const [loadedFont,setLoadedFont]=useState<AppearanceFont>('readex');
  useEffect(()=>{
   let live=true;
@@ -71,7 +75,7 @@ export function ThemeProvider({children,app,initialAppearance='system'}:{childre
   }catch{return null;}
  },[]);
  useEffect(()=>{
-  if(!client)return;
+  if(!client||Platform.OS==='web'&&isEmbeddedAppearancePreview())return;
   let live=true;let pending=false;
   const refresh=()=>{
    if(pending)return;
@@ -84,8 +88,8 @@ export function ThemeProvider({children,app,initialAppearance='system'}:{childre
   if(Platform.OS==='web')window.addEventListener('focus',refresh);
   return ()=>{live=false;clearInterval(timer);sub.remove();if(Platform.OS==='web')window.removeEventListener('focus',refresh)};
  },[client,app]);
- const accent=app==='merchant'&&published?.personalAllowed&&personalAccent?personalAccent:published?.accent;
- const resolvedScheme=(appearance==='system'?scheme:appearance)==='dark'?'dark':'light';
+ const accent=preview?.accent??(app==='merchant'&&published?.personalAllowed&&personalAccent?personalAccent:published?.accent);
+ const resolvedScheme=preview?.scheme??((appearance==='system'?scheme:appearance)==='dark'?'dark':'light');
  const theme=applicationTheme(resolvedScheme,accent);
- return <DesignContext.Provider value={{theme,typographyFont,scheme:resolvedScheme,fontsReady,appearance,setAppearance,setPersonalAccent}}>{children}</DesignContext.Provider>;
+ return <DesignContext.Provider value={{preview,theme,typographyFont,scheme:resolvedScheme,fontsReady,appearance,setAppearance,setPersonalAccent}}>{children}</DesignContext.Provider>;
 }

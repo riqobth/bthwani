@@ -33,7 +33,7 @@ async function run(){
  try{
   o=await login('operator',origins.operator,operator);
   await o.getByText('محرر المظهر',{exact:true}).first().click();
-  const panel=o.getByRole('tabpanel',{name:'التطبيقات',exact:true});
+  const panel=o.getByRole('region',{name:'التطبيقات',exact:true});
   const statePath='/operator/appearance/apps/customer';
   original=await request(o,origins.operator,'GET',statePath);
   await panel.getByRole('button',{name:'فتح لوحة الألوان'}).click();
@@ -68,7 +68,7 @@ async function run(){
   }
   const oAuth=await login('operator',origins.operator,operator);
   await oAuth.getByText('محرر المظهر',{exact:true}).first().click();
-  const authPanel=oAuth.getByRole('tabpanel',{name:'التطبيقات',exact:true});
+  const authPanel=oAuth.getByRole('region',{name:'التطبيقات',exact:true});
   await authPanel.getByLabel('اللون بصيغة HEX').waitFor();
   await oAuth.route('**/operator/appearance/apps/captain',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await authPanel.getByRole('combobox',{name:'التطبيق',exact:true}).click();

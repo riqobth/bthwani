@@ -23,7 +23,7 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
     def test_appearance_selects_only_its_owned_runtime_journey(self):
-        for change in ("apps/operator/src/features/appearance/StoreDefaultsEditor.tsx",
+        for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",
                        "backend/internal/modules/appearance/appearance.go",
                        "backend/database/migrations/00102_application_appearance.sql",
                        "tests/journeys/application-appearance/browser.cjs"):

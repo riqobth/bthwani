@@ -4,14 +4,10 @@ import type {components} from '../generated/api.generated';
 import {ServiceError} from '../service-error';
 import {record,storeId} from '../validation/primitives';
 
-export type StoreAppearance=components['schemas']['StoreAppearance'];
+import {validStoreAppearance,type StoreAppearance} from '../store-appearance-value';
+export {validStoreAppearance,type StoreAppearance} from '../store-appearance-value';
 export type StoreAppearanceState=components['schemas']['StoreAppearanceState'];
 export type StoreAppearanceChange=components['schemas']['StoreAppearanceChange'];
-export function validStoreAppearance(v:unknown):v is StoreAppearance{
- if(!record(v)||Object.keys(v).length!==2||(v.template!=='classic'&&v.template!=='featured')||
-  typeof v.accent!=='string'||!/^#[0-9A-F]{6}$/.test(v.accent))return false;
- return true;
-}
 export const defaultStoreAppearance:StoreAppearance={template:'classic',accent:'#176344'};
 function revision(v:unknown):v is string{return typeof v==='string'&&/^(0|[1-9][0-9]{0,18})$/.test(v)}
 function state(v:unknown):StoreAppearanceState{

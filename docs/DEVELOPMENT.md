@@ -141,3 +141,12 @@ Start with a real small journey (e.g. identity and scoped Store access as prereq
 ## Bootstrap enforcement
 
 The documentation workflow runs `python3 -B tools/check-docs.py` and `python3 -B -m unittest discover -s tools -p 'test_check_docs.py'`. Product backend CI owns the coverage-provenance test; do not discover it again in the documentation workflow. The checks verify required authority files, UTF-8, nonempty document body, final newline, trailing whitespace, closed fenced code blocks, and simple inline local links and ATX heading anchors. External URLs, general Markdown syntax, semantics and product correctness are outside this small checker; use appropriate native checks/review as needed. Negative tests demonstrate rejection of defects within the supported scope; do not claim it certifies security or completeness. Extend native CI only when actual build units and tests exist. Branch protection, required checks, secret scanning and real review owners must be verified on the new GitHub repository before claiming enforcement.
+
+
+### Application appearance preview
+
+The Operator appearance editor uses the running web apps at their own origins. Local `*.localhost` origins on the Operator port are resolved automatically. For other deployments, configure the Operator build with `VITE_APPEARANCE_CUSTOMER_URL`, `VITE_APPEARANCE_MERCHANT_URL`, `VITE_APPEARANCE_CAPTAIN_URL` and, if needed, `VITE_APPEARANCE_OPERATOR_URL` as HTTPS origins. Configure each Expo web build with `EXPO_PUBLIC_APPEARANCE_HOST` set to the exact Operator origin. The Operator preview defaults to its own origin and accepts `VITE_APPEARANCE_HOST` when configured. Configure the apps' frame-ancestors policy to permit the Operator origin and avoid conflicting frame headers.
+
+Experience surfaces use synthetic data and do not mount authenticated workspaces. Customer cart and Captain mission interactions remain local. Merchant catalog previews use the current form values. Verify network requests and unchanged published state during interaction. Server authorization remains authoritative for feature-owned writes. Device sizes simulate web viewport dimensions and do not reproduce native device behavior. Banner preview currently edits existing Customer banners with the fields supported by the content API.
+
+The focused local browser journey is `tests/journeys/application-appearance/preview-browser.cjs`. It accepts synthetic Operator credentials on stdin and checks the running preview, draft isolation, viewport and app selection.

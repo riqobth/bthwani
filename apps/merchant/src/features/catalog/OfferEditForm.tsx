@@ -1,3 +1,4 @@
+import {CatalogExperience} from './CatalogExperience';
 import { useRef, useState } from 'react';
 import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
@@ -16,6 +17,7 @@ function fields(item:CatalogItem){
 }
 
 export function OfferEditForm({item,busy,onSave,onClose}:Props){
+ const [preview,setPreview]=useState(false);
  const [base,setBase]=useState(item);
  const [draft,setDraft]=useState(()=>fields(item));
  const [attempt,setAttempt]=useState<UpdateCatalogItemInput|null>(null);
@@ -85,6 +87,9 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
   </Stack>:null}
   {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Banner>:null}
   {!valid&&!attempt?<Body color="muted">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  <Button disabled={locked||!valid||!draft.available} onPress={()=>setPreview(true)}>تجربة المنتج</Button>
+  {preview&&valid&&price!==null&&stock!==null?<CatalogExperience onClose={()=>setPreview(false)}
+   item={{id:item.id,storeId:item.storeId,title,unit,priceMinor:price,currency,stockQty:stock}}/>:null}
   <Button variant="primary" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
   <Button disabled={busy||submitting} onPress={onClose}>{attempt?'إغلاق التحرير دون تأكيد النتيجة':'إلغاء التحرير'}</Button>
  </Card>;

@@ -9,7 +9,9 @@ import {
   validDraftText,
 } from '@bthwani/api-client';
 import { OperatorIcon } from '../../ui/OperatorIcon';
+import {parseIntegerInput} from '@bthwani/api-client';
 import { matchesOperatorSearch } from '../../ui/navigation-search';
+import {StoreAppearanceEditor} from './StoreAppearanceEditor';
 
 type OperatorClient = ReturnType<typeof productClient>;
 
@@ -42,6 +44,7 @@ export function StoreReviewQueue({
   useEffect(() => {
     if (initialStoreId !== undefined) setQuery('');
   }, [initialStoreId]);
+  const [appearanceTarget,setAppearanceTarget]=useState<number|null>(null);
   const [returnTarget, setReturnTarget] = useState<StoreSubmission | null>(null);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
@@ -177,6 +180,9 @@ export function StoreReviewQueue({
           >
             نشر بالرابط فقط
           </Button>
+          <Button size="small" disabled={busyId!==null} onClick={()=>setAppearanceTarget(record.id)}>
+            مراجعة المظهر
+          </Button>
           <Button
             size="small"
             danger
@@ -191,6 +197,7 @@ export function StoreReviewQueue({
   ];
 
   const trimmedQuery = query.trim();
+  const appearanceId=trimmedQuery?parseIntegerInput(trimmedQuery,1,Number.MAX_SAFE_INTEGER):initialStoreId??null;
   const visibleSubmissions = trimmedQuery
     ? submissions.filter((s) => matchesOperatorSearch(trimmedQuery, [s.id, s.name, s.city, s.activity, s.address]))
     : initialStoreId !== undefined
@@ -233,6 +240,9 @@ export function StoreReviewQueue({
           تحديث القائمة
         </Button>
       </div>
+      {appearanceId!==null?<Button onClick={()=>setAppearanceTarget(appearanceId)}>
+        مراجعة مظهر المتجر #{appearanceId}
+      </Button>:null}
       <Table<StoreSubmission>
         rowKey="id"
         columns={columns}
@@ -248,6 +258,11 @@ export function StoreReviewQueue({
           ),
         }}
       />
+      <Modal open={appearanceTarget!==null} title="مراجعة مظهر المتجر" footer={null}
+        onCancel={()=>setAppearanceTarget(null)} destroyOnHidden width={720}>
+        {appearanceTarget?<StoreAppearanceEditor key={appearanceTarget} id={appearanceTarget} name={submissions.find(s=>s.id===appearanceTarget)?.name??`متجر رقم ${appearanceTarget}`}
+          client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+      </Modal>
       <Modal
         open={returnTarget !== null}
         title={returnTarget ? `إعادة المتجر رقم ${returnTarget.id} للمسودة` : 'إعادة للمسودة'}

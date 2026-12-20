@@ -1,5 +1,7 @@
 {
   "client": [
+    "packages/experience/src/appearance-preview.test.cjs",
+    "packages/experience/src/session.test.cjs",
     "packages/api-client/src/delivery-code.test.cjs",
     "apps/captain/src/features/delivery/mission-priority.test.cjs",
     "apps/captain/src/features/delivery/mission-directions.test.cjs",

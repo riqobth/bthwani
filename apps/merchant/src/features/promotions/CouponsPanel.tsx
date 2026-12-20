@@ -1,3 +1,4 @@
+import {CouponExperience} from './CouponExperience';
 import { useCallback, useEffect, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
@@ -42,6 +43,7 @@ function discountLabel(coupon: StoreCoupon) {
 
 export function CouponsPanel({ client, session, storeId, disabled = false }: Props) {
   const theme = useDesignTheme();
+  const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
   const [rows, setRows] = useState<StoreCoupon[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -167,6 +169,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
 
   return (
     <Stack gap="lg" testID="merchant-coupons-panel">
+      {previewCoupon?<CouponExperience client={client} storeId={storeId} coupon={previewCoupon} onClose={()=>setPreviewCoupon(null)}/>:null}
       <Stack gap="xs">
         <Title>العروض والكوبونات</Title>
         <Body color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
@@ -255,6 +258,7 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
                 </Button>
               </Row>
               <Body>{coupon.title}</Body>
+              <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>
               <Body size="caption" color="muted">
                 تمويل التاجر · الاستخدام: {coupon.redeemedCount}
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}

@@ -1,3 +1,4 @@
+import {subscribeAppearancePreview,isEmbeddedAppearancePreview,type AppearancePreview} from '@bthwani/experience';
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
 import arEG from 'antd/locale/ar_EG';
@@ -20,10 +21,13 @@ const prefersReducedMotion=()=>window.matchMedia(motionQuery).matches;
 export function OperatorThemeProvider({children}:{children:ReactNode}){
  const dark=useSyncExternalStore(subscribeDark,prefersDark);
  const reduced=useSyncExternalStore(subscribeMotion,prefersReducedMotion);
+ const [preview,setPreview]=useState<AppearancePreview|null>(null);
+ useEffect(()=>subscribeAppearancePreview(setPreview,import.meta.env.VITE_APPEARANCE_HOST??window.location.origin),[]);
  const [accent,setAccent]=useState<string>();
  const [font,setFont]=useState<AppearanceFont>('readex');
  const client=useMemo(()=>productClient(window.location.origin,window.location.origin,'browser'),[]);
  useEffect(()=>{
+  if(isEmbeddedAppearancePreview())return;
   let live=true;let pending=false;
   const refresh=()=>{
    if(pending)return;pending=true;
@@ -37,17 +41,19 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   window.addEventListener('application-appearance-changed',refresh);
   return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('application-appearance-changed',refresh)};
  },[client]);
- const mode=dark?'dark':'light';
- const config=useMemo(()=>operatorTheme(mode,reduced,accent,font),[mode,reduced,accent,font]);
+ const mode=preview?.scheme??(dark?'dark':'light');
+ const effectiveAccent=preview?.accent??accent;
+ const effectiveFont=preview?.font??font;
+ const config=useMemo(()=>operatorTheme(mode,reduced,effectiveAccent,effectiveFont),[mode,reduced,effectiveAccent,effectiveFont]);
  useEffect(()=>{
-  const root=document.documentElement;const t=applicationTheme(mode,accent);
+  const root=document.documentElement;const t=applicationTheme(mode,effectiveAccent);
   root.style.colorScheme=mode;
   root.style.setProperty('--operator-accent',t.accent);
   root.style.setProperty('--operator-brand',t.brand);
   root.style.setProperty('--operator-border',t.border);
   document.body.style.backgroundColor=t.canvas;
   document.body.style.color=t.text;
-  document.body.style.fontFamily=fontFamilies[font].family+', '+fontFallback;
- },[mode,accent,font]);
+  document.body.style.fontFamily=fontFamilies[effectiveFont].family+', '+fontFallback;
+ },[mode,effectiveAccent,effectiveFont]);
  return <ConfigProvider direction="rtl" locale={arEG} theme={config}>{children}</ConfigProvider>;
 }

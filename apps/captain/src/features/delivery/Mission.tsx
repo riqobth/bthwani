@@ -12,7 +12,7 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral'} as const;
-export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy,seconds,session,simulation=false}:{simulation?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -82,7 +82,7 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
     </Stack>
    </Stack>:null}
   </Stack>:null}
-  {destination&&directionKey?<Stack gap="sm">
+  {!simulation&&destination&&directionKey?<Stack gap="sm">
    {directionsFor===directionKey?<>
     <Body>سيُرسل عنوان الوجهة إلى خرائط Google لعرض الاتجاهات. هل تريد المتابعة؟</Body>
     <Button disabled={busy} onPress={openDirections}>مشاركة العنوان وفتح الخرائط</Button>
@@ -90,7 +90,7 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
    </>:<Button variant="secondary" disabled={busy} onPress={()=>{setDirectionsError('');setDirectionsFor(directionKey)}}>الاتجاهات إلى {stage==='authorized'?'نقطة الاستلام':'نقطة التسليم'}</Button>}
    {directionsError?<Banner tone="warning" role="status">{directionsError}</Banner>:null}
   </Stack>:null}
-  {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
+  {!simulation&&(stage==='authorized'||stage==='picked_up')?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>
     <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
     <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>

@@ -55,7 +55,7 @@ function collectTsFiles(dir) {
 function ensureCompiledClient(clientTests) {
   const roots = ["packages/api-client/src/index.ts"];
   for (const t of clientTests) {
-    if (!t.startsWith("packages/api-client/src/")) {
+    if (!t.startsWith("packages/api-client/src/") && !t.startsWith("packages/experience/src/")) {
       roots.push(t.replace(/\.test\.cjs$/, ".ts"));
     }
   }

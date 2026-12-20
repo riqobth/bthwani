@@ -1,7 +1,8 @@
+import {ApplicationPreview} from '../appearance/ApplicationPreview';
 import {useEffect,useState} from 'react';
-import {Alert,Button,Card,Input,Select,Space,Typography} from 'antd';
-import {defaultStoreAppearance,parseIntegerInput,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
-import {StoreHeaderWeb} from '@bthwani/brand/store-header-web';
+import {Alert,Button,Card,Select,Space,Typography} from 'antd';
+import {defaultStoreAppearance,ServiceError,validStoreAppearance,type StoreAppearance,type StoreAppearanceState,type StoreAppearanceChange,type productClient,type Session} from '@bthwani/api-client';
+import {defaultApplicationAccent} from '@bthwani/design-tokens';
 import {AccentField} from '../appearance/AccentField';
 
 type AuthCallbacks={onUnauthorized:()=>void;onForbidden:()=>void};
@@ -10,27 +11,7 @@ function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallback
  if(error instanceof ServiceError&&error.status===403){onForbidden();return true}
  return false;
 }
-export function StoreAppearancePanel({client,session,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
- const [input,setInput]=useState('');
- const [id,setId]=useState<number>();
- const selectedId=parseIntegerInput(input,1,Number.MAX_SAFE_INTEGER);
- return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
-  <Card title="اختيار المتجر">
-   <Space orientation="vertical" size="small">
-    <label htmlFor="store-appearance-id"><Typography.Text strong>رقم المتجر</Typography.Text></label>
-    <Space wrap>
-     <Input id="store-appearance-id" aria-label="رقم المتجر" inputMode="numeric" dir="ltr" placeholder="مثال: 1"
-      style={{width:180}} value={input} onChange={e=>setInput(e.target.value)} onPressEnter={()=>{if(selectedId!==null)setId(selectedId)}}/>
-     <Button type="primary" disabled={selectedId===null} onClick={()=>{if(selectedId!==null)setId(selectedId)}}>فتح المظهر</Button>
-    </Space>
-    {input.trim()&&selectedId===null?<Typography.Text type="danger" role="alert">أدخل رقم متجر صحيحًا أكبر من صفر.</Typography.Text>:null}
-   </Space>
-  </Card>
-  {id?<Editor key={id} client={client} session={session} id={id} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
- </Space>;
-}
-
-function Editor({client,session,id,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session;id:number}&AuthCallbacks){
+export function StoreAppearanceEditor({client,session,id,name,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}&AuthCallbacks){
  const [data,setData]=useState<StoreAppearanceState>();
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
@@ -76,7 +57,8 @@ function Editor({client,session,id,onUnauthorized,onForbidden}:{client:ReturnTyp
    </Space>
    <AccentField id="store-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})}/>
-   {valid?<StoreHeaderWeb name={'المتجر #'+id} subtitle="واجهة المتجر" appearance={draft}/>:<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>}
+   {!valid?<Alert type="error" showIcon title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
+   {valid?<ApplicationPreview app="customer" value={{accent:defaultApplicationAccent}} store={draft} storeId={id} storeName={name}/>:null}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     <Button disabled={busy||data.state!=='submitted'||dirty} onClick={()=>void change('publish')}>نشر المظهر المراجع</Button>
