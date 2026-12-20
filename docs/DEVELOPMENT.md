@@ -32,7 +32,7 @@ For platform-policy changes, verify the effective rule at its domain owner, auth
 
 For interactive previews and simulations, verify the affected real consumer with draft and published values, reset and authorization boundaries. Where calculations are involved, compare with the owning domain on equivalent inputs and revalidate at commitment. Prove the absence of unintended writes, payments, reservations, notifications and external calls for the affected paths. Test concurrent changes and unknown outcomes where applicable. Distinguish synthetic or estimated results from verified decisions. Use focused evidence for routine settings and broaden checks according to impact.
 
-For stateful financial journeys, verify collection, handover and beneficiary posting separately using eligible captured terms. Test replay, conflicting intent and durable role-specific readback. A fixture that omits terms cannot establish whether settlement works with valid terms. Run historical SQL fixtures at their matching schema versions and current fixtures at the current version.
+For stateful financial journeys, verify collection, any required handover and beneficiary posting separately using eligible captured terms. Test platform Captain cash retention and wallet replenishment without physical handover, and qualify other collector models independently. Test replay, conflicting intent and durable role-specific readback. A fixture that omits terms cannot establish whether settlement works with valid terms. Run historical SQL fixtures at their matching schema versions and current fixtures at the current version.
 
 ### Product audit verification
 
