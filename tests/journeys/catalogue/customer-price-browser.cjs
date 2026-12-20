@@ -646,7 +646,7 @@ async function verify(){
    await confirm.waitFor();
    assert.equal(page.url(),storeURL);
    assert.equal(await page.getByText('المتجر خارج ساعات العمل المحددة حاليًا',{exact:true}).count(),0);
-   assert.ok(await confirm.isEnabled());
+   await confirm.click({trial:true});
    assert.equal(await free.getByRole('textbox',{name:/^كمية /}).inputValue(),'1');
    assert.deepEqual(checkoutWrites,[]);
    page.off('request',trackWrites);
