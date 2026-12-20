@@ -1486,6 +1486,8 @@ test('return payment evidence refuses contradictory or duplicated journal facts'
    {...item,releaseEntryId:22},{...item,settlementEntryId:23},
    {...released,releaseEntryId:null},{...released,holdEntryId:null},{...released,settlementEntryId:23},
    {...item,reason:'missing_item'},{...item,condition:'missing'},{...item,inspectedAt:'invalid'},
+   {...item,reason:['damaged_item']},{...item,condition:['damaged']},
+   {...item,paymentState:['held']},{...item,paymentState:{toString:'held'}},
    {...item,currency:'yer'},{...item,holdEntryId:0},{...item,soldQuantity:10001},
    {...item,attestation:{version:'a'.repeat(64),state:'changed',recordedAt:item.inspectedAt}},
   ]){

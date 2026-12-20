@@ -157,8 +157,9 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||item.lineTotalMinor>item.orderTotalMinor||
    typeof item.inspectedAt!=='string'||!Number.isFinite(Date.parse(item.inspectedAt))||
-   !['wrong_item','damaged_item'].includes(String(item.reason))||!['damaged','different_item','apparently_intact','inconclusive'].includes(String(item.condition))||
-   !['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(String(item.paymentState)))throw new ServiceError(503);
+   typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
+   typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
+   typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
   trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
   if([item.holdEntryId,item.releaseEntryId,item.settlementEntryId].some(id=>id!==null&&!storeId(id)))throw new ServiceError(503);
   const [hold,release,settle]=[item.holdEntryId!==null,item.releaseEntryId!==null,item.settlementEntryId!==null];
