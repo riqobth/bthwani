@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
+import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
 const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
@@ -120,6 +120,20 @@ export function parseAgreementConsentReceipt(value:unknown,versionId:string):Agr
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
   value.versionId!==versionId||!isNonNilUuid(value.evidenceRef))throw new ServiceError(503);
  return {versionId,evidenceRef:value.evidenceRef};
+}
+
+export function parseSyntheticAgreementPreviews(value:unknown,id:number,total:number):SyntheticAgreementPreview[]{
+ if(!Array.isArray(value)||!nonnegativeMinor(total))throw new ServiceError(503);
+ const versions=parseMerchantAgreementVersions(value.map(row=>record(row)?row.version:undefined),id);
+ return value.map((row:unknown,index)=>{
+  if(!record(row)||Object.keys(row).length!==4||row.totalMinor!==total||
+   !nonnegativeMinor(row.commissionMinor)||!nonnegativeMinor(row.merchantMinor))throw new ServiceError(503);
+  const version=versions[index];
+  if(!version)throw new ServiceError(503);
+  const fee=Number(BigInt(total)*BigInt(version.commissionBps)/10000n);
+  if(row.commissionMinor!==fee||row.merchantMinor!==total-fee)throw new ServiceError(503);
+  return {version,totalMinor:total,commissionMinor:fee,merchantMinor:total-fee};
+ });
 }
 
 

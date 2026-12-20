@@ -390,6 +390,46 @@ async function verify() {
    await page.unroute(endpoint);
    console.log('PASS Operator recovers the same credit key across reload and cannot change the unresolved amount');
   };
+  if(process.argv[2]==='--agreement-preview'){
+   const page=await openOperatorApp(operatorCreds);
+   const storeId=nonOperatorCreds;
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const panel=page.getByRole('region',{name:'معاينة الاتفاقيات التجريبية'});
+   const store=panel.getByRole('combobox',{name:'المتجر'});
+   await store.fill('متجر سريع');
+   await page.getByRole('option',{name:new RegExp('· '+storeId+'$')}).waitFor({state:'attached'});
+   await store.press('Enter');
+   const amount=panel.getByLabel('المبلغ بوحدات العملة الصغرى');
+   await amount.fill('١٠٠٠٠');
+   const endpoint=url+'/operator/stores/'+storeId+'/agreement-preview';
+   let reads=0;
+   await page.route(endpoint+'?*',route=>{
+    assert.equal(route.request().method(),'GET');
+    if(++reads===1)return route.fulfill({status:503,json:{code:'unavailable'}});
+    return route.continue();
+   });
+   const show=panel.getByRole('button',{name:'عرض المعاينة'});
+   await show.click();
+   await panel.getByRole('alert').waitFor();
+   assert.equal(await amount.inputValue(),'١٠٠٠٠');
+   await show.click();
+   await panel.getByText('YER · 4.00%',{exact:true}).waitFor();
+   await panel.getByText((400).toLocaleString('ar'),{exact:true}).waitFor();
+   await panel.getByText((9600).toLocaleString('ar'),{exact:true}).waitFor();
+   if(process.env.BTHWANI_PREVIEW_SCREENSHOT)await panel.screenshot({path:process.env.BTHWANI_PREVIEW_SCREENSHOT});
+   for(const width of [320,390,1024]){
+    await page.setViewportSize({width,height:800});
+    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Preview must fit width '+width);
+   }
+   await amount.fill('0');
+   assert.equal(await panel.getByText('YER · 4.00%',{exact:true}).count(),0);
+   await show.click();
+   await panel.getByText('YER · 4.00%',{exact:true}).waitFor();
+   assert.equal(reads,3);
+   console.log('PASS Operator synthetic agreement preview, retry and input invalidation');
+   return;
+  }
+
   if(process.argv[2]==='--wallet-recovery'){
    const page=await openOperatorApp(operatorCreds);
    await exerciseWalletCredit(page,customerPersonId);

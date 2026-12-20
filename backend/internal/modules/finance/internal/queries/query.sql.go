@@ -357,6 +357,23 @@ func (q *Queries) ListUnsettledOrders(ctx context.Context) ([]FinanceOperatorUns
 	return items, nil
 }
 
+const previewOperatorAgreements = `-- name: PreviewOperatorAgreements :one
+SELECT finance.preview_operator_agreements($1::uuid,$2::bigint,$3::bigint)::jsonb AS preview
+`
+
+type PreviewOperatorAgreementsParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	SampleMinor int64
+}
+
+func (q *Queries) PreviewOperatorAgreements(ctx context.Context, arg PreviewOperatorAgreementsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, previewOperatorAgreements, arg.Subject, arg.TargetStore, arg.SampleMinor)
+	var preview []byte
+	err := row.Scan(&preview)
+	return preview, err
+}
+
 const readOrderSettlement = `-- name: ReadOrderSettlement :one
 SELECT finance.read_order_settlement($1::uuid,$2::bigint)::jsonb AS receipt
 `

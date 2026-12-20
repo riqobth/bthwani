@@ -7,6 +7,10 @@ from runtime_journeys import main, select
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_agreement_preview_selects_its_journey(self):
+        self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
+                         ("agreement-preview",))
+
     def test_narrow_owners_do_not_schedule_other_journeys(self):
         self.assertEqual(select(["apps/merchant/src/features/catalog/CatalogDocumentImport.tsx"]), ("catalog-batch",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-catalog-template.native.ts"]), ("catalog-batch",))
@@ -58,7 +62,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "operator-store-navigation", "draft-restore", "mission-history", "live-location", "catalog-batch", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "catalog-batch", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):

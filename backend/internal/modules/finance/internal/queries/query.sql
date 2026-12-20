@@ -89,3 +89,6 @@ SELECT finance.list_operator_cod_custody(sqlc.arg(operator_subject)::uuid)::json
 -- name: SettleCodHandover :one
 SELECT finance.settle_cod_handover(sqlc.arg(operator_subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: PreviewOperatorAgreements :one
+SELECT finance.preview_operator_agreements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(sample_minor)::bigint)::jsonb AS preview;

@@ -919,6 +919,12 @@ try:
         with (SOURCE.parent/"tests/customer_cash_payment_readback.sql").open() as fixture:
             cash_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Cash collection and handover are distinct from beneficiary settlement",cash_fixture.returncode==0)
+        result=finish(start(migrations,124))
+        if result[0]: print("Agreement preview migration diagnostic",result[2][-2000:],flush=True)
+        check("v124 installs read-only synthetic agreement previews",result[0]==0 and version()=="124")
+        with (SOURCE.parent/"tests/synthetic_agreement_preview.sql").open() as fixture:
+            preview_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Synthetic agreement previews preserve exact amounts, authorization and ledger",preview_fixture.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

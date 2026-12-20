@@ -62,6 +62,7 @@ export type SetStoreCommissionInput=components['schemas']['SetStoreCommissionInp
 export type UnsettledOrder=components['schemas']['UnsettledOrder'];
 export type AccountProfile=components['schemas']['AccountProfile'];
 export type MerchantAgreementVersion=components['schemas']['MerchantAgreementVersion'];
+export type SyntheticAgreementPreview=components['schemas']['SyntheticAgreementPreview'];
 export type AgreementConsentReceipt=components['schemas']['AgreementConsentReceipt'];
 export type Session={mode:'native';token:string}|{mode:'browser'};
 export type StockReservationPage=components['schemas']['StockReservationPage'];

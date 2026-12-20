@@ -727,6 +727,31 @@ test('operator commission agreements and settlement enforce contracts',async()=>
  }finally{global.fetch=originalFetch}
 });
 
+test('synthetic agreement preview validates exact amounts and scoped versions',async()=>{
+ const version={versionId:'82010000-0000-4000-8000-000000000001',storeId:7,currency:'YER',commissionBps:4999,
+  commissionBasis:'order_total',collector:'platform',paymentMode:'wallet',rounding:'truncate_minor',
+  effectiveFrom:'2030-01-01T00:00:00Z',effectiveUntil:'2030-02-01T00:00:00Z',scope:'synthetic_preview',
+  consented:false,reviewed:false,scheduled:false};
+ const total=Number.MAX_SAFE_INTEGER;
+ const row={version,totalMinor:total,commissionMinor:4502698907445021,merchantMinor:4504500347295970};
+ try{
+  const requests=fixture([row]);
+  assert.deepEqual(await client('browser').operatorAgreementPreview(browser,7,total),[row]);
+  assert.equal(requests[0].method,'GET');
+  assert.equal(new URL(requests[0].url).searchParams.get('totalMinor'),String(total));
+  for(const bad of [[row,row],[{...row,version:{...version,storeId:8}}],[{...row,commissionMinor:row.commissionMinor+1}],
+   [{...row,merchantMinor:0}],[{...row,extra:true}]]){
+   fixture(bad);await assert.rejects(client('browser').operatorAgreementPreview(browser,7,total),rejected(503));
+  }
+  const noRequests=fixture([]);
+  for(const amount of [-1,1.5,Number.MAX_SAFE_INTEGER+1])
+   await assert.rejects(client('browser').operatorAgreementPreview(browser,7,amount),rejected(400));
+  assert.equal(noRequests.length,0);
+  fixture([]);assert.deepEqual(await client('browser').operatorAgreementPreview(browser,7,0),[]);
+  fixture({code:'forbidden'},403);await assert.rejects(client('browser').operatorAgreementPreview(browser,7,0),rejected(403));
+ }finally{global.fetch=originalFetch}
+});
+
 test('synthetic merchant consent binds one exact scoped version and validates readback',async()=>{
  const versionId='82010000-0000-4000-8000-000000000001';
  const evidenceRef='82010000-0000-4000-8000-000000000002';

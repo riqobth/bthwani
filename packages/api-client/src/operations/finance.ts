@@ -12,6 +12,7 @@ parseLedgerAccounts,
 parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
 parseMerchantAgreementVersions,
+parseSyntheticAgreementPreviews,
 parseCaptainCodCustodySummary,
 parseCodCustodyRecord,
 parseCodCustodyRecords,
@@ -27,6 +28,15 @@ import { isNonNilUuid,storeId } from "../validation/primitives";
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    operatorAgreementPreview: (s:Session,id:number,totalMinor:number) =>
+      bounded(async signal=>{
+        if(!storeId(id)||!Number.isSafeInteger(totalMinor)||totalMinor<0)throw new ServiceError(400);
+        const r=await api.GET('/operator/stores/{id}/agreement-preview',{
+          signal,headers:writeHeaders(s),params:{path:{id},query:{totalMinor}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseSyntheticAgreementPreviews(r.data,id,totalMinor);
+      }),
     wallet: (s: Session) =>
       bounded(async (signal) => {
         const r = await api.GET("/wallet", {

@@ -2,6 +2,7 @@ import {LedgerTables} from './LedgerTables';
 import {CodCustodyPanel} from './CodCustodyPanel';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {CommissionSettings} from './CommissionSettings';
+import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -243,6 +244,8 @@ export function LedgerOverviewPanel({
           }}
         />
       </Card>
+      <AgreementPreviewPanel client={client} session={session} stores={commissions}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
        storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
        onSave={handleSaveCommission}/>
