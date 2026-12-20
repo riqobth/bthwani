@@ -1,0 +1,12 @@
+ts	id	event	commit	hash	note	result
+2026-12-20T22:42:07Z	operator-navigation-groups	add	25afc81	d8c22cb0d85bb652	Each Operator workspace belongs to its expected unique navigation group	unchecked
+2026-12-20T22:42:07Z	operator-navigation-groups	run	25afc81	d8c22cb0d85bb652	exit 0, 0.2 s	holds
+2026-12-20T22:42:14Z	operator-navigation-groups	mutate	25afc81	d8c22cb0d85bb652	killed 10, survived 2, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 10 of 12
+2026-12-20T22:42:22Z	operator-navigation-groups	run	25afc81	d8c22cb0d85bb652	exit 0, 0.2 s	holds
+2026-12-20T22:42:24Z	operator-navigation-groups	mutate	25afc81	d8c22cb0d85bb652	killed 11, survived 1, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 11 of 12
+2026-12-20T22:43:51Z	operator-navigation-groups	run	25afc81	d8c22cb0d85bb652	exit 0, 0.2 s	holds
+2026-12-20T22:43:53Z	operator-navigation-groups	mutate	25afc81	d8c22cb0d85bb652	killed 12, survived 0, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12
+2026-12-20T22:48:00Z	operator-navigation-groups	run	ba9ea67	d8c22cb0d85bb652	exit 0, 0.2 s	holds
+2026-12-20T22:48:03Z	operator-navigation-groups	mutate	ba9ea67	d8c22cb0d85bb652	killed 12, survived 0, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12
+2026-12-20T22:48:11Z	operator-navigation-groups	run	ba9ea67	d8c22cb0d85bb652	exit 0, 0.2 s	holds
+2026-12-20T22:48:13Z	operator-navigation-groups	mutate	ba9ea67	d8c22cb0d85bb652	killed 12, survived 0, invalid 0. 12 planted of 331 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12

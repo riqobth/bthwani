@@ -14,6 +14,7 @@ const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").the
 const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
 const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
 const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(module => ({ default: module.MarketingPanel })));
+const MarketingOverview = lazy(() => import("../promotions/MarketingOverview").then(module => ({ default: module.MarketingOverview })));
 const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
 const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
 const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
@@ -51,6 +52,7 @@ class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boo
 
 const BROWSER_SESSION: Session = { mode: "browser" };
 export const sectionDescriptions: Record<string,string> = {
+ 'marketing-overview':"تابع الحملات الجارية والمجدولة ونتائج استخدام العروض.",
  appearance:"أدر مظهر التطبيقات وجميع المتاجر أو متجر محدد من مكان واحد.",
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
@@ -78,6 +80,7 @@ type Props = {
   client: ReturnType<typeof productClient>;
   submissions: StoreSubmission[];
   loadingQueue: boolean;
+  queueFailed: boolean;
   activeKey: string;
   storeTarget?: {id:number};
   storeReviewTarget?: number;
@@ -91,6 +94,7 @@ export function OperatorPanels({
   client,
   submissions,
   loadingQueue,
+  queueFailed,
   activeKey,
   storeTarget,
   storeReviewTarget,
@@ -105,11 +109,12 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
           {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
@@ -125,6 +130,7 @@ export function OperatorPanels({
                 session={BROWSER_SESSION}
                 submissions={submissions}
                 loading={loadingQueue}
+                failed={queueFailed}
                 initialStoreId={storeReviewTarget}
                 onClearStoreFilter={() => onNavigate("stores")}
                 onReload={loadQueue}

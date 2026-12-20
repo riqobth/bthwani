@@ -1,9 +1,14 @@
+import {useSearchParams} from 'react-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
 import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
 export function MarketingPanel({client,session,onUnauthorized,onForbidden,resultsOnly=false}:{resultsOnly?:boolean}&Props){
+ const [params,setParams]=useSearchParams();
+ const target=params.get('campaign');
+ const state=params.get('state');
+ const now=Date.now();
  const [rows,setRows]=useState<OperatorMarketingCampaign[]|null>(null);
  const [days,setDays]=useState<MarketingDays>(7),[results,setResults]=useState<MarketingResults|null>(null);
  const [error,setError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
@@ -36,7 +41,8 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
     'الطلبات المكتملة المرتبطة بالكوبونات حسب تاريخ إنشاء الطلب. لا تثبت النتائج أن الحملة سببت الطلب.':
     'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
    {error?<Alert type="warning" showIcon title={error}/>:null}
-   {resultsOnly?<>
+   {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
+   {!error&&(resultsOnly?<>
     <Segmented value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
     <Table loading={loading} rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results?.rows??[]} pagination={false}
      columns={[
@@ -46,7 +52,13 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
       {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
       {title:'الخصم',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
      ]}/>
-   </>:<Table<OperatorMarketingCampaign> loading={loading} rowKey="id" dataSource={rows??[]} pagination={{pageSize:10}}
+   </>:<Table<OperatorMarketingCampaign> loading={loading} rowKey="id" dataSource={(rows??[]).filter(c=>{
+    if(target&&String(c.id)!==target)return false;
+    if(state==='active')return c.enabled&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt);
+    if(state==='scheduled')return c.enabled&&Date.parse(c.startsAt)>now;
+    if(state==='featured')return c.featured;
+    return true;
+   })} pagination={{pageSize:10}}
     locale={{emptyText:<Empty description="لا توجد حملات"/>}} columns={[
      {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
      {title:'الفترة',render:(_,r)=>[r.startsAt,r.endsAt].map(t=>new Intl.DateTimeFormat('ar',{timeZone:'Asia/Aden',dateStyle:'medium'}).format(new Date(t))).join(' – ')},
@@ -54,7 +66,7 @@ export function MarketingPanel({client,session,onUnauthorized,onForbidden,result
      {title:'الظهور',render:(_,r)=><Popconfirm title={r.featured?'إزالة التمييز؟':'تمييز الحملة في المنصة؟'} okText="تأكيد" cancelText="إلغاء" onConfirm={()=>feature(r)}>
       <Button disabled={saving||!r.platformOptIn&&!r.featured}>{r.featured?'إزالة التمييز':'تمييز الحملة'}</Button>
      </Popconfirm>},
-    ]}/>}
+    ]}/>)}
    <Button loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
   </Space>
  </Card>;

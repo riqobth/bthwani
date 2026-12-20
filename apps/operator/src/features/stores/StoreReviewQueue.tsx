@@ -20,6 +20,7 @@ interface StoreReviewQueueProps {
   session: Session;
   submissions: StoreSubmission[];
   loading: boolean;
+  failed: boolean;
   initialStoreId?: number;
   onClearStoreFilter?: () => void;
   onReload: () => Promise<void>;
@@ -32,6 +33,7 @@ export function StoreReviewQueue({
   session,
   submissions,
   loading,
+  failed,
   initialStoreId,
   onClearStoreFilter,
   onReload,
@@ -243,7 +245,8 @@ export function StoreReviewQueue({
       {appearanceId!==null?<Button onClick={()=>setAppearanceTarget(appearanceId)}>
         مراجعة مظهر المتجر #{appearanceId}
       </Button>:null}
-      <Table<StoreSubmission>
+      {failed?<Alert type="warning" showIcon title="تعذر تحميل طلبات مراجعة المتاجر."
+        action={<Button onClick={()=>void onReload()}>إعادة المحاولة</Button>}/>:<Table<StoreSubmission>
         rowKey="id"
         columns={columns}
         dataSource={visibleSubmissions}
@@ -257,7 +260,7 @@ export function StoreReviewQueue({
             </Typography.Text>
           ),
         }}
-      />
+      />}
       <Modal open={appearanceTarget!==null} title="مراجعة مظهر المتجر" footer={null}
         onCancel={()=>setAppearanceTarget(null)} destroyOnHidden width={720}>
         {appearanceTarget?<StoreAppearanceEditor key={appearanceTarget} id={appearanceTarget} name={submissions.find(s=>s.id===appearanceTarget)?.name??`متجر رقم ${appearanceTarget}`}

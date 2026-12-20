@@ -49,7 +49,7 @@ async function verify() {
   if(process.argv[2]==='--store-shortcut'){
    const page=await openOperatorApp(operatorCreds);
    const {storeIds:[selected,other],name,city}=nonOperatorCreds;
-   const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم',{exact:true});
+   const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true});
    const list=page.getByLabel('البحث في القائمة',{exact:true});
    const localized=String(selected).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
    const choose=async()=>{

@@ -14,12 +14,12 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  async function inspect(){
+  const inspect=async()=>{
    await openMerchantSection(page,'المنتجات والمخزون',storeName);
    const row=page.getByTestId('catalog-offer-'+itemId);
    await row.getByRole('button',{name:'عرض المخزون — خبز بر',exact:true}).click();
    return row.getByTestId('stock-shipments');
-  }
+  };
   let panel=await inspect();
   await panel.getByRole('button',{name:'عرض الشحنات',exact:true}).click();
   await panel.getByRole('button',{name:branchName,exact:true}).click();

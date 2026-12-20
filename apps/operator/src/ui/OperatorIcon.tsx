@@ -1,4 +1,5 @@
 const paths:Record<string,React.ReactNode>={
+ pin:<><path d="M8 3h8l-1 7 4 4H5l4-4zM12 14v7"/></>,
  bell:<><path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10M10 21h4"/></>,
  overview:<><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></>,
  marketing:<><path d="M3 10l15-6v16L3 14zM7 15l2 6h4l-2-8M21 9v6"/></>,

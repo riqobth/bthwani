@@ -1,0 +1,2 @@
+id	kind	property	covers	covers_hash	command	level	red	status	checked_at	commit	ran_hash
+operator-navigation-groups	invariant	Each Operator workspace belongs to its expected unique navigation group	apps/operator/src/ui/navigation-groups.ts	d8c22cb0d85bb652	node --test apps/operator/src/ui/navigation-groups.test.cjs	bounded	verify/red/operator-navigation-groups.txt	holds	2026-12-20T22:48:11Z	ba9ea67	d8c22cb0d85bb652

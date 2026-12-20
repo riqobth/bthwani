@@ -11,8 +11,8 @@ type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
 const session:Session={mode:'browser'};
 
-export function OperationsOverview({client,submissions,loading,onNavigate,onReload,storeTarget}:{
- client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string,caseId?:number)=>void;
+export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget}:{
+ client:Client;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
  onReload:()=>Promise<void>;storeTarget?:{id:number};
 }){
  const [query,setQuery]=useState('');
@@ -63,7 +63,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]));
  const metrics=[
   {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
-  {label:'متاجر بانتظار المراجعة',value:submissions.length,icon:'stores',target:'stores'},
+  {label:'متاجر بانتظار المراجعة',value:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
   {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
   {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):null,icon:'support',target:'support'},
   {label:'طرود مستقلة نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
@@ -80,7 +80,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
   {title:'المتجر',dataIndex:'name',render:(name,s)=><div><Typography.Text strong>{name}</Typography.Text><div>{s.city}</div></div>},
   {title:'رقم المتجر',dataIndex:'id',render:id=>'#'+id},
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار المراجعة</Tag>},
-  {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض القائمة</Button>},
+  {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض المتجر</Button>},
  ];
  return <div className="operator-overview">
   <div className="operator-metrics">
@@ -107,7 +107,7 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
     </div>
     {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
-     <Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
+     queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
    </Card>
    <Card title="حالات الدعم المفتوحة" className="operator-overview-side">

@@ -2741,6 +2741,7 @@ try:
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
    check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
+   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
    check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
    st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))

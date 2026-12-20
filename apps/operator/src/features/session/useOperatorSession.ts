@@ -19,15 +19,18 @@ export function useOperatorSession() {
   const [openSupportCount, setOpenSupportCount] = useState(0);
   const [openSupportMore, setOpenSupportMore] = useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
+  const [queueReadState,setQueueReadState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
 
   const loadQueue = useCallback(async () => {
     setLoadingQueue(true);
+    setQueueReadState('loading');
     setBannerError(null);
     try {
       const rows = await client.storeSubmissions(BROWSER_SESSION);
       setSubmissions(rows);
+      setQueueReadState('ready');
       setAuthState("ready");
       try {
         const cases = await client.supportCases(
@@ -44,6 +47,7 @@ export function useOperatorSession() {
     } catch (err) {
       if (err instanceof ServiceError) {
         if (err.status === 401) {
+          setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
@@ -51,6 +55,7 @@ export function useOperatorSession() {
           return;
         }
         if (err.status === 403) {
+          setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
@@ -59,6 +64,8 @@ export function useOperatorSession() {
         }
       }
       setAuthState((prev) => (prev === "ready" ? "ready" : "error"));
+      setSubmissions([]);
+      setQueueReadState('error');
       setBannerError("تعذر تحميل قائمة المراجعة من الخادم.");
     } finally {
       setLoadingQueue(false);
@@ -86,18 +93,18 @@ export function useOperatorSession() {
     }
   }
 
-  function onUnauthorized() {
+  const onUnauthorized=useCallback(()=>{
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
     setAuthState("unauthenticated");
-  }
-  function onForbidden() {
+  },[]);
+  const onForbidden=useCallback(()=>{
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
     setAuthState("forbidden");
-  }
+  },[]);
   return {
     client,
     authState,
@@ -105,6 +112,7 @@ export function useOperatorSession() {
     openSupportCount,
     openSupportMore,
     loadingQueue,
+    queueReadState,
     bannerError,
     loggingOut,
     loadQueue,

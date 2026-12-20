@@ -13,6 +13,7 @@
     "packages/api-client/src/money-display.test.cjs",
     "packages/api-client/src/parcel-quote-time.test.cjs",
     "apps/operator/src/ui/navigation-search.test.cjs",
+    "apps/operator/src/ui/navigation-groups.test.cjs",
     "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/promotions/coupon-schedule.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",

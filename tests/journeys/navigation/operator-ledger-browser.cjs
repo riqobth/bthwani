@@ -12,7 +12,7 @@ async function run(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم');
+  const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم');
   await search.fill('ادارة التجار');
   await page.getByText('إدارة التجار',{exact:true}).last().click();
   await page.getByRole('heading',{name:'إدارة التجار',exact:true}).waitFor();
