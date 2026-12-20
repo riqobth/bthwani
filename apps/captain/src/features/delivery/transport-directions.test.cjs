@@ -7,8 +7,9 @@ const { rideDestination, parcelDestination } = require(path.join(process.env.BTH
 test('transport directions contain only the next authorized address', () => {
   const ride = { pickupAddress: 'انطلاق', dropoffAddress: 'وصول', customerPersonId: 7 };
   assert.equal(rideDestination({ ...ride, status: 'assigned' }), 'انطلاق');
+  assert.equal(rideDestination({ ...ride, status: 'arrived' }), 'انطلاق');
   assert.equal(rideDestination({ ...ride, status: 'in_progress' }), 'وصول');
-  for (const status of ['requested', 'arrived', 'completed', 'cancelled'])
+  for (const status of ['requested', 'completed', 'cancelled'])
     assert.equal(rideDestination({ ...ride, status }), undefined);
   assert.equal(rideDestination({ status: 'requested', pickupAreaId: 1 }), undefined);
   const parcel = { ...ride, recipientName: 'خاص' };

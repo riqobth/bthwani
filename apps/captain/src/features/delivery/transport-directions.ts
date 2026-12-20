@@ -2,7 +2,7 @@ import type { CaptainParcel, CaptainRide } from '@bthwani/api-client';
 
 export function rideDestination(ride: CaptainRide): string | undefined {
   if (!('pickupAddress' in ride) || !('dropoffAddress' in ride)) return undefined;
-  if (ride.status === 'assigned') return ride.pickupAddress;
+  if (ride.status === 'assigned' || ride.status === 'arrived') return ride.pickupAddress;
   if (ride.status === 'in_progress') return ride.dropoffAddress;
   return undefined;
 }

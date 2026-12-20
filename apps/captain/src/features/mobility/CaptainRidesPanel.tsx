@@ -79,7 +79,7 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
         {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
-          destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
+          destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
         {step ? (
           <Button
             compact

@@ -96,6 +96,7 @@ async function verify() {
       }
       if(status==='assigned') assert.equal(await card.getByRole('button',{name:'الاتجاهات إلى نقطة الانطلاق',exact:true}).count(),0);
       if(status==='arrived') await verifyDirections(driver,card,'الاتجاهات إلى نقطة الانطلاق',`نقطة اختبار ${marker}`);
+      if(status==='in_progress') await verifyDirections(driver,card,'الاتجاهات إلى نقطة الانطلاق',`نقطة اختبار ${marker}`);
       if(status==='completed') await verifyDirections(driver,card,'الاتجاهات إلى الوجهة',`وجهة اختبار ${marker}`);
       const changed = driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${ride.id}/transition` && r.request().method()==='POST');
       await card.getByRole('button',{name:label,exact:true}).click();
