@@ -1307,6 +1307,12 @@ try:
           st==201 and foreign['id']!=parcel_id and get(parcels,other)==(200,[foreign]) and
           get(parcels,customer)==(200,[delivered]))
     if os.environ.get('BTHWANI_BROWSER')=='1':
+     st,saved=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
+       'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False},token(customer))
+     check('synthetic saved address created for service journeys',st==201)
+     st,duplicate=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
+       'address':'شارع محفوظ آخر','recipientName':'مستلم آخر','isDefault':False},token(customer))
+     check('duplicate address labels remain distinguishable',st==201)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/ride-browser.cjs','--fixture'],
             input=json.dumps({'customerOrigin':url,'captainOrigin':url,'customer':b[2:],'captain':c[2:]}),
             text=True,timeout=125,check=True)
@@ -1315,6 +1321,8 @@ try:
             input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),
             text=True,timeout=95,check=True)
      check('browser parcel quote and cancellation agree across Customer and Operator',True)
+     check('second synthetic service address removed',call(url,f"/me/addresses/{duplicate['id']}?revision={duplicate['revision']}",'DELETE',None,token(customer))[0]==204)
+     check('synthetic service address removed',call(url,f"/me/addresses/{saved['id']}?revision={saved['revision']}",'DELETE',None,token(customer))[0]==204)
     st,area=call(url,f"/operator/cities/{f_city['id']}/service-areas",'POST',{'name':'منطقة نقل مؤقتة'},token(operator))
     check('temporary service area created',st==200)
     temporary_ride={**ride,'dropoffAreaId':area['id']}

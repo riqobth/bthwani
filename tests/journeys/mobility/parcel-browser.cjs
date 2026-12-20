@@ -21,6 +21,14 @@ async function verify(){
  try {
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+  for (const [label,field] of [['استخدام عنوان محفوظ للاستلام','عنوان الاستلام'],['استخدام عنوان محفوظ للتسليم','عنوان التسليم']]) {
+   await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)}).click();
+   assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+   await buyer.getByLabel(field,{exact:true}).fill('');
+  }
+  assert.equal(await buyer.getByLabel('اسم المستلم',{exact:true}).inputValue(),'مستلم محفوظ');
+  await buyer.getByLabel('اسم المستلم',{exact:true}).fill('');
+  console.log('PASS Parcel saved address fills destination recipient only on selection');
   const endpoint='/logistics/parcels';
   const areas=buyer.getByRole('button',{name:area,exact:true});
   await areas.nth(0).click();

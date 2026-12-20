@@ -40,6 +40,22 @@ async function verify() {
     await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await login(driver,captainOrigin,captain,'captain');
+    for (const [label,field] of [['استخدام عنوان محفوظ للانطلاق','عنوان الانطلاق'],['استخدام عنوان محفوظ للوصول','عنوان الوصول']]) {
+      const choice=buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)});
+      assert.equal(await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ آخر$`)}).count(),1);
+      await choice.focus();
+      await choice.press('Enter');
+      assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+    }
+    if(process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE) {
+      const viewport=buyer.viewportSize();
+      await buyer.setViewportSize({width:390,height:850});
+      await buyer.getByLabel('عنوان الوصول',{exact:true}).scrollIntoViewIfNeeded();
+      await buyer.screenshot({path:process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE});
+      if(viewport) await buyer.setViewportSize(viewport);
+    }
+    for(const field of ['عنوان الانطلاق','عنوان الوصول']) await buyer.getByLabel(field,{exact:true}).fill('');
+    console.log('PASS Ride saved addresses populate both editable endpoints');
     const marker = randomUUID().slice(0,8);
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill(`نقطة اختبار ${marker}`);
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill(`وجهة اختبار ${marker}`);

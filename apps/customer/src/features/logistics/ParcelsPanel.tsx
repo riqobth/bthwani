@@ -25,6 +25,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
@@ -48,6 +49,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
 
   const [rows, setRows] = useState<ParcelRequest[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
+  const savedAddresses = useServiceAddresses(client, session);
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
@@ -212,12 +214,15 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
       <Card elevated>
         <SectionTitle>طلب توصيل طرد جديد</SectionTitle>
         <Body color="muted">أرسل طردًا من نقطة إلى نقطة بشكل مستقل عن المتاجر. لا يتم احتساب رسوم تلقائية قبل مراجعة المشغل.</Body>
+        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
+          label="استخدام عنوان محفوظ للاستلام" areaId={pickupAreaId} address={pickupAddress}
+          disabled={busy || !!pending} onSelect={item => { setPickupAreaId(item.serviceAreaId); setPickupAddress(item.address); }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الاستلام</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setPickupAreaId(a.serviceAreaId)}>
+                <Button key={`p-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) setPickupAddress(''); setPickupAreaId(a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -225,12 +230,17 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
           </Stack>
         ) : null}
         <Field label="عنوان الاستلام" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
+          label="استخدام عنوان محفوظ للتسليم" areaId={dropoffAreaId} address={dropoffAddress} recipient={recipientName}
+          disabled={busy || !!pending} onSelect={item => {
+            setDropoffAreaId(item.serviceAreaId); setDropoffAddress(item.address); setRecipientName(item.recipientName);
+          }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة التسليم</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
+                <Button key={`d-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) setDropoffAddress(''); setDropoffAreaId(a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -240,6 +250,9 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
+        {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
+          إعادة تحميل العناوين المحفوظة
+        </Button> : null}
         <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
           {checkpointId ? 'إعادة محاولة الطلب نفسه' : 'إرسال طلب الطرد'}
         </Button>

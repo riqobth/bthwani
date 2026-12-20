@@ -26,6 +26,7 @@ import {
   Stack,
 } from '@bthwani/ui-expo/components';
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 
 const classLabels: Record<RideVehicleClass, string> = {
@@ -49,6 +50,7 @@ type PendingRide = RequestRideInput & { requestId: string };
 function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
+  const savedAddresses = useServiceAddresses(client, session);
   const [pickupAreaId, setPickupAreaId] = useState<number>();
   const [dropoffAreaId, setDropoffAreaId] = useState<number>();
   const [pickupAddress, setPickupAddress] = useState('');
@@ -278,12 +280,15 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
             </Button>
           ))}
         </Row>
+        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
+          label="استخدام عنوان محفوظ للانطلاق" areaId={pickupAreaId} address={pickupAddress}
+          disabled={busy || !!pending} onSelect={item => { setPickupAreaId(item.serviceAreaId); setPickupAddress(item.address); }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الانطلاق</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setPickupAreaId(a.serviceAreaId)}>
+                <Button key={`rp-${a.serviceAreaId}`} compact selected={pickupAreaId === a.serviceAreaId} variant={pickupAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (pickupAreaId !== a.serviceAreaId) setPickupAddress(''); setPickupAreaId(a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -291,12 +296,15 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
           </Stack>
         ) : null}
         <Field label="عنوان الانطلاق" value={pickupAddress} onChangeText={setPickupAddress} maxLength={240} disabled={busy || !!pending} />
+        <ServiceAddressChoices addresses={savedAddresses.addresses} areas={areas}
+          label="استخدام عنوان محفوظ للوصول" areaId={dropoffAreaId} address={dropoffAddress}
+          disabled={busy || !!pending} onSelect={item => { setDropoffAreaId(item.serviceAreaId); setDropoffAddress(item.address); }} />
         {areas.length > 0 ? (
           <Stack gap="xs">
             <Body emphasis="strong">منطقة الوصول</Body>
             <Row gap="xs" flexWrap="wrap">
               {areas.map(a => (
-                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => setDropoffAreaId(a.serviceAreaId)}>
+                <Button key={`rd-${a.serviceAreaId}`} compact selected={dropoffAreaId === a.serviceAreaId} variant={dropoffAreaId === a.serviceAreaId ? 'tonal' : 'secondary'} disabled={busy || !!pending} onPress={() => { if (dropoffAreaId !== a.serviceAreaId) setDropoffAddress(''); setDropoffAreaId(a.serviceAreaId); }}>
                   {`${a.cityName} — ${a.serviceAreaName}`}
                 </Button>
               ))}
@@ -304,6 +312,9 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
           </Stack>
         ) : null}
         <Field label="عنوان الوصول" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
+        {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
+          إعادة تحميل العناوين المحفوظة
+        </Button> : null}
         <Button variant="primary" disabled={busy || restoring || storageBlocked || !pickupAreaId || !dropoffAreaId} onPress={() => void submit()}>
           {pending ? 'إعادة محاولة الطلب نفسه' : 'طلب الرحلة'}
         </Button>
