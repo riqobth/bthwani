@@ -900,6 +900,25 @@ test('branch stock transfer verifies exact receipt scope and current Stock',asyn
  }finally{global.fetch=originalFetch}
 });
 
+test('stock receiving validates delivery scope and balance',async()=>{
+ const stockId='a0710000-0000-4000-8000-000000000001';
+ const requestId='a0710000-0000-4000-8000-000000000003';
+ const input={requestId,stockId,quantity:4,reference:'delivery-1'};
+ const receipt={...input,storeId:7,itemId:8,unit:'piece',availableBefore:3,availableAfter:7};
+ try{
+  const requests=fixture(receipt);
+  assert.deepEqual(await client('native').receiveStock(native,7,8,input),receipt);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/items/8/stock/receipts');
+  for(const bad of [{...receipt,reference:'other'},{...receipt,availableAfter:8},{...receipt,itemId:9}]){
+   fixture(bad);await assert.rejects(client('native').receiveStock(native,7,8,input),rejected(503));
+  }
+  const none=fixture(receipt);
+  await assert.rejects(client('native').receiveStock(native,7,8,{...input,quantity:0}),rejected(400));
+  await assert.rejects(client('native').receiveStock(native,7,8,{...input,reference:'  '}),rejected(400));
+  assert.equal(none.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('central stock count validates held quantities and exact replay scope',async()=>{
  const stockId='a0710000-0000-4000-8000-000000000001';
  const requestId='a0710000-0000-4000-8000-000000000003';

@@ -522,6 +522,37 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	return images, err
 }
 
+const receiveStock = `-- name: ReceiveStock :one
+SELECT inventory.receive_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::integer,$7::text)::jsonb AS receipt
+`
+
+type ReceiveStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Units       int32
+	Reference   string
+}
+
+func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receiveStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Units,
+		arg.Reference,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const setOwnerGTIN = `-- name: SetOwnerGTIN :one
 SELECT catalog.set_owner_gtin($1::uuid,$2::bigint,$3::bigint,
  $4::text,$5::text)::integer AS status

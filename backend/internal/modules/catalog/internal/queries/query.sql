@@ -91,3 +91,8 @@ SELECT inventory.count_central_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_sto
 SELECT inventory.count_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
  sqlc.arg(branch)::uuid,sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
+
+-- name: ReceiveStock :one
+SELECT inventory.receive_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS receipt;

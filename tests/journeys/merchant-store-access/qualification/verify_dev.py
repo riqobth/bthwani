@@ -2075,6 +2075,18 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-count-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain branch count',sql('SELECT count(*) FROM inventory.branch_counts')=='2')
+   stock=get(item_path+'/stock',d[1])[1]
+   delivery={'requestId':str(uuid.uuid4()),'stockId':stock['stockId'],'quantity':1,'reference':'delivery-1'}
+   def receive(body,who=d):return call(url,item_path+'/stock/receipts','POST',body,token(who[1]))
+   check('receiving requires current Store ownership',receive(delivery,b)[0]==404)
+   st,received=receive(delivery)
+   check('receiving replays without duplicating stock',st==200 and received['availableAfter']==stock['availableQty']+1 and
+     receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
+   check('duplicate delivery reference is rejected',receive({**delivery,'requestId':str(uuid.uuid4())})[0]==409)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':

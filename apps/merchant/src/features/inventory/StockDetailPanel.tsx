@@ -3,8 +3,9 @@ import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui
 import { useRef,useState } from 'react';
 import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
 import {StockCountPanel,type StockCountActions} from './StockCountPanel';
+import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
 
-const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل'};
+const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 export type StockInspection={
  storeId:number;
@@ -17,7 +18,7 @@ export type ReadStockHistory={
  reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
 };
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions}){
  const detail=typeof result==='object'?result:null;
  return <Card gap="sm" padding="md">
   <SectionTitle>تفاصيل المخزون</SectionTitle>
@@ -27,6 +28,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
   {detail?<>
    <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} busy={busy}/>
    <StockCountPanel key={'count-'+detail.stockId} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
+   <StockReceivingPanel key={'receive-'+detail.stockId} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
    <StockSnapshot detail={detail} busy={busy} history={history}/>
   </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>

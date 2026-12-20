@@ -1,0 +1,59 @@
+package catalog
+
+import (
+	"encoding/json"
+	"math"
+	"net/http"
+	"strings"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func (a Catalog) ReceiveStoreItemStock(w http.ResponseWriter, r *http.Request, store, item int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "stockId", "quantity", "reference")
+	request, requestOK := stockUUID(fields["requestId"])
+	stock, stockOK := stockUUID(fields["stockId"])
+	quantity, qtyOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
+	reference, refOK := fields["reference"].(string)
+	if !ok || !requestOK || !stockOK || !qtyOK || !refOK || reference == "" || !httpapi.ValidTextField(reference, 120) || strings.TrimSpace(reference) != reference {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.ReceiveStock(r.Context(), queries.ReceiveStockParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Stock: pgtype.UUID{Bytes: stock, Valid: true}, Units: quantity, Reference: reference,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	switch string(raw) {
+	case "400":
+		httpapi.WriteError(w, 400)
+		return
+	case "404":
+		httpapi.WriteError(w, 404)
+		return
+	case "409":
+		httpapi.WriteError(w, 409)
+		return
+	}
+	var receipt httpapi.StockReceipt
+	if json.Unmarshal(raw, &receipt) != nil || receipt.RequestId != request || receipt.StockId != stock ||
+		receipt.StoreId != store || receipt.ItemId != item || receipt.Quantity != quantity || receipt.Reference != reference ||
+		receipt.AvailableBefore < 0 || int64(receipt.AvailableAfter) != int64(receipt.AvailableBefore)+int64(quantity) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
+}

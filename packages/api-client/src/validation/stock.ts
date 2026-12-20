@@ -1,4 +1,4 @@
-import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt } from '../contracts';
+import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt,StockReceiptInput,StockReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
@@ -8,6 +8,21 @@ const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const digit=(v:unknown)=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v);
 const unit=(v:unknown)=>trimmedText(v,40,503);
 function fail():never{throw new ServiceError(503)}
+function reference(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&Array.from(v).length<=120&&v.trim()===v&&
+  Array.from(v).every(c=>{const n=c.codePointAt(0)??0;return n>=32&&!(n>=127&&n<=159)&&n!==65533});
+}
+export function validStockReceiptInput(value:unknown):value is StockReceiptInput{
+ return record(value)&&Object.keys(value).length===4&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+  positive(value.quantity)&&reference(value.reference);
+}
+export function parseStockReceipt(value:unknown):StockReceipt{
+ if(!record(value)||Object.keys(value).length!==9||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+  !storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.reference)||
+  !qty(value.availableBefore)||!qty(value.availableAfter)||value.availableAfter-value.availableBefore!==value.quantity)fail();
+ unit(value.unit);
+ return value as unknown as StockReceipt;
+}
 export function parseStockDetail(value:unknown):StockDetail{
  if(!record(value)||Object.keys(value).length!==11||!storeId(value.storeId)||!storeId(value.itemId)||
   !isNonNilUuid(value.stockId)||!isNonNilUuid(value.skuId)||!qty(value.availableQty)||!digit(value.heldQty)||
@@ -46,12 +61,12 @@ function validateMovements(rows:unknown[],before?:string){
  let previous=before;
  for(const row of rows){
   if(!record(row)||Object.keys(row).length!==10||!validStockMovementCursor(row.id)||
-   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out'].includes(row.kind))||
+   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out','receive'].includes(row.kind))||
    (typeof row.origin!=='string'||!['legacy_baseline','native'].includes(row.origin))||!qty(row.availableAfter)||
    !(row.availableBefore===null||qty(row.availableBefore))||!(row.quantity===null||positive(row.quantity))||!date(row.recordedAt))fail();
   unit(row.unit);if(row.previousUnit!==null)unit(row.previousUnit);
   const opening=row.kind==='opening',orderEffect=['reserve','release','consume'].includes(String(row.kind));
-  const transfer=row.kind==='transfer_in'||row.kind==='transfer_out';
+  const transfer=row.kind==='transfer_in'||row.kind==='transfer_out'||row.kind==='receive';
   if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
    orderEffect!==(row.orderId!==null)||(orderEffect||transfer)!==(row.quantity!==null)||
    row.origin==='legacy_baseline'&&!opening)fail();
@@ -61,7 +76,7 @@ function validateMovements(rows:unknown[],before?:string){
    if(orderEffect||transfer){
     if(!positive(row.quantity))fail();
     if((row.kind==='reserve'||row.kind==='transfer_out')&&row.availableBefore-row.availableAfter!==row.quantity||
-     (row.kind==='release'||row.kind==='transfer_in')&&row.availableAfter-row.availableBefore!==row.quantity||
+     (row.kind==='release'||row.kind==='transfer_in'||row.kind==='receive')&&row.availableAfter-row.availableBefore!==row.quantity||
      row.kind==='consume'&&row.availableAfter!==row.availableBefore)fail();
    }
   }
