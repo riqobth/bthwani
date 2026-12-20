@@ -1055,6 +1055,12 @@ try:
         with (SOURCE.parent/"tests/customer_cash_checkout.sql").open() as fixture:
             checkout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Customer cash checkout preserves eligibility, privacy and free pickup",checkout.returncode==0)
+        result=finish(start(migrations,132))
+        if result[0]: print("Ledger reconciliation migration diagnostic",result[2][-2000:],flush=True)
+        check("v132 installs operator account reconciliation",result[0]==0 and version()=="132")
+        with (SOURCE.parent/"tests/ledger_account_reconciliation.sql").open() as fixture:
+            reconciliation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Account reconciliation preserves exact amounts, currency and access",reconciliation.returncode==0)
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

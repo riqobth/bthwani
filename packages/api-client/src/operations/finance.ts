@@ -9,6 +9,7 @@ import {
 isValidBps,
 parseAgreementConsentReceipt,
 parseLedgerAccounts,
+parseLedgerAccountReconciliation,
 parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
 parseMerchantAgreementVersions,
@@ -110,6 +111,15 @@ export function financeOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    operatorLedgerAccountReconciliation: (s: Session, id:number) =>
+      bounded(async(signal)=>{
+        if(!storeId(id))throw new ServiceError(400);
+        const r=await api.GET("/operator/ledger/accounts/{id}/reconciliation",{
+          signal,headers:headers(s),params:{path:{id}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseLedgerAccountReconciliation(r.data,id);
       }),
     operatorLedgerAccounts: (s: Session) =>
       bounded(async (signal) => {

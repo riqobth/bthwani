@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/operator/ledger/accounts/{id}/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetOperatorLedgerAccountReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/public/stores/{id}/checkout-cash-availability": {
         parameters: {
             query?: never;
@@ -2641,6 +2657,17 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        LedgerAccountReconciliation: {
+            /** Format: int64 */
+            accountId: number;
+            currency: string;
+            recordedMinor: string;
+            postedMinor: string;
+            differenceMinor: string;
+            currencyMismatchCount: string;
+            /** @enum {string} */
+            status: "matched" | "balance_mismatch" | "currency_mismatch";
+        };
         CheckoutCashAvailability: {
             /** Format: int64 */
             storeId: number;
@@ -4593,6 +4620,63 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    GetOperatorLedgerAccountReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Account balance compared with same-currency postings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountReconciliation"];
+                };
+            };
+            /** @description Invalid account */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Account unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetStoreCheckoutCashAvailability: {
         parameters: {
             query: {

@@ -238,3 +238,18 @@ export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySu
  if(new Set(coverage.map(b=>b.currency)).size!==coverage.length)throw new ServiceError(503);
  return {balances,pendingOrders,records,coverage};
 }
+
+export function parseLedgerAccountReconciliation(value:unknown,id:number):import('../contracts').LedgerAccountReconciliation {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||value.accountId!==id||
+    typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency))throw new ServiceError(503);
+ const integer=(v:unknown):bigint=>{
+  if(typeof v!=='string'||v.length>100||!/^(0|-?[1-9][0-9]*)$/.test(v))throw new ServiceError(503);
+  return BigInt(v);
+ };
+ const recorded=integer(value.recordedMinor),posted=integer(value.postedMinor),difference=integer(value.differenceMinor);
+ const mismatches=integer(value.currencyMismatchCount);
+ const status=mismatches>0n?'currency_mismatch':difference!==0n?'balance_mismatch':'matched';
+ if(mismatches<0n||recorded-posted!==difference||value.status!==status)throw new ServiceError(503);
+ return {accountId:id,currency:value.currency,recordedMinor:String(recorded),postedMinor:String(posted),
+  differenceMinor:String(difference),currencyMismatchCount:String(mismatches),status};
+}

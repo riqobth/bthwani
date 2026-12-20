@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1411,6 +1411,31 @@ try:
     if os.environ.get('BTHWANI_BROWSER')=='1':
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--agreement-preview'],input=json.dumps([url,c[2:],f_store_id]),text=True,timeout=100,check=True)
      check('Operator preview browser handles failure, retry and changed inputs',True)
+   elif mode=='ledger-reconciliation':
+    stage='synthetic ledger reconciliation'
+    person=int(sql(f"SELECT person_id FROM identity.identity_links WHERE provider_subject='{b[0]}'"))
+    check('Synthetic credit creates a ledger account',
+      call(url,'/operator/wallets/credit','POST',{'requestId':'a1320000-0000-4000-8000-000000000001',
+        'personId':person,'amountMinor':250,'currency':'YER'},token(c[1]))[0]==200)
+    accounts=get('/operator/ledger/accounts',c[1])[1]
+    account=next(x['id'] for x in accounts if x['ownerType']=='customer' and x['ownerId']==person)
+    path=f'/operator/ledger/accounts/{account}/reconciliation'
+    before=sql("SELECT count(*) FROM finance.postings")
+    st,result=get(path,c[1])
+    check('Operator reads exact matched balance without writing',st==200 and result['status']=='matched' and
+      result['recordedMinor']==result['postedMinor']=='250' and result['differenceMinor']=='0' and
+      sql("SELECT count(*) FROM finance.postings")==before)
+    check('Reconciliation denies non-Operators and unknown accounts',
+      get(path,b[1])[0]==403 and call(url,path)[0]==401 and get('/operator/ledger/accounts/9007199254740991/reconciliation',c[1])[0]==404)
+    sql(f"UPDATE finance.accounts SET balance_minor=251 WHERE id={account}")
+    check('Recorded differences are reported without repair',
+      get(path,c[1])[1]['status']=='balance_mismatch' and sql(f"SELECT balance_minor FROM finance.accounts WHERE id={account}")=='251')
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--ledger-reconciliation'],
+       input=json.dumps([url,c[2:],account]),text=True,timeout=100,check=True)
+     check('Operator browser retries and refreshes account reconciliation',True)
+    check('Reconciliation leaves postings and stored balance unchanged',
+      sql("SELECT count(*) FROM finance.postings")==before and sql(f"SELECT balance_minor FROM finance.accounts WHERE id={account}")=='251')
    elif mode=='platform-cash':
     stage='synthetic platform cash coverage through HTTP and Captain workspace'
     availability=f'/public/stores/{f_store_id}/checkout-cash-availability'

@@ -95,3 +95,6 @@ SELECT finance.preview_operator_agreements(sqlc.arg(subject)::uuid,sqlc.arg(targ
 
 -- name: CustomerCheckoutCashAvailable :one
 SELECT coalesce(finance.customer_checkout_cash_available(sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text)::integer,-1)::integer AS availability;
+
+-- name: OperatorLedgerAccountReconciliation :one
+SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_account)::bigint)::jsonb AS result;

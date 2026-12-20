@@ -135,3 +135,5 @@ export type UpdateMerchandisingBannerInput=components['schemas']['UpdateMerchand
 export type VehicleInspectionReport=components['schemas']['VehicleInspectionReport'];
 export type VehicleInspectionFindings=components['schemas']['VehicleInspectionFindings'];
 export type SubmitVehicleInspectionInput=components['schemas']['SubmitVehicleInspectionInput'];
+
+export type LedgerAccountReconciliation=components['schemas']['LedgerAccountReconciliation'];

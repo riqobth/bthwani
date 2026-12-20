@@ -437,6 +437,28 @@ test('order receipt reads one authenticated order and fails closed on mismatched
  }finally{global.fetch=originalFetch}
 });
 
+test('operator account reconciliation preserves exact amounts and rejects false matches',async()=>{
+ const result={accountId:7,currency:'YER',recordedMinor:'1',postedMinor:'18014398509481982',
+  differenceMinor:'-18014398509481981',currencyMismatchCount:'0',status:'balance_mismatch'};
+ let body=result;
+ try{
+  global.fetch=async request=>{
+   assert.equal(new URL(request.url).pathname,'/operator/ledger/accounts/7/reconciliation');
+   assert.equal(request.method,'GET');
+   return Response.json(body);
+  };
+  const api=client('browser');
+  assert.deepEqual(await api.operatorLedgerAccountReconciliation(browser,7),result);
+  for(body of [{...result,status:'matched'},{...result,accountId:8},{...result,postedMinor:'01'},
+    {...result,currencyMismatchCount:'-1'},{...result,differenceMinor:'0'}]){
+   await assert.rejects(api.operatorLedgerAccountReconciliation(browser,7),rejected(503));
+  }
+  body={...result,currencyMismatchCount:'1',status:'currency_mismatch'};
+  assert.deepEqual(await api.operatorLedgerAccountReconciliation(browser,7),body);
+  await assert.rejects(api.operatorLedgerAccountReconciliation(browser,0),rejected(400));
+ }finally{global.fetch=originalFetch}
+});
+
 test('cash availability validates public scope and cash due requires platform delivery',async()=>{
  let result={storeId:7,currency:'YER',cashAvailable:true};
  try{

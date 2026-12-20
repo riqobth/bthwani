@@ -5,6 +5,51 @@
     "version": "0.2.0"
   },
   "paths": {
+    "/operator/ledger/accounts/{id}/reconciliation": {
+      "get": {
+        "operationId": "GetOperatorLedgerAccountReconciliation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Account balance compared with same-currency postings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerAccountReconciliation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid account"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Operator required"
+          },
+          "404": {
+            "description": "Account unavailable"
+          },
+          "503": {
+            "description": "Dependency unavailable"
+          }
+        }
+      }
+    },
     "/public/stores/{id}/checkout-cash-availability": {
       "get": {
         "operationId": "GetStoreCheckoutCashAvailability",
@@ -24333,6 +24378,59 @@
   },
   "components": {
     "schemas": {
+      "LedgerAccountReconciliation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountId",
+          "currency",
+          "recordedMinor",
+          "postedMinor",
+          "differenceMinor",
+          "currencyMismatchCount",
+          "status"
+        ],
+        "properties": {
+          "accountId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "recordedMinor": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "postedMinor": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "differenceMinor": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "currencyMismatchCount": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)$",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "balance_mismatch",
+              "currency_mismatch"
+            ]
+          }
+        }
+      },
       "CheckoutCashAvailability": {
         "type": "object",
         "additionalProperties": false,

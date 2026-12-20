@@ -436,6 +436,35 @@ async function verify() {
    return;
   }
 
+  if (process.argv[2] === '--ledger-reconciliation') {
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const search=page.getByLabel('البحث في الحسابات المحمّلة',{exact:true});
+   await search.fill(String(nonOperatorCreds));
+   const row=page.getByRole('row').filter({has:page.getByRole('cell',{name:String(nonOperatorCreds),exact:true})});
+   const endpoint=url+'/operator/ledger/accounts/'+nonOperatorCreds+'/reconciliation';
+   await page.route(endpoint,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   const action=row.getByRole('button',{name:'مطابقة الحساب',exact:true});
+   await action.focus();
+   await action.press('Enter');
+   await page.getByText('تعذّر التحقق من الحساب. أعد المحاولة.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText('فرق في الرصيد',{exact:true}).waitFor();
+   const refreshed=page.waitForResponse(r=>r.url()===endpoint&&r.status()===200);
+   await page.getByRole('button',{name:'تحديث المطابقة',exact:true}).click();
+   await refreshed;
+   await page.getByText('فرق في الرصيد',{exact:true}).waitFor();
+   await page.setViewportSize({width:390,height:844});
+   const reconciliation=page.getByRole('region',{name:'مطابقة الحساب',exact:true});
+   await reconciliation.focus();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   const png=await require('../_shared/visual-baseline.cjs').assertVisualBaseline(reconciliation,path.join(__dirname,'ledger-reconciliation.png'));
+   if(process.env.BTHWANI_VISUAL_EVIDENCE)require('node:fs').writeFileSync(process.env.BTHWANI_VISUAL_EVIDENCE,png);
+   await page.getByRole('button',{name:'إغلاق',exact:true}).click();
+   console.log('PASS Operator reconciliation failure, retry and refresh');
+   return;
+  }
+
   if (process.argv[2] === '--platform-cash') {
    const page=await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'دفتر الأستاذ');
