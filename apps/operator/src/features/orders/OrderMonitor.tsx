@@ -105,7 +105,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    <Space>
     <Button disabled={loading||!cursors.length} onClick={()=>setPaging({query,cursors:cursors.slice(0,-1)})}>السابق</Button>
     <Button disabled={loading||!page?.more} onClick={()=>{const last=page?.items.at(-1);if(last)setPaging({query,cursors:[...cursors,last.id]})}}>التالي</Button>
-    <Button loading={loading} onClick={()=>setRevision(n=>n+1)}>تحديث</Button>
+    <Button aria-label="تحديث" aria-busy={loading} disabled={loading} loading={loading} onClick={()=>setRevision(n=>n+1)}>تحديث</Button>
    </Space>
   </Space>
   <Drawer title={selected?'الطلب #'+selected.id:'تفاصيل الطلب'} open={selected!==null} onClose={()=>setSelected(null)} destroyOnHidden>
