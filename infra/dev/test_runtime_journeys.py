@@ -13,6 +13,8 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_captain_maintenance_selects_its_journey(self):
         for path in ("apps/captain/src/features/fleet/MaintenanceReminder.tsx",
+                     "apps/captain/src/features/fleet/MaintenanceDueNotice.tsx",
+                     "apps/captain/src/features/fleet/maintenance-date.ts",
                      "backend/database/migrations/00161_captain_maintenance_reminder.sql",
                      "backend/internal/modules/fulfillment/captain_maintenance_reminder.go"):
             self.assertEqual(select([path]), ("captain-maintenance",))

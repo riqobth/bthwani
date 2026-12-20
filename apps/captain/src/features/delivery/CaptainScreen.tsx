@@ -17,10 +17,12 @@ import {CodCustodyPanel} from './CodCustodyPanel';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
 import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
+import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
 type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
-function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session}){
+function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
+ client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  useEffect(()=>{
   void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
  },[board.tasks]);
@@ -49,6 +51,7 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
    <MetricTile label="الوقت المتبقي" value={minutes>0?`${minutes} د`:'متوقف'} tone={minutes>0?'success':'neutral'}/>
   </Row>
   <AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>
+  <MaintenanceDueNotice client={client} session={session} onOpen={onReminder}/>
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack flex={1} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
@@ -80,12 +83,14 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  </Stack>;
 }
 export default function Captain(){
+ const [openReminder,setOpenReminder]=useState(false);
  const pathname=usePathname();
  const pathPage=pathname.split('/').filter(Boolean)[0];
  const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
  const rawPage=queryPage??pathPage;
  const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
+  setOpenReminder(false);
   router.setParams({page:next==='mission'?undefined:next});
  },[]);
  const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
@@ -112,7 +117,9 @@ export default function Captain(){
    page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
    page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit}/>:null):
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
-   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}/>:null):
+   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}
+    initialOpenReminder={openReminder}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
-    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>:null):null}/>;
+    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
+     onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;
 }

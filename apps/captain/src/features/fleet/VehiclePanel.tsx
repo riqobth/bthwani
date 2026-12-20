@@ -40,9 +40,10 @@ type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
   initialVehicle: CaptainVehicle | null;
+  initialOpenReminder?: boolean;
 };
 
-export function VehiclePanel({ client, session, initialVehicle }: Props) {
+export function VehiclePanel({ client, session, initialVehicle, initialOpenReminder = false }: Props) {
   const [vehicle, setVehicle] = useState<CaptainVehicle | null>(initialVehicle);
   const [vehicleType, setVehicleType] = useState<CaptainVehicleType>(initialVehicle?.vehicleType ?? 'motorcycle');
   const [plateNumber, setPlateNumber] = useState(initialVehicle?.plateNumber ?? '');
@@ -170,7 +171,8 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
-      {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle} /> : null}
+      {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle}
+        initialOpen={initialOpenReminder} /> : null}
       {vehicle ? <VehicleDocumentsPanel key={`documents-${vehicle.revision}`} client={client} session={session} /> : null}
       {vehicle ? (
         <VehicleInspectionsPanel key={`inspections-${vehicle.captainPersonId}`} client={client} session={session}

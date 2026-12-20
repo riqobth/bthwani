@@ -31,6 +31,15 @@ async function verify(){
   await page.getByRole('button',{name:'تمت الصيانة، مسح التذكير',exact:true}).click();
   const response=await cleared;assert.equal(response.status(),200);assert.equal((await response.json()).nextDue,null);
   await page.getByText('مُسح التذكير.',{exact:true}).waitFor();
+  await page.getByLabel('تاريخ آخر تختاره',{exact:true}).fill('1900-01-01');
+  await page.getByRole('button',{name:'حفظ التذكير',exact:true}).click();
+  await page.getByText('حُفظ تذكير الصيانة.',{exact:true}).waitFor();
+  await page.goto(origin+'/?page=mission');
+  await page.getByText('تذكير الصيانة الشخصي مستحق منذ 1900-01-01.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'عرض التذكير',exact:true}).click();
+  await page.getByLabel('تاريخ آخر تختاره',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'تمت الصيانة، مسح التذكير',exact:true}).click();
+  await page.getByText('مُسح التذكير.',{exact:true}).waitFor();
   console.log('PASS Captain private reminder, lost response, reload and clear');
  }finally{await browser.close()}
 }
