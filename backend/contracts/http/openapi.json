@@ -26645,7 +26645,6 @@
           {
             "name": "before",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -27033,7 +27032,6 @@
           {
             "name": "before",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -27181,7 +27179,6 @@
           {
             "name": "before",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
@@ -27242,7 +27239,6 @@
           {
             "name": "after",
             "in": "query",
-            "required": false,
             "schema": {
               "type": "string",
               "format": "uuid"
