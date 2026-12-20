@@ -1,6 +1,7 @@
 // Run against the isolated synthetic preview. Input contains origins and role credentials.
 const assert = require('node:assert/strict');
 const {verifyDirections} = require('./directions.cjs');
+const {verifyHistoryPage} = require('./history-page.cjs');
 const {readFileSync} = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const {launchBrowser} = require('../_shared/browser-launch.cjs');
@@ -124,6 +125,8 @@ async function verify() {
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
     assert.equal(await rideSearch.inputValue(),'');
+    await verifyHistoryPage(buyer,{endpoint:'/mobility/rides',id:ride.id,label:'رحلة',
+      more:'عرض رحلات سابقة إضافية',refresh:'تحديث',search:'البحث برقم الرحلة في السجل'});
     assert.equal(writes,1);
     await buyer.route('**/mobility/rides/submissions/'+requestId,
       route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

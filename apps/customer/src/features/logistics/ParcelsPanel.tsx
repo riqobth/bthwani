@@ -28,7 +28,7 @@ import {
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { searchServiceHistory } from '../service-requests/service-history-search';
+import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -64,6 +64,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [notice, setNotice] = useState('');
   const [trackingStale, setTrackingStale] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
+  const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
   const [visible, setVisible] = useState(AppState.currentState === 'active');
   const readGeneration = useRef(0);
   const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
@@ -274,6 +275,12 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     }
   }
 
+  const historyPage = serviceHistoryPage(rows ?? [], historyQuery, historyLimit);
+  function searchHistory(value:string) {
+    setHistoryQuery(value);
+    setHistoryLimit(SERVICE_HISTORY_PAGE_SIZE);
+  }
+
   return (
     <Stack gap="lg" testID="customer-parcels-panel">
       <Card elevated>
@@ -338,10 +345,10 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
         {rows?.length ? <Stack gap="xs">
-          <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={setHistoryQuery} keyboardType="numeric" />
+          <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الطرود الجارية ظاهرة دائمًا.</Body>
-          {historyQuery ? <Button compact variant="ghost" onPress={() => setHistoryQuery('')}>مسح البحث</Button> : null}
-          {historyQuery && !searchServiceHistory(rows, historyQuery).some(r => ['delivered','cancelled'].includes(r.status))
+          {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
+          {historyQuery && !historyPage.visible.some(r => ['delivered','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -351,7 +358,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         ) : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
-          searchServiceHistory(rows, historyQuery).map(row => (
+          historyPage.visible.map(row => (
             <Stack key={row.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
               <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
                 <ItemTitle>{`طرد #${row.id}`}</ItemTitle>
@@ -369,6 +376,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
             </Stack>
           ))
         )}
+        {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض طرود سابقة إضافية</Button> : null}
       </Card>
     </Stack>
   );

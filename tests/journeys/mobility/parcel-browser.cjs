@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict');
 const {verifyDirections}=require('./directions.cjs');
+const {verifyHistoryPage}=require('./history-page.cjs');
 const {readFileSync}=require('node:fs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
@@ -173,6 +174,8 @@ async function verify(){
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor();
   await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
   assert.equal(await parcelSearch.inputValue(),'');
+  await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طرد',
+    more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل'});
   console.log('PASS Customer parcel delivery updates automatically');
   await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
