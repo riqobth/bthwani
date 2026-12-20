@@ -116,6 +116,34 @@ func (q *Queries) CountCentralStock(ctx context.Context, arg CountCentralStockPa
 	return receipt, err
 }
 
+const createPurchaseOrder = `-- name: CreatePurchaseOrder :one
+SELECT inventory.create_purchase_order($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::integer)::jsonb AS result
+`
+
+type CreatePurchaseOrderParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Supplier    string
+	Units       int32
+}
+
+func (q *Queries) CreatePurchaseOrder(ctx context.Context, arg CreatePurchaseOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createPurchaseOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Supplier,
+		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createSharedCatalogueOffer = `-- name: CreateSharedCatalogueOffer :one
 SELECT catalog.create_shared_catalogue_offer($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::text,$6::bigint,
@@ -651,6 +679,30 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	return images, err
 }
 
+const purchaseOrderPage = `-- name: PurchaseOrderPage :one
+SELECT inventory.purchase_order_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid)::jsonb AS result
+`
+
+type PurchaseOrderPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) PurchaseOrderPage(ctx context.Context, arg PurchaseOrderPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseOrderPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.BeforeID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const receiveBranchStock = `-- name: ReceiveBranchStock :one
 SELECT inventory.receive_branch_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -682,6 +734,41 @@ func (q *Queries) ReceiveBranchStock(ctx context.Context, arg ReceiveBranchStock
 	var receipt []byte
 	err := row.Scan(&receipt)
 	return receipt, err
+}
+
+const receivePurchaseOrder = `-- name: ReceivePurchaseOrder :one
+SELECT inventory.receive_purchase_order($1::uuid,$2::bigint,$3::bigint,
+ $4::uuid,$5::uuid,$6::uuid,$7::uuid,
+ $8::integer,$9::text)::jsonb AS result
+`
+
+type ReceivePurchaseOrderParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Units       int32
+	Reference   string
+}
+
+func (q *Queries) ReceivePurchaseOrder(ctx context.Context, arg ReceivePurchaseOrderParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receivePurchaseOrder,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Units,
+		arg.Reference,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }
 
 const receiveStock = `-- name: ReceiveStock :one

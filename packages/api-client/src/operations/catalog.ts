@@ -6,6 +6,7 @@ SharedOfferReceipt,
 StockTransferInput,
 StockCountInput,
 StockReceiptInput,
+PurchaseOrderInput,
 UpdateCatalogItemInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
@@ -22,6 +23,9 @@ storeId,
 } from "../validation/primitives";
 import {
 parseStockDetail,
+parsePurchaseOrder,
+parsePurchaseOrders,
+validPurchaseOrderInput,
 parseStockLocationBalances,
 parseStockMovementPage,
 parseStockReservationPage,
@@ -36,6 +40,32 @@ validStockTransferInput,
 export function catalogOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    purchaseOrders:(s:Session,id:number,itemId:number,before?:string)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const rows=parsePurchaseOrders(r.data);
+      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId))throw new ServiceError(503);
+      return rows;
+    }),
+    createPurchaseOrder:(s:Session,id:number,itemId:number,body:PurchaseOrderInput)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!validPurchaseOrderInput(body))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/purchase-orders',{signal,headers:writeHeaders(s),params:{path:{id,itemId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const order=parsePurchaseOrder(r.data);
+      if(order.storeId!==id||order.itemId!==itemId||order.requestId!==body.requestId||order.supplier!==body.supplier||order.quantity!==body.quantity)throw new ServiceError(503);
+      return order;
+    }),
+    receivePurchaseOrder:(s:Session,id:number,itemId:number,orderId:string,body:StockReceiptInput)=>bounded(async(signal)=>{
+      if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||!validStockReceiptInput(body))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/receipts',{
+       signal,headers:writeHeaders(s),params:{path:{id,itemId,orderId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const receipt=parseStockReceipt(r.data);
+      if(receipt.storeId!==id||receipt.itemId!==itemId||receipt.requestId!==body.requestId||receipt.stockId!==body.stockId||
+       receipt.branchId!==body.branchId||receipt.quantity!==body.quantity||receipt.reference!==body.reference)throw new ServiceError(503);
+      return receipt;
+    }),
     items: (s: Session, id: number) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);

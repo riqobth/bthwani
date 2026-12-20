@@ -1,0 +1,136 @@
+package catalog
+
+import (
+	"encoding/json"
+	"math"
+	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
+)
+
+func purchaseStatus(w http.ResponseWriter, raw []byte, err error) bool {
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return false
+	}
+	switch string(raw) {
+	case "400":
+		httpapi.WriteError(w, 400)
+		return false
+	case "404":
+		httpapi.WriteError(w, 404)
+		return false
+	case "409":
+		httpapi.WriteError(w, 409)
+		return false
+	}
+	return true
+}
+
+func (a Catalog) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFields(r.Body, 4096, "requestId", "supplier", "quantity")
+	request, requestOK := stockUUID(fields["requestId"])
+	supplier, supplierOK := fields["supplier"].(string)
+	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
+	if !ok || !requestOK || !supplierOK || supplier == "" || !httpapi.ValidTextField(supplier, 120) || strings.TrimSpace(supplier) != supplier || !unitsOK {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.CreatePurchaseOrder(r.Context(), queries.CreatePurchaseOrderParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+		RequestKey: pgtype.UUID{Bytes: request, Valid: true}, Supplier: supplier, Units: units})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var out httpapi.PurchaseOrder
+	if json.Unmarshal(raw, &out) != nil || out.StoreId != store || out.ItemId != item || out.RequestId != request || out.Supplier != supplier || out.Quantity != units || !httpapi.ValidSafeID(out.ItemId) || out.Id.String() == "00000000-0000-0000-0000-000000000000" || out.StockId.String() == "00000000-0000-0000-0000-000000000000" || out.Unit == "" {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, out)
+}
+
+func (a Catalog) ListStoreItemPurchaseOrders(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemPurchaseOrdersParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var before pgtype.UUID
+	if params.Before != nil {
+		if *params.Before == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		before = pgtype.UUID{Bytes: *params.Before, Valid: true}
+	}
+	raw, err := a.queries.PurchaseOrderPage(r.Context(), queries.PurchaseOrderPageParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item, BeforeID: before})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var out []httpapi.PurchaseOrderProgress
+	if json.Unmarshal(raw, &out) != nil || out == nil || len(out) > 100 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	for _, p := range out {
+		if p.StoreId != store || p.ItemId != item || p.Quantity < 1 || p.Received < 0 || p.Received > p.Quantity {
+			httpapi.WriteError(w, 503)
+			return
+		}
+	}
+	httpapi.WriteJSON(w, 200, out)
+}
+
+func (a Catalog) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(store) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) || order.String() == "00000000-0000-0000-0000-000000000000" {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, ok := httpapi.DecodeObjectFieldsWithOptional(r.Body, 4096, []string{"requestId", "stockId", "quantity", "reference"}, []string{"branchId"})
+	request, requestOK := stockUUID(fields["requestId"])
+	stock, stockOK := stockUUID(fields["stockId"])
+	units, unitsOK := httpapi.ParseStrictInt32(fields["quantity"], 1, math.MaxInt32)
+	reference, refOK := fields["reference"].(string)
+	branchValue, branchPresent := fields["branchId"]
+	branch, branchOK := stockUUID(branchValue)
+	if !ok || !requestOK || !stockOK || !unitsOK || !refOK || reference == "" || !httpapi.ValidTextField(reference, 120) || strings.TrimSpace(reference) != reference || (branchPresent && !branchOK) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.ReceivePurchaseOrder(r.Context(), queries.ReceivePurchaseOrderParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: store, TargetOffer: item,
+		OrderKey: pgtype.UUID{Bytes: order, Valid: true}, RequestKey: pgtype.UUID{Bytes: request, Valid: true},
+		Stock: pgtype.UUID{Bytes: stock, Valid: true}, Branch: pgtype.UUID{Bytes: branch, Valid: branchPresent}, Units: units, Reference: reference})
+	if !purchaseStatus(w, raw, err) {
+		return
+	}
+	var receipt httpapi.StockReceipt
+	if json.Unmarshal(raw, &receipt) != nil || receipt.RequestId != request || receipt.StockId != stock || receipt.StoreId != store || receipt.ItemId != item ||
+		receipt.Quantity != units || receipt.Reference != reference || branchPresent != (receipt.BranchId != nil) || branchPresent != (receipt.LocationStockId != nil) ||
+		(branchPresent && (*receipt.BranchId != branch || *receipt.LocationStockId == stock)) || receipt.AvailableBefore < 0 || int64(receipt.AvailableAfter) != int64(receipt.AvailableBefore)+int64(units) {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
+}

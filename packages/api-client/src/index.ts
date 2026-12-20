@@ -97,3 +97,4 @@ export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-
 export { formatMoney,parseMoneyInput,moneyInputText } from "./money-display";
 
 export { isNonNilUuid } from './validation/primitives';
+export {validPurchaseOrderInput} from './validation/stock';

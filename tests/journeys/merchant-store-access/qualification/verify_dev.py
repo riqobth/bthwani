@@ -782,6 +782,26 @@ try:
     check('disabled branch refuses inbound stock but can return it',transfer(restore)[0]==409 and transfer({**restore,'direction':'from_branch'})[0]==200)
     st,balanced=get(locations,a[1])
     check('return restores original unlocated free amount and preserves original order hold',st==200 and balanced['availableQty']==8 and balanced['branches'][0]['availableQty']==0 and get(item_path+'/stock',a[1])[1]['heldQty']=='2')
+    import uuid
+    purchase_path=item_path+'/purchase-orders'
+    purchase={'requestId':str(uuid.uuid4()),'supplier':'مورد اختبار','quantity':3}
+    def create_purchase(body,who=a):return call(url,purchase_path,'POST',body,token(who[1]))
+    status,po=create_purchase(purchase)
+    check('purchase creation is scoped and replayable',status==200 and create_purchase(purchase)==(status,po) and
+     create_purchase({**purchase,'quantity':4})[0]==409 and create_purchase(purchase,b)[0]==404)
+    receipt_path=purchase_path+'/'+po['id']+'/receipts'
+    def receive_purchase(body,who=a):return call(url,receipt_path,'POST',body,token(who[1]))
+    delivery={'requestId':str(uuid.uuid4()),'stockId':po['stockId'],'quantity':2,'reference':'purchase-race-1'}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     results=list(pool.map(receive_purchase,[delivery,{**delivery,'requestId':str(uuid.uuid4()),'reference':'purchase-race-2'}]))
+    check('concurrent purchase receipts cannot exceed the ordered quantity',sorted(r[0] for r in results)==[200,409] and
+     get(purchase_path,a[1])[1][0]['received']==2 and receive_purchase(delivery,b)[0]==404)
+    winner=delivery if results[0][0]==200 else {**delivery,'requestId':results[1][1]['requestId'],'reference':'purchase-race-2'}
+    check('purchase receipt replays exactly',receive_purchase(winner)[0]==200 and
+     receive_purchase({**winner,'quantity':1})[0]==409)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر']),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain purchase receipt',sql('SELECT count(*) FROM inventory.purchase_order_receipts')=='2')
     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
     return

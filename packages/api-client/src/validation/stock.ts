@@ -150,3 +150,23 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
  }
  return value as unknown as StockLocationBalances;
 }
+
+export function validPurchaseOrderInput(value:unknown):value is import('../contracts').PurchaseOrderInput{
+ return record(value)&&Object.keys(value).length===3&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
+}
+export function parsePurchaseOrder(value:unknown):import('../contracts').PurchaseOrder{
+ if(!record(value)||Object.keys(value).length!==8||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||
+  !isNonNilUuid(value.stockId)||!storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.supplier))fail();
+ unit(value.unit);
+ return value as unknown as import('../contracts').PurchaseOrder;
+}
+export function parsePurchaseOrders(value:unknown):import('../contracts').PurchaseOrderProgress[]{
+ if(!Array.isArray(value)||value.length>100)fail();
+ return value.map(row=>{
+  if(!record(row)||!qty(row.received))fail();
+  const {received,...rest}=row;
+  const order=parsePurchaseOrder(rest);
+  if(received>order.quantity)fail();
+  return {...order,received};
+ });
+}

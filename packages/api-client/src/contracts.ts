@@ -164,3 +164,7 @@ export type CatalogueProposal=components['schemas']['CatalogueProposal'];
 export type CatalogueProposalInput=components['schemas']['CatalogueProposalInput'];
 export type CatalogueProposalDecision=components['schemas']['CatalogueProposalDecision'];
 export type CataloguePromotionInput=components['schemas']['CataloguePromotionInput'];
+
+export type PurchaseOrderInput=components['schemas']['PurchaseOrderInput'];
+export type PurchaseOrder=components['schemas']['PurchaseOrder'];
+export type PurchaseOrderProgress=components['schemas']['PurchaseOrderProgress'];

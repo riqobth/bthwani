@@ -1,0 +1,68 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+
+async function verify(){
+ const [origin,email,password,storeName,itemId,itemName]=JSON.parse(readFileSync(0,'utf8'));
+ const browser=await launchBrowser();
+ try{
+  const page=await browser.newPage({viewport:{width:400,height:844}});
+  if(/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(origin))await serveFixtureRole(page,origin,'merchant');
+  await page.goto(origin);
+  await page.getByLabel('البريد الإلكتروني').fill(email);
+  await page.getByLabel('كلمة المرور').fill(password);
+  await page.getByRole('button',{name:'دخول',exact:true}).click();
+  async function inspect(){
+   await openMerchantSection(page,'المنتجات والمخزون',storeName);
+   if(!itemId){
+    const button=page.getByRole('button',{name:/^عرض المخزون — /}).first();
+    await button.waitFor();
+    await button.click();
+    return page.getByTestId('purchase-orders').first();
+   }
+   const row=page.getByTestId('catalog-offer-'+itemId);
+   await row.getByRole('button',{name:'عرض المخزون — '+itemName,exact:true}).click();
+   return row.getByTestId('purchase-orders');
+  }
+  let panel=await inspect();
+  const supplier='مورد اختبار '+Date.now();
+  await panel.getByLabel('اسم المورد').fill(supplier);
+  await panel.getByLabel('الكمية').fill('٣');
+  await panel.getByRole('button',{name:'مراجعة أمر الشراء',exact:true}).click();
+  await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
+  await panel.getByText('سُجّل أمر الشراء.',{exact:true}).waitFor();
+  const order=panel.getByText(new RegExp(supplier));
+  await order.waitFor();
+  await order.locator('..').getByRole('button',{name:'استلام من هذا الأمر',exact:true}).click();
+  await panel.getByLabel('الكمية').fill('١');
+  await panel.getByLabel('مرجع التسليم').fill('purchase-browser-'+Date.now());
+  const path=new RegExp('/purchase-orders/[^/]+/receipts$');
+  let input,receipt;
+  await page.route(path,async route=>{
+   input=route.request().postDataJSON();
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   receipt=await response.json();
+   await route.abort();
+  });
+  await panel.getByRole('button',{name:'مراجعة الاستلام',exact:true}).click();
+  await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
+  await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
+  await page.unroute(path);
+  await page.reload();
+  panel=await inspect();
+  const retry=panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true});
+  await retry.waitFor();
+  const response=page.waitForResponse(r=>path.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
+  await retry.click();
+  const result=await response;
+  assert.equal(result.status(),200);
+  assert.deepEqual(result.request().postDataJSON(),input);
+  assert.deepEqual(await result.json(),receipt);
+  await panel.getByText(new RegExp(supplier+'.*1.*3')).waitFor();
+  console.log('PASS purchase order partial receipt and lost-response recovery');
+ }finally{await browser.close()}
+}
+verify().catch(e=>{console.error('Purchase order browser:',e.message);process.exitCode=1});

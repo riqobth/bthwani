@@ -154,3 +154,16 @@ SELECT catalog.request_promotion(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::big
 
 -- name: OperatorCatalogueProposalPage :one
 SELECT catalog.proposal_page(sqlc.arg(subject)::uuid,NULL::bigint,sqlc.arg(after_id)::bigint,sqlc.arg(pending)::boolean)::jsonb AS result;
+
+-- name: CreatePurchaseOrder :one
+SELECT inventory.create_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::text,sqlc.arg(units)::integer)::jsonb AS result;
+
+-- name: PurchaseOrderPage :one
+SELECT inventory.purchase_order_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: ReceivePurchaseOrder :one
+SELECT inventory.receive_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS result;

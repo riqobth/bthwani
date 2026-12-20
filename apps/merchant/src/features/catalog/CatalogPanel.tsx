@@ -8,6 +8,7 @@ import {View,useWindowDimensions} from 'react-native';
 import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
+import type {PurchaseActions} from '../inventory/PurchaseOrdersPanel';
 import type { StockLocationActions } from '../inventory/StockTransferPanel';
 import type {StockCountActions} from '../inventory/StockCountPanel';
 import type {StockReceivingActions} from '../inventory/StockReceivingPanel';
@@ -31,11 +32,12 @@ type Props = {
  stockLocations: StockLocationActions;
  stockCounts: StockCountActions;
  stockReceiving: StockReceivingActions;
+ purchases:PurchaseActions;
  onCreateShared: (itemId:number,input:CreateSharedOfferInput)=>Promise<'confirmed'|'rejected'|'unknown'>;
  onUpdate: (itemId: number, input: UpdateCatalogItemInput) => Promise<OfferUpdateOutcome>;
 };
 
-export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
+export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked, detail, onStock, onCloseStock, stockHistory, stockLocations, stockCounts, stockReceiving, purchases, onCreateShared, onUpdate, onCatalogueChanged }: Props) {
  const theme=useDesignTheme();
  const sharedAttempt=pending?.kind==='shared'?pending:null;
  const [editingId,setEditingId]=useState<number|null>(null);
@@ -129,7 +131,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
         {activeSharedSource!==item.id?<Button disabled={busy||creationBlocked||activeSharedSource!==null} onPress={()=>setSharedSource(item.id)}>إنشاء عرض إضافي بالمخزون نفسه — {item.title}</Button>:null}
        </Stack>
       </Stack>:null}
-      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving}/>:null}
+      {detail?.itemId===item.id?<StockDetailPanel result={detail.result} busy={busy} onReload={()=>onStock(item.id)} onClose={onCloseStock} history={stockHistory} locations={stockLocations} counts={stockCounts} receiving={stockReceiving} purchases={purchases}/>:null}
       {activeSharedSource===item.id?<AdditionalOfferForm item={item} pending={sharedAttempt?.sourceItemId===item.id?sharedAttempt.input:null} busy={busy||creationBlocked} onCreate={onCreateShared} onClose={()=>setSharedSource(null)}/>:null}
       {editingId===item.id?<OfferEditForm item={item} busy={busy} onSave={onUpdate} onClose={()=>setEditingId(null)}/>:null}
       {actionsId===item.id?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
