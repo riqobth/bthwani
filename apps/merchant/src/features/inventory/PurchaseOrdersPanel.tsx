@@ -1,8 +1,9 @@
 import {parseIntegerInput,ServiceError,validPurchaseLotInput,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,
- type PurchaseOrderProgress,type PurchaseLot,type Supplier} from '@bthwani/api-client';
+ type PurchaseOrderProgress,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
+import type {StockLocationActions} from './StockTransferPanel';
 import type {PurchaseCommand} from './purchase-order-slot';
 
 function today(){
@@ -16,10 +17,13 @@ export type PurchaseActions={
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;
  submit:(command:PurchaseCommand)=>Promise<void>;
 };
-export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{storeId:number;itemId:number;stockId:string;unit:string;actions:PurchaseActions;busy:boolean}){
+export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,locations,busy}:{storeId:number;itemId:number;stockId:string;unit:string;actions:PurchaseActions;locations:StockLocationActions;busy:boolean}){
  const [rows,setRows]=useState<PurchaseOrderProgress[]|null>(null),[suppliers,setSuppliers]=useState<Supplier[]|null>(null);
  const [supplierName,setSupplierName]=useState(''),[supplierId,setSupplierId]=useState<string|null>(null);
  const [statusTarget,setStatusTarget]=useState<Supplier|null>(null),[supplierReview,setSupplierReview]=useState(false);
+ const [location,setLocation]=useState<StockLocationBalances|null>(null),[branch,setBranch]=useState<string|undefined>();
+ const [locationLoading,setLocationLoading]=useState(false);
+ const branchName=location?.branches.find(b=>b.id===branch&&b.enabled)?.name;
  const [lotEnabled,setLotEnabled]=useState(false),[lotCode,setLotCode]=useState(''),[expiry,setExpiry]=useState('');
  const [lots,setLots]=useState<PurchaseLot[]|null>(null);
  const [quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
@@ -32,8 +36,8 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
  const units=parseIntegerInput(quantity,1,2147483647);
  const blocked=busy||running||recovery!==null;
  const valid=units!==null&&supportsMerchantRequestId()&&(selected?
-  !!order&&units<=order.quantity-order.received&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference})&&
-   (!lotEnabled||validPurchaseLotInput({requestId:stockId,stockId,quantity:units,reference,lotCode,...(expiry?{expiresOn:expiry}:{})})):
+  !!order&&units<=order.quantity-order.received&&validStockReceiptInput({requestId:stockId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{})})&&(!branch||!!branchName)&&
+   (!lotEnabled||validPurchaseLotInput({requestId:stockId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{}),lotCode,...(expiry?{expiresOn:expiry}:{})})):
   !!supplier&&validPurchaseOrderInput({requestId:stockId,supplier:supplier.name,supplierId:supplier.id,quantity:units}));
  async function load(before?:string){
   try{const page=await actions.read(itemId,before);setRows(prev=>before&&prev?[...prev,...page]:page)}
@@ -71,7 +75,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
    void run({...base,kind:'supplier',input:{requestId,name:supplierName}});return;
   }
   if(!review||!valid||units===null)return;
-  if(selected)void run({...base,kind:'receive',orderId:selected,input:{requestId,stockId,quantity:units,reference},
+  if(selected)void run({...base,kind:'receive',orderId:selected,input:{requestId,stockId,quantity:units,reference,...(branch?{branchId:branch}:{})},
    ...(lotEnabled?{lot:{lotCode,...(expiry?{expiresOn:expiry}:{})}}:{})});
   else if(supplier)void run({...base,kind:'create',input:{requestId,supplier:supplier.name,supplierId:supplier.id,quantity:units}});
  }
@@ -79,7 +83,14 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
   try{const page=await actions.lots(itemId,before);setLots(p=>before&&p?[...p,...page]:page)}
   catch{setMessage('تعذر تحميل دفعات الاستلام. أعد المحاولة.')}
  }
- function choose(id:string|null){setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('');setLotEnabled(false);setLotCode('');setExpiry('')}
+ async function loadLocations(){
+  if(locationLoading)return;
+  setLocationLoading(true);
+  try{const data=await locations.read(itemId);if(data.stockId!==stockId)throw new Error('Stock changed');setLocation(data)}
+  catch{setLocation(null);setBranch(undefined);setMessage('تعذر تحميل مواقع الاستلام. يمكنك الاستلام إلى الرصيد المركزي.')}
+  finally{setLocationLoading(false)}
+ }
+ function choose(id:string|null){setSelected(id);setQuantity('');setReference('');setReview(false);setMessage('');setLotEnabled(false);setLotCode('');setExpiry('');setBranch(undefined);setLocation(null)}
  return <Card gap="sm" padding="md" testID="purchase-orders">
   <Body emphasis="strong">أوامر شراء الصنف</Body>
   <Body>اختر المورد وسجّل الكميات التي تصل إلى الرصيد المركزي على دفعات.</Body>
@@ -112,6 +123,13 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
   {rows&&!rows.length?<Body>لا توجد أوامر شراء لهذا الصنف.</Body>:null}
   {selected?<Body>استلام من {order?.supplier??'أمر الشراء'}</Body>:<Body>المورد المختار · {supplier?.name??'لم يُحدد'}</Body>}
   <Field aria-label="الكمية" keyboardType="numeric" value={quantity} disabled={blocked} onChangeText={v=>{setQuantity(v);setReview(false)}}/>
+  {selected?<Stack gap="xs">
+   <Body>موقع الاستلام · {branchName??'الرصيد المركزي'}</Body>
+   <Button variant="ghost" disabled={blocked||locationLoading} onPress={()=>void loadLocations()}>{location?'تحديث مواقع الاستلام':'عرض مواقع الاستلام'}</Button>
+   {location?<><Button variant={!branch?'primary':'ghost'} disabled={blocked} onPress={()=>{setBranch(undefined);setReview(false)}}>الرصيد المركزي</Button>
+    {location.branches.filter(b=>b.enabled).map(b=><Button key={b.id} variant={branch===b.id?'primary':'ghost'} disabled={blocked}
+     onPress={()=>{setBranch(b.id);setReview(false)}}>{b.name}</Button>)}</>:null}
+  </Stack>:null}
   {selected?<Field aria-label="مرجع التسليم" value={reference} disabled={blocked} onChangeText={v=>{setReference(v);setReview(false)}}/>:null}
   {selected?<Button variant="ghost" expanded={lotEnabled} disabled={blocked} onPress={()=>{setLotEnabled(v=>!v);setReview(false)}}>تسجيل دفعة وصلاحية اختياري</Button>:null}
   {selected&&lotEnabled?<>
@@ -119,7 +137,7 @@ export function PurchaseOrdersPanel({storeId,itemId,stockId,unit,actions,busy}:{
    <Field aria-label="تاريخ الصلاحية" placeholder="YYYY-MM-DD" value={expiry} maxLength={10} disabled={blocked} onChangeText={v=>{setExpiry(v);setReview(false)}}/>
   </>:null}
   {review?<Stack gap="sm">
-   <Body>{selected?'تأكيد استلام':'تأكيد شراء'} {units} {selected?order?.unit:unit} · {selected?reference:supplier?.name}{selected&&lotEnabled?' · '+lotCode+' · '+(expiry||'دون صلاحية محددة'):''}؟</Body>
+   <Body>{selected?'تأكيد استلام':'تأكيد شراء'} {units} {selected?order?.unit:unit} · {selected?reference:supplier?.name}{selected?' · '+(branchName??'الرصيد المركزي'):''}{selected&&lotEnabled?' · '+lotCode+' · '+(expiry||'دون صلاحية محددة'):''}؟</Body>
    <Button disabled={blocked||!valid} onPress={submit}>تأكيد</Button>
    <Button variant="secondary" disabled={blocked} onPress={()=>setReview(false)}>رجوع</Button>
   </Stack>:<Button disabled={blocked||!valid} onPress={()=>setReview(true)}>مراجعة {selected?'الاستلام':'أمر الشراء'}</Button>}

@@ -20,6 +20,8 @@ class RuntimeJourneysTest(unittest.TestCase):
 
     def test_purchase_lots_select_stock_journey(self):
         for path in ("backend/database/migrations/00162_purchase_lot_trace.sql",
+                     "backend/database/migrations/00163_purchase_lot_location_identity.sql",
+                     "backend/database/tests/purchase_lot_branch.sql",
                      "backend/database/tests/purchase_lot_trace.sql",
                      "backend/internal/modules/catalog/purchase_lots.go",
                      "tests/journeys/catalogue/purchase-orders-browser.cjs"):

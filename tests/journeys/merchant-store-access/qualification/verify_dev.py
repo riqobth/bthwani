@@ -906,6 +906,12 @@ try:
     check('concurrent shipment resolution cannot exceed dispatched stock',sorted(x[0] for x in outcomes)==[200,409])
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-shipments-browser.cjs'],
      input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,branch_name]),text=True,timeout=90,check=True)
+    before_branch=get(locations,a[1])[1]['branches'][0]['availableQty']
+    before_central=get(item_path+'/stock',a[1])[1]['availableQty']
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
+     input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر',branch_name]),text=True,timeout=110,check=True)
+    check('purchase lot can be received directly at the enabled branch',get(locations,a[1])[1]['branches'][0]['availableQty']==before_branch+1 and
+     get(item_path+'/stock',a[1])[1]['availableQty']==before_central)
     sql(f'UPDATE identity.store_access_grants SET revoked_at=now() WHERE person_id=1 AND store_id={f_store_id}')
     check('revoked grant cannot read location balance or replay previous receipt',get(locations,a[1])[0]==404 and transfer(replay)[0]==404)
     return

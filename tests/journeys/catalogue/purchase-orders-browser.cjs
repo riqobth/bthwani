@@ -5,7 +5,7 @@ const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
 
 async function verify(){
- const [origin,email,password,storeName,itemId,itemName]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,email,password,storeName,itemId,itemName,branchName]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
@@ -42,7 +42,12 @@ async function verify(){
   await order.waitFor();
   await order.locator('..').getByRole('button',{name:'استلام من هذا الأمر',exact:true}).click();
   await panel.getByLabel('الكمية').fill('١');
-  await panel.getByLabel('مرجع التسليم').fill('purchase-browser-'+Date.now());
+  const deliveryReference='purchase-browser-'+Date.now();
+  await panel.getByLabel('مرجع التسليم').fill(deliveryReference);
+  if(branchName){
+   await panel.getByRole('button',{name:'عرض مواقع الاستلام',exact:true}).click();
+   await panel.getByRole('button',{name:branchName,exact:true}).click();
+  }
   await panel.getByRole('button',{name:'تسجيل دفعة وصلاحية اختياري',exact:true}).click();
   await panel.getByLabel('رمز الدفعة').fill('LOT-BROWSER');
   await panel.getByLabel('تاريخ الصلاحية').fill('2090-12-31');
@@ -69,9 +74,14 @@ async function verify(){
   assert.equal(result.status(),200);
   assert.deepEqual(result.request().postDataJSON(),input);
   assert.deepEqual(await result.json(),receipt);
+  if(branchName){
+   assert.ok(input.branchId);
+   assert.equal(receipt.lot.branchId,input.branchId);
+   assert.equal(receipt.receipt.branchId,input.branchId);
+  }else assert.equal(input.branchId,undefined);
   await panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).waitFor();
   await panel.getByRole('button',{name:'عرض دفعات الاستلام',exact:true}).click();
-  await panel.getByText(/LOT-BROWSER · 1 · 2090-12-31/).waitFor();
+  await panel.getByText(new RegExp('LOT-BROWSER · 1 · 2090-12-31 · '+deliveryReference)).waitFor();
   console.log('PASS purchase lot receipt and lost-response recovery');
  }finally{await browser.close()}
 }
