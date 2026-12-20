@@ -1108,6 +1108,11 @@ try:
         with (SOURCE.parent/"tests/public_catalogue_pages.sql").open() as fixture:
             pages=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Public catalogue pages preserve eligibility and projection order",pages.returncode==0)
+        result=finish(start(migrations,141))
+        check("v141 installs scoped catalogue image reads",result[0]==0 and version()=="141")
+        with (SOURCE.parent/"tests/scoped_catalogue_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Scoped catalogue images preserve publication and stock eligibility",images.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

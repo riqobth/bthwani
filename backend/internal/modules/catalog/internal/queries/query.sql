@@ -78,3 +78,6 @@ SELECT coalesce(catalog.public_item_image(sqlc.arg(target_store)::bigint,sqlc.ar
 
 -- name: PublicCataloguePage :one
 SELECT catalog.public_catalogue_page(sqlc.arg(target_store)::bigint,sqlc.arg(after_id)::bigint)::jsonb AS catalogue;
+
+-- name: PublicItemImagesFor :one
+SELECT catalog.public_item_images_for(sqlc.arg(target_store)::bigint,sqlc.arg(items)::bigint[])::jsonb AS images;

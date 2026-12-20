@@ -1957,6 +1957,12 @@ test('catalog images validate responses and keep public URLs scoped',async()=>{
   assert.deepEqual(await requests[0].json(),{expected:'',base64});
   fixture([{itemId:8,digest}]);
   assert.deepEqual(await c.publicCatalogImages(7),[{itemId:8,uri:'http://127.0.0.1:1/public/stores/7/items/8/images/'+digest}]);
+  requests=fixture([{itemId:8,digest}]);
+  assert.equal((await c.publicCatalogImages(7,[8,9]))[0].itemId,8);
+  assert.equal(new URL(requests[0].url).searchParams.get('itemIds'),'8,9');
+  await assert.rejects(c.publicCatalogImages(7,[9]),rejected(503));
+  await assert.rejects(c.publicCatalogImages(7,[8,8]),rejected(400));
+  assert.deepEqual(await c.publicCatalogImages(7,[]),[]);
   fixture([{itemId:8,digest:'invalid'}]);
   await assert.rejects(c.publicCatalogImages(7),rejected(503));
   fixture({digest,base64:''});

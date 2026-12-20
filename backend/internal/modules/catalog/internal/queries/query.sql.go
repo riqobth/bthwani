@@ -442,6 +442,22 @@ func (q *Queries) PublicItemImages(ctx context.Context, targetStore int64) ([]by
 	return images, err
 }
 
+const publicItemImagesFor = `-- name: PublicItemImagesFor :one
+SELECT catalog.public_item_images_for($1::bigint,$2::bigint[])::jsonb AS images
+`
+
+type PublicItemImagesForParams struct {
+	TargetStore int64
+	Items       []int64
+}
+
+func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesForParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicItemImagesFor, arg.TargetStore, arg.Items)
+	var images []byte
+	err := row.Scan(&images)
+	return images, err
+}
+
 const setOwnerGTIN = `-- name: SetOwnerGTIN :one
 SELECT catalog.set_owner_gtin($1::uuid,$2::bigint,$3::bigint,
  $4::text,$5::text)::integer AS status

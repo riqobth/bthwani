@@ -2038,6 +2038,13 @@ try:
     END LOOP;
    END $$;""")
    last_id=int(sql(f"SELECT max(id) FROM catalog.store_items WHERE store_id={pub_id}"))
+   import base64,struct,zlib
+   def png_chunk(kind,data):
+    return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+   png=b'\x89PNG\r\n\x1a\n'+png_chunk(b'IHDR',struct.pack('>IIBBBBB',1,1,8,2,0,0,0))+png_chunk(b'IDAT',zlib.compress(b'\x00\x11\x88\x77'))+png_chunk(b'IEND',b'')
+   for image_item in (item1['id'],last_id):
+    check('synthetic catalogue image attached',call(url,f'/stores/{pub_id}/items/{image_item}/image','PUT',
+      {'expected':'','base64':base64.b64encode(png).decode()},token(d[1]))[0]==200)
    first=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0')
    check('first public catalogue page is bounded',first[0]==200 and len(first[1])==24)
    after=first[1][-1]['id']
@@ -2047,7 +2054,7 @@ try:
      call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0&q=rice')[0]==400)
    if os.environ.get('BTHWANI_BROWSER')=='1':
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
-      input=json.dumps([url,pub_id,last_id,b[2:]]),text=True,timeout=90,check=True)
+      input=json.dumps([url,pub_id,last_id,b[2:],item1['id']]),text=True,timeout=90,check=True)
     check('Customer catalogue pages and search in browser',True)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)

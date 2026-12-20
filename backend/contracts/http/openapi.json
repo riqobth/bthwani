@@ -18730,6 +18730,12 @@
               "minimum": 1,
               "maximum": 9007199254740991
             }
+          },
+          {
+            "in": "query",
+            "name": "itemIds",
+            "schema": {"type":"string","maxLength":407},
+            "description": "Optional comma-separated list of up to 24 distinct positive offer IDs."
           }
         ],
         "responses": {

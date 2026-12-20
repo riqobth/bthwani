@@ -83,17 +83,6 @@ export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage
 
  const [images,setImages]=useState<{itemId:number;uri:string}[]>([]);
  const inspectedUri=inspectedOffer?images.find(image=>image.itemId===inspectedOffer.id)?.uri:undefined;
- useEffect(()=>{
-  let live=true;
-  let timer:ReturnType<typeof setTimeout>|undefined;
-  async function loadImages(){
-   try{const rows=await api.publicCatalogImages(store.id);if(live)setImages(rows);}
-   catch{if(live)setImages([]);}
-   if(live)timer=setTimeout(()=>void loadImages(),60000);
-  }
-  setImages([]);void loadImages();
-  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
- },[api,store.id]);
  const {width}=useWindowDimensions();
  const wide=width>=1100;
  const theme=useDesignTheme();
@@ -128,6 +117,19 @@ export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage
   const matching=normalizedQuery?(currentSearch?.rows??[]):offers;
   return browseStoreOffers(matching,'',order,requestedPage);
  },[offers,normalizedQuery,currentSearch,order,requestedPage]);
+ const visibleImageIds=results.items.map(item=>item.id).join(',');
+ useEffect(()=>{
+  let live=true;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  async function loadImages(){
+   try{const rows=await api.publicCatalogImages(store.id,visibleImageIds.split(',').map(Number));if(live)setImages(rows);}
+   catch{if(live)setImages([]);}
+   if(live)timer=setTimeout(()=>void loadImages(),60000);
+  }
+  setImages([]);
+  if(visibleImageIds)void loadImages();
+  return ()=>{live=false;if(timer!==undefined)clearTimeout(timer)};
+ },[api,store.id,visibleImageIds]);
  function search(value:string){setQuery([...value].slice(0,120).join(''));setRequestedPage(0)}
  async function nextPage(){
   if(pageBusy)return;

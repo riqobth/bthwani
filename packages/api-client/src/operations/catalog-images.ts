@@ -30,14 +30,17 @@ export function catalogImageOperations({api,apiUrl,headers,writeHeaders,bounded}
    if((base64==='')!==(image.digest===''))throw new ServiceError(503);
    return image;
   }),
-  publicCatalogImages:(id:number)=>bounded(async signal=>{
-   if(!storeId(id))throw new ServiceError(400);
-   const r=await api.GET('/public/stores/{id}/item-images',{signal,params:{path:{id}}});
+  publicCatalogImages:(id:number,itemIds?:number[])=>bounded(async signal=>{
+   if(!storeId(id)||(itemIds!==undefined&&(!Array.isArray(itemIds)||itemIds.length>24||
+    itemIds.some(item=>!storeId(item))||new Set(itemIds).size!==itemIds.length)))throw new ServiceError(400);
+   if(itemIds?.length===0)return [];
+   const r=await api.GET('/public/stores/{id}/item-images',{signal,params:{path:{id},query:itemIds?{itemIds:itemIds.join(',')}:undefined}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data))throw new ServiceError(503);
    const seen=new Set<number>();
    return r.data.map(v=>{
-    if(!record(v)||Object.keys(v).length!==2||!storeId(v.itemId)||seen.has(v.itemId)||typeof v.digest!=='string'||!digestPattern.test(v.digest))throw new ServiceError(503);
+    if(!record(v)||Object.keys(v).length!==2||!storeId(v.itemId)||seen.has(v.itemId)||
+     (itemIds!==undefined&&!itemIds.includes(v.itemId))||typeof v.digest!=='string'||!digestPattern.test(v.digest))throw new ServiceError(503);
     seen.add(v.itemId);return {itemId:v.itemId,uri:apiUrl+'/public/stores/'+id+'/items/'+v.itemId+'/images/'+v.digest};
    });
   })

@@ -14,6 +14,8 @@ import (
 	_ "image/png"
 	"net/http"
 	"regexp"
+	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -143,12 +145,38 @@ func (a Catalog) SetOwnerCatalogImage(w http.ResponseWriter, r *http.Request, id
 	}
 	imageResponse(w, data)
 }
-func (a Catalog) ListPublicCatalogImages(w http.ResponseWriter, r *http.Request, id int64) {
+func (a Catalog) ListPublicCatalogImages(w http.ResponseWriter, r *http.Request, id int64, params httpapi.ListPublicCatalogImagesParams) {
 	if !httpapi.ValidSafeID(id) {
 		httpapi.WriteError(w, 400)
 		return
 	}
-	raw, err := a.queries.PublicItemImages(r.Context(), id)
+	if len(r.URL.Query()["itemIds"]) > 1 {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var raw []byte
+	var err error
+	if params.ItemIds == nil {
+		raw, err = a.queries.PublicItemImages(r.Context(), id)
+	} else {
+		parts := strings.Split(*params.ItemIds, ",")
+		if len(parts) > 24 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		ids := make([]int64, 0, len(parts))
+		seen := make(map[int64]bool, len(parts))
+		for _, part := range parts {
+			item, parseErr := strconv.ParseInt(part, 10, 64)
+			if parseErr != nil || !httpapi.ValidSafeID(item) || strconv.FormatInt(item, 10) != part || seen[item] {
+				httpapi.WriteError(w, 400)
+				return
+			}
+			seen[item] = true
+			ids = append(ids, item)
+		}
+		raw, err = a.queries.PublicItemImagesFor(r.Context(), queries.PublicItemImagesForParams{TargetStore: id, Items: ids})
+	}
 	if err != nil || !json.Valid(raw) {
 		httpapi.WriteError(w, 503)
 		return

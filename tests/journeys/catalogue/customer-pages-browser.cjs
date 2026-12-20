@@ -3,14 +3,16 @@ const assert=require('node:assert/strict');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 async function run(){
- const [origin,storeId,lastId,[email,password]]=JSON.parse(readFileSync(0,'utf8'));
+ const [origin,storeId,lastId,[email,password],firstId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   const pages=[];
+  const imageReads=[];
   page.on('response',r=>{
    const url=new URL(r.url());
    if(url.pathname.endsWith('/items')&&url.searchParams.has('afterId'))pages.push(url.searchParams.get('afterId'));
+   if(url.pathname.endsWith('/item-images'))imageReads.push(url.searchParams.get('itemIds'));
   });
   await serveFixtureRole(page,origin,'customer');
   await page.goto(origin+'/?account=1');
@@ -18,11 +20,14 @@ async function run(){
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
+  const firstImage=page.waitForResponse(r=>new URL(r.url()).pathname.includes('/items/'+firstId+'/images/')&&r.status()===200);
   await page.goto(origin+'/store/'+storeId);
   const offers=page.getByTestId(/^market-offer-/);
   await offers.first().waitFor();
   assert.equal(await offers.count(),24);
   assert.equal(pages[0],'0');
+  await offers.first().scrollIntoViewIfNeeded();
+  await firstImage;
   const next=page.getByRole('button',{name:'الصفحة التالية للمنتجات',exact:true});
   await next.click();
   await page.getByRole('status').filter({hasText:'صفحة 2'}).waitFor();
@@ -30,11 +35,14 @@ async function run(){
   const last=page.getByTestId('market-offer-'+lastId);
   await last.waitFor();
   assert.equal(await offers.count(),2);
+  const searchedImage=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/item-images')&&
+   (new URL(r.url()).searchParams.get('itemIds')??'').split(',').includes(String(lastId)));
   assert.equal(pages.length,3);
   const searched=page.waitForResponse(r=>new URL(r.url()).searchParams.get('q')==='صنف الصفحة 49');
   await page.getByLabel('البحث في منتجات المتجر',{exact:true}).fill('صنف الصفحة 49');
   assert.equal((await searched).status(),200);
   await last.waitFor();
+  await searchedImage;
   await last.getByText('+',{exact:true}).click();
   await last.getByText('في السلة',{exact:true}).waitFor();
   const restored=page.waitForResponse(r=>{
@@ -47,6 +55,7 @@ async function run(){
   await page.getByRole('button',{name:'الأقل سعرًا لكل عملة',exact:true}).click();
   await last.waitFor();
   assert.equal(await page.getByLabel('كمية صنف الصفحة 49').inputValue(),'1');
+  assert.ok(imageReads.length&&imageReads.every(ids=>ids&&ids.split(',').length<=24));
   console.log('Customer bounded pages, remote search, cart and full ordering passed');
  }finally{await browser.close()}
 }

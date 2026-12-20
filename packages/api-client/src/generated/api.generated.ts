@@ -14778,7 +14778,10 @@ export interface operations {
     };
     ListPublicCatalogImages: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional comma-separated list of up to 24 distinct positive offer IDs. */
+                itemIds?: string;
+            };
             header?: never;
             path: {
                 id: number;
