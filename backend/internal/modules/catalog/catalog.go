@@ -108,6 +108,13 @@ func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int6
 	}
 }
 
+func withSharedIdentity(item httpapi.CatalogItem, shared pgtype.Int8) httpapi.CatalogItem {
+	if shared.Valid {
+		item.SharedVariantId = &shared.Int64
+	}
+	return item
+}
+
 func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
@@ -137,7 +144,11 @@ func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64
 	}
 	out := make([]httpapi.CatalogItem, 0, len(rows))
 	for _, v := range rows {
-		out = append(out, catalogItemFromOwner(v.ID, v.StoreID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision))
+		if v.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		out = append(out, withSharedIdentity(catalogItemFromOwner(v.ID, v.StoreID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision), v.SharedVariantID))
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
@@ -189,7 +200,11 @@ func (a Catalog) CreateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision))
+		if row.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, withSharedIdentity(catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision), row.SharedVariantID))
 	}
 }
 
@@ -241,7 +256,11 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision))
+		if row.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, withSharedIdentity(catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision), row.SharedVariantID))
 	}
 }
 
@@ -316,6 +335,10 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	out := make([]httpapi.PublicCatalogItem, 0, len(rows))
 	for _, v := range rows {
+		if v.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
 		out = append(out, httpapi.PublicCatalogItem{
 			Id:         v.ID,
 			StoreId:    v.StoreID,

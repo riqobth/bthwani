@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','catalog-batch','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -357,6 +357,14 @@ try:
     sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
     sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,guest[2],guest[3]]),text=True,timeout=180,check=True)
     check('Merchant restores visible draft editor after focus',True)
+    return
+   if mode=='shared-catalogue':
+    stage='shared catalogue browser'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('shared catalogue requires BTHWANI_BROWSER=1')
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
+     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع']),text=True,timeout=120,check=True)
+    check('Shared catalogue operator and merchant browser recovery',True)
     return
    if mode=='catalog-batch':
     if os.environ.get('BTHWANI_BROWSER')=='1':

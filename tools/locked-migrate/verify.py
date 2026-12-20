@@ -1138,6 +1138,11 @@ try:
         with (SOURCE.parent/"tests/ledger_entry_reconciliation.sql").open() as fixture:
             reconciliation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Entry reconciliation detects missing, unbalanced and mixed-currency postings",reconciliation.returncode==0)
+        result=finish(start(migrations,147))
+        check("v147 installs shared catalogue identities",result[0]==0 and version()=="147")
+        with (SOURCE.parent/"tests/shared_catalogue.sql").open() as fixture:
+            shared_catalogue=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Shared catalogue preserves Store ownership, revisions and replay",shared_catalogue.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

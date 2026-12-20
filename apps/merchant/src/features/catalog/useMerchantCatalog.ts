@@ -505,7 +505,13 @@ export function useMerchantCatalog({
       setBusy(false);
     }
   }
+  async function refreshSharedCatalogue(){
+    if(!client||!session||!selected)throw new ServiceError(403);
+    setItems(await client.items(session,selected.id));
+    setNotice("تم تحديث الكتالوج.");
+  }
   return {
+    refreshSharedCatalogue,
     loadStock,
     stockHistory,
     stockLocations,

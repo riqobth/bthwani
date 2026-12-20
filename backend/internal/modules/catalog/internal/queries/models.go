@@ -3,13 +3,3 @@
 //   sqlc v1.31.1
 
 package queries
-
-type CatalogPublicStoreItem struct {
-	ID         int64
-	StoreID    int64
-	Title      string
-	Unit       string
-	PriceMinor int64
-	Currency   string
-	StockQty   int32
-}

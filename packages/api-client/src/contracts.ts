@@ -146,3 +146,12 @@ export type SubmitVehicleInspectionInput=components['schemas']['SubmitVehicleIns
 
 export type LedgerAccountReconciliation=components['schemas']['LedgerAccountReconciliation'];
 export type LedgerEntryReconciliation=components['schemas']['LedgerEntryReconciliation'];
+
+export type SharedCatalogueVariant=components['schemas']['SharedCatalogueVariant'];
+export type SharedCatalogueStore=components['schemas']['SharedCatalogueStore'];
+export type SharedCatalogueProductInput=components['schemas']['SharedCatalogueProductInput'];
+export type SharedCatalogueAddVariantInput=components['schemas']['SharedCatalogueAddVariantInput'];
+export type SharedCatalogueUpdateInput=components['schemas']['SharedCatalogueUpdateInput'];
+export type SharedCatalogueVariantUpdateInput=components['schemas']['SharedCatalogueVariantUpdateInput'];
+export type SharedCatalogueOfferInput=components['schemas']['SharedCatalogueOfferInput'];
+export type SharedCatalogueOfferReceipt=components['schemas']['SharedCatalogueOfferReceipt'];

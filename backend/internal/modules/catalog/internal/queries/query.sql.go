@@ -111,6 +111,41 @@ func (q *Queries) CreateCatalogItem(ctx context.Context, arg CreateCatalogItemPa
 	return item_id, err
 }
 
+const createSharedCatalogueOffer = `-- name: CreateSharedCatalogueOffer :one
+SELECT catalog.create_shared_catalogue_offer($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::text,$6::bigint,
+ $7::text,$8::integer,$9::boolean)::jsonb AS result
+`
+
+type CreateSharedCatalogueOfferParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Variant     int64
+	RequestKey  pgtype.UUID
+	Unit        string
+	Price       int64
+	Currency    string
+	Quantity    int32
+	Available   bool
+}
+
+func (q *Queries) CreateSharedCatalogueOffer(ctx context.Context, arg CreateSharedCatalogueOfferParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, createSharedCatalogueOffer,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Variant,
+		arg.RequestKey,
+		arg.Unit,
+		arg.Price,
+		arg.Currency,
+		arg.Quantity,
+		arg.Available,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createSharedOffer = `-- name: CreateSharedOffer :one
 SELECT catalog.create_shared_offer($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::bigint,
@@ -192,7 +227,7 @@ func (q *Queries) GetOwnerGTIN(ctx context.Context, arg GetOwnerGTINParams) (str
 }
 
 const getOwnerItem = `-- name: GetOwnerItem :one
-SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 AND id = $3
 `
 
@@ -203,15 +238,16 @@ type GetOwnerItemParams struct {
 }
 
 type GetOwnerItemRow struct {
-	ID         int64
-	StoreID    int64
-	Title      string
-	Unit       string
-	PriceMinor int64
-	Currency   string
-	StockQty   int32
-	Available  bool
-	Revision   int64
+	ID              int64
+	StoreID         int64
+	Title           string
+	Unit            string
+	PriceMinor      int64
+	Currency        string
+	StockQty        int32
+	Available       bool
+	Revision        int64
+	SharedVariantID pgtype.Int8
 }
 
 func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (GetOwnerItemRow, error) {
@@ -227,6 +263,7 @@ func (q *Queries) GetOwnerItem(ctx context.Context, arg GetOwnerItemParams) (Get
 		&i.StockQty,
 		&i.Available,
 		&i.Revision,
+		&i.SharedVariantID,
 	)
 	return i, err
 }
@@ -331,8 +368,34 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	return page, err
 }
 
+const linkSharedIdentity = `-- name: LinkSharedIdentity :one
+SELECT catalog.link_shared_identity($1::uuid,$2::bigint,$3::bigint,
+ $4::bigint,$5::bigint)::jsonb AS result
+`
+
+type LinkSharedIdentityParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetItem  int64
+	Variant     int64
+	Expected    int64
+}
+
+func (q *Queries) LinkSharedIdentity(ctx context.Context, arg LinkSharedIdentityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, linkSharedIdentity,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetItem,
+		arg.Variant,
+		arg.Expected,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listOwnerItems = `-- name: ListOwnerItems :many
-SELECT id, store_id, title, unit, price_minor, currency, stock_qty, available, revision
+SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
 `
 
@@ -342,15 +405,16 @@ type ListOwnerItemsParams struct {
 }
 
 type ListOwnerItemsRow struct {
-	ID         int64
-	StoreID    int64
-	Title      string
-	Unit       string
-	PriceMinor int64
-	Currency   string
-	StockQty   int32
-	Available  bool
-	Revision   int64
+	ID              int64
+	StoreID         int64
+	Title           string
+	Unit            string
+	PriceMinor      int64
+	Currency        string
+	StockQty        int32
+	Available       bool
+	Revision        int64
+	SharedVariantID pgtype.Int8
 }
 
 func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) ([]ListOwnerItemsRow, error) {
@@ -372,6 +436,7 @@ func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) 
 			&i.StockQty,
 			&i.Available,
 			&i.Revision,
+			&i.SharedVariantID,
 		); err != nil {
 			return nil, err
 		}
@@ -384,19 +449,29 @@ func (q *Queries) ListOwnerItems(ctx context.Context, arg ListOwnerItemsParams) 
 }
 
 const listPublicStoreItems = `-- name: ListPublicStoreItems :many
-SELECT id, store_id, title, unit, price_minor, currency, stock_qty
+SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty
 FROM catalog.public_store_items WHERE store_id = $1 ORDER BY id
 `
 
-func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]CatalogPublicStoreItem, error) {
+type ListPublicStoreItemsRow struct {
+	ID         int64
+	StoreID    int64
+	Title      string
+	Unit       string
+	PriceMinor int64
+	Currency   string
+	StockQty   int32
+}
+
+func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]ListPublicStoreItemsRow, error) {
 	rows, err := q.db.Query(ctx, listPublicStoreItems, storeID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []CatalogPublicStoreItem
+	var items []ListPublicStoreItemsRow
 	for rows.Next() {
-		var i CatalogPublicStoreItem
+		var i ListPublicStoreItemsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.StoreID,
@@ -414,6 +489,23 @@ func (q *Queries) ListPublicStoreItems(ctx context.Context, storeID int64) ([]Ca
 		return nil, err
 	}
 	return items, nil
+}
+
+const operatorSharedCatalogue = `-- name: OperatorSharedCatalogue :one
+SELECT catalog.shared_catalogue_page($1::uuid,NULL::bigint,$2::text,$3::bigint)::jsonb AS page
+`
+
+type OperatorSharedCatalogueParams struct {
+	Subject pgtype.UUID
+	Term    string
+	AfterID int64
+}
+
+func (q *Queries) OperatorSharedCatalogue(ctx context.Context, arg OperatorSharedCatalogueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorSharedCatalogue, arg.Subject, arg.Term, arg.AfterID)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
 }
 
 const ownerImage = `-- name: OwnerImage :one
@@ -586,6 +678,38 @@ func (q *Queries) ReceiveStock(ctx context.Context, arg ReceiveStockParams) ([]b
 	return receipt, err
 }
 
+const saveSharedProduct = `-- name: SaveSharedProduct :one
+SELECT catalog.save_shared_product($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text,$6::text,$7::jsonb,$8::text)::jsonb AS result
+`
+
+type SaveSharedProductParams struct {
+	Subject    pgtype.UUID
+	Product    int64
+	Expected   int64
+	Title      string
+	Brand      string
+	Label      string
+	Attributes []byte
+	Gtin       string
+}
+
+func (q *Queries) SaveSharedProduct(ctx context.Context, arg SaveSharedProductParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveSharedProduct,
+		arg.Subject,
+		arg.Product,
+		arg.Expected,
+		arg.Title,
+		arg.Brand,
+		arg.Label,
+		arg.Attributes,
+		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const setOwnerGTIN = `-- name: SetOwnerGTIN :one
 SELECT catalog.set_owner_gtin($1::uuid,$2::bigint,$3::bigint,
  $4::text,$5::text)::integer AS status
@@ -636,6 +760,46 @@ func (q *Queries) SetOwnerImage(ctx context.Context, arg SetOwnerImageParams) (i
 	var status int32
 	err := row.Scan(&status)
 	return status, err
+}
+
+const sharedVariantStores = `-- name: SharedVariantStores :one
+SELECT catalog.shared_variant_stores($1::uuid,$2::bigint,$3::bigint)::jsonb AS result
+`
+
+type SharedVariantStoresParams struct {
+	Subject pgtype.UUID
+	Variant int64
+	AfterID int64
+}
+
+func (q *Queries) SharedVariantStores(ctx context.Context, arg SharedVariantStoresParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, sharedVariantStores, arg.Subject, arg.Variant, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const storeSharedCatalogue = `-- name: StoreSharedCatalogue :one
+SELECT catalog.shared_catalogue_page($1::uuid,$2::bigint,$3::text,$4::bigint)::jsonb AS page
+`
+
+type StoreSharedCatalogueParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Term        string
+	AfterID     int64
+}
+
+func (q *Queries) StoreSharedCatalogue(ctx context.Context, arg StoreSharedCatalogueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, storeSharedCatalogue,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Term,
+		arg.AfterID,
+	)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
 }
 
 const transferOwnerBranchStock = `-- name: TransferOwnerBranchStock :one
@@ -708,4 +872,58 @@ func (q *Queries) UpdateCatalogItem(ctx context.Context, arg UpdateCatalogItemPa
 	var revision int64
 	err := row.Scan(&revision)
 	return revision, err
+}
+
+const updateSharedProduct = `-- name: UpdateSharedProduct :one
+SELECT catalog.update_shared_product($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::text)::jsonb AS result
+`
+
+type UpdateSharedProductParams struct {
+	Subject  pgtype.UUID
+	Product  int64
+	Expected int64
+	Title    string
+	Brand    string
+}
+
+func (q *Queries) UpdateSharedProduct(ctx context.Context, arg UpdateSharedProductParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateSharedProduct,
+		arg.Subject,
+		arg.Product,
+		arg.Expected,
+		arg.Title,
+		arg.Brand,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const updateSharedVariant = `-- name: UpdateSharedVariant :one
+SELECT catalog.update_shared_variant($1::uuid,$2::bigint,$3::bigint,
+ $4::text,$5::jsonb,$6::text)::jsonb AS result
+`
+
+type UpdateSharedVariantParams struct {
+	Subject    pgtype.UUID
+	Variant    int64
+	Expected   int64
+	Label      string
+	Attributes []byte
+	Gtin       string
+}
+
+func (q *Queries) UpdateSharedVariant(ctx context.Context, arg UpdateSharedVariantParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, updateSharedVariant,
+		arg.Subject,
+		arg.Variant,
+		arg.Expected,
+		arg.Label,
+		arg.Attributes,
+		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
 }

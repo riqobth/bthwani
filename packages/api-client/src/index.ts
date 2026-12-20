@@ -1,6 +1,8 @@
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
 import { catalogOperations } from "./operations/catalog";
+import { sharedCatalogueOperations } from "./operations/shared-catalogue";
+export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
 import { checkoutOperations } from "./operations/checkout";
 import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
@@ -61,6 +63,7 @@ export function productClient(
     ...storeAppearanceOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
+    ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
     ...messageOperations(context),

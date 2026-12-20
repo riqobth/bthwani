@@ -60,7 +60,8 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
   <Stack gap="xs">
    <Body emphasis="strong">بيانات المنتج</Body>
    <Body>اسم المنتج</Body>
-   <Field aria-label="اسم المنتج المعدّل" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
+   <Field aria-label="اسم المنتج المعدّل" value={draft.title} maxLength={120} disabled={locked||!!item.sharedVariantId} onChangeText={v=>change('title',v)}/>
+   {item.sharedVariantId?<Body color="muted">تُدار هوية المنتج من الكتالوج المشترك.</Body>:null}
   </Stack>
   <Stack gap="xs">
    <Body emphasis="strong">السعر والتوفر</Body>
