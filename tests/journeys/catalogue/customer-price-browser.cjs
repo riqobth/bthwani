@@ -352,6 +352,13 @@ async function verify(){
    assert.equal(await primaryReview.count(),0);
    assert.equal(packWrites.length,1);
    console.log('PASS independent review reports the confirmed Store order and recovers the other unsubmitted basket without a second write');
+   await page.getByTestId(`basket-review-order-${order.id}`)
+    .getByRole('button',{name:'عرض إيصال الطلب',exact:true}).click();
+   await page.getByTestId('customer-order-receipt').getByText('طلب رقم '+order.id,{exact:true}).waitFor();
+   assert.equal(packWrites.length,1);
+   await page.getByRole('button',{name:'العودة إلى السلال',exact:true}).click();
+   await page.getByText('سلتي',{exact:true}).waitFor();
+   console.log('PASS reviewed Store order opens its authorized receipt without another checkout');
    await customerTab('طلباتي');
    const card=page.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
    await card.getByText('بانتظار قبول المتجر',{exact:true}).waitFor();

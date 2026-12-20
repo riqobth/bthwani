@@ -79,7 +79,7 @@ export default function Customer() {
   const [orderPages, setOrderPages] = useState<{scope:string; cursors:number[]}|null>(null);
   const pathname = usePathname();
   const routeSegment = pathname.split('/').filter(Boolean)[0];
-  const { order,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,id,shop } = useGlobalSearchParams<{order?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
+  const { order,fromBasket,orders:qOrders,cart:qCart,browse,favorites,account:qAccount,conversation,supportOrder,support:qSupport,parcels:qParcels,rides:qRides,id,shop } = useGlobalSearchParams<{order?:string;fromBasket?:string;orders?:string;cart?:string;browse?:string;favorites?:string;account?:string;conversation?:string;supportOrder?:string;support?:string;parcels?:string;rides?:string;id?:string;shop?:string}>();
   const orders = qOrders ?? (routeSegment === 'orders' ? '1' : undefined);
   const cart = qCart ?? (routeSegment === 'cart' ? '1' : undefined);
   const account = qAccount ?? (routeSegment === 'account' ? '1' : undefined);
@@ -89,7 +89,7 @@ export default function Customer() {
   const cartCount=Object.values(draftBook.drafts.stores).filter(items=>Object.keys(items).length>0).length;
   const page=id!==undefined||shop!==undefined?'browse':account==='1'?'account':orders==='1'?'orders':cart==='1'?'cart':favorites==='1'?'favorites':browse==='1'?'browse':'market';
   const onLogout=()=>{draftBook.forget();setOrderFilter("all");setOrderPages(null);};
-  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout}/>;
+  if(order!==undefined)return <CustomerOrderReceipt key={String(order)} rawID={order} onLogout={onLogout} fromBasket={fromBasket==='1'}/>;
   if(conversation!==undefined)return <CustomerConversation key={String(conversation)} rawID={conversation} onLogout={onLogout}/>;
   if(supportOrder!==undefined){
     const id=typeof supportOrder==='string'&&/^[1-9][0-9]*$/.test(supportOrder)?Number(supportOrder):NaN;

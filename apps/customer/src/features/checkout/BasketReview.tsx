@@ -5,6 +5,7 @@ import { useEffect,useState } from 'react';
 import type { Cart,StoreCarts } from '../cart/cart';
 import { basketPage,inspectBasket } from './basket-review';
 import type { ReviewOutcome } from './basket-review-flow';
+import { openOrderReceipt } from '../orders/CustomerOrderReceipt';
 
 type Shop=Client['shop'];
 type Read=Awaited<ReturnType<Shop>>|'unavailable'|'not-found';
@@ -51,7 +52,8 @@ export function BasketReview({carts,shop,busy,onOpen,onClose,outcomes,stores}:{
    <SectionTitle>الطلبات المسجّلة أثناء هذه المراجعة</SectionTitle>
    {outcomes.map(({storeId,orderId})=><Stack key={orderId} testID={`basket-review-order-${orderId}`} gap="xs" padding="md" radius="card" background="surface">
     <ItemTitle>{names.get(storeId)??`المتجر رقم ${storeId}`}</ItemTitle>
-    <Body>سُجّل الطلب رقم {orderId}. راجع تفاصيله في طلباتي.</Body>
+    <Body>سُجّل الطلب رقم {orderId}.</Body>
+    <Button variant="ghost" disabled={busy} onPress={()=>openOrderReceipt(orderId,true)}>عرض إيصال الطلب</Button>
    </Stack>)}
   </Stack>:null}
   {count===0?<Body>لا توجد سلال محفوظة.</Body>:null}

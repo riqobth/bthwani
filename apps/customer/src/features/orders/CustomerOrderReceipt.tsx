@@ -11,11 +11,12 @@ import {shareOrderReceipt} from './share-order-receipt';
 
 type Receipt = Order | 'missing' | 'unavailable';
 
-export function openOrderReceipt(id:number){
- router.replace({pathname:'/',params:{order:String(id)}});
+export function openOrderReceipt(id:number,fromBasket=false){
+ router.replace({pathname:'/',params:{order:String(id),...(fromBasket?{fromBasket:'1'}:{})}});
 }
 
-function OrdersLink(){
+function OrdersLink({fromBasket=false}:{fromBasket?:boolean}){
+ if(fromBasket)return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{cart:'1'}})}>العودة إلى السلال</Button>;
  return <Button variant="ghost" onPress={()=>router.replace({pathname:'/',params:{orders:'1'}})}>العودة إلى طلباتي</Button>;
 }
 
@@ -33,7 +34,7 @@ function ReceiptDownload({order}:{order:Order}){
  </Stack>;
 }
 
-export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()=>void}){
+export function CustomerOrderReceipt({rawID,onLogout,fromBasket=false}:{rawID:unknown;onLogout:()=>void;fromBasket?:boolean}){
  const id=typeof rawID==='string'&&/^[1-9][0-9]*$/.test(rawID)?Number(rawID):NaN;
  const load=useCallback(async(api:Client,session:Parameters<Client['customerOrderByID']>[0])=>{
   try{
@@ -47,12 +48,12 @@ export function CustomerOrderReceipt({rawID,onLogout}:{rawID:unknown;onLogout:()
 
  if(!Number.isSafeInteger(id))return <Stack padding="lg" gap="md">
   <Banner tone="warning" role="alert">رابط الطلب غير صالح.</Banner>
-  <OrdersLink/>
+  <OrdersLink fromBasket={fromBasket}/>
  </Stack>;
 
  return <DeliveryBoard<Receipt> enrollmentRole="customer" title="إيصال الطلب"
   subtitle="ملخص الطلب المسجّل وحالته الحالية."
-  empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink/>}
+  empty="هذا الطلب غير متاح لهذا الحساب." market={()=> <OrdersLink fromBasket={fromBasket}/>}
   load={load} onLogout={onLogout}
   render={([entry],_send,busy,commit,reader)=> <Card testID="customer-order-receipt" gap="md">
    {entry==='unavailable'?<Banner tone="warning" role="status">تعذّر تحميل الإيصال. حاول التحديث.</Banner>:
