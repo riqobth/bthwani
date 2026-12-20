@@ -365,8 +365,8 @@
 `a2621691` والأصلي `c1c79e1a`. تطابقت رؤوس Pallet وIAM وAI وامتداد
 Customer Portal مع الرؤوس الأصلية التي قورنت. ظهرت في Storefront الأصلي
 `StorefrontCategory` إضافية في شجرة النماذج. اختلاف الاسم أو تطابقه لا
-يثبت تكافؤ السلوك. راجع [مراجعة Fleetbase](audits/FLEETBASE-DEEP-REVIEW.ar.md)
-و[خطة الاستفادة](audits/FLEETBASE-ADOPTION-PLAN.ar.md) للمسارات التفصيلية.
+يثبت تكافؤ السلوك. راجع [التدقيق المقارن وملاحق Fleetbase المدمجة](audits/AUDIT-2026-12-20.ar.md)
+للمسارات التفصيلية.
 تظل حقوق كل مكون واعتمادياته خاضعة للتأهيل قبل أي نقل. لا استيراد من
 Samrim أو Sambthwani، ويظل [مرجع الذكاء](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md)
 مصدر أفكار للبحث والمطابقة والمساعدات والقنوات والتنبؤ والأتمتة والخصوصية
