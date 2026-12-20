@@ -293,6 +293,20 @@ API consumers (technical clients, not necessarily Customer actors) use authorize
 
 Finance owns cash collection, handover postings, allocation and beneficiary settlement. Fulfillment owns delivery custody and supplies the authorized delivery evidence. A cash handover to platform clearing does not create a wallet hold or prove a Merchant payable was posted. Any admitted settlement path must validate the original collection, handover, captured terms and prior postings, then atomically record the allocation once. Reconcile unknown outcomes by original reference and preserve separate custody and settlement readbacks.
 
+### Store channels, delivery and privacy
+
+Store ownership, publication and marketplace discovery eligibility belong to Merchants. Direct links and marketplace discovery resolve the same Store and catalogue/Offer. Keep market opt-in, publication, commercial agreement and delivery source independent. Capture the accepted agreement, seller, delivery source, price and fee bases on the order. Changes and withdrawal apply prospectively, preserving existing orders and settlements. A public URL never grants administration access. Search indexes only eligible published content and distinguishes marketplace inclusion from external indexing.
+
+Fulfillment owns task offers, assignment and custody. For ordinary tasks, offer to a configurable number of eligible nearby Captains in bounded rounds, widening only under policy. Reserve COD coverage with assignment and prevent competing acceptance. For local distribution of global shopping orders, an authorized Operator manually selects one Captain for multiple orders; each order retains its own custody and outcome. Store-affiliated Captain membership is separate from task assignment. Mobility and point-to-point logistics own their own lifecycles and require validated map points for both ends where applicable.
+
+Read projections enforce task, role, phase and purpose on the server. Merchants receive preparation information; precise delivery details are released only to the parties that need them for the assigned task, and revoked when no longer needed. A Store relationship does not grant access to all customer addresses, phone numbers or messages. Opportunity maps use aggregated Store areas or broad passenger zones without centering on an individual home. Authorized communication and bell events are scoped to the task and its current participants. Arrival verification starts the countdown, bounded reminders and escalation to Operations. Timer expiry alone cannot cancel, charge or transfer custody. Store data access does not imply marketing consent.
+
+### Payment providers and coverage
+
+Finance owns internal liability balances, COD exposure, fee allocation and settlement. Provider adapters own external protocol translation and verification, including authenticated callbacks and reconciliation by original reference. A confirmed top-up credits the full user amount and records the provider fee separately against the platform according to the agreement. Eligible confirmed earnings can cover COD net of existing obligations and holds, excluding pending or payout-reserved amounts. Financial staff authorize external payouts even when a schedule creates a request. Maintain separate collection, coverage, earnings and payout readbacks. Do not treat a provider timeout as failure or change a verified wallet through self-service.
+
+Use an isolated synthetic provider simulator in Docker for development and tests. WireMock is a candidate for HTTP behavior. Exercise distinct wallet identifiers, ownership checks, fee and limit differences, delayed or duplicate callbacks, failed and unknown outcomes. A single adapter contract allows replacement by a qualified real provider. Simulator responses never authorize production effects. Real provider selection, credentials, contract tests and activation require separate approval.
+
 ### Content, promotions and communication ownership
 
 Content owns publication and placement. Appearance owns supported visual settings. Promotions owns eligibility, discount calculation, redemption and funding constraints with Finance and Commerce coordination. Campaigns, when admitted, own audience selection for the communication purpose, scheduling and cancellation. Notification delivery owns channel attempts and preferences. A campaign may reference an offer or published content without acquiring write authority over either. Publishing content or activating a coupon does not implicitly send messages. Keep transactional notifications independent of marketing preferences. FieldMarketer remains deferred under PRODUCT.
@@ -376,6 +390,10 @@ Search beyond candidates. Learn, Reuse, Adopt, Adapt, Compose, Extend, Improve, 
 ## Low-effort user journeys
 
 Keep authoritative facts, eligibility, defaults and recommendations with the owning domain and expose them through typed, authorized contracts. Applications own presentation and transient interaction state. Load relevant read-only context on entry when justified, preserve edits across recoverable failures and refresh stale facts before commitments. Avoid duplicate business rules and speculative automation. Provide a clear manual path when context is absent or uncertain. Keep core journeys functional without AI.
+
+### Search, recommendations and recovery
+
+Catalogue and Store discovery expose authorized published results with Arabic normalization, alternative names and relevance ranking; product identifiers and barcodes retain exact matching. Keep Store Offer and physical stock authoritative across all display sections. Search and basic matching work without a model. Forecasts and budgeted baskets are suggestions with explicit sources and limitations. Revalidate price, availability and permissions before a user confirms. Restore only authorized drafts after account verification. A Store switch clears private cached views and discards late responses for the previous context.
 
 ## Intelligence in domain owners
 

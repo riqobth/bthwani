@@ -34,6 +34,18 @@ For interactive previews and simulations, verify the affected real consumer with
 
 For stateful financial journeys, verify collection, handover and beneficiary posting separately using eligible captured terms. Test replay, conflicting intent and durable role-specific readback. A fixture that omits terms cannot establish whether settlement works with valid terms. Run historical SQL fixtures at their matching schema versions and current fixtures at the current version.
 
+### Product audit verification
+
+Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
+
+- Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
+- Exercise each fulfillment source, scoped address and attachment access at each stage, revoked assignments, approximate opportunity maps, arrival bells, countdown, bounded reminders and escalation without exposing personal phone numbers. Cover failed delivery, custody and appeals. Verify manual multi-order assignment for global shopping separately from nearby task offers.
+- Test the three-order verification qualification with confirmed payments, cancellations outside the customer's responsibility and exceptional risk review. Check that ordinary eligible customers do not face repeated verification.
+- Use isolated synthetic payment providers for full top-up credit, provider fees, mixed payment, COD coverage including eligible earnings and concurrent holds, manual payout approval, duplicate callbacks and unknown results. Verify authorized wallet change and original-reference reconciliation. Exercise real provider contracts and activation separately when authorized.
+- Verify partial refunds, coupon expiry and restoration, funding shares, price changes, disputes and settlement against captured terms. Test search and suggestions with missing data and no model, and verify user confirmation before consequential changes.
+
+Record focused evidence and unresolved limits at the owning work item. Business agreement, legal review, provider activation and spending remain separate owner decisions.
+
 ## Defects, evidence and continuous improvement
 
 Establish intended behavior and responsible owner, reproduce or otherwise substantiate the defect, identify root cause and class (not only the symptom), affected data/contracts, dependency and consumer paths, and select the smallest sufficient correction. Verify regression at the owner and affected consumers; add effective tests or guardrails for recurrence when feasible. For structural defects, correct ownership and remove superseded code once valid behavior and affected consumers are verified. Preserve data, contracts and recovery paths; destructive actions require applicable authorization. Temporary containment is not final acceptance: retain the cause, limitation, risk, next action and removal condition in the existing work record. Reassess repeated defects and avoid broad rewrites, weakened assertions or disabling behavior as fixes.
