@@ -1,4 +1,4 @@
-import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,
+import {parseIntegerInput,ServiceError,validPurchaseLotInput,validRejectionInput,type PurchaseDeliveryRejection,validPurchaseOrderInput,validStockReceiptInput,validSupplierInput,type StockLotBalance,type StockLotAdjustmentInput,
  type PurchaseOrderProgress,type PurchaseLot,type StockLocationBalances,type Supplier} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
@@ -14,6 +14,9 @@ export type PurchaseActions={
  read:(itemId:number,before?:string)=>Promise<PurchaseOrderProgress[]>;
  lots:(itemId:number,before?:string)=>Promise<PurchaseLot[]>;
  searchLots:(code:string,before?:string)=>Promise<PurchaseLot[]>;
+ lotBalances:(itemId:number,before?:string)=>Promise<StockLotBalance[]>;
+ lotRecovery:(itemId:number,root:string)=>StockLotAdjustmentInput|'unavailable'|null;
+ adjustLot:(itemId:number,root:string,input:StockLotAdjustmentInput)=>Promise<void>;
  rejections:(itemId:number,orderId:string,before?:string)=>Promise<PurchaseDeliveryRejection[]>;
  suppliers:(after?:string)=>Promise<Supplier[]>;
  recovery:(itemId:number,stockId:string)=>PurchaseCommand|'unavailable'|null;

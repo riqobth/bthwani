@@ -186,3 +186,7 @@ export type PurchaseLotInput=components['schemas']['PurchaseLotInput'];
 export type PurchaseDeliveryRejectionInput=components['schemas']['PurchaseDeliveryRejectionInput'];
 export type PurchaseDeliveryRejection=components['schemas']['PurchaseDeliveryRejection'];
 export type SetStoreCouponScheduleInput=components['schemas']['SetStoreCouponScheduleInput'];
+
+export type StockLotBalance=components['schemas']['StockLotBalance'];
+export type StockLotAdjustmentInput=components['schemas']['StockLotAdjustmentInput'];
+export type StockLotAdjustmentReceipt=components['schemas']['StockLotAdjustmentReceipt'];

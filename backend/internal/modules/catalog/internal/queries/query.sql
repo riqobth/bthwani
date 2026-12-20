@@ -228,3 +228,12 @@ SELECT inventory.purchase_rejection_page(sqlc.arg(subject)::uuid,sqlc.arg(target
 -- name: PurchaseLotSearch :one
 SELECT inventory.purchase_lot_search(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(code)::text,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: OwnerStockLotPage :one
+SELECT inventory.owner_stock_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: AdjustStockLot :one
+SELECT inventory.adjust_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.arg(lot)::uuid,
+ sqlc.arg(expected)::integer,sqlc.arg(units)::integer,sqlc.arg(reason)::text)::jsonb AS receipt;

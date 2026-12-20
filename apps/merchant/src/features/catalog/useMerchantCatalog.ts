@@ -7,6 +7,7 @@ type Session,
 type Store,
 type StockCountInput,
 type StockReceiptInput,
+type StockLotAdjustmentInput,
 type UpdateCatalogItemInput,
 } from "@bthwani/api-client";
 import type { Dispatch,SetStateAction } from "react";
@@ -23,6 +24,7 @@ import type { ReadStockHistory,StockInspection } from "../inventory/StockDetailP
 import type { StockLocationActions } from "../inventory/StockTransferPanel";
 import type { StockCountActions } from "../inventory/StockCountPanel";
 import {stockCountSlot} from "../inventory/stock-count-slot";
+import {stockLotSlot} from '../inventory/stock-lot-slot';
 import {shipmentSlot} from '../inventory/shipment-slot';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
 import {purchaseBatchSlot} from '../inventory/purchase-batch-slot';
@@ -248,7 +250,43 @@ export function useMerchantCatalog({
     if(!nativeApi||!nativeIdentity)return null;
     return purchaseOrderSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
+  function lotSlot(root:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return stockLotSlot(scope,root,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return stockLotSlot(scope,root,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
   const purchases:PurchaseActions={
+    lotBalances:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.stockLotBalances(session,selected.id,itemId,before);
+    },
+    lotRecovery:(itemId,root)=>{
+      const slot=lotSlot(root);if(!slot)return 'unavailable';
+      const pending=slot.read();
+      if(!pending||pending==='unavailable')return pending;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:'unavailable';
+    },
+    adjustLot:async(itemId,root,input:StockLotAdjustmentInput)=>{
+      if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=='object'||stockDetail.result.stockId!==root)throw new ServiceError(403);
+      const storeId=selected.id,slot=lotSlot(root);if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+      setBusy(true);setError('');
+      try{
+        await client.adjustStockLot(session,storeId,itemId,input);slot.remove(input.requestId);
+        const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
+        if(offers.status==='fulfilled')setItems(offers.value);else setError('سُجّل تعديل الدفعة. حدّث المنتجات قبل تعديل المخزون.');
+        if(snapshot.status==='fulfilled')setStockDetail({storeId,itemId,result:snapshot.value});
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
+    },
     rejections:async(itemId,orderId,before)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.purchaseDeliveryRejections(session,selected.id,itemId,orderId,before);

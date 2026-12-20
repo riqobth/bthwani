@@ -2889,3 +2889,28 @@ test('purchase lot search validates scope, code and pagination results', async (
   await assert.rejects(client('native').searchPurchaseLots(native,4,'LOT-1',lot.requestId),rejected(503));
  } finally {global.fetch=originalFetch}
 });
+
+test('stock lot adjustment validates intent and rejects mismatched receipts', async () => {
+ try {
+  const input={
+   requestId:'11111111-1111-4111-8111-111111111111',
+   stockId:'22222222-2222-4222-8222-222222222222',
+   lotId:'33333333-3333-4333-8333-333333333333',
+   expectedQuantity:4,quantity:2,reason:'damaged',
+  };
+  const receipt={requestId:input.requestId,storeId:4,itemId:7,stockId:input.stockId,
+   lotId:input.lotId,quantity:2,remaining:2,reason:'damaged'};
+  const requests=fixture(receipt);
+  assert.deepEqual(await client('native').adjustStockLot(native,4,7,input),receipt);
+  await assert.rejects(client('native').adjustStockLot(native,4,7,{...input,quantity:5}),rejected(400));
+  assert.equal(requests.length,1);
+  fixture({...receipt,remaining:3});
+  await assert.rejects(client('native').adjustStockLot(native,4,7,input),rejected(503));
+  fixture([{id:input.requestId,lotId:input.lotId,stockId:input.stockId,branchId:null,
+   code:'LOT',expiresOn:'2028-02-29',unit:'piece',quantity:4}]);
+  assert.equal((await client('native').stockLotBalances(native,4,7)).length,1);
+  fixture([{id:input.requestId,lotId:input.lotId,stockId:input.stockId,branchId:null,
+   code:'LOT',expiresOn:'2028-02-30',unit:'piece',quantity:4}]);
+  await assert.rejects(client('native').stockLotBalances(native,4,7),rejected(503));
+ } finally {global.fetch=originalFetch}
+});

@@ -1253,6 +1253,11 @@ try:
         with (SOURCE.parent/"tests/purchase_lot_search.sql").open() as fixture:
             lot_search=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
         check("Purchase lot search scopes and paginates historical receipts",lot_search.returncode==0)
+        result=finish(start(migrations,170))
+        check("v170 installs stock lot allocation",result[0]==0 and version()=="170")
+        with (SOURCE.parent/"tests/stock_lot_allocation.sql").open() as fixture:
+            lot_allocation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Lot allocation preserves expiry, reservations, transfers, shipments and adjustments",lot_allocation.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

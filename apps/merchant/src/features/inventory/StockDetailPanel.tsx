@@ -1,3 +1,4 @@
+import { StockLotPanel } from './StockLotPanel';
 import type { StockDetail,StockMovementPage,StockReservationPage } from '@bthwani/api-client';
 import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
@@ -32,6 +33,7 @@ export function StockDetailPanel({result,busy,onReload,onClose,history,locations
    <StockCountPanel key={'count-'+detail.stockId} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
    <StockReceivingPanel key={'receive-'+detail.stockId} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
    <StockShipmentsPanel key={'shipments-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
+   <StockLotPanel key={'lots-'+detail.stockId} itemId={detail.itemId} root={detail.stockId} actions={purchases} locations={locations} busy={busy}/>
    <PurchaseOrdersPanel key={'purchases-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
    <StockSnapshot detail={detail} busy={busy} history={history}/>
   </>:null}

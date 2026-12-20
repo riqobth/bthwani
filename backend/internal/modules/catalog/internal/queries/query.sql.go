@@ -11,6 +11,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const adjustStockLot = `-- name: AdjustStockLot :one
+SELECT inventory.adjust_stock_lot($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,$6::uuid,
+ $7::integer,$8::integer,$9::text)::jsonb AS receipt
+`
+
+type AdjustStockLotParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Lot         pgtype.UUID
+	Expected    int32
+	Units       int32
+	Reason      string
+}
+
+func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, adjustStockLot,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Lot,
+		arg.Expected,
+		arg.Units,
+		arg.Reason,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const cancelPurchaseOrder = `-- name: CancelPurchaseOrder :one
 SELECT inventory.cancel_purchase_order($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -699,6 +734,30 @@ func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantI
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const ownerStockLotPage = `-- name: OwnerStockLotPage :one
+SELECT inventory.owner_stock_lot_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid)::jsonb AS lots
+`
+
+type OwnerStockLotPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	BeforeID    pgtype.UUID
+}
+
+func (q *Queries) OwnerStockLotPage(ctx context.Context, arg OwnerStockLotPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerStockLotPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.BeforeID,
+	)
+	var lots []byte
+	err := row.Scan(&lots)
+	return lots, err
 }
 
 const publicCataloguePage = `-- name: PublicCataloguePage :one

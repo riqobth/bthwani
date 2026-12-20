@@ -93,6 +93,33 @@ async function verify(){
   await page.getByText(new RegExp('مرجع الاستلام · '+deliveryReference)).waitFor();
   await page.getByRole('button',{name:'البحث في استلامات الدفعات',exact:true}).click();
   console.log('PASS store-wide lot search finds the recorded receipt');
+  if(!branchName){
+   const lotPanel=page.getByTestId('stock-lot-panel');
+   await lotPanel.getByRole('button',{name:'أرصدة الدفعات المسجلة',exact:true}).click();
+   await lotPanel.getByRole('button',{name:'تحديث أرصدة الدفعات',exact:true}).click();
+   const lotRow=lotPanel.getByText(/^LOT-BROWSER · 1 /).first().locator('..');
+   await lotRow.getByRole('button',{name:'تسجيل خفض الدفعة',exact:true}).click();
+   await lotPanel.getByRole('button',{name:'مراجعة خفض الدفعة',exact:true}).click();
+   const adjustPath=/\/stock\/lot-adjustments$/;
+   let writes=0,original;
+   await page.route(adjustPath,async route=>{
+    writes++;original=route.request().postDataJSON();
+    const response=await route.fetch();assert.equal(response.status(),200);await route.abort();
+   });
+   await lotPanel.getByRole('button',{name:'تأكيد خفض الدفعة',exact:true}).click();
+   await lotPanel.getByText('النتيجة غير مؤكدة. أعد التحقق من العملية نفسها.',{exact:true}).waitFor();
+   await page.unroute(adjustPath);
+   await page.reload();panel=await inspect();
+   const restored=page.getByTestId('stock-lot-panel');
+   await restored.getByRole('button',{name:'أرصدة الدفعات المسجلة',exact:true}).click();
+   const replay=page.waitForResponse(r=>adjustPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
+   await restored.getByRole('button',{name:'إعادة التحقق من تعديل الدفعة',exact:true}).click();
+   const response=await replay;assert.equal(response.status(),200);
+   assert.deepEqual(response.request().postDataJSON(),original);assert.equal(writes,1);
+   await restored.getByText('سُجّل خفض رصيد الدفعة. حدّث الأرصدة للاطلاع على النتيجة.',{exact:true}).waitFor();
+   await panel.getByRole('button',{name:'عرض أوامر الشراء',exact:true}).click();
+   console.log('PASS lot adjustment recovers the original request after a lost response');
+  }
   const receivedRow=panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).locator('..');
   await receivedRow.getByRole('button',{name:'تسجيل رفض تسليم',exact:true}).click();
   await panel.getByLabel('الكمية',{exact:true}).fill('1');
