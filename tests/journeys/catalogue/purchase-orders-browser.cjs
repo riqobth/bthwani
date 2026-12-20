@@ -83,6 +83,33 @@ async function verify(){
   await panel.getByRole('button',{name:'عرض دفعات الاستلام',exact:true}).click();
   await panel.getByText(new RegExp('LOT-BROWSER · 1 · 2090-12-31 · '+deliveryReference)).waitFor();
   console.log('PASS purchase lot receipt and lost-response recovery');
+  const receivedRow=panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).locator('..');
+  await receivedRow.getByRole('button',{name:'تسجيل رفض تسليم',exact:true}).click();
+  await panel.getByLabel('الكمية',{exact:true}).fill('1');
+  await panel.getByLabel('مرجع التسليم',{exact:true}).fill('رفض-اختبار');
+  await panel.getByLabel('سبب رفض التسليم',{exact:true}).fill('تالف');
+  const rejectPath=/\/purchase-orders\/[^/]+\/rejections$/;
+  let rejectedInput,rejectedResult;
+  await page.route(rejectPath,async route=>{
+   if(route.request().method()!=='POST'){await route.continue();return}
+   rejectedInput=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);
+   rejectedResult=await response.json();await route.abort();
+  });
+  await panel.getByRole('button',{name:'مراجعة رفض التسليم',exact:true}).click();
+  await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
+  await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
+  await page.unroute(rejectPath);
+  await page.reload();panel=await inspect();
+  const rejectReplay=page.waitForResponse(r=>rejectPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
+  await panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true}).click();
+  const replayedReject=await rejectReplay;
+  assert.equal(replayedReject.status(),200);
+  assert.deepEqual(replayedReject.request().postDataJSON(),rejectedInput);
+  assert.deepEqual(await replayedReject.json(),rejectedResult);
+  await panel.getByText('سُجّل رفض التسليم دون إضافة المخزون.',{exact:true}).waitFor();
+  await panel.getByText('رفض-اختبار · 1 · تالف',{exact:true}).waitFor();
+  console.log('PASS rejected delivery is recovered without receiving stock');
   const purchased=panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3'));
   await purchased.locator('..').getByRole('button',{name:'إلغاء المتبقي',exact:true}).click();
   const cancelPath=/\/purchase-orders\/[^/]+\/cancel$/;

@@ -215,3 +215,12 @@ SELECT inventory.purchase_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store
 SELECT inventory.cancel_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,
  sqlc.arg(target_stock)::uuid,sqlc.arg(expected_units)::integer)::jsonb AS cancellation;
+
+-- name: RejectPurchaseDelivery :one
+SELECT inventory.reject_purchase_delivery(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(target_stock)::uuid,sqlc.arg(units)::integer,sqlc.arg(reference)::text,sqlc.arg(reason)::text)::jsonb AS rejection;
+
+-- name: PurchaseRejectionPage :one
+SELECT inventory.purchase_rejection_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS rejections;

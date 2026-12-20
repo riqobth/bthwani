@@ -856,6 +856,32 @@ func (q *Queries) PurchaseOrderPage(ctx context.Context, arg PurchaseOrderPagePa
 	return result, err
 }
 
+const purchaseRejectionPage = `-- name: PurchaseRejectionPage :one
+SELECT inventory.purchase_rejection_page($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS rejections
+`
+
+type PurchaseRejectionPageParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	OrderKey    pgtype.UUID
+	BeforeKey   pgtype.UUID
+}
+
+func (q *Queries) PurchaseRejectionPage(ctx context.Context, arg PurchaseRejectionPageParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, purchaseRejectionPage,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.BeforeKey,
+	)
+	var rejections []byte
+	err := row.Scan(&rejections)
+	return rejections, err
+}
+
 const receiveBranchStock = `-- name: ReceiveBranchStock :one
 SELECT inventory.receive_branch_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -1030,6 +1056,41 @@ func (q *Queries) RecordStockShipment(ctx context.Context, arg RecordStockShipme
 	var result []byte
 	err := row.Scan(&result)
 	return result, err
+}
+
+const rejectPurchaseDelivery = `-- name: RejectPurchaseDelivery :one
+SELECT inventory.reject_purchase_delivery($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::integer,$8::text,$9::text)::jsonb AS rejection
+`
+
+type RejectPurchaseDeliveryParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	OrderKey    pgtype.UUID
+	RequestKey  pgtype.UUID
+	TargetStock pgtype.UUID
+	Units       int32
+	Reference   string
+	Reason      string
+}
+
+func (q *Queries) RejectPurchaseDelivery(ctx context.Context, arg RejectPurchaseDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, rejectPurchaseDelivery,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.OrderKey,
+		arg.RequestKey,
+		arg.TargetStock,
+		arg.Units,
+		arg.Reference,
+		arg.Reason,
+	)
+	var rejection []byte
+	err := row.Scan(&rejection)
+	return rejection, err
 }
 
 const requestCataloguePromotion = `-- name: RequestCataloguePromotion :one

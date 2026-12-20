@@ -3007,6 +3007,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/purchase-orders/{orderId}/rejections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListStoreItemPurchaseDeliveryRejections"];
+        put?: never;
+        /** @description Cancel the unreceived remainder. Repeating the same request is safe. */
+        post: operations["RejectStoreItemPurchaseDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stores/{id}/items/{itemId}/purchase-orders/{orderId}/cancel": {
         parameters: {
             query?: never;
@@ -5599,6 +5616,30 @@ export interface components {
             /** Format: uuid */
             supplierId: string;
             lines: components["schemas"]["PurchaseBatchInputLine"][];
+        };
+        PurchaseDeliveryRejectionInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            reason: string;
+        };
+        PurchaseDeliveryRejection: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            stockId: string;
+            /** Format: int32 */
+            quantity: number;
+            reference: string;
+            reason: string;
+            /** Format: date-time */
+            recordedAt: string;
         };
         PurchaseBatchLine: {
             /** Format: uuid */
@@ -21418,6 +21459,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockReceipt"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListStoreItemPurchaseDeliveryRejections: {
+        parameters: {
+            query?: {
+                before?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDeliveryRejection"][];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflicting state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RejectStoreItemPurchaseDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseDeliveryRejectionInput"];
+            };
+        };
+        responses: {
+            /** @description Recorded result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseDeliveryRejection"];
                 };
             };
             /** @description Invalid input */

@@ -183,3 +183,5 @@ export type CaptainMaintenanceReminder=components['schemas']['CaptainMaintenance
 export type UpdateCaptainMaintenanceReminderInput=components['schemas']['UpdateCaptainMaintenanceReminderInput'];
 export type PurchaseLot=components['schemas']['PurchaseLot'];
 export type PurchaseLotInput=components['schemas']['PurchaseLotInput'];
+export type PurchaseDeliveryRejectionInput=components['schemas']['PurchaseDeliveryRejectionInput'];
+export type PurchaseDeliveryRejection=components['schemas']['PurchaseDeliveryRejection'];

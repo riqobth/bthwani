@@ -852,6 +852,18 @@ try:
     winner=delivery if results[0][0]==200 else {**delivery,'requestId':results[1][1]['requestId'],'reference':'purchase-race-2'}
     check('purchase receipt replays exactly',receive_purchase(winner)[0]==200 and
      receive_purchase({**winner,'quantity':1})[0]==409)
+    rejection_path=purchase_path+'/'+po['id']+'/rejections'
+    rejection={'requestId':str(uuid.uuid4()),'stockId':po['stockId'],'quantity':1,'reference':'رفض API','reason':'تالف'}
+    def reject_delivery(body,who=a):return call(url,rejection_path,'POST',body,token(who[1]))
+    available_before=get(item_path+'/stock',a[1])[1]['availableQty']
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     rejected=list(pool.map(reject_delivery,[rejection,rejection]))
+    available_after=get(item_path+'/stock',a[1])[1]['availableQty']
+    check('concurrent purchase rejection replays without changing stock',
+     rejected[0]==rejected[1] and rejected[0][0]==200 and available_after==available_before)
+    check('purchase rejection rejects changed intent and other owners',reject_delivery({**rejection,'reason':'مختلف'})[0]==409 and
+     reject_delivery(rejection,b)[0]==404 and get(rejection_path,b[1])[0]==404 and
+     get(rejection_path,a[1])==(200,[rejected[0][1]]))
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/purchase-orders-browser.cjs'],
      input=json.dumps([url,a[2],a[3],'متجر سريع',item_id,'خبز بر']),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain purchase receipt',sql('SELECT count(*) FROM inventory.purchase_order_receipts')=='2')

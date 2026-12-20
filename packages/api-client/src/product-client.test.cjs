@@ -2834,3 +2834,20 @@ test('purchase batch readback validates cancelled quantities',async()=>{
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('purchase delivery rejection validates intent and scoped receipts',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const input={requestId:id,stockId:id,quantity:2,reference:'شحنة',reason:'تالف'};
+ const receipt={...input,orderId:id,recordedAt:'2026-12-20T00:00:00Z'};
+ try{
+  const api=client('browser'),requests=fixture(receipt);
+  await assert.rejects(api.rejectPurchaseDelivery(browser,7,8,id,{...input,reason:' '}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.rejectPurchaseDelivery(browser,7,8,id,input),receipt);
+  fixture([receipt]);assert.deepEqual(await api.purchaseDeliveryRejections(browser,7,8,id),[receipt]);
+  fixture([{...receipt,orderId:'22222222-2222-4222-8222-222222222222'}]);
+  await assert.rejects(api.purchaseDeliveryRejections(browser,7,8,id),rejected(503));
+  fixture({...receipt,quantity:3});
+  await assert.rejects(api.rejectPurchaseDelivery(browser,7,8,id,input),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

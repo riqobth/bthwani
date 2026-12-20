@@ -249,6 +249,10 @@ export function useMerchantCatalog({
     return purchaseOrderSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
   const purchases:PurchaseActions={
+    rejections:async(itemId,orderId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseDeliveryRejections(session,selected.id,itemId,orderId,before);
+    },
     lots:async(itemId,before)=>{
       if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
       return client.purchaseLots(session,selected.id,itemId,before);
@@ -283,6 +287,7 @@ export function useMerchantCatalog({
        if(command.kind==='create')await client.createPurchaseOrder(session,command.storeId,command.itemId,command.input);
        else if(command.kind==='supplier')await client.createSupplier(session,command.storeId,command.input);
        else if(command.kind==='supplier-status')await client.setSupplierActive(session,command.storeId,command.input.supplierId,command.input.revision,command.input.active);
+       else if(command.kind==='reject')await client.rejectPurchaseDelivery(session,command.storeId,command.itemId,command.orderId,command.input);
        else if(command.kind==='cancel')await client.cancelPurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
        else{
         if(command.lot)await client.receivePurchaseLot(session,command.storeId,command.itemId,command.orderId,{...command.input,...command.lot});

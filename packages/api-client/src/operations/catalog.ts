@@ -7,6 +7,7 @@ StockTransferInput,
 StockCountInput,
 StockReceiptInput,
 PurchaseOrderInput,
+PurchaseDeliveryRejectionInput,
 SupplierInput,
 StockShipmentInput,
 UpdateCatalogItemInput,
@@ -22,6 +23,7 @@ isNonNilUuid,
 nonnegativeMinor,
 record,
 storeId,
+validDraftText,
 } from "../validation/primitives";
 import {
 parseStockDetail,
@@ -113,6 +115,25 @@ export function catalogOperations(context: ClientContext) {
       const order=parsePurchaseOrder(r.data);
       if(order.storeId!==id||order.itemId!==itemId||order.requestId!==body.requestId||order.supplier!==body.supplier||order.quantity!==body.quantity||order.supplierId!==body.supplierId)throw new ServiceError(503);
       return order;
+    }),
+    purchaseDeliveryRejections:(s:Session,id:number,itemId:number,orderId:string,before?:string)=>bounded(async signal=>{
+      if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
+      const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/rejections',{
+       signal,headers:headers(s),params:{path:{id,itemId,orderId},query:{before}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>100||r.data.some(v=>!validRejection(v)||v.orderId!==orderId||v.requestId===before)||
+       new Set(r.data.map(v=>v.requestId)).size!==r.data.length)throw new ServiceError(503);
+      return r.data;
+    }),
+    rejectPurchaseDelivery:(s:Session,id:number,itemId:number,orderId:string,body:PurchaseDeliveryRejectionInput)=>bounded(async signal=>{
+      if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||!validRejectionInput(body))throw new ServiceError(400);
+      const r=await api.POST('/stores/{id}/items/{itemId}/purchase-orders/{orderId}/rejections',{
+       signal,headers:writeHeaders(s),params:{path:{id,itemId,orderId}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const out=r.data;
+      if(!validRejection(out)||out.orderId!==orderId||out.requestId!==body.requestId||out.stockId!==body.stockId||
+       out.quantity!==body.quantity||out.reference!==body.reference||out.reason!==body.reason)throw new ServiceError(503);
+      return out;
     }),
     cancelPurchaseOrder:(s:Session,id:number,itemId:number,orderId:string,body:{requestId:string;stockId:string;quantity:number})=>bounded(async(signal)=>{
       if(!storeId(id)||!storeId(itemId)||!isNonNilUuid(orderId)||!record(body)||Object.keys(body).length!==3||
@@ -379,4 +400,18 @@ export function catalogOperations(context: ClientContext) {
         return saved;
       }),
   };
+}
+
+function rejectionText(v:unknown,max:number):v is string{
+ return typeof v==='string'&&v.length>0&&Array.from(v).length<=max&&v.trim()===v&&validDraftText(v);
+}
+export function validRejectionInput(v:unknown):v is PurchaseDeliveryRejectionInput{
+ return record(v)&&Object.keys(v).length===5&&isNonNilUuid(v.requestId)&&isNonNilUuid(v.stockId)&&
+  typeof v.quantity==='number'&&Number.isSafeInteger(v.quantity)&&v.quantity>0&&v.quantity<=2147483647&&
+  rejectionText(v.reference,120)&&rejectionText(v.reason,240);
+}
+function validRejection(v:unknown):v is import('../contracts').PurchaseDeliveryRejection{
+ if(!record(v)||Object.keys(v).length!==7||!isNonNilUuid(v.orderId)||typeof v.recordedAt!=='string'||!Number.isFinite(Date.parse(v.recordedAt)))return false;
+ const {orderId:_orderId,recordedAt:_recordedAt,...input}=v;
+ return validRejectionInput(input);
 }
