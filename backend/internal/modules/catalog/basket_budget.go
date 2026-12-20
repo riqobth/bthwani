@@ -45,7 +45,7 @@ func decodeBudgetPreview(r *http.Request) (httpapi.BudgetPreviewInput, bool) {
 			return input, false
 		}
 		id, validID := httpapi.ParseStrictInt64(fields["itemId"], 1, maxBudgetMinor)
-		qty, validQty := httpapi.ParseStrictInt64(fields["quantity"], 1, 10000)
+		qty, validQty := httpapi.ParseStrictInt32(fields["quantity"], 1, 10000)
 		if !validID || !validQty || seen[id] {
 			return input, false
 		}
