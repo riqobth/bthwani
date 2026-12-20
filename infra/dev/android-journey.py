@@ -36,13 +36,14 @@ def find(nodes, label, package, clickable=False):
 
 
 def missing_native_module(nodes, package):
-    for node in nodes:
-        if node.get("package") != package:
-            continue
-        for text in (node.get("text", ""), node.get("content-desc", "")):
-            match = re.search(r"Cannot find native module ['\"]([A-Za-z0-9_.]+)['\"]", text)
-            if match:
-                return match.group(1)
+    app_text = [text for node in nodes if node.get("package") == package
+                for text in (node.get("text", ""), node.get("content-desc", ""))]
+    if "Uncaught Error" not in app_text:
+        return None
+    for text in app_text:
+        match = re.search(r"Cannot find native module ['\"]([A-Za-z0-9_.]+)['\"]", text)
+        if match:
+            return match.group(1)
     return None
 
 
