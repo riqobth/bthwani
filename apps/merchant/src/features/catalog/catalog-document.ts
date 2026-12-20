@@ -8,6 +8,7 @@ export type CatalogDocumentRow = {
   currency: string;
   stockQty: number;
   available: boolean;
+  gtin?: string;
 };
 
 // Accept a bounded UTF-8 CSV with quoted fields and escaped quotes.
@@ -43,8 +44,9 @@ export function parseCatalogDocument(text: string): CatalogDocumentRow[] {
   if (field || row.length || closed) finishRow();
   const header = rows.shift();
   const expected = ['title', 'unit', 'priceMinor', 'currency', 'stockQty'];
-  const extended=header?.length===6&&header[5]==='available';
-  if (!header || (header.length !== expected.length&&!extended) || expected.some((v,i)=>header[i]!==v) || !rows.length)
+  const extended=header?.[5]==='available';
+  const barcode=header?.[extended?6:5]==='gtin';
+  if (!header || header.length !== expected.length+Number(extended)+Number(barcode) || expected.some((v,i)=>header[i]!==v) || !rows.length)
     throw new Error('header');
   const validText = (s: string, max: number) =>
     !!s && s.trim() === s && Array.from(s).length <= max &&
@@ -57,12 +59,16 @@ export function parseCatalogDocument(text: string): CatalogDocumentRow[] {
     return n;
   };
   return rows.map(fields => {
-    const [title, unit, price, currency, stock,available] = fields;
-    if (fields.length !== (extended?6:5) || (extended&&available!=='true'&&available!=='false') || title === undefined || unit === undefined ||
+    const [title, unit, price, currency, stock] = fields;
+    const available=extended?fields[5]:undefined;
+    const gtin=barcode?fields[extended?6:5]:undefined;
+    if (fields.length !== header.length || (extended&&available!=='true'&&available!=='false') ||
+        (gtin!==undefined&&gtin!==''&&!/^(?:[0-9]{8}|[0-9]{12}|[0-9]{13}|[0-9]{14})$/.test(gtin)) || title === undefined || unit === undefined ||
         price === undefined || currency === undefined || stock === undefined ||
         !validText(title, 120) || !validText(unit, 40) || !/^[A-Z]{3}$/.test(currency))
       throw new Error('fields');
     return { title, unit, priceMinor: integer(price, Number.MAX_SAFE_INTEGER),
-      currency, stockQty: integer(stock, 2147483647),available:extended?available==='true':true };
+      currency, stockQty: integer(stock, 2147483647),available:extended?available==='true':true,
+      ...(gtin?{gtin}:{}) };
   });
 }

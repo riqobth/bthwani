@@ -4,6 +4,18 @@ const path = require('node:path');
 const { parseCatalogDocument, catalogTemplate } = require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,
   'apps/merchant/src/features/catalog/catalog-document.js'));
 const header = 'title,unit,priceMinor,currency,stockQty';
+test('reads optional barcode cells without losing leading zeros',()=>{
+  assert.deepEqual(parseCatalogDocument(header+',available,gtin\na,b,1,YER,2,false,012345678905\n'),[
+    {title:'a',unit:'b',priceMinor:1,currency:'YER',stockQty:2,available:false,gtin:'012345678905'}
+  ]);
+  assert.deepEqual(parseCatalogDocument(header+',gtin\na,b,1,YER,2,\n'),[
+    {title:'a',unit:'b',priceMinor:1,currency:'YER',stockQty:2,available:true}
+  ]);
+  for(const suffix of [',gtin,available\na,b,1,YER,2,01234567,true',
+    ',gtin\na,b,1,YER,2,1.234e11',',gtin\na,b,1,YER,2,123']) {
+    assert.throws(()=>parseCatalogDocument(header+suffix));
+  }
+});
 test('downloadable template is directly importable', () => {
   assert.deepEqual(parseCatalogDocument(catalogTemplate), [
     { title: 'خبز عربي', unit: 'رغيف', priceMinor: 250, currency: 'YER', stockQty: 10, available: true }

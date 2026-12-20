@@ -104,6 +104,35 @@ async function run(){
   assert.equal(await add.isEnabled(),true);
   await m.getByRole('button',{name:'إغلاق استيراد المستند',exact:true}).click();
   assert.equal(writes,5);
+  // Barcode preflight distinguishes a failed lookup from an unused code.
+  const existing=items.find(i=>i.title==='خبز تجريبي');
+  await request(m,origins.merchant,'PUT','/stores/'+store.id+'/items/'+existing.id+'/gtin',
+   {expected:'',gtin:'05901234123457'});
+  await m.getByRole('button',{name:'اختيار مستند أصناف',exact:true}).click();
+  const barcodeChooser=m.waitForEvent('filechooser');
+  await m.getByRole('button',{name:'اختيار ملف الأصناف',exact:true}).click();
+  await (await barcodeChooser).setFiles({name:'barcodes.csv',mimeType:'text/csv',buffer:Buffer.from(
+   'title,unit,priceMinor,currency,stockQty,gtin\nخبز مطابق,رغيف,250,YER,1,5901234123457\nصنف باركود جديد,حبة,100,YER,2,012345678905\n')});
+  let failedLookup=false;
+  await m.route('**/stores/'+store.id+'/gtin/*',async route=>{
+   if(!failedLookup){failedLookup=true;await route.fulfill({status:503,body:'{}'});}
+   else await route.continue();
+  });
+  await m.getByRole('button',{name:'فحص الباركودات في المتجر',exact:true}).click();
+  await m.getByText('تعذّر الفحص. أعد المحاولة.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'فحص الباركودات في المتجر',exact:true}).click();
+  await m.getByText('الباركود مرتبط بأصناف موجودة. راجعها قبل إنشاء صنف جديد.',{exact:true}).waitFor();
+  assert.equal(await m.getByRole('button',{name:/^1 — خبز مطابق/}).isDisabled(),true);
+  await m.getByRole('button',{name:/^2 — صنف باركود جديد/}).click();
+  await m.getByRole('button',{name:'تعبئة نموذج صنف واحد',exact:true}).click();
+  await m.getByRole('button',{name:'تأكيد تعبئة النموذج',exact:true}).click();
+  await m.getByRole('button',{name:'إضافة منتج',exact:true}).click();
+  await m.getByRole('button',{name:'حفظ الباركود',exact:true}).waitFor();
+  assert.equal(await m.getByLabel('باركود المنتج').inputValue(),'00012345678905');
+  await m.getByRole('button',{name:'حفظ الباركود',exact:true}).click();
+  await m.getByText('حُفظ الباركود.',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إغلاق',exact:true}).click();
+  await m.unroute('**/stores/'+store.id+'/gtin/*');
   await m.getByRole('button',{name:'تحضير تصدير الكتالوج',exact:true}).click();
   const download=m.waitForEvent('download');
   await m.getByRole('button',{name:'تنزيل أو مشاركة الملف 1 من 1',exact:true}).click();

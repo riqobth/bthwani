@@ -39,7 +39,7 @@ export function GTINLookup({access,items,onStock,canOpenStock=true}:{access:GTIN
  </Card>;
 }
 
-export function GTINEditor({access,itemId,onClose}:{access:GTINAccess;itemId:number;onClose:()=>void}){
+export function GTINEditor({access,itemId,initialCode='',onClose}:{access:GTINAccess;itemId:number;initialCode?:string;onClose:()=>void}){
  const [original,setOriginal]=useState<string>();
  const [value,setValue]=useState('');
  const [message,setMessage]=useState('');
@@ -50,10 +50,10 @@ export function GTINEditor({access,itemId,onClose}:{access:GTINAccess;itemId:num
  const load=useCallback(async()=>{
   setBusy(true);setMessage('');
   try{const code=await client.ownerGTIN(session,storeId,itemId);
-   if(mounted.current){setOriginal(code);setValue(code)}}
+   if(mounted.current){setOriginal(code);setValue(code||initialCode)}}
   catch{if(mounted.current)setMessage('تعذّرت قراءة الباركود الحالي.');}
   finally{if(mounted.current)setBusy(false)}
- },[client,session,storeId,itemId]);
+ },[client,session,storeId,itemId,initialCode]);
  useEffect(()=>{void load()},[load]);
  async function save(clear=false){
   const code=clear?'':normalizeGTIN(value);
