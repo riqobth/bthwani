@@ -68,6 +68,7 @@ class RuntimeJourneysTest(unittest.TestCase):
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",
                      "apps/customer/src/features/addresses/ServiceAddressChoices.tsx",
+                     "apps/captain/src/features/delivery/transport-directions.ts",
                      "apps/customer/src/features/logistics/ParcelsPanel.tsx",
                      "backend/database/migrations/00113_parcel_request_identity.sql",
                      "backend/database/migrations/00114_parcel_submission_readback.sql",

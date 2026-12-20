@@ -1,6 +1,6 @@
 import {useState} from 'react';
-import {Linking} from 'react-native';
-import {directionsUrl,missionDestination} from './mission-directions';
+import {missionDestination} from './mission-directions';
+import {DirectionsButton} from './DirectionsButton';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
@@ -26,15 +26,8 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
  const [show,setShow]=useState(false);
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
- const [directionsFor,setDirectionsFor]=useState<string>();
- const [directionsError,setDirectionsError]=useState('');
  const destination=missionDestination(task);
- const directionKey=destination?task.stage+':'+destination:undefined;
- function openDirections(){
-  if(!destination||!directionKey||directionsFor!==directionKey||busy)return;
-  setDirectionsFor(undefined);setDirectionsError('');
-  void Linking.openURL(directionsUrl(destination)).catch(()=>setDirectionsError('تعذّر فتح الخرائط. يمكنك استخدام العنوان الظاهر في المهمة.'));
- }
+ const directionKey=destination?task.orderId+':'+task.stage+':'+destination:undefined;
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
  return <Card elevated={stage!=='offered'} gap="lg">
@@ -82,14 +75,8 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
     </Stack>
    </Stack>:null}
   </Stack>:null}
-  {!simulation&&destination&&directionKey?<Stack gap="sm">
-   {directionsFor===directionKey?<>
-    <Body>سيُرسل عنوان الوجهة إلى خرائط Google لعرض الاتجاهات. هل تريد المتابعة؟</Body>
-    <Button disabled={busy} onPress={openDirections}>مشاركة العنوان وفتح الخرائط</Button>
-    <Button variant="ghost" onPress={()=>setDirectionsFor(undefined)}>إلغاء</Button>
-   </>:<Button variant="secondary" disabled={busy} onPress={()=>{setDirectionsError('');setDirectionsFor(directionKey)}}>الاتجاهات إلى {stage==='authorized'?'نقطة الاستلام':'نقطة التسليم'}</Button>}
-   {directionsError?<Banner tone="warning" role="status">{directionsError}</Banner>:null}
-  </Stack>:null}
+  {!simulation&&destination&&directionKey?<DirectionsButton context={directionKey} destination={destination}
+   busy={busy} label={'الاتجاهات إلى '+(stage==='authorized'?'نقطة الاستلام':'نقطة التسليم')}/>:null}
   {!simulation&&(stage==='authorized'||stage==='picked_up')?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>
     <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>

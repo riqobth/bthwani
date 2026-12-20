@@ -1,4 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
+import { DirectionsButton } from '../delivery/DirectionsButton';
+import { rideDestination } from '../delivery/transport-directions';
 import {
   type CaptainRide,
   type RideStatus,
@@ -64,6 +66,7 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
 
   function renderRide(ride: CaptainRide) {
     const step = nextAction[ride.status];
+    const destination = rideDestination(ride);
     return (
       <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
@@ -75,6 +78,8 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
         </Row>
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
+        {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
+          destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
         {step ? (
           <Button
             compact

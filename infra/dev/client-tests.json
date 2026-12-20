@@ -5,6 +5,7 @@
     "packages/api-client/src/delivery-code.test.cjs",
     "apps/captain/src/features/delivery/mission-priority.test.cjs",
     "apps/captain/src/features/delivery/mission-directions.test.cjs",
+    "apps/captain/src/features/delivery/transport-directions.test.cjs",
     "apps/captain/src/features/delivery/mission-history-search.test.cjs",
     "apps/captain/src/features/delivery/stop-location.test.cjs",
     "packages/api-client/src/product-client.test.cjs",

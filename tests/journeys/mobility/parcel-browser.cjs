@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const {verifyDirections}=require('./directions.cjs');
 const {readFileSync}=require('node:fs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
@@ -127,7 +128,10 @@ async function verify(){
   await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();
   assert.equal(await panel.getByText('المستلم: مستلم تجريبي',{exact:true}).count(),0);
   assert.equal(await panel.getByText('من: شارع استلام اختبار',{exact:true}).count(),0);
+  assert.equal(await panel.getByRole('button',{name:'الاتجاهات إلى نقطة الاستلام',exact:true}).count(),0);
   for(const action of ['قبول الطرد','تأكيد الاستلام','تأكيد التسليم']){
+   if(action==='تأكيد الاستلام') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة الاستلام','شارع استلام اختبار');
+   if(action==='تأكيد التسليم') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
    const control=panel.getByRole('button',{name:action,exact:true});
    await control.click();
    await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();

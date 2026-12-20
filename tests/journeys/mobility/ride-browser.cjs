@@ -1,5 +1,6 @@
 // Run against the isolated synthetic preview. Input contains origins and role credentials.
 const assert = require('node:assert/strict');
+const {verifyDirections} = require('./directions.cjs');
 const {readFileSync} = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const {launchBrowser} = require('../_shared/browser-launch.cjs');
@@ -93,6 +94,9 @@ async function verify() {
         assert.equal(await card.getByText('من: نقطة اختبار '+marker,{exact:true}).count(),0);
         assert.equal(await card.getByText('إلى: وجهة اختبار '+marker,{exact:true}).count(),0);
       }
+      if(status==='assigned') assert.equal(await card.getByRole('button',{name:'الاتجاهات إلى نقطة الانطلاق',exact:true}).count(),0);
+      if(status==='arrived') await verifyDirections(driver,card,'الاتجاهات إلى نقطة الانطلاق',`نقطة اختبار ${marker}`);
+      if(status==='completed') await verifyDirections(driver,card,'الاتجاهات إلى الوجهة',`وجهة اختبار ${marker}`);
       const changed = driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${ride.id}/transition` && r.request().method()==='POST');
       await card.getByRole('button',{name:label,exact:true}).click();
       const result = await changed;
