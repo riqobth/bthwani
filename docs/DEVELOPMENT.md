@@ -26,6 +26,17 @@ Development Ready: reproducible build/run/test/restore; Product Ready: admitted 
 
 Apply verification effort by actual change impact and reversibility, not a fixed ceremony: local routine changes need focused checks; cross-domain, contract, persistent data, security and financial changes need affected-consumer, negative, concurrency and failure/recovery evidence and applicable review. Derive assertions from intended behavior and invariants, not merely observed implementation; prove significant checks can reject representative wrong behavior. Keep cheap feedback frequent, broaden verification when evidence is uncertain or impact grows, and never omit an applicable mandatory check for speed. Stop the affected integration if mandatory evidence fails or is missing; continue genuinely independent authorized work. Reuse the existing evidence model rather than creating a separate checklist authority.
 
+For governance audits, compare the approved main authorities with the exact
+candidate and identify which findings depend on unmerged changes. Trace each
+material claim through the role, contract, owning code and SQL, failure and
+readback paths. Record source inspection separately from executed evidence.
+Historical migration fixtures must run against their matching schema version.
+Use Spec Kit's specification, plan, tasks and consistency analysis in an
+isolated workspace when initialization would compete with repository policy.
+Record decisions at their existing owners and link evidence from the issue.
+A passing isolated migration run does not establish browser, device or release
+acceptance.
+
 For intelligence-related work, use the [intelligence reference](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md) as research input. Verify affected owner contracts, role isolation, failure recovery and operation without AI under the acceptance policy above. Evaluate provider quality and cost only when relevant and authorized. Historical acceptance examples do not establish current evidence.
 
 For platform-policy changes, verify the effective rule at its domain owner, authorized and denied changes, local Store constraints, and an ordinary staff journey that remains in its existing workspace. Verify historical commitments, concurrent changes and recovery where applicable. Check affected application readbacks and avoid duplicate write paths. Use existing domain evidence and proportionate checks without imposing a separate approval cycle on routine settings.

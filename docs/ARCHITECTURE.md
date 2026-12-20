@@ -289,6 +289,8 @@ Candidate boundaries, refined by actual rules and dependencies:
 - Finance: exact financial effects, agreement terms/consent, funding, holds, allocations, collection, reconciliation, settlement and reversal. A qualified adopted ledger may own postings; finance owns policy, not a parallel writable balance. No float for money.
 - Communications, notification delivery, support, content/promotions, derived analytics and optional intelligence as needed. FieldMarketer/referral rewards and classifieds deferred; ordinary commerce promotions independent.
 
+The current Go catalogue module exposes stock operations through the catalogue interface, while the inventory SQL schema owns stock, reservations and movements. Keep inventory writes in the inventory SQL functions. Move the Go adapter only when a cohesive inventory consumer warrants it, preserving the contract and avoiding a second writer. Fleet vehicle and inspection operations currently live in Fulfillment. Inspection records are observations tied to the submitted vehicle revision, not roadworthiness or dispatch authorization. Communication projections currently include Commerce order messages. Allocate further communication or fleet responsibilities by their actual lifecycle and permissions before extracting modules.
+
 API consumers (technical clients, not necessarily Customer actors) use authorized contracts, never backend internals or other apps. Use the canonical [product vocabulary](PRODUCT.md#product-vocabulary) for domain and contract terminology; preserve role, identity and resource distinctions. A domain exports a deliberately small interface; only its owner writes authoritative data, with explicit cross-owner transaction coordination. Platform primitives and bootstrap do not own business decisions. No private cross-domain imports, cycles, hidden cross-owner writes or generic dumping grounds. Native import checks enforce what they can; semantic review covers what static tooling cannot. Temporary compatibility, caches and projections retain source ownership and purpose. Independent security checks at trust boundaries are legitimate defense in depth. Keep local tests beside their owners; cross-domain journeys only in shared tests.
 
 Finance owns cash collection, applicable handover postings, allocation and beneficiary settlement. Fulfillment owns delivery custody and supplies authorized delivery evidence. Platform Captains retain cash and replenish their internal balance through a verified official wallet. Coordinate coverage and collection with Finance without requiring a physical handover to BTHWANI. For models that require a handover, a clearing posting does not create a wallet hold or prove a Merchant payable was posted. Validate the collector model, original collection, any required handover, captured terms and prior postings before atomically recording an allocation once. Reconcile unknown outcomes by original reference and preserve separate custody and settlement readbacks.
@@ -405,6 +407,11 @@ simple rules and measured baselines. Add statistical methods or models only
 when they improve the task and satisfy the applicable privacy and cost controls.
 Core operation and recovery must work without a model. Search in the catalog
 ranks published offers using Arabic normalization and stable tie breaking.
+The current public item search matches title, unit and item ID. Owner-scoped
+GTIN lookup is a separate operation. Public barcode discovery requires its own
+publication and authorization checks. Evaluate bounded database search before
+expanding catalogue size; the current handler loads the Store's items before
+ranking them.
 No shared AI service or duplicate business authority is required.
 
 For forecasting or optimization, define the owner, objective, constraints and data provenance. Compare forecasts against a simple baseline on time-separated data, report uncertainty and monitor drift where applicable. A recommendation cannot commit stock, money or rights.
