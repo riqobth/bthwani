@@ -71,6 +71,8 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "backend/database/migrations/00113_parcel_request_identity.sql",
                      "backend/database/migrations/00114_parcel_submission_readback.sql",
                      "apps/customer/src/features/logistics/parcel-checkpoint.ts",
+                     "backend/database/migrations/00138_captain_transport_availability.sql",
+                     "backend/database/tests/captain_transport_availability.sql",
                      "tests/journeys/mobility/ride-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("mobility-logistics",))

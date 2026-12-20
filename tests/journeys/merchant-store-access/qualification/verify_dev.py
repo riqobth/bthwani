@@ -1201,12 +1201,20 @@ try:
           get(rides,customer)==(200,[]) and get(parcels,customer)==(200,[]))
     check('synthetic Captain admitted for ride qualification',
           call(url,'/operator/captains/3','PUT',{'active':True},token(operator))[0]==200)
+    check('synthetic Captain starts receiving offers',
+          call(url,'/captain/availability','PUT',{'revision':'1','minutes':60},token(operator))[0]==200)
     st,requested=call(url,rides,'POST',ride,token(customer))
     check('ride records an unassigned request',st==201 and requested['status']=='requested' and requested.get('captainPersonId') is None)
     ride_offer=next(x for x in get('/captain/rides',operator)[1] if x['id']==requested['id'])
     check('unassigned ride offer excludes private customer and address details',
           set(ride_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','vehicleClass','createdAt','updatedAt'} and
           ride_offer['pickupAreaName'] is not None)
+    check('stopping availability hides and rejects new ride offers',
+          call(url,'/captain/availability','PUT',{'revision':'2','minutes':0},token(operator))[0]==200 and
+          all(x['id']!=requested['id'] for x in get('/captain/rides',operator)[1]) and
+          call(url,f"/captain/rides/{requested['id']}/transition",'POST',{'revision':1,'action':'accept'},token(operator))[0]==409)
+    check('Captain can resume receiving offers',
+          call(url,'/captain/availability','PUT',{'revision':'3','minutes':60},token(operator))[0]==200)
     ride_id=requested['id']
     transition=f'/captain/rides/{ride_id}/transition'
     cancel=f'{rides}/{ride_id}/cancel'
@@ -1268,6 +1276,12 @@ try:
     check('Operator cannot bypass Captain custody',
           call(url,parcel_status,'POST',{'revision':2,'status':'delivered','operatorNote':''},token(operator))[0]==400 and
           get(receipt,customer)==(200,quoted))
+    check('stopping availability hides and rejects new parcel offers',
+          call(url,'/captain/availability','PUT',{'revision':'4','minutes':0},token(operator))[0]==200 and
+          all(x['id']!=parcel_id for x in get('/captain/parcels',operator)[1]) and
+          call(url,transition,'POST',{'revision':2,'action':'accept'},token(operator))[0]==409)
+    check('Captain resumes parcel offers',
+          call(url,'/captain/availability','PUT',{'revision':'5','minutes':60},token(operator))[0]==200)
     def accept_parcel(_):
      return call(url,transition,'POST',{'revision':2,'action':'accept'},token(operator))
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:

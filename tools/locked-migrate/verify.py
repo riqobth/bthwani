@@ -1091,6 +1091,56 @@ try:
         with (SOURCE.parent/"tests/ride_request_recovery.sql").open() as fixture:
             recovery=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
         check("Ride requests preserve identity, privacy and historical replay",recovery.returncode==0)
+        result=finish(start(migrations,138))
+        if result[0]: print("Captain transport availability migration diagnostic",result[2][-2000:],flush=True)
+        check("v138 installs Captain transport availability",result[0]==0 and version()=="138")
+        with (SOURCE.parent/"tests/captain_transport_availability.sql").open() as fixture:
+            availability=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("New offers require availability while assigned custody continues",availability.returncode==0)
+        # Observe acceptance waiting on a concurrent availability change.
+        sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
+            INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+              ('96611000-0000-4000-8000-000000000001',96611),
+              ('96612000-0000-4000-8000-000000000001',96612),
+              ('96613000-0000-4000-8000-000000000001',96613);
+            INSERT INTO operators.operators(id,person_id,state) VALUES (96613,96613,'active');
+            INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (96612,true,now()+interval '1 hour')""")
+        customer="'96611000-0000-4000-8000-000000000001'::uuid"
+        captain="'96612000-0000-4000-8000-000000000001'::uuid"
+        operator="'96613000-0000-4000-8000-000000000001'::uuid"
+        city=sql(f"SELECT geography.create_city({operator},'YE','Concurrency fixture')")
+        area=sql(f"SELECT geography.create_service_area({operator},{city},'Concurrency area')")
+        ride_id=int(json.loads(sql(f"SELECT mobility.request_ride({customer},{area},'pickup',{area},'dropoff','economy')"))["id"])
+        parcel_id=int(json.loads(sql(f"SELECT logistics.create_parcel_request({customer},{area},'pickup',{area},'dropoff','recipient','parcel')"))["id"])
+        sql(f"SELECT logistics.operator_update_parcel({parcel_id},1,'quoted',100,'YER','')")
+        psql=["docker","exec","-i","-e","PGAPPNAME=bthwani-availability-stop",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"]
+        stopping=sp.Popen(psql,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        accepting=None
+        try:
+            stopping.stdin.write(f"BEGIN; SELECT fulfillment.set_availability({captain},1,0);\n")
+            stopping.stdin.flush()
+            wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='bthwani-availability-stop' AND state='idle in transaction'")=="1")
+            assertion=f"""DO $test$ BEGIN
+              BEGIN PERFORM mobility.captain_transition_ride({captain},{ride_id},1,'accept');
+                RAISE EXCEPTION 'ride accepted after stop'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+              BEGIN PERFORM logistics.captain_transition_parcel({captain},{parcel_id},2,'accept');
+                RAISE EXCEPTION 'parcel accepted after stop'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+            END $test$;"""
+            accept_command=psql.copy()
+            accept_command[4]="PGAPPNAME=bthwani-availability-accept"
+            accepting=sp.Popen([*accept_command,"-c",assertion],stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='bthwani-availability-accept' AND wait_event_type='Lock'")=="1")
+            stopping.communicate("COMMIT;\n\\q\n",timeout=10)
+            accepting.communicate(timeout=10)
+            check("Concurrent stop serializes against ride and parcel acceptance",stopping.returncode==0 and accepting.returncode==0)
+            check("Rejected concurrent acceptances leave both offers unassigned",
+                  sql(f"SELECT status='requested' FROM mobility.rides WHERE id={ride_id}")=="t" and
+                  sql(f"SELECT status='quoted' FROM logistics.parcel_requests WHERE id={parcel_id}")=="t")
+        finally:
+            for process in (stopping,accepting):
+                if process and process.poll() is None:
+                    process.kill()
+                    process.communicate()
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.
