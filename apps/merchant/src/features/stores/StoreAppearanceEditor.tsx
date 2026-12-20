@@ -1,3 +1,4 @@
+import {CatalogExperience} from '../catalog/CatalogExperience';
 import {useEffect,useState} from 'react';
 import {defaultStoreAppearance,ServiceError,validStoreAppearance,type Session,type StoreAppearance,type StoreAppearanceState,type productClient} from '@bthwani/api-client';
 import {Badge,Banner,Body,Button,Card,Field,ItemTitle,Row} from '@bthwani/ui-expo/components';
@@ -5,6 +6,7 @@ import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {AccentPresets} from '../appearance/AccentPresets';
 
 export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnType<typeof productClient>;session:Session;id:number;name:string}){
+ const [preview,setPreview]=useState(false);
  const [data,setData]=useState<StoreAppearanceState>();
  const [draft,setDraft]=useState<StoreAppearance>(defaultStoreAppearance);
  const [message,setMessage]=useState('');
@@ -40,6 +42,9 @@ export function StoreAppearanceEditor({client,session,id,name}:{client:ReturnTyp
    <Field label="اللون بصيغة HEX" value={draft.accent} disabled={busy} autoCapitalize="characters" onChangeText={accent=>setDraft({...draft,accent:accent.toUpperCase()})}/>
    <AccentPresets value={draft.accent} disabled={busy} onSelect={accent=>setDraft({...draft,accent})}/>
    {validStoreAppearance(draft)?<><Body emphasis="strong">معاينة رأس المتجر</Body><StoreHeader name={name} subtitle="واجهة المتجر" appearance={draft}/></>:<Banner tone="warning" role="alert">أدخل لونًا بصيغة HEX صحيحة.</Banner>}
+   <Button disabled={!validStoreAppearance(draft)} onPress={()=>setPreview(true)}>تجربة واجهة المتجر</Button>
+   {preview&&validStoreAppearance(draft)?<CatalogExperience onClose={()=>setPreview(false)}
+    store={{name,appearance:draft}} item={{id:1,storeId:id,title:'منتج تجريبي',unit:'قطعة',priceMinor:250,currency:'YER',stockQty:12}}/>:null}
    <Button disabled={busy||!validStoreAppearance(draft)} variant="primary" onPress={()=>void change('save')}>حفظ المسودة</Button>
    <Button disabled={busy||data.state!=='draft'||dirty||data.revision==='0'} onPress={()=>void change('submit')}>إرسال للمراجعة</Button>
    {data.state==='draft'&&dirty?<Body color="muted">احفظ المسودة أولًا قبل الإرسال للمراجعة.</Body>:null}

@@ -1,12 +1,13 @@
+import {StoreHeader} from '@bthwani/ui-expo/store-header';
 import {useState} from 'react';
 import {Modal,ScrollView} from 'react-native';
-import {formatMoney,type Offer} from '@bthwani/api-client';
+import {formatMoney,type Offer,type StoreAppearance} from '@bthwani/api-client';
 import {Body,Button,Card,SectionTitle,Stack} from '@bthwani/ui-expo/components';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {createExperience,updateExperience} from '@bthwani/experience';
 
 /** Preview the current form values with the same product card used by Customer. */
-export function CatalogExperience({item,onClose}:{item:Offer;onClose:()=>void}){
+export function CatalogExperience({item,onClose,store}:{item:Offer;onClose:()=>void;store?:{name:string;appearance:StoreAppearance}}){
  const [details,setDetails]=useState(false);
  const [session,setSession]=useState(()=>createExperience('product'));
  const quantity=session.quantities[item.id]??0;
@@ -17,7 +18,8 @@ export function CatalogExperience({item,onClose}:{item:Offer;onClose:()=>void}){
  return <Modal visible transparent={false} onRequestClose={onClose}>
   <ScrollView contentContainerStyle={{padding:20,gap:16}}>
    <Stack gap="md">
-    <SectionTitle>تجربة المنتج</SectionTitle>
+    {store?<StoreHeader name={store.name} subtitle="واجهة المتجر" appearance={store.appearance}/>:null}
+    <SectionTitle>{store?'تجربة المتجر':'تجربة المنتج'}</SectionTitle>
     <Body color="muted">تجربة مؤقتة للسعر والكمية دون حجز المخزون.</Body>
     <OfferCard item={item} line={quantity?{raw:String(quantity),expected:item}:undefined} issue={undefined}
      busy={false} locked={false} limitReached={false}
