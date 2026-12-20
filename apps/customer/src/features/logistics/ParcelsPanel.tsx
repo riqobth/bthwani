@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
+import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import {
   ServiceError,
@@ -60,8 +61,50 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [trackingStale, setTrackingStale] = useState(false);
+  const [visible, setVisible] = useState(AppState.currentState === 'active');
+  const readGeneration = useRef(0);
+  const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') readGeneration.current++;
+      setVisible(state === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!visible || busy || loading || restoring || !hasActiveParcel) return;
+    const generation = ++readGeneration.current;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    async function poll() {
+      try {
+        const parcels = await client.customerParcels(session);
+        if (generation !== readGeneration.current) return;
+        setRows(parcels);
+        setTrackingStale(false);
+      } catch (e) {
+        if (generation !== readGeneration.current) return;
+        setTrackingStale(true);
+        if (e instanceof ServiceError && [401, 403].includes(e.status)) {
+          setRows(null);
+          return;
+        }
+      }
+      if (generation === readGeneration.current) timer = setTimeout(() => void poll(), 12000);
+    }
+    timer = setTimeout(() => void poll(), 12000);
+    return () => {
+      readGeneration.current++;
+      clearTimeout(timer);
+    };
+  }, [client, session, visible, busy, loading, restoring, hasActiveParcel]);
+
 
   const load = useCallback(async (message = '') => {
+    readGeneration.current++;
+    setTrackingStale(false);
     setLoading(true);
     setError('');
     try {
@@ -79,7 +122,8 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
       setDropoffAreaId(prev => prev === undefined ? (initialize ? firstArea?.serviceAreaId : undefined) :
         serviceAreas.some(area => area.serviceAreaId === prev) ? prev : undefined);
       setError(message);
-    } catch {
+    } catch (e) {
+      if (e instanceof ServiceError && [401, 403].includes(e.status)) setRows(null);
       setError('تعذّر تحميل طلبات الطرود.');
     } finally {
       setLoading(false);
@@ -109,6 +153,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   }, [scope]);
 
   const restore = useCallback(async (preferred?: string) => {
+    readGeneration.current++;
     setRestoring(true);
     setRecoveryMessage('');
     try {
@@ -168,6 +213,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
     setPending(intent);
     setRecoveryMessage('');
     sending.current = true;
+    readGeneration.current++;
     setBusy(true);
     setError('');
     setNotice('');
@@ -191,6 +237,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
 
   async function cancelParcel(row: ParcelRequest) {
     if (busy) return;
+    readGeneration.current++;
     setBusy(true);
     setError('');
     setNotice('');
@@ -285,6 +332,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
           <SectionTitle>طلبات الطرود السابقة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
+        {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? (
