@@ -522,6 +522,39 @@ func (q *Queries) PublicItemImagesFor(ctx context.Context, arg PublicItemImagesF
 	return images, err
 }
 
+const receiveBranchStock = `-- name: ReceiveBranchStock :one
+SELECT inventory.receive_branch_stock($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid,
+ $6::uuid,$7::integer,$8::text)::jsonb AS receipt
+`
+
+type ReceiveBranchStockParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	RequestKey  pgtype.UUID
+	Stock       pgtype.UUID
+	Branch      pgtype.UUID
+	Units       int32
+	Reference   string
+}
+
+func (q *Queries) ReceiveBranchStock(ctx context.Context, arg ReceiveBranchStockParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, receiveBranchStock,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.RequestKey,
+		arg.Stock,
+		arg.Branch,
+		arg.Units,
+		arg.Reference,
+	)
+	var receipt []byte
+	err := row.Scan(&receipt)
+	return receipt, err
+}
+
 const receiveStock = `-- name: ReceiveStock :one
 SELECT inventory.receive_stock($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,

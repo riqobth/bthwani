@@ -24903,6 +24903,7 @@
           "reference"
         ],
         "properties": {
+          "branchId": {"type": "string", "format": "uuid"},
           "requestId": {
             "type": "string",
             "format": "uuid"
@@ -24940,6 +24941,8 @@
           "availableAfter"
         ],
         "properties": {
+          "branchId": {"type": "string", "format": "uuid"},
+          "locationStockId": {"type": "string", "format": "uuid"},
           "requestId": {
             "type": "string",
             "format": "uuid"

@@ -13,11 +13,14 @@ function reference(v:unknown):v is string{
   Array.from(v).every(c=>{const n=c.codePointAt(0)??0;return n>=32&&!(n>=127&&n<=159)&&n!==65533});
 }
 export function validStockReceiptInput(value:unknown):value is StockReceiptInput{
- return record(value)&&Object.keys(value).length===4&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+ return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
+  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
   positive(value.quantity)&&reference(value.reference);
 }
 export function parseStockReceipt(value:unknown):StockReceipt{
- if(!record(value)||Object.keys(value).length!==9||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+ if(!record(value)||!(Object.keys(value).length===9&&value.branchId===undefined&&value.locationStockId===undefined||
+   Object.keys(value).length===11&&isNonNilUuid(value.branchId)&&isNonNilUuid(value.locationStockId)&&value.locationStockId!==value.stockId)||
+  !isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
   !storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.reference)||
   !qty(value.availableBefore)||!qty(value.availableAfter)||value.availableAfter-value.availableBefore!==value.quantity)fail();
  unit(value.unit);

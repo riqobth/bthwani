@@ -2087,6 +2087,17 @@ try:
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
+   branch_delivery={**delivery,'requestId':str(uuid.uuid4()),'branchId':branch,'reference':'branch-delivery'}
+   st,branch_receipt=receive(branch_delivery)
+   check('branch delivery is scoped and replayable',st==200 and branch_receipt['branchId']==branch and
+     branch_receipt['availableBefore']==2 and branch_receipt['availableAfter']==3 and receive(branch_delivery)==(st,branch_receipt))
+   check('branch delivery rejects conflicting scope and duplicate references',
+     receive({**branch_delivery,'branchId':str(uuid.uuid4())})[0] in (404,409) and
+     receive({**branch_delivery,'requestId':str(uuid.uuid4())})[0]==409 and receive(branch_delivery,b)[0]==404)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':

@@ -153,16 +153,16 @@ export function useMerchantCatalog({
     if(!nativeApi||!nativeIdentity)return null;
     return stockCountSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
   }
-  function receiptSlot(stockId:string){
+  function receiptSlot(stockId:string,branchId?:string){
     const scope=client&&session?client.context(session):undefined;
     if(!scope)return null;
-    if(isWeb)return stockReceiptSlot(scope,stockId,webStockTransferStorage);
+    if(isWeb)return stockReceiptSlot(scope,stockId,webStockTransferStorage,undefined,branchId);
     if(!nativeApi||!nativeIdentity)return null;
-    return stockReceiptSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+    return stockReceiptSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity),branchId);
   }
   const stockReceiving:StockReceivingActions={
-    recovery:(itemId,stockId)=>{
-      const slot=receiptSlot(stockId);
+    recovery:(itemId,stockId,branchId)=>{
+      const slot=receiptSlot(stockId,branchId);
       if(!slot)return "unverified";
       const pending=slot.read();
       if(pending==="unavailable")return "unavailable";
@@ -173,7 +173,7 @@ export function useMerchantCatalog({
       if(!client||!session||!selected||busy||logoutPending||input.stockId!==stockId||
         stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId||
         typeof stockDetail.result!=="object"||stockDetail.result.stockId!==stockId)throw new ServiceError(403);
-      const storeId=selected.id,slot=receiptSlot(stockId);
+      const storeId=selected.id,slot=receiptSlot(stockId,input.branchId);
       if(!slot)throw new ServiceError(403);
       const previous=slot.read();
       if(previous==="unavailable")throw new StockTransferStorageError();

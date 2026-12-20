@@ -5,21 +5,23 @@ import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {StockTransferStorageError} from './stock-transfer-slot';
 
 export type StockReceivingActions={
- recovery:(itemId:number,stockId:string)=>StockReceiptInput|'unverified'|'different-offer'|'unavailable'|null;
+ recovery:(itemId:number,stockId:string,branchId?:string)=>StockReceiptInput|'unverified'|'different-offer'|'unavailable'|null;
  receive:(itemId:number,stockId:string,input:StockReceiptInput)=>Promise<StockReceipt>;
 };
-export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:StockDetail;actions:StockReceivingActions;busy:boolean;onReload:()=>void}){
+type ReceivingDetail=Pick<StockDetail,'itemId'|'stockId'|'unit'|'availableQty'>&{branchId?:string;branchName?:string;enabled?:boolean};
+export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:ReceivingDetail;actions:StockReceivingActions;busy:boolean;onReload:()=>void}){
  const [quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
  const [confirm,setConfirm]=useState(false),[message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
- const recovery=actions.recovery(detail.itemId,detail.stockId);
+ const recovery=actions.recovery(detail.itemId,detail.stockId,detail.branchId);
  const pending=typeof recovery==='object'?recovery:null;
  const units=parseIntegerInput(quantity,1,2147483647);
  const valid=units!==null&&validStockReceiptInput({requestId:detail.stockId,stockId:detail.stockId,quantity:units,reference})&&
-  detail.availableQty+units<=2147483647&&supportsMerchantRequestId()&&recovery===null;
+  detail.availableQty+units<=2147483647&&detail.enabled!==false&&supportsMerchantRequestId()&&recovery===null;
  async function submit(){
   if(lock.current||busy||typeof recovery==='string')return;
-  const input=pending??(confirm&&valid&&units!==null?{requestId:merchantRequestId(),stockId:detail.stockId,quantity:units,reference}:null);
+  const input=pending??(confirm&&valid&&units!==null?{requestId:merchantRequestId(),stockId:detail.stockId,quantity:units,reference,
+   ...(detail.branchId?{branchId:detail.branchId}:{})}:null);
   if(!input)return;
   lock.current=true;setRunning(true);setConfirm(false);setMessage('');
   try{
@@ -33,9 +35,9 @@ export function StockReceivingPanel({detail,actions,busy,onReload}:{detail:Stock
   }finally{lock.current=false;setRunning(false)}
  }
  const blocked=busy||running;
- return <Card gap="sm" padding="md" testID="stock-receiving">
-  <Body emphasis="strong">استلام مخزون</Body>
-  <Body>سجّل الكمية التي وصلت إلى الرصيد غير المنقول ومرجع سطر التسليم.</Body>
+ return <Card gap="sm" padding="md" testID={detail.branchId?'stock-receiving-'+detail.branchId:'stock-receiving'}>
+  <Body emphasis="strong">{detail.branchName?'استلام مخزون — '+detail.branchName:'استلام مخزون'}</Body>
+  <Body>سجّل الكمية التي وصلت إلى {detail.branchName??'الرصيد غير المنقول'} ومرجع سطر التسليم.</Body>
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
   {typeof recovery==='string'?<Banner tone="warning" role="alert">تعذر بدء استلام جديد. تحقق من الحساب أو افتح العرض صاحب العملية المعلقة.</Banner>:null}
   {pending?<Button disabled={blocked} onPress={submit}>إعادة التحقق من الاستلام</Button>:<>

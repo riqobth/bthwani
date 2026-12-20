@@ -7,19 +7,20 @@ function valid(value:Pending):boolean{
   Number.isSafeInteger(value.storeId)&&value.storeId>0&&Number.isSafeInteger(value.itemId)&&value.itemId>0&&
   validStockReceiptInput(value.input);
 }
-export function stockReceiptSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string){
+export function stockReceiptSlot(scope:string,stockId:string,storage:StockTransferStorage,environment?:string,branchId?:string){
  const root='bthwani.merchant.stock-receipt.v1.';
- const key=environment?`${root}native.${environment}.${scope}.${stockId}`:`${root}${scope}.${stockId}`;
+ const location=branchId?`${stockId}.${branchId}`:stockId;
+ const key=environment?`${root}native.${environment}.${scope}.${location}`:`${root}${scope}.${location}`;
  function read():Pending|'unavailable'|null{
   try{
    const raw=storage.read(key);
    if(!raw)return null;
    const value=JSON.parse(raw) as Pending;
-   return valid(value)&&value.input.stockId===stockId?value:'unavailable';
+   return valid(value)&&value.input.stockId===stockId&&value.input.branchId===branchId?value:'unavailable';
   }catch{return 'unavailable'}
  }
  function write(value:Pending){
-  try{if(!valid(value)||value.input.stockId!==stockId)return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
+  try{if(!valid(value)||value.input.stockId!==stockId||value.input.branchId!==branchId)return false;storage.write(key,JSON.stringify(value));return true}catch{return false}
  }
  function remove(requestId:string){
   const saved=read();

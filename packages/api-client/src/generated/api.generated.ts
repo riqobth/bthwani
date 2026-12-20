@@ -2710,6 +2710,8 @@ export interface components {
     schemas: {
         StockReceiptInput: {
             /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
             requestId: string;
             /** Format: uuid */
             stockId: string;
@@ -2719,6 +2721,10 @@ export interface components {
             reference: string;
         };
         StockReceipt: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            locationStockId?: string;
             /** Format: uuid */
             requestId: string;
             /** Format: int64 */

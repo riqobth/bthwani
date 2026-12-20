@@ -919,6 +919,22 @@ test('stock receiving validates delivery scope and balance',async()=>{
  }finally{global.fetch=originalFetch}
 });
 
+test('branch receiving binds the catalogue and location identities',async()=>{
+ const stockId='a0710000-0000-4000-8000-000000000001';
+ const branchId='a0710000-0000-4000-8000-000000000002';
+ const locationStockId='a0710000-0000-4000-8000-000000000003';
+ const input={requestId:'a0710000-0000-4000-8000-000000000004',stockId,branchId,quantity:4,reference:'delivery-1'};
+ const receipt={...input,locationStockId,storeId:7,itemId:8,unit:'piece',availableBefore:3,availableAfter:7};
+ try{
+  fixture(receipt);
+  assert.deepEqual(await client('native').receiveStock(native,7,8,input),receipt);
+  for(const bad of [{...receipt,branchId:stockId},{...receipt,locationStockId:stockId},
+   Object.fromEntries(Object.entries(receipt).filter(([k])=>k!=='locationStockId'))]){
+   fixture(bad);await assert.rejects(client('native').receiveStock(native,7,8,input),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});
+
 test('central stock count validates held quantities and exact replay scope',async()=>{
  const stockId='a0710000-0000-4000-8000-000000000001';
  const requestId='a0710000-0000-4000-8000-000000000003';
