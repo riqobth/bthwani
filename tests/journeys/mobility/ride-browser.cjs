@@ -116,6 +116,14 @@ async function verify() {
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
+    const rideSearch=buyer.getByLabel('البحث برقم الرحلة في السجل',{exact:true});
+    await rideSearch.fill('999999999');
+    await buyer.getByText('لا توجد رحلات سابقة مطابقة للبحث.',{exact:true}).waitFor();
+    assert.equal(await buyerCard.count(),0);
+    await rideSearch.fill(String(ride.id).replace(/[0-9]/g,n=>String.fromCharCode(0x660+Number(n))));
+    await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
+    assert.equal(await rideSearch.inputValue(),'');
     assert.equal(writes,1);
     await buyer.route('**/mobility/rides/submissions/'+requestId,
       route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

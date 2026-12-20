@@ -28,6 +28,7 @@ import {
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
+import { searchServiceHistory } from '../service-requests/service-history-search';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -62,6 +63,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [trackingStale, setTrackingStale] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [visible, setVisible] = useState(AppState.currentState === 'active');
   const readGeneration = useRef(0);
   const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
@@ -335,6 +337,13 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
+        {rows?.length ? <Stack gap="xs">
+          <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={setHistoryQuery} keyboardType="numeric" />
+          <Body size="caption" color="muted">تبقى الطرود الجارية ظاهرة دائمًا.</Body>
+          {historyQuery ? <Button compact variant="ghost" onPress={() => setHistoryQuery('')}>مسح البحث</Button> : null}
+          {historyQuery && !searchServiceHistory(rows, historyQuery).some(r => ['delivered','cancelled'].includes(r.status))
+            ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
+        </Stack> : null}
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? (
@@ -342,7 +351,7 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         ) : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
-          rows.map(row => (
+          searchServiceHistory(rows, historyQuery).map(row => (
             <Stack key={row.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
               <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
                 <ItemTitle>{`طرد #${row.id}`}</ItemTitle>

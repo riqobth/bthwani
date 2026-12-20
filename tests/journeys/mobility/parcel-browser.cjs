@@ -165,6 +165,14 @@ async function verify(){
    }
   }
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
+  const parcelSearch=buyer.getByLabel('البحث برقم الطرد في السجل',{exact:true});
+  await parcelSearch.fill('999999999');
+  await buyer.getByText('لا توجد طرود سابقة مطابقة للبحث.',{exact:true}).waitFor();
+  assert.equal(await customerCard.count(),0);
+  await parcelSearch.fill(String(second.id).replace(/[0-9]/g,n=>String.fromCharCode(0x660+Number(n))));
+  await customerCard.getByText('تم التسليم',{exact:true}).waitFor();
+  await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
+  assert.equal(await parcelSearch.inputValue(),'');
   console.log('PASS Customer parcel delivery updates automatically');
   await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});

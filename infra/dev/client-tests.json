@@ -21,6 +21,7 @@
     "apps/merchant/src/features/catalog/catalog-export.test.cjs",
     "apps/merchant/src/features/catalog/catalog-list.test.cjs",
     "apps/customer/src/features/cart/cart.test.cjs",
+    "apps/customer/src/features/service-requests/service-history-search.test.cjs",
     "apps/customer/src/features/cart/cart-checkpoint.test.cjs",
     "apps/customer/src/features/checkout/basket-review.test.cjs",
     "apps/customer/src/features/checkout/basket-review-flow.test.cjs",

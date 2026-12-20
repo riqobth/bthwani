@@ -28,6 +28,7 @@ import {
 import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
+import { searchServiceHistory } from '../service-requests/service-history-search';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -67,6 +68,7 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
   const [trackingStale, setTrackingStale] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [visible, setVisible] = useState(AppState.currentState === 'active');
   const readGeneration = useRef(0);
   const areaDefaultsInitialized = useRef(false);
@@ -347,12 +349,19 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
+        {rows?.length ? <Stack gap="xs">
+          <Field label="البحث برقم الرحلة في السجل" value={historyQuery} onChangeText={setHistoryQuery} keyboardType="numeric" />
+          <Body size="caption" color="muted">تبقى الرحلات الجارية ظاهرة دائمًا.</Body>
+          {historyQuery ? <Button compact variant="ghost" onPress={() => setHistoryQuery('')}>مسح البحث</Button> : null}
+          {historyQuery && !searchServiceHistory(rows, historyQuery).some(r => ['completed','cancelled'].includes(r.status))
+            ? <Body role="status" color="muted">لا توجد رحلات سابقة مطابقة للبحث.</Body> : null}
+        </Stack> : null}
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? null : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد رحلات بعد." description="اطلب أول رحلة ركاب من النموذج أعلاه." />
         ) : (
-          rows.map(ride => (
+          searchServiceHistory(rows, historyQuery).map(ride => (
             <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
               <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
                 <ItemTitle>{`رحلة #${ride.id}`}</ItemTitle>
