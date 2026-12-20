@@ -514,14 +514,14 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
-         {client&&session?<CouponsPanel key={"coupons-"+selected.id} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
+         {client&&session?<CouponsPanel key={"coupons-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}
           versions={agreements?.storeId===selected.id?agreements.versions:null} onLoad={loadAgreements} onConsent={consentAgreement}/>
         </SectionContent>
         <SectionContent active={section==='staff'}>
-         {client&&session?<StoreStaffPanel key={"staff-"+selected.id} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
+         {client&&session?<StoreStaffPanel key={"staff-"+selected.id} active={section==='staff'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='captains'}>
          {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}

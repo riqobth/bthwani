@@ -1,5 +1,5 @@
 import {CouponExperience} from './CouponExperience';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
@@ -31,6 +31,7 @@ type Props = {
   session: Session;
   storeId: number;
   disabled?: boolean;
+  active?: boolean;
 };
 
 function discountLabel(coupon: StoreCoupon) {
@@ -41,11 +42,14 @@ function discountLabel(coupon: StoreCoupon) {
   return formatMoney(coupon.discountValue, coupon.currency ?? 'YER');
 }
 
-export function CouponsPanel({ client, session, storeId, disabled = false }: Props) {
+export function CouponsPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
   const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
   const [rows, setRows] = useState<StoreCoupon[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readGeneration = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -59,22 +63,27 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
   const [maxRedemptionsInput, setMaxRedemptionsInput] = useState('');
 
   const load = useCallback(async (message = '') => {
+    if (!activeRef.current) return;
+    const generation = ++readGeneration.current;
     setLoading(true);
     setError('');
     try {
       const data = await client.storeCoupons(session, storeId);
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setRows(data);
       setError(message);
     } catch {
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setError('تعذّر تحميل كوبونات المتجر.');
     } finally {
-      setLoading(false);
+      if (generation === readGeneration.current && activeRef.current) setLoading(false);
     }
   }, [client, session, storeId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (active) void load();
+    return () => { readGeneration.current++; };
+  }, [active, load]);
 
   async function handleCreate() {
     if (saving || disabled) return;

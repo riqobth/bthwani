@@ -8,8 +8,9 @@ async function verify(){
  const [origin,merchant,customer,operator,storeId,itemId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const coverage=new BrowserCoverage();
- const open=async(role,credentials,route)=>{
+ const open=async(role,credentials,route,observe=()=>{})=>{
   const page=await browser.newPage({viewport:{width:role==='merchant'||role==='operator'?1280:390,height:850}});
+  observe(page);
   await serveFixtureRole(page,origin,role);
   await coverage.start(page,role,origin);
   await page.goto(origin+route);
@@ -19,9 +20,18 @@ async function verify(){
   return page;
  };
  try{
-  const seller=await open('merchant',merchant,'/');
+  const merchantReads=[];
+  const seller=await open('merchant',merchant,'/',page=>page.on('request',request=>{
+   const path=new URL(request.url()).pathname;
+   if(request.method()==='GET'&&/\/stores\/\d+\/(coupons|staff)$/.test(path))merchantReads.push(path);
+  }));
   const click=(page,name)=>page.getByRole('button',{name,exact:true}).click();
+  await seller.getByRole('button',{name:'العروض والكوبونات',exact:true}).waitFor();
+  assert.deepEqual(merchantReads,[],'Inactive Merchant sections must not load');
+  const couponsRead=seller.waitForResponse(response=>response.request().method()==='GET'&&/\/stores\/\d+\/coupons$/.test(new URL(response.url()).pathname));
   await click(seller,'العروض والكوبونات');
+  await couponsRead;
+  assert.equal(merchantReads.filter(path=>path.endsWith('/staff')).length,0,'Opening coupons must not load staff');
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم واجهة تجريبي');
   await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('١٠');
@@ -39,7 +49,7 @@ async function verify(){
   await buyer.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('كوبون صالح: خصم واجهة تجريبي',{exact:true}).waitFor();
-  await buyer.getByText(/معاينة فقط ولا يُخصم تلقائيًا/).waitFor();
+  await buyer.getByText(/سيُطبَّق الخصم تلقائيًا عند تأكيد الطلب/).waitFor();
   assert.equal(orderWrites,0);
 
   const previewPath='/public/stores/'+storeId+'/coupons/validate';

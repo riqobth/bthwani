@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
@@ -38,12 +38,16 @@ type Props = {
   session: Session;
   storeId: number;
   disabled?: boolean;
+  active?: boolean;
 };
 
-export function StoreStaffPanel({ client, session, storeId, disabled = false }: Props) {
+export function StoreStaffPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
   const [rows, setRows] = useState<StoreStaffGrant[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readGeneration = useRef(0);
   const [saving, setSaving] = useState(false);
   const [personInput, setPersonInput] = useState('');
   const [role, setRole] = useState<StoreStaffRole>('orders');
@@ -52,22 +56,27 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async (message = '') => {
+    if (!activeRef.current) return;
+    const generation = ++readGeneration.current;
     setLoading(true);
     setError('');
     try {
       const data = await client.storeStaff(session, storeId);
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setRows(data);
       setError(message);
     } catch {
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setError('تعذّر تحميل قائمة موظفي المتجر.');
     } finally {
-      setLoading(false);
+      if (generation === readGeneration.current && activeRef.current) setLoading(false);
     }
   }, [client, session, storeId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (active) void load();
+    return () => { readGeneration.current++; };
+  }, [active, load]);
 
   async function handleGrant() {
     if (saving || disabled) return;
