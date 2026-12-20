@@ -44,6 +44,7 @@
     "./store-header": "./src/store-header.tsx"
   },
   "peerDependencies": {
+    "@expo/ui": "58.2.0",
     "expo": "58.1.4"
   }
 }
