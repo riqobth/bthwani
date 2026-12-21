@@ -329,11 +329,12 @@ jobs:
           git diff --exit-code -- pnpm-lock.yaml
       - name: Upload built Web exports
         if: needs.plan.outputs.runtime == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        run: tar -czf "$RUNNER_TEMP/web-dist.tgz" apps/*/dist
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: needs.plan.outputs.runtime == 'true'
         with:
           name: web-dist
-          include-hidden-files: true
-          path: apps/*/dist
+          path: ${{ runner.temp }}/web-dist.tgz
           if-no-files-found: error
           retention-days: 1
           overwrite: true
@@ -364,7 +365,8 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: web-dist
-          path: .
+          path: ${{ runner.temp }}
+      - run: tar -xzf "$RUNNER_TEMP/web-dist.tgz"
       - name: Cache pinned Postman CLI tarball
         if: needs.plan.outputs.postman == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -465,7 +467,8 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: web-dist
-          path: .
+          path: ${{ runner.temp }}
+      - run: tar -xzf "$RUNNER_TEMP/web-dist.tgz"
       - name: Run browser journey shard ${{ matrix.shard.index }}
         env:
           JOURNEY_CSV: ${{ matrix.shard.journeys }}
@@ -572,7 +575,9 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: web-dist
-          path: .
+          path: ${{ runner.temp }}
+      - if: needs.plan.outputs.runtime == 'true' && needs.plan.outputs.browser == 'true'
+        run: tar -xzf "$RUNNER_TEMP/web-dist.tgz"
       - name: Setup Node only when browser coverage mapping runs
         if: needs.plan.outputs.runtime == 'true' && needs.plan.outputs.browser == 'true'
         uses: ./.github/actions/setup-node-pnpm
