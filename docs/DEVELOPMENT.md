@@ -43,6 +43,30 @@ or status label cannot substitute for integrated behavior. Reuse valid evidence
 and record non-applicability with a reason. Do not require this material-work
 record for routine edits already covered by the existing evidence.
 
+## Delegation and coordination
+
+The owner authorizes scoped subagent use for independent BTHWANI work and
+independent review when the host supports it and its instructions permit it.
+Assess dependencies, expected benefit and coordination cost at the start of a
+material outcome. Delegate useful independent scopes without a repeated owner
+approval where this authorization applies. Keep small or tightly coupled work
+with the main agent. Use only the concurrency that improves delivery.
+
+Give each subagent a clear outcome, permitted files or read-only scope,
+constraints and evidence to return. Assign one writer per conflicting scope.
+Coordinate shared contracts before parallel edits. The main agent controls Git
+state, integrates results, resolves conflicts and verifies the complete outcome.
+Reuse valid findings and test evidence. Avoid duplicate investigations, checks
+and competing edits. Stop or redirect work that no longer adds value.
+
+Independent review requires a fresh context without the implementer's reasoning
+or conclusions. Record the reviewed revision, findings and limitations. When the
+host cannot provide authorized isolation, perform the strongest permitted
+review and leave any unmet mandatory independent review open. Subagents do not
+receive authority to push, create or merge pull requests, spend, disclose private
+data, modify reference repositories or perform destructive actions. Existing
+owner decisions and host restrictions remain in force.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.
@@ -136,7 +160,8 @@ For an admitted assistant memory or external channel, verify explicit opt-in and
 repository. It is a conversation instruction and requires no shell command.
 Additional user scope or stop instructions take precedence. The trigger grants
 no new permissions for pushes, pull requests, merges, external disclosure,
-spending, production, destructive actions or additional agents.
+spending, production or destructive actions. Scoped delegation follows
+[Delegation and coordination](#delegation-and-coordination) and host restrictions.
 
 On invocation, read the applicable instructions and decision owners, inspect
 the actual branch, staged, unstaged and untracked work, and read the owning
@@ -345,7 +370,7 @@ only where they satisfy the same requirement. Keep affected acceptance open
 until mandatory evidence is present. Do not claim independent review or a
 passing service check without evidence.
 
-Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Do not enable external data transfer, paid services, hooks, additional agents or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
+Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Follow [delegation and coordination](#delegation-and-coordination) for subagents. Do not enable external data transfer, paid services, hooks or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
 
 ## Verification of user effort
 
