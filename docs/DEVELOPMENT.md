@@ -103,6 +103,37 @@ Record focused evidence and unresolved limits at the owning work item. Business 
 
 For an admitted assistant memory or external channel, verify explicit opt-in and revocation, role and account isolation, correction and deletion under the approved retention policy, and delayed or duplicate delivery. Check that an unavailable channel leaves the native journey usable. Exercise provider failures and zero budget without exposing private context or repeating committed effects.
 
+## Live execution trigger
+
+`BTHWANI LIVE` requests continued authorized product development in this
+repository. It is a conversation instruction and requires no shell command.
+Additional user scope or stop instructions take precedence. The trigger grants
+no new permissions for pushes, pull requests, merges, external disclosure,
+spending, production, destructive actions or additional agents.
+
+On invocation, read the applicable instructions and decision owners, inspect
+the actual branch, staged, unstaged and untracked work, and read the owning
+issue and relevant evidence. Check active writers and existing PR state when
+relevant. Preserve work of unknown ownership. Do not switch branches, discard
+changes or take over a conflicting scope by assumption. If context is missing,
+recover it from repository and issue evidence. If a conflict remains, work on
+an independent authorized outcome or report the specific blocker.
+
+Choose the next ready outcome by value, dependencies, risk and evidence. Develop
+in the real sources with live preview and focused checks, expanding to affected
+consumers and required acceptance as risk warrants. Reuse valid evidence and
+applicable skills under the existing toolchain policy. Fix root causes and
+measured local bottlenecks as they affect the work. Continue related ready work
+through coherent local checkpoints and independent work during CI. Keep issue
+updates and exact verification evidence at their existing owners.
+
+Reassess after each outcome or blocker. Stop when the user stops the work, no
+authorized actionable scope remains, or the session cannot continue. Leave a
+concise handoff with branch/commit, changed scope, checks, limitations and next
+action. A new session resumes from evidence and current Git state. Follow
+[work and acceptance](#work-and-acceptance) and [Git and delivery](#git-security-and-delivery)
+for all approval and integration gates.
+
 ## Defects, evidence and continuous improvement
 
 Establish intended behavior and responsible owner, reproduce or otherwise substantiate the defect, identify root cause and class (not only the symptom), affected data/contracts, dependency and consumer paths, and select the smallest sufficient correction. Verify regression at the owner and affected consumers; add effective tests or guardrails for recurrence when feasible. For structural defects, correct ownership and remove superseded code once valid behavior and affected consumers are verified. Preserve data, contracts and recovery paths; destructive actions require applicable authorization. Temporary containment is not final acceptance: retain the cause, limitation, risk, next action and removal condition in the existing work record. Reassess repeated defects and avoid broad rewrites, weakened assertions or disabling behavior as fixes.

@@ -25,6 +25,11 @@ The active product repository is `/home/bthwani-dev/bthwani`. Make repository ch
 
 ## Work and delivery
 
+When the user enters `BTHWANI LIVE`, resume continuous authorized development
+using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
+Treat the phrase as a request to resume in this repository. Honor any additional
+scope or stop instructions from the user. It grants no extra permissions.
+
 Read the owning issue and actual Git state before resuming. Update the issue at material outcomes, blockers, scope changes and handoff under [work and acceptance](docs/DEVELOPMENT.md#work-and-acceptance). Reconcile audit findings under [product audit verification](docs/DEVELOPMENT.md#product-audit-verification). Avoid duplicate trackers and close only on applicable integrated acceptance.
 
 Commit coherent, recoverable local checkpoints after inspecting the exact staged content. Continue ready related work after checkpoints. Obtain explicit human approval for every push and before creating or reopening a PR, marking it ready or merging into main. Do not routinely push or create PRs. Follow [Git and delivery](docs/DEVELOPMENT.md#git-security-and-delivery), including migration and direct handler/browser checks before applicable PRs. Never bypass protections, force push, fabricate approvals or poll CI while independent work is ready.
