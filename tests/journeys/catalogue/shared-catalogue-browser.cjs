@@ -172,6 +172,7 @@ async function main(){
   await m.getByText('المسودة غير منشورة',{exact:true}).waitFor();
   await customer.reload();
   await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).waitFor({state:'hidden'});
+  await coverage.finish(customer);
   await customer.close();
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
   await op.getByRole('row').filter({hasText:'حليب الكتالوج الموحد'}).getByRole('button',{name:'تعديل المنتج'}).click();
