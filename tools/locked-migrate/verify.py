@@ -1368,6 +1368,13 @@ try:
         check("Concurrent checkout reservations prevent assembly overselling",True)
         result=finish(start(migrations,189))
         check("v189 adds scoped shipment expiry review",result[0]==0 and version()=="189")
+        result=finish(start(migrations,190))
+        check("v190 adds customer service history pages",result[0]==0 and version()=="190")
+        result=finish(start(migrations,191))
+        check("v191 preserves descending customer history order",result[0]==0 and version()=="191")
+        with (SOURCE.parent/"tests/customer_service_history.sql").open() as fixture:
+            sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,check=True,stdout=sp.DEVNULL)
+        check("customer service history paging and ownership",True)
         with (SOURCE.parent/"tests/shipment_expiry_review.sql").open() as fixture:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Shipment expiry fixture:",result.stderr[-1200:],flush=True)

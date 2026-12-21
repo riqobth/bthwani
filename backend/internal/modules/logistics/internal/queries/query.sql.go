@@ -129,6 +129,23 @@ func (q *Queries) CreateParcelRequest(ctx context.Context, arg CreateParcelReque
 	return parcel, err
 }
 
+const customerParcelHistory = `-- name: CustomerParcelHistory :one
+SELECT logistics.customer_parcel_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS page
+`
+
+type CustomerParcelHistoryParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+	ExactID  pgtype.Int8
+}
+
+func (q *Queries) CustomerParcelHistory(ctx context.Context, arg CustomerParcelHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerParcelHistory, arg.Subject, arg.BeforeID, arg.ExactID)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const getParcelSubmission = `-- name: GetParcelSubmission :one
 SELECT logistics.get_parcel_submission($1::uuid, $2::uuid)::jsonb AS parcel
 `

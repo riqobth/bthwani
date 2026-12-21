@@ -1,3 +1,4 @@
+import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../validation/service-history";
 import type { ClientContext } from "../client-context";
 import type {
   CaptainParcel,
@@ -76,6 +77,13 @@ function parseParcel(value: unknown): ParcelRequest {
 export function logisticsOperations(context: ClientContext) {
   const { api, headers, bounded, writeHeaders } = context;
   return {
+    customerParcelHistory: (s: Session, query: HistoryQuery = {}) =>
+      bounded(async (signal) => {
+        validateHistoryQuery(query);
+        const r = await api.GET("/logistics/parcels/history", { signal, headers: headers(s), params: { query } });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseServiceHistory(r.data, parseParcel, ["delivered","cancelled"], query);
+      }),
     customerParcels: (s: Session) =>
       bounded(async (signal): Promise<ParcelRequest[]> => {
         const r = await api.GET("/logistics/parcels", { signal, headers: headers(s) });

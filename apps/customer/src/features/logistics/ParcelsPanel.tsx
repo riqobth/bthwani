@@ -28,7 +28,8 @@ import {
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
+import { useServiceHistory } from '../service-requests/useServiceHistory';
+import { readServiceRefresh } from '../service-requests/service-history-search';
 import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
@@ -72,10 +73,12 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     const timer=setTimeout(()=>setQuoteNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
     return ()=>clearTimeout(timer);
   },[rows,quoteNow]);
-  const [historyQuery, setHistoryQuery] = useState('');
-  const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
   const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
-  const fetchParcels = useCallback(() => client.customerParcels(session), [client, session]);
+  const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerParcelHistory(session,query), [client, session]);
+  const history = useServiceHistory<ParcelRequest>(fetchPage,rows,setRows);
+  const fetchParcels = useCallback(async () => {
+    return readServiceRefresh(fetchPage,rows);
+  }, [fetchPage,rows]);
   const onParcelDenied = useCallback(() => {
     setRows(null);
     setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
@@ -83,7 +86,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
     enabled: !busy && !loading && !restoring && hasActiveParcel,
     fetchRows: fetchParcels,
-    onRows: setRows,
+    onRows: history.refreshRows,
     onDenied: onParcelDenied,
   });
 
@@ -93,10 +96,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setError('');
     try {
       const [parcels, serviceAreas] = await Promise.all([
-        client.customerParcels(session),
+        fetchPage(),
         client.listActiveServiceAreas(),
       ]);
-      setRows(parcels);
+      history.firstPage(parcels);
       setAreas(serviceAreas);
       const firstArea = serviceAreas[0];
       const initialize = !areaDefaultsInitialized.current;
@@ -112,7 +115,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } finally {
       setLoading(false);
     }
-  }, [client, session, resetPolling]);
+  }, [client, resetPolling, fetchPage, history.firstPage]);
 
   useEffect(() => {
     void load();
@@ -239,8 +242,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         await load('تغيّر عرض السعر. راجع العرض المحدّث قبل الموافقة.');
       } else {
         try {
-          const current = await client.customerParcels(session);
-          setRows(current);
+          const page = await fetchPage({id:row.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
           const found = current.find(item => item.id === row.id);
           if (found?.quoteApproved && found.quoteMinor === row.quoteMinor && found.quoteCurrency === row.quoteCurrency &&
               (found.quoteExpiresAt??null)===(row.quoteExpiresAt??null)) {
@@ -272,8 +276,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         setError('لم يُقبل إلغاء طلب الطرد. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
         try {
-          const current = await client.customerParcels(session);
-          setRows(current);
+          const page = await fetchPage({id:row.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
           if (current.some(item => item.id === row.id && item.status === 'cancelled')) {
             setNotice(`تم إلغاء طلب الطرد #${row.id}.`);
           } else {
@@ -289,11 +294,9 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     }
   }
 
-  const historyPage = serviceHistoryPage(rows ?? [], historyQuery, historyLimit);
-  function searchHistory(value:string) {
-    setHistoryQuery(value);
-    setHistoryLimit(SERVICE_HISTORY_PAGE_SIZE);
-  }
+  const historyPage = {visible:history.visible};
+  const historyQuery=history.query;
+  function searchHistory(value:string) { history.setQuery(value); }
 
   return (
     <Stack gap="lg" testID="customer-parcels-panel">
@@ -361,8 +364,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         {rows?.length ? <Stack gap="xs">
           <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الطرود الجارية ظاهرة دائمًا.</Body>
+          {history.lookupPending ? <Body role="status" color="muted">جارٍ البحث في السجل…</Body> : null}
+          {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
+            <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
-          {historyQuery && !historyPage.visible.some(r => ['delivered','cancelled'].includes(r.status))
+          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -404,7 +410,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
             </Stack>
           ))
         )}
-        {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض طرود سابقة إضافية</Button> : null}
+        {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
+        {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض طرود سابقة إضافية</Button> : null}
       </Card>
     </Stack>
   );

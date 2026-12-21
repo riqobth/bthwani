@@ -133,7 +133,7 @@ async function verify(){
   await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
   const assignedRow=op.getByRole('row').filter({has:op.getByText('طرد حيازة اختبار',{exact:true})});
   await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
-  await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
+  await buyer.route('**/logistics/parcels/history*',route=>route.request().method()==='GET'
    ?route.fulfill({status:503,json:{error:'unavailable'}}):route.continue(),{times:1});
   const quoteDialog=op.getByRole('dialog');
   await quoteDialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('2000');
@@ -144,7 +144,7 @@ async function verify(){
   await customerCard.getByText('تم التسعير',{exact:true}).waitFor({timeout:30000});
   assert.equal(await buyer.getByText('تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).count(),0);
   console.log('PASS Customer parcel quote updates automatically');
-  await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
+  await buyer.route('**/logistics/parcels/history*',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
   await buyer.getByText('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.',{exact:true}).waitFor({timeout:30000});
   assert.equal(await customerCard.count(),0);
@@ -186,7 +186,7 @@ async function verify(){
   await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طرد',
     more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل'});
   console.log('PASS Customer parcel delivery updates automatically');
-  await buyer.route('**/logistics/parcels',route=>route.request().method()==='GET'
+  await buyer.route('**/logistics/parcels/history*',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   await buyer.getByText('تعذّر تحميل طلبات الطرود.',{exact:true}).waitFor();

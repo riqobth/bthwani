@@ -26,7 +26,8 @@ import {
 import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
+import { useServiceHistory } from '../service-requests/useServiceHistory';
+import { readServiceRefresh } from '../service-requests/service-history-search';
 import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
 
 const classLabels: Record<RideVehicleClass, string> = {
@@ -66,11 +67,13 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
-  const [historyQuery, setHistoryQuery] = useState('');
-  const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
   const areaDefaultsInitialized = useRef(false);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
-  const fetchRides = useCallback(() => client.customerRides(session), [client, session]);
+  const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerRideHistory(session,query), [client, session]);
+  const history = useServiceHistory<Ride>(fetchPage,rows,setRows);
+  const fetchRides = useCallback(async () => {
+    return readServiceRefresh(fetchPage,rows);
+  }, [fetchPage,rows]);
   const onRideDenied = useCallback(() => {
     setRows(null);
     setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
@@ -78,7 +81,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
     enabled: !busy && !loading && !restoring && hasActiveRide,
     fetchRows: fetchRides,
-    onRows: setRows,
+    onRows: history.refreshRows,
     onDenied: onRideDenied,
   });
 
@@ -88,10 +91,10 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setError('');
     try {
       const [rides, serviceAreas] = await Promise.all([
-        client.customerRides(session),
+        fetchPage(),
         client.listActiveServiceAreas(),
       ]);
-      setRows(rides);
+      history.firstPage(rides);
       setAreas(serviceAreas);
       const firstArea = serviceAreas[0];
       const initialize = !areaDefaultsInitialized.current;
@@ -110,7 +113,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     } finally {
       setLoading(false);
     }
-  }, [client, session, resetPolling]);
+  }, [client, resetPolling, fetchPage, history.firstPage]);
 
   useEffect(() => {
     void load();
@@ -206,7 +209,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         setError('تعذّر مطابقة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {
         setError('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.');
-        try {setRows(await client.customerRides(session));} catch {setRows(null);}
+        try {history.firstPage(await fetchPage());} catch {setRows(null);}
       }
     } finally {
       sending.current = false;
@@ -232,8 +235,9 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         setError('لم يُقبل إلغاء الرحلة. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
         try {
-          const current = await client.customerRides(session);
-          setRows(current);
+          const page = await fetchPage({id:ride.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
           if (current.some(item => item.id === ride.id && item.status === 'cancelled')) {
             setNotice(`تم إلغاء الرحلة #${ride.id}.`);
           } else {
@@ -249,11 +253,9 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     }
   }
 
-  const historyPage = serviceHistoryPage(rows ?? [], historyQuery, historyLimit);
-  function searchHistory(value:string) {
-    setHistoryQuery(value);
-    setHistoryLimit(SERVICE_HISTORY_PAGE_SIZE);
-  }
+  const historyPage = {visible:history.visible};
+  const historyQuery=history.query;
+  function searchHistory(value:string) { history.setQuery(value); }
 
   return (
     <Stack gap="lg" testID="customer-rides-panel">
@@ -328,8 +330,11 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
         {rows?.length ? <Stack gap="xs">
           <Field label="البحث برقم الرحلة في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الرحلات الجارية ظاهرة دائمًا.</Body>
+          {history.lookupPending ? <Body role="status" color="muted">جارٍ البحث في السجل…</Body> : null}
+          {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
+            <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
-          {historyQuery && !historyPage.visible.some(r => ['completed','cancelled'].includes(r.status))
+          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['completed','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد رحلات سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -353,7 +358,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
             </Stack>
           ))
         )}
-        {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض رحلات سابقة إضافية</Button> : null}
+        {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
+        {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض رحلات سابقة إضافية</Button> : null}
       </Card>
     </Stack>
   );

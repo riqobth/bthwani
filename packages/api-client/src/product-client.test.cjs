@@ -3551,3 +3551,26 @@ test('support order scope restricts order ID filter to Operators and checks retu
  assert.equal(supportOrderMatches([],8),true);
  assert.equal(supportOrderMatches([{orderId:9}],undefined),true);
 });
+
+test('service history validates page order, ownership queries and active separation',async()=>{
+ const {parseServiceHistory}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/validation/service-history.js'));
+ const parse=x=>x;
+ const active={id:4,status:'requested'},items=[{id:3,status:'completed'},{id:2,status:'cancelled'}];
+ const page={active:[active],items,more:false};
+ try{
+  assert.deepEqual(parseServiceHistory(page,parse,['completed','cancelled'],{}),page);
+  for(const bad of [{...page,items:[...items].reverse()},{...page,active:[items[0]]},
+   {...page,items:[items[0],items[0]]},{...page,more:true}]){
+   assert.throws(()=>parseServiceHistory(bad,parse,['completed','cancelled'],{}),rejected(503));
+  }
+  assert.throws(()=>parseServiceHistory(page,parse,['completed','cancelled'],{before:3}),rejected(503));
+  const requests=fixture({});
+  for(const query of [{before:0},{id:1,before:2},{id:1.5}]){
+   await assert.rejects(client('browser').customerRideHistory(browser,query),rejected(400));
+   await assert.rejects(client('browser').customerParcelHistory(browser,query),rejected(400));
+  }
+  assert.equal(requests.length,0);
+  fixture({},403);
+  await assert.rejects(client('browser').customerRideHistory(browser),rejected(403));
+ }finally{global.fetch=originalFetch}
+});

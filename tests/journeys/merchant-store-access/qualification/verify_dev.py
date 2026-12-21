@@ -1577,6 +1577,15 @@ try:
     assert st==201
     st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
     check('request cancellation is visible to its owner',st==200 and cancelled['status']=='cancelled' and cancelled in get(rides,customer)[1])
+    ride_history=rides+'/history'
+    status,history=get(ride_history,customer)
+    check('ride history returns owned terminal rows and no active work',status==200 and history['active']==[] and
+          [x['id'] for x in history['items']]==[cancelled['id'],updated['id']] and not history['more'])
+    check('ride history exact lookup and cursor preserve ownership',get(ride_history+'?id='+str(ride_id),customer)[1]['items']==[updated] and
+          get(ride_history+'?id='+str(ride_id),other)[1]['items']==[] and
+          get(ride_history+'?before='+str(ride_id),customer)[1]['items']==[] and get(ride_history)[0]==401)
+    check('ride history rejects ambiguous and invalid cursors',get(ride_history+'?before=1&id=1',customer)[0]==400 and
+          get(ride_history+'?id=0',customer)[0]==400 and get(ride_history+'?id=1&id=2',customer)[0]==400)
     parcel={**parcel,'requestId':'13200000-0000-4000-8000-000000000001'}
     def create_same_parcel(_):
      return call(url,parcels,'POST',parcel,token(customer))
@@ -1610,6 +1619,12 @@ try:
           call(url,parcel_status,'POST',{**quote,'quoteMinor':-1},token(operator))[0]==400)
     st,quoted=call(url,parcel_status,'POST',quote,token(operator))
     check('Customer reads the exact Operator quote',st==200 and quoted['quoteMinor']==1500 and get(parcels,customer)==(200,[quoted]))
+    parcel_history=parcels+'/history'
+    check('parcel history keeps active work separate and private',
+          get(parcel_history,customer)[1]=={'active':[quoted],'items':[],'more':False} and
+          get(parcel_history,other)[1]=={'active':[],'items':[],'more':False} and
+          get(parcel_history)[0]==401 and get(parcel_history+'?before=0',customer)[0]==400)
+
     approve_path=f'{parcels}/{parcel_id}/approve-quote'
     check('unapproved quotes are hidden and cannot be accepted',
           all(x['id']!=parcel_id for x in get('/captain/parcels',operator)[1]) and

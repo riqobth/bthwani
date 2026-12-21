@@ -71,6 +71,23 @@ func (q *Queries) CaptainTransitionRide(ctx context.Context, arg CaptainTransiti
 	return ride, err
 }
 
+const customerRideHistory = `-- name: CustomerRideHistory :one
+SELECT mobility.customer_ride_history($1::uuid,$2::bigint,$3::bigint)::jsonb AS page
+`
+
+type CustomerRideHistoryParams struct {
+	Subject  pgtype.UUID
+	BeforeID pgtype.Int8
+	ExactID  pgtype.Int8
+}
+
+func (q *Queries) CustomerRideHistory(ctx context.Context, arg CustomerRideHistoryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, customerRideHistory, arg.Subject, arg.BeforeID, arg.ExactID)
+	var page []byte
+	err := row.Scan(&page)
+	return page, err
+}
+
 const getRideSubmission = `-- name: GetRideSubmission :one
 SELECT mobility.get_ride_submission($1::uuid,$2::uuid)::jsonb AS ride
 `
