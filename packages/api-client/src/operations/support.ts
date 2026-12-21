@@ -60,12 +60,13 @@ export function supportOperations({api,writeHeaders,bounded}:ClientContext){
    if(state&&state!=='all'&&result.items.some(c=>c.state!==(state==='escalated'?'open':state)))throw new ServiceError(503);
    return result;
   }),
-  supportCase:(s:Session,id:number,operator=false,before?:number)=>bounded(async(signal):Promise<SupportCasePage>=>{
+  supportCase:(s:Session,id:number,operator=false,before?:number,orderId?:number)=>bounded(async(signal):Promise<SupportCasePage>=>{
+   ids(id,before);if(!validSupportOrderFilter(operator,orderId))throw new ServiceError(400);
    ids(id,before);const params={path:{id},query:before===undefined?{}:{before}};const headers=writeHeaders(s);
    const r=operator?await api.GET('/operator/support/cases/{id}',{signal,headers,params}):await api.GET('/me/support/cases/{id}',{signal,headers,params});
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!record(r.data)||Object.keys(r.data).length!==3)throw new ServiceError(503);
-   const c=parseCase(r.data.case);if(c.id!==id)throw new ServiceError(503);
+   const c=parseCase(r.data.case);if(c.id!==id||!supportOrderMatches([c],orderId))throw new ServiceError(503);
    return {case:c,...page(r.data,parseMessage,before)};
   }),
   createSupportCase:(s:Session,orderId:number,requestId:string,subject:string,body:string)=>bounded(async(signal)=>{

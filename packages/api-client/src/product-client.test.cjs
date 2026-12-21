@@ -1686,6 +1686,7 @@ test('support reads and receipts reject mismatched authority and invalid page bo
  try{
   for(const [label,invoke,payload] of [
    ['another case',()=>api.supportCase(browser,9),{case:{...open,id:10},items:[],more:false}],
+   ['another order in case preview',()=>api.supportCase(browser,9,true,undefined,12),{case:open,items:[],more:false}],
    ['private draft in an open case',()=>api.supportCases(browser),{items:[{...open,resolution:'Draft'}],more:false}],
    ['wrong queue state',()=>api.supportCases(browser,true,undefined,'resolved'),{items:[open],more:false}],
    ['another order in filtered queue',()=>api.supportCases(browser,true,undefined,'all',12),{items:[open],more:false}],
@@ -1711,6 +1712,7 @@ test('support reads and receipts reject mismatched authority and invalid page bo
   await assert.rejects(api.supportCases(browser,false,undefined,undefined,8),rejected(400));
   await assert.rejects(api.supportCases(browser,true,undefined,'all',0),rejected(400));
   await assert.rejects(api.supportCase(browser,9,false,0),rejected(400));
+  await assert.rejects(api.supportCase(browser,9,false,undefined,8),rejected(400));
   await assert.rejects(api.replySupportCase(browser,9,true,'not-a-request-id','Text'),rejected(400));
   assert.equal(blocked.length,0);
   fixture({code:'not_found'},404);

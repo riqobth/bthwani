@@ -25,3 +25,7 @@
 - Add `backend/database/tests/operator_order_support.sql` and extend `tools/locked-migrate/verify.py` to test upgrades through both migrations, actor denial, more than 50 cases and parity for all states and cursors.
 - Extend `tests/journeys/merchant-store-access/qualification/verify_dev.py` with actual authorized and denied HTTP requests. Update `infra/dev/runtime_journeys.py` and its test to select Support for affected files.
 - Run `pnpm run check:live`, the focused Support runtime journey, the Operator browser journey and the locked migration verifier. Record the bounded client predicate check in `verify/ledger.tsv` and its evidence files.
+
+## Authorized case preview
+
+Reuse the existing Support case read on expansion. Match both the case ID and order ID before showing the latest three public messages. Keep internal notes and all writes in the Support workspace. Verify a mismatched response and retry in the browser.

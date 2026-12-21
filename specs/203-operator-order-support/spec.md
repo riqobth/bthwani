@@ -2,7 +2,7 @@
 
 ## Problem and scope
 
-An Operator reviewing an order needs to find its support cases without searching the general queue. The order details drawer shows associated case summaries and opens the existing Support workspace for replies, escalation and resolution. Customer history and message bodies remain outside the order projection.
+An Operator reviewing an order needs to find its support cases without searching the general queue. The order details drawer shows associated case summaries and opens the existing Support workspace for replies, escalation and resolution. Customer history and message bodies remain outside the order projection. An Operator may expand a case to read up to three recent public messages through the separately authorized Support contract. Verify the case belongs to the selected order before displaying any messages. Internal notes remain in Support.
 
 ## Design
 
@@ -25,3 +25,7 @@ Filtering the loaded general queue misses cases outside the current page. A sepa
 The server rechecks Operator access on each read. A mismatched response is rejected by the handler and client. Case subjects are user-entered text and remain visible only through the authorized Support read. The drawer does not retain results after closing or changing the order. New messages can move cases between cursor pages, so a fresh read is needed for current ordering.
 
 The filtered query can use the order and message indexes, then sorts matching cases. Work still grows with the number of cases for one order. Check query plans with representative data before rollout. Revisit the query if scans or sorting cause unacceptable latency for the deployed workload. See [SECURITY](../../SECURITY.md) and [ARCHITECTURE](../../docs/ARCHITECTURE.md#intelligence-in-domain-owners).
+
+## Case preview
+
+Load messages only after an Operator expands a case. Show a retry state for a failed or mismatched read and an unavailable-access state for a denied read. Open the existing Support workspace for replies, notes, escalation and resolution. Discard pending results when the preview closes.

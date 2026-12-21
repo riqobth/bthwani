@@ -109,7 +109,11 @@ async function verify(){
    if(supportRead==='error')return r.fulfill({status:503});
    return r.fulfill({json:{items:[supportCase],more:false}});
   });
-  await page.route('**/operator/support/cases/99001',r=>r.fulfill({json:{case:supportCase,items:[],more:false}}));
+  let caseRead='foreign';
+  await page.route('**/operator/support/cases/99001',r=>r.fulfill({json:{
+   case:caseRead==='foreign'?{...supportCase,orderId:98020}:supportCase,
+   items:[{id:99002,role:'customer',body:'الصنف غير موجود',createdAt:'2026-12-20T10:00:00Z'}],more:false
+  }}));
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('محجوز',{exact:true}).waitFor();
   const itemsRegion=page.getByRole('region',{name:'أصناف الطلب'});
@@ -187,6 +191,13 @@ async function verify(){
   supportRead='ready';
   await page.getByRole('region',{name:'حالات دعم الطلب'}).getByRole('button',{name:'إعادة المحاولة'}).click();
   await page.getByRole('button',{name:/بلاغ صنف ناقص/}).click();
+  const supportRegion=page.getByRole('region',{name:'حالات دعم الطلب'});
+  await supportRegion.getByText('تعذر تحميل رسائل الحالة.').waitFor();
+  assert.equal(await supportRegion.getByText('الصنف غير موجود').count(),0);
+  caseRead='ready';
+  await supportRegion.getByRole('button',{name:'إعادة المحاولة'}).click();
+  await supportRegion.getByText('الصنف غير موجود').waitFor();
+  await supportRegion.getByRole('button',{name:'فتح حالة الدعم'}).click();
   assert.match(page.url(),/support\/99001/);
   await page.getByText('بلاغ صنف ناقص · طلب 98021',{exact:true}).waitFor();
   await page.getByLabel('الرد',{exact:true}).fill('رد قيد الكتابة');
