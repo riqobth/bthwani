@@ -198,34 +198,52 @@ for all approval and integration gates.
 
 ### Continuous outcome delivery
 
-Use the following loop for material work under `BTHWANI LIVE`.
+Use this loop for material work under `BTHWANI LIVE`.
 
-1. Recover the actual Git, issue and acceptance state. Select the highest-value
-   ready capability or journey using dependencies and risk. Reuse valid evidence.
-2. Trace the prior implementation through its domain owner, contracts, data and
-   affected applications. Correct proven root causes before dependent work.
-   Compare Fleetbase and qualified alternatives under reference-driven adoption.
-3. Deliver the complete approved outcome across those owners. Apply required
-   tools and safe parallel work when they add distinct value. Coordinate writers
-   and integrate their results. Small edits and checkpoints are allowed throughout.
-4. Use the fastest sufficient checks during iteration. Broaden to affected
-   consumers, failure and recovery paths and mandatory acceptance targets before
-   acceptance. Record evidence on the exact candidate in the owning issue.
-5. Accept only when all applicable criteria pass. Record remaining scope and
-   blockers explicitly. Reassess and continue the next ready outcome without
-   repeating valid research or checks. Keep the issue open if broader scope remains.
+1. Recover actual Git, issue and acceptance state. Select the highest-value
+   ready capability or journey using dependencies, risk and evidence. In the
+   owning issue, state what the user can do today, the remaining behavior,
+   affected owners and consumers, dependencies and observable acceptance.
+   Reuse existing specifications and valid evidence.
+2. Trace the outcome through domain owners, contracts, data and affected
+   applications. Correct proven root causes before dependent work. Compare
+   Fleetbase and qualified alternatives under reference-driven adoption.
+   Apply the relevant toolchain responsibilities throughout. Group related
+   changes into a usable outcome when that reduces rework.
+   Keep financial, custody, permission and recovery invariants in scope.
+   Split a large journey at independently useful boundaries when needed.
+3. Coordinate shared contracts and conflicting writers before parallel work.
+   Run independent discovery, edits and checks concurrently where authorized
+   and resources permit. Serialize conflicting schema, generation and Git
+   operations. When delegation is unavailable, continue useful independent
+   local work without claiming independent review.
+4. During edits, use the fastest sufficient checks for the changed behavior.
+   Expand to affected contracts and consumers as they change. At outcome
+   acceptance, verify the real journey and applicable failure, recovery,
+   permission and concurrency cases on the exact candidate. Reuse evidence
+   only while its source, inputs, environment and scope remain valid.
+   Mandatory integration and release checks still apply to their candidates.
+5. Record accepted behavior, evidence, limitations and remaining acceptance in
+   the owning issue. A passing component test or checked task alone does not
+   establish journey acceptance. Keep broader issues open when scope remains.
+   Make coherent local checkpoints as needed, then reassess and continue the
+   next ready outcome. A checkpoint, passing test or individual fix is no
+   reason to end the session. Work on independent ready outcomes while another
+   waits for CI, a dependency or an owner decision.
+6. Stop only under the live execution conditions. Record the specific blocker
+   or session limit and next action for any partial handoff. A push, pull
+   request, merge or production activation retains its separate authorization
+   requirements.
 
-For material outcomes, record start and acceptance timestamps when known in
-the existing issue, together with the accepted scope and evidence revision.
-Track elapsed time, verification time, material rework and blocked time when
-observable. Separate waiting from active work where the evidence supports it.
-Record unknown measurements as unknown. Git timestamps and comment intervals
-alone do not establish active work duration. Count accepted capabilities and
-completed journeys by their verified scope, and track reopened defects and
-remaining acceptance. Use these observations to remove measured bottlenecks
-without weakening checks. Reuse existing records and tooling, with no separate
-tracker or mandatory timing ceremony for routine edits. Speed targets are goals
-to measure, and acceptance does not guarantee absence of all defects.
+Measure progress by accepted capabilities and completed journeys, including
+remaining acceptance and reopened defects. Record start and acceptance times
+when known in the existing issue. Track verification duration, material rework
+and blocked time where observable. Separate active work from waiting only when
+evidence supports it. Git timestamps and comment intervals alone do not
+establish active work duration. Mark unknown measurements as unknown. Use
+observed bottlenecks to improve delivery and compare outcomes with similar
+value and risk. No fixed batch size, feature quota, new tracker or routine
+timing ceremony is required.
 
 ## Defects, evidence and continuous improvement
 

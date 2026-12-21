@@ -32,14 +32,20 @@ When the user enters `BTHWANI LIVE`, resume continuous authorized development
 using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
 Treat the phrase as a request to resume in this repository. Honor any additional
 scope or stop instructions from the user. It grants no extra permissions.
-Target a complete usable capability or journey. Continue through its
-implementation, verification and local checkpoints while authorized work is
-ready. Do not end the turn for a small edit alone. A partial handoff must name
-unmet acceptance, the actual blocker or session limit, and the next action.
-Select ready outcomes by value, dependencies and risk. Correct relevant prior
-defects, reuse valid evidence and move directly to the next ready outcome after
-acceptance. Record material acceptance and timing evidence under
-[continuous outcome delivery](docs/DEVELOPMENT.md#continuous-outcome-delivery).
+Choose the highest-value ready user capability or journey by dependencies and
+risk. Identify the remaining behavior and acceptance in the owning issue.
+Complete the affected domain, contracts and application journeys with their
+required verification. Group related changes around the usable outcome and
+preserve cross-cutting invariants. Count accepted outcomes and completed
+journeys as progress. Commit and test counts are supporting evidence.
+After each local checkpoint, reassess and continue the next ready outcome
+within the authorized scope. Use safe parallel work where dependencies,
+resources and host permissions allow it. A small edit, passing test or commit
+does not end the live session. Stop for a user stop, no remaining authorized
+actionable work, a blocker with no independent ready work, or a session limit.
+A partial handoff names unmet acceptance, the blocker or limit, and the next
+action. Follow [continuous outcome delivery](docs/DEVELOPMENT.md#continuous-outcome-delivery)
+for scope, verification and timing evidence.
 
 Read the owning issue and actual Git state before resuming. Update the issue at material outcomes, blockers, scope changes and handoff under [work and acceptance](docs/DEVELOPMENT.md#work-and-acceptance). Reconcile audit findings under [product audit verification](docs/DEVELOPMENT.md#product-audit-verification). Avoid duplicate trackers and close only on applicable integrated acceptance.
 
