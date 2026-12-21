@@ -1,5 +1,6 @@
 import {useEffect,useState} from 'react';
-import {Alert,Avatar,Button,Divider,Popover,Radio,Space,Typography} from 'antd';
+import {Avatar,Button,Divider,Popover,Radio,Space,Typography} from 'antd';
+import {controlMetrics,spacing,typography} from '@bthwani/design-tokens';
 import {ServiceError,type AccountProfile,type productClient,type Session} from '@bthwani/api-client';
 import {setColorPreference,useColorPreference,type ColorPreference} from '../../ui/color-preference';
 
@@ -23,10 +24,17 @@ export function OperatorProfileMenu({client,session,loggingOut,onSecurity,onLogo
   return ()=>{active=false};
  },[client,session,open,attempt,onUnauthorized]);
  return <Popover trigger="click" placement="bottomLeft" open={open} onOpenChange={setOpen}
-  content={<Space orientation="vertical" style={{minWidth:210,maxWidth:300}}>
-   {profile?<><Typography.Text strong>حساب المشغل #{profile.personId}</Typography.Text>
-    <Typography.Text type="secondary">{profile.isOperator?'مشغل':'الدور غير متاح'}</Typography.Text></>:
-    failed?<Alert type="warning" title="تعذر تحميل بيانات الحساب" action={<Button size="small" onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button>}/>:<Typography.Text>جارٍ تحميل الحساب…</Typography.Text>}
+  content={<Space orientation="vertical" style={{width:'min(260px, calc(100vw - 48px))'}}>
+   {/* Reserve the same space for every account read state. A delayed profile
+       response must not move the security and logout controls during a tap. */}
+   <div role="status" aria-busy={!profile&&!failed} style={{height:controlMetrics.compactHeight+typography.body.lineHeight+spacing.sm,
+    display:'flex',flexDirection:'column',justifyContent:'center',gap:spacing.xs}}>
+    {profile?<><Typography.Text strong>حساب المشغل #{profile.personId}</Typography.Text>
+     <Typography.Text type="secondary">{profile.isOperator?'مشغل':'الدور غير متاح'}</Typography.Text></>:
+     failed?<><Typography.Text type="warning">تعذر تحميل بيانات الحساب</Typography.Text>
+      <Button style={{minHeight:controlMetrics.compactHeight}} onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></>:
+      <Typography.Text>جارٍ تحميل الحساب…</Typography.Text>}
+   </div>
    <Divider style={{margin:0}}/>
    <Typography.Text>مظهر اللوحة على هذا الجهاز</Typography.Text>
    <Radio.Group aria-label="مظهر اللوحة" value={preference} onChange={e=>setColorPreference(e.target.value as ColorPreference)}>
@@ -35,9 +43,9 @@ export function OperatorProfileMenu({client,session,loggingOut,onSecurity,onLogo
     </Space>
    </Radio.Group>
    <Divider style={{margin:0}}/>
-   <Button onClick={()=>{setOpen(false);onSecurity()}}>أمان الحساب والجلسات</Button>
-   <Button danger loading={loggingOut} onClick={()=>{setOpen(false);onLogout()}}>تسجيل الخروج</Button>
+   <Button style={{minHeight:controlMetrics.compactHeight}} onClick={()=>{setOpen(false);onSecurity()}}>أمان الحساب والجلسات</Button>
+   <Button danger style={{minHeight:controlMetrics.compactHeight}} loading={loggingOut} disabled={loggingOut} onClick={()=>{setOpen(false);onLogout()}}>تسجيل الخروج</Button>
   </Space>}>
-  <Button aria-label="ملف المشغل" aria-expanded={open} icon={<Avatar size="small">م</Avatar>}>حسابي</Button>
+  <Button style={{minHeight:controlMetrics.compactHeight}} aria-label="ملف المشغل" aria-expanded={open} icon={<Avatar size="small">م</Avatar>}>حسابي</Button>
  </Popover>;
 }

@@ -1,4 +1,4 @@
-const {openOperatorSection,operatorLogout}=require('../_shared/operator-navigation.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -73,8 +73,34 @@ const assert=require('node:assert/strict');
       await route.abort();
      };
      await page.route(logoutCommand,loseLogoutReply);
+     let releaseProfile,profileStarted;
+     const profileRead=new Promise(resolve=>{profileStarted=resolve});
+     const holdProfile=new Promise(resolve=>{releaseProfile=resolve});
+     const profileRoute=u=>u.origin===url&&u.pathname==='/me';
+     const delayProfile=async route=>{
+      const result=await route.fetch();
+      assert.equal(result.status(),200);
+      profileStarted();
+      await holdProfile;
+      await route.fulfill({response:result});
+     };
+     await page.route(profileRoute,delayProfile,{times:1});
      try{
-      await operatorLogout(page);
+      await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+      await profileRead;
+      await page.getByText('جارٍ تحميل الحساب…',{exact:true}).waitFor();
+      const logoutButton=page.getByRole('button',{name:'تسجيل الخروج',exact:true});
+      await logoutButton.click({trial:true});
+      const box=await logoutButton.boundingBox();
+      assert.ok(box);
+      // Deliver the asynchronous profile read between pointer down and up.
+      // The real control must remain under the pointer and execute once.
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await page.mouse.down();
+      releaseProfile();
+      try{
+       await page.getByText(/حساب المشغل #/).waitFor();
+      }finally{await page.mouse.up()}
       await page.getByLabel('البريد الإلكتروني').waitFor();
       assert.equal(logoutWrites,1,'provider logout must not be replayed');
       assert.equal((await page.request.get(url+'/sessions/whoami')).status(),401);
@@ -91,7 +117,8 @@ const assert=require('node:assert/strict');
       throw error;
      }finally{
       page.off('request',request);page.off('response',response);page.off('requestfailed',failed);
-      release();await page.unroute(queue,delay);await page.unroute(logoutCommand,loseLogoutReply);
+      releaseProfile();release();await page.unroute(profileRoute,delayProfile);
+      await page.unroute(queue,delay);await page.unroute(logoutCommand,loseLogoutReply);
      }
      return;
     }

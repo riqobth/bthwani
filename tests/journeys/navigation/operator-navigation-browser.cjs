@@ -30,8 +30,35 @@ async function run(){
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
-   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
-   await page.getByText(/حساب المشغل #/).waitFor();
+   // Hold the real profile response while the destructive action is available.
+   // Its arrival must not move an action under a pointer or touch gesture.
+   let release,started;
+   const held=new Promise(resolve=>{release=resolve});
+   const intercepted=new Promise(resolve=>{started=resolve});
+   const profileRoute=u=>u.origin===url&&u.pathname==='/me';
+   const delayProfile=async route=>{
+    const response=await route.fetch();
+    assert.equal(response.status(),200);
+    started();
+    await held;
+    await route.fulfill({response});
+   };
+   await page.route(profileRoute,delayProfile,{times:1});
+   const logout=page.getByRole('button',{name:'تسجيل الخروج',exact:true});
+   try{
+    await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+    await intercepted;
+    await page.getByText('جارٍ تحميل الحساب…',{exact:true}).waitFor();
+    await logout.click({trial:true});
+    const before=await logout.boundingBox();
+    release();
+    await page.getByText(/حساب المشغل #/).waitFor();
+    await logout.click({trial:true});
+    const after=await logout.boundingBox();
+    assert.ok(before&&after&&Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=1,
+     width+'px profile read moved logout: '+JSON.stringify({before,after}));
+   }finally{release();await page.unroute(profileRoute,delayProfile)}
+
    await page.getByRole('radio',{name:'داكن',exact:true}).check();
    await page.waitForFunction(()=>document.documentElement.style.colorScheme==='dark');
    await page.getByRole('radio',{name:'فاتح',exact:true}).check();
