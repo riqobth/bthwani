@@ -62,14 +62,14 @@ class AndroidJourneyTests(unittest.TestCase):
         device.adb = Mock(return_value="Physical size: 1440x3120\nOverride size: 1080x2340\n")
         self.assertTrue(device.swipe_up())
         self.assertEqual(device.adb.call_args.args,
-                         ("shell", "input", "swipe", "540", "1755", "540", "702", "450"))
+                         ("shell", "input", "swipe", "108", "1521", "108", "702", "450"))
 
     def test_swipe_falls_back_to_valid_physical_size(self):
         device = journey.Device("fixture")
         device.adb = Mock(return_value="Physical size: 1080x2340\nOverride size: 0x999\n")
         self.assertTrue(device.swipe_up())
         self.assertEqual(device.adb.call_args.args,
-                         ("shell", "input", "swipe", "540", "1755", "540", "702", "450"))
+                         ("shell", "input", "swipe", "108", "1521", "108", "702", "450"))
 
     def test_swipe_refuses_unusable_sizes_without_sending_input(self):
         device = journey.Device("fixture")
@@ -119,6 +119,21 @@ class AndroidJourneyTests(unittest.TestCase):
             device.search("field", "empty", "clear")
         self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["field", "clear"])
 
+    def test_customer_services_return_to_market_after_each_read(self):
+        device = Mock()
+        journey.verify_customer_services(device)
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list],
+                         ["الرئيسية", "توصيل الطرود", "الرئيسية", "نقل الركاب", "الرئيسية"])
+        self.assertEqual([call.args[0] for call in device.locate.call_args_list],
+                         ["خدمة الطرود", "طلبات الطرود السابقة", "نقل الركاب", "سجل الرحلات"])
+
+    def test_customer_services_return_after_failed_read(self):
+        device = Mock()
+        device.locate.side_effect = RuntimeError("unavailable")
+        with self.assertRaisesRegex(RuntimeError, "unavailable"):
+            journey.verify_customer_services(device)
+        self.assertEqual(device.tap.call_args.args[0], "الرئيسية")
+
     def test_directions_confirmation_cancels_without_sharing(self):
         device = Mock()
         journey.verify_directions_confirmation(device, "delivery")
@@ -140,5 +155,12 @@ class AndroidJourneyTests(unittest.TestCase):
         self.assertEqual(device.price.call_count, 2)
         device.search.assert_called_once_with("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.reset_mock()
+        device.nodes = Mock(return_value=[{"package": journey.PACKAGES["captain"], "text": "المزيد",
+                                          "bounds": "[0,0][10,10]", "clickable": "true"}])
+        journey.journey(device, "captain")
+        self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["المهمة", "المزيد", "سجل المهام", "العودة إلى المهمة"])
+        device.reset_mock()
+        device.nodes.return_value = [{"package": journey.PACKAGES["captain"], "text": "سجل المهام",
+                                      "bounds": "[0,0][10,10]", "clickable": "true"}]
         journey.journey(device, "captain")
         self.assertEqual([call.args[0] for call in device.tap.call_args_list], ["المهمة", "سجل المهام", "العودة إلى المهمة"])

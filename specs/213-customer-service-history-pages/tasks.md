@@ -19,3 +19,7 @@
 - Customer Expo Android and iOS JavaScript exports passed for this change.
   Device interaction remains unverified. The connected device was running the
   Captain client, which was left undisturbed.
+- Android physical-device readback now opens both service history screens
+  against the local synthetic preview. This verifies navigation and screen
+  availability. Populated history, denial and delayed responses remain
+  covered by the Chrome and PostgreSQL checks above.

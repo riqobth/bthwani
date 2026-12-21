@@ -89,8 +89,9 @@ class Device:
         if size is None:
             return False
         width, height = size
-        self.adb("shell", "input", "swipe", str(width // 2), str(height * 75 // 100),
-                 str(width // 2), str(height * 30 // 100), "450")
+        # Start away from centered text fields, which can consume the gesture.
+        self.adb("shell", "input", "swipe", str(width // 10), str(height * 65 // 100),
+                 str(width // 10), str(height * 30 // 100), "450")
         return True
 
     def locate(self, label, clickable=False, scroll=False):
@@ -155,10 +156,28 @@ def journey(device, role):
     else:
         device.tap("المهمة")
         device.locate("المهمة الحالية", scroll=True)
+        if not find(device.nodes(), "سجل المهام", device.package, clickable=True):
+            device.tap("المزيد")
         device.tap("سجل المهام")
         device.locate("راجع مهام التوصيل التي أكملتها.")
         device.tap("العودة إلى المهمة", scroll=True)
         device.locate("مركز المهمة")
+
+
+def verify_customer_services(device):
+    """Read the independent service histories without creating requests."""
+    device.package = PACKAGES["customer"]
+    device.tap("الرئيسية")
+    for entry, heading, history in (
+        ("توصيل الطرود", "خدمة الطرود", "طلبات الطرود السابقة"),
+        ("نقل الركاب", "نقل الركاب", "سجل الرحلات"),
+    ):
+        device.tap(entry, scroll=True)
+        try:
+            device.locate(heading, scroll=True)
+            device.locate(history, scroll=True)
+        finally:
+            device.tap("الرئيسية")
 
 
 def verify_directions_confirmation(device, destination):
@@ -181,19 +200,26 @@ def main():
                         help="Foreground development client, opened with ./dev live up ROLE")
     parser.add_argument("--directions", choices=("pickup", "delivery"),
                         help="Check and cancel directions on an existing synthetic Captain mission")
+    parser.add_argument("--customer-services", action="store_true",
+                        help="Inspect parcel and ride histories without creating requests")
     args = parser.parse_args()
+    if args.customer_services and (args.role != "customer" or args.directions):
+        parser.error("--customer-services requires --role customer without --directions")
     if args.directions and args.role != "captain":
         parser.error("--directions requires --role captain")
     try:
         device = Device(args.serial)
-        if args.directions:
+        if args.customer_services:
+            verify_customer_services(device)
+        elif args.directions:
             verify_directions_confirmation(device, args.directions)
         else:
             journey(device, args.role)
     except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError) as error:
         print(f"BLOCKED {args.role}: {error}")
         return 1
-    result = "directions confirmation and cancellation" if args.directions else "read-only journey"
+    result = ("service history readback" if args.customer_services else
+              "directions confirmation and cancellation" if args.directions else "read-only journey")
     print(f"PASS {args.role}: Android {result}")
     return 0
 
