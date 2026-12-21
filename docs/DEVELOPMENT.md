@@ -168,11 +168,14 @@ data and consumers. Correct the cause at its owner. Do not conceal structural
 defects with accumulated patches, contradictory rules, duplicate engines,
 suppressed checks or weakened assertions.
 
-When the existing structure prevents a correct solution, rebuild the affected
-responsibility at its canonical owner. Migrate valid behavior and data, verify
-consumer compatibility and recovery, then remove superseded paths. Preserve
-independent domain rules and working behavior. Do not perform destructive data
-operations or discard others' work without applicable authorization.
+Do not add dependent behavior on top of a proven structural defect. If the
+existing structure prevents a correct solution, first rebuild the affected
+responsibility at its canonical owner. Record the evidence, affected scope and
+replacement decision in the owning issue. Migrate valid behavior and data,
+verify consumer compatibility and recovery, then remove superseded paths.
+Preserve independent domain rules and working behavior. Do not perform
+destructive data operations or discard others' work without applicable
+authorization. Continue independent work if correction is blocked.
 
 Verify regression at the owner and affected consumers. Add checks that detect
 recurrence where feasible. Temporary containment requires a recorded cause,
