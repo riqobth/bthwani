@@ -196,6 +196,37 @@ from evidence and current Git state. Follow
 [work and acceptance](#work-and-acceptance) and [Git and delivery](#git-security-and-delivery)
 for all approval and integration gates.
 
+### Continuous outcome delivery
+
+Use the following loop for material work under `BTHWANI LIVE`.
+
+1. Recover the actual Git, issue and acceptance state. Select the highest-value
+   ready capability or journey using dependencies and risk. Reuse valid evidence.
+2. Trace the prior implementation through its domain owner, contracts, data and
+   affected applications. Correct proven root causes before dependent work.
+   Compare Fleetbase and qualified alternatives under reference-driven adoption.
+3. Deliver the complete approved outcome across those owners. Apply required
+   tools and safe parallel work when they add distinct value. Coordinate writers
+   and integrate their results. Small edits and checkpoints are allowed throughout.
+4. Use the fastest sufficient checks during iteration. Broaden to affected
+   consumers, failure and recovery paths and mandatory acceptance targets before
+   acceptance. Record evidence on the exact candidate in the owning issue.
+5. Accept only when all applicable criteria pass. Record remaining scope and
+   blockers explicitly. Reassess and continue the next ready outcome without
+   repeating valid research or checks. Keep the issue open if broader scope remains.
+
+For material outcomes, record start and acceptance timestamps when known in
+the existing issue, together with the accepted scope and evidence revision.
+Track elapsed time, verification time, material rework and blocked time when
+observable. Separate waiting from active work where the evidence supports it.
+Record unknown measurements as unknown. Git timestamps and comment intervals
+alone do not establish active work duration. Count accepted capabilities and
+completed journeys by their verified scope, and track reopened defects and
+remaining acceptance. Use these observations to remove measured bottlenecks
+without weakening checks. Reuse existing records and tooling, with no separate
+tracker or mandatory timing ceremony for routine edits. Speed targets are goals
+to measure, and acceptance does not guarantee absence of all defects.
+
 ## Defects, evidence and continuous improvement
 
 Keep the product clean throughout development. At each coherent change,

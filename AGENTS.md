@@ -36,6 +36,10 @@ Target a complete usable capability or journey. Continue through its
 implementation, verification and local checkpoints while authorized work is
 ready. Do not end the turn for a small edit alone. A partial handoff must name
 unmet acceptance, the actual blocker or session limit, and the next action.
+Select ready outcomes by value, dependencies and risk. Correct relevant prior
+defects, reuse valid evidence and move directly to the next ready outcome after
+acceptance. Record material acceptance and timing evidence under
+[continuous outcome delivery](docs/DEVELOPMENT.md#continuous-outcome-delivery).
 
 Read the owning issue and actual Git state before resuming. Update the issue at material outcomes, blockers, scope changes and handoff under [work and acceptance](docs/DEVELOPMENT.md#work-and-acceptance). Reconcile audit findings under [product audit verification](docs/DEVELOPMENT.md#product-audit-verification). Avoid duplicate trackers and close only on applicable integrated acceptance.
 
