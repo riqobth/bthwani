@@ -1,7 +1,19 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {fixedPack}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/fixed-pack.js'));
+const {fixedPack,measurementBase,measurementInput}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/merchant/src/features/catalog/fixed-pack.js'));
+test('standard units convert exactly to base units and back without rounding',()=>{
+ assert.deepEqual(fixedPack('mass','٠٫٢٥','٢','١٢٠٠','standard'),
+  {ok:true,pack:{unit:'عبوة 250 غ',stockQty:8,priceMinor:300}});
+ assert.deepEqual(fixedPack('volume','0.5','1.5','250','standard'),
+  {ok:true,pack:{unit:'عبوة 500 مل',stockQty:3,priceMinor:125}});
+ for(const base of [0,1,10,250,999,1000,1234567,Number.MAX_SAFE_INTEGER]){
+  assert.equal(measurementBase(measurementInput(base,'standard'),'standard'),base);
+  assert.equal(measurementBase(measurementInput(base,'base'),'base'),base);
+ }
+ for(const raw of ['','-1','1e3','1.0001','1,5','9007199254741'])assert.equal(measurementBase(raw,'standard'),null);
+ assert.deepEqual(fixedPack('mass','0.333','0.999','100','standard'),{ok:false,reason:'price_remainder'});
+});
 test('exact mass and volume fixed packs accept Arabic digits and zero',()=>{
  assert.deepEqual(fixedPack('mass','٢٥٠','٢٠٠٠','١٢٠٠'),{ok:true,pack:{unit:'عبوة 250 غ',stockQty:8,priceMinor:300}});
  assert.deepEqual(fixedPack('volume','500','1500','250'),{ok:true,pack:{unit:'عبوة 500 مل',stockQty:3,priceMinor:125}});

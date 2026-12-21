@@ -52,6 +52,18 @@ async function main(){
   await m.getByLabel('اسم المنتج أو الباركود').fill('00000000000017');
   await m.getByRole('button',{name:'بحث في الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:/حليب الكتالوج الموحد.*لتر/}).click();
+  await m.getByRole('button',{name:'حساب عبوات ثابتة القياس',exact:true}).click();
+  await m.getByRole('button',{name:'حجم ثابت',exact:true}).click();
+  await m.getByRole('button',{name:'لتر',exact:true}).click();
+  await m.getByLabel('مقدار العبوة').fill('٠٫٢٥');
+  await m.getByLabel('إجمالي المقدار المتاح').fill('1.75');
+  await m.getByLabel('سعر المقدار المرجعي').fill('500');
+  await m.getByRole('button',{name:'مل',exact:true}).click();
+  assert.equal(await m.getByLabel('مقدار العبوة').inputValue(),'250');
+  assert.equal(await m.getByLabel('إجمالي المقدار المتاح').inputValue(),'1750');
+  await m.getByRole('button',{name:'لتر',exact:true}).click();
+  await m.getByText('عدد العبوات: 7',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إغلاق حساب العبوات',exact:true}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
   await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('125');
   await m.getByLabel('المخزون الأولي').fill('7');
