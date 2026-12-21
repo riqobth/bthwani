@@ -41,6 +41,25 @@ BEGIN
  ASSERT (SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=lot_b)=0;
  PERFORM inventory.finish_reservation(order_id,stock,'released');
  ASSERT (SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=lot_b)=2;
+ -- A lot can expire while held. Releasing restores the same lot, which must
+ -- remain unavailable for a new reservation until explicitly reconciled.
+ INSERT INTO commerce.orders(id,request_id,customer_person_id,store_id,status,currency,total_minor)
+ VALUES(order_id+1,gen_random_uuid(),96804,store,'pending','YER',0),
+       (order_id+2,gen_random_uuid(),96804,store,'pending','YER',0);
+ PERFORM inventory.reserve(order_id+1,stock,'قطعة',2);
+ UPDATE inventory.stock_lots SET expires_on=timezone('Asia/Aden',clock_timestamp())::date-1 WHERE id=lot_b;
+ ASSERT (SELECT status FROM commerce.orders WHERE id=order_id+1)='pending';
+ ASSERT (SELECT a.lots FROM inventory.reservation_lot_allocations a WHERE a.order_id=9680102 AND a.stock_id=stock)
+  =jsonb_build_array(jsonb_build_object('lotId',lot_b,'quantity',2));
+ PERFORM inventory.finish_reservation(order_id+1,stock,'released');
+ ASSERT (SELECT quantity FROM inventory.stock_lot_balances WHERE stock_id=stock AND lot_id=lot_b)=2;
+ ASSERT inventory.saleable_lot_qty(stock,7)=1;
+ BEGIN
+  PERFORM inventory.reserve(order_id+2,stock,'قطعة',2);
+  ASSERT false;
+ EXCEPTION WHEN serialization_failure THEN NULL;
+ END;
+ UPDATE inventory.stock_lots SET expires_on=current_date+20 WHERE id=lot_b;
  SELECT i.revision INTO revision FROM catalog.store_items i WHERE id=item;
  result:=inventory.transfer_branch_stock(m,store,item,gen_random_uuid(),branch,'to_branch',2,revision);
  ASSERT jsonb_typeof(result)='object';
