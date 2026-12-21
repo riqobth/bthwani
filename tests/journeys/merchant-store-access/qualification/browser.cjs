@@ -370,11 +370,27 @@ async function verify() {
     // Focus the new tab before its document and session are initialized.
     // Refocusing after restoration can remount the workspace mid-click.
     await other.bringToFront();
+    // Hold automatic Store-detail hydration until the account menu is open.
+    // The account menu belongs to the workspace, not the selected Store.
+    let releaseDetail,detailStarted;
+    const detailGate=new Promise(resolve=>{releaseDetail=resolve});
+    const detailSeen=new Promise(resolve=>{detailStarted=resolve});
+    await other.route(url+'/stores/'+committed.id,async route=>{
+      if(route.request().method()!=='GET')return route.continue();
+      detailStarted();
+      await detailGate;
+      return route.continue();
+    });
     await other.goto(url);
     await other.waitForFunction(()=>document.hasFocus()&&!document.hidden);
+    await detailSeen;
+    try{
+      await other.getByRole('button',{name:'الحساب',exact:true}).click();
+      await other.getByTestId('merchant-header-menu').waitFor();
+    }finally{releaseDetail()}
     await other.getByRole('button',{name:'تغيير المتجر',exact:true})
-      .and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
-    await other.getByRole('button',{name:'الحساب',exact:true}).click();
+      .filter({hasText:renamed}).and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
+    assert.equal(await other.getByTestId('merchant-header-menu').count(),1,'account menu must survive Store hydration');
     const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/self-service/logout/browser'&&r.status()===200);
     await Promise.all([logoutFlow,other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click()]);
     await other.getByLabel('البريد الإلكتروني').waitFor();

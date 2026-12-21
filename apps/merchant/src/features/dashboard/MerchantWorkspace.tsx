@@ -476,12 +476,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
     {!logoutPending&&account?<Stack gap="lg">
-     {selected?<Stack gap="lg">
-      {!wide?header:null}
-      <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-       {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
-       <Stack {...(wide?{flex:1}:{})} gap="lg">
-        {wide?header:null}
+     <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
+      {wide?(selected?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:<StoreChooserNavigation/>):null}
+      <Stack {...(wide?{flex:1}:{})} gap="lg">
+       {header}
+       {selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
@@ -526,13 +525,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
         <SectionContent active={section==='captains'}>
          {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
         </SectionContent>
-       </Stack>
-      </Stack>
-      {notice?<Banner tone="success">{notice}</Banner>:null}
-     </Stack>:<Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-      {wide?<StoreChooserNavigation/>:null}
-      <Stack {...(wide?{flex:1}:{})} gap="lg">
-      {header}
+       </>:<>
       <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
        onQueryChange={value=>{setQuery(value);clearSelection()}}
        onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
@@ -541,8 +534,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        <Field aria-label="اسم المتجر الجديد" value={pending?.name??draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&canCreate&&(pending||draftName.trim()))void createDraft()}}/>
        <Button variant="primary" disabled={busy||!canCreate||(!pending&&!draftName.trim())} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
       </Stack>:account.merchantState==='active'?<Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
+       </>}
       </Stack>
-     </Stack>}
+     </Stack>
+     {selected&&notice?<Banner tone="success">{notice}</Banner>:null}
     </Stack>:null}
     <MerchantAccountModals logoutPending={logoutPending} client={client} session={session}
      personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={()=>setPersonalOpen(false)}

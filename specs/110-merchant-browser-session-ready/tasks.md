@@ -1,7 +1,8 @@
 # Tasks
 
-- [x] Reproduce the disabled logout click in the full browser run.
-- [x] Wait for the restored workspace before opening the second tab's account menu.
-- [x] Run the complete focused Merchant browser journey successfully with real identity and storage.
+- [x] Identify the hosted failure: the account menu vanished when automatic Store detail hydration replaced its enclosing layout.
+- [x] Reproduce deterministically with a gated Store detail response; the old bundle failed because the menu count became zero.
+- [x] Consolidate the workspace into a single persistent header, removing the alternate mount paths.
+- [x] Verify the Merchant typecheck and Web export, and 59 scoped real runtime checks including draft recovery, cross-tab logout, account security, embedded previews and stock count/receiving.
 
-The full run passed 585 logged checks before the cross-tab timing failure. The focused journey passed after the correction. Full qualification remains pending at the new revision.
+Hosted Product run 50728122269 passed backend, database, scope and CodeQL but failed in the Merchant logout journey before Sonar could analyze the candidate. The local reproduction and corrected test use the same isolated identity and database, with cleanup verified. Full qualification remains pending for the next exact revision.
