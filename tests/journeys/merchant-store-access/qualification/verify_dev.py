@@ -1401,6 +1401,11 @@ try:
     check('Customer places one synthetic pickup order',status==200 and order['status']=='pending')
     status,rejected_order=call(url,'/orders','POST',{**payload,'requestId':'a0000000-0000-4000-8000-000000000004'},token(b[1]))
     check('A second pending order is available for Merchant rejection',status==200 and rejected_order['status']=='pending')
+    stock_review=f"/stores/{f_store_id}/orders/{order['id']}/stock-review"
+    check('Store owner reads current held lot review without changing the order',
+          get(stock_review,a[1])==(200,{'orderId':order['id'],'lots':[],'next':None}) and get(f"/orders/{order['id']}",b[1])==(200,order))
+    check('Customer and anonymous callers cannot read the Store stock review',
+          get(stock_review,b[1])[0]==404 and call(url,stock_review)[0]==401)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],{'accept':order,'reject':rejected_order,'stockBefore':8},'متجر سريع']),text=True,timeout=110,check=True)
     status,rejected=get(f"/orders/{rejected_order['id']}",b[1])
     check('Confirmed rejection advances only the rejected order once',status==200 and rejected['status']=='rejected' and int(rejected['revision'])==int(rejected_order['revision'])+1)

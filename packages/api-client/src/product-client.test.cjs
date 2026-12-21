@@ -3302,6 +3302,29 @@ test('lot receipt and balance contracts reject corrupted expiry, scope, quantity
  }finally{global.fetch=originalFetch}
 });
 
+test('order stock review validates the requested order and preserves read failures',async()=>{
+ const api=client('browser');
+ const lot={lotId:'11111111-1111-4111-8111-111111111111',code:'LOT-A',unit:'piece',expiresOn:'2020-01-01',quantity:2};
+ try {
+  for(const lots of [[lot],[]]){
+   const page={orderId:8,lots,next:null};fixture(page);
+   assert.deepEqual(await api.storeOrderStockReview(browser,7,8),page);
+  }
+  for(const bad of [null,{}, {orderId:9,lots:[lot],next:null},{orderId:8,lots:null,next:null},
+   {orderId:8,lots:[{...lot,quantity:0}],next:null},{orderId:8,lots:[{...lot,expiresOn:'bad'}],next:null},
+   {orderId:8,lots:[lot,lot],next:null},{orderId:8,lots:[lot],next:lot.lotId},
+   {orderId:8,lots:[],next:null,extra:true}]){
+   fixture(bad);await assert.rejects(api.storeOrderStockReview(browser,7,8),rejected(503));
+  }
+  const lots=Array.from({length:100},(_,i)=>({...lot,lotId:`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`}));
+  const page={orderId:8,lots,next:lots[99].lotId};fixture(page);
+  assert.deepEqual(await api.storeOrderStockReview(browser,7,8),page);
+  fixture(page);await assert.rejects(api.storeOrderStockReview(browser,7,8,lots[99].lotId),rejected(503));
+  fixture({},404);await assert.rejects(api.storeOrderStockReview(browser,7,8),rejected(404));
+  const calls=fixture({});await assert.rejects(api.storeOrderStockReview(browser,0,8),rejected(400));assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('Order monitor rejects malformed fields and enforces every selected filter boundary',async()=>{
  const api=client('browser');
  const row={id:42,storeId:7,storeName:'متجر',status:'ready',currency:'YER',totalMinor:500,revision:'3',

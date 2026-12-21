@@ -1327,6 +1327,12 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Automatic reoffer fixture:",result.stderr[-1200:],flush=True)
         check("Automatic reoffer rejects missing delivery and preserves recovery",result.returncode==0)
+        result=finish(start(migrations,184))
+        check("v184 adds owner-scoped order stock review",result[0]==0 and version()=="184")
+        with (SOURCE.parent/"tests/order_expired_lot_review.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Order stock review fixture:",result.stderr[-1200:],flush=True)
+        check("Expired held lot review is scoped, read-only and excludes released lots",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

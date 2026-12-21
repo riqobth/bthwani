@@ -736,6 +736,30 @@ func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantI
 	return result, err
 }
 
+const ownerOrderStockReview = `-- name: OwnerOrderStockReview :one
+SELECT inventory.owner_order_stock_review($1::uuid, $2::bigint,
+ $3::bigint, $4::uuid)::jsonb AS review
+`
+
+type OwnerOrderStockReviewParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOrder int64
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) OwnerOrderStockReview(ctx context.Context, arg OwnerOrderStockReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerOrderStockReview,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.AfterID,
+	)
+	var review []byte
+	err := row.Scan(&review)
+	return review, err
+}
+
 const ownerStockLotPage = `-- name: OwnerStockLotPage :one
 SELECT inventory.owner_stock_lot_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid)::jsonb AS lots

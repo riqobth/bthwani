@@ -237,3 +237,7 @@ SELECT inventory.owner_stock_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 SELECT inventory.adjust_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.arg(lot)::uuid,
  sqlc.arg(expected)::integer,sqlc.arg(units)::integer,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: OwnerOrderStockReview :one
+SELECT inventory.owner_order_stock_review(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint, sqlc.narg(after_id)::uuid)::jsonb AS review;

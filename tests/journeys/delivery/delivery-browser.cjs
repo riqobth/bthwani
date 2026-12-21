@@ -364,6 +364,29 @@ async function verify() {
    const {reject:rejected,stockBefore:before}=review;
    const path=`/stores/${rejected.storeId}/orders/${rejected.id}/transition`;
    const card=page.getByText(new RegExp(`طلب #${rejected.id} —`)).locator('..');
+   const reviewPath=`/stores/${rejected.storeId}/orders/${rejected.id}/stock-review`;
+   await page.route(u=>u.pathname===reviewPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByText('تعذّر التحقق من صلاحية الدفعات المحجوزة.',{exact:true}).waitFor();
+   const reviewLots=Array.from({length:100},(_,i)=>({lotId:`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`,
+    code:'LOT-'+(i+1),unit:'piece',expiresOn:'2020-01-01',quantity:2}));
+   await page.route(u=>u.pathname===reviewPath,route=>route.fulfill({json:{orderId:rejected.id,
+    next:reviewLots[99].lotId,lots:reviewLots}}),{times:1});
+   await card.getByRole('button',{name:'إعادة مراجعة الدفعات',exact:true}).click();
+   await card.getByText('يتضمن الطلب دفعات محجوزة انتهت صلاحيتها. راجعها قبل التسليم. لم تتغير حالة الطلب.',{exact:true}).waitFor();
+   await card.getByText('LOT-1 · 2 piece · انتهاء الصلاحية 2020-01-01',{exact:true}).waitFor();
+   await page.route(u=>u.pathname===reviewPath,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+   await card.getByRole('button',{name:'عرض دفعات أخرى',exact:true}).click();
+   await card.getByText('تعذّر التحقق من صلاحية الدفعات المحجوزة.',{exact:true}).waitFor();
+   await page.route(u=>u.pathname===reviewPath,route=>{
+    assert.equal(new URL(route.request().url()).searchParams.get('after'),reviewLots[99].lotId);
+    return route.fulfill({json:{orderId:rejected.id,next:null,lots:[{...reviewLots[0],
+     lotId:'00000000-0000-4000-8000-000000000101',code:'LOT-101'}]}});
+   },{times:1});
+   await card.getByRole('button',{name:'إعادة مراجعة الدفعات',exact:true}).click();
+   await card.getByText('LOT-101 · 2 piece · انتهاء الصلاحية 2020-01-01',{exact:true}).waitFor();
+   await card.getByRole('button',{name:'مراجعة دفعات الطلب',exact:true}).click();
+   await card.getByText('لم نجد دفعات مسجلة محجوزة تجاوزت صلاحيتها.',{exact:true}).waitFor();
    const reject=card.getByRole('button',{name:'رفض الطلب',exact:true});
    const confirm=card.getByRole('button',{name:'تأكيد رفض الطلب',exact:true});
    let writes=0;

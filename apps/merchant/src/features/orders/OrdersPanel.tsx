@@ -1,5 +1,6 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
 import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
+import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -127,6 +128,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
         • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
        </Body>
       ))}
+      {['pending','accepted','ready'].includes(order.status)?
+       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders}/>:null}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (
