@@ -239,6 +239,34 @@ func (q *Queries) OperatorListParcels(ctx context.Context) ([]byte, error) {
 	return parcels, err
 }
 
+const operatorResolveParcelException = `-- name: OperatorResolveParcelException :one
+SELECT logistics.operator_resolve_parcel_exception(
+    $1::bigint,
+    $2::bigint,
+    $3::text,
+    $4::text
+)::jsonb AS parcel
+`
+
+type OperatorResolveParcelExceptionParams struct {
+	TargetID         int64
+	ExpectedRevision int64
+	NextStatus       string
+	Note             string
+}
+
+func (q *Queries) OperatorResolveParcelException(ctx context.Context, arg OperatorResolveParcelExceptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorResolveParcelException,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.NextStatus,
+		arg.Note,
+	)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
 const operatorUpdateParcel = `-- name: OperatorUpdateParcel :one
 SELECT logistics.operator_update_parcel_expiry(
     $1::bigint,

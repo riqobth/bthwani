@@ -8,6 +8,7 @@ import type {
   ParcelExceptionReason,
   ParcelRequest,
   ReportCaptainParcelExceptionInput,
+  ResolveOperatorParcelExceptionInput,
   Session,
   TransitionCaptainParcelInput,
   UpdateOperatorParcelInput,
@@ -244,6 +245,24 @@ export function logisticsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const receipt = parseParcel(r.data);
         if (receipt.id !== id || receipt.status !== "exception" || receipt.revision !== body.revision + 1) {
+          throw new ServiceError(503);
+        }
+        return receipt;
+      }),
+    resolveOperatorParcelException: (s: Session, id: number, body: ResolveOperatorParcelExceptionInput) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(body.revision) || (body.status !== "returned" && body.status !== "cancelled")) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/operator/parcels/{id}/exception/resolve", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.status !== body.status || receipt.revision !== body.revision + 1) {
           throw new ServiceError(503);
         }
         return receipt;

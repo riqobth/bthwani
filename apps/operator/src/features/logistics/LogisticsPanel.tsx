@@ -8,8 +8,10 @@ import {
   parcelQuoteTimeInput,
   parcelQuoteTimeInstant,
   parcelQuoteTimeLabel,
+  type ParcelExceptionReason,
   type ParcelRequest,
   type ParcelStatus,
+  type ResolveOperatorParcelExceptionInput,
   type Session,
   type UpdateOperatorParcelInput,
   type productClient,
@@ -32,6 +34,19 @@ const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"]
   { label: "ملغي", value: "cancelled" },
 ];
 
+const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
+  recipient_unavailable: "المستلم غير متاح",
+  invalid_address: "العنوان غير واضح أو غير صحيح",
+  recipient_refused: "رفض المستلم الاستلام",
+  damaged: "تلف الطرد",
+  other: "سبب آخر",
+};
+
+const resolveStatusOptions: { label: string; value: ResolveOperatorParcelExceptionInput["status"] }[] = [
+  { label: "تم الإرجاع للمرسل", value: "returned" },
+  { label: "إلغاء الطلب", value: "cancelled" },
+];
+
 type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
@@ -51,6 +66,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [noteInput, setNoteInput] = useState("");
   const [expiryInput, setExpiryInput] = useState("");
   const [saving, setSaving] = useState(false);
+  const [resolving, setResolving] = useState<ParcelRequest | null>(null);
+  const [resolveStatus, setResolveStatus] = useState<ResolveOperatorParcelExceptionInput["status"]>("returned");
+  const [resolveNote, setResolveNote] = useState("");
+  const [resolveError, setResolveError] = useState<string | null>(null);
+  const [resolvingBusy, setResolvingBusy] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
@@ -136,6 +156,47 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     }
   }
 
+  function openResolve(row: ParcelRequest) {
+    setResolveError(null);
+    setResolving(row);
+    setResolveStatus("returned");
+    setResolveNote(row.operatorNote ?? "");
+  }
+
+  async function saveResolution() {
+    if (!resolving) return;
+    setResolvingBusy(true);
+    setResolveError(null);
+    try {
+      const updated = await client.resolveOperatorParcelException(session, resolving.id, {
+        revision: resolving.revision,
+        status: resolveStatus,
+        ...(resolveNote.trim() ? { operatorNote: resolveNote.trim() } : {}),
+      });
+      setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      setResolving(null);
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        if (err.status === 401) {
+          onUnauthorized();
+          return;
+        }
+        if (err.status === 403) {
+          onForbidden();
+          return;
+        }
+        if (err.status === 409) {
+          setResolving(null);
+          await load("تغيّرت بيانات الطرد أو لم يعد في حالة تعذّر التسليم. تم تحديث القائمة.");
+          return;
+        }
+      }
+      setResolveError("تعذر إغلاق حالة التعذّر.");
+    } finally {
+      setResolvingBusy(false);
+    }
+  }
+
   const counts = useMemo(() => {
     const out: Record<"all" | ParcelStatus, number> = {
       all: rows.length,
@@ -209,16 +270,31 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     {
       title: "الحالة",
       key: "status",
-      render: (_, row) => <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>,
+      render: (_, row) => (
+        <Space orientation="vertical" size={2}>
+          <Tag color={statusMeta[row.status].color}>{statusMeta[row.status].label}</Tag>
+          {(row.exceptionCount ?? 0) > 0 && row.exceptionReason ? (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {`${exceptionReasonLabels[row.exceptionReason]} (${row.exceptionCount})`}
+              {row.exceptionNote ? ` — ${row.exceptionNote}` : ""}
+            </Typography.Text>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: "الإجراء",
       key: "action",
-      render: (_, row) => (
-        <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
-          تسعير / تحديث
-        </Button>
-      ),
+      render: (_, row) =>
+        row.status === "exception" ? (
+          <Button size="small" danger onClick={() => openResolve(row)}>
+            إغلاق التعذّر
+          </Button>
+        ) : (
+          <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
+            تسعير / تحديث
+          </Button>
+        ),
     },
   ];
 
@@ -277,6 +353,29 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
               onChange={e=>setExpiryInput(e.target.value)} />
           </label>
           <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
+        </Space>
+      </Modal>
+      <Modal
+        open={!!resolving}
+        title={resolving ? `إغلاق تعذّر الطرد #${resolving.id}` : "إغلاق تعذّر الطرد"}
+        okText="تأكيد الإغلاق"
+        cancelText="إلغاء"
+        okButtonProps={{ loading: resolvingBusy }}
+        onCancel={() => setResolving(null)}
+        onOk={() => void saveResolution()}
+      >
+        <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+          {resolveError ? <Alert type="warning" showIcon title={resolveError} /> : null}
+          {resolving?.exceptionReason ? (
+            <Alert
+              type="error"
+              showIcon
+              title={`سبب التعذّر: ${exceptionReasonLabels[resolving.exceptionReason]} (محاولة ${resolving.exceptionCount})`}
+              description={resolving.exceptionNote || undefined}
+            />
+          ) : null}
+          <Select style={{ width: "100%" }} value={resolveStatus} onChange={setResolveStatus} options={resolveStatusOptions} />
+          <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية اختيارية للعميل" value={resolveNote} onChange={(e) => setResolveNote(e.target.value)} />
         </Space>
       </Modal>
     </Card>

@@ -115,6 +115,7 @@ export type ReviewCaptainVehicleDocumentInput=components['schemas']['ReviewCapta
 export type ParcelStatus=components['schemas']['ParcelStatus'];
 export type ParcelExceptionReason=components['schemas']['ParcelExceptionReason'];
 export type ReportCaptainParcelExceptionInput=components['schemas']['ReportCaptainParcelExceptionInput'];
+export type ResolveOperatorParcelExceptionInput=components['schemas']['ResolveOperatorParcelExceptionInput'];
 export type ParcelRequest=components['schemas']['ParcelRequest'];
 export type CaptainParcel=components['schemas']['CaptainParcel'];
 export type CaptainParcelOffer=components['schemas']['CaptainParcelOffer'];

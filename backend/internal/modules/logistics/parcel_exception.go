@@ -75,3 +75,54 @@ func (a Logistics) ReportCaptainParcelException(w http.ResponseWriter, r *http.R
 	}
 	httpapi.WriteJSON(w, 200, updated)
 }
+
+func (a Logistics) ResolveOperatorParcelException(w http.ResponseWriter, r *http.Request, id int64) {
+	if _, ok := a.requireOperator(w, r); !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var body httpapi.ResolveOperatorParcelExceptionInput
+	if !decodeParcelBody(w, r, &body) {
+		return
+	}
+	note := ""
+	if body.OperatorNote != nil {
+		note = strings.TrimSpace(*body.OperatorNote)
+	}
+	if body.Revision < 1 || !body.Status.Valid() || !validExceptionNote(note) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.OperatorResolveParcelException(r.Context(), queries.OperatorResolveParcelExceptionParams{
+		TargetID:         id,
+		ExpectedRevision: body.Revision,
+		NextStatus:       string(body.Status),
+		Note:             note,
+	})
+	if err != nil {
+		switch parcelPgCode(err) {
+		case "42501":
+			httpapi.WriteError(w, 403)
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var updated httpapi.ParcelRequest
+	if json.Unmarshal(raw, &updated) != nil || updated.Id != id || string(updated.Status) != string(body.Status) || updated.Revision != body.Revision+1 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, updated)
+}

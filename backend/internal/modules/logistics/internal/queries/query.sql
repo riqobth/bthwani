@@ -67,3 +67,11 @@ SELECT logistics.captain_report_parcel_exception(
     sqlc.arg(reason)::text,
     sqlc.arg(note)::text
 )::jsonb AS parcel;
+
+-- name: OperatorResolveParcelException :one
+SELECT logistics.operator_resolve_parcel_exception(
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_status)::text,
+    sqlc.arg(note)::text
+)::jsonb AS parcel;

@@ -232,6 +232,14 @@ async function verify(){
   await panel.getByText('تعذّر التسليم',{exact:true}).waitFor();
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
   await customerCard.getByText('تعذّر التسليم (1): المستلم غير متاح — لم يرد المستلم',{exact:true}).waitFor({timeout:30000});
+  await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+  const opExcRow=op.locator('tr').filter({hasText:'#'+second.id});
+  await opExcRow.getByText('المستلم غير متاح (1) — لم يرد المستلم',{exact:true}).waitFor({timeout:30000});
+  await opExcRow.getByRole('button',{name:'إغلاق التعذّر',exact:true}).click();
+  const resolveModal=op.getByRole('dialog');
+  await resolveModal.getByText('سبب التعذّر: المستلم غير متاح (محاولة 1)',{exact:true}).waitFor({timeout:30000});
+  await resolveModal.getByText('لم يرد المستلم',{exact:true}).waitFor({timeout:30000});
+  await resolveModal.getByRole('button',{name:'إلغاء',exact:true}).click();
   await panel.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
   await captain.getByText('تم تحديث حالة الطرد #'+second.id+' إلى «قيد التوصيل».',{exact:true}).waitFor({timeout:30000});
   console.log('PASS Captain records failed delivery exception and retries with rotated handoff code');

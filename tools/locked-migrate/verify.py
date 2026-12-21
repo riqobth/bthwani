@@ -1417,6 +1417,13 @@ try:
             parcel_exceptions=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if parcel_exceptions.returncode: print("Parcel exceptions fixture:",parcel_exceptions.stderr[-1600:],flush=True)
         check("Parcel exception report, retry handoff rotation and return history use real PostgreSQL",parcel_exceptions.returncode==0)
+        result=finish(start(migrations,199))
+        if result[0]: print("Operator parcel exception migration diagnostic",result[2][-2000:],flush=True)
+        check("v199 adds operator parcel exception resolution",result[0]==0 and version()=="199")
+        with (SOURCE.parent/"tests/operator_parcel_exception_resolution.sql").open() as fixture:
+            op_parcel_exceptions=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if op_parcel_exceptions.returncode: print("Operator parcel exception fixture:",op_parcel_exceptions.stderr[-1600:],flush=True)
+        check("Operator parcel exception resolution preserves audit history in real PostgreSQL",op_parcel_exceptions.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)
