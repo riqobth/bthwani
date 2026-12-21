@@ -106,6 +106,26 @@ async function verify(){
   }
   await quantity.fill('٣');
   assert.equal(editRequests.length,0);
+  // The real Merchant product simulation must share the draft without saving
+  // or touching inventory. It is not a substitute for the purchase journey.
+  const enablePreview=aliasRow.getByRole('button',{name:'العرض متوقف — تفعيل',exact:true});
+  const wasUnavailable=await enablePreview.isVisible();
+  if(wasUnavailable)await enablePreview.click();
+  await aliasRow.getByRole('button',{name:'تجربة المنتج',exact:true}).click();
+  await page.getByText('إجمالي السلة التجريبية',{exact:true}).waitFor();
+  const preview=page.getByTestId('market-offer-'+sharedReceipt.itemId);
+  await preview.getByRole('button',{name:'إضافة '+title,exact:true}).click();
+  await preview.getByLabel('كمية '+title,{exact:true}).fill('2');
+  await preview.getByRole('button',{name:'تفاصيل '+title,exact:true}).click();
+  await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).click();
+  await preview.getByRole('button',{name:'إنقاص '+title,exact:true}).click();
+  await preview.getByRole('button',{name:'إزالة '+title+' من السلة',exact:true}).click();
+  await page.getByRole('button',{name:'إعادة التجربة',exact:true}).click();
+  assert.equal(await preview.getByLabel('كمية '+title,{exact:true}).inputValue(),'0');
+  await page.getByRole('button',{name:'إغلاق التجربة',exact:true}).click();
+  if(wasUnavailable)await aliasRow.getByRole('button',{name:'العرض متاح — إيقاف',exact:true}).click();
+  assert.equal(editRequests.length,0,'product simulation must not issue an offer update');
+  assert.equal(await aliasRow.getByLabel('سعر العرض المعدّل').inputValue(),'١٢٥');
   if(process.env.BTHWANI_BROWSER_COVERAGE_DIR){
    await aliasRow.getByText('تحرير العرض',{exact:true}).scrollIntoViewIfNeeded();
    await page.screenshot({path:path.join(process.env.BTHWANI_BROWSER_COVERAGE_DIR,'merchant-offer-edit.png')});

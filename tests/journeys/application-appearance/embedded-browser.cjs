@@ -1,0 +1,67 @@
+// Exercise the actual isolated preview components from the qualified Web builds.
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {readFileSync}=require('node:fs');
+const assert=require('node:assert/strict');
+
+(async()=>{
+ const [origin]=JSON.parse(readFileSync(0,'utf8'));
+ assert.match(origin,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
+ try{
+  for(const role of ['customer','merchant','captain','operator']){
+   const page=await browser.newPage({viewport:{width:1280,height:1000}});
+   await serveFixtureRole(page,origin,role);
+   const writes=[];
+   page.on('request',r=>{if(!['GET','HEAD','OPTIONS'].includes(r.method()))writes.push(new URL(r.url()).pathname)});
+   await page.route(origin+'/__appearance_fixture',r=>r.fulfill({
+    contentType:'text/html',
+    body:'<iframe title="preview" name="appearance-preview" sandbox="allow-scripts allow-same-origin" style="width:1100px;height:900px" src="/?appearancePreview=1"></iframe>'
+   }));
+   await coverage.start(page,role,origin);
+   await page.goto(origin+'/__appearance_fixture');
+   const frame=page.frameLocator('iframe');
+   await frame.getByText(/تجربة ببيانات اصطناعية/).first().waitFor();
+   assert.equal(await frame.getByLabel('البريد الإلكتروني').count(),0,role+' preview must not render login');
+   console.log('PASS embedded fixture entered '+role);
+   if(role==='customer'){
+    await frame.getByRole('button',{name:'إضافة للمفضلة',exact:true}).click();
+    await frame.getByRole('button',{name:'إزالة من المفضلة',exact:true}).waitFor();
+    await frame.getByRole('button',{name:'زيارة المتجر',exact:true}).click();
+    await frame.getByText('خبز طازج',{exact:true}).waitFor();
+    await frame.getByRole('button',{name:'إضافة خبز طازج'}).click();
+    await frame.getByRole('button',{name:/السلة/}).first().click();
+    await frame.getByText(/الإجمالي/).waitFor();
+    await frame.getByRole('button',{name:'إزالة',exact:true}).click();
+    await frame.getByText('السلة فارغة.',{exact:true}).waitFor();
+    await frame.getByRole('button',{name:'متابعة التسوق',exact:true}).click();
+    await frame.getByText('حليب',{exact:true}).waitFor();
+   }else if(role==='merchant'){
+    const price=frame.getByLabel('سعر المنتج التجريبي',{exact:true});
+    await price.fill('غير صالح');
+    await frame.getByText('أدخل سعرًا صحيحًا',{exact:true}).waitFor();
+    await price.fill('٥٠٠');
+    await frame.getByText('أدخل سعرًا صحيحًا',{exact:true}).waitFor({state:'hidden'});
+    await frame.getByRole('button',{name:'الطلبات',exact:true}).click();
+    await frame.getByText('لا توجد بيانات شخصية في هذه التجربة.',{exact:true}).waitFor();
+   }else if(role==='captain'){
+    await frame.getByRole('button',{name:'قبول المهمة',exact:true}).click();
+    await frame.getByRole('button',{name:'محاكاة إذن المتجر',exact:true}).click();
+    await frame.getByRole('button',{name:'استلمت الطلب من المتجر',exact:true}).click();
+    await frame.getByText(/سلّم الطلب للعميل/).waitFor();
+    await frame.getByRole('button',{name:'إعادة المهمة التجريبية',exact:true}).click();
+    await frame.getByRole('button',{name:'قبول المهمة',exact:true}).waitFor();
+   }else{
+    await frame.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
+    await frame.getByRole('menuitem',{name:'المالية',exact:true}).click();
+    await frame.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
+    await frame.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
+   }
+   assert.deepEqual(writes,[],'synthetic preview must not send a mutation');
+   await coverage.finish(page);
+   await page.close();
+  }
+  console.log('PASS four actual embedded preview components, local interactions and no writes');
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
+})().catch(e=>{console.error(e.stack||e.message);process.exitCode=1});

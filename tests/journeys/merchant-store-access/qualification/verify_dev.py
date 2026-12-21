@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -348,11 +348,135 @@ try:
      won['status']=='completed' and done['availableQty']==0 and done['branches'][0]['availableQty']==0 and done['branches'][0]['heldQty']=='0' and
      sql(f"SELECT count(*) FROM inventory.movements m JOIN inventory.stock s ON s.id=m.stock_id WHERE m.order_id={won['id']} AND m.kind='consume' AND s.branch_id='{branch_id}'")=='1' and
      sql(f"SELECT count(*) FROM finance.journal_entries WHERE reference_id={won['id']}")=='0')
+  def qualify_public_gtin(d,pub_id,item1):
+   global stage
+   # Seed a historical Store barcode; only Operator can edit new identities.
+   def historical_gtin(expected,code):
+    return sql(f"SELECT catalog.set_owner_gtin('{d[0]}'::uuid,{pub_id},{item1['id']},'{expected}','{code}')")
+   check('historical offer receives synthetic barcode',historical_gtin('','00000000000017')=='200')
+   try:
+    path=f'/public/stores/{pub_id}/items'
+    st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
+    check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
+    check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
+    if os.environ.get('BTHWANI_BROWSER')=='1':
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
+            input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
+     check('Customer searches published barcode in browser',True)
+   finally:
+    check('synthetic barcode cleared',historical_gtin('00000000000017','')=='200')
+  def qualify_stock_count(d,b,op,pub_req,pub_id,item1):
+   global stage
+   import uuid
+   stage='focused central stock count'
+   item_path=f"/stores/{pub_id}/items/{item1['id']}"
+   snapshot=get(item_path+'/stock',d[1])[1]
+   movement=snapshot['recentMovements'][0]['id']
+   def count_body(quantity):
+    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity}
+   bodies=[count_body(8),count_body(7)]
+   def count(body,who=d):return call(url,item_path+'/stock/count','POST',body,token(who[1]))
+   check('count requires current Store ownership',count(bodies[0],b)[0]==404 and call(url,item_path+'/stock/count','POST',bodies[0])[0]==401)
+   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+    results=list(pool.map(count,bodies))
+   check('concurrent counts accept one movement revision',sorted(r[0] for r in results)==[200,409])
+   winner=next(i for i,r in enumerate(results) if r[0]==200)
+   check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
+     count({**bodies[winner],'physicalQty':9})[0]==409)
+   check('count creates exactly one durable receipt',sql('SELECT count(*) FROM inventory.central_counts')=='1')
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-count-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain count in browser',sql('SELECT count(*) FROM inventory.central_counts')=='2')
+   st,city=call(url,'/operator/cities','POST',{'name':'مدينة جرد الفرع','countryCode':'YE'},token(op[1]))
+   assert st==200
+   st,zone=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة جرد الفرع'},token(op[1]))
+   assert st==200
+   branch='a0710000-0000-4000-8000-000000000020'
+   branch_name='فرع الجرد التجريبي'
+   st,_=call(url,f'/stores/{pub_id}/branches/{branch}','PUT',
+     {'name':branch_name,'address':'شارع الجرد','serviceAreaId':zone['id'],'enabled':True,'revision':'0'},token(d[1]))
+   assert st==200
+   locations=get(item_path+'/stock/locations',d[1])[1]
+   st,_=call(url,item_path+'/stock/locations','POST',
+     {'requestId':str(uuid.uuid4()),'branchId':branch,'direction':'to_branch','quantity':3,'revision':locations['revision']},token(d[1]))
+   assert st==200
+   basis=get(item_path+'/stock/locations',d[1])[1]['branches'][0]['countBasis']
+   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4}
+   check('branch count requires owner and matching branch',count(branch_body,b)[0]==404 and
+     count({**branch_body,'branchId':str(uuid.uuid4())})[0]==404)
+   st,receipt=count(branch_body)
+   check('branch count records scoped receipt and replays',st==200 and receipt['branchId']==branch and
+     receipt['availableAfter']==4 and count(branch_body)==(st,receipt))
+   check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-count-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain branch count',sql('SELECT count(*) FROM inventory.branch_counts')=='2')
+   stock=get(item_path+'/stock',d[1])[1]
+   delivery={'requestId':str(uuid.uuid4()),'stockId':stock['stockId'],'quantity':1,'reference':'delivery-1'}
+   def receive(body,who=d):return call(url,item_path+'/stock/receipts','POST',body,token(who[1]))
+   check('receiving requires current Store ownership',receive(delivery,b)[0]==404)
+   st,received=receive(delivery)
+   check('receiving replays without duplicating stock',st==200 and received['availableAfter']==stock['availableQty']+1 and
+     receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
+   check('duplicate delivery reference is rejected',receive({**delivery,'requestId':str(uuid.uuid4())})[0]==409)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
+   branch_before=next(row['availableQty'] for row in get(item_path+'/stock/locations',d[1])[1]['branches'] if row['id']==branch)
+   branch_delivery={**delivery,'requestId':str(uuid.uuid4()),'branchId':branch,'reference':'branch-delivery'}
+   st,branch_receipt=receive(branch_delivery)
+   check('branch delivery is scoped and replayable',st==200 and branch_receipt['branchId']==branch and
+     branch_receipt['availableBefore']==branch_before and branch_receipt['availableAfter']==branch_before+1 and receive(branch_delivery)==(st,branch_receipt))
+   check('branch delivery rejects conflicting scope and duplicate references',
+     receive({**branch_delivery,'branchId':str(uuid.uuid4())})[0] in (404,409) and
+     receive({**branch_delivery,'requestId':str(uuid.uuid4())})[0]==409 and receive(branch_delivery,b)[0]==404)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
+      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
+    check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
+  def qualify_catalogue_pages(d,b,pub_id,item1):
+   global stage
+   stage='focused public catalogue pages'
+   subject=d[0]
+   sql(f"""DO $$ DECLARE i integer; BEGIN
+    FOR i IN 1..49 LOOP
+     PERFORM catalog.create_item('{subject}'::uuid,{pub_id},md5('page-browser-'||i)::uuid,
+       'صنف الصفحة '||lpad(i::text,2,'0'),'قطعة',500-i,'YER',10,true);
+    END LOOP;
+   END $$;""")
+   last_id=int(sql(f"SELECT max(id) FROM catalog.store_items WHERE store_id={pub_id}"))
+   # Preserve historical Store images in the public catalogue read fixture.
+   jpeg='/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIAAIAAgMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APAGZnYszFmY5JJySaSiigG76s//2Q=='
+   for image_item in (item1['id'],last_id):
+    check('historical catalogue image attached',
+     sql(f"SELECT catalog.set_owner_image('{d[0]}'::uuid,{pub_id},{image_item},'',decode('{jpeg}','base64'))")=='200')
+   first=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0')
+   check('first public catalogue page is bounded',first[0]==200 and len(first[1])==24)
+   after=first[1][-1]['id']
+   second=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId={after}')
+   check('second public catalogue page advances',second[0]==200 and len(second[1])==24 and second[1][0]['id']>after)
+   check('invalid page combinations rejected',call(url,f'/public/stores/{pub_id}/items?afterId=0')[0]==400 and
+     call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0&q=rice')[0]==400)
+   if os.environ.get('BTHWANI_BROWSER')=='1':
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
+      input=json.dumps([url,pub_id,last_id,b[2:],item1['id']]),text=True,timeout=90,check=True)
+    check('Customer catalogue pages and search in browser',True)
   def run_focused_journey(mode):
    global active_mode,stage
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='embedded-preview':
+    stage='actual embedded preview isolation'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('embedded-preview requires BTHWANI_BROWSER=1')
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'application-appearance/embedded-browser.cjs'],
+           input=json.dumps([url]),text=True,timeout=100,check=True)
+    check('all four actual embedded preview components preserve synthetic isolation',True)
+    return
    if mode=='vehicle-fuel':
     stage='vehicle fuel reports'
     sql('INSERT INTO fulfillment.captains(person_id,active) VALUES (2,true)')
@@ -458,6 +582,13 @@ try:
     return
    st,f_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a0000000-0000-4000-8000-000000000002','title':'خبز بر','unit':'رغيف','priceMinor':250,'currency':'YER','stockQty':10,'available':True},token(a[1]))
    check('focused item created',st==200)
+   if mode=='stock-count':
+    qualify_stock_count(a,b,c,{'name':'متجر سريع'},f_store_id,f_item)
+    return
+   if mode=='catalogue-public':
+    qualify_public_gtin(a,f_store_id,f_item)
+    qualify_catalogue_pages(a,b,f_store_id,f_item)
+    return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
      if os.environ.get('BTHWANI_BROWSER')=='1':
@@ -2226,125 +2357,17 @@ try:
    check('isolated affiliation fixture deactivated',
          call(url,store_path,'PUT',{'active':False},token(d[1]))==(200,{'personId':person_id,'active':False,'captainActive':True}) and
          call(url,operator_path,'PUT',{'active':False},token(op[1]))==(200,{'personId':person_id,'active':False}))
-  def qualify_public_gtin():
-   # Seed a historical Store barcode; only Operator can edit new identities.
-   def historical_gtin(expected,code):
-    return sql(f"SELECT catalog.set_owner_gtin('{d[0]}'::uuid,{pub_id},{item1['id']},'{expected}','{code}')")
-   check('historical offer receives synthetic barcode',historical_gtin('','00000000000017')=='200')
-   try:
-    path=f'/public/stores/{pub_id}/items'
-    st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
-    check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
-    check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
-    if os.environ.get('BTHWANI_BROWSER')=='1':
-     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
-            input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
-     check('Customer searches published barcode in browser',True)
-   finally:
-    check('synthetic barcode cleared',historical_gtin('00000000000017','')=='200')
   if primary_mode=='stock-count-only':
-   import uuid
-   stage='focused central stock count'
-   item_path=f"/stores/{pub_id}/items/{item1['id']}"
-   snapshot=get(item_path+'/stock',d[1])[1]
-   movement=snapshot['recentMovements'][0]['id']
-   def count_body(quantity):
-    return {'requestId':str(uuid.uuid4()),'stockId':snapshot['stockId'],'expectedMovement':movement,'physicalQty':quantity}
-   bodies=[count_body(8),count_body(7)]
-   def count(body,who=d):return call(url,item_path+'/stock/count','POST',body,token(who[1]))
-   check('count requires current Store ownership',count(bodies[0],b)[0]==404 and call(url,item_path+'/stock/count','POST',bodies[0])[0]==401)
-   with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-    results=list(pool.map(count,bodies))
-   check('concurrent counts accept one movement revision',sorted(r[0] for r in results)==[200,409])
-   winner=next(i for i,r in enumerate(results) if r[0]==200)
-   check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
-     count({**bodies[winner],'physicalQty':9})[0]==409)
-   check('count creates exactly one durable receipt',sql('SELECT count(*) FROM inventory.central_counts')=='1')
-   if os.environ.get('BTHWANI_BROWSER')=='1':
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-count-browser.cjs'],
-      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
-    check('Merchant restores an uncertain count in browser',sql('SELECT count(*) FROM inventory.central_counts')=='2')
-   st,city=call(url,'/operator/cities','POST',{'name':'مدينة جرد الفرع','countryCode':'YE'},token(op[1]))
-   assert st==200
-   st,zone=call(url,f"/operator/cities/{city['id']}/service-areas",'POST',{'name':'منطقة جرد الفرع'},token(op[1]))
-   assert st==200
-   branch='a0710000-0000-4000-8000-000000000020'
-   branch_name='فرع الجرد التجريبي'
-   st,_=call(url,f'/stores/{pub_id}/branches/{branch}','PUT',
-     {'name':branch_name,'address':'شارع الجرد','serviceAreaId':zone['id'],'enabled':True,'revision':'0'},token(d[1]))
-   assert st==200
-   locations=get(item_path+'/stock/locations',d[1])[1]
-   st,_=call(url,item_path+'/stock/locations','POST',
-     {'requestId':str(uuid.uuid4()),'branchId':branch,'direction':'to_branch','quantity':3,'revision':locations['revision']},token(d[1]))
-   assert st==200
-   basis=get(item_path+'/stock/locations',d[1])[1]['branches'][0]['countBasis']
-   branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4}
-   check('branch count requires owner and matching branch',count(branch_body,b)[0]==404 and
-     count({**branch_body,'branchId':str(uuid.uuid4())})[0]==404)
-   st,receipt=count(branch_body)
-   check('branch count records scoped receipt and replays',st==200 and receipt['branchId']==branch and
-     receipt['availableAfter']==4 and count(branch_body)==(st,receipt))
-   check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-count-browser.cjs'],
-      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name]),text=True,timeout=90,check=True)
-    check('Merchant restores an uncertain branch count',sql('SELECT count(*) FROM inventory.branch_counts')=='2')
-   stock=get(item_path+'/stock',d[1])[1]
-   delivery={'requestId':str(uuid.uuid4()),'stockId':stock['stockId'],'quantity':1,'reference':'delivery-1'}
-   def receive(body,who=d):return call(url,item_path+'/stock/receipts','POST',body,token(who[1]))
-   check('receiving requires current Store ownership',receive(delivery,b)[0]==404)
-   st,received=receive(delivery)
-   check('receiving replays without duplicating stock',st==200 and received['availableAfter']==stock['availableQty']+1 and
-     receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
-   check('duplicate delivery reference is rejected',receive({**delivery,'requestId':str(uuid.uuid4())})[0]==409)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
-      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
-    check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
-   branch_delivery={**delivery,'requestId':str(uuid.uuid4()),'branchId':branch,'reference':'branch-delivery'}
-   st,branch_receipt=receive(branch_delivery)
-   check('branch delivery is scoped and replayable',st==200 and branch_receipt['branchId']==branch and
-     branch_receipt['availableBefore']==2 and branch_receipt['availableAfter']==3 and receive(branch_delivery)==(st,branch_receipt))
-   check('branch delivery rejects conflicting scope and duplicate references',
-     receive({**branch_delivery,'branchId':str(uuid.uuid4())})[0] in (404,409) and
-     receive({**branch_delivery,'requestId':str(uuid.uuid4())})[0]==409 and receive(branch_delivery,b)[0]==404)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
-      input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
-    check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
+   qualify_stock_count(d,b,op,pub_req,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-pages-only':
-   stage='focused public catalogue pages'
-   subject=d[0]
-   sql(f"""DO $$ DECLARE i integer; BEGIN
-    FOR i IN 1..49 LOOP
-     PERFORM catalog.create_item('{subject}'::uuid,{pub_id},md5('page-browser-'||i)::uuid,
-       'صنف الصفحة '||lpad(i::text,2,'0'),'قطعة',500-i,'YER',10,true);
-    END LOOP;
-   END $$;""")
-   last_id=int(sql(f"SELECT max(id) FROM catalog.store_items WHERE store_id={pub_id}"))
-   # Preserve historical Store images in the public catalogue read fixture.
-   jpeg='/9j/2wCEAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDIBCQkJDAsMGA0NGDIhHCEyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMv/AABEIAAIAAgMBIgACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APAGZnYszFmY5JJySaSiigG76s//2Q=='
-   for image_item in (item1['id'],last_id):
-    check('historical catalogue image attached',
-     sql(f"SELECT catalog.set_owner_image('{d[0]}'::uuid,{pub_id},{image_item},'',decode('{jpeg}','base64'))")=='200')
-   first=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0')
-   check('first public catalogue page is bounded',first[0]==200 and len(first[1])==24)
-   after=first[1][-1]['id']
-   second=call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId={after}')
-   check('second public catalogue page advances',second[0]==200 and len(second[1])==24 and second[1][0]['id']>after)
-   check('invalid page combinations rejected',call(url,f'/public/stores/{pub_id}/items?afterId=0')[0]==400 and
-     call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0&q=rice')[0]==400)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
-      input=json.dumps([url,pub_id,last_id,b[2:],item1['id']]),text=True,timeout=90,check=True)
-    check('Customer catalogue pages and search in browser',True)
+   qualify_catalogue_pages(d,b,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='public-gtin-only':
    stage='focused public barcode discovery'
-   qualify_public_gtin()
+   qualify_public_gtin(d,pub_id,item1)
    print('FOCUSED RESULT',checks,'checks passed',flush=True)
    raise SystemExit(0)
   if primary_mode=='catalogue-browser-only':

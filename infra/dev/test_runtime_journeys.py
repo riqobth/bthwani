@@ -114,7 +114,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",
@@ -157,6 +157,24 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["packages/api-client/src/operations/checkout.ts"]), select(None))
         self.assertEqual(select(["apps/customer/src/features/checkout/CartReview.tsx"]), select(None))
         self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
+
+    def test_stock_count_receiving_and_public_catalogue_have_owners(self):
+        for path, journey in (
+            ("backend/internal/modules/catalog/stock_count.go", "stock-count"),
+            ("backend/internal/modules/catalog/stock_receipt.go", "stock-count"),
+            ("tests/journeys/catalogue/branch-count-browser.cjs", "stock-count"),
+            ("tests/journeys/catalogue/stock-receiving-browser.cjs", "stock-count"),
+            ("tests/journeys/catalogue/customer-pages-browser.cjs", "catalogue-public"),
+            ("backend/internal/modules/catalog/gtin.go", "catalogue-public"),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(journey, select([path]))
+
+    def test_embedded_preview_layouts_select_isolation_journey(self):
+        for path in ("apps/merchant/src/app/_layout.tsx", "apps/captain/src/app/_layout.tsx",
+                     "apps/customer/src/app/_layout.tsx", "apps/operator/src/main.tsx",
+                     "tests/journeys/application-appearance/embedded-browser.cjs"):
+            self.assertIn("embedded-preview", select([path]))
 
     def test_marketing_and_content_select_own_journey(self):
         for path in ("apps/merchant/src/features/promotions/MarketingWorkspace.tsx",
