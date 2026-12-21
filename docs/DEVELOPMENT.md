@@ -72,6 +72,13 @@ and use existing domain issues for shared responsibilities. Rename misleading
 issue titles when their approved scope changes. Do not duplicate the audit as a
 second backlog or require a full audit for each change.
 
+For a full reconciliation, trace numbered findings and material unnumbered
+owner decisions to the existing domain issues and applicable specification
+tasks. Record uncovered behavior, superseded scope and deferred decisions.
+Link to an existing revision containing the report when it is absent from main.
+Recheck project status against the actual remaining work. A trace link, checked
+task or project status does not establish integrated acceptance.
+
 Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
 
 - Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
