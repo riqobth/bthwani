@@ -252,9 +252,6 @@ importers:
       expo-constants:
         specifier: 58.0.16
         version: 58.0.16(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.0)(expo-linking@58.0.17)(expo-router@58.1.1)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
-      expo-crypto:
-        specifier: 58.0.9
-        version: 58.0.9(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.1.1)(expo@58.1.4)
       expo-dev-client:
         specifier: ~58.0.23
         version: 58.0.23(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.1.1)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))
@@ -2899,11 +2896,6 @@ packages:
     peerDependencies:
       expo: '*'
       react-native: '*'
-
-  expo-crypto@58.0.9:
-    resolution: {integrity: sha512-+3IFQfHZKpGBxdtKQuCGB24HfnL7ZPq1HAVTjlO5LXwu+cqt4dvgRIDrCs07HPMj+a+ZRQnVrKDbXoo1Yq+PxQ==}
-    peerDependencies:
-      expo: '*'
 
   expo-dev-client@58.0.23:
     resolution: {integrity: sha512-UHzfjCMgTu+ofeLH1obGzAksKE5euIeOjvyCFkMi4ii8HMGGFvKgv9hCV0U5QTnYJh96q+LmvVKjI6OLG65O3Q==}
@@ -7126,18 +7118,6 @@ snapshots:
       - expo-router
       - supports-color
       - typescript
-
-  expo-crypto@58.0.9(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.1.1)(expo@58.1.4):
-    dependencies:
-      expo: 58.1.4(87154fee4f311ec20ddb6bc65a6009dc)
-    transitivePeerDependencies:
-      - '@expo/dom-webview'
-      - '@expo/log-box'
-      - '@expo/metro-runtime'
-      - '@expo/ui'
-      - expo-constants
-      - expo-linking
-      - expo-router
 
   expo-dev-client@58.0.23(@expo/dom-webview@58.0.2)(@expo/log-box@58.0.16)(@expo/metro-runtime@58.0.19)(@expo/ui@58.2.0)(expo-constants@58.0.16)(expo-linking@58.0.17)(expo-router@58.1.1)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.19(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1)):
     dependencies:
