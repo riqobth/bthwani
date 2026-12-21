@@ -90,6 +90,14 @@ When authorized maintenance or inspection evidence establishes that a vehicle is
 
 The Captain owns the vehicle. Offer a simple optional next-maintenance reminder in the Captain vehicle screen, with direct edit and clear actions. The reminder does not require Operator approval, create platform work orders or affect dispatch eligibility. A reminder date alone does not establish that a vehicle is unsafe.
 
+### Discovery and clear commitments
+
+Apply the existing owner decisions on discovery, pricing and addresses consistently across Customer journeys. Let customers find eligible Stores and products by Arabic names, alternatives and barcodes, with contextual filters. Show the Store responsible for each Offer, its sale unit, current price and eligible discount. Compare prices only on a clear unit basis. Show delivery method, applicable charges and the final total before commitment. Revalidate price, availability and coupon eligibility at confirmation.
+
+Reuse authorized saved addresses and allow correction. Point-to-point item transport requires independently verified pickup and drop-off map pins and access details. Keep the item description separate. Preserve manual entry when location permission is declined. Restore uncertain checkout results through the original attempt before allowing another commitment.
+
+The competitor comparison and decisions already approved for these journeys are recorded in the [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو). New proposals for location mismatch warnings, ranking details, nutrition data, subscriptions and prizes require separate review before adoption. Global assisted shopping already has an approved quote-and-acceptance journey. Provider selection and commercial activation remain subject to owner authorization.
+
 ## Identity, finance and transactional integrity
 
 The BTHWANI internal balance is a liability ledger, not a licensed external wallet. Eligible Customers, Captains, Merchants and future FieldMarketers use official payment providers for Cash In and Cash Out. The same provider wallet normally supports both where contracted. BTHWANI selects providers and verifies wallet ownership on onboarding. Changing an approved wallet requires a request and verification by authorized staff, with an audit record. No self-service replacement.
