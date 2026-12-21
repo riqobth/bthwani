@@ -49,6 +49,7 @@
   "devDependencies": {
     "@react-native/metro-config": "0.88.2",
     "@types/react": "19.3.3",
+    "babel-plugin-react-compiler": "1.0.0",
     "typescript": "6.0.3"
   },
   "scripts": {

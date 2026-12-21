@@ -3,6 +3,7 @@
     "name": "BTHWANI Captain",
     "slug": "bthwani-captain",
     "scheme": "bthwani-captain",
+    "experiments": { "reactCompiler": true },
     "platforms": [
       "ios",
       "android",

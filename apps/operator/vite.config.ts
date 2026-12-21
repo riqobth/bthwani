@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import react, { reactCompilerPreset } from '@vitejs/plugin-react';
+import babel from '@rolldown/plugin-babel';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
@@ -12,6 +13,7 @@ const workspaceSources = ['api-client', 'design-tokens', 'brand'].map(name =>
 export default defineConfig({
   plugins: [
     react(),
+    babel({ presets: [reactCompilerPreset()] }),
     {
       // Rolldown emits its internal runtime without original-source mappings.
       // The coverage collector may omit only a proven generated-only chunk,

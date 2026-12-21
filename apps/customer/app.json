@@ -3,6 +3,7 @@
     "name": "BTHWANI Customer",
     "slug": "bthwani-customer",
     "scheme": "bthwani-customer",
+    "experiments": { "reactCompiler": true },
     "platforms": [
       "ios",
       "android",
