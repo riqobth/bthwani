@@ -20,6 +20,8 @@ If an account update has an uncertain outcome, read the account list again and a
 
 The overview reloads expired-offer results when revisited or refreshed. A direct refresh is also available on the card. An expired session returns to authentication.
 
+Links from Support and the overview open the matching order or delivery details after the authorized read. Closing the drawer keeps the filtered list available. Leaving the workspace closes the drawer. Support asks the Operator to finish or clear a draft before following its order link.
+
 ## Alternatives
 
 A direct delivery-table read would duplicate Fulfillment's progress rules. A shared progress projection preserves those rules. Offset pagination can shift under new orders, so the list uses an ID cursor. State changes between reads remain visible on refresh.

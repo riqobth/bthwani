@@ -1,6 +1,6 @@
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Alert,Button,Card,Descriptions,Drawer,Form,Input,Select,Space,Table,Tag,Typography} from 'antd';
-import {useSearchParams} from 'react-router';
+import {useLocation,useSearchParams} from 'react-router';
 import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilters,
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
 import {OrderSupportContext} from './OrderSupportContext';
@@ -52,6 +52,8 @@ function StoreRating({client,id}:{client:Props['client'];id:number}){
 }
 export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthorized,onForbidden}:Props){
  const [params,setParams]=useSearchParams();
+ const location=useLocation();
+ const openedLocation=useRef<string|undefined>(undefined);
  const query=params.toString();
  const filters=useMemo(()=>filtersFromQuery(query,mode),[query,mode]);
  const [form]=Form.useForm<Fields>();
@@ -69,13 +71,19 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
  },[active,form,params]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: revision requests a new read.
  useEffect(()=>{
-  if(!active)return;
+  if(!active){openedLocation.current=undefined;setSelected(null);return}
   let current=true;
   setSelected(null);setPage(null);setError('');
   if(!filters){setLoading(false);setError('مرشحات البحث غير صالحة.');return}
   setLoading(true);
   void client.operatorOrderMonitor({mode:'browser'},{...filters,...(before===undefined?{}:{before})}).then(data=>{
-   if(current)setPage(data);
+   if(current){
+    setPage(data);
+    if(params.get('open')==='1'&&filters.orderId!==undefined&&openedLocation.current!==location.key){
+     const match=data.items.find(row=>row.id===filters.orderId);
+     if(match){openedLocation.current=location.key;setSelected(match)}
+    }
+   }
   },e=>{
    if(!current)return;
    if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
@@ -83,7 +91,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    setError('تعذر تحميل متابعة الطلبات.');
   }).finally(()=>{if(current)setLoading(false)});
   return ()=>{current=false};
- },[active,client,filters,before,revision,onUnauthorized,onForbidden]);
+ },[active,client,filters,before,revision,onUnauthorized,onForbidden,params,location.key]);
  function submit(values:Fields){
   const next=new URLSearchParams();
   for(const key of ['orderId','storeId'] as const){
