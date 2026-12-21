@@ -41,3 +41,11 @@ ts	id	event	commit	hash	note	result
 2026-12-21T01:10:12Z	captain-update-recovery	run	6facec6	55686d65fe66544c	exit 0, 0.2 s	holds
 2026-12-21T01:10:14Z	captain-update-recovery	mutate	6facec6	55686d65fe66544c	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/captain-update-recovery.txt	killed 7 of 7
 2026-12-21T01:10:38Z	captain-update-recovery	run	6facec6	55686d65fe66544c	exit 0, 0.2 s	holds
+2026-12-21T01:25:11Z	operator-order-items	add	e6ae606	05d744a68f58e91d	Operator item snapshots are exact, bounded and contain only valid purchased lines.	unchecked
+2026-12-21T01:25:56Z	operator-order-items	amend	e6ae606	fb419e758ca4e537	was {"property":"Operator item snapshots are exact, bounded and contain only valid purchased lines.","covers":"packages/api-client/src/validation/operator-order-items.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/validation/operator-order-items.test.cjs","level":"bounded"} evidence: The standalone envelope predicate permits bounded mutation checks without compiling workspace dependencies in each disposable copy.	unchecked
+2026-12-21T01:26:02Z	operator-order-items	mutate	e6ae606	fb419e758ca4e537	killed 8, survived 0, invalid 0. 8 planted of 29 possible, seed 1. Report in verify/mutation/operator-order-items.txt	killed 8 of 8
+2026-12-21T01:27:18Z	operator-order-items	run	e6ae606	fb419e758ca4e537	exit 0, 0.2 s	holds
+2026-12-21T01:27:18Z	operator-order-items	sync	e6ae606	fb419e758ca4e537	Reviewed exact ID, bounded list and closed response envelope; individual lines are validated by the shared Commerce parser.	holds
+2026-12-21T01:29:46Z	operator-order-items	amend	e6ae606	fb419e758ca4e537	was {"property":"Operator item snapshots are exact, bounded and contain only valid purchased lines.","covers":"packages/api-client/src/validation/operator-order-items-scope.ts","command":"node --test packages/api-client/src/validation/operator-order-items-scope.test.cjs","level":"bounded"} evidence: The envelope predicate owns scope and bounds. The Commerce parser separately validates each line.	unchecked
+2026-12-21T01:29:46Z	operator-order-items	run	e6ae606	fb419e758ca4e537	exit 0, 0.2 s	holds
+2026-12-21T01:29:47Z	operator-order-items	sync	e6ae606	fb419e758ca4e537	Verified the scope predicate and its eight caught mutations.	holds

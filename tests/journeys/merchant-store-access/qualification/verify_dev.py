@@ -940,6 +940,13 @@ try:
     if mode=='support':
      stage='order support authorization and recovery'
      order_id=original[0]['id']
+     item_path=f'/operator/orders/{order_id}/items'
+     snapshot=get(item_path,c[1])
+     check('Operator reads exact purchased line snapshots',snapshot[0]==200 and snapshot[1]['orderId']==order_id and
+      snapshot[1]['items']==original[0]['items'] and len(snapshot[1]['items'])==2)
+     check('Order item read denies other roles and missing orders',get(item_path,b[1])[0]==403 and
+      call(url,item_path)[0]==401 and get('/operator/orders/9007199254740991/items',c[1])[0]==404 and
+      get(item_path+'?extra=1',c[1])[0]==400)
      base='/me/support/cases'
      op='/operator/support/cases'
      payload={'orderId':order_id,'requestId':'f0830000-0000-4000-8000-000000000001','subject':'مشكلة الاختبار','body':'وصف المشكلة'}

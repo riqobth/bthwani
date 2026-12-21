@@ -171,3 +171,12 @@ WHERE (sqlc.narg(before_id)::bigint IS NULL OR m.id<sqlc.narg(before_id)::bigint
  AND (sqlc.narg(delivery_stage)::text IS NULL OR
       (m.handover_method='delivery' AND (sqlc.narg(delivery_stage)::text='all' OR coalesce(m.delivery_stage,'unassigned')=sqlc.narg(delivery_stage)::text)))
 ORDER BY m.id DESC LIMIT 21;
+
+-- name: OperatorOrderItems :one
+SELECT o.id, coalesce((
+ SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
+  ORDER BY i.item_id)
+ FROM (SELECT * FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+),'[]'::jsonb)::jsonb AS items
+FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;

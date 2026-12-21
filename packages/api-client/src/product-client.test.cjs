@@ -2964,3 +2964,25 @@ test('operator order monitor validates filters, page boundaries and privacy',asy
   fixture({},403);await assert.rejects(api.operatorOrderMonitor(browser),rejected(403));
  }finally{global.fetch=originalFetch}
 });
+
+test('Operator order items reject foreign, malformed and excessive snapshots',async()=>{
+ const api=client('browser');
+ const item={itemId:7,title:'ماء',unit:'حبة',unitPriceMinor:0,quantity:2,lineTotalMinor:0};
+ try{
+  const requests=fixture({orderId:42,items:[item]});
+  assert.deepEqual(await api.operatorOrderItems(browser,42),{orderId:42,items:[item]});
+  assert.match(requests[0].url,/\/operator\/orders\/42\/items$/);
+  for(const bad of [
+   {orderId:43,items:[item]},{orderId:42,items:[]},{orderId:42,items:[item,item]},
+   {orderId:42,items:[{...item,customerName:'private'}]},
+   {orderId:42,items:[{...item,quantity:0}]},
+   {orderId:42,items:Array(51).fill(item)},
+  ]){
+   fixture(bad);await assert.rejects(api.operatorOrderItems(browser,42),rejected(503));
+  }
+  const blocked=fixture({});
+  await assert.rejects(api.operatorOrderItems(browser,0),rejected(400));
+  assert.equal(blocked.length,0);
+  fixture({},403);await assert.rejects(api.operatorOrderItems(browser,42),rejected(403));
+ }finally{global.fetch=originalFetch}
+});

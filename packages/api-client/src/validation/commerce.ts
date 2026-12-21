@@ -4,7 +4,7 @@ import { parsePickupLocation,parsePickupSelection } from './branches';
 import { isNonNilUuid,nonnegativeMinor,record,storeId,trimmedText } from './primitives';
 
 const orderStatuses=new Set(['pending','accepted','ready','completed','cancelled','rejected']);
-function parseOrderLineItem(value:unknown):OrderLineItem{
+export function parseOrderLineItem(value:unknown):OrderLineItem{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==6||
   !storeId(value.itemId)||!nonnegativeMinor(value.unitPriceMinor)||!nonnegativeMinor(value.lineTotalMinor)||
   typeof value.quantity!=='number'||!Number.isInteger(value.quantity)||value.quantity<1||value.quantity>10000)throw new ServiceError(503);

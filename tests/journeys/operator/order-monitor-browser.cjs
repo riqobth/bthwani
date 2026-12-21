@@ -79,6 +79,12 @@ async function verify(){
   await page.route('**/public/stores/71/rating',r=>r.fulfill({json:{storeId:71,count:5,total:23}}));
   const supportCase={id:99001,orderId:98021,subject:'بلاغ صنف ناقص',state:'open',
    createdAt:'2026-12-20T10:00:00Z',latestMessageId:99002,resolution:null};
+  let itemsRead='error';
+  await page.route('**/operator/orders/98021/items',r=>{
+   if(itemsRead==='error')return r.fulfill({status:503});
+   if(itemsRead==='denied')return r.fulfill({status:403});
+   return r.fulfill({json:{orderId:98021,items:[{itemId:4,title:'ماء الطلب',unit:'زجاجة',unitPriceMinor:25,quantity:2,lineTotalMinor:50}]}});
+  });
   let supportRead='denied';
   await page.route(/\/operator\/support\/cases\?/,r=>{
    if(!new URL(r.request().url()).searchParams.has('orderId'))return r.continue();
@@ -90,6 +96,16 @@ async function verify(){
   await page.route('**/operator/support/cases/99001',r=>r.fulfill({json:{case:supportCase,items:[],more:false}}));
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('محجوز',{exact:true}).waitFor();
+  const itemsRegion=page.getByRole('region',{name:'أصناف الطلب'});
+  await itemsRegion.getByText('تعذر تحميل أصناف الطلب.').waitFor();
+  itemsRead='denied';
+  await itemsRegion.getByRole('button',{name:'إعادة المحاولة'}).click();
+  await itemsRegion.getByText('لا تتوفر صلاحية قراءة أصناف الطلب.').waitFor();
+  itemsRead='ready';
+  await page.locator('.ant-drawer-open .ant-drawer-close').last().click();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
+  await itemsRegion.getByText('ماء الطلب',{exact:true}).waitFor();
+
   await page.getByText('تقييم المتجر الحالي',{exact:true}).waitFor();
   await page.getByText(/من 5 · 5 تقييم/).waitFor();
   let captainReadFails=false;

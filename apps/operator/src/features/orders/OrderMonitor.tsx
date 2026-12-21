@@ -3,6 +3,7 @@ import {Alert,Button,Card,Descriptions,Drawer,Form,Input,Select,Space,Table,Tag,
 import {useLocation,useSearchParams} from 'react-router';
 import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilters,
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
+import {OrderItemsContext} from './OrderItemsContext';
 import {OrderSupportContext} from './OrderSupportContext';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
@@ -149,6 +150,8 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
+    <OrderItemsContext key={selected.id} client={client} session={session} orderId={selected.id}
+     currency={selected.currency} onUnauthorized={onUnauthorized}/>
     {mode==='orders'?<OrderSupportContext key={selected.id} client={client} session={session} orderId={selected.id}
      onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
     {selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}

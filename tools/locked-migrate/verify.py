@@ -1281,6 +1281,12 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Operator order support lookup fixture:",result.stderr[-1200:],flush=True)
         check("Indexed support lookup matches the general queue for every state and cursor",result.returncode==0)
+        result=finish(start(migrations,175))
+        check("v175 installs immutable Operator order item projection",result[0]==0 and version()=="175")
+        with (SOURCE.parent/"tests/operator_order_items.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator order items fixture:",result.stderr[-1200:],flush=True)
+        check("Operator order items preserve purchase snapshots and exclude private fields",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

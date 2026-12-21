@@ -213,6 +213,28 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorOrderItems = `-- name: OperatorOrderItems :one
+SELECT o.id, coalesce((
+ SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
+  ORDER BY i.item_id)
+ FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+),'[]'::jsonb)::jsonb AS items
+FROM commerce.operator_order_monitor o WHERE o.id=$1::bigint
+`
+
+type OperatorOrderItemsRow struct {
+	ID    int64
+	Items []byte
+}
+
+func (q *Queries) OperatorOrderItems(ctx context.Context, orderID int64) (OperatorOrderItemsRow, error) {
+	row := q.db.QueryRow(ctx, operatorOrderItems, orderID)
+	var i OperatorOrderItemsRow
+	err := row.Scan(&i.ID, &i.Items)
+	return i, err
+}
+
 const operatorOrderMonitor = `-- name: OperatorOrderMonitor :many
 SELECT (jsonb_build_object(
  'id',m.id,'storeId',m.store_id,'storeName',m.store_name,'status',m.status,
