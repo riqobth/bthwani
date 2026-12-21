@@ -109,6 +109,31 @@ async function main(){
   await m.getByText('عدد الحزم الممكنة حاليًا · 7',{exact:true}).waitFor({state:'hidden'});
   await preview.click();
   await m.getByText('عدد الحزم الممكنة حاليًا · 3',{exact:true}).waitFor();
+  await m.getByLabel('اسم مسودة الحزمة').fill('حزمة الحليب');
+  let recipeRequest;
+  await m.route('**/stores/'+storeId+'/bundle-recipes',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   recipeRequest=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'حفظ مسودة الحزمة',exact:true}).click();
+  await m.getByText('لم تتأكد النتيجة. أعد تأكيد المسودة نفسها لاستعادة النتيجة.').waitFor();
+  await coverage.checkpoint(m);await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+  let retried;
+  await m.route('**/stores/'+storeId+'/bundle-recipes',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   retried=route.request().postDataJSON();await route.continue();
+  },{times:1});
+  await m.getByRole('button',{name:'إعادة تأكيد المسودة',exact:true}).click();
+  await m.getByText('حُفظت مسودة الحزمة.',{exact:true}).waitFor();
+  assert.deepEqual(retried,recipeRequest);
+  await m.getByRole('button',{name:'عرض المسودات المحفوظة',exact:true}).click();
+  await m.getByRole('button',{name:'فتح مكونات حزمة الحليب',exact:true}).waitFor();
+  await m.getByRole('button',{name:'فتح مكونات حزمة الحليب',exact:true}).click();
+  await m.getByRole('button',{name:'حساب توفر الحزمة',exact:true}).click();
+  await m.getByText('عدد الحزم الممكنة حاليًا · 3',{exact:true}).waitFor();
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
   await op.getByRole('row').filter({hasText:'حليب الكتالوج الموحد'}).getByRole('button',{name:'تعديل المنتج'}).click();
   await op.getByLabel('اسم المنتج',{exact:true}).fill('حليب محدث');

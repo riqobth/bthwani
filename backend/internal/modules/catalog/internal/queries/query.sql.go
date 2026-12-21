@@ -547,6 +547,24 @@ func (q *Queries) GetOwnerStockReservations(ctx context.Context, arg GetOwnerSto
 	return page, err
 }
 
+const listBundleRecipes = `-- name: ListBundleRecipes :one
+SELECT catalog.list_bundle_recipes($1::uuid,$2::bigint,
+ $3::uuid)::jsonb AS result
+`
+
+type ListBundleRecipesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) ListBundleRecipes(ctx context.Context, arg ListBundleRecipesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listBundleRecipes, arg.Subject, arg.TargetStore, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const listOwnerItems = `-- name: ListOwnerItems :many
 SELECT id, store_id, coalesce(title,'')::text AS title, unit, price_minor, currency, stock_qty, available, revision, shared_variant_id
 FROM catalog.owner_items WHERE provider_subject = $1 AND store_id = $2 ORDER BY id
@@ -1298,6 +1316,34 @@ func (q *Queries) ReviewSharedCatalogue(ctx context.Context, arg ReviewSharedCat
 		arg.Label,
 		arg.Gtin,
 		arg.Excluded,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const saveBundleRecipe = `-- name: SaveBundleRecipe :one
+SELECT catalog.save_bundle_recipe($1::uuid,$2::bigint,
+ $3::uuid,$4::text,$5::bigint[],$6::integer[])::jsonb AS result
+`
+
+type SaveBundleRecipeParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	RecipeName  string
+	Items       []int64
+	Units       []int32
+}
+
+func (q *Queries) SaveBundleRecipe(ctx context.Context, arg SaveBundleRecipeParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, saveBundleRecipe,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.RecipeName,
+		arg.Items,
+		arg.Units,
 	)
 	var result []byte
 	err := row.Scan(&result)

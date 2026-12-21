@@ -205,3 +205,7 @@ export type StoreBthwaniCaptainCandidate=components['schemas']['StoreBthwaniCapt
 export type OfferOrderCaptainInput=components['schemas']['OfferOrderCaptainInput'];
 export type ReofferOrderAutomaticInput=components['schemas']['ReofferOrderAutomaticInput'];
 export type OrderRevisionReceipt=components['schemas']['OrderRevisionReceipt'];
+
+export type BundleComponent={itemId:number;quantity:number};
+export type BundleRecipeInput={requestId:string;name:string;components:BundleComponent[]};
+export type BundleRecipe=BundleRecipeInput&{id:string;storeId:number};

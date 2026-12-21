@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency
 
 P=pathlib.Path(__file__).resolve().parent
 SOURCE=P.parent.parent/"backend/database/migrations"
@@ -1339,6 +1340,14 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Bundle availability fixture:",result.stderr[-1200:],flush=True)
         check("Bundle preview aggregates shared stock and excludes expired lots without writes",result.returncode==0)
+        result=finish(start(migrations,186))
+        check("v186 adds Store bundle recipes",result[0]==0 and version()=="186")
+        with (SOURCE.parent/"tests/store_bundle_recipes.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle recipe fixture:",result.stderr[-1200:],flush=True)
+        check("Bundle recipes preserve scope, replay, revocation and inventory",result.returncode==0)
+        verify_bundle_recipe_concurrency(name)
+        check("Concurrent bundle recipe retries return one durable draft",True)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

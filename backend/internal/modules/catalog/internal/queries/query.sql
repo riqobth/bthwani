@@ -245,3 +245,11 @@ SELECT inventory.owner_order_stock_review(sqlc.arg(subject)::uuid, sqlc.arg(targ
 -- name: OwnerBundleAvailability :one
 SELECT inventory.owner_bundle_availability(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
+
+-- name: SaveBundleRecipe :one
+SELECT catalog.save_bundle_recipe(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(recipe_name)::text,sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
+
+-- name: ListBundleRecipes :one
+SELECT catalog.list_bundle_recipes(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(after_id)::uuid)::jsonb AS result;

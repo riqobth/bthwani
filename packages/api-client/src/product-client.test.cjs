@@ -3453,3 +3453,26 @@ test('bundle availability validates selection and rejects malformed responses',a
   fixture({},409);await assert.rejects(api.previewBundleAvailability(browser,7,components),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('bundle recipes validate scope, immutable replay and page order',async()=>{
+ const api=client('browser'),requestId='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
+ const input={requestId,name:'حزمة',components:[{itemId:8,quantity:2},{itemId:9,quantity:3}]};
+ const saved={...input,id,storeId:7};
+ try{
+  let requests=fixture(saved);
+  assert.deepEqual(await api.saveBundleRecipe(browser,7,input),saved);
+  assert.deepEqual(await requests[0].json(),input);
+  for(const bad of [{...input,requestId:'bad'},{...input,name:' '},{...input,components:[]},
+   {...input,components:[input.components[0],input.components[0]]},{...input,components:[{itemId:8,quantity:10001}]}]){
+   requests=fixture({});await assert.rejects(api.saveBundleRecipe(browser,7,bad),rejected(400));assert.equal(requests.length,0);
+  }
+  for(const bad of [{...saved,storeId:8},{...saved,requestId:id},{...saved,name:'other'},
+   {...saved,components:[...saved.components].reverse()},{...saved,components:[{itemId:8,quantity:9}]}]){
+   fixture(bad);await assert.rejects(api.saveBundleRecipe(browser,7,input),rejected(503));
+  }
+  fixture([saved]);assert.deepEqual(await api.bundleRecipes(browser,7),[saved]);
+  fixture([saved,saved]);await assert.rejects(api.bundleRecipes(browser,7),rejected(503));
+  fixture([saved]);await assert.rejects(api.bundleRecipes(browser,7,id),rejected(503));
+  fixture({},404);await assert.rejects(api.bundleRecipes(browser,7),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
