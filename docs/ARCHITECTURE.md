@@ -355,6 +355,14 @@ Operator development administration is the authorized surface for integration ma
 
 ### Choosing a coherent responsibility
 
+Fleetbase is the first external reference for responsibilities it covers.
+Its capabilities do not set a ceiling on BTHWANI. Seek a stronger, simpler,
+safer or more usable solution when evidence supports it, including specialized
+open sources, a combination of qualified assets or an independent improvement.
+Choose by product fit and total lifecycle value, and record the reason for a
+material departure from the reference. Reference priority does not require
+adopting Fleetbase code or evaluating every candidate.
+
 Use the user outcome and domain lifecycle to define the unit of comparison.
 Inspect the existing product and relevant BTHWANI derivatives, Fleetbase
 upstream and its corresponding modules, and credible specialized alternatives
