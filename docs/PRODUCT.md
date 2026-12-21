@@ -104,6 +104,8 @@ Allow horizontal browsing of multiple announcements and promotional banners. Pro
 
 Delivery subscriptions and prize wheels are approved for feasibility study only. Activation, financial terms, providers and legal conditions require separate owner authorization. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
+Operational readiness must identify actual blockers and link to authorized repair actions. Optional appearance tasks do not block ordering unless an approved rule requires them. Merchant and Operator workspaces show scoped totals and actionable exceptions with their source and freshness. Distinguish missing data from zero, sales from settled funds, and campaign association from causal lift. See the [audit reconciliation](BTHWANI-PRODUCT-AUDIT.ar.md#مصالحة-تدقيق-المنافسين-والذكاء-الشامل) for decisions and owning work.
+
 ## Identity, finance and transactional integrity
 
 The BTHWANI internal balance is a liability ledger, not a licensed external wallet. Eligible Customers, Captains, Merchants and future FieldMarketers use official payment providers for Cash In and Cash Out. The same provider wallet normally supports both where contracted. BTHWANI selects providers and verifies wallet ownership on onboarding. Changing an approved wallet requires a request and verification by authorized staff, with an audit record. No self-service replacement.
