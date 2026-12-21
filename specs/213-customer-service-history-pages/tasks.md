@@ -16,3 +16,6 @@
 - Both Customer Web histories now clear private rows on a denied page or
   lookup and offer an explicit reload. Chrome verifies denied paging and
   recovery for rides and parcels without a write.
+- Customer Expo Android and iOS JavaScript exports passed for this change.
+  Device interaction remains unverified. The connected device was running the
+  Captain client, which was left undisturbed.
