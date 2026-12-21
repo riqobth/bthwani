@@ -111,6 +111,11 @@ async function verify(){
   const enablePreview=aliasRow.getByRole('button',{name:'العرض متوقف — تفعيل',exact:true});
   const wasUnavailable=await enablePreview.isVisible();
   if(wasUnavailable)await enablePreview.click();
+  const simulationMutations=[];
+  const observeSimulation=request=>{
+   if(!['GET','HEAD','OPTIONS'].includes(request.method()))simulationMutations.push(request.method()+' '+request.url());
+  };
+  page.on('request',observeSimulation);
   await aliasRow.getByRole('button',{name:'تجربة المنتج',exact:true}).click();
   await page.getByText('إجمالي السلة التجريبية',{exact:true}).waitFor();
   const preview=page.getByTestId('market-offer-'+sharedReceipt.itemId);
@@ -120,9 +125,14 @@ async function verify(){
   await page.getByRole('button',{name:'إغلاق التفاصيل',exact:true}).click();
   await preview.getByRole('button',{name:'إنقاص '+title,exact:true}).click();
   await preview.getByRole('button',{name:'إزالة '+title+' من السلة',exact:true}).click();
+  assert.equal(await preview.getByLabel('كمية '+title,{exact:true}).inputValue(),'0');
+  await preview.getByRole('button',{name:'إضافة '+title,exact:true}).click();
+  assert.equal(await preview.getByLabel('كمية '+title,{exact:true}).inputValue(),'1');
   await page.getByRole('button',{name:'إعادة التجربة',exact:true}).click();
   assert.equal(await preview.getByLabel('كمية '+title,{exact:true}).inputValue(),'0');
   await page.getByRole('button',{name:'إغلاق التجربة',exact:true}).click();
+  page.off('request',observeSimulation);
+  assert.deepEqual(simulationMutations,[],'product simulation must not issue any domain mutation');
   if(wasUnavailable)await aliasRow.getByRole('button',{name:'العرض متاح — إيقاف',exact:true}).click();
   assert.equal(editRequests.length,0,'product simulation must not issue an offer update');
   assert.equal(await aliasRow.getByLabel('سعر العرض المعدّل').inputValue(),'١٢٥');

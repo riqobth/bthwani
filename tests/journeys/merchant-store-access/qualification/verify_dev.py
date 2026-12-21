@@ -381,9 +381,12 @@ try:
     results=list(pool.map(count,bodies))
    check('concurrent counts accept one movement revision',sorted(r[0] for r in results)==[200,409])
    winner=next(i for i,r in enumerate(results) if r[0]==200)
+   def central_balance():return get(item_path+'/stock',d[1])[1]['availableQty']
+   check('winning count changes durable central quantity',central_balance()==bodies[winner]['physicalQty'])
    check('count retry replays and conflicting intent is rejected',count(bodies[winner])==results[winner] and
      count({**bodies[winner],'physicalQty':9})[0]==409)
-   check('count creates exactly one durable receipt',sql('SELECT count(*) FROM inventory.central_counts')=='1')
+   check('count creates exactly one durable receipt and preserves balance on retry',
+     sql('SELECT count(*) FROM inventory.central_counts')=='1' and central_balance()==bodies[winner]['physicalQty'])
    if os.environ.get('BTHWANI_BROWSER')=='1':
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-count-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
@@ -401,14 +404,18 @@ try:
    st,_=call(url,item_path+'/stock/locations','POST',
      {'requestId':str(uuid.uuid4()),'branchId':branch,'direction':'to_branch','quantity':3,'revision':locations['revision']},token(d[1]))
    assert st==200
+   def branch_balance():return next(row['availableQty'] for row in get(item_path+'/stock/locations',d[1])[1]['branches'] if row['id']==branch)
+   central_before_branch=central_balance()
    basis=get(item_path+'/stock/locations',d[1])[1]['branches'][0]['countBasis']
    branch_body={**basis,'requestId':str(uuid.uuid4()),'branchId':branch,'physicalQty':4}
    check('branch count requires owner and matching branch',count(branch_body,b)[0]==404 and
      count({**branch_body,'branchId':str(uuid.uuid4())})[0]==404)
    st,receipt=count(branch_body)
-   check('branch count records scoped receipt and replays',st==200 and receipt['branchId']==branch and
-     receipt['availableAfter']==4 and count(branch_body)==(st,receipt))
+   check('branch count records scoped receipt and durable balance',st==200 and receipt['branchId']==branch and
+     receipt['availableAfter']==4 and branch_balance()==4 and central_balance()==central_before_branch)
+   check('branch count replays exact receipt',count(branch_body)==(st,receipt))
    check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
+   check('branch count retry and rejection preserve both balances',branch_balance()==4 and central_balance()==central_before_branch)
    if os.environ.get('BTHWANI_BROWSER')=='1':
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-count-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name]),text=True,timeout=90,check=True)
@@ -418,21 +425,28 @@ try:
    def receive(body,who=d):return call(url,item_path+'/stock/receipts','POST',body,token(who[1]))
    check('receiving requires current Store ownership',receive(delivery,b)[0]==404)
    st,received=receive(delivery)
-   check('receiving replays without duplicating stock',st==200 and received['availableAfter']==stock['availableQty']+1 and
-     receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
+   expected=stock['availableQty']+1
+   check('receiving records durable central quantity',st==200 and received['availableAfter']==expected and central_balance()==expected)
+   check('receiving replays without duplicating stock',receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
    check('duplicate delivery reference is rejected',receive({**delivery,'requestId':str(uuid.uuid4())})[0]==409)
+   check('receiving retry and rejection preserve durable central quantity',central_balance()==expected)
    if os.environ.get('BTHWANI_BROWSER')=='1':
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
-   branch_before=next(row['availableQty'] for row in get(item_path+'/stock/locations',d[1])[1]['branches'] if row['id']==branch)
+   branch_before=branch_balance()
+   central_before_delivery=central_balance()
    branch_delivery={**delivery,'requestId':str(uuid.uuid4()),'branchId':branch,'reference':'branch-delivery'}
    st,branch_receipt=receive(branch_delivery)
-   check('branch delivery is scoped and replayable',st==200 and branch_receipt['branchId']==branch and
-     branch_receipt['availableBefore']==branch_before and branch_receipt['availableAfter']==branch_before+1 and receive(branch_delivery)==(st,branch_receipt))
+   check('branch delivery records scoped receipt and durable balance',st==200 and branch_receipt['branchId']==branch and
+     branch_receipt['availableBefore']==branch_before and branch_receipt['availableAfter']==branch_before+1 and
+     branch_balance()==branch_before+1 and central_balance()==central_before_delivery)
+   check('branch delivery replays exact receipt',receive(branch_delivery)==(st,branch_receipt))
    check('branch delivery rejects conflicting scope and duplicate references',
      receive({**branch_delivery,'branchId':str(uuid.uuid4())})[0] in (404,409) and
      receive({**branch_delivery,'requestId':str(uuid.uuid4())})[0]==409 and receive(branch_delivery,b)[0]==404)
+   check('branch delivery retry and rejection preserve both balances',
+     branch_balance()==branch_before+1 and central_balance()==central_before_delivery)
    if os.environ.get('BTHWANI_BROWSER')=='1':
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
