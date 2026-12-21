@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -31,7 +31,7 @@ func purchaseStatus(w http.ResponseWriter, raw []byte, err error) bool {
 	return true
 }
 
-func (a Catalog) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64) {
+func (a Inventory) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -77,7 +77,7 @@ func (a Catalog) CreateStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Req
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) ListStoreItemPurchaseOrders(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemPurchaseOrdersParams) {
+func (a Inventory) ListStoreItemPurchaseOrders(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemPurchaseOrdersParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -114,7 +114,7 @@ func (a Catalog) ListStoreItemPurchaseOrders(w http.ResponseWriter, r *http.Requ
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+func (a Inventory) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -151,7 +151,7 @@ func (a Catalog) ReceiveStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Re
 	httpapi.WriteJSON(w, 200, receipt)
 }
 
-func (a Catalog) CancelStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+func (a Inventory) CancelStoreItemPurchaseOrder(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

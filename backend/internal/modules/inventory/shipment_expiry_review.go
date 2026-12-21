@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -16,7 +16,7 @@ type shipmentExpiryReview struct {
 	Next       *uuid.UUID         `json:"next"`
 }
 
-func (a Catalog) GetStoreItemStockShipmentExpiryReview(w http.ResponseWriter, r *http.Request, store, item int64, shipment uuid.UUID, params httpapi.GetStoreItemStockShipmentExpiryReviewParams) {
+func (a Inventory) GetStoreItemStockShipmentExpiryReview(w http.ResponseWriter, r *http.Request, store, item int64, shipment uuid.UUID, params httpapi.GetStoreItemStockShipmentExpiryReviewParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

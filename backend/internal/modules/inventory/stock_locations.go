@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -8,11 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) GetStoreItemStockLocations(w http.ResponseWriter, r *http.Request, id, itemId int64) {
+func (a Inventory) GetStoreItemStockLocations(w http.ResponseWriter, r *http.Request, id, itemId int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -49,7 +49,7 @@ func stockUUID(value any) (uuid.UUID, bool) {
 	return id, err == nil && id != uuid.Nil && id.String() == s
 }
 
-func (a Catalog) TransferStoreItemStock(w http.ResponseWriter, r *http.Request, id, itemId int64) {
+func (a Inventory) TransferStoreItemStock(w http.ResponseWriter, r *http.Request, id, itemId int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

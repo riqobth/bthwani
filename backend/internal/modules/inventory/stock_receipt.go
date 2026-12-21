@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -7,11 +7,11 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) ReceiveStoreItemStock(w http.ResponseWriter, r *http.Request, store, item int64) {
+func (a Inventory) ReceiveStoreItemStock(w http.ResponseWriter, r *http.Request, store, item int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

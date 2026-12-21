@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -8,11 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) RejectStoreItemPurchaseDelivery(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+func (a Inventory) RejectStoreItemPurchaseDelivery(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -50,7 +50,7 @@ func (a Catalog) RejectStoreItemPurchaseDelivery(w http.ResponseWriter, r *http.
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) ListStoreItemPurchaseDeliveryRejections(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID, params httpapi.ListStoreItemPurchaseDeliveryRejectionsParams) {
+func (a Inventory) ListStoreItemPurchaseDeliveryRejections(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID, params httpapi.ListStoreItemPurchaseDeliveryRejectionsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

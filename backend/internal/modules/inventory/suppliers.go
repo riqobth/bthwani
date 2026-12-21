@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -8,11 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) ListStoreSuppliers(w http.ResponseWriter, r *http.Request, store int64, params httpapi.ListStoreSuppliersParams) {
+func (a Inventory) ListStoreSuppliers(w http.ResponseWriter, r *http.Request, store int64, params httpapi.ListStoreSuppliersParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -47,7 +47,7 @@ func (a Catalog) ListStoreSuppliers(w http.ResponseWriter, r *http.Request, stor
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) CreateStoreSupplier(w http.ResponseWriter, r *http.Request, store int64) {
+func (a Inventory) CreateStoreSupplier(w http.ResponseWriter, r *http.Request, store int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -76,7 +76,7 @@ func (a Catalog) CreateStoreSupplier(w http.ResponseWriter, r *http.Request, sto
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) SetStoreSupplierActive(w http.ResponseWriter, r *http.Request, store int64, supplier uuid.UUID) {
+func (a Inventory) SetStoreSupplierActive(w http.ResponseWriter, r *http.Request, store int64, supplier uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

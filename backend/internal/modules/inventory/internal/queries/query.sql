@@ -1,0 +1,145 @@
+-- name: GetOwnerStockDetail :one
+SELECT inventory.owner_stock_detail(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_item)::bigint)::jsonb AS detail;
+
+-- name: GetOwnerStockMovements :one
+SELECT inventory.owner_stock_movements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(before_id)::bigint)::jsonb AS page;
+
+-- name: GetOwnerStockReservations :one
+SELECT inventory.owner_stock_reservations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_item)::bigint,sqlc.arg(before_order)::bigint)::jsonb AS page;
+
+-- name: GetOwnerStockLocations :one
+SELECT inventory.owner_stock_locations(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint)::jsonb AS detail;
+
+-- name: TransferOwnerBranchStock :one
+SELECT inventory.transfer_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(branch)::uuid,
+ sqlc.arg(flow)::text,sqlc.arg(units)::integer,sqlc.arg(expected)::bigint)::jsonb AS receipt;
+
+-- name: CountCentralStock :one
+SELECT inventory.count_central_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
+
+-- name: CountBranchStock :one
+SELECT inventory.count_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(branch)::uuid,sqlc.arg(expected_movement)::bigint,sqlc.arg(physical)::integer)::jsonb AS receipt;
+
+-- name: ReceiveStock :one
+SELECT inventory.receive_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS receipt;
+
+-- name: ReceiveBranchStock :one
+SELECT inventory.receive_branch_stock(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,
+ sqlc.arg(branch)::uuid,sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS receipt;
+
+-- name: CreatePurchaseOrder :one
+SELECT inventory.create_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::text,sqlc.arg(units)::integer)::jsonb AS result;
+
+-- name: PurchaseOrderPage :one
+SELECT inventory.purchase_order_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: ReceivePurchaseOrder :one
+SELECT inventory.receive_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text)::jsonb AS result;
+
+-- name: RecordStockShipment :one
+SELECT inventory.record_stock_shipment(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.narg(shipment_key)::uuid,
+ sqlc.narg(stock)::uuid,sqlc.narg(branch)::uuid,sqlc.arg(action)::text,sqlc.arg(units)::integer,
+ sqlc.arg(reference)::text)::jsonb AS result;
+
+-- name: StockShipmentPage :one
+SELECT inventory.shipment_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: StockShipmentEvents :one
+SELECT inventory.shipment_events(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(before_id)::uuid)::jsonb AS result;
+
+-- name: CreateSupplier :one
+SELECT inventory.create_supplier(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(name)::text)::jsonb AS result;
+
+-- name: SupplierPage :one
+SELECT inventory.supplier_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: SetSupplierActive :one
+SELECT inventory.set_supplier_active(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(supplier)::uuid,
+ sqlc.arg(expected)::bigint,sqlc.arg(enabled)::boolean)::jsonb AS result;
+
+-- name: CreateSupplierPurchase :one
+SELECT inventory.create_supplier_purchase(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,sqlc.arg(name)::text,sqlc.arg(units)::integer)::jsonb AS result;
+
+-- name: CreatePurchaseBatch :one
+SELECT inventory.create_purchase_batch(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(supplier)::uuid,sqlc.arg(lines)::jsonb)::jsonb AS batch;
+
+-- name: PurchaseBatchPage :one
+SELECT inventory.purchase_batch_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.narg(before_id)::uuid)::jsonb AS batches;
+
+-- name: ReceivePurchaseLot :one
+SELECT inventory.receive_purchase_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(target_offer)::bigint,
+ sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.narg(branch)::uuid,
+ sqlc.arg(units)::integer,sqlc.arg(reference)::text,sqlc.arg(lot_code)::text,sqlc.narg(expires_on)::date)::jsonb AS receipt;
+
+-- name: PurchaseLotPage :one
+SELECT inventory.purchase_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: CancelPurchaseOrder :one
+SELECT inventory.cancel_purchase_order(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(target_stock)::uuid,sqlc.arg(expected_units)::integer)::jsonb AS cancellation;
+
+-- name: RejectPurchaseDelivery :one
+SELECT inventory.reject_purchase_delivery(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.arg(request_key)::uuid,
+ sqlc.arg(target_stock)::uuid,sqlc.arg(units)::integer,sqlc.arg(reference)::text,sqlc.arg(reason)::text)::jsonb AS rejection;
+
+-- name: PurchaseRejectionPage :one
+SELECT inventory.purchase_rejection_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(order_key)::uuid,sqlc.narg(before_key)::uuid)::jsonb AS rejections;
+
+-- name: PurchaseLotSearch :one
+SELECT inventory.purchase_lot_search(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(code)::text,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: OwnerStockLotPage :one
+SELECT inventory.owner_stock_lot_page(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.narg(before_id)::uuid)::jsonb AS lots;
+
+-- name: AdjustStockLot :one
+SELECT inventory.adjust_stock_lot(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(stock)::uuid,sqlc.arg(lot)::uuid,
+ sqlc.arg(expected)::integer,sqlc.arg(units)::integer,sqlc.arg(reason)::text)::jsonb AS receipt;
+
+-- name: OwnerOrderStockReview :one
+SELECT inventory.owner_order_stock_review(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_order)::bigint, sqlc.narg(after_id)::uuid)::jsonb AS review;
+
+-- name: OwnerBundleAvailability :one
+SELECT inventory.owner_bundle_availability(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(items)::bigint[],sqlc.arg(units)::integer[])::jsonb AS result;
+
+-- name: AssembleBundle :one
+SELECT inventory.assemble_bundle(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer)::jsonb AS result;
+
+-- name: OwnerBundleAssembly :one
+SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: OwnerShipmentExpiryReview :one
+SELECT inventory.owner_shipment_expiry_review(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;

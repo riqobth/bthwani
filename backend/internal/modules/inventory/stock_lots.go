@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
-func (a Catalog) ListStoreItemStockLotBalances(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemStockLotBalancesParams) {
+func (a Inventory) ListStoreItemStockLotBalances(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemStockLotBalancesParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -61,7 +61,7 @@ func (a Catalog) ListStoreItemStockLotBalances(w http.ResponseWriter, r *http.Re
 	httpapi.WriteJSON(w, 200, rows)
 }
 
-func (a Catalog) AdjustStoreItemStockLot(w http.ResponseWriter, r *http.Request, store, item int64) {
+func (a Inventory) AdjustStoreItemStockLot(w http.ResponseWriter, r *http.Request, store, item int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

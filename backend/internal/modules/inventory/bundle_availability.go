@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 	"net/http"
 
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -68,7 +68,7 @@ func bundleComponents(body io.Reader) ([]int64, []int32, bool) {
 	return ids, units, true
 }
 
-func (a Catalog) PreviewStoreBundleAvailability(w http.ResponseWriter, r *http.Request, store int64) {
+func (a Inventory) PreviewStoreBundleAvailability(w http.ResponseWriter, r *http.Request, store int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

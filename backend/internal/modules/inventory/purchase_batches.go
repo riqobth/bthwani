@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	queries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	queries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -31,7 +31,7 @@ func validPurchaseBatch(b httpapi.PurchaseBatch, store int64) bool {
 	return true
 }
 
-func (a Catalog) CreateStorePurchaseBatch(w http.ResponseWriter, r *http.Request, store int64) {
+func (a Inventory) CreateStorePurchaseBatch(w http.ResponseWriter, r *http.Request, store int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -97,7 +97,7 @@ func (a Catalog) CreateStorePurchaseBatch(w http.ResponseWriter, r *http.Request
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) ListStorePurchaseBatches(w http.ResponseWriter, r *http.Request, store int64, params httpapi.ListStorePurchaseBatchesParams) {
+func (a Inventory) ListStorePurchaseBatches(w http.ResponseWriter, r *http.Request, store int64, params httpapi.ListStorePurchaseBatchesParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

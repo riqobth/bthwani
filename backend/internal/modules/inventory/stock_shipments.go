@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -18,7 +18,7 @@ func validShipment(s httpapi.StockShipment, store, item int64) bool {
 		s.Id.String() != "00000000-0000-0000-0000-000000000000" && s.StockId.String() != "00000000-0000-0000-0000-000000000000" && s.BranchId.String() != "00000000-0000-0000-0000-000000000000"
 }
 
-func (a Catalog) ListStoreItemStockShipments(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemStockShipmentsParams) {
+func (a Inventory) ListStoreItemStockShipments(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemStockShipmentsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -54,7 +54,7 @@ func (a Catalog) ListStoreItemStockShipments(w http.ResponseWriter, r *http.Requ
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.Request, store, item int64) {
+func (a Inventory) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.Request, store, item int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -109,7 +109,7 @@ func (a Catalog) RecordStoreItemStockShipment(w http.ResponseWriter, r *http.Req
 	httpapi.WriteJSON(w, 200, out)
 }
 
-func (a Catalog) GetStoreItemStockShipmentEvents(w http.ResponseWriter, r *http.Request, store, item int64, shipment uuid.UUID, params httpapi.GetStoreItemStockShipmentEventsParams) {
+func (a Inventory) GetStoreItemStockShipmentEvents(w http.ResponseWriter, r *http.Request, store, item int64, shipment uuid.UUID, params httpapi.GetStoreItemStockShipmentEventsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"bytes"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -48,7 +48,7 @@ func validReviewedLots(lots []reviewedStockLot, next *uuid.UUID, after *uuid.UUI
 	return next == nil || (len(lots) == 100 && *next == previous)
 }
 
-func (a Catalog) GetStoreOrderStockReview(w http.ResponseWriter, r *http.Request, store, order int64, params httpapi.GetStoreOrderStockReviewParams) {
+func (a Inventory) GetStoreOrderStockReview(w http.ResponseWriter, r *http.Request, store, order int64, params httpapi.GetStoreOrderStockReviewParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -7,12 +7,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
 // The Inventory owner returns a single bounded snapshot, after its own scope check.
-func (a Catalog) GetStoreItemStock(w http.ResponseWriter, r *http.Request, id int64, itemId int64) {
+func (a Inventory) GetStoreItemStock(w http.ResponseWriter, r *http.Request, id int64, itemId int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -42,7 +42,7 @@ func (a Catalog) GetStoreItemStock(w http.ResponseWriter, r *http.Request, id in
 
 // ListStoreItemStockMovements rechecks the current owner and the cursor scope
 // for every page; looking up the anchor never grants access to its stock.
-func (a Catalog) ListStoreItemStockMovements(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params httpapi.ListStoreItemStockMovementsParams) {
+func (a Inventory) ListStoreItemStockMovements(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params httpapi.ListStoreItemStockMovementsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -74,7 +74,7 @@ func (a Catalog) ListStoreItemStockMovements(w http.ResponseWriter, r *http.Requ
 
 // ListStoreItemStockReservations rechecks the current owner and the cursor scope
 // for every page; looking up the anchor never grants access to its stock.
-func (a Catalog) ListStoreItemStockReservations(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params httpapi.ListStoreItemStockReservationsParams) {
+func (a Inventory) ListStoreItemStockReservations(w http.ResponseWriter, r *http.Request, id int64, itemId int64, params httpapi.ListStoreItemStockReservationsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

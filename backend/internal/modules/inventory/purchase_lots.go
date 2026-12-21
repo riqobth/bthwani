@@ -1,4 +1,4 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -29,7 +29,7 @@ func validPurchaseLot(l httpapi.PurchaseLot, item int64) bool {
 	}
 	return true
 }
-func (a Catalog) ReceiveStoreItemPurchaseLot(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
+func (a Inventory) ReceiveStoreItemPurchaseLot(w http.ResponseWriter, r *http.Request, store, item int64, order uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -94,7 +94,7 @@ func (a Catalog) ReceiveStoreItemPurchaseLot(w http.ResponseWriter, r *http.Requ
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
-func (a Catalog) ListStoreItemPurchaseLots(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemPurchaseLotsParams) {
+func (a Inventory) ListStoreItemPurchaseLots(w http.ResponseWriter, r *http.Request, store, item int64, params httpapi.ListStoreItemPurchaseLotsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -131,7 +131,7 @@ func (a Catalog) ListStoreItemPurchaseLots(w http.ResponseWriter, r *http.Reques
 	httpapi.WriteJSON(w, 200, rows)
 }
 
-func (a Catalog) SearchStorePurchaseLots(w http.ResponseWriter, r *http.Request, store int64, params httpapi.SearchStorePurchaseLotsParams) {
+func (a Inventory) SearchStorePurchaseLots(w http.ResponseWriter, r *http.Request, store int64, params httpapi.SearchStorePurchaseLotsParams) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return

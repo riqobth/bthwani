@@ -1,11 +1,11 @@
-package catalog
+package inventory
 
 import (
 	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
+	"github.com/riqobth/bthwani/backend/internal/modules/inventory/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
 
@@ -62,7 +62,7 @@ func writeAssembly(w http.ResponseWriter, raw []byte, store int64, request uuid.
 	}
 	httpapi.WriteJSON(w, 200, out)
 }
-func (a Catalog) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, store int64) {
+func (a Inventory) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, store int64) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
@@ -87,7 +87,7 @@ func (a Catalog) AssembleStoreBundle(w http.ResponseWriter, r *http.Request, sto
 	}
 	writeAssembly(w, raw, store, request, &assemblyReceipt{RecipeID: recipe, OutputItemID: output, Bundles: bundles})
 }
-func (a Catalog) GetStoreBundleAssembly(w http.ResponseWriter, r *http.Request, store int64, request uuid.UUID) {
+func (a Inventory) GetStoreBundleAssembly(w http.ResponseWriter, r *http.Request, store int64, request uuid.UUID) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {
 		return
