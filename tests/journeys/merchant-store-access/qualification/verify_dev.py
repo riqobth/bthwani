@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -484,6 +484,13 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='dispatch-safety':
+    stage='dispatch safety browser and contract'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('dispatch-safety requires BTHWANI_BROWSER=1')
+    sp.run([sys.executable,'-B',JOURNEYS/'contract/run_dispatch_safety_contract.py'],check=True,timeout=540)
+    check('dispatch safety browser and contract',True)
+    return
    if mode=='embedded-preview':
     stage='actual embedded preview isolation'
     if os.environ.get('BTHWANI_BROWSER')!='1':

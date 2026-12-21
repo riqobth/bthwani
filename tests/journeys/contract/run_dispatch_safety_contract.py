@@ -8,6 +8,8 @@ and loopback Go API. Zero shared global state.
 from __future__ import annotations
 
 import os
+import json
+import subprocess
 import pathlib
 import sys
 import uuid
@@ -15,12 +17,27 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tests/journeys/_shared"))
 
-from harness import RuntimeHarness  # noqa: E402
+from harness import RuntimeHarness, redact_diagnostic  # noqa: E402
 
 
 def main() -> int:
     worktree = pathlib.Path(os.environ.get("BTHWANI_WORKTREE", ROOT)).resolve()
     with RuntimeHarness(worktree, tmpfs=True) as h:
+        def browser(role, identity, context="", order_id=0):
+            if os.environ.get("BTHWANI_BROWSER") != "1":
+                return
+            result = subprocess.run(
+                [os.environ.get("BTHWANI_NODE", "node"),
+                 str(ROOT / "tests/journeys/contract/dispatch-safety-browser.cjs")],
+                input=json.dumps([h.url, role, [identity.email, identity.password], context, order_id]),
+                text=True, timeout=110, check=False, capture_output=True,
+            )
+            if result.returncode:
+                raise RuntimeError(redact_diagnostic(result.stderr[-2000:]))
+            h.check(f"{role} browser journey", True)
+            receipts = [line for line in result.stdout.splitlines() if line.startswith("{")]
+            return json.loads(receipts[-1]) if receipts else None
+
         h.stage = "register"
         op = h.register_identity(1)
         owner = h.register_identity(2)
@@ -105,7 +122,12 @@ def main() -> int:
             "non-operator cannot place safety hold",
             h.call("/operator/fleet/vehicles/5/safety-holds", "POST", place_body, headers=owner.headers)[0] == 403,
         )
-        s, hold = h.call("/operator/fleet/vehicles/5/safety-holds", "POST", place_body, headers=op.headers)
+        if os.environ.get("BTHWANI_BROWSER") == "1":
+            placement = browser("operator", op, "place")
+            place_body = placement["body"]
+            s, hold = 200, placement["receipt"]
+        else:
+            s, hold = h.call("/operator/fleet/vehicles/5/safety-holds", "POST", place_body, headers=op.headers)
         h.check("operator places safety hold on Captain B", s == 200 and hold["active"] is True and hold["captainPersonId"] == 5)
         hold_id = hold["id"]
         s_rep, hold_rep = h.call("/operator/fleet/vehicles/5/safety-holds", "POST", place_body, headers=op.headers)
@@ -114,6 +136,9 @@ def main() -> int:
         h.check("Captain B sees active safety hold", s_cap == 200 and len(cap_holds) == 1 and cap_holds[0]["id"] == hold_id)
         s_op, op_holds = h.call("/operator/fleet/vehicle-safety-holds?captainPersonId=5", headers=op.headers)
         h.check("Operator filters safety holds by captainPersonId", s_op == 200 and len(op_holds) == 1 and op_holds[0]["id"] == hold_id)
+
+        browser("operator", op)
+        browser("captain", cap_b, "held")
 
         h.stage = "merchant-candidates"
         h.check("customer denied candidate list", h.call(f"/stores/{store_id}/bthwani-candidates", headers=cust.headers)[0] == 403)
@@ -133,12 +158,14 @@ def main() -> int:
         )
 
         h.stage = "targeted-offer"
-        s, receipt = h.call(
-            f"/stores/{store_id}/orders/{order_id}/offer-captain",
-            "POST",
-            {"revision": rev, "captainPersonId": 4},
-            headers=owner.headers,
-        )
+        if os.environ.get("BTHWANI_BROWSER") == "1":
+            receipt = browser("merchant", owner, "Dispatch Store", order_id)
+            s = 200
+        else:
+            s, receipt = h.call(
+                f"/stores/{store_id}/orders/{order_id}/offer-captain",
+                "POST", {"revision": rev, "captainPersonId": 4}, headers=owner.headers,
+            )
         h.check("Merchant targets Captain A", s == 200 and receipt["revision"] == rev + 1)
         rev = receipt["revision"]
         s_replay, receipt_replay = h.call(
@@ -162,19 +189,32 @@ def main() -> int:
         )
 
         h.stage = "captain-decline-and-release"
-        s_dec, dec_res = h.call(
-            f"/orders/{order_id}/delivery",
-            "POST",
-            {"action": "decline", "revision": str(rev)},
-            headers=cap_a.headers,
-        )
+        if os.environ.get("BTHWANI_BROWSER") == "1":
+            dec_res = browser("captain", cap_a)
+            s_dec = 200
+        else:
+            s_dec, dec_res = h.call(
+                f"/orders/{order_id}/delivery", "POST",
+                {"action": "decline", "revision": str(rev)}, headers=cap_a.headers,
+            )
         h.check("Captain A declines targeted offer", s_dec == 200 and dec_res["revision"] == str(rev + 1))
         rev = int(dec_res["revision"])
 
         # Release Captain B's safety hold
-        rel_req = str(uuid.uuid4())
-        rel_body = {"requestId": rel_req, "vehicleRevision": 1, "releaseNote": "Brakes replaced"}
-        s_rel, released = h.call(f"/operator/fleet/vehicle-safety-holds/{hold_id}/release", "POST", rel_body, headers=op.headers)
+        if os.environ.get("BTHWANI_BROWSER") == "1":
+            release = browser("operator", op, "release")
+            rel_body = release["body"]
+            s_rel, released = 200, release["receipt"]
+        else:
+            rel_body = {"requestId": str(uuid.uuid4()), "vehicleRevision": 1, "releaseNote": "Brakes replaced"}
+            s_rel, released = h.call(
+                f"/operator/fleet/vehicle-safety-holds/{hold_id}/release", "POST", rel_body, headers=op.headers,
+            )
+        h.check(
+            "release replay returns the same decision",
+            h.call(f"/operator/fleet/vehicle-safety-holds/{hold_id}/release", "POST", rel_body, headers=op.headers)
+            == (200, released),
+        )
         h.check("Operator releases safety hold", s_rel == 200 and released["active"] is False)
 
         # Return order to automatic distribution
