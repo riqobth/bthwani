@@ -6,6 +6,7 @@ from journey_cache import (
     fingerprint_inputs,
     load_records,
     partition_cached,
+    resolve_cache_path,
     save_records,
 )
 
@@ -54,6 +55,18 @@ class JourneyCacheTest(unittest.TestCase):
         run_now, reused = partition_cached(["favorites", "support"], current, cached)
         self.assertEqual(run_now, ["support"])
         self.assertEqual(reused, ["favorites"])
+
+    def test_cache_path_validation_blocks_traversal_and_non_json(self):
+        for bad in ("../evil.json", "/etc/passwd.json", "/tmp/cache.txt", "a\0b.json"):
+            with self.assertRaises(ValueError):
+                resolve_cache_path(bad)
+        with tempfile.TemporaryDirectory() as td:
+            link = Path(td) / "link.json"
+            target = Path(td) / "target.json"
+            target.write_text("{}", encoding="utf-8")
+            link.symlink_to(target)
+            with self.assertRaises(ValueError):
+                resolve_cache_path(str(link))
 
 
 if __name__ == "__main__":

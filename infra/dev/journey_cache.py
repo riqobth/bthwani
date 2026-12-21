@@ -15,11 +15,28 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 
 from runtime_journeys import JOURNEYS
 
 ROOT = Path(__file__).resolve().parents[2]
 JOURNEY_OWNERS = dict(JOURNEYS)
+DEFAULT_CACHE_DIR = ROOT / ".cache" / "bthwani-journeys"
+
+
+def resolve_cache_path(raw: str, allowed_roots: tuple[Path, ...] | None = None) -> Path:
+    if not raw or "\0" in raw:
+        raise ValueError("Invalid cache file path")
+    candidate = Path(raw)
+    if ".." in candidate.parts or candidate.suffix != ".json":
+        raise ValueError("Cache file must be a .json path without traversal segments")
+    if candidate.is_symlink():
+        raise ValueError("Cache file must not be a symlink")
+    resolved = candidate.resolve(strict=False)
+    roots = allowed_roots or (DEFAULT_CACHE_DIR.resolve(strict=False), Path(tempfile.gettempdir()).resolve(strict=False))
+    if not any(resolved.is_relative_to(base) for base in roots):
+        raise ValueError("Cache file must reside inside an allowed cache directory")
+    return resolved
 
 # Conservative shared inputs: any change here invalidates every journey entry.
 SHARED_PREFIXES = (
@@ -77,10 +94,11 @@ def fingerprint_inputs(
 
 
 def load_records(path: Path) -> dict[str, str]:
-    if not path.is_file():
+    safe = resolve_cache_path(str(path))
+    if not safe.is_file():
         return {}
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(safe.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):
@@ -92,9 +110,10 @@ def load_records(path: Path) -> dict[str, str]:
 
 
 def save_records(path: Path, records: dict[str, str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    safe = resolve_cache_path(str(path))
+    safe.parent.mkdir(parents=True, exist_ok=True)
     clean = {k: records[k] for k in sorted(records) if k in JOURNEY_OWNERS}
-    path.write_text(json.dumps(clean, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    safe.write_text(json.dumps(clean, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def partition_cached(
@@ -130,17 +149,18 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     plan = sub.add_parser("plan", help="Show which journeys must run vs match cached passing hashes")
-    plan.add_argument("--cache-file", type=Path, required=True)
+    plan.add_argument("--cache-file", default=str(DEFAULT_CACHE_DIR / "state.json"))
     plan.add_argument("--journeys", required=True, help="Comma-separated journey names")
     plan.add_argument("--env-key", default="")
     plan.add_argument("--format", choices=("csv", "json"), default="csv")
 
     rec = sub.add_parser("record", help="Record passing fingerprints for executed journeys")
-    rec.add_argument("--cache-file", type=Path, required=True)
+    rec.add_argument("--cache-file", default=str(DEFAULT_CACHE_DIR / "state.json"))
     rec.add_argument("--journeys", required=True, help="Comma-separated journey names")
     rec.add_argument("--env-key", default="")
 
     args = parser.parse_args(argv)
+    cache_file = resolve_cache_path(args.cache_file)
     selected = [item.strip() for item in args.journeys.split(",") if item.strip()]
     if not selected:
         if args.cmd == "plan":
@@ -148,16 +168,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     current = compute_all(selected, ROOT, args.env_key)
     if args.cmd == "plan":
-        cached = load_records(args.cache_file)
+        cached = load_records(cache_file)
         run_now, reused = partition_cached(selected, current, cached)
         if args.format == "json":
             print(json.dumps({"run": run_now, "reused": reused}, separators=(",", ":")))
         else:
             print(",".join(run_now))
         return 0
-    existing = load_records(args.cache_file)
+    existing = load_records(cache_file)
     existing.update(current)
-    save_records(args.cache_file, existing)
+    save_records(cache_file, existing)
     print(f"Recorded {len(selected)} passing journey fingerprint(s)")
     return 0
 
