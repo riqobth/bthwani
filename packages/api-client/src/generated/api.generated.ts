@@ -5693,6 +5693,10 @@ export interface components {
              */
             quoteExpiresAt?: string | null;
             handoffCode: string;
+            itemType?: components["schemas"]["ParcelItemType"] | null;
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            weightGrams?: number | null;
+            fragile?: boolean;
         };
         CaptainParcelOffer: {
             /** Format: int64 */
@@ -5719,6 +5723,10 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
+            itemType?: components["schemas"]["ParcelItemType"] | null;
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            weightGrams?: number | null;
+            fragile?: boolean;
         };
         CaptainRide: components["schemas"]["Ride"] | components["schemas"]["CaptainRideOffer"];
         CaptainParcel: components["schemas"]["ParcelRequest"] | components["schemas"]["CaptainParcelOffer"] | components["schemas"]["CaptainParcelCustody"];
@@ -5760,6 +5768,10 @@ export interface components {
             exceptionCount?: number;
             /** Format: date-time */
             exceptionAt?: string | null;
+            itemType?: components["schemas"]["ParcelItemType"] | null;
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            weightGrams?: number | null;
+            fragile?: boolean;
         };
         CreateParcelRequestInput: {
             /** Format: int64 */
@@ -5775,6 +5787,10 @@ export interface components {
              * @description Optional for legacy clients. Reuse the same nonzero ID with the same parcel details when retrying an uncertain submission.
              */
             requestId?: string;
+            itemType?: components["schemas"]["ParcelItemType"] | null;
+            sizeClass?: components["schemas"]["ParcelSizeClass"] | null;
+            weightGrams?: number | null;
+            fragile?: boolean;
         };
         CancelParcelInput: {
             /** Format: int64 */
@@ -6589,6 +6605,10 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        /** @enum {string} */
+        ParcelItemType: "documents" | "food" | "electronics" | "clothing" | "other";
+        /** @enum {string} */
+        ParcelSizeClass: "small" | "medium" | "large" | "oversized";
         /** @enum {string} */
         ParcelExceptionReason: "recipient_unavailable" | "invalid_address" | "recipient_refused" | "damaged" | "other";
         ReportCaptainParcelExceptionInput: {

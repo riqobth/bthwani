@@ -7,7 +7,11 @@ SELECT logistics.create_parcel_request(
     sqlc.arg(dropoff_address)::text,
     sqlc.arg(recipient_name)::text,
     sqlc.arg(parcel_description)::text,
-    sqlc.narg(request_id)::uuid
+    sqlc.narg(request_id)::uuid,
+    sqlc.narg(item_type)::text,
+    sqlc.narg(size_class)::text,
+    sqlc.narg(weight_grams)::int,
+    sqlc.arg(fragile)::boolean
 )::jsonb AS parcel;
 
 -- name: GetParcelSubmission :one

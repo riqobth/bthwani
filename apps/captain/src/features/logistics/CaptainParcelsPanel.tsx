@@ -7,6 +7,8 @@ import {
   parcelQuoteTimeLabel,
   type CaptainParcel,
   type ParcelExceptionReason,
+  type ParcelItemType,
+  type ParcelSizeClass,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
 } from '@bthwani/api-client';
@@ -37,6 +39,25 @@ const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent
   returned: {label: 'مرتجع', tone: 'neutral'},
   cancelled: {label: 'ملغى', tone: 'neutral'},
 };
+
+const itemTypeLabels: Record<ParcelItemType, string> = {
+  documents: 'مستندات',
+  food: 'أطعمة',
+  electronics: 'إلكترونيات',
+  clothing: 'ملابس',
+  other: 'أخرى',
+};
+
+const sizeClassLabels: Record<ParcelSizeClass, string> = {
+  small: 'صغير',
+  medium: 'متوسط',
+  large: 'كبير',
+  oversized: 'كبير جدًا',
+};
+
+function formatWeightGrams(grams: number): string {
+  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
+}
 
 const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: 'المستلم غير متاح',
@@ -172,6 +193,14 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         </Row>
         {'recipientName' in parcel ? <Body size="caption" color="muted">{`المستلم: ${parcel.recipientName}`}</Body> : null}
         {'parcelDescription' in parcel ? <Body size="caption" color="muted">{`الوصف: ${parcel.parcelDescription}`}</Body> : null}
+        {parcel.itemType || parcel.sizeClass || parcel.weightGrams || parcel.fragile ? (
+          <Row gap="xs" flexWrap="wrap">
+            {parcel.itemType ? <Badge tone="neutral">{itemTypeLabels[parcel.itemType]}</Badge> : null}
+            {parcel.sizeClass ? <Badge tone="neutral">{sizeClassLabels[parcel.sizeClass]}</Badge> : null}
+            {parcel.weightGrams ? <Badge tone="neutral">{formatWeightGrams(parcel.weightGrams)}</Badge> : null}
+            {parcel.fragile ? <Badge tone="warning">قابل للكسر</Badge> : null}
+          </Row>
+        ) : null}
         <Body size="caption" color="muted">{`من: ${'pickupAddress' in parcel ? parcel.pickupAddress : parcel.pickupAreaName ?? `منطقة #${parcel.pickupAreaId}`}`}</Body>
         <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in parcel ? parcel.dropoffAddress : parcel.dropoffAreaName ?? `منطقة #${parcel.dropoffAreaId}`}`}</Body>
         {'operatorNote' in parcel && parcel.operatorNote ? (

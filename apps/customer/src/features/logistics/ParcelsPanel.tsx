@@ -8,7 +8,9 @@ import {
   parseHandoffProofInput,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
+  type ParcelItemType,
   type ParcelRequest,
+  type ParcelSizeClass,
   type ParcelStatus,
   type Session,
 } from '@bthwani/api-client';
@@ -52,6 +54,53 @@ const exceptionReasonLabels: Record<string, string> = {
   other: 'سبب آخر',
 };
 
+const itemTypeOptions: {value: ParcelItemType; label: string}[] = [
+  {value: 'documents', label: 'مستندات'},
+  {value: 'food', label: 'أطعمة'},
+  {value: 'electronics', label: 'إلكترونيات'},
+  {value: 'clothing', label: 'ملابس'},
+  {value: 'other', label: 'أخرى'},
+];
+
+const sizeClassOptions: {value: ParcelSizeClass; label: string}[] = [
+  {value: 'small', label: 'صغير'},
+  {value: 'medium', label: 'متوسط'},
+  {value: 'large', label: 'كبير'},
+  {value: 'oversized', label: 'كبير جدًا'},
+];
+
+const itemTypeLabels: Record<ParcelItemType, string> = {
+  documents: 'مستندات',
+  food: 'أطعمة',
+  electronics: 'إلكترونيات',
+  clothing: 'ملابس',
+  other: 'أخرى',
+};
+
+const sizeClassLabels: Record<ParcelSizeClass, string> = {
+  small: 'صغير',
+  medium: 'متوسط',
+  large: 'كبير',
+  oversized: 'كبير جدًا',
+};
+
+function parseWeightGramsInput(raw: string): number | null | 'invalid' {
+  const normalized = raw
+    .trim()
+    .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660))
+    .replace(/[،,]/g, '.');
+  if (!normalized) return null;
+  if (!/^\d+(?:\.\d{1,3})?$/.test(normalized)) return 'invalid';
+  const kg = Number(normalized);
+  const grams = Math.round(kg * 1000);
+  if (!Number.isFinite(grams) || grams < 1 || grams > 500000) return 'invalid';
+  return grams;
+}
+
+function formatWeightGrams(grams: number): string {
+  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
+}
+
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
   const [code,setCode]=useState('');
   const proof=parseHandoffProofInput(code);
@@ -82,6 +131,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [dropoffAddress, setDropoffAddress] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [description, setDescription] = useState('');
+  const [itemType, setItemType] = useState<ParcelItemType | null>(null);
+  const [sizeClass, setSizeClass] = useState<ParcelSizeClass | null>(null);
+  const [weightKg, setWeightKg] = useState('');
+  const [fragile, setFragile] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -150,6 +203,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setDropoffAddress('');
     setRecipientName('');
     setDescription('');
+    setItemType(null);
+    setSizeClass(null);
+    setWeightKg('');
+    setFragile(false);
     setNotice(`تم تأكيد طلب الطرد #${receipt.id}.`);
     try {
       clearServiceCheckpoint('parcel', scope, requestId);
@@ -197,7 +254,12 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setError('يرجى تعبئة جميع بيانات الاستلام والتسليم ووصف الطرد.');
       return;
     }
-    const intent = pending ?? {
+    const parsedWeight = parseWeightGramsInput(weightKg);
+    if (!pending && parsedWeight === 'invalid') {
+      setError('أدخل وزنًا صالحًا بالكيلوجرام (حتى 500 كجم).');
+      return;
+    }
+    const intent: PendingParcel = pending ?? {
       requestId: checkpointId ?? uuid.v4(),
       pickupAreaId,
       pickupAddress: pickupAddress.trim(),
@@ -205,6 +267,10 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       dropoffAddress: dropoffAddress.trim(),
       recipientName: recipientName.trim(),
       parcelDescription: description.trim(),
+      ...(itemType ? { itemType } : {}),
+      ...(sizeClass ? { sizeClass } : {}),
+      ...(parsedWeight !== null && parsedWeight !== 'invalid' ? { weightGrams: parsedWeight } : {}),
+      ...(fragile ? { fragile: true } : {}),
     };
     try {
       const saved = readServiceCheckpoint('parcel', scope);
@@ -390,6 +456,38 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         <Field label="عنوان التسليم" value={dropoffAddress} onChangeText={setDropoffAddress} maxLength={240} disabled={busy || !!pending} />
         <Field label="اسم المستلم" value={recipientName} onChangeText={setRecipientName} maxLength={100} disabled={busy || !!pending} />
         <Field label="وصف الطرد" value={description} onChangeText={setDescription} maxLength={200} disabled={busy || !!pending} />
+        <Stack gap="xs">
+          <Body size="caption" color="muted">نوع الشحنة (اختياري)</Body>
+          <Row gap="xs" flexWrap="wrap">
+            {itemTypeOptions.map(opt => (
+              <Button key={opt.value} compact selected={itemType === opt.value}
+                variant={itemType === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+                onPress={() => setItemType(prev => prev === opt.value ? null : opt.value)}>
+                {opt.label}
+              </Button>
+            ))}
+          </Row>
+        </Stack>
+        <Stack gap="xs">
+          <Body size="caption" color="muted">الحجم التقريبي (اختياري)</Body>
+          <Row gap="xs" flexWrap="wrap">
+            {sizeClassOptions.map(opt => (
+              <Button key={opt.value} compact selected={sizeClass === opt.value}
+                variant={sizeClass === opt.value ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+                onPress={() => setSizeClass(prev => prev === opt.value ? null : opt.value)}>
+                {opt.label}
+              </Button>
+            ))}
+          </Row>
+        </Stack>
+        <Row gap="sm" alignItems="flex-end" flexWrap="wrap">
+          <Field label="الوزن بالكيلوجرام (اختياري)" value={weightKg} onChangeText={setWeightKg}
+            keyboardType="decimal-pad" maxLength={8} disabled={busy || !!pending} />
+          <Button compact selected={fragile} variant={fragile ? 'tonal' : 'secondary'} disabled={busy || !!pending}
+            onPress={() => setFragile(prev => !prev)}>
+            {fragile ? 'قابل للكسر ✓' : 'قابل للكسر'}
+          </Button>
+        </Row>
         {savedAddresses.failed ? <Button compact variant="ghost" disabled={busy} onPress={savedAddresses.retry}>
           إعادة تحميل العناوين المحفوظة
         </Button> : null}
@@ -438,6 +536,14 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 <Badge tone={statusMeta[row.status].tone}>{statusMeta[row.status].label}</Badge>
               </Row>
               <Body>{row.parcelDescription}</Body>
+              {row.itemType || row.sizeClass || row.weightGrams || row.fragile ? (
+                <Row gap="xs" flexWrap="wrap">
+                  {row.itemType ? <Badge tone="neutral">{itemTypeLabels[row.itemType]}</Badge> : null}
+                  {row.sizeClass ? <Badge tone="neutral">{sizeClassLabels[row.sizeClass]}</Badge> : null}
+                  {row.weightGrams ? <Badge tone="neutral">{formatWeightGrams(row.weightGrams)}</Badge> : null}
+                  {row.fragile ? <Badge tone="warning">قابل للكسر</Badge> : null}
+                </Row>
+              ) : null}
               <Body size="caption" color="muted">{`من: ${row.pickupAddress} · إلى: ${row.dropoffAddress} (${row.recipientName})`}</Body>
               {row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency ? (
                 <Body emphasis="strong" color="accent">{`عرض السعر: ${formatMoney(row.quoteMinor, row.quoteCurrency)}`}</Body>

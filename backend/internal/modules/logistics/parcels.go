@@ -109,6 +109,31 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
 	}
+	var itemType pgtype.Text
+	if body.ItemType != nil {
+		if !body.ItemType.Valid() {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		itemType = pgtype.Text{String: string(*body.ItemType), Valid: true}
+	}
+	var sizeClass pgtype.Text
+	if body.SizeClass != nil {
+		if !body.SizeClass.Valid() {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		sizeClass = pgtype.Text{String: string(*body.SizeClass), Valid: true}
+	}
+	var weightGrams pgtype.Int4
+	if body.WeightGrams != nil {
+		if *body.WeightGrams < 1 || *body.WeightGrams > 500000 {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		weightGrams = pgtype.Int4{Int32: int32(*body.WeightGrams), Valid: true}
+	}
+	fragile := body.Fragile != nil && *body.Fragile
 	raw, err := a.queries.CreateParcelRequest(r.Context(), queries.CreateParcelRequestParams{
 		Subject:           pgtype.UUID{Bytes: subject, Valid: true},
 		PickupAreaID:      body.PickupAreaId,
@@ -118,6 +143,10 @@ func (a Logistics) CreateParcelRequest(w http.ResponseWriter, r *http.Request) {
 		RecipientName:     strings.TrimSpace(body.RecipientName),
 		ParcelDescription: strings.TrimSpace(body.ParcelDescription),
 		RequestID:         requestID,
+		ItemType:          itemType,
+		SizeClass:         sizeClass,
+		WeightGrams:       weightGrams,
+		Fragile:           fragile,
 	})
 	if err != nil {
 		switch parcelPgCode(err) {

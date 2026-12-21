@@ -33,7 +33,17 @@ const exceptionReasons = new Set<string>([
   "damaged",
   "other",
 ]);
+const itemTypes = new Set(["documents", "food", "electronics", "clothing", "other"]);
+const sizeClasses = new Set(["small", "medium", "large", "oversized"]);
 const captainActions = new Set(["accept", "pickup", "retry_delivery", "mark_returned"]);
+function validPayloadAttributes(r: Record<string, unknown>): boolean {
+  return (
+    (r.itemType === undefined || r.itemType === null || (typeof r.itemType === "string" && itemTypes.has(r.itemType))) &&
+    (r.sizeClass === undefined || r.sizeClass === null || (typeof r.sizeClass === "string" && sizeClasses.has(r.sizeClass))) &&
+    (r.weightGrams === undefined || r.weightGrams === null || (typeof r.weightGrams === "number" && Number.isInteger(r.weightGrams) && r.weightGrams >= 1 && r.weightGrams <= 500000)) &&
+    (r.fragile === undefined || typeof r.fragile === "boolean")
+  );
+}
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
 }
@@ -53,11 +63,12 @@ function parseCaptainParcel(value: unknown): CaptainParcel {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseParcel(value);
   }
-  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","itemType","sizeClass","weightGrams","fragile","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
   if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
     !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
     !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
     !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    !validPayloadAttributes(r) ||
     !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || !validQuoteExpiry(r.quoteExpiresAt) || r.quoteMinor === null || r.quoteMinor === undefined ||
     typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
   return value as CaptainParcelOffer;
@@ -83,6 +94,7 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.parcelDescription !== "string" ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validPayloadAttributes(r) ||
     !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
     !validQuoteExpiry(r.quoteExpiresAt) ||
     (r.exceptionReason !== undefined && r.exceptionReason !== null && (typeof r.exceptionReason !== "string" || !exceptionReasons.has(r.exceptionReason))) ||
@@ -131,6 +143,7 @@ export function logisticsOperations(context: ClientContext) {
     createParcelRequest: (s: Session, body: CreateParcelRequestInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) ||
+          !validPayloadAttributes(body as unknown as Record<string, unknown>) ||
           (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }

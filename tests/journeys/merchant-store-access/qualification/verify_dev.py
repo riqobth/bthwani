@@ -1647,8 +1647,8 @@ try:
     quoted=approved
     parcel_offer=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)
     check('unassigned parcel offer excludes recipient, addresses, description and notes',
-          set(parcel_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','quoteMinor','quoteCurrency','quoteExpiresAt','createdAt','updatedAt'} and
-          parcel_offer['quoteMinor']==1500 and parcel_offer['quoteExpiresAt'] is None)
+          set(parcel_offer)=={'id','status','revision','pickupAreaId','dropoffAreaId','pickupAreaName','dropoffAreaName','itemType','sizeClass','weightGrams','fragile','quoteMinor','quoteCurrency','quoteExpiresAt','createdAt','updatedAt'} and
+          parcel_offer['quoteMinor']==1500 and parcel_offer['quoteExpiresAt'] is None and parcel_offer['fragile'] is False)
     check('stale cancellation leaves the parcel quote intact',
           call(url,parcel_cancel,'POST',{'revision':1},token(customer))[0]==409 and get(parcels,customer)==(200,[quoted]))
     check('Operator cannot bypass Captain custody',

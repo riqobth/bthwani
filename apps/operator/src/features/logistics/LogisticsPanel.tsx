@@ -9,7 +9,9 @@ import {
   parcelQuoteTimeInstant,
   parcelQuoteTimeLabel,
   type ParcelExceptionReason,
+  type ParcelItemType,
   type ParcelRequest,
+  type ParcelSizeClass,
   type ParcelStatus,
   type ResolveOperatorParcelExceptionInput,
   type Session,
@@ -33,6 +35,25 @@ const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"]
   { label: "تم التسعير", value: "quoted" },
   { label: "ملغي", value: "cancelled" },
 ];
+
+const itemTypeLabels: Record<ParcelItemType, string> = {
+  documents: "مستندات",
+  food: "أطعمة",
+  electronics: "إلكترونيات",
+  clothing: "ملابس",
+  other: "أخرى",
+};
+
+const sizeClassLabels: Record<ParcelSizeClass, string> = {
+  small: "صغير",
+  medium: "متوسط",
+  large: "كبير",
+  oversized: "كبير جدًا",
+};
+
+function formatWeightGrams(grams: number): string {
+  return grams >= 1000 ? `${(grams / 1000).toFixed(grams % 1000 === 0 ? 0 : 1)} كجم` : `${grams} جم`;
+}
 
 const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
   recipient_unavailable: "المستلم غير متاح",
@@ -233,9 +254,17 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       title: "الوصف والمستلم",
       key: "desc",
       render: (_, row) => (
-        <Space orientation="vertical" size={0}>
+        <Space orientation="vertical" size={2}>
           <Typography.Text strong>{row.parcelDescription}</Typography.Text>
           <Typography.Text type="secondary">{row.recipientName}</Typography.Text>
+          {row.itemType || row.sizeClass || row.weightGrams || row.fragile ? (
+            <Space size={4} wrap>
+              {row.itemType ? <Tag>{itemTypeLabels[row.itemType]}</Tag> : null}
+              {row.sizeClass ? <Tag>{sizeClassLabels[row.sizeClass]}</Tag> : null}
+              {row.weightGrams ? <Tag>{formatWeightGrams(row.weightGrams)}</Tag> : null}
+              {row.fragile ? <Tag color="warning">قابل للكسر</Tag> : null}
+            </Space>
+          ) : null}
         </Space>
       ),
     },
