@@ -1,6 +1,7 @@
 """Select focused browser journeys by their affected product owners."""
 
 import argparse
+import json
 import re
 import subprocess
 
@@ -48,17 +49,37 @@ def select(paths):
     return tuple(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in paths))
 
 
+def shard(journeys, max_shards=3):
+    if max_shards < 1:
+        raise ValueError("max_shards must be positive")
+    selected = tuple(journeys)
+    if not selected:
+        return []
+    count = min(max_shards, len(selected))
+    return [
+        {"index": index, "journeys": ",".join(selected[index::count])}
+        for index in range(count)
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="PR base commit; blank selects all focused journeys")
+    parser.add_argument("--shards", type=int, default=0, help="Split selected journeys into at most N JSON shards")
     args = parser.parse_args(argv)
+    if args.shards < 0:
+        parser.error("shards must be non-negative")
     paths = None
     if args.base:
         if not re.fullmatch(r"[0-9a-f]{40}", args.base):
             parser.error("base must be a full Git SHA")
         raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
         paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
-    print(" ".join(select(paths)))
+    selected = select(paths)
+    if args.shards:
+        print(json.dumps(shard(selected, args.shards), separators=(",", ":")))
+    else:
+        print(" ".join(selected))
 
 
 if __name__ == "__main__":

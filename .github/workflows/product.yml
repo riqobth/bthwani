@@ -64,6 +64,7 @@ jobs:
       run_postman: ${{ steps.set.outputs.run_postman }}
       run_browser: ${{ steps.set.outputs.run_browser }}
       focused_journeys: ${{ steps.set.outputs.focused_journeys }}
+      journey_shards: ${{ steps.set.outputs.journey_shards }}
       run_typecheck_only: ${{ steps.set.outputs.run_typecheck_only }}
       run_fast_check_only: ${{ steps.set.outputs.run_fast_check_only }}
       pr_base: ${{ steps.set.outputs.pr_base }}
@@ -82,10 +83,13 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
         run: |
           emit() {
-            local browser="$6" focused=""
+            local browser="$6" focused="" shards="[]"
             if [ "$4" = true ] && { [ "$EVENT_NAME" != 'workflow_dispatch' ] || [ "$browser" = true ]; }; then
               focused="$(python3 -B infra/dev/runtime_journeys.py --base "$8")"
               if [ -n "$focused" ]; then browser=true; fi
+            fi
+            if [ "$4" = true ] && [ "$browser" = true ] && [ -n "$focused" ]; then
+              shards="$(python3 -B infra/dev/runtime_journeys.py --base "$8" --shards 3)"
             fi
             {
               echo "run_backend=$1"
@@ -95,6 +99,7 @@ jobs:
               echo "run_postman=$5"
               echo "run_browser=$browser"
               echo "focused_journeys=$focused"
+              echo "journey_shards=$shards"
               echo "run_typecheck_only=$7"
               echo "pr_base=$8"
               echo "run_fast_check_only=${9:-false}"
@@ -377,6 +382,48 @@ jobs:
           fi
       - name: Verify locked dependency inputs unchanged
         run: git diff --exit-code -- pnpm-lock.yaml backend/go.* tools/locked-migrate/go.*
+      - name: Preserve built runtime bundle for parallel verification
+        if: needs.scope.outputs.run_runtime == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: runtime-bundle
+          path: |
+            backend/bthwani-api
+            tools/locked-migrate/locked-migrate
+            apps/customer/dist
+            apps/merchant/dist
+            apps/captain/dist
+            apps/operator/dist
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Preserve frontend coverage
+        if: needs.scope.outputs.run_frontend == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: coverage-frontend
+          path: |
+            coverage/*.lcov
+          if-no-files-found: error
+          retention-days: 7
+          # Native job reruns reuse or replace reports only within this exact run/ref.
+          overwrite: true
+  runtime-core:
+    needs: [scope, frontend-runtime]
+    if: needs.scope.outputs.run_runtime == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *source-checkout
+      - *node-toolchain
+      - *pnpm-store
+      - *pnpm-cache
+      - *install-client
+      - name: Restore built runtime bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-bundle
+          path: .
       - name: Qualify pinned Postman CLI without account credentials
         if: needs.scope.outputs.run_postman == 'true'
         run: |
@@ -386,11 +433,9 @@ jobs:
           tar -xzf "$RUNNER_TEMP/postman.tgz" -C "$RUNNER_TEMP/postman" --strip-components=1
           echo "18843f616cbf696876a8bd9081a158138e9081ac9fe2decc73a1cc8715ea4c5f  $RUNNER_TEMP/postman/bin/postman" | sha256sum -c -
           test "$("$RUNNER_TEMP/postman/bin/postman" --version)" = 1.83.0
-      - name: Exercise real disposable PostgreSQL, Kratos and selected journeys
-        if: needs.scope.outputs.run_runtime == 'true'
+      - name: Exercise real disposable PostgreSQL, Kratos and core runtime
         env:
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
-          FOCUSED_JOURNEYS: ${{ needs.scope.outputs.focused_journeys }}
           RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
@@ -399,6 +444,7 @@ jobs:
           # Keep the public-image pulls independent of inherited registry login state.
           install -d -m 700 "$DOCKER_CONFIG"
           printf '{}\n' > "$DOCKER_CONFIG/config.json"
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
           export BTHWANI_NODE="$(command -v node)"
           export BTHWANI_WORKTREE="$PWD"
           export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
@@ -414,25 +460,11 @@ jobs:
             node tests/journeys/_shared/browser-coverage.cjs --prepare
           fi
           mkdir -p coverage/go-runtime
-          if [ "$RUN_BROWSER" = true ] && [ -n "$FOCUSED_JOURNEYS" ]; then
-            journey_csv="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
-            GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only --with-journeys "$journey_csv"
-          else
-            GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
-          fi
-          if [ "$RUN_BROWSER" = true ]; then
-            node tests/journeys/_shared/browser-coverage.cjs coverage/browser.lcov
-            test -s coverage/browser.lcov
-          fi
+          GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
           if [ "$RUN_POSTMAN" = true ]; then
             test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/merchant-store-contract.json"
             test -s "$BTHWANI_POSTMAN_EVIDENCE_DIR/product-contract.json"
           fi
-          go tool covdata textfmt -i=coverage/go-runtime -o=coverage/go-runtime.out
-          test -s coverage/go-runtime.out
-          grep -q '^mode: atomic$' coverage/go-runtime.out
-          # Require executed API entrypoint statements, not just a profile header.
-          awk '$1 ~ /\/cmd\/api\/main\.go:/ && $3 > 0 { found=1 } END { exit !found }' coverage/go-runtime.out
       - name: Preserve redacted Postman assertion evidence
         if: always() && needs.scope.outputs.run_postman == 'true'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -441,24 +473,84 @@ jobs:
           path: ${{ runner.temp }}/bthwani-postman-evidence/*.json
           if-no-files-found: warn
           retention-days: 30
-      - name: Preserve runtime coverage
-        if: needs.scope.outputs.run_frontend == 'true' || needs.scope.outputs.run_runtime == 'true'
+      - name: Preserve raw Go runtime coverage
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: coverage-runtime
-          path: |
-            coverage/*.lcov
-            coverage/go-runtime.out
+          name: raw-go-runtime-core
+          path: coverage/go-runtime/*
           if-no-files-found: error
-          retention-days: 7
-          # Native job reruns reuse or replace reports only within this exact run/ref.
+          retention-days: 1
+          overwrite: true
+      - name: Preserve raw browser coverage
+        if: needs.scope.outputs.run_browser == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: raw-browser-core
+          path: ${{ runner.temp }}/browser-coverage/*.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+  runtime-journeys:
+    needs: [scope, frontend-runtime]
+    if: needs.scope.outputs.run_runtime == 'true' && needs.scope.outputs.run_browser == 'true' && needs.scope.outputs.journey_shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.scope.outputs.journey_shards) }}
+    steps:
+      - *source-checkout
+      - *node-toolchain
+      - *pnpm-store
+      - *pnpm-cache
+      - *install-client
+      - name: Restore built runtime bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-bundle
+          path: .
+      - name: Exercise focused browser journey shard ${{ matrix.shard.index }}
+        env:
+          JOURNEY_CSV: ${{ matrix.shard.journeys }}
+          BTHWANI_BROWSER_CHANNEL: chrome
+          DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
+        run: |
+          install -d -m 700 "$DOCKER_CONFIG"
+          printf '{}\n' > "$DOCKER_CONFIG/config.json"
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          export BTHWANI_NODE="$(command -v node)"
+          export BTHWANI_WORKTREE="$PWD"
+          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+          export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
+          export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
+          google-chrome --version
+          node -p "require('playwright/package.json').version"
+          node tests/journeys/_shared/browser-coverage.cjs --prepare
+          mkdir -p coverage/go-runtime
+          GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --journeys "$JOURNEY_CSV"
+      - name: Preserve raw Go runtime coverage for shard ${{ matrix.shard.index }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: raw-go-runtime-shard-${{ matrix.shard.index }}
+          path: coverage/go-runtime/*
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Preserve raw browser coverage for shard ${{ matrix.shard.index }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: raw-browser-shard-${{ matrix.shard.index }}
+          path: ${{ runner.temp }}/browser-coverage/*.json
+          if-no-files-found: error
+          retention-days: 1
           overwrite: true
   # Full automatic and full manual runs retain the original product result.
   # A selected manual check is never published as a successful full product check.
   product:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [scope, backend, database, frontend-runtime]
+    needs: [scope, backend, database, frontend-runtime, runtime-core, runtime-journeys]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -468,15 +560,25 @@ jobs:
           BACKEND_RESULT: ${{ needs.backend.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
           RUNTIME_RESULT: ${{ needs.frontend-runtime.result }}
+          RUNTIME_CORE_RESULT: ${{ needs.runtime-core.result }}
+          RUNTIME_JOURNEYS_RESULT: ${{ needs.runtime-journeys.result }}
           RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
           RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
           RUN_FRONTEND: ${{ needs.scope.outputs.run_frontend }}
           RUN_RUNTIME: ${{ needs.scope.outputs.run_runtime }}
+          RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
+          JOURNEY_SHARDS: ${{ needs.scope.outputs.journey_shards }}
         run: |
           test "$SCOPE_RESULT" = success
           if [ "$RUN_BACKEND" = true ]; then test "$BACKEND_RESULT" = success; else test "$BACKEND_RESULT" = skipped; fi
           if [ "$RUN_DATABASE" = true ]; then test "$DATABASE_RESULT" = success; else test "$DATABASE_RESULT" = skipped; fi
           if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_RESULT" = success; else test "$RUNTIME_RESULT" = skipped; fi
+          if [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_CORE_RESULT" = success; else test "$RUNTIME_CORE_RESULT" = skipped; fi
+          if [ "$RUN_RUNTIME" = true ] && [ "$RUN_BROWSER" = true ] && [ "$JOURNEY_SHARDS" != "[]" ]; then
+            test "$RUNTIME_JOURNEYS_RESULT" = success
+          else
+            test "$RUNTIME_JOURNEYS_RESULT" = skipped
+          fi
       - *history-checkout
       - name: Collect coverage from this workflow run
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -484,7 +586,30 @@ jobs:
           pattern: coverage-*
           path: coverage
           merge-multiple: true
-      - name: Verify coverage reports for executed scopes
+      - name: Collect raw Go runtime coverage from parallel jobs
+        if: needs.scope.outputs.run_runtime == 'true'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: raw-go-runtime-*
+          path: coverage-go-runtime
+      - name: Collect raw browser coverage from parallel jobs
+        if: needs.scope.outputs.run_runtime == 'true' && needs.scope.outputs.run_browser == 'true'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: raw-browser-*
+          path: ${{ runner.temp }}/browser-coverage
+          merge-multiple: true
+      - name: Restore built runtime bundle for browser coverage mapping
+        if: needs.scope.outputs.run_runtime == 'true' && needs.scope.outputs.run_browser == 'true'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-bundle
+          path: .
+      - *node-toolchain
+      - *pnpm-store
+      - *pnpm-cache
+      - *install-client
+      - name: Merge and verify coverage reports for executed scopes
         env:
           RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
           RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
@@ -511,13 +636,20 @@ jobs:
             fi
           fi
           if [ "$RUN_RUNTIME" = true ]; then
+            cov_dirs="$(find coverage-go-runtime -mindepth 1 -maxdepth 1 -type d | sort | paste -sd, -)"
+            test -n "$cov_dirs"
+            go tool covdata textfmt -i="$cov_dirs" -o=coverage/go-runtime.out
             test -s coverage/go-runtime.out
-            if [ "$RUN_BROWSER" = true ]; then test -s coverage/browser.lcov; fi
+            grep -q '^mode: atomic$' coverage/go-runtime.out
+            # Require executed API entrypoint statements, not just a profile header.
+            awk '$1 ~ /\/cmd\/api\/main\.go:/ && $3 > 0 { found=1 } END { exit !found }' coverage/go-runtime.out
+            if [ "$RUN_BROWSER" = true ]; then
+              BTHWANI_WORKTREE="$PWD" BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage" \
+                node tests/journeys/_shared/browser-coverage.cjs coverage/browser.lcov
+              test -s coverage/browser.lcov
+            fi
           fi
-      - *node-toolchain
-      - *pnpm-store
-      - *pnpm-cache
-      - *install-client
+          rm -rf coverage-go-runtime backend/bthwani-api tools/locked-migrate/locked-migrate apps/*/dist
       # Fork PRs run all product checks without repository secrets.
       # Sonar analysis is limited to trusted same-repository PRs and main.
       - name: Cache Sonar analyzer downloads

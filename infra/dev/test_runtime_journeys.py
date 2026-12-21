@@ -1,9 +1,10 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+import json
 import unittest
 from unittest.mock import patch
 
-from runtime_journeys import main, select
+from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
@@ -206,3 +207,36 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(result.getvalue(), "stock-transfer\n")
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--base", "main"])
+
+    def test_sharding_partitions_all_selected_journeys_without_drops_or_duplicates(self):
+        all_journeys = select(None)
+        shards = shard(all_journeys, 3)
+        self.assertEqual(len(shards), 3)
+        self.assertEqual([item["index"] for item in shards], [0, 1, 2])
+        combined = [name for item in shards for name in item["journeys"].split(",")]
+        self.assertEqual(len(combined), len(all_journeys))
+        self.assertEqual(set(combined), set(all_journeys))
+        for item in shards:
+            self.assertEqual(len(item["journeys"].split(",")), len(all_journeys) // 3)
+        self.assertEqual(shard((), 3), [])
+        self.assertEqual(shard(("support",), 3), [{"index": 0, "journeys": "support"}])
+        self.assertEqual(
+            shard(("support", "favorites"), 3),
+            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+        )
+        with self.assertRaises(ValueError):
+            shard(("support",), 0)
+
+    def test_shards_cli_emits_compact_json_matrix(self):
+        base = "b" * 40
+        result = StringIO()
+        payload = b"apps/operator/src/features/support/SupportPanel.tsx\0apps/customer/src/features/discovery/FavoriteStores.tsx\0"
+        with patch("runtime_journeys.subprocess.check_output", return_value=payload):
+            with redirect_stdout(result):
+                main(["--base", base, "--shards", "3"])
+        self.assertEqual(
+            json.loads(result.getvalue()),
+            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+        )
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            main(["--shards", "-1"])
