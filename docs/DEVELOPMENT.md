@@ -51,6 +51,17 @@ For stateful financial journeys, verify collection, any required handover and be
 
 ### Product audit verification
 
+When resuming audit work, reconcile each affected finding against current
+source, valid evidence and its existing GitHub issue. Record the owning domain,
+remaining behavior, dependencies, acceptance evidence and next action in that
+issue. Mark historical findings resolved, superseded, deferred or awaiting an
+owner decision only with the reason and supporting reference. Keep the audit
+reports as historical evidence. Do not create duplicate tasks for the same
+outcome or infer acceptance from a checklist or historical test result.
+Close only after the applicable integrated evidence and review requirements
+in [Work and acceptance](#work-and-acceptance) are met. Record protected decisions
+separately from engineering work that can proceed independently.
+
 Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
 
 - Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
