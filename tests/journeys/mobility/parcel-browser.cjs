@@ -281,6 +281,90 @@ async function verify(){
   await buyer.getByRole('button',{name:'إعادة تحميل سجل الطرود',exact:true}).click();
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor();
   console.log('PASS Denied parcel refresh clears private history until reloaded');
+
+  // Verify Operator exception resolution (409 conflict + returned closure across all 3 roles).
+  for(const [label,value] of [['عنوان الاستلام','شارع استلام إرجاع'],['عنوان التسليم','شارع تسليم إرجاع'],
+   ['اسم المستلم','مستلم إرجاع'],['وصف الطرد','طرد إرجاع اختبار']]) await buyer.getByLabel(label,{exact:true}).fill(value);
+  const retCreated=buyer.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&r.request().method()==='POST');
+  await buyer.getByRole('button',{name:'إرسال طلب الطرد',exact:true}).click();
+  const retParcel=await (await retCreated).json();
+  assert.ok(retParcel?.id);
+  await buyer.getByText('تم تأكيد طلب الطرد #'+retParcel.id+'.',{exact:true}).waitFor();
+
+  await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+  const retOpRow=op.getByRole('row').filter({has:op.getByText('طرد إرجاع اختبار',{exact:true})});
+  await retOpRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
+  const retQuoteDialog=op.getByRole('dialog');
+  await retQuoteDialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('1500');
+  await retQuoteDialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
+  await retOpRow.getByText('تم التسعير',{exact:true}).waitFor();
+
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  const retCustCard=buyer.getByText('طرد #'+retParcel.id,{exact:true}).locator('..').locator('..');
+  await retCustCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
+  await retCustCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
+  await retCustCard.getByText('تمت الموافقة على السعر، بانتظار الكابتن.',{exact:true}).waitFor();
+
+  const retCapPanel=captain.getByTestId('captain-parcel-'+retParcel.id);
+  await retCapPanel.getByText('طرد #'+retParcel.id,{exact:true}).waitFor({timeout:30000});
+  for(const action of ['قبول الطرد','تأكيد الاستلام']){
+   await retCapPanel.getByRole('button',{name:action,exact:true}).click();
+   await captain.getByText('تم تحديث حالة الطرد #'+retParcel.id,{exact:false}).waitFor({timeout:30000});
+  }
+
+  // First exception attempt -> Operator opens resolve modal -> Captain retries -> Operator gets 409.
+  await retCapPanel.getByRole('button',{name:'تعذّر التسليم',exact:true}).click();
+  await retCapPanel.getByRole('button',{name:'رفض الاستلام',exact:true}).click();
+  await retCapPanel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
+  await captain.getByText('تم تسجيل تعذّر التسليم للطرد #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
+
+  await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+  await retOpRow.getByText('رفض المستلم الاستلام (1)',{exact:true}).waitFor({timeout:30000});
+  await retOpRow.getByRole('button',{name:'إغلاق التعذّر',exact:true}).click();
+  const staleResolveDialog=op.getByRole('dialog');
+  await staleResolveDialog.getByText('سبب التعذّر: رفض المستلم الاستلام (محاولة 1)',{exact:true}).waitFor();
+
+  await retCapPanel.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await captain.getByText('تم تحديث حالة الطرد #'+retParcel.id+' إلى «قيد التوصيل».',{exact:true}).waitFor({timeout:30000});
+
+  const staleResolve=op.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+retParcel.id+'/exception/resolve')&&r.request().method()==='POST');
+  await staleResolveDialog.getByRole('button',{name:'تأكيد الإغلاق',exact:true}).click();
+  assert.equal((await staleResolve).status(),409);
+  await op.getByText('تغيّرت بيانات الطرد أو لم يعد في حالة تعذّر التسليم. تم تحديث القائمة.',{exact:true}).waitFor({timeout:30000});
+  await retOpRow.getByText('في الطريق',{exact:true}).waitFor({timeout:30000});
+
+  // Second exception attempt -> Operator closes as returned with operational note.
+  await retCapPanel.getByRole('button',{name:'تعذّر التسليم',exact:true}).click();
+  await retCapPanel.getByRole('button',{name:'عنوان غير صحيح',exact:true}).click();
+  await retCapPanel.getByLabel('ملاحظة (اختيارية)',{exact:true}).fill('العنوان غير موجود');
+  await retCapPanel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
+  await captain.getByText('تم تسجيل تعذّر التسليم للطرد #'+retParcel.id+'.',{exact:true}).waitFor({timeout:30000});
+
+  await op.getByRole('button',{name:'تحديث الطلبات',exact:true}).click();
+  await retOpRow.getByText('العنوان غير واضح أو غير صحيح (2) — العنوان غير موجود',{exact:true}).waitFor({timeout:30000});
+  await retOpRow.getByRole('button',{name:'إغلاق التعذّر',exact:true}).click();
+  const finalResolveDialog=op.getByRole('dialog');
+  await finalResolveDialog.getByText('سبب التعذّر: العنوان غير واضح أو غير صحيح (محاولة 2)',{exact:true}).waitFor();
+  await finalResolveDialog.getByPlaceholder('ملاحظة تشغيلية اختيارية للعميل').fill('إعادة الطرد للمرسل بعد تعذّر التسليم');
+  const resolved=op.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+retParcel.id+'/exception/resolve')&&r.request().method()==='POST');
+  await finalResolveDialog.getByRole('button',{name:'تأكيد الإغلاق',exact:true}).click();
+  assert.equal((await resolved).status(),200);
+  await finalResolveDialog.waitFor({state:'hidden'});
+  await retOpRow.getByText('مرتجع',{exact:true}).waitFor({timeout:30000});
+  await retOpRow.getByText('العنوان غير واضح أو غير صحيح (2) — العنوان غير موجود',{exact:true}).waitFor();
+
+  // Verify durable readback in Captain and Customer history.
+  const capHistPanel=captain.getByTestId('captain-parcel-'+retParcel.id);
+  await capHistPanel.getByText('مرتجع',{exact:true}).waitFor({timeout:30000});
+  await capHistPanel.getByText('ملاحظة المشغل: إعادة الطرد للمرسل بعد تعذّر التسليم',{exact:true}).waitFor();
+  await capHistPanel.getByText('آخر تعذّر تسليم (2): عنوان غير صحيح — العنوان غير موجود',{exact:true}).waitFor();
+
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await retCustCard.getByText('مرتجع',{exact:true}).waitFor({timeout:30000});
+  await retCustCard.getByText('ملاحظة: إعادة الطرد للمرسل بعد تعذّر التسليم',{exact:true}).waitFor();
+  await retCustCard.getByText('تعذّر التسليم (2): عنوان غير صحيح — العنوان غير موجود',{exact:true}).waitFor();
+  console.log('PASS Operator resolves parcel exception as returned with 409 conflict recovery and cross-role history readback');
+
   await buyer.route('**/logistics/parcels',route=>route.request().method()==='POST'
    ?route.fulfill({status:400,json:{error:'invalid area'}}):route.continue());
   for(const [label,value] of [['عنوان الاستلام','عنوان محفوظ'],['عنوان التسليم','وجهة محفوظة'],

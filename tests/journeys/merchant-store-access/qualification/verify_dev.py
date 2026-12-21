@@ -1709,7 +1709,7 @@ try:
      check('browser ride recovers writes and reads the completed lifecycle across both roles',True)
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'mobility/parcel-browser.cjs'],
             input=json.dumps([url,b[2:],c[2:],f"{f_city['name']} — {f_zone['name']}"]),
-            text=True,timeout=95,check=True)
+            text=True,timeout=150,check=True)
      check('browser parcel quote and cancellation agree across Customer and Operator',True)
      check('second synthetic service address removed',call(url,f"/me/addresses/{duplicate['id']}?revision={duplicate['revision']}",'DELETE',None,token(customer))[0]==204)
      check('synthetic service address removed',call(url,f"/me/addresses/{saved['id']}?revision={saved['revision']}",'DELETE',None,token(customer))[0]==204)
