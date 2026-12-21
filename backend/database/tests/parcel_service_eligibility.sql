@@ -30,11 +30,13 @@ BEGIN
  p:=logistics.approve_customer_parcel_quote(cust,target,2);
  ASSERT geography.update_city(op,city,1,'YE','Eligibility city',false)=2;
  ASSERT logistics.approve_customer_parcel_quote(cust,target,2)=p;
+ ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(logistics.captain_list_parcels(cap)) x WHERE (x->>'id')::bigint=target);
  BEGIN
   PERFORM logistics.captain_transition_parcel(cap,target,3,'accept');
   ASSERT false,'inactive city assigned';
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  ASSERT geography.update_city(op,city,2,'YE','Eligibility city',true)=3;
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(logistics.captain_list_parcels(cap)) x WHERE (x->>'id')::bigint=target);
  hold:=fulfillment.place_vehicle_safety_hold(op,'98600000-0000-4000-8000-000000000050',98603,1,'Damage','Repair');
  ASSERT NOT EXISTS(SELECT FROM jsonb_array_elements(logistics.captain_list_parcels(cap)) x WHERE (x->>'id')::bigint=target);
  BEGIN
@@ -45,6 +47,7 @@ BEGIN
  p:=logistics.captain_transition_parcel(cap,target,3,'accept');
  ASSERT p->>'status'='accepted';
  ASSERT geography.update_service_area(op,area,3,'Eligibility area',false)=4;
+ ASSERT EXISTS(SELECT FROM jsonb_array_elements(logistics.captain_list_parcels(cap)) x WHERE (x->>'id')::bigint=target);
  p:=logistics.captain_transition_parcel(cap,target,4,'pickup');
  ASSERT p->>'status'='in_transit';
 END;

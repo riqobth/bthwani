@@ -148,6 +148,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "backend/database/migrations/00192_parcel_delivery_proof.sql",
                      "backend/database/migrations/00193_parcel_custody_revision.sql",
                      "backend/database/migrations/00194_parcel_service_eligibility.sql",
+                     "backend/database/migrations/00195_parcel_offer_eligibility.sql",
                      "backend/database/tests/parcel_service_eligibility.sql",
                      "backend/database/tests/parcel_delivery_proof.sql",
                      "apps/customer/src/features/logistics/parcel-checkpoint.ts",
