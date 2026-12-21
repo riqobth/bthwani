@@ -217,11 +217,31 @@ async function main(){
   assert.equal(migrated.title,'حليب محدث · نصف لتر');assert.equal(migrated.priceMinor,240);assert.equal(migrated.stockQty,4);
   await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
   const importer=op.getByRole('dialog');
-  await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,');
+  await importer.locator('textarea').fill('title,brand,label,gtin\nعصير اختبار,علامة اختبار,عبوة,\n\n');
   await importer.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
   await importer.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
   await importer.getByText('أُضيف',{exact:true}).waitFor();
   await importer.getByRole('button',{name:'إغلاق',exact:true}).last().click();
+  // Verify partial-failure pinpointing and retry skipping already-added rows.
+  await op.getByRole('button',{name:'استيراد هويات CSV',exact:true}).click();
+  const recoveryImporter=op.getByRole('dialog');
+  await recoveryImporter.locator('textarea').fill('title,brand,label,gtin\nشاي أول,علامة أ,عبوة,\nشاي ثاني,علامة ب,عبوة,');
+  await recoveryImporter.getByRole('button',{name:'معاينة الصفوف',exact:true}).click();
+  let createCalls=0;
+  await op.route('**/operator/catalogue/products',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   createCalls+=1;
+   if(createCalls===2)return route.fulfill({status:503,json:{error:'unavailable'}});
+   return route.continue();
+  });
+  await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
+  await recoveryImporter.getByText('توقف هنا',{exact:true}).waitFor();
+  await recoveryImporter.getByText('توقفت العملية عند الصف 3. حدّث الكتالوج وراجع الصف المتوقف قبل إعادة المحاولة.',{exact:true}).waitFor();
+  await recoveryImporter.getByRole('button',{name:'إضافة الهويات الجديدة',exact:true}).click();
+  await recoveryImporter.getByText('اكتملت المراجعة. راجع الصفوف التي تحتاج مطابقة يدوية.',{exact:true}).waitFor();
+  assert.equal(await recoveryImporter.getByText('أُضيف',{exact:true}).count(),2);
+  await op.unroute('**/operator/catalogue/products');
+  await recoveryImporter.getByRole('button',{name:'إغلاق',exact:true}).last().click();
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
   await m.getByLabel('اسم المنتج المقترح').fill('خبز خاص بالمتجر');

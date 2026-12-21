@@ -18,6 +18,7 @@
     "apps/operator/src/ui/navigation-search.test.cjs",
     "apps/operator/src/ui/navigation-groups.test.cjs",
     "apps/operator/src/features/captains/captain-update-recovery.test.cjs",
+    "apps/operator/src/features/catalog/catalogue-import.test.cjs",
     "apps/merchant/src/features/orders/order-priority.test.cjs",
     "apps/merchant/src/features/promotions/coupon-schedule.test.cjs",
     "apps/merchant/src/features/catalog/catalog-attempt.test.cjs",
