@@ -1,38 +1,39 @@
 import type {ClientContext} from '../client-context';
 import type {Session,CataloguePromotionInput,CatalogueProposal,CatalogueProposalInput,CatalogueProposalDecision,OperatorLegacyCatalogueItem,SharedCatalogueReviewInput,SharedCatalogueReviewMatch,SharedCatalogueVariant,SharedCatalogueStore,SharedCatalogueProductInput,SharedCatalogueAddVariantInput,SharedCatalogueUpdateInput,SharedCatalogueVariantUpdateInput,SharedCatalogueOfferInput,SharedCatalogueOfferReceipt} from '../contracts';
 import {ServiceError} from '../service-error';
-import {isNonNilUuid,record,storeId} from '../validation/primitives';
+import {isNonNilUuid,nonnegativeMinor,record,storeId,validCurrencyCode} from '../validation/primitives';
 import {normalizeGTIN} from './gtin';
-import {parseCatalogItem} from '../validation/catalog';
 
 function revision(v:unknown):v is string{return typeof v==='string'&&/^[1-9][0-9]{0,17}$/.test(v)}
+function validAttributes(v:unknown){
+ return record(v)&&!Array.isArray(v)&&Object.values(v).every(x=>['string','number','boolean'].includes(typeof x));
+}
 function variant(v:unknown):SharedCatalogueVariant{
  if(!record(v)||!storeId(v.productId)||!storeId(v.variantId)||typeof v.title!=='string'||!v.title||
   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!revision(v.revision)||
-  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!record(v.attributes)||
-  Object.values(v.attributes).some(x=>!['string','number','boolean'].includes(typeof x)))throw new ServiceError(503);
+  (v.scopeStoreId!==null&&!storeId(v.scopeStoreId))||typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||!validAttributes(v.attributes))throw new ServiceError(503);
  return v as SharedCatalogueVariant;
 }
-function page(v:unknown){
+function page(v:unknown,after:number){
  if(!Array.isArray(v)||v.length>50)throw new ServiceError(503);
  const rows=v.map(variant);
- if(rows.some((r,i)=>i>0&&r.variantId<=rows[i-1]!.variantId))throw new ServiceError(503);
+ let cursor=after;
+ for(const row of rows){if(row.variantId<=cursor)throw new ServiceError(503);cursor=row.variantId;}
  return rows;
 }
 export function validSharedCatalogueOffer(v:SharedCatalogueOfferInput){
  return !!v&&isNonNilUuid(v.requestId)&&storeId(v.variantId)&&typeof v.unit==='string'&&v.unit.trim()===v.unit&&v.unit.length>0&&Array.from(v.unit).length<=40&&
-  Number.isSafeInteger(v.priceMinor)&&v.priceMinor>=0&&/^[A-Z]{3}$/.test(v.currency)&&
+  nonnegativeMinor(v.priceMinor)&&validCurrencyCode(v.currency)&&
   Number.isInteger(v.stockQty)&&v.stockQty>=0&&v.stockQty<=2147483647&&typeof v.available==='boolean';
 }
 export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:ClientContext){
  const check=(q:string,after:number)=>{if(q.trim()!==q||Array.from(q).length>120||!Number.isSafeInteger(after)||after<0)throw new ServiceError(400)};
  function proposal(v:unknown):CatalogueProposal{
   if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||
-   !['shared','store'].includes(String(v.scope))||typeof v.title!=='string'||!v.title||
-   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!record(v.attributes)||
-   Object.values(v.attributes).some(x=>!['string','number','boolean'].includes(typeof x))||
+   (v.scope!=='shared'&&v.scope!=='store')||typeof v.title!=='string'||!v.title||
+   typeof v.brand!=='string'||typeof v.label!=='string'||!v.label||!validAttributes(v.attributes)||
    typeof v.gtin!=='string'||(v.gtin!==''&&normalizeGTIN(v.gtin)!==v.gtin)||
-   !['pending','approved','rejected'].includes(String(v.state))||typeof v.note!=='string')throw new ServiceError(503);
+   (v.state!=='pending'&&v.state!=='approved'&&v.state!=='rejected')||typeof v.note!=='string')throw new ServiceError(503);
   if(v.promotionVariants!==null){
    if(!Array.isArray(v.promotionVariants)||!v.promotionVariants.length||v.scope!=='shared'||
     v.promotionVariants.some(x=>variant(x).scopeStoreId!==v.storeId))throw new ServiceError(503);
@@ -52,7 +53,8 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
  function proposals(v:unknown,after:number){
   if(!Array.isArray(v)||v.length>50)throw new ServiceError(503);
   const rows=v.map(proposal);
-  if(rows.some((r,i)=>r.id<=after||(i>0&&r.id<=rows[i-1]!.id)))throw new ServiceError(503);
+  let cursor=after;
+  for(const row of rows){if(row.id<=cursor)throw new ServiceError(503);cursor=row.id;}
   return rows;
  }
  return {
@@ -82,7 +84,7 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
   catalogueProposalCandidates:(s:Session,id:number,q='',after=0)=>bounded(async signal=>{
    if(!storeId(id))throw new ServiceError(400);check(q,after);
    const r=await api.GET('/operator/catalogue/proposals/{id}/candidates',{signal,headers:headers(s),params:{path:{id},query:{q,after}}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);return page(r.data);
+   if(!r.response.ok)throw new ServiceError(r.response.status);return page(r.data,after);
   }),
   operatorCatalogueProposals:(s:Session,after=0,pending=true)=>bounded(async signal=>{
    check('',after);
@@ -118,7 +120,7 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    const data:unknown=r.data;
    if(!Array.isArray(data)||data.length>50)throw new ServiceError(503);
    return data.map((x):SharedCatalogueReviewMatch=>{
-    if(!record(x)||!['gtin','variant','product'].includes(String(x.reason)))throw new ServiceError(503);
+    if(!record(x)||(x.reason!=='gtin'&&x.reason!=='variant'&&x.reason!=='product'))throw new ServiceError(503);
     return {reason:x.reason as SharedCatalogueReviewMatch['reason'],variant:variant(x.variant)};
    });
   }),
@@ -135,13 +137,13 @@ export function sharedCatalogueOperations({api,headers,writeHeaders,bounded}:Cli
    check(q,after);
    const r=await api.GET('/operator/catalogue/variants',{signal,headers:headers(s),params:{query:{q,after}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const rows=page(r.data);if(rows.some(v=>v.scopeStoreId!==null))throw new ServiceError(503);return rows;
+   const rows=page(r.data,after);if(rows.some(v=>v.scopeStoreId!==null))throw new ServiceError(503);return rows;
   }),
   storeSharedCatalogue:(s:Session,id:number,q='',after=0)=>bounded(async signal=>{
    check(q,after);if(!storeId(id))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}/shared-catalogue',{signal,headers:headers(s),params:{path:{id},query:{q,after}}});
    if(!r.response.ok)throw new ServiceError(r.response.status);
-   const rows=page(r.data);if(rows.some(v=>v.scopeStoreId!==null&&v.scopeStoreId!==id))throw new ServiceError(503);return rows;
+   const rows=page(r.data,after);if(rows.some(v=>v.scopeStoreId!==null&&v.scopeStoreId!==id))throw new ServiceError(503);return rows;
   }),
   createOperatorSharedProduct:(s:Session,body:SharedCatalogueProductInput)=>bounded(async signal=>{
    const r=await api.POST('/operator/catalogue/products',{signal,headers:writeHeaders(s),body});

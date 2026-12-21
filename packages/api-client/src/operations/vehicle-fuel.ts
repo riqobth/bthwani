@@ -31,10 +31,12 @@ export function vehicleFuelOperations({api,headers,bounded}:ClientContext){
    if(!r.response.ok)throw new ServiceError(r.response.status);
    if(!Array.isArray(r.data)||r.data.length>100)throw new ServiceError(503);
    const rows=r.data.map(parseFuel);
-   if(new Set(rows.map(row=>row.id)).size!==rows.length||rows.some(row=>row.id===before))throw new ServiceError(503);
+   let cursor=before;
+   for(const row of rows){if(cursor!==undefined&&row.id>=cursor)throw new ServiceError(503);cursor=row.id;}
    return rows;
   }),
   recordVehicleFuel:(session:Session,body:RecordVehicleFuelInput)=>bounded(async signal=>{
+   if(!record(body)||typeof body.reference!=="string")throw new ServiceError(400);
    const reference=body.reference.trim();
    if(!isNonNilUuid(body.requestId)||!validValues({...body,reference}))throw new ServiceError(400);
    const r=await api.POST("/operator/fleet/vehicle-fuel-reports",{signal,headers:headers(session),body:{...body,reference}});

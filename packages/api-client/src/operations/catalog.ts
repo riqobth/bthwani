@@ -56,7 +56,7 @@ export function catalogOperations(context: ClientContext) {
       const r=await api.GET('/stores/{id}/suppliers',{signal,headers:headers(s),params:{path:{id},query:{after}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const rows=parseSuppliers(r.data);
-      if(rows.some(p=>p.storeId!==id))throw new ServiceError(503);
+      if(rows.some(p=>p.storeId!==id||p.id===after)||new Set(rows.map(p=>p.id)).size!==rows.length)throw new ServiceError(503);
       return rows;
     }),
     createSupplier:(s:Session,id:number,body:SupplierInput)=>bounded(async(signal)=>{
@@ -68,7 +68,7 @@ export function catalogOperations(context: ClientContext) {
       return out;
     }),
     setSupplierActive:(s:Session,id:number,supplierId:string,revision:string,active:boolean)=>bounded(async(signal)=>{
-      if(!storeId(id)||!isNonNilUuid(supplierId)||typeof active!=='boolean'||!(/^[1-9][0-9]{0,18}$/).test(revision))throw new ServiceError(400);
+      if(!storeId(id)||!isNonNilUuid(supplierId)||typeof active!=='boolean'||!validStockMovementCursor(revision))throw new ServiceError(400);
       const r=await api.POST('/stores/{id}/suppliers/{supplierId}/status',{signal,headers:writeHeaders(s),params:{path:{id,supplierId}},body:{revision,active}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const out=parseSupplier(r.data);
@@ -80,14 +80,16 @@ export function catalogOperations(context: ClientContext) {
       const r=await api.GET('/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/events',{
        signal,headers:headers(s),params:{path:{id,itemId,shipmentId},query:{before}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
-      return parseStockShipmentEvents(r.data);
+      const rows=parseStockShipmentEvents(r.data);
+      if(rows.some(p=>p.requestId===before)||new Set(rows.map(p=>p.requestId)).size!==rows.length)throw new ServiceError(503);
+      return rows;
     }),
     stockShipments:(s:Session,id:number,itemId:number,before?:string)=>bounded(async(signal)=>{
       if(!storeId(id)||!storeId(itemId)||(before!==undefined&&!isNonNilUuid(before)))throw new ServiceError(400);
       const r=await api.GET('/stores/{id}/items/{itemId}/stock/shipments',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const rows=parseStockShipments(r.data);
-      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId))throw new ServiceError(503);
+      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId||p.id===before)||new Set(rows.map(p=>p.id)).size!==rows.length)throw new ServiceError(503);
       return rows;
     }),
     recordStockShipment:(s:Session,id:number,itemId:number,body:StockShipmentInput)=>bounded(async(signal)=>{
@@ -105,7 +107,7 @@ export function catalogOperations(context: ClientContext) {
       const r=await api.GET('/stores/{id}/items/{itemId}/purchase-orders',{signal,headers:headers(s),params:{path:{id,itemId},query:{before}}});
       if(!r.response.ok)throw new ServiceError(r.response.status);
       const rows=parsePurchaseOrders(r.data);
-      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId))throw new ServiceError(503);
+      if(rows.some(p=>p.storeId!==id||p.itemId!==itemId||p.id===before)||new Set(rows.map(p=>p.id)).size!==rows.length)throw new ServiceError(503);
       return rows;
     }),
     createPurchaseOrder:(s:Session,id:number,itemId:number,body:PurchaseOrderInput)=>bounded(async(signal)=>{

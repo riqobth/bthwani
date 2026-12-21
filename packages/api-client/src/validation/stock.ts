@@ -175,7 +175,7 @@ export function parsePurchaseOrders(value:unknown):import('../contracts').Purcha
 export function validStockShipmentInput(v:unknown):v is import('../contracts').StockShipmentInput{
  if(!record(v)||!isNonNilUuid(v.requestId)||!positive(v.quantity)||!reference(v.reference))return false;
  return v.action==='dispatch'?Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined:
-  ['receive','return','loss'].includes(String(v.action))&&Object.keys(v).length===5&&isNonNilUuid(v.shipmentId)&&v.stockId===undefined&&v.branchId===undefined;
+  (v.action==='receive'||v.action==='return'||v.action==='loss')&&Object.keys(v).length===5&&isNonNilUuid(v.shipmentId)&&v.stockId===undefined&&v.branchId===undefined;
 }
 export function parseStockShipment(v:unknown):import('../contracts').StockShipment{
  if(!record(v)||Object.keys(v).length!==11||!isNonNilUuid(v.id)||!isNonNilUuid(v.stockId)||!isNonNilUuid(v.branchId)||
@@ -192,7 +192,7 @@ export function parseStockShipmentEvents(v:unknown):import('../contracts').Stock
  if(!Array.isArray(v)||v.length>100)fail();
  for(const row of v){
   if(!record(row)||Object.keys(row).length!==5||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
-   !reference(row.reference)||!['dispatch','receive','return','loss'].includes(String(row.action))||
+   !reference(row.reference)||(row.action!=='dispatch'&&row.action!=='receive'&&row.action!=='return'&&row.action!=='loss')||
    typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))fail();
  }
  return v as import('../contracts').StockShipmentEvent[];
