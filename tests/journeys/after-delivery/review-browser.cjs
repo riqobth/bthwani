@@ -40,11 +40,11 @@ async function verify(){
   };
   const buyer=await open('customer',customer,'/?order='+order.id);
   await buyer.getByTestId('customer-order-receipt').waitFor();
-  await buyer.goto(url+'/store/'+order.storeId);
+  await coverage.checkpoint(buyer);await buyer.goto(url+'/store/'+order.storeId);
   await buyer.getByText(storeName,{exact:true}).first().waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText(storeName,{exact:true}).first().waitFor();
-  await buyer.goto(url+'/?order='+order.id);
+  await coverage.checkpoint(buyer);await buyer.goto(url+'/?order='+order.id);
   await buyer.getByTestId('customer-order-receipt').waitFor();
   const store=await open('merchant',merchant,'/');
   await openMerchantSection(store,'الطلبات',storeName);
@@ -68,7 +68,7 @@ async function verify(){
   },{times:1});
   await receipt.getByRole('button',{name:'إرسال البلاغ',exact:true}).click();
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
   const followUp=store.getByRole('button',{name:'تحتاج متابعة',exact:true});
   const past=store.getByRole('button',{name:'طلبات المتجر السابقة',exact:true});
@@ -89,7 +89,7 @@ async function verify(){
   await none.waitFor();
   await past.click();
   await storeOrder.getByText('تم تأكيد استلام البلاغ.',{exact:true}).waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText('أكّد المتجر استلام البلاغ.',{exact:true}).waitFor();
   assert.equal(reports,1);assert.equal(acks,1);
   const item=order.items[0];
@@ -108,7 +108,7 @@ async function verify(){
   await loseReturnReply();
   await store.getByRole('button',{name:'تأكيد الاستلام الفعلي',exact:true}).click();
   await assertMerchantReturn(store,item,'بانتظار الفحص');
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · بانتظار الفحص',{exact:true}).waitFor();
   await followUp.click();
   await assertMerchantReturn(store,item,'بانتظار الفحص');
@@ -123,7 +123,7 @@ async function verify(){
   await past.click();
   await assertMerchantReturn(store,item,'تالف');
   assert.ok(await store.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · نتيجة الفحص: تالف',{exact:true}).waitFor();
   assert.deepEqual(writes,[{action:'receive',quantity:1},{action:'inspect',condition:'damaged'}]);
   await followUp.click();

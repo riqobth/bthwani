@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
@@ -9,7 +10,7 @@ async function verify(){
  const origin=new URL(url);
  assert.equal(origin.protocol,'http:');
  assert.ok(['operator.localhost','127.0.0.1'].includes(origin.hostname)&&origin.port);
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   if(process.env.BTHWANI_WORKTREE){
@@ -32,6 +33,7 @@ async function verify(){
    return r.fulfill({json:{items:[{id:98022,storeId:71,storeName:'متجر التنبيه',status:'ready',currency:'YER',
     totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliveryStage:'expired'}],more:false}});
   });
+  await coverage.start(page,'operator',url);
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -45,7 +47,7 @@ async function verify(){
   await page.getByText('سجل التوصيل',{exact:true}).waitFor();
   assert.match(page.url(),/orderId=98022/);
   await page.unroute(attentionRoute);
-  await page.goBack();
+  await coverage.checkpoint(page);await page.goBack();
   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
   await openOperatorSection(page,'متابعة الطلبات');
   await page.getByText('قائمة الطلبات',{exact:true}).waitFor();
@@ -181,7 +183,7 @@ async function verify(){
   await page.getByText('لم تتأكد نتيجة التحديث. راجع حالة الكابتن الحالية قبل إعادة المحاولة.').waitFor();
   await page.getByRole('row').filter({hasText:'91'}).getByRole('button',{name:'تفعيل'}).waitFor();
   assert.equal(captainWrites,1);
-  await page.goBack();
+  await coverage.checkpoint(page);await page.goBack();
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('لا تتوفر صلاحية قراءة حالات الدعم.').waitFor();
   supportRead='error';
@@ -206,9 +208,9 @@ async function verify(){
   await page.getByRole('button',{name:'عرض الطلب #98021'}).click();
   await page.getByText('الطلب #98021',{exact:true}).waitFor();
   assert.match(page.url(),/order-monitor\?orderId=98021&open=1/);
-  await page.goBack();
+  await coverage.checkpoint(page);await page.goBack();
   await page.getByText('بلاغ صنف ناقص · طلب 98021',{exact:true}).waitFor();
-  await page.goBack();
+  await coverage.checkpoint(page);await page.goBack();
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.route('**/operator/orders/unsettled',r=>r.fulfill({json:[
    {orderId:98021,storeId:71,currency:'YER',totalMinor:500,commissionBps:500}
@@ -217,7 +219,7 @@ async function verify(){
   assert.match(page.url(),/ledger\?orderId=98021/);
   await page.getByRole('button',{name:'تسوية الطلب',exact:true}).waitFor();
   assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'98021');
-  await page.goBack();
+  await coverage.checkpoint(page);await page.goBack();
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByRole('button',{name:'عرض متابعة التوصيل'}).click();
   await page.getByText('سجل التوصيل',{exact:true}).waitFor();
@@ -237,6 +239,6 @@ async function verify(){
   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
   await page.getByText('سجل التوصيل',{exact:true}).waitFor();
   console.log('Operator order and dispatch monitoring passed.');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error(e);process.exitCode=1});

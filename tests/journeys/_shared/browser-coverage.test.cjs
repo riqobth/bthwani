@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {createHash} = require('node:crypto');
-const {captureEntries, loadEntry, normalizeMap, prepareDirectory} = require('./browser-coverage.cjs');
+const {BrowserCoverage, captureEntries, loadEntry, normalizeMap, prepareDirectory} = require('./browser-coverage.cjs');
 
 function fixture(t, role = 'operator') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bthwani-browser-map-'));
@@ -99,4 +99,35 @@ test('coverage collection refuses a reused directory or stale counters', t => {
   fs.mkdirSync(stale);
   fs.writeFileSync(path.join(stale, 'old.json'), '[]');
   assert.throws(() => prepareDirectory(stale), /stale browser coverage/);
+});
+
+test('document checkpoint saves exact completed evidence and re-arms the same page',async t=>{
+ const f=fixture(t);
+ const dir=path.join(f.root,'coverage');
+ prepareDirectory(dir);
+ const previousRoot=process.env.BTHWANI_WORKTREE, previousDir=process.env.BTHWANI_BROWSER_COVERAGE_DIR;
+ process.env.BTHWANI_WORKTREE=f.root;
+ process.env.BTHWANI_BROWSER_COVERAGE_DIR=dir;
+ t.after(()=>{
+   if(previousRoot===undefined)delete process.env.BTHWANI_WORKTREE;else process.env.BTHWANI_WORKTREE=previousRoot;
+   if(previousDir===undefined)delete process.env.BTHWANI_BROWSER_COVERAGE_DIR;else process.env.BTHWANI_BROWSER_COVERAGE_DIR=previousDir;
+ });
+ let starts=0,stops=0;
+ const page={coverage:{
+  async startJSCoverage(options){assert.deepEqual(options,{resetOnNavigation:true});starts++;},
+  async stopJSCoverage(){stops++;return [f.entry];}
+ }};
+ const coverage=new BrowserCoverage();
+ await coverage.start(page,f.role,f.origin);
+ await coverage.checkpoint(page);
+ assert.equal(starts,2);assert.equal(stops,1);
+ await coverage.finishAll();
+ assert.equal(stops,2);
+ const records=fs.readdirSync(dir).filter(name=>name.endsWith('.json'));
+ assert.equal(records.length,2);
+ for(const name of records){
+  const [record]=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+  assert.equal(record.bundleHash,createHash('sha256').update(f.source).digest('hex'));
+  assert.equal(record.role,f.role);
+ }
 });

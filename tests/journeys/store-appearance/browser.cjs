@@ -17,12 +17,11 @@ async function run(){
  try{
   const login=async(role,origin,[email,password])=>{
    const page=await browser.newPage({viewport:{width:1200,height:850}});
-   if(fixture)await serveFixtureRole(page,origin,role);
+   if(fixture){await serveFixtureRole(page,origin,role);await coverage.start(page,role,origin);}
    await page.goto(origin);
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
-   if(fixture)await coverage.start(page,role,origin);
    return page;
   }
   const request=async(page,origin,method,path,body)=>{
@@ -42,7 +41,7 @@ async function run(){
   const sub=submissions.find(v=>v.id===store.id);
   assert.ok(sub,'submitted store');
   await request(o,origins.operator,'POST','/operator/store-submissions/'+store.id+'/decision',{revision:sub.revision,decision:'publish_direct',note:''});
-  await m.reload();
+  await coverage.checkpoint(m);await m.reload();
   await openMerchantSettings(m,'مظهر المتجر',name);
   await m.getByText('معاينة رأس المتجر',{exact:true}).waitFor();
   await m.getByRole('button',{name:'بارز',exact:true}).click();

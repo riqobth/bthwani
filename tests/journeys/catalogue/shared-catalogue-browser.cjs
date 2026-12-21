@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 // Run against the isolated qualification gateway and synthetic accounts.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -8,10 +9,11 @@ const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function main(){
  const [url,merchant,operator,storeId,storeName,legacyId]=JSON.parse(readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  async function login(role,creds){
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   await serveFixtureRole(page,url,role);
+  await coverage.start(page,role,url);
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(creds[0]);
   await page.getByLabel('كلمة المرور').fill(creds[1]);
@@ -61,7 +63,7 @@ async function main(){
   },{times:1});
   await m.getByRole('button',{name:'إضافة إلى المتجر',exact:true}).click();
   await m.getByText('لم تتأكد النتيجة. أعد تأكيد العملية نفسها لاستعادة نتيجتها.').waitFor();
-  await m.reload();
+  await coverage.checkpoint(m);await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   let retryId;
@@ -135,7 +137,7 @@ async function main(){
   },{times:1});
   await m.getByRole('button',{name:'إرسال الاقتراح',exact:true}).click();
   await m.getByText('لم تتأكد النتيجة. أعد تأكيد الاقتراح نفسه.').waitFor();
-  await m.reload();
+  await coverage.checkpoint(m);await m.reload();
   await openMerchantSection(m,'المنتجات والمخزون',storeName);
   await m.getByRole('button',{name:'إضافة من الكتالوج',exact:true}).click();
   await m.getByRole('button',{name:'اقتراح منتج ومتابعة الاقتراحات',exact:true}).click();
@@ -147,7 +149,7 @@ async function main(){
   await m.getByRole('button',{name:'إعادة تأكيد الاقتراح',exact:true}).click();
   await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
   assert.equal(retryProposal,proposalRequest);
-  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
   let proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'});
   await proposalRow.getByRole('button',{name:'مراجعة',exact:true}).click();
   await op.getByRole('button',{name:'اعتماد وإنشاء',exact:true}).click();
@@ -175,7 +177,7 @@ async function main(){
   await m.getByRole('button',{name:'أؤكد حصولي على موافقة أصحاب الحقوق للنشر',exact:true}).click();
   await m.getByRole('button',{name:'طلب نشر المنتج كمشترك',exact:true}).click();
   await m.getByText('أُرسل طلب نشر المنتج للمراجعة.').waitFor();
-  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
   proposalRow=op.getByRole('row').filter({hasText:'خبز خاص بالمتجر'}).filter({hasText:'قيد المراجعة'});
   let releaseImage;
   const imageGate=new Promise(resolve=>{releaseImage=resolve});
@@ -206,7 +208,7 @@ async function main(){
   await m.getByLabel('الباركود المقترح').fill('00000000000024');
   await m.getByRole('button',{name:'إرسال الاقتراح',exact:true}).click();
   await m.getByText('أُرسل الاقتراح للمراجعة.').waitFor();
-  await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
+  await coverage.checkpoint(op);await op.reload();await openOperatorSection(op,'كتالوج المنتجات');
   await op.getByRole('row').filter({hasText:'منتج بباركود مختلف'}).getByRole('button',{name:'مراجعة',exact:true}).click();
   const review=op.getByRole('dialog');
   await review.locator('input').fill('حليب محدث');
@@ -215,6 +217,6 @@ async function main(){
   await mismatch.waitFor();assert.equal(await mismatch.isDisabled(),true);
   assert.equal(await review.getByRole('button',{name:'ربط بالمحدد',exact:true}).isDisabled(),true);
   console.log('Shared catalogue browser journey passed');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

@@ -67,7 +67,7 @@ async function verify(){
   await openMerchantSection(page,'المنتجات والمخزون',storeName);
   await inspect.click();
   await reconcile.waitFor();
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   await openMerchantSection(page,'المنتجات والمخزون',storeName);
   await inspect.click();
   await reconcile.waitFor();

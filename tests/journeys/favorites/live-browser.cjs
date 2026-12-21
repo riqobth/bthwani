@@ -32,7 +32,7 @@ async function verify(){
    if(r.ok()&&!(await r.json()).saved){store=candidate;break;}
   }
   assert.ok(store,'A synthetic Store not already saved is required');
-  await page.goto(origin+'/store/'+store.id);
+  await coverage.checkpoint(page);await page.goto(origin+'/store/'+store.id);
   await page.getByText('حفظ في المفضلة',{exact:true}).waitFor();
   let calls=0;
   await page.route('**/me/favorite-stores/'+store.id,async route=>{

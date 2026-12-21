@@ -1,16 +1,18 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 (async()=>{
  const [origin,[email,password],id]=JSON.parse(fs.readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  const locationPath=`/delivery-locations/${id}`;
  const locationRoute=`**${locationPath}`;
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await page.clock.install();
   await serveFixtureRole(page,origin,'customer');
+  await coverage.start(page,'customer',origin);
   await page.goto(`${origin}/?order=${id}`);
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
@@ -62,5 +64,5 @@ const assert=require('node:assert/strict');
   await assertNoTrackingRead();
   await openHistoryTracking();
   console.log('PASS filtered order stops tracking; revealing the order requires explicit reopen');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 })().catch(e=>{console.error(e.message);process.exitCode=1});

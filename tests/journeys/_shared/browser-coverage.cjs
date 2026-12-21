@@ -100,6 +100,14 @@ class BrowserCoverage {
     fs.writeFileSync(path.join(this.dir, randomUUID() + '.json'), JSON.stringify(records), { flag: 'wx', mode: 0o600 });
     this.pages.delete(page);
   }
+  // Preserve the current document's exact evidence before a full navigation.
+  async checkpoint(page) {
+    if (!this.dir) return;
+    const scope = this.pages.get(page);
+    assert.ok(scope, 'browser coverage was not started');
+    await this.finish(page);
+    await this.start(page, scope.role, scope.origin);
+  }
   async finishAll() {
     for (const page of this.pages.keys()) await this.finish(page);
   }

@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {readFileSync}=require('node:fs');
@@ -5,10 +6,11 @@ const assert=require('node:assert/strict');
 
 async function verify(){
  const [origin,[email,password]]=JSON.parse(readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   await serveFixtureRole(page,origin,'captain');
+  await coverage.start(page,'captain',origin);
   await page.goto(origin+'/?page=vehicle');
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -25,7 +27,7 @@ async function verify(){
   await page.getByRole('button',{name:'30 يومًا',exact:true}).click();
   await page.getByText('التذكير محفوظ.',{exact:true}).waitFor();
   assert.ok(result.nextDue);assert.equal(input.nextDue,result.nextDue);
-  await page.unroute(endpoint);await page.reload();await open();
+  await page.unroute(endpoint);await coverage.checkpoint(page);await page.reload();await open();
   await page.getByText(result.nextDue,{exact:false}).waitFor();
   const cleared=page.waitForResponse(r=>endpoint(new URL(r.url()))&&r.request().method()==='PUT');
   await page.getByRole('button',{name:'تمت الصيانة، مسح التذكير',exact:true}).click();
@@ -34,13 +36,13 @@ async function verify(){
   await page.getByLabel('تاريخ آخر تختاره',{exact:true}).fill('1900-01-01');
   await page.getByRole('button',{name:'حفظ التذكير',exact:true}).click();
   await page.getByText('حُفظ تذكير الصيانة.',{exact:true}).waitFor();
-  await page.goto(origin+'/?page=mission');
+  await coverage.checkpoint(page);await page.goto(origin+'/?page=mission');
   await page.getByText('تذكير الصيانة الشخصي مستحق منذ 1900-01-01.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'عرض التذكير',exact:true}).click();
   await page.getByLabel('تاريخ آخر تختاره',{exact:true}).waitFor();
   await page.getByRole('button',{name:'تمت الصيانة، مسح التذكير',exact:true}).click();
   await page.getByText('مُسح التذكير.',{exact:true}).waitFor();
   console.log('PASS Captain private reminder, lost response, reload and clear');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Captain reminder browser:',e.message);process.exitCode=1});

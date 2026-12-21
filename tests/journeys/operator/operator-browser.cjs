@@ -376,7 +376,7 @@ async function verify() {
    await send.click();
    await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.',{exact:true}).waitFor();
    assert.equal(intent.amountMinor,250);
-   await page.reload();
+   await coverage.checkpoint(page);await page.reload();
    await select();
    await page.getByText('محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث.',{exact:true}).waitFor();
    assert.equal(writes,1,'reloading must not replay a wallet credit automatically');

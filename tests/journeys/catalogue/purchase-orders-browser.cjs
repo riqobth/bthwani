@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,10 +7,11 @@ const assert=require('node:assert/strict');
 
 async function verify(){
  const [origin,email,password,storeName,itemId,itemName,branchName]=JSON.parse(readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
   if(/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(origin))await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);
   await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -64,7 +66,7 @@ async function verify(){
   await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
   await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
   await page.unroute(path);
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   panel=await inspect();
   const retry=panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true});
   await retry.waitFor();
@@ -109,7 +111,7 @@ async function verify(){
    await lotPanel.getByRole('button',{name:'تأكيد خفض الدفعة',exact:true}).click();
    await lotPanel.getByText('النتيجة غير مؤكدة. أعد التحقق من العملية نفسها.',{exact:true}).waitFor();
    await page.unroute(adjustPath);
-   await page.reload();panel=await inspect();
+   await coverage.checkpoint(page);await page.reload();panel=await inspect();
    const restored=page.getByTestId('stock-lot-panel');
    await restored.getByRole('button',{name:'أرصدة الدفعات المسجلة',exact:true}).click();
    const replay=page.waitForResponse(r=>adjustPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
@@ -137,7 +139,7 @@ async function verify(){
   await panel.getByRole('button',{name:'تأكيد',exact:true}).click();
   await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
   await page.unroute(rejectPath);
-  await page.reload();panel=await inspect();
+  await coverage.checkpoint(page);await page.reload();panel=await inspect();
   const rejectReplay=page.waitForResponse(r=>rejectPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
   await panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true}).click();
   const replayedReject=await rejectReplay;
@@ -161,7 +163,7 @@ async function verify(){
   await panel.getByRole('button',{name:'تأكيد إلغاء المتبقي',exact:true}).click();
   await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
   await page.unroute(cancelPath);
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   panel=await inspect();
   const cancelResponse=page.waitForResponse(r=>cancelPath.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
   await panel.getByRole('button',{name:'إعادة التحقق من أمر الشراء المعلق',exact:true}).click();
@@ -173,6 +175,6 @@ async function verify(){
   await panel.getByText(new RegExp('^'+supplier+' · استُلم 1 من 3')).locator('..')
    .getByText('أُلغي المتبقي · 2 '+receipt.receipt.unit,{exact:true}).waitFor();
   console.log('PASS purchase remainder cancellation and lost-response recovery');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Purchase order browser:',e.message);process.exitCode=1});

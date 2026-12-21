@@ -255,7 +255,7 @@ async function verify(){
   await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).click();
   await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).waitFor();
   await captain.unroute('**/captain/vehicle/inspections',inspectionRoute);
-  await captain.reload();
+  await coverage.checkpoint(captain);await captain.reload();
   await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).click();
   await inspections.getByText(/تم تسجيل تقرير الفحص\./).waitFor();
   assert.equal(inspectionRequests.length,2);
@@ -263,7 +263,7 @@ async function verify(){
   await click(review,'عرض التقارير');
   await review.getByText('صوت عند الفرملة',{exact:true}).waitFor();
   await captain.evaluate(()=>sessionStorage.setItem('bthwani.captain-inspection.3.v1','{'));
-  await captain.reload();
+  await coverage.checkpoint(captain);await captain.reload();
   await inspections.getByText('تعذر استعادة الطلب المعلق.',{exact:true}).waitFor();
   await inspections.getByText('صوت عند الفرملة',{exact:true}).waitFor();
   await inspections.getByRole('button',{name:'مسح المسودة التالفة',exact:true}).click();

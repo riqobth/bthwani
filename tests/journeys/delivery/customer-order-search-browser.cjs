@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 // Synthetic Customer history. No writes.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -7,10 +8,11 @@ async function run(){
  const fixture=process.argv[2]==='--fixture';
  const [origin,email,password]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/customer\.localhost:[0-9]+$/);
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   if(fixture)await serveFixtureRole(page,origin,'customer');
+  await coverage.start(page,'customer',origin);
   await page.goto(origin+'/?account=1');
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -42,6 +44,6 @@ async function run(){
   assert.ok(summary.includes('ملخص الطلب رقم '+id)&&summary.includes('إجمالي الطلب:'));
   assert.ok(!summary.includes('عنوان التوصيل:'));
   console.log('Customer order page search passed');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

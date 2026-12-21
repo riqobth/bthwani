@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
@@ -6,10 +7,11 @@ const assert=require('node:assert/strict');
 
 async function verify(){
  const [origin,[email,password],day]=JSON.parse(readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   await serveFixtureRole(page,origin,'operator');
+  await coverage.start(page,'operator',origin);
   await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -41,7 +43,7 @@ async function verify(){
   await page.getByText(/لم تتأكد النتيجة/).waitFor();
   assert.equal(input.volumeMl,12550);assert.equal(input.odometerKm,123);
   await page.unroute(endpoint);
-  await page.reload();await open();
+  await coverage.checkpoint(page);await page.reload();await open();
   await page.getByText(/توجد محاولة غير مؤكدة/).waitFor();
   await page.getByLabel('مرجع التعبئة',{exact:true}).fill('Receipt 2');
   await page.getByRole('button',{name:'مراجعة تقرير الوقود',exact:true}).click();
@@ -53,6 +55,6 @@ async function verify(){
   await page.getByText('Receipt 2',{exact:true}).waitFor();
   assert.equal(await page.getByText('Receipt 2',{exact:true}).count(),1);
   console.log('PASS Operator fuel reports preserve exact volume and recover a lost response');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Vehicle fuel browser:',e.message);process.exitCode=1});

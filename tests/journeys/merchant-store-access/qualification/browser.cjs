@@ -62,7 +62,7 @@ async function verify() {
         const rows = (await result.json()).filter(area => area.serviceAreaId !== areaId);
         await route.fulfill({response:result,json:rows});
       });
-      await page.reload();
+      await coverage.checkpoint(page);await page.reload();
       await openMerchantSettings(page,'التوصيل والمناطق',storeName);
       const removeMissing = panel.getByRole('button',{name:'إزالة المنطقة رقم '+areaId,exact:true});
       await removeMissing.waitFor();
@@ -75,7 +75,7 @@ async function verify() {
       assert.equal(cleared.status(),200);
       assert.deepEqual((await cleared.json()).serviceAreas,[]);
       await page.unroute(url + '/public/service-areas');
-      await page.reload();
+      await coverage.checkpoint(page);await page.reload();
       await openMerchantSettings(page,'التوصيل والمناطق',storeName);
       await panel.getByRole('button',{name:areaLabel,exact:true}).click();
       const restoreResponse = page.waitForResponse(r=>new URL(r.url()).pathname===`/stores/${storeId}/availability`&&r.request().method()==='PUT');
@@ -240,7 +240,7 @@ async function verify() {
     await page.getByText(name, { exact: true }).first().waitFor();
     assert.equal(requests.length, 2);
     assert.deepEqual(requests[0], requests[1]);
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     const draft = page.getByText(name, { exact: true });
     await draft.first().waitFor();
     assert.equal(await draft.count(), 1);
@@ -258,7 +258,7 @@ async function verify() {
     await page.getByText('تم حفظ المسودة.',{exact:true}).waitFor();
     await page.getByText('إرسال للمراجعة',{exact:true}).click();
     await page.getByText('بانتظار المراجعة · اسحب الطلب لتعديل البيانات.',{exact:true}).waitFor();
-    await page.reload();
+    await coverage.checkpoint(page);await page.reload();
     await openMerchantSettings(page,'بيانات المتجر',renamed);
     await page.getByText('بانتظار المراجعة · اسحب الطلب لتعديل البيانات.',{exact:true}).waitFor();
     assert.equal(await page.getByLabel('المدينة',{exact:true}).count(),0);

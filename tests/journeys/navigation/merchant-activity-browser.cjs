@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 // Read-only synthetic Merchant workspace.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -8,10 +9,11 @@ async function run(){
  const fixture=process.argv[2]==='--fixture';
  const [origin,email,password,storeName,storeId]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(origin,fixture?/^http:\/\/127\.0\.0\.1:[0-9]+$/:/^http:\/\/merchant\.localhost:[0-9]+$/);
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:430,height:850}});
   if(fixture)await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);
   await page.goto(origin);
   assert.equal((await page.request.get(`${origin}/stores/9007199254740991/performance?days=7`)).status(),401);
   const expectedPath=storeId?`/stores/${storeId}/performance`:null;
@@ -60,11 +62,11 @@ async function run(){
    await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
    await page.waitForURL(u=>u.searchParams.get('section')==='catalog');
    await page.getByRole('heading',{name:'عروض المتجر والمخزون',exact:true}).waitFor();
-   await page.reload();
+   await coverage.checkpoint(page);await page.reload();
    await page.getByRole('heading',{name:'عروض المتجر والمخزون',exact:true}).waitFor();
    assert.equal(new URL(page.url()).searchParams.get('section'),'catalog');
   }
   console.log('Merchant authorized performance, period selection and refresh passed');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

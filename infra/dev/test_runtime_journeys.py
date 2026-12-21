@@ -114,7 +114,7 @@ class RuntimeJourneysTest(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
                     "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",
@@ -157,6 +157,26 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["packages/api-client/src/operations/checkout.ts"]), select(None))
         self.assertEqual(select(["apps/customer/src/features/checkout/CartReview.tsx"]), select(None))
         self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
+
+    def test_marketing_and_content_select_own_journey(self):
+        for path in ("apps/merchant/src/features/promotions/MarketingWorkspace.tsx",
+                     "apps/operator/src/features/content/BannersPanel.tsx",
+                     "backend/internal/modules/promotions/campaigns.go",
+                     "tests/journeys/marketing/live-browser.cjs"):
+            self.assertIn("marketing-campaigns", select([path]))
+
+    def test_financial_journeys_are_selected_by_their_actual_owners(self):
+        for path, journey in (
+            ("apps/captain/src/features/delivery/CodCustodyPanel.tsx", "platform-cash"),
+            ("apps/operator/src/features/finance/CodCustodyPanel.tsx", "platform-cash"),
+            ("apps/operator/src/features/finance/AccountReconciliationPanel.tsx", "ledger-reconciliation"),
+            ("apps/operator/src/features/finance/EntryReconciliationPanel.tsx", "ledger-reconciliation"),
+            ("apps/operator/src/features/finance/LedgerOverviewPanel.tsx", "settlement"),
+            ("apps/operator/src/features/finance/WalletCreditPanel.tsx", "wallet-recovery"),
+            ("tests/journeys/merchant-agreements/agreement-browser.cjs", "merchant-agreement"),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(journey, select([path]))
 
     def test_pr_cli_uses_the_exact_base_and_prints_only_owned_modes(self):
         base = "a" * 40

@@ -34,7 +34,7 @@ assert.equal(response.status(),200);
 const orders=await response.json();assert.ok(orders.items.length,'synthetic Customer needs an order');
 const order=fixture?orders.items.find(item=>item.id===fixture[3]):orders.items[0];
 assert.ok(order,'Expected synthetic order for the signed-in Customer');
-await buyer.goto(origin('customer')+'/?order='+order.id);
+await coverage.checkpoint(buyer);await buyer.goto(origin('customer')+'/?order='+order.id);
 await buyer.getByText('التواصل مع دعم الطلب',{exact:true}).click();
 await buyer.getByLabel('عنوان المشكلة',{exact:true}).fill(title);
 await buyer.getByLabel('وصف المشكلة',{exact:true}).fill('سطر أول\nسطر ثان');

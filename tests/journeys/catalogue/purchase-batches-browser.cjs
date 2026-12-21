@@ -1,3 +1,4 @@
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
 const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
@@ -6,10 +7,11 @@ const assert=require('node:assert/strict');
 
 async function verify(){
  const [origin,email,password,storeName,first,second]=JSON.parse(readFileSync(0,'utf8'));
- const browser=await launchBrowser();
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
  try{
   const page=await browser.newPage({viewport:{width:400,height:844}});
   if(/^http:\/\/127\.0\.0\.1:[0-9]+$/.test(origin))await serveFixtureRole(page,origin,'merchant');
+  await coverage.start(page,'merchant',origin);
   await page.goto(origin);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
@@ -38,7 +40,7 @@ async function verify(){
   await panel.getByRole('button',{name:'تأكيد دفعة الشراء',exact:true}).click();
   await panel.getByText('تعذر تأكيد النتيجة. أعد التحقق من الطلب نفسه.',{exact:true}).waitFor();
   await page.unroute(path);
-  await page.reload();panel=await inspect();
+  await coverage.checkpoint(page);await page.reload();panel=await inspect();
   const retry=panel.getByRole('button',{name:'إعادة التحقق من دفعة الشراء المعلقة',exact:true});
   await retry.waitFor();
   const pending=page.waitForResponse(r=>path.test(new URL(r.url()).pathname)&&r.request().method()==='POST');
@@ -53,7 +55,7 @@ async function verify(){
   await orders.getByRole('button',{name:'إلغاء المتبقي',exact:true}).first().click();
   await orders.getByRole('button',{name:'تأكيد إلغاء المتبقي',exact:true}).click();
   await orders.getByText(/أُلغي المتبقي · 3 /).waitFor();
-  await page.reload();panel=await inspect();
+  await coverage.checkpoint(page);await page.reload();panel=await inspect();
   await panel.getByRole('button',{name:'عرض دفعات الشراء',exact:true}).click();
   const cancelled=panel.getByText(new RegExp('^'+first+' · استُلم 0 من 3 .*أُلغي 3'));
   await cancelled.waitFor();
@@ -61,6 +63,6 @@ async function verify(){
   assert.equal(await cancelled.locator('..').getByRole('button',{name:'فتح استلام '+first,exact:true}).count(),0);
   await panel.getByRole('button',{name:'فتح استلام '+second,exact:true}).first().waitFor();
   console.log('PASS multi-line purchase, lost-response recovery and cancelled remainder readback');
- }finally{await browser.close()}
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Purchase batches browser:',e.message);process.exitCode=1});

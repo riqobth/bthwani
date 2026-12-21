@@ -91,7 +91,7 @@ async function verify(){
   await expectNotActivated();
   assert.equal(requests.length,1);
   assert.ok(requests[0].endsWith('/'+versionId+'/consent'));
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   await openMerchantSection(page,'الاتفاقيات والمالية',storeName);
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
   await version.getByText('الموافقة مسجلة',{exact:true}).waitFor();

@@ -369,6 +369,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
       <Card title="إضافة لافتة واجهة جديدة">
         <Form
           form={createForm}
+          name="createBanner"
           layout="vertical"
           initialValues={{ routeKind: 'browse', tone: 'highlight', status: 'draft', sortOrder: 100 }}
           onFinish={values => void onCreate(values)}
@@ -379,12 +380,12 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Form.Item name="subtitle" label="وصف مختصر">
             <Input maxLength={240} placeholder="نص توضيحي قصير يظهر أسفل العنوان" />
           </Form.Item>
-          <Space wrap style={{ width: '100%' }}>
+          <div className="operator-form-grid">
             <Form.Item name="ctaLabel" label="نص الزر">
               <Input maxLength={48} placeholder="مثال: تصفح الآن" />
             </Form.Item>
             <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select style={{ minWidth: 180 }} options={routeOptions} />
+              <Select options={routeOptions} />
             </Form.Item>
             {createRouteKind === 'store' ? (
               <Form.Item
@@ -392,18 +393,16 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
                 label="رقم المتجر"
                 rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
               >
-                <InputNumber min={1} precision={0} style={{ width: 130 }} placeholder="مثال: 1" />
+                <InputNumber min={1} precision={0} style={{ width: "100%" }} placeholder="مثال: 1" />
               </Form.Item>
             ) : null}
             <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
               <Select
-                style={{ minWidth: 160 }}
                 options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
               />
             </Form.Item>
             <Form.Item name="status" label="الحالة الأولية" rules={[{ required: true }]}>
               <Select
-                style={{ minWidth: 140 }}
                 options={[
                   { value: 'draft', label: 'مسودة' },
                   { value: 'published', label: 'منشورة' },
@@ -413,7 +412,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
             <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
               <InputNumber min={0} max={10000} />
             </Form.Item>
-          </Space>
+          </div>
           <Button type="primary" htmlType="submit" loading={saving}>
             إنشاء اللافتة
           </Button>
@@ -460,7 +459,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
         onOk={() => editForm.submit()}
         destroyOnHidden
       >
-        <Form form={editForm} layout="vertical" onFinish={values => void onEditSubmit(values)}>
+        <Form form={editForm} name="editBanner" layout="vertical" onFinish={values => void onEditSubmit(values)}>
           <Form.Item name="title" label="عنوان اللافتة" rules={[{ required: true, message: 'أدخل عنوان اللافتة' }]}>
             <Input maxLength={120} />
           </Form.Item>
@@ -470,9 +469,9 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
           <Form.Item name="ctaLabel" label="نص الزر">
             <Input maxLength={48} />
           </Form.Item>
-          <Space wrap style={{ width: '100%' }}>
+          <div className="operator-form-grid">
             <Form.Item name="routeKind" label="الوجهة" rules={[{ required: true }]}>
-              <Select style={{ minWidth: 160 }} options={routeOptions} />
+              <Select options={routeOptions} />
             </Form.Item>
             {editRouteKind === 'store' ? (
               <Form.Item
@@ -480,18 +479,16 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
                 label="رقم المتجر"
                 rules={[{ required: true, message: 'أدخل رقم المتجر' }]}
               >
-                <InputNumber min={1} precision={0} style={{ width: 120 }} />
+                <InputNumber min={1} precision={0} style={{ width: "100%" }} />
               </Form.Item>
             ) : null}
             <Form.Item name="tone" label="النمط البصري" rules={[{ required: true }]}>
               <Select
-                style={{ minWidth: 150 }}
                 options={Object.entries(toneMeta).map(([value, label]) => ({ value, label }))}
               />
             </Form.Item>
             <Form.Item name="status" label="الحالة" rules={[{ required: true }]}>
               <Select
-                style={{ minWidth: 130 }}
                 options={[
                   { value: 'draft', label: 'مسودة' },
                   { value: 'published', label: 'منشورة' },
@@ -502,7 +499,7 @@ export function BannersPanel({ client, session, onUnauthorized, onForbidden }: P
             <Form.Item name="sortOrder" label="الترتيب" rules={[{ required: true }]}>
               <InputNumber min={0} max={10000} />
             </Form.Item>
-          </Space>
+          </div>
         </Form>
       </Modal>
     </Space>

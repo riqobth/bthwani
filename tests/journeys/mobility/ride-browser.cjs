@@ -130,7 +130,7 @@ async function verify() {
     assert.equal(writes,1);
     await buyer.route('**/mobility/rides/submissions/'+requestId,
       route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
-    await buyer.reload();
+    await coverage.checkpoint(buyer);await buyer.reload();
     await buyer.getByText('تعذّر التحقق من الطلب المحفوظ. أعد قراءة حالته دون إعادة إرساله.',{exact:true}).waitFor();
     const recovered=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/mobility/rides/submissions/'+requestId&&r.status()===200);
     await buyer.getByRole('button',{name:'تحقّق من حالة طلب الرحلة المحفوظ',exact:true}).click();

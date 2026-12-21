@@ -40,14 +40,14 @@ async function verify() {
    await page.getByRole('button',{name:'دخول',exact:true}).click();
    if(role==='customer'){
     await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
-    if(customerView!=='account')await page.goto(customerView==='orders'?url+'/?orders=1':url);
+    if(customerView!=='account'){await coverage.checkpoint(page);await page.goto(customerView==='orders'?url+'/?orders=1':url);}
    }
    return page;
   };
   const logoutWorkspace=async(page,role)=>{
    const logout=page.getByRole('button',{name:'تسجيل الخروج',exact:true});
    if(!(await logout.isVisible())){
-    if(role==='customer')await page.goto(url+'/?account=1');
+    if(role==='customer'){await coverage.checkpoint(page);await page.goto(url+'/?account=1');}
     else {
      if(role==='captain')await page.getByRole('button',{name:'المزيد',exact:true}).click();
      await page.getByRole('button',{name:'الحساب',exact:true}).click();
@@ -265,7 +265,7 @@ async function verify() {
    let listRequests=0;
    const blockList=route=>{listRequests++;return failRead(route);};
    await buyer.route(ordersPage,blockList);
-   await buyer.reload();
+   await coverage.checkpoint(buyer);await buyer.reload();
    await receiptTitle.waitFor();
    assert.equal(listRequests,0,'an existing receipt must not depend on the orders list');
 
@@ -312,7 +312,7 @@ async function verify() {
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
    await buyer.setViewportSize({width:1280,height:800});
    assert.ok(await buyer.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-   await buyer.goto(url+'/?order=0');
+   await coverage.checkpoint(buyer);await buyer.goto(url+'/?order=0');
    await buyer.getByText('رابط الطلب غير صالح.',{exact:true}).waitFor();
    console.log('PASS Customer filters and read-only receipt survive reload and fail closed across accounts');
    return;
@@ -578,7 +578,7 @@ async function verify() {
    assert.equal(enabledJson.storeDeliveryEnabled,true);
    assert.equal(enabledJson.platformDeliveryEnabled,true);
 
-   await buyer.reload();
+   await coverage.checkpoint(buyer);await buyer.reload();
    await handoverGroup.waitFor();
    assert.equal(await handoverGroup.getByText('كابتن بثواني',{exact:true}).count(),1);
    assert.equal(await handoverGroup.getByText('كابتن المتجر',{exact:true}).count(),1);
@@ -718,7 +718,7 @@ async function verify() {
    await homeCard.getByText('المنزل الرئيسي',{exact:true}).waitFor();
 
    // One-tap saved address fill at checkout.
-   await buyer.goto(url+'/store/'+review.storeId);
+   await coverage.checkpoint(buyer);await buyer.goto(url+'/store/'+review.storeId);
    await buyer.getByTestId('market-offer-'+review.items[0].itemId).getByText('+',{exact:true}).click();
    await buyer.getByTestId('checkout-handover-choice').getByRole('button',{name:'كابتن بثواني',exact:true}).click();
    const savedPicker=buyer.getByTestId('checkout-saved-addresses');
@@ -835,7 +835,7 @@ async function verify() {
    assert.deepEqual(response.request().postDataJSON(),review);
    const order=await response.json();
    assert.equal(order.deliverySource,'bthwani');
-   await buyer.goto(url+'/?orders=1');
+   await coverage.checkpoint(buyer);await buyer.goto(url+'/?orders=1');
    const card=buyer.getByText('طلب رقم '+order.id,{exact:true}).locator('..');
    await card.getByText(source,{exact:true}).waitFor();
    await card.getByText('الدفع بالمحفظة',{exact:true}).click();
@@ -1044,7 +1044,7 @@ async function verify() {
    await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
    await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
    assert.equal(await destination.count(),0);
-   await courier.reload();
+   await coverage.checkpoint(courier);await courier.reload();
    await courier.getByText('لا توجد عروض الآن',{exact:true}).waitFor();
    await courier.getByText('لا توجد مهمة جارية',{exact:true}).waitFor();
    assert.equal(writes,1);
@@ -1141,7 +1141,7 @@ async function verify() {
   await customerTab('الرئيسية');
   await reopenStore();
   await expectStore();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await addOffer.click();
   // First lose the command before commit, then lose its committed response.
   // Both failures must retain one exact intent; the third action only reads.
@@ -1174,7 +1174,7 @@ async function verify() {
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   // A complete page reload loses all React memory. The next action must use
   // the server-owned attempt, not automatically repeat a command.
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   assert.equal(submissions,1);
   await buyer.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
@@ -1192,13 +1192,13 @@ async function verify() {
   await logoutWorkspace(buyer,'customer');
   await savedPanel.waitFor({state:'detached'});
   await signIn(captain);
-  await buyer.goto(url);
+  await coverage.checkpoint(buyer);await buyer.goto(url);
   await buyer.getByText('المتاجر المتاحة',{exact:true}).waitFor();
   assert.equal(await buyer.getByText('متابعة الحجز السابق',{exact:true}).count(),0);
   assert.equal(submissions,1);
   await logoutWorkspace(buyer,'customer');
   await signIn(customer);
-  await buyer.goto(url);
+  await coverage.checkpoint(buyer);await buyer.goto(url);
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   assert.equal(submissions,1);
   console.log('PASS Customer account switch hides durable attempt and relogin restores original review');
@@ -1221,7 +1221,7 @@ async function verify() {
   await savedPanel.getByText('إنهاء المحاولة السابقة',{exact:true}).waitFor();
   assert.equal(submissions,1);
   await buyer.unroute(url+'/orders',rejectedResume);
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   console.log('PASS conflicting checkout retry offers explicit recovery without closing the attempt');
   const absent=observeReceipt();
@@ -1231,7 +1231,7 @@ async function verify() {
   await secondFailure;
   assert.ok(committed,'the second exact command must have committed before its reply was lost');
   assert.equal(submissions,2);
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText('متابعة الحجز السابق',{exact:true}).waitFor();
   assert.equal(submissions,2);
   const closePath=url+'/orders/checkout-attempt/'+intent.requestId+'/close';
