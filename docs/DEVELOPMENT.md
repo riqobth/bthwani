@@ -32,6 +32,17 @@ If a required gap remains, keep the capability open and continue ready work or
 record the specific blocker. Verify the applicable integrated acceptance
 before closing the owning issue.
 
+For material capability acceptance, the owning issue must link evidence for the
+selected reference decision, the implemented behavior and the affected consumer
+journey at the tested revision. Record what was reused, adapted, built or
+rejected and why. Where structural defects were found, link the correction and
+the verification of the replacement and retired paths. Verify relevant failure
+and recovery cases as well as the successful path. Missing, stale or failing
+mandatory evidence blocks acceptance. A report, code diff, green isolated test
+or status label cannot substitute for integrated behavior. Reuse valid evidence
+and record non-applicability with a reason. Do not require this material-work
+record for routine edits already covered by the existing evidence.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.
