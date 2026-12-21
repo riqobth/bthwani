@@ -20,3 +20,10 @@
    - In `fulfillment.transition`, only `target_captain_id` may `claim` or `decline` a targeted `offered` delivery.
    - On `claim`, clears `target_captain_id`, sets `captain_id`, and rechecks eligibility/availability/safety hold.
    - On `decline` (targeted `offered` -> `withdrawn`) or expiry, the Merchant may select another eligible Captain (`offer_to_bthwani_captain`) or return to automatic distribution (`reoffer_automatic`).
+
+## Recovery readback
+
+The Store order projection exposes a withdrawn delivery after a Captain declines.
+The Merchant can select another eligible Captain or return the order to automatic
+distribution. Other audience projections retain their existing visibility.
+Verify the Store readback and both recovery controls against the owning functions.

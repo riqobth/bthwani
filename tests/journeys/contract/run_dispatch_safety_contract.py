@@ -23,13 +23,13 @@ from harness import RuntimeHarness, redact_diagnostic  # noqa: E402
 def main() -> int:
     worktree = pathlib.Path(os.environ.get("BTHWANI_WORKTREE", ROOT)).resolve()
     with RuntimeHarness(worktree, tmpfs=True) as h:
-        def browser(role, identity, context="", order_id=0):
+        def browser(role, identity, context="", order_id=0, action=""):
             if os.environ.get("BTHWANI_BROWSER") != "1":
                 return
             result = subprocess.run(
                 [os.environ.get("BTHWANI_NODE", "node"),
                  str(ROOT / "tests/journeys/contract/dispatch-safety-browser.cjs")],
-                input=json.dumps([h.url, role, [identity.email, identity.password], context, order_id]),
+                input=json.dumps([h.url, role, [identity.email, identity.password], context, order_id, action]),
                 text=True, timeout=110, check=False, capture_output=True,
             )
             if result.returncode:
@@ -137,7 +137,6 @@ def main() -> int:
         s_op, op_holds = h.call("/operator/fleet/vehicle-safety-holds?captainPersonId=5", headers=op.headers)
         h.check("Operator filters safety holds by captainPersonId", s_op == 200 and len(op_holds) == 1 and op_holds[0]["id"] == hold_id)
 
-        browser("operator", op)
         browser("captain", cap_b, "held")
 
         h.stage = "merchant-candidates"
@@ -200,6 +199,11 @@ def main() -> int:
         h.check("Captain A declines targeted offer", s_dec == 200 and dec_res["revision"] == str(rev + 1))
         rev = int(dec_res["revision"])
 
+        store_status, store_orders = h.call(f"/stores/{store_id}/orders", headers=owner.headers)
+        h.check("Merchant sees withdrawn offer after decline",
+                store_status == 200 and any(o["id"] == order_id and o.get("deliveryStatus") == "withdrawn"
+                                            for o in store_orders))
+
         # Release Captain B's safety hold
         if os.environ.get("BTHWANI_BROWSER") == "1":
             release = browser("operator", op, "release")
@@ -218,12 +222,14 @@ def main() -> int:
         h.check("Operator releases safety hold", s_rel == 200 and released["active"] is False)
 
         # Return order to automatic distribution
-        s_auto, auto_res = h.call(
-            f"/stores/{store_id}/orders/{order_id}/reoffer-automatic",
-            "POST",
-            {"revision": rev},
-            headers=owner.headers,
-        )
+        if os.environ.get("BTHWANI_BROWSER") == "1":
+            auto_res = browser("merchant", owner, "Dispatch Store", order_id, "automatic")
+            s_auto = 200
+        else:
+            s_auto, auto_res = h.call(
+                f"/stores/{store_id}/orders/{order_id}/reoffer-automatic",
+                "POST", {"revision": rev}, headers=owner.headers,
+            )
         h.check("Merchant returns order to automatic distribution", s_auto == 200 and auto_res["revision"] == rev + 1)
         rev = auto_res["revision"]
 

@@ -104,6 +104,17 @@ BEGIN
     -- cap_a declines the targeted offer (consent preserved)
     rev := fulfillment.transition(cap_a, ord, rev, 'decline', NULL);
     ASSERT rev > 0;
+    IF EXISTS (SELECT 1 FROM public.goose_db_version WHERE version_id=181 AND is_applied) THEN
+        ASSERT EXISTS (SELECT 1 FROM commerce.store_orders WHERE provider_subject=owner_u AND id=ord AND delivery_status='withdrawn'),
+            'Store must see the withdrawn delivery for recovery';
+        ASSERT NOT EXISTS (SELECT 1 FROM commerce.customer_orders WHERE id=ord AND delivery_status='withdrawn'),
+            'Store recovery state must not change the Customer projection';
+        ASSERT NOT EXISTS (SELECT 1 FROM commerce.store_orders WHERE provider_subject=cust AND id=ord),
+            'Customer must not see Store order projection';
+    ELSE
+        ASSERT NOT EXISTS (SELECT 1 FROM commerce.store_orders WHERE provider_subject=owner_u AND id=ord AND delivery_status='withdrawn'),
+            'Historical Store projection must retain its original visibility';
+    END IF;
 
     -- Merchant returns to automatic distribution via reoffer_automatic
     EXECUTE 'SET LOCAL ROLE scope_runtime';

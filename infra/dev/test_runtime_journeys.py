@@ -13,6 +13,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "apps/captain/src/features/fleet/VehicleSafetyHoldsPanel.tsx",
                      "apps/operator/src/features/fleet/VehicleSafetyHoldsPanel.tsx",
                      "backend/database/migrations/00180_captain_board_targeted_flag.sql",
+                     "backend/database/migrations/00181_store_withdrawn_delivery.sql",
                      "tests/journeys/contract/dispatch-safety-browser.cjs"):
             self.assertIn("dispatch-safety", select([path]))
 

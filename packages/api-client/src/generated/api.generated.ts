@@ -4123,7 +4123,7 @@ export interface components {
             commissionBps: number;
         };
         /** @enum {string} */
-        DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered" | "expired";
+        DeliveryStatus: "offered" | "assigned" | "authorized" | "picked_up" | "delivered" | "expired" | "withdrawn";
         DeliveryInput: {
             /** @enum {string} */
             action: "request" | "claim" | "decline" | "pickup" | "receive" | "withdraw";

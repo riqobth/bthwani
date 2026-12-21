@@ -33121,7 +33121,8 @@
           "authorized",
           "picked_up",
           "delivered",
-          "expired"
+          "expired",
+          "withdrawn"
         ]
       },
       "DeliveryInput": {

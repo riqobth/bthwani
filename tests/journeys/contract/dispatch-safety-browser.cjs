@@ -7,7 +7,7 @@ const { readFileSync } = require('node:fs');
 const assert = require('node:assert/strict');
 
 async function verify() {
-  const [origin, role, [email, password], storeName, orderId] = JSON.parse(readFileSync(0, 'utf8'));
+  const [origin, role, [email, password], storeName, orderId, action] = JSON.parse(readFileSync(0, 'utf8'));
   const browser = await launchBrowser();
   const coverage = new BrowserCoverage();
   try {
@@ -52,14 +52,25 @@ async function verify() {
     } else if (role === 'merchant') {
       await openMerchantSection(page, 'الطلبات', storeName);
       const picker = page.getByTestId(`merchant-captain-picker-${orderId}`);
-      await picker.getByRole('button', { name: 'اختيار كابتن بثواني محدد' }).click();
-      const candidate = picker.getByRole('button', { name: /كابتن #4/ });
-      await candidate.click();
-      const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/offer-captain') && r.request().method() === 'POST');
-      await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
-      const response = await sent;
-      assert.equal(response.status(), 200);
-      console.log(JSON.stringify(await response.json()));
+      if (action === 'automatic') {
+        await picker.getByRole('button', { name: 'اختيار كابتن بثواني محدد' }).click();
+        await picker.getByRole('button', { name: /كابتن #4/ }).waitFor();
+        await picker.getByRole('button', { name: 'إغلاق اختيار الكابتن' }).click();
+        const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/reoffer-automatic') && r.request().method() === 'POST');
+        await picker.getByRole('button', { name: 'العودة للتوزيع التلقائي' }).click();
+        const response = await sent;
+        assert.equal(response.status(), 200);
+        console.log(JSON.stringify(await response.json()));
+      } else {
+        await picker.getByRole('button', { name: 'اختيار كابتن بثواني محدد' }).click();
+        const candidate = picker.getByRole('button', { name: /كابتن #4/ });
+        await candidate.click();
+        const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/offer-captain') && r.request().method() === 'POST');
+        await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
+        const response = await sent;
+        assert.equal(response.status(), 200);
+        console.log(JSON.stringify(await response.json()));
+      }
     } else if (role === 'captain' && storeName === 'held') {
       await button('المركبة').click();
       await page.getByText('موقوفة بقرار سلامة', { exact: true }).waitFor();

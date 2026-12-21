@@ -318,6 +318,11 @@ test('store orders and merchant wallets validate contract and actions',async()=>
   const assigned={...order,status:'ready',revision:'5',deliveryStatus:'assigned'};
   fixture([assigned]);
   assert.deepEqual(await client('native').storeOrders(native,7),[assigned]);
+  const withdrawn={...assigned,deliveryStatus:'withdrawn'};
+  fixture([withdrawn]);
+  assert.deepEqual(await client('native').storeOrders(native,7),[withdrawn]);
+  fixture([{...withdrawn,status:'completed'}]);
+  await assert.rejects(client('native').storeOrders(native,7),rejected(503));
   fixture([{...assigned,deliveryStatus:'delivered'}]);
   await assert.rejects(client('native').storeOrders(native,7),rejected(503));
   const authorized={...assigned,revision:'6',deliveryStatus:'authorized'};

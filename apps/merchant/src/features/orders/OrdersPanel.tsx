@@ -39,7 +39,8 @@ const statusLabel: Record<Order['status'], string> = {
 };
 
 const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
- expired: 'انتهت مهلة العرض. بانتظار اختيار العميل.',
+ expired: 'انتهت مهلة العرض. يمكنك إعادة توزيع المهمة.',
+ withdrawn: 'تم سحب العرض. يمكنك اختيار كابتن آخر أو إعادة التوزيع التلقائي.',
  offered: 'بانتظار قبول كابتن',
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
@@ -184,7 +185,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {order.deliveryStatus === 'authorized' ? (
         <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
-       {order.status === 'ready' && order.deliveryStatus === 'expired' && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
+       {order.status === 'ready' && (order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
         <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
        ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (

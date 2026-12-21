@@ -119,7 +119,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
         >
           {open ? 'إغلاق اختيار الكابتن' : 'اختيار كابتن بثواني محدد'}
         </Button>
-        {order.deliveryStatus === 'expired' ? (
+        {(order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') ? (
           <Button
             compact
             variant="ghost"
