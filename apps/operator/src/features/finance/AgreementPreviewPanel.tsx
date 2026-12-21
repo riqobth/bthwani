@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Descriptions, Empty, Input, Select, Space, Typography } from 'antd';
+import { Alert, Button, Card, Empty, Form, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { parseIntegerInput, ServiceError, type Session, type StoreCommission, type SyntheticAgreementPreview, type productClient } from '@bthwani/api-client';
 
@@ -58,30 +58,33 @@ export function AgreementPreviewPanel({ client, session, stores, onUnauthorized,
   }
  }
  return <Card role="region" aria-label="معاينة الاتفاقيات التجريبية" size="small" title="معاينة الاتفاقيات التجريبية">
-  <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+  <Space orientation="vertical" size="middle" style={{ width: '100%', minWidth: 0 }}>
    <Typography.Text type="secondary">قارن توزيع مبلغ افتراضي على النسخ الموجودة. يُستخدم العدد نفسه بوحدات كل عملة دون تحويل. لا تنشئ المعاينة طلبًا أو قيدًا أو موافقة.</Typography.Text>
-   <Space wrap align="start">
-    <div><label htmlFor="agreement-preview-store">المتجر</label><br/>
+   <Form className="operator-form-grid" layout="vertical" onFinish={() => void preview()}>
+    <Form.Item label="المتجر" htmlFor="agreement-preview-store" required>
      <Select id="agreement-preview-store" showSearch optionFilterProp="label" placeholder="اختر متجرًا" value={store}
-      style={{ minWidth: 200 }} options={stores.map(s => ({ value: s.storeId, label: `${s.storeName} · ${s.storeId}` }))}
-      onChange={v => { clear(); setStore(v); }}/></div>
-    <div><label htmlFor="agreement-preview-amount">المبلغ بوحدات العملة الصغرى</label><br/>
+      options={stores.map(s => ({ value: s.storeId, label: `${s.storeName} · ${s.storeId}` }))}
+      onChange={v => { clear(); setStore(v); }}/></Form.Item>
+    <Form.Item label="المبلغ بوحدات العملة الصغرى" htmlFor="agreement-preview-amount" required>
      <Input id="agreement-preview-amount" dir="ltr" inputMode="numeric" value={amount}
       status={total === null ? 'error' : undefined} onChange={e => { clear(); setAmount(e.target.value); }}/>
-     {total === null ? <Typography.Text type="danger">أدخل عددًا صحيحًا غير سالب.</Typography.Text> : null}</div>
-    <Button type="primary" loading={busy} disabled={store === undefined || total === null} onClick={() => void preview()}>عرض المعاينة</Button>
-   </Space>
+     {total === null ? <Typography.Text type="danger">أدخل عددًا صحيحًا غير سالب.</Typography.Text> : null}</Form.Item>
+    <Form.Item><Button type="primary" htmlType="submit" loading={busy} disabled={store === undefined || total === null}>عرض المعاينة</Button></Form.Item>
+   </Form>
    {error ? <Alert type="error" showIcon title={error}/> : null}
    {rows?.length === 0 ? <Empty description="لا توجد نسخ اتفاقيات تجريبية لهذا المتجر."/> : null}
    {rows?.map(({version: v, totalMinor, commissionMinor, merchantMinor}) => <Card key={v.versionId} size="small" title={`${v.currency} · ${(v.commissionBps / 100).toFixed(2)}%`}>
-    <Descriptions size="small" column={{xs: 1, sm: 2}} items={[
+    <dl className="operator-form-grid" style={{ margin: 0, alignItems: 'start', overflowWrap: 'anywhere' }}>{[
      {key:'period',label:'فترة السريان بتوقيت عدن',children:`${dateLabel(v.effectiveFrom)} – ${dateLabel(v.effectiveUntil)}`},
      {key:'state',label:'الأدلة',children:`${v.consented ? 'موافقة مسجلة' : 'بانتظار الموافقة'} · ${v.reviewed ? 'مراجعة مسجلة' : 'لم تراجع'} · ${v.scheduled ? 'مجدولة' : 'غير مجدولة'}`},
      {key:'total',label:'الإجمالي بالوحدات الصغرى',children:totalMinor.toLocaleString('ar')},
      {key:'fee',label:'العمولة بالوحدات الصغرى',children:commissionMinor.toLocaleString('ar')},
      {key:'net',label:'صافي التاجر بالوحدات الصغرى',children:merchantMinor.toLocaleString('ar')},
      {key:'id',label:'النسخة',children:<span dir="ltr" style={{overflowWrap:'anywhere'}}>{v.versionId}</span>},
-    ]}/>
+    ].map(({key,label,children}) => <div key={key} style={{ minWidth: 0 }}>
+     <dt><Typography.Text type="secondary">{label}</Typography.Text></dt>
+     <dd style={{ margin: 0 }}>{children}</dd>
+    </div>)}</dl>
    </Card>)}
   </Space>
  </Card>;

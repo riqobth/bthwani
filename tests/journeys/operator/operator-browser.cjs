@@ -396,6 +396,12 @@ async function verify() {
    const storeId=nonOperatorCreds;
    await openOperatorSection(page,'دفتر الأستاذ');
    const panel=page.getByRole('region',{name:'معاينة الاتفاقيات التجريبية'});
+   const verifyPreviewWidth=async(width)=>{
+    await page.setViewportSize({width,height:800});
+    const geometry=await panel.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:[...el.querySelectorAll('*')].filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+1).slice(0,12).map(n=>({tag:n.tagName,cls:String(n.className).slice(0,100),client:n.clientWidth,scroll:n.scrollWidth}))}));
+    assert.ok(geometry.scroll<=geometry.client+1&&geometry.document<=geometry.viewport+1,'Preview must fit width '+width+' '+JSON.stringify(geometry));
+   };
+   await verifyPreviewWidth(320);
    const store=panel.getByRole('combobox',{name:'المتجر'});
    await store.fill('متجر سريع');
    await page.getByRole('option',{name:new RegExp('· '+storeId+'$')}).waitFor({state:'attached'});
@@ -413,15 +419,13 @@ async function verify() {
    await show.click();
    await panel.getByRole('alert').waitFor();
    assert.equal(await amount.inputValue(),'١٠٠٠٠');
+   await verifyPreviewWidth(320);
    await show.click();
    await panel.getByText('YER · 4.00%',{exact:true}).waitFor();
    await panel.getByText((400).toLocaleString('ar'),{exact:true}).waitFor();
    await panel.getByText((9600).toLocaleString('ar'),{exact:true}).waitFor();
    if(process.env.BTHWANI_PREVIEW_SCREENSHOT)await panel.screenshot({path:process.env.BTHWANI_PREVIEW_SCREENSHOT});
-   for(const width of [320,390,1024]){
-    await page.setViewportSize({width,height:800});
-    assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Preview must fit width '+width);
-   }
+   for(const width of [1024,320,390,1280,320])await verifyPreviewWidth(width);
    await amount.fill('0');
    assert.equal(await panel.getByText('YER · 4.00%',{exact:true}).count(),0);
    await show.click();
