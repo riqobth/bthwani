@@ -84,6 +84,31 @@ BEGIN
     ASSERT job.token='captain_token_1234567890';
     PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000035',job.token,'sent');
     ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000036'));
+
+    -- Stale lease fencing and invalid-token rotation protection.
+    ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','merchant_token_rotated_1234')=200;
+    msg := commerce.send_order_message(cust,bthwani_order,NULL,'89930000-0000-4000-8000-000000000041','رسالة ثالثة');
+    ASSERT msg->>'id' IS NOT NULL;
+    SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000042');
+    ASSERT job.token='merchant_token_rotated_1234';
+    -- Wrong lease must not finish or delete the active device.
+    PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000099',job.token,'invalid');
+    -- Invalid outcome for a previous token must not delete the rotated token.
+    PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000042','merchant_token_1234567890','invalid');
+    -- Refreshing the job after invalid old token keeps the rotated device registered.
+    msg := commerce.send_order_message(cust,bthwani_order,NULL,'89930000-0000-4000-8000-000000000043','رسالة رابعة');
+    ASSERT msg->>'id' IS NOT NULL;
+    SELECT * INTO STRICT job FROM notifications.claim_android('89910000-0000-4000-8000-000000000044');
+    ASSERT job.token='merchant_token_rotated_1234';
+    -- Matching invalid token removes the device and drops queued delivery.
+    PERFORM notifications.finish_android(job.job_id,'89910000-0000-4000-8000-000000000044',job.token,'invalid');
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000045'));
+    -- Re-registering with the same token for another account must not inherit queued events.
+    ASSERT notifications.register_android(merch,'89920000-0000-4000-8000-000000000030','merchant','shared_device_token_123456')=200;
+    msg := commerce.send_order_message(cust,bthwani_order,NULL,'89930000-0000-4000-8000-000000000046','رسالة قبل التبديل');
+    ASSERT msg->>'id' IS NOT NULL;
+    ASSERT notifications.register_android(cust,'89930000-0000-4000-8000-000000000047','customer','shared_device_token_123456')=200;
+    ASSERT NOT EXISTS(SELECT FROM notifications.claim_android('89910000-0000-4000-8000-000000000048'));
 END;
 $$;
 ROLLBACK;

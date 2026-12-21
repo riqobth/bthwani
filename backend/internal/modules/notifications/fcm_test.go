@@ -49,3 +49,21 @@ func TestFCMRejectsInvalidProject(t *testing.T) {
 		}
 	}
 }
+
+func TestFCMRetriesOnCanceledContextAndRedirect(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/other", http.StatusFound)
+	}))
+	defer server.Close()
+	client := server.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	f := FCM{endpoint: server.URL, client: client}
+	if got := f.send(context.Background(), "test_token_1234567890"); got != "retry" {
+		t.Fatalf("redirect: got %s want retry", got)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := f.send(ctx, "test_token_1234567890"); got != "retry" {
+		t.Fatalf("canceled: got %s want retry", got)
+	}
+}
