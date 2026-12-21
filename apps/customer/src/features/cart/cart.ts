@@ -34,6 +34,18 @@ export function editLine(cart:Cart,offer:Offer,raw:string):Cart{
 export function removeLine(cart:Cart,id:number):Cart{
  const next={...cart};delete next[id];return next;
 }
+// A recovered attempt can outlive edits to the current cart. Retire only the
+// exact reviewed basket; a changed basket belongs to the customer’s next review.
+export function retireReviewedCart(cart:Cart,items:ReviewedCheckout['items']):Cart{
+ const lines=Object.values(cart);
+ if(lines.length!==items.length||!lines.every(line=>{
+  const item=items.find(entry=>entry.itemId===line.itemId);
+  return item&&draftQuantity(line)===item.quantity&&line.expected.title===item.expected.title&&
+   line.expected.unit===item.expected.unit&&line.expected.priceMinor===item.expected.priceMinor&&
+   line.expected.currency===item.expected.currency;
+ }))return cart;
+ return {};
+}
 export function reviewLine(cart:Cart,offer:Offer):Cart{
  const line=cart[offer.id];
  return line?{...cart,[offer.id]:{...line,expected:expectedOffer(offer)}}:cart;

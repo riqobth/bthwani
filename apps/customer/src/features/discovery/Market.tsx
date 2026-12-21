@@ -7,7 +7,7 @@ import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
 import { router,useGlobalSearchParams } from 'expo-router';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { draftQuantity,editLine,removeLine,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
+import { draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import { BasketReview } from '../checkout/BasketReview';
@@ -138,13 +138,18 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
    // The order is authoritative. Failure to acknowledge attempt closure cannot
    // undo it or keep its submitted basket available for a new purchase.
-   const retiredCart=updateCart(body.storeId,()=>({}));router.replace('/');
+   let changedCart=false;
+   const retiredCart=updateCart(body.storeId,current=>{
+    const next=retireReviewedCart(current,reviewed.items);
+    changedCart=next===current&&Object.keys(current).length>0;
+    return next;
+   });router.replace('/');
    setRefresh(n=>n+1);
    const confirmed='تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
    if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
    try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
    catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
-   return confirmed;
+   return changedCart?confirmed+' أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.':confirmed;
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  // Opening the cart tab starts from the cart overview.
@@ -221,7 +226,6 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   {confirmClose?<Stack gap="sm">
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
-    if(!updateCart(retry.storeId,()=>({})))return 'تعذّر حذف مسودة السلة من هذا الجهاز. أبقينا المحاولة للاسترجاع.';
     await client.closeCheckoutAttempt(session,retry.requestId);
     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
