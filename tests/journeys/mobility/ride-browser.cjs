@@ -13,7 +13,18 @@ async function login(page,origin,credentials,role) {
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  if(role==='customer') await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+  if(role==='customer'){
+    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+    await page.getByTestId('customer-parcels-panel').waitFor();
+    await page.reload();
+    await page.getByTestId('customer-parcels-panel').waitFor();
+    assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
+    await page.getByRole('button',{name:'حسابي',exact:true}).first().click();
+    await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+    assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
+  }
   await page.getByTestId(`${role}-rides-panel`).waitFor();
 }
 
@@ -193,6 +204,15 @@ async function verify() {
     assert.equal(await buyer.getByLabel('عنوان الوصول',{exact:true}).inputValue(),'وجهة محفوظة للاختبار');
     await buyer.unroute('**/mobility/rides');
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
+    await buyer.getByRole('button',{name:'حسابي',exact:true}).first().click();
+    await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+    await buyer.getByLabel('البريد الإلكتروني',{exact:true}).waitFor();
+    for(const service of ['parcels','rides']){
+      await buyer.goto(customerOrigin+'/?'+service+'=1');
+      await buyer.getByLabel('كلمة المرور',{exact:true}).waitFor();
+      assert.equal(await buyer.getByTestId('customer-'+service+'-panel').count(),0);
+    }
+    console.log('PASS Customer logout protects both service routes');
   } finally {
     try{await coverage.finishAll()}finally{await browser.close()}
   }

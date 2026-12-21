@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { uuid } from 'expo';
-import { router } from 'expo-router';
 import {
   ServiceError,
   type ActiveServiceArea,
@@ -25,7 +24,7 @@ import {
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
@@ -48,7 +47,7 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
 
 type PendingRide = RequestRideInput & { requestId: string };
 
-function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
   const savedAddresses = useServiceAddresses(client, session);
@@ -387,23 +386,5 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
         {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض رحلات سابقة إضافية</Button> : null}
       </Card>
     </Stack>
-  );
-}
-
-export function CustomerRidesPage({ onLogout }: { onLogout: () => void }) {
-  const load = useCallback(async () => [true], []);
-  return (
-    <DeliveryBoard<boolean>
-      enrollmentRole="customer"
-      title="نقل الركاب"
-      subtitle="اطلب رحلتك وتابع حالتها بشكل مستقل عن طلبات المتاجر."
-      empty="خدمة نقل الركاب غير متاحة."
-      load={load}
-      onLogout={onLogout}
-      market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
-      render={([ready], _send, _busy, _commit, reader) =>
-        ready && reader.scope ? <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} /> : <EmptyState role="status" title="خدمة نقل الركاب غير متاحة." />
-      }
-    />
   );
 }

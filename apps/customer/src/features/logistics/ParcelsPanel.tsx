@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
 import { AppState } from 'react-native';
-import { router } from 'expo-router';
 import {
   ServiceError,
   formatMoney,
@@ -27,7 +26,7 @@ import {
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
@@ -42,7 +41,7 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
 };
 
 type PendingParcel = CreateParcelRequestInput & { requestId: string };
-function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [pending, setPending] = useState<PendingParcel>();
   const [checkpointId, setCheckpointId] = useState<string>();
   const [restoring, setRestoring] = useState(true);
@@ -439,23 +438,5 @@ function ParcelsContent({ client, session, scope }: { client: Client; session: S
         {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض طرود سابقة إضافية</Button> : null}
       </Card>
     </Stack>
-  );
-}
-
-export function CustomerParcelsPage({ onLogout }: { onLogout: () => void }) {
-  const load = useCallback(async () => [true], []);
-  return (
-    <DeliveryBoard<boolean>
-      enrollmentRole="customer"
-      title="خدمة الطرود"
-      subtitle="إرسال واستلام الطرود المستقلة من نقطة إلى نقطة."
-      empty="خدمة الطرود غير متاحة."
-      load={load}
-      onLogout={onLogout}
-      market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
-      render={([ready], _send, _busy, _commit, reader) =>
-        ready && reader.scope ? <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} /> : <EmptyState role="status" title="خدمة الطرود غير متاحة." />
-      }
-    />
   );
 }
