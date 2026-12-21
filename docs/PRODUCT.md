@@ -2,6 +2,15 @@
 
 This document owns durable product requirements and scope, not implementation status, a fixed backlog or approval of commercial terms. Discover actual capabilities from owning source, contracts, tests and runtime. Keep detailed executable rules and verification at their existing owners, not in parallel product engines or governance.
 
+The owner-approved behavioral decisions and their rationale are recorded in the
+[Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md), including its unnumbered
+decisions. Apply those details to the relevant product journeys and domain
+contracts. Historical implementation reports and reference comparisons in the
+audit do not establish current acceptance. Commercial terms, legal agreements,
+provider activation, spending and other protected decisions require the specific
+authorization identified in the audit. Resolve conflicting requirements at their
+owning documents.
+
 ## Product direction and reference scope
 
 BTHWANI is a new independent multi-service product for Yemen: commerce, restaurants, delivery/logistics, passenger transport and future services. Build in a new single product repository and independent architecture through AI-Native Greenfield Engineering. Greenfield describes the foundation, not a requirement to reinvent mature implementations. Select lawful solutions by responsibility, not by project name, inherited architecture or language.
