@@ -157,3 +157,18 @@ SELECT fulfillment.release_vehicle_safety_hold(
     sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(hold_id)::bigint,
     sqlc.arg(expected_revision)::bigint, sqlc.arg(release_note)::text
 )::jsonb AS hold;
+
+-- name: ListStoreBthwaniCandidates :one
+SELECT fulfillment.list_store_bthwani_candidates(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint)::jsonb AS candidates;
+
+-- name: OfferToBthwaniCaptain :one
+SELECT fulfillment.offer_to_bthwani_captain(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
+    sqlc.arg(expected)::bigint, sqlc.arg(selected_captain)::bigint
+)::bigint AS revision;
+
+-- name: ReofferAutomatic :one
+SELECT fulfillment.reoffer_automatic(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
+    sqlc.arg(expected)::bigint
+)::bigint AS revision;

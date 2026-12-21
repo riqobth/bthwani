@@ -301,6 +301,22 @@ func (q *Queries) ListCaptainVehicleDocuments(ctx context.Context, subject pgtyp
 	return documents, err
 }
 
+const listStoreBthwaniCandidates = `-- name: ListStoreBthwaniCandidates :one
+SELECT fulfillment.list_store_bthwani_candidates($1::uuid, $2::bigint)::jsonb AS candidates
+`
+
+type ListStoreBthwaniCandidatesParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+}
+
+func (q *Queries) ListStoreBthwaniCandidates(ctx context.Context, arg ListStoreBthwaniCandidatesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, listStoreBthwaniCandidates, arg.Subject, arg.TargetStore)
+	var candidates []byte
+	err := row.Scan(&candidates)
+	return candidates, err
+}
+
 const listStoreCaptains = `-- name: ListStoreCaptains :many
 SELECT person_id, active, captain_active
 FROM fulfillment.store_captains
@@ -337,6 +353,34 @@ func (q *Queries) ListStoreCaptains(ctx context.Context, arg ListStoreCaptainsPa
 		return nil, err
 	}
 	return items, nil
+}
+
+const offerToBthwaniCaptain = `-- name: OfferToBthwaniCaptain :one
+SELECT fulfillment.offer_to_bthwani_captain(
+    $1::uuid, $2::bigint, $3::bigint,
+    $4::bigint, $5::bigint
+)::bigint AS revision
+`
+
+type OfferToBthwaniCaptainParams struct {
+	Subject         pgtype.UUID
+	TargetStore     int64
+	TargetOrder     int64
+	Expected        int64
+	SelectedCaptain int64
+}
+
+func (q *Queries) OfferToBthwaniCaptain(ctx context.Context, arg OfferToBthwaniCaptainParams) (int64, error) {
+	row := q.db.QueryRow(ctx, offerToBthwaniCaptain,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.Expected,
+		arg.SelectedCaptain,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const operatorListVehicleDocuments = `-- name: OperatorListVehicleDocuments :one
@@ -581,6 +625,32 @@ func (q *Queries) ReleaseVehicleSafetyHold(ctx context.Context, arg ReleaseVehic
 	var hold []byte
 	err := row.Scan(&hold)
 	return hold, err
+}
+
+const reofferAutomatic = `-- name: ReofferAutomatic :one
+SELECT fulfillment.reoffer_automatic(
+    $1::uuid, $2::bigint, $3::bigint,
+    $4::bigint
+)::bigint AS revision
+`
+
+type ReofferAutomaticParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOrder int64
+	Expected    int64
+}
+
+func (q *Queries) ReofferAutomatic(ctx context.Context, arg ReofferAutomaticParams) (int64, error) {
+	row := q.db.QueryRow(ctx, reofferAutomatic,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOrder,
+		arg.Expected,
+	)
+	var revision int64
+	err := row.Scan(&revision)
+	return revision, err
 }
 
 const setCaptainAvailability = `-- name: SetCaptainAvailability :one

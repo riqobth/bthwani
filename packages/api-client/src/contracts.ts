@@ -201,3 +201,7 @@ export type MarketingDays=MarketingResults['days'];
 export type VehicleSafetyHold=components['schemas']['VehicleSafetyHold'];
 export type PlaceVehicleSafetyHoldInput=components['schemas']['PlaceVehicleSafetyHoldInput'];
 export type ReleaseVehicleSafetyHoldInput=components['schemas']['ReleaseVehicleSafetyHoldInput'];
+export type StoreBthwaniCaptainCandidate=components['schemas']['StoreBthwaniCaptainCandidate'];
+export type OfferOrderCaptainInput=components['schemas']['OfferOrderCaptainInput'];
+export type ReofferOrderAutomaticInput=components['schemas']['ReofferOrderAutomaticInput'];
+export type OrderRevisionReceipt=components['schemas']['OrderRevisionReceipt'];
