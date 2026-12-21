@@ -62,6 +62,16 @@ Close only after the applicable integrated evidence and review requirements
 in [Work and acceptance](#work-and-acceptance) are met. Record protected decisions
 separately from engineering work that can proceed independently.
 
+Keep a short current outcome summary at the owning issue when historical notes
+obscure the remaining work. Identify the relevant audit section, current source
+and evidence revision, already implemented scope, remaining acceptance checks,
+real blockers and the next ready action. Distinguish source inspection and
+checked specification tasks from executed tests and integrated acceptance.
+Update the summary when evidence changes. Preserve unique historical evidence
+and use existing domain issues for shared responsibilities. Rename misleading
+issue titles when their approved scope changes. Do not duplicate the audit as a
+second backlog or require a full audit for each change.
+
 Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
 
 - Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
