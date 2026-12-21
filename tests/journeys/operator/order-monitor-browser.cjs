@@ -71,10 +71,33 @@ async function verify(){
   await page.getByRole('button',{name:'بحث',exact:true}).click();
   await filteredRead;
   await page.route('**/public/stores/71/rating',r=>r.fulfill({json:{storeId:71,count:5,total:23}}));
+  const supportCase={id:99001,orderId:98021,subject:'بلاغ صنف ناقص',state:'open',
+   createdAt:'2026-12-20T10:00:00Z',latestMessageId:99002,resolution:null};
+  let supportRead='denied';
+  await page.route(/\/operator\/support\/cases\?/,r=>{
+   if(!new URL(r.request().url()).searchParams.has('orderId'))return r.continue();
+   assert.equal(new URL(r.request().url()).searchParams.get('orderId'),'98021');
+   if(supportRead==='denied')return r.fulfill({status:404});
+   if(supportRead==='error')return r.fulfill({status:503});
+   return r.fulfill({json:{items:[supportCase],more:false}});
+  });
+  await page.route('**/operator/support/cases/99001',r=>r.fulfill({json:{case:supportCase,items:[],more:false}}));
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('محجوز',{exact:true}).waitFor();
   await page.getByText('تقييم المتجر الحالي',{exact:true}).waitFor();
   await page.getByText(/من 5 · 5 تقييم/).waitFor();
+  await page.getByText('لا تتوفر صلاحية قراءة حالات الدعم.').waitFor();
+  supportRead='error';
+  await page.locator('.ant-drawer-close').click();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
+  await page.getByText('تعذر تحميل حالات الدعم.').waitFor();
+  supportRead='ready';
+  await page.getByRole('region',{name:'حالات دعم الطلب'}).getByRole('button',{name:'إعادة المحاولة'}).click();
+  await page.getByRole('button',{name:/بلاغ صنف ناقص/}).click();
+  assert.match(page.url(),/support\/99001/);
+  await page.getByText('بلاغ صنف ناقص · طلب 98021',{exact:true}).waitFor();
+  await page.goBack();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.route('**/operator/orders/unsettled',r=>r.fulfill({json:[
    {orderId:98021,storeId:71,currency:'YER',totalMinor:500,commissionBps:500}
   ]}));

@@ -7,6 +7,13 @@ from runtime_journeys import main, select
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_order_support_selects_support_journey(self):
+        for path in ("backend/database/migrations/00173_operator_order_support.sql",
+                     "backend/database/tests/operator_order_support.sql",
+                     "apps/operator/src/features/orders/OrderSupportContext.tsx",
+                     "tests/journeys/operator/order-monitor-browser.cjs"):
+            self.assertIn("support", select([path]))
+
     def test_parcel_expiry_selects_mobility_journey(self):
         for path in ("backend/database/migrations/00165_parcel_quote_expiry.sql",
                      "backend/database/tests/parcel_quote_expiry.sql",

@@ -14619,6 +14619,17 @@
         },
         "parameters": [
           {
+            "name": "orderId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "Exact order ID"
+          },
+          {
             "name": "before",
             "in": "query",
             "schema": {

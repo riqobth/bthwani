@@ -73,7 +73,7 @@ func cursor(r *http.Request, before *int64) (pgtype.Int8, bool) {
 	}
 	return pgtype.Int8{Int64: *before, Valid: true}, true
 }
-func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, before *int64, state string) {
+func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, before *int64, state string, order *int64) {
 	subject, ok := s.subject(w, r, operator)
 	if !ok {
 		return
@@ -86,11 +86,16 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 	var raw []byte
 	var err error
 	if operator {
-		if len(r.URL.Query()["state"]) > 1 || (state != "all" && state != "open" && state != "resolved" && state != "escalated") {
+		if len(r.URL.Query()["state"]) > 1 || len(r.URL.Query()["orderId"]) > 1 ||
+			(order != nil && !httpapi.ValidSafeID(*order)) || (state != "all" && state != "open" && state != "resolved" && state != "escalated") {
 			httpapi.WriteError(w, 400)
 			return
 		}
-		raw, err = s.queries.OperatorQueue(r.Context(), queries.OperatorQueueParams{Subject: subject, BeforeID: cut, FilterState: state})
+		if order != nil {
+			raw, err = s.queries.OperatorOrderQueue(r.Context(), queries.OperatorOrderQueueParams{Subject: subject, BeforeID: cut, TargetOrder: *order, FilterState: state})
+		} else {
+			raw, err = s.queries.OperatorQueue(r.Context(), queries.OperatorQueueParams{Subject: subject, BeforeID: cut, FilterState: state})
+		}
 	} else {
 		raw, err = s.queries.ListCases(r.Context(), queries.ListCasesParams{Subject: subject, AsOperator: false, BeforeID: cut})
 	}
@@ -100,7 +105,7 @@ func (s Support) list(w http.ResponseWriter, r *http.Request, operator bool, bef
 			return false
 		}
 		for i, c := range p.Items {
-			if !validCase(c) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
+			if !validCase(c) || (order != nil && c.OrderId != *order) || (operator && state != "all" && ((state == "escalated" && c.State != httpapi.SupportCaseStateOpen) || (state != "escalated" && string(c.State) != state))) || (before != nil && c.LatestMessageId >= *before) || (i > 0 && p.Items[i-1].LatestMessageId <= c.LatestMessageId) {
 				return false
 			}
 		}
@@ -179,14 +184,14 @@ func (s Support) reply(w http.ResponseWriter, r *http.Request, operator bool, id
 	respond(w, raw, err, messageResult)
 }
 func (s Support) ListCustomerSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListCustomerSupportCasesParams) {
-	s.list(w, r, false, p.Before, "all")
+	s.list(w, r, false, p.Before, "all", nil)
 }
 func (s Support) ListOperatorSupportCases(w http.ResponseWriter, r *http.Request, p httpapi.ListOperatorSupportCasesParams) {
 	state := "all"
 	if p.State != nil {
 		state = string(*p.State)
 	}
-	s.list(w, r, true, p.Before, state)
+	s.list(w, r, true, p.Before, state, p.OrderId)
 }
 func (s Support) ReadCustomerSupportCase(w http.ResponseWriter, r *http.Request, id int64, p httpapi.ReadCustomerSupportCaseParams) {
 	s.read(w, r, false, id, p.Before)

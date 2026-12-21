@@ -31,3 +31,7 @@ SELECT support.operator_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigi
 SELECT support.read_escalation(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint)::jsonb AS result;
 -- name: Escalate :one
 SELECT support.escalate(sqlc.arg(subject)::uuid,sqlc.arg(target)::bigint,sqlc.arg(request_key)::uuid,sqlc.arg(reason)::text)::jsonb AS result;
+
+-- name: OperatorOrderQueue :one
+SELECT support.operator_order_queue(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,
+ sqlc.arg(target_order)::bigint,sqlc.arg(filter_state)::text)::jsonb AS result;

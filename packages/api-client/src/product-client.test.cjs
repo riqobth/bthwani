@@ -1688,6 +1688,7 @@ test('support reads and receipts reject mismatched authority and invalid page bo
    ['another case',()=>api.supportCase(browser,9),{case:{...open,id:10},items:[],more:false}],
    ['private draft in an open case',()=>api.supportCases(browser),{items:[{...open,resolution:'Draft'}],more:false}],
    ['wrong queue state',()=>api.supportCases(browser,true,undefined,'resolved'),{items:[open],more:false}],
+   ['another order in filtered queue',()=>api.supportCases(browser,true,undefined,'all',12),{items:[open],more:false}],
    ['duplicate latest activity',()=>api.supportCases(browser),{items:[open,{...open,id:10}],more:false}],
    ['partial page with a next cursor',()=>api.supportNotes(browser,9),{items:[],more:true}],
    ['history repeats the cursor',()=>api.supportNotificationHistory(browser,11),{items:[{...notice,read:true}],more:false}],
@@ -1707,6 +1708,8 @@ test('support reads and receipts reject mismatched authority and invalid page bo
   }
   const blocked=fixture(null);
   await assert.rejects(api.supportCases(browser,false,undefined,'resolved'),rejected(400));
+  await assert.rejects(api.supportCases(browser,false,undefined,undefined,8),rejected(400));
+  await assert.rejects(api.supportCases(browser,true,undefined,'all',0),rejected(400));
   await assert.rejects(api.supportCase(browser,9,false,0),rejected(400));
   await assert.rejects(api.replySupportCase(browser,9,true,'not-a-request-id','Text'),rejected(400));
   assert.equal(blocked.length,0);

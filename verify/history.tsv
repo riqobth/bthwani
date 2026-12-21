@@ -30,3 +30,10 @@ ts	id	event	commit	hash	note	result
 2026-12-21T00:38:39Z	merchant-order-guidance	run	0b66d0c	c1ce57a695b46412	exit 0, 0.2 s	holds
 2026-12-21T00:38:41Z	merchant-order-guidance	mutate	0b66d0c	c1ce57a695b46412	killed 12, survived 0, invalid 0. 12 planted of 142 possible, seed 1. Report in verify/mutation/merchant-order-guidance.txt	killed 12 of 12
 2026-12-21T00:39:04Z	merchant-order-guidance	run	0b66d0c	c1ce57a695b46412	exit 0, 0.2 s	holds
+2026-12-21T00:50:59Z	operator-order-support	add	0f6a268	7f812ebcaab137ec	Operator support reads reject mismatched order scopes and invalid filters	unchecked
+2026-12-21T00:51:03Z	operator-order-support	run	0f6a268	7f812ebcaab137ec	exit 0, 6.3 s	holds
+2026-12-21T00:54:21Z	operator-order-support	amend	b23badc	660e4b9cc31a5cbe	was {"property":"Operator support reads reject mismatched order scopes and invalid filters","covers":"packages/api-client/src/operations/support.ts","command":"sh tests/journeys/merchant-store-access/qualification/verify-client.sh focused packages/api-client/src/product-client.test.cjs","level":"bounded"} evidence: Use a standalone scope predicate check because the full client test compilation requires ignored workspace dependencies unavailable in the mutation copy.	unchecked
+2026-12-21T00:54:21Z	operator-order-support	run	b23badc	660e4b9cc31a5cbe	exit 0, 0.2 s	holds
+2026-12-21T00:54:23Z	operator-order-support	mutate	b23badc	660e4b9cc31a5cbe	killed 8, survived 0, invalid 0. 8 planted of 9 possible, seed 1. Report in verify/mutation/operator-order-support.txt	killed 8 of 8
+2026-12-21T00:57:11Z	merchant-order-guidance	mutate	12972fe	c1ce57a695b46412	killed 12, survived 0, invalid 0. 12 planted of 142 possible, seed 1. Report in verify/mutation/merchant-order-guidance.txt	killed 12 of 12
+2026-12-21T00:57:12Z	merchant-order-guidance	run	12972fe	c1ce57a695b46412	exit 0, 0.3 s	holds

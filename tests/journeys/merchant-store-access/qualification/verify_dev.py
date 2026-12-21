@@ -948,6 +948,10 @@ try:
       results=list(pool.map(create,[payload,payload]))
      check('concurrent identical support creation returns one case',results[0]==results[1] and results[0][0]==200 and sql('SELECT count(*) FROM support.cases')=='1')
      case_id=results[0][1]['id']; path=base+'/'+str(case_id); op_path=op+'/'+str(case_id)
+     scoped=op+'?orderId='+str(order_id)
+     check('Operator order support is exact and authorized',get(scoped,c[1])[1]['items'][0]['id']==case_id and
+      get(op+'?orderId='+str(original[2]['id']),c[1])[1]['items']==[] and get(scoped,b[1])[0]==403 and
+      get(op+'?orderId=0',c[1])[0]==400 and get(op+'?orderId=1&orderId=2',c[1])[0]==400)
      check('conflicting create and foreign order are denied',create({**payload,'body':'تغيير'})[0]==409 and
       create({**payload,'orderId':original[2]['id'],'requestId':'f0830000-0000-4000-8000-000000000002'})[0]==404)
      check('case privacy and Operator authorization',get(path,c[1])[0]==404 and get(op_path,b[1])[0]==403 and
@@ -1065,6 +1069,8 @@ try:
      if os.environ.get('BTHWANI_BROWSER')=='1':
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
+      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
+       input=json.dumps([url,c[2:]]),text=True,timeout=90,check=True)
      return
     if mode=='order-history-browser':
      stage='focused Customer order history'

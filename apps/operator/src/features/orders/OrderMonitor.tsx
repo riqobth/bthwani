@@ -3,6 +3,7 @@ import {Alert,Button,Card,Descriptions,Drawer,Form,Input,Select,Space,Table,Tag,
 import {useSearchParams} from 'react-router';
 import {ServiceError,formatMoney,parseIntegerInput,type OperatorOrderMonitorFilters,
  type OperatorOrderMonitorRow,type OperatorOrderMonitorPage,type productClient,type Session} from '@bthwani/api-client';
+import {OrderSupportContext} from './OrderSupportContext';
 
 type Props={client:ReturnType<typeof productClient>;session:Session;mode:'orders'|'dispatch';active:boolean;
  onNavigate:(key:string,id?:number)=>void;onUnauthorized:()=>void;onForbidden:()=>void};
@@ -140,6 +141,8 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
+    {mode==='orders'?<OrderSupportContext key={selected.id} client={client} session={session} orderId={selected.id}
+     onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
     {mode==='orders'&&selected.status==='completed'?<Button onClick={()=>{setSelected(null);onNavigate('ledger',selected.id)}}>مراجعة تسوية الطلب</Button>:null}
     {mode==='orders'&&selected.handoverMethod==='delivery'?<Button onClick={()=>openDispatch(selected)}>عرض متابعة التوصيل</Button>:null}
    </Space>:null}

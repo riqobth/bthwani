@@ -13680,6 +13680,8 @@ export interface operations {
     ListOperatorSupportCases: {
         parameters: {
             query?: {
+                /** @description Exact order ID */
+                orderId?: number;
                 /** @description Exclusive latest message ID for activity ordering */
                 before?: number;
                 /** @description Filter the Operator queue by case state */

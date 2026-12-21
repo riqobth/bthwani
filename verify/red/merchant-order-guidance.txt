@@ -2,11 +2,11 @@
 # command: node --test apps/merchant/src/features/orders/order-priority.test.cjs
 # defect: apps/merchant/src/features/orders/order-priority.ts:7 condition: order.afterDeliveryReview&&!order.afterDeliveryReview.acknowledgedAt becomes true
 # exit: 1
-# digest: 482806cf39b049d4
+# digest: b0a0ce88f0871bf0
 FAIL  merchant-order-guidance. a planted defect made the check fail at apps/merchant/src/features/orders/order-priority.ts:7: condition: order.afterDeliveryReview&&!order.afterDeliveryReview.acknowledgedAt becomes true (exit 1)
-✖ prioritizes actionable orders without changing the server page (3.499436ms)
-✔ guidance follows the current order state and does not claim completion (0.427285ms)
-✔ delivery guidance distinguishes custody and unavailable next steps (0.218405ms)
+✖ prioritizes actionable orders without changing the server page (3.191092ms)
+✔ guidance follows the current order state and does not claim completion (0.504564ms)
+✔ delivery guidance distinguishes custody and unavailable next steps (0.301859ms)
 ℹ tests 3
 ℹ suites 0
 ℹ pass 2
@@ -14,15 +14,15 @@ FAIL  merchant-order-guidance. a planted defect made the check fail at apps/merc
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 137.087177
+ℹ duration_ms 152.78731
 
 ✖ failing tests:
 
 test at apps/merchant/src/features/orders/order-priority.test.cjs:7:1
-✖ prioritizes actionable orders without changing the server page (3.499436ms)
+✖ prioritizes actionable orders without changing the server page (3.191092ms)
   AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
   + actual - expected
-
+  
     [
       6,
       5,
@@ -33,7 +33,7 @@ test at apps/merchant/src/features/orders/order-priority.test.cjs:7:1
   -   8,
   -   9
     ]
-
+  
       at TestContext.<anonymous> (<project>/apps/merchant/src/features/orders/order-priority.test.cjs:13:9)
       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
       at Test.run (node:internal/test_runner/test:1432:25)
