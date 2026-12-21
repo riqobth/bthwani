@@ -1721,12 +1721,28 @@ try:
           call(url,rides,'POST',temporary_ride,token(customer))[0]==201)
     st,original=call(url,parcels,'POST',temporary_parcel,token(customer))
     check('active area parcel has a durable receipt',st==201)
+    eligibility_parcels=[]
+    for key in ('13200000-0000-4000-8000-000000000005','13200000-0000-4000-8000-000000000006'):
+     status,item=call(url,parcels,'POST',{**temporary_parcel,'requestId':key},token(customer))
+     assert status==201
+     status,item=call(url,f"/operator/logistics/parcels/{item['id']}/status",'POST',
+       {'revision':1,'status':'quoted','quoteMinor':1500,'quoteCurrency':'YER','operatorNote':''},token(operator))
+     assert status==200
+     eligibility_parcels.append(item)
+    approval_path=lambda item:f"{parcels}/{item['id']}/approve-quote"
+    status,approved=call(url,approval_path(eligibility_parcels[1]),'POST',{'revision':2},token(customer))
+    check('active area permits parcel approval',status==200 and approved['revision']==3)
     st,_=call(url,f"/operator/service-areas/{area['id']}",'PUT',
               {'name':area['name'],'active':False,'revision':area['revision']},token(operator))
     check('retired area blocks new requests while exact parcel replay survives',
           st==200 and call(url,rides,'POST',temporary_ride,token(customer))[0]==400 and
           call(url,parcels,'POST',{**temporary_parcel,'requestId':'13200000-0000-4000-8000-000000000003'},token(customer))[0]==400 and
           call(url,parcels,'POST',temporary_parcel,token(customer))==(201,original))
+    check('retired area blocks new approval and assignment while preserving approval replay',
+          call(url,approval_path(eligibility_parcels[0]),'POST',{'revision':2},token(customer))[0]==409 and
+          call(url,approval_path(eligibility_parcels[1]),'POST',{'revision':2},token(customer))==(200,approved) and
+          call(url,f"/captain/parcels/{approved['id']}/transition",'POST',{'revision':3,'action':'accept'},token(operator))[0]==409 and
+          get(f"{parcels}/submissions/13200000-0000-4000-8000-000000000006",customer)==(200,approved))
     check('unknown areas cannot create requests',
           call(url,rides,'POST',{**ride,'pickupAreaId':9007199254740991},token(customer))[0]==400 and
           call(url,parcels,'POST',{**parcel,'requestId':'13200000-0000-4000-8000-000000000004','pickupAreaId':9007199254740991},token(customer))[0]==400)

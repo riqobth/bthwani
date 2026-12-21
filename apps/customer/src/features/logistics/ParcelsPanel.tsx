@@ -251,7 +251,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setNotice('تمت الموافقة على عرض السعر.');
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        await load('تغيّر عرض السعر. راجع العرض المحدّث قبل الموافقة.');
+        await load('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.');
       } else {
         try {
           const page = await fetchPage({id:row.id});

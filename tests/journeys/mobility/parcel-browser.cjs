@@ -190,7 +190,7 @@ async function verify(){
   const staleApproval=buyer.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+second.id+'/approve-quote'));
   await customerCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
   assert.equal((await staleApproval).status(),409);
-  await buyer.getByText('تغيّر عرض السعر. راجع العرض المحدّث قبل الموافقة.',{exact:true}).waitFor();
+  await buyer.getByText('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.',{exact:true}).waitFor();
   await customerCard.getByText('عرض السعر: 25.00 YER',{exact:true}).waitFor();
   let approvals=0;
   await buyer.route(approvalPath,async route=>{
