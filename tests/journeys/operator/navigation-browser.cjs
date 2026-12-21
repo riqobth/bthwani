@@ -29,7 +29,7 @@ async function verify(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
   await openOperatorSection(page,'نظرة عامة على التسويق');
   await page.getByText('الحملات الجارية',{exact:true}).waitFor();
   await page.getByRole('button',{name:'تثبيت القسم',exact:true}).click();
@@ -76,7 +76,7 @@ async function verify(){
   await openOperatorSection(page,'نظرة عامة على التسويق');
   await page.locator('.ant-card').filter({hasText:'حملات مجدولة'}).getByRole('button',{name:'عرض الحملات'}).click();
   assert.match(page.url(),/state=scheduled/);
-  await openOperatorSection(page,'مراجعة المتاجر');
+  await openOperatorSection(page,'اعتماد المتاجر');
   await page.route('**/operator/store-submissions',r=>r.fulfill({status:503}));
   await page.getByRole('button',{name:'تحديث القائمة'}).click();
   await page.getByText('تعذر تحميل طلبات مراجعة المتاجر.',{exact:true}).waitFor();

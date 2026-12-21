@@ -88,6 +88,7 @@ type Props = {
   storeTarget?: {id:number};
   storeReviewTarget?: number;
   storeReviewNavigationKey: string;
+  ledgerOrderId?: number;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number)=>void;
   onReload: () => Promise<void>;
@@ -103,6 +104,7 @@ export function OperatorPanels({
   storeTarget,
   storeReviewTarget,
   storeReviewNavigationKey,
+  ledgerOrderId,
   supportTarget,
   onNavigate,
   onReload,
@@ -114,7 +116,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -126,11 +128,11 @@ export function OperatorPanels({
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
           {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue}/>},
           {
             key: "stores",
-            label: "مراجعة المتاجر",
+            label: "اعتماد المتاجر",
             children: (
               <StoreReviewQueue
                 key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
@@ -161,7 +163,7 @@ export function OperatorPanels({
           },
           {
             key: "merchants",
-            label: "إدارة التجار",
+            label: "حسابات التجار",
             children: (
               <MerchantAdmissionPanel
                 client={client}
@@ -227,6 +229,8 @@ export function OperatorPanels({
               <LedgerOverviewPanel
                 client={client}
                 session={BROWSER_SESSION}
+                active={activeKey==="ledger"}
+                orderId={ledgerOrderId}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />

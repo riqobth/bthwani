@@ -15,10 +15,11 @@ async function run(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await openMerchantSection(page,'الطلبات');
   const priority=page.getByRole('button',{name:'الأولوية في الصفحة',exact:true});
-  await priority.click();
   assert.equal(await priority.getAttribute('aria-pressed'),'true');
   await priority.click();
   assert.equal(await priority.getAttribute('aria-pressed'),'false');
+  await priority.click();
+  assert.equal(await priority.getAttribute('aria-pressed'),'true');
   console.log('Merchant order priority control passed');
  }finally{await browser.close()}
 }

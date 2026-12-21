@@ -30,6 +30,25 @@ function filtersFromQuery(query:string,mode:Props['mode']):OperatorOrderMonitorF
  }
  return f;
 }
+// Public ratings are read from Discovery only when a detail is opened.
+// An unavailable rating must never be presented as a zero rating.
+function StoreRating({client,id}:{client:Props['client'];id:number}){
+ const [rating,setRating]=useState<{count:number;total:number}|null>(null);
+ const [failed,setFailed]=useState(false);
+ const [readAt,setReadAt]=useState<string>();
+ const [attempt,setAttempt]=useState(0);
+ useEffect(()=>{
+  void attempt;
+  let active=true;setRating(null);setFailed(false);
+  void client.storeRating(id).then(value=>{if(active){setRating(value);setReadAt(new Date().toISOString())}},()=>{if(active)setFailed(true)});
+  return ()=>{active=false};
+ },[client,id,attempt]);
+ if(failed)return <Space>غير متاح <Button size="small" onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button></Space>;
+ if(!rating)return <span role="status">جارٍ التحميل…</span>;
+ if(!rating.count)return <>لا توجد تقييمات منشورة</>;
+ return <Space orientation="vertical" size={0}><span>{new Intl.NumberFormat('ar',{maximumFractionDigits:1}).format(rating.total/rating.count)} من 5 · {rating.count} تقييم</span>
+  {readAt?<Typography.Text type="secondary">آخر قراءة {date(readAt)}</Typography.Text>:null}</Space>;
+}
 export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthorized,onForbidden}:Props){
  const [params,setParams]=useSearchParams();
  const query=params.toString();
@@ -112,6 +131,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    {selected?<Space orientation="vertical" style={{width:'100%'}}>
     <Descriptions column={1} items={[
      {key:'store',label:'المتجر',children: selected.storeName+' · #'+selected.storeId},
+     {key:'rating',label:'تقييم المتجر الحالي',children:<StoreRating key={selected.storeId} client={client} id={selected.storeId}/>},
      {key:'status',label:'الحالة',children:labels[selected.status]},
      {key:'date',label:'تاريخ الإنشاء',children:date(selected.createdAt)},
      {key:'total',label:'المبلغ',children:formatMoney(selected.totalMinor,selected.currency)},
@@ -120,6 +140,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
      ...(selected.handoverMethod==='delivery'?[{key:'stage',label:'مرحلة التوصيل',children:labels[selected.deliveryStage??'unassigned']},
       {key:'captain',label:'الكابتن',children:selected.captainId?'#'+selected.captainId:'غير مسند'}]:[]),
     ]}/>
+    {mode==='orders'&&selected.status==='completed'?<Button onClick={()=>{setSelected(null);onNavigate('ledger',selected.id)}}>مراجعة تسوية الطلب</Button>:null}
     {mode==='orders'&&selected.handoverMethod==='delivery'?<Button onClick={()=>openDispatch(selected)}>عرض متابعة التوصيل</Button>:null}
    </Space>:null}
   </Drawer>

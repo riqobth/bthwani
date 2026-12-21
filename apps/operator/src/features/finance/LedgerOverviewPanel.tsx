@@ -24,6 +24,8 @@ type OperatorClient = ReturnType<typeof productClient>;
 interface LedgerOverviewPanelProps {
   client: OperatorClient;
   session: Session;
+  active: boolean;
+  orderId?: number;
   onUnauthorized: () => void;
   onForbidden: () => void;
 }
@@ -31,6 +33,8 @@ interface LedgerOverviewPanelProps {
 export function LedgerOverviewPanel({
   client,
   session,
+  active,
+  orderId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
@@ -41,6 +45,9 @@ export function LedgerOverviewPanel({
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [queueQuery,setQueueQuery]=useState('');
+  useEffect(()=>{
+    if(active) setQueueQuery(orderId===undefined?'':String(orderId));
+  },[active,orderId]);
   const visibleUnsettled=unsettled.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);

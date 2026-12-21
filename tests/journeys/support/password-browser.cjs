@@ -30,7 +30,8 @@ const assert=require('node:assert/strict');
      await account.click();
      await page.getByRole('button',{name:'أمان الحساب',exact:true}).click();
     }else if(app==='operator'){
-     await openOperatorSection(page,'أمان الحساب');
+     await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+     await page.getByRole('button',{name:'أمان الحساب والجلسات',exact:true}).click();
     }else if(app==='captain'){
      await account.click();
     }else{
@@ -52,11 +53,11 @@ const assert=require('node:assert/strict');
     assert.equal(await passwordToggle.count(),0,'security controls do not cover the initial Merchant workspace');
    }
    if(app==='operator'){
-    await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
     await openOperatorSection(page,'دعم الطلبات');
     await page.getByRole('heading',{name:'دعم الطلبات',exact:true}).waitFor();
-    await openOperatorSection(page,'مراجعة المتاجر');
-    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await openOperatorSection(page,'اعتماد المتاجر');
+    await page.getByRole('heading',{name:'اعتماد المتاجر',exact:true}).waitFor();
    }
    if(app==='customer'){
     const checkHeight=async()=>{

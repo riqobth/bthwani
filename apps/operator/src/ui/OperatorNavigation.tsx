@@ -45,7 +45,10 @@ export function OperatorNavigation({active,pins,submissions,openSupportCount,onN
  const items=[
   ...navigationGroups.slice(0,1).flatMap(g=>g.items.map(x=>item(x))),
   ...(pins.length?[{key:'pinned',type:'group' as const,label:'المثبتة',children:pins.flatMap(key=>{const row=all.find(([id])=>id===key);return row?[item(row,true)]:[]})}]:[]),
-  ...navigationGroups.slice(1).map(group=>({key:'group:'+group.key,label:group.label,children:group.items.map(x=>item(x))})),
+  ...navigationGroups.slice(1).map(group=>{
+   const only=group.items.length===1?group.items[0]:undefined;
+   return only?item([only[0],group.label,only[2]]):{key:'group:'+group.key,label:group.label,children:group.items.map(x=>item(x))};
+  }),
  ];
  return <div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+themes.light.brand+')'}}>
   <div style={{padding:spacing.xl,color:themes.light.onBrand}}>

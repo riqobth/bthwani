@@ -20,3 +20,13 @@ ts	id	event	commit	hash	note	result
 2026-12-20T23:11:32Z	operator-order-monitor	run	88080a1	dc7902ca7059da61	exit 0, 0.2 s	holds
 2026-12-20T23:11:35Z	operator-order-monitor	mutate	88080a1	dc7902ca7059da61	killed 3, survived 5, invalid 0. 8 planted of 495 possible, seed 1. Report in verify/mutation/operator-order-monitor.txt	killed 3 of 8
 2026-12-20T23:11:47Z	operator-order-monitor	mutate	88080a1	dc7902ca7059da61	killed 12, survived 4, invalid 0. 16 planted of 495 possible, seed 1. Report in verify/mutation/operator-order-monitor.txt	killed 12 of 16
+2026-12-21T00:33:02Z	operator-navigation-groups	run	0b66d0c	5f3e537e82929a64	exit 0, 0.2 s	holds
+2026-12-21T00:33:03Z	operator-navigation-groups	sync	0b66d0c	5f3e537e82929a64	Reviewed the new Store, product and order groups and personal account navigation.	holds
+2026-12-21T00:34:43Z	operator-navigation-groups	mutate	0b66d0c	5f3e537e82929a64	killed 9, survived 3, invalid 0. 12 planted of 361 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 9 of 12
+2026-12-21T00:35:34Z	operator-navigation-groups	mutate	0b66d0c	5f3e537e82929a64	killed 11, survived 1, invalid 0. 12 planted of 361 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 11 of 12
+2026-12-21T00:35:44Z	operator-navigation-groups	mutate	0b66d0c	5f3e537e82929a64	killed 12, survived 0, invalid 0. 12 planted of 361 possible, seed 1. Report in verify/mutation/operator-navigation-groups.txt	killed 12 of 12
+2026-12-21T00:38:27Z	merchant-order-guidance	add	0b66d0c	c1ce57a695b46412	Merchant guidance reflects the recorded order and custody state without committing actions	unchecked
+2026-12-21T00:38:27Z	merchant-order-guidance	run	0b66d0c	c1ce57a695b46412	exit 1, 0.2 s	broken
+2026-12-21T00:38:39Z	merchant-order-guidance	run	0b66d0c	c1ce57a695b46412	exit 0, 0.2 s	holds
+2026-12-21T00:38:41Z	merchant-order-guidance	mutate	0b66d0c	c1ce57a695b46412	killed 12, survived 0, invalid 0. 12 planted of 142 possible, seed 1. Report in verify/mutation/merchant-order-guidance.txt	killed 12 of 12
+2026-12-21T00:39:04Z	merchant-order-guidance	run	0b66d0c	c1ce57a695b46412	exit 0, 0.2 s	holds

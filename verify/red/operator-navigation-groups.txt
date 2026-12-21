@@ -1,30 +1,49 @@
 # made by 100x verify mutate
 # command: node --test apps/operator/src/ui/navigation-groups.test.cjs
-# defect: apps/operator/src/ui/navigation-groups.ts:7 word: 'marketing-overview' becomes 'merchants'
+# defect: apps/operator/src/ui/navigation-groups.ts:2 word: 'overview' becomes 'merchants'
 # exit: 1
-# digest: 4783f4dae40315d1
-FAIL  operator-navigation-groups. a planted defect made the check fail at apps/operator/src/ui/navigation-groups.ts:7: word: 'marketing-overview' becomes 'merchants' (exit 1)
-✖ each workspace belongs to exactly one expected domain (1.762042ms)
-✔ workspace icons refer to the intended domain (0.642036ms)
-ℹ tests 2
+# digest: 35bd7ed56209436b
+FAIL  operator-navigation-groups. a planted defect made the check fail at apps/operator/src/ui/navigation-groups.ts:2: word: 'overview' becomes 'merchants' (exit 1)
+✖ each workspace belongs to exactly one expected domain (1.72336ms)
+✖ workspace icons refer to the intended domain (0.407464ms)
+✔ personal security remains reachable from the profile and absent from workspace navigation (0.309652ms)
+ℹ tests 3
 ℹ suites 0
 ℹ pass 1
-ℹ fail 1
+ℹ fail 2
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 122.421127
+ℹ duration_ms 134.291422
 
 ✖ failing tests:
 
 test at apps/operator/src/ui/navigation-groups.test.cjs:8:1
-✖ each workspace belongs to exactly one expected domain (1.762042ms)
+✖ each workspace belongs to exactly one expected domain (1.72336ms)
   AssertionError [ERR_ASSERTION]: Unexpected workspace grouping
       at TestContext.<anonymous> (<project>/apps/operator/src/ui/navigation-groups.test.cjs:15:9)
       at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
       at Test.run (node:internal/test_runner/test:1432:25)
       at Test.start (node:internal/test_runner/test:1292:17)
       at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at apps/operator/src/ui/navigation-groups.test.cjs:22:1
+✖ workspace icons refer to the intended domain (0.407464ms)
+  AssertionError [ERR_ASSERTION]: Unexpected workspace icons
+      at TestContext.<anonymous> (<project>/apps/operator/src/ui/navigation-groups.test.cjs:30:9)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
     generatedMessage: false,
     code: 'ERR_ASSERTION',
     actual: false,

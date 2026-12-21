@@ -55,7 +55,7 @@ const assert=require('node:assert/strict');
   await op.getByLabel('البريد الإلكتروني').fill(operatorCreds[0]);
   await op.getByLabel('كلمة المرور').fill(operatorCreds[1]);
   await op.getByRole('button',{name:'دخول'}).click();
-  await openOperatorSection(op,'مراجعات المتاجر');
+  await openOperatorSection(op,'تقييمات المتاجر');
   const card=op.locator('.ant-card').filter({hasText:'تجربة متجر جيدة'}).last();
   if(process.env.BTHWANI_REVIEW_SCREENSHOT)await card.screenshot({path:process.env.BTHWANI_REVIEW_SCREENSHOT});
   await card.getByLabel('سبب القرار الداخلي',{exact:true}).fill('مراجعة موثقة');

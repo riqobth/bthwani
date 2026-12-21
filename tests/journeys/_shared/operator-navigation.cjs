@@ -12,7 +12,7 @@ async function openOperatorMenu(page){
  return menu;
 }
 async function revealOperatorGroup(menu,group){
- if(group.key==='workspace')return;
+ if(group.key==='workspace'||group.items.length===1)return;
  const title=menu.locator('.ant-menu-submenu-title').filter({hasText:group.label});
  await title.waitFor();
  if(await title.getAttribute('aria-expanded')!=='true')await title.click();
@@ -21,7 +21,8 @@ async function openOperatorSection(page,name){
  const group=navigationGroups.find(g=>g.items.some(([,label])=>label===name));
  if(!group)throw new Error('Unknown Operator section: '+name);
  const menu=await openOperatorMenu(page);
- const item=menu.getByRole('menuitem',{name,exact:true}).first();
+ const visibleName=group.items.length===1&&group.key!=='workspace'?group.label:name;
+ const item=menu.getByRole('menuitem',{name:visibleName,exact:true}).first();
  if(!(await item.isVisible()))await revealOperatorGroup(menu,group);
  const compact=await page.getByRole('button',{name:'فتح القائمة',exact:true}).isVisible();
  await item.click();
@@ -30,7 +31,7 @@ async function openOperatorSection(page,name){
  if(compact)await menu.waitFor({state:'hidden'});
 }
 async function operatorLogout(page){
- await page.getByRole('button',{name:'الحساب',exact:true}).click();
- await page.getByRole('menuitem',{name:'تسجيل الخروج',exact:true}).click();
+ await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+ await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
 }
 module.exports={openOperatorMenu,revealOperatorGroup,openOperatorSection,operatorLogout};

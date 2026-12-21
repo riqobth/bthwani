@@ -67,7 +67,7 @@ async function verify() {
    await page.evaluate(id=>{window.location.hash=`#/stores//${id}///`;},selected);
    await page.getByText(`تصفية على طلب المتجر رقم #${selected}`,{exact:true}).waitFor();
    await page.evaluate(()=>{window.location.hash='#/unknown';});
-   await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
    for(const [section,heading] of [
     ['السياسات','تخصيص تطبيق التاجر'],
     ['التحليلات','ملخص المنصة المباشر'],
@@ -554,7 +554,7 @@ async function verify() {
   await deniedPage.close();
 
   const page = await openOperatorApp(operatorCreds);
-  await openOperatorSection(page,'مراجعة المتاجر');
+  await openOperatorSection(page,'اعتماد المتاجر');
   const returnRow = page.locator('tr', { hasText: returnStoreName });
   const publishRow = page.locator('tr', { hasText: publishStoreName });
   await returnRow.waitFor();
@@ -602,7 +602,7 @@ async function verify() {
    assert.equal((await response).status(),200);
    assert.deepEqual(admissionWrites,[...before,target]);
   };
-  await openOperatorSection(page,'إدارة التجار');
+  await openOperatorSection(page,'حسابات التجار');
   await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });

@@ -4,6 +4,7 @@ import type {ColumnsType} from 'antd/es/table';
 import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
+import {OrderAttention} from './OrderAttention';
 import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
@@ -94,13 +95,14 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
+  <OrderAttention client={client} onNavigate={onNavigate}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
      <div className="operator-filter-group">
       <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');changeQuery('')}}>تسوية الطلبات</Button>
       <Button type={filter==='stores'?'primary':'default'} onClick={()=>{setFilter('stores');changeQuery('')}}>مراجعة المتاجر</Button>
-      <Button aria-label="تحديث مركز العمليات" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
+      <Button aria-label="تحديث الرئيسية" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
      </div>
      <Input prefix={<OperatorIcon name="search" size={17}/>} value={query} allowClear
       onChange={e=>changeQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>

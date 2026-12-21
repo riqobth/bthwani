@@ -12,6 +12,8 @@ Commerce owns order status and Fulfillment owns delivery assignment and custody.
 
 Details show the selected page snapshot. Refresh the list to read current state. No mutation is available in the detail drawer. Cash on delivery remains governed by Finance.
 
+Show the published Store rating in the drawer with a distinct unavailable state. Completed orders can open the Finance workspace filtered by order ID. Settlement remains subject to the Finance queue, confirmation, permissions and receipt recovery. The overview links expired delivery offers directly to delivery monitoring.
+
 ## Alternatives
 
 A direct delivery-table read would duplicate Fulfillment's progress rules. A shared progress projection preserves those rules. Offset pagination can shift under new orders, so the list uses an ID cursor. State changes between reads remain visible on refresh.

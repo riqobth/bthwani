@@ -30,6 +30,17 @@ async function run(){
    await page.getByLabel('البريد الإلكتروني').fill(email);
    await page.getByLabel('كلمة المرور').fill(password);
    await page.getByRole('button',{name:'دخول',exact:true}).click();
+   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+   await page.getByText(/حساب المشغل #/).waitFor();
+   await page.getByRole('radio',{name:'داكن',exact:true}).check();
+   await page.waitForFunction(()=>document.documentElement.style.colorScheme==='dark');
+   await page.getByRole('radio',{name:'فاتح',exact:true}).check();
+   await page.waitForFunction(()=>document.documentElement.style.colorScheme==='light');
+   await page.reload();
+   await page.waitForFunction(()=>document.documentElement.style.colorScheme==='light');
+   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+   await page.getByRole('radio',{name:'حسب النظام',exact:true}).check();
+   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
    const action=page.getByRole('button',{name:'عرض تفاصيل طلبات بانتظار التسوية',exact:true});
    await action.waitFor();
    const supportButton=page.getByRole('button',{name:'حالات الدعم',exact:true});
@@ -56,7 +67,10 @@ async function run(){
    // Each real section must be accessible through its one owning group.
    for(const group of navigationGroups){
     await revealOperatorGroup(menu,group);
-    for(const [,name] of group.items)await menu.getByRole('menuitem',{name,exact:true}).waitFor();
+    for(const [,name] of group.items){
+     const visibleName=group.items.length===1&&group.key!=='workspace'?group.label:name;
+     await menu.getByRole('menuitem',{name:visibleName,exact:true}).waitFor();
+    }
    }
    await openOperatorSection(page,'دفتر الأستاذ');
    await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
@@ -66,8 +80,8 @@ async function run(){
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
     await page.reload();
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
-    await openOperatorSection(page,'مراجعة المتاجر');
-    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await openOperatorSection(page,'اعتماد المتاجر');
+    await page.getByRole('heading',{name:'اعتماد المتاجر',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');
     await page.getByLabel('البحث في قائمة مراجعة المتاجر',{exact:true}).fill('لا يوجد متجر 987654321');
     await page.getByText('لا توجد متاجر مطابقة للبحث.',{exact:true}).waitFor();
@@ -101,7 +115,7 @@ async function run(){
     await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/ledger');
     await page.goto(url+'/#/stores/1');
-    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'اعتماد المتاجر',exact:true}).waitFor();
     await page.getByText('تصفية على طلب المتجر رقم #1',{exact:true}).waitFor();
     await page.getByRole('button',{name:'عرض جميع الطلبات',exact:true}).click();
     assert.equal(await page.evaluate(()=>window.location.hash),'#/stores');

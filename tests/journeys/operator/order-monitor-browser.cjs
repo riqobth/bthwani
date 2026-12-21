@@ -23,11 +23,24 @@ async function verify(){
     return r.continue();
    });
   }
+  const attentionRoute='**/operator/orders/monitor*';
+  await page.route(attentionRoute,r=>{
+   const q=new URL(r.request().url()).searchParams;
+   if(q.get('stage')!=='expired')return r.continue();
+   return r.fulfill({json:{items:[{id:98022,storeId:71,storeName:'متجر التنبيه',status:'ready',currency:'YER',
+    totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliveryStage:'expired'}],more:false}});
+  });
   await page.goto(url);
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
+  await page.getByRole('button',{name:'الطلب #98022 · متجر التنبيه',exact:true}).click();
+  await page.getByText('سجل التوصيل',{exact:true}).waitFor();
+  assert.match(page.url(),/orderId=98022/);
+  await page.unroute(attentionRoute);
+  await page.goBack();
+  await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
   await openOperatorSection(page,'متابعة الطلبات');
   await page.getByText('قائمة الطلبات',{exact:true}).waitFor();
   const real=await page.evaluate(async()=>{
@@ -37,7 +50,7 @@ async function verify(){
   assert.ok(Array.isArray(real.body.items));
   for(const row of real.body.items)for(const key of ['customerId','recipientName','deliveryAddress','handoffCode'])assert.ok(!(key in row));
   const rows=Array.from({length:21},(_,i)=>({id:98021-i,storeId:71,storeName:'متجر المتابعة',
-   status:'ready',currency:'YER',totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',
+   status:i===0?'completed':'ready',currency:'YER',totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',
    handoverMethod:'delivery',deliverySource:'bthwani',deliveryStage:'assigned',captainId:91,paymentStatus:'held'}));
   const route='**/operator/orders/monitor*';
   await page.route(route,r=>{
@@ -57,8 +70,20 @@ async function verify(){
   const filteredRead=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/orders/monitor'&&new URL(r.url()).searchParams.get('orderId')==='98021');
   await page.getByRole('button',{name:'بحث',exact:true}).click();
   await filteredRead;
+  await page.route('**/public/stores/71/rating',r=>r.fulfill({json:{storeId:71,count:5,total:23}}));
   await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('محجوز',{exact:true}).waitFor();
+  await page.getByText('تقييم المتجر الحالي',{exact:true}).waitFor();
+  await page.getByText(/من 5 · 5 تقييم/).waitFor();
+  await page.route('**/operator/orders/unsettled',r=>r.fulfill({json:[
+   {orderId:98021,storeId:71,currency:'YER',totalMinor:500,commissionBps:500}
+  ]}));
+  await page.getByRole('button',{name:'مراجعة تسوية الطلب'}).click();
+  assert.match(page.url(),/ledger\?orderId=98021/);
+  await page.getByRole('button',{name:'تسوية الطلب',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('البحث في طلبات التسوية المحمّلة').inputValue(),'98021');
+  await page.goBack();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByRole('button',{name:'عرض متابعة التوصيل'}).click();
   await page.getByText('سجل التوصيل',{exact:true}).waitFor();
   assert.match(page.url(),/orderId=98021/);

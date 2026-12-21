@@ -37,7 +37,7 @@ async function run(){
   const profile=await request(m,origins.merchant,'GET','/stores/'+store.id+'/draft');
   await request(m,origins.merchant,'PUT','/stores/'+store.id+'/draft',{...profile,city:'عدن',address:'شارع الاختبار',activity:'بقالة',stage:'submitted'});
   const o=await login('operator',origins.operator,operator);
-  await o.getByText('مركز العمليات',{exact:true}).first().waitFor();
+  await o.getByText('الرئيسية',{exact:true}).first().waitFor();
   const submissions=await request(o,origins.operator,'GET','/operator/store-submissions');
   const sub=submissions.find(v=>v.id===store.id);
   assert.ok(sub,'submitted store');
@@ -54,7 +54,7 @@ async function run(){
   await m.getByText('حُفظت المسودة.',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
   await m.getByText('أُرسلت للمراجعة.',{exact:true}).waitFor();
-  await openOperatorSection(o,'مراجعة المتاجر');
+  await openOperatorSection(o,'اعتماد المتاجر');
   await o.getByLabel('البحث في قائمة مراجعة المتاجر').fill(String(store.id));
   await o.getByRole('button',{name:'مراجعة مظهر المتجر #'+store.id,exact:true}).click();
   await o.getByRole('button',{name:'نشر المظهر المراجع',exact:true}).click();

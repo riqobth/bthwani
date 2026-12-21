@@ -5,6 +5,7 @@ import arEG from 'antd/locale/ar_EG';
 import { applicationTheme,parseCachedApplicationAppearance,fontFamilies,fontFallback,validAppearanceFont,type AppearanceFont } from '@bthwani/design-tokens';
 import {productClient} from '@bthwani/api-client';
 import { operatorTheme } from './theme';
+import {resolveColorMode,useColorPreference} from './color-preference';
 import '@bthwani/brand/fonts.css';
 import './workspace.css';
 
@@ -20,6 +21,7 @@ const prefersDark=()=>window.matchMedia(darkQuery).matches;
 const prefersReducedMotion=()=>window.matchMedia(motionQuery).matches;
 export function OperatorThemeProvider({children}:{children:ReactNode}){
  const dark=useSyncExternalStore(subscribeDark,prefersDark);
+ const preference=useColorPreference();
  const reduced=useSyncExternalStore(subscribeMotion,prefersReducedMotion);
  const [preview,setPreview]=useState<AppearancePreview|null>(null);
  useEffect(()=>subscribeAppearancePreview(setPreview,import.meta.env.VITE_APPEARANCE_HOST??window.location.origin),[]);
@@ -41,7 +43,7 @@ export function OperatorThemeProvider({children}:{children:ReactNode}){
   window.addEventListener('application-appearance-changed',refresh);
   return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener('application-appearance-changed',refresh)};
  },[client]);
- const mode=preview?.scheme??(dark?'dark':'light');
+ const mode=preview?.scheme??resolveColorMode(preference,dark);
  const effectiveAccent=preview?.accent??accent;
  const effectiveFont=preview?.font??font;
  const config=useMemo(()=>operatorTheme(mode,reduced,effectiveAccent,effectiveFont),[mode,reduced,effectiveAccent,effectiveFont]);

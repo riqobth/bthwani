@@ -1,5 +1,5 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
-import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
+import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip } from 'antd';
 import {useEffect,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
@@ -8,16 +8,18 @@ import {matchesOperatorSearch} from '../ui/navigation-search';
 import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
+import {OperatorProfileMenu} from '../features/auth/OperatorProfileMenu';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
 import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 
 const operatorBrand=themes.light.brand;
+const browserSession={mode:'browser'} as const;
 
-import {navigationGroups} from '../ui/navigation-groups';
+import {navigationGroups,personalSections} from '../ui/navigation-groups';
 import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
-const links=navigationGroups.flatMap(group=>group.items);
+const links=[...navigationGroups.flatMap(group=>group.items),...personalSections];
 const validSections=new Set<string>(links.map(([key])=>key));
 
 export function App() {
@@ -33,6 +35,7 @@ export function App() {
   const supportTarget=supportCaseId!==null?supportCaseId:undefined;
   const storeRouteId=firstSegment==='stores'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
   const storeReviewTarget=storeRouteId!==null?storeRouteId:undefined;
+  const ledgerOrderId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('orderId')??'',1,Number.MAX_SAFE_INTEGER):null;
   const {pins,toggle}=useOperatorPins();
   const [campaignMatches,setCampaignMatches]=useState<OperatorMarketingCampaign[]>([]);
   const [campaignRead,setCampaignRead]=useState<'idle'|'loading'|'ready'|'denied'|'error'>('idle');
@@ -105,13 +108,13 @@ export function App() {
   }
 
   const navigate=(key:string,targetId?:number)=>{
-   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor'||key==='ledger')&&targetId!==undefined?`/${key}?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
    setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
   const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
    openSupportCount={openSupportCount} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
-  const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
+  const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
       {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
@@ -125,7 +128,7 @@ export function App() {
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
            ...(searchId!==null?[{value:"order:"+searchId,label:"فتح الطلب #"+searchId}]:[]),
-           ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
+           ...links.filter(([key,label])=>matchesOperatorSearch(search,[label,...(key==='merchants'?['إدارة التجار']:key==='stores'?['مراجعة المتاجر']:key==='content-reviews'?['مراجعات المتاجر']:[])])).map(([key,label])=>({value:'section:'+key,label})),
            ...campaignMatches.filter(c=>matchesOperatorSearch(search,[c.title,c.storeName,c.id])).slice(0,8)
             .map(c=>({value:'campaign:'+c.id,label:c.title+' · '+c.storeName})),
            ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
@@ -150,10 +153,8 @@ export function App() {
         <Space wrap>
          {pwaInstall}
          <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
-         <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
-          onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
-          <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>
-         </Dropdown>
+         <OperatorProfileMenu client={client} session={browserSession} loggingOut={loggingOut}
+          onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>
        </Layout.Header>
        <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
@@ -161,16 +162,16 @@ export function App() {
          <div className={active==="overview"?"operator-page-heading":undefined}>
           <Space align="center" wrap>
            <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
-           <Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
+           {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
             <Button aria-label={pins.includes(active)?'إزالة القسم من المثبتة':'تثبيت القسم'} aria-pressed={pins.includes(active)}
              icon={<OperatorIcon name="pin"/>} onClick={()=>toggle(active)}/>
-           </Tooltip>
+           </Tooltip>:null}
           </Space>
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
          <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
-          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

@@ -5,6 +5,7 @@ import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-cli
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
 import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
+import {customerOrderGuidance} from './order-guidance';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
 const progress={expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
@@ -38,8 +39,10 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
  const canRequestDelivery=order.handoverMethod==='delivery';
+ const guidance=customerOrderGuidance(order);
  return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order}/>
+  {guidance?<Body color="muted">{guidance}</Body>:null}
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}

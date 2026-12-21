@@ -15,8 +15,8 @@ async function run(){
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم');
   await search.fill('ادارة التجار');
-  await page.locator('.ant-select-item-option-content').getByText('إدارة التجار',{exact:true}).click();
-  await page.getByRole('heading',{name:'إدارة التجار',exact:true}).waitFor();
+  await page.locator('.ant-select-item-option-content').getByText('حسابات التجار',{exact:true}).click();
+  await page.getByRole('heading',{name:'حسابات التجار',exact:true}).waitFor();
   await search.fill('١٢');
   await page.getByText('فتح حالة الدعم #12',{exact:true}).waitFor();
   await search.fill('');

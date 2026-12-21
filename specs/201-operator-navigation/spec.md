@@ -19,3 +19,7 @@ Provide a direct entry to active and scheduled campaigns, featured counts and se
 The flat menu exposes every section at once and makes the sidebar long. Grouped Ant Design menus preserve existing routes and support compact screens. A new server search could bound response size and search additional records, but requires a separate owner-backed query and contract. The current search reuses the existing authorized campaign list once per search session and pending store submissions. The list is currently unbounded. Introduce server-side filtering and pagination when measured payload or latency makes this approach unsuitable. Search does not cover all stores or orders.
 
 Browser preferences contain section IDs only and storage failures are ignored. Search responses are discarded after session changes or search closure. A 401 clears the session, a 403 denies the affected search source, and other failures offer retry. The existing server remains responsible for authorization.
+
+## Profile and workspace entry
+
+Use الرئيسية for the overview. A group with one destination opens directly. Keep store reviews with store management and interface banners with marketing. The header profile exposes the current account, appearance preference, security and logout. Appearance follows the device by default and can be set locally to light or dark. These preferences grant no access to workspace data.
