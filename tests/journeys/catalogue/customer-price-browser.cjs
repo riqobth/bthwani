@@ -380,6 +380,10 @@ async function verify(){
    const pendingReview={storeId:secondStoreId,requestId:randomUUID(),handoverMethod:'pickup',items:[{itemId:secondItemId,quantity:2,
     expected:{title:secondOffer.title,unit:secondOffer.unit,priceMinor:secondOffer.priceMinor,currency:secondOffer.currency}}]};
    const firstReview={...result.request().postDataJSON(),requestId:randomUUID()};
+   // An older attempt must not erase a different cart created since that review.
+   await navigate(url+'/store/'+storeId);
+   await add(page.getByTestId('market-offer-'+freeId)).click();
+   await page.getByText('الإجمالي 0.00 YER',{exact:true}).waitFor();
    const browserWrites={Origin:url};
    const attemptsURL=url+'/orders/checkout-attempts';
    const groupId=randomUUID();
@@ -427,6 +431,11 @@ async function verify(){
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
    assert.equal(packWrites.length,writesBeforeRecovery);
+   await navigate(url+'/store/'+storeId);
+   await page.getByText('الإجمالي 0.00 YER',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إفراغ سلة هذا المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إفراغ السلة',exact:true}).click();
+   console.log('PASS recovering an older checkout preserves the independently edited Customer cart');
    const group=(await (await page.request.get(url+'/orders/checkout-journey')).json());
    assert.equal(group.journeyId,groupId);
    const historyResponse=await page.request.get(url+'/orders/checkout-journeys?limit=20');
