@@ -266,7 +266,7 @@ BEGIN
              NOT (action = 'claim' AND task.stage IS NOT DISTINCT FROM 'offered'
                   AND (task.target_captain_id IS NULL OR task.target_captain_id = actor)) AND
              NOT (action = 'decline' AND task.stage IS NOT DISTINCT FROM 'offered'
-                  AND task.target_captain_id = actor) AND
+                  AND task.target_captain_id IS NOT NULL AND task.target_captain_id = actor) AND
              NOT (action = 'decline' AND ord.revision - 1 = expected AND EXISTS(
                  SELECT FROM fulfillment.events e WHERE e.order_id=target_order AND e.revision=ord.revision
                  AND e.actor_id=actor AND e.action='decline'
@@ -335,7 +335,7 @@ BEGIN
             PERFORM finance.release_platform_cod(target_order);
             RETURN -1;
         END IF;
-    ELSIF action = 'decline' AND (task.stage = 'assigned' OR (task.stage = 'offered' AND task.target_captain_id = actor)) THEN
+    ELSIF action = 'decline' AND (task.stage = 'assigned' OR (task.stage = 'offered' AND task.target_captain_id IS NOT NULL AND task.target_captain_id = actor)) THEN
         PERFORM finance.release_platform_cod(target_order);
         UPDATE fulfillment.deliveries SET stage='withdrawn', captain_id=NULL, target_captain_id=NULL, offer_expires_at=NULL
         WHERE order_id=target_order;

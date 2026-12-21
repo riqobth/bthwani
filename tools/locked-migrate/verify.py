@@ -1287,6 +1287,26 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Operator order items fixture:",result.stderr[-1200:],flush=True)
         check("Operator order items preserve purchase snapshots and exclude private fields",result.returncode==0)
+        result=finish(start(migrations,176))
+        check("v176 installs authorized vehicle safety holds",result[0]==0 and version()=="176")
+        with (SOURCE.parent/"tests/vehicle_safety_holds.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Vehicle safety holds fixture:",result.stderr[-1200:],flush=True)
+        check("Vehicle safety holds enforce authorization, revision and dispatch eligibility",result.returncode==0)
+        result=finish(start(migrations,177))
+        check("v177 enforces vehicle safety holds in mobility and logistics",result[0]==0 and version()=="177")
+        with (SOURCE.parent/"tests/transport_vehicle_safety_holds.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Transport vehicle safety holds fixture:",result.stderr[-1200:],flush=True)
+        check("Transport vehicle safety holds block new ride and parcel acceptance",result.returncode==0)
+        result=finish(start(migrations,178))
+        check("v178 installs Merchant specific BTHWANI Captain selection",result[0]==0 and version()=="178")
+        result=finish(start(migrations,179))
+        check("v179 isolates targeted offers and safety-held captains on captain_board",result[0]==0 and version()=="179")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Merchant captain selection fixture:",result.stderr[-1200:],flush=True)
+        check("Merchant specific BTHWANI Captain selection enforces targeting, consent and board visibility",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

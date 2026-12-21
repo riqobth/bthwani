@@ -12,6 +12,8 @@ INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
 
 INSERT INTO operators.operators(id, person_id, state) VALUES (90501, 90501, 'active');
 INSERT INTO merchants.merchants(id, person_id, state) VALUES (90502, 90502, 'active');
+-- Isolate from any captains created by prior migration fixtures (rolled back at end).
+UPDATE fulfillment.captains SET available_until = NULL WHERE person_id <> 90504;
 INSERT INTO fulfillment.captains(person_id, active, available_until)
     VALUES (90504, true, clock_timestamp() + interval '1 hour');
 

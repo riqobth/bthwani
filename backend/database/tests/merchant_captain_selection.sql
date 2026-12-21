@@ -13,6 +13,8 @@ INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
 
 INSERT INTO operators.operators(id, person_id, state) VALUES (93501, 93501, 'active');
 INSERT INTO merchants.merchants(id, person_id, state) VALUES (93502, 93502, 'active');
+-- Isolate from any captains created by prior migration fixtures (rolled back at end).
+UPDATE fulfillment.captains SET available_until = NULL WHERE person_id NOT IN (93504, 93505, 93506);
 INSERT INTO fulfillment.captains(person_id, active, available_until) VALUES
     (93504, true, clock_timestamp() + interval '1 hour'),
     (93505, true, clock_timestamp() + interval '1 hour'),
@@ -114,6 +116,10 @@ BEGIN
     ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord);
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_c AND order_id = ord),
         'safety-held captain must NOT see automatic offer';
+
+    -- Under automatic distribution (target_captain_id IS NULL), no unassigned captain may decline
+    ASSERT fulfillment.transition(cap_b, ord, rev, 'decline', NULL) = 0,
+        'unassigned captain must NOT decline automatic offer';
 
     -- Now cap_b CAN claim under automatic distribution!
     rev := fulfillment.transition(cap_b, ord, rev, 'claim', NULL);

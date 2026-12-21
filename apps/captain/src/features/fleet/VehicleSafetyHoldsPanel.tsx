@@ -66,14 +66,14 @@ export function VehicleSafetyHoldsPanel({ client, session }: Props) {
           <Body size="caption" color="muted">
             {`المركبة المسجلة وقت القرار: ${activeHold.makeModel} (${activeHold.plateNumber}) — نسخة #${activeHold.placedVehicleRevision}`}
           </Body>
-          <Button variant="ghost" compact onPress={() => void load()}>تحديث الحالة</Button>
+          <Button variant="ghost" compact onPress={() => void load()}>تحديث إيقافات السلامة</Button>
         </Stack>
       ) : (
         <Stack gap="sm">
           <Body color="muted">
             لا يوجد حاليًا قرار سلامة يمنع توزيع الطلبات على هذه المركبة. تذكيرات الصيانة الشخصية لا تؤثر على الأهلية.
           </Body>
-          <Button variant="ghost" compact onPress={() => void load()}>تحديث الحالة</Button>
+          <Button variant="ghost" compact onPress={() => void load()}>تحديث إيقافات السلامة</Button>
         </Stack>
       )}
       {pastHolds.length > 0 ? (

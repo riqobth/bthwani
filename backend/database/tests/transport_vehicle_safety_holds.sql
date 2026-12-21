@@ -2,20 +2,20 @@
 BEGIN;
 SET LOCAL plpgsql.check_asserts = on;
 
-INSERT INTO identity.people(id) VALUES (92501), (92502), (92503);
+INSERT INTO identity.people(id) VALUES (98501), (98502), (98503);
 INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
-    ('92501000-0000-4000-8000-000000000001', 92501), -- operator
-    ('92502000-0000-4000-8000-000000000001', 92502), -- customer
-    ('92503000-0000-4000-8000-000000000001', 92503); -- captain
-INSERT INTO operators.operators(id, person_id, state) VALUES (92501, 92501, 'active');
+    ('98501000-0000-4000-8000-000000000001', 98501), -- operator
+    ('98502000-0000-4000-8000-000000000001', 98502), -- customer
+    ('98503000-0000-4000-8000-000000000001', 98503); -- captain
+INSERT INTO operators.operators(id, person_id, state) VALUES (98501, 98501, 'active');
 INSERT INTO fulfillment.captains(person_id, active, available_until)
-    VALUES (92503, true, clock_timestamp() + interval '1 hour');
+    VALUES (98503, true, clock_timestamp() + interval '1 hour');
 
 DO $$
 DECLARE
-    op uuid := '92501000-0000-4000-8000-000000000001';
-    cust uuid := '92502000-0000-4000-8000-000000000001';
-    cap uuid := '92503000-0000-4000-8000-000000000001';
+    op uuid := '98501000-0000-4000-8000-000000000001';
+    cust uuid := '98502000-0000-4000-8000-000000000001';
+    cap uuid := '98503000-0000-4000-8000-000000000001';
     city bigint;
     area bigint;
     ride_open jsonb;
@@ -35,11 +35,11 @@ BEGIN
     ride_open := mobility.request_ride(cust, area, 'Pickup A', area, 'Dropoff A', 'economy');
     ride_active := mobility.request_ride(cust, area, 'Pickup B', area, 'Dropoff B', 'economy');
 
-    parcel_open := logistics.create_parcel_request(cust, area, 'P1', area, 'D1', 'Receiver 1', 'Envelope', '92502000-0000-4000-8000-000000000011');
+    parcel_open := logistics.create_parcel_request(cust, area, 'P1', area, 'D1', 'Receiver 1', 'Envelope', '98502000-0000-4000-8000-000000000011');
     parcel_open := logistics.operator_update_parcel((parcel_open->>'id')::bigint, (parcel_open->>'revision')::bigint, 'quoted', 500, 'YER', 'Quoted');
     parcel_open := logistics.approve_customer_parcel_quote(cust, (parcel_open->>'id')::bigint, (parcel_open->>'revision')::bigint);
 
-    parcel_active := logistics.create_parcel_request(cust, area, 'P2', area, 'D2', 'Receiver 2', 'Keys', '92502000-0000-4000-8000-000000000012');
+    parcel_active := logistics.create_parcel_request(cust, area, 'P2', area, 'D2', 'Receiver 2', 'Keys', '98502000-0000-4000-8000-000000000012');
     parcel_active := logistics.operator_update_parcel((parcel_active->>'id')::bigint, (parcel_active->>'revision')::bigint, 'quoted', 600, 'YER', 'Quoted');
     parcel_active := logistics.approve_customer_parcel_quote(cust, (parcel_active->>'id')::bigint, (parcel_active->>'revision')::bigint);
 
@@ -48,7 +48,7 @@ BEGIN
     parcel_active := logistics.captain_transition_parcel(cap, (parcel_active->>'id')::bigint, (parcel_active->>'revision')::bigint, 'accept');
 
     -- Place safety hold on captain vehicle
-    hold := fulfillment.place_vehicle_safety_hold(op, '92500000-0000-4000-8000-000000000050', 92503, 1, 'Tire damage', 'Replace tires');
+    hold := fulfillment.place_vehicle_safety_hold(op, '98500000-0000-4000-8000-000000000050', 98503, 1, 'Tire damage', 'Replace tires');
 
     -- Open ride/parcel offers must be hidden, while already-assigned active items remain visible
     ASSERT jsonb_array_length(mobility.captain_list_rides(cap)) = 1, 'only assigned ride should remain visible';
@@ -79,7 +79,7 @@ BEGIN
     ASSERT parcel_active->>'status' = 'delivered';
 
     -- Release safety hold -> open ride and parcel become visible and acceptable again
-    PERFORM fulfillment.release_vehicle_safety_hold(op, '92500000-0000-4000-8000-000000000060', (hold->>'id')::bigint, 1, 'Tires replaced');
+    PERFORM fulfillment.release_vehicle_safety_hold(op, '98500000-0000-4000-8000-000000000060', (hold->>'id')::bigint, 1, 'Tires replaced');
     ASSERT jsonb_array_length(mobility.captain_list_rides(cap)) = 2;
     ASSERT jsonb_array_length(logistics.captain_list_parcels(cap)) = 2;
 
