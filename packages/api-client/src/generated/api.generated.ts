@@ -3432,6 +3432,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captain/vehicle/safety-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListCaptainVehicleSafetyHolds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/fleet/vehicle-safety-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListOperatorVehicleSafetyHolds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/fleet/vehicles/{personId}/safety-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlaceOperatorVehicleSafetyHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operator/fleet/vehicle-safety-holds/{holdId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReleaseOperatorVehicleSafetyHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6138,6 +6202,51 @@ export interface components {
             /** Format: int64 */
             orderId: number;
             items: components["schemas"]["OrderLineItem"][];
+        };
+        VehicleSafetyHold: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            captainPersonId: number;
+            active: boolean;
+            /** Format: uuid */
+            placeRequestId: string;
+            /** Format: int64 */
+            placedByOperatorId: number;
+            /** Format: int64 */
+            placedVehicleRevision: number;
+            /** @enum {string} */
+            vehicleType: "bicycle" | "motorcycle" | "car" | "van";
+            plateNumber: string;
+            makeModel: string;
+            reason: string;
+            returnConditions: string;
+            /** Format: date-time */
+            placedAt: string;
+            /** Format: uuid */
+            releaseRequestId?: string | null;
+            /** Format: int64 */
+            releasedByOperatorId?: number | null;
+            /** Format: int64 */
+            releasedVehicleRevision?: number | null;
+            releaseNote?: string | null;
+            /** Format: date-time */
+            releasedAt?: string | null;
+        };
+        PlaceVehicleSafetyHoldInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            vehicleRevision: number;
+            reason: string;
+            returnConditions: string;
+        };
+        ReleaseVehicleSafetyHoldInput: {
+            /** Format: uuid */
+            requestId: string;
+            /** Format: int64 */
+            vehicleRevision: number;
+            releaseNote: string;
         };
     };
     responses: never;
@@ -24319,6 +24428,234 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    ListCaptainVehicleSafetyHolds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSafetyHold"][];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Captain not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListOperatorVehicleSafetyHolds: {
+        parameters: {
+            query?: {
+                /** @description Optional captain person ID filter. */
+                captainPersonId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSafetyHold"][];
+                };
+            };
+            /** @description Invalid captain filter */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PlaceOperatorVehicleSafetyHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                personId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceVehicleSafetyHoldInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSafetyHold"];
+                };
+            };
+            /** @description Invalid safety hold request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Vehicle not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision, idempotency, or active hold conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReleaseOperatorVehicleSafetyHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holdId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseVehicleSafetyHoldInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleSafetyHold"];
+                };
+            };
+            /** @description Invalid release request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not authorized */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Safety hold or vehicle not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Revision, idempotency, or already-released conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

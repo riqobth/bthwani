@@ -183,6 +183,17 @@ func (q *Queries) CaptainVehicleInspectionsBefore(ctx context.Context, arg Capta
 	return reports, err
 }
 
+const captainVehicleSafetyHolds = `-- name: CaptainVehicleSafetyHolds :one
+SELECT fulfillment.captain_vehicle_safety_holds($1::uuid)::jsonb AS holds
+`
+
+func (q *Queries) CaptainVehicleSafetyHolds(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainVehicleSafetyHolds, subject)
+	var holds []byte
+	err := row.Scan(&holds)
+	return holds, err
+}
+
 const clearLiveLocation = `-- name: ClearLiveLocation :one
 SELECT fulfillment.clear_live_location($1::uuid,$2::bigint)::integer AS status
 `
@@ -447,6 +458,52 @@ func (q *Queries) OperatorVehicleInspectionsBefore(ctx context.Context, arg Oper
 	return reports, err
 }
 
+const operatorVehicleSafetyHolds = `-- name: OperatorVehicleSafetyHolds :one
+SELECT fulfillment.operator_vehicle_safety_holds($1::uuid, $2::bigint)::jsonb AS holds
+`
+
+type OperatorVehicleSafetyHoldsParams struct {
+	Subject pgtype.UUID
+	Captain pgtype.Int8
+}
+
+func (q *Queries) OperatorVehicleSafetyHolds(ctx context.Context, arg OperatorVehicleSafetyHoldsParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorVehicleSafetyHolds, arg.Subject, arg.Captain)
+	var holds []byte
+	err := row.Scan(&holds)
+	return holds, err
+}
+
+const placeVehicleSafetyHold = `-- name: PlaceVehicleSafetyHold :one
+SELECT fulfillment.place_vehicle_safety_hold(
+    $1::uuid, $2::uuid, $3::bigint,
+    $4::bigint, $5::text, $6::text
+)::jsonb AS hold
+`
+
+type PlaceVehicleSafetyHoldParams struct {
+	Subject          pgtype.UUID
+	RequestID        pgtype.UUID
+	Captain          int64
+	ExpectedRevision int64
+	Reason           string
+	ReturnConditions string
+}
+
+func (q *Queries) PlaceVehicleSafetyHold(ctx context.Context, arg PlaceVehicleSafetyHoldParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, placeVehicleSafetyHold,
+		arg.Subject,
+		arg.RequestID,
+		arg.Captain,
+		arg.ExpectedRevision,
+		arg.Reason,
+		arg.ReturnConditions,
+	)
+	var hold []byte
+	err := row.Scan(&hold)
+	return hold, err
+}
+
 const readLiveLocation = `-- name: ReadLiveLocation :one
 SELECT to_jsonb(q)::jsonb AS location FROM fulfillment.read_live_location($1::uuid,$2::bigint) AS q
 `
@@ -496,6 +553,34 @@ func (q *Queries) RecordVehicleFuel(ctx context.Context, arg RecordVehicleFuelPa
 	var record []byte
 	err := row.Scan(&record)
 	return record, err
+}
+
+const releaseVehicleSafetyHold = `-- name: ReleaseVehicleSafetyHold :one
+SELECT fulfillment.release_vehicle_safety_hold(
+    $1::uuid, $2::uuid, $3::bigint,
+    $4::bigint, $5::text
+)::jsonb AS hold
+`
+
+type ReleaseVehicleSafetyHoldParams struct {
+	Subject          pgtype.UUID
+	RequestID        pgtype.UUID
+	HoldID           int64
+	ExpectedRevision int64
+	ReleaseNote      string
+}
+
+func (q *Queries) ReleaseVehicleSafetyHold(ctx context.Context, arg ReleaseVehicleSafetyHoldParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, releaseVehicleSafetyHold,
+		arg.Subject,
+		arg.RequestID,
+		arg.HoldID,
+		arg.ExpectedRevision,
+		arg.ReleaseNote,
+	)
+	var hold []byte
+	err := row.Scan(&hold)
+	return hold, err
 }
 
 const setCaptainAvailability = `-- name: SetCaptainAvailability :one

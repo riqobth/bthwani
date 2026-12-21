@@ -18,6 +18,7 @@ import { fleetOperations } from "./operations/fleet";
 import { captainMaintenanceReminderOperations } from "./operations/captain-maintenance-reminder";
 import { vehicleFuelOperations } from "./operations/vehicle-fuel";
 import { vehicleInspectionOperations } from "./operations/vehicle-inspections";
+import { vehicleSafetyHoldOperations } from "./operations/vehicle-safety-holds";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
@@ -96,6 +97,7 @@ export function productClient(
     ...financeOperations(context),
     ...fleetOperations(context),
     ...vehicleInspectionOperations(context),
+    ...vehicleSafetyHoldOperations(context),
     ...vehicleFuelOperations(context),
     ...captainMaintenanceReminderOperations(context),
     ...identityOperations(context),

@@ -30450,6 +30450,196 @@
           }
         }
       }
+    },
+    "/captain/vehicle/safety-holds": {
+      "get": {
+        "operationId": "ListCaptainVehicleSafetyHolds",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSafetyHold"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "404": {
+            "description": "Captain not found"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/fleet/vehicle-safety-holds": {
+      "get": {
+        "operationId": "ListOperatorVehicleSafetyHolds",
+        "parameters": [
+          {
+            "name": "captainPersonId",
+            "in": "query",
+            "description": "Optional captain person ID filter.",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VehicleSafetyHold"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid captain filter"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/fleet/vehicles/{personId}/safety-holds": {
+      "post": {
+        "operationId": "PlaceOperatorVehicleSafetyHold",
+        "parameters": [
+          {
+            "name": "personId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlaceVehicleSafetyHoldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSafetyHold"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid safety hold request"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Vehicle not found"
+          },
+          "409": {
+            "description": "Revision, idempotency, or active hold conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
+    },
+    "/operator/fleet/vehicle-safety-holds/{holdId}/release": {
+      "post": {
+        "operationId": "ReleaseOperatorVehicleSafetyHold",
+        "parameters": [
+          {
+            "name": "holdId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseVehicleSafetyHoldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleSafetyHold"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid release request"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Safety hold or vehicle not found"
+          },
+          "409": {
+            "description": "Revision, idempotency, or already-released conflict"
+          },
+          "503": {
+            "description": "Service unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -41001,6 +41191,178 @@
             "items": {
               "$ref": "#/components/schemas/OrderLineItem"
             }
+          }
+        }
+      },
+      "VehicleSafetyHold": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "captainPersonId",
+          "active",
+          "placeRequestId",
+          "placedByOperatorId",
+          "placedVehicleRevision",
+          "vehicleType",
+          "plateNumber",
+          "makeModel",
+          "reason",
+          "returnConditions",
+          "placedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "placeRequestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "placedByOperatorId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "placedVehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "bicycle",
+              "motorcycle",
+              "car",
+              "van"
+            ]
+          },
+          "plateNumber": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "makeModel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "returnConditions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "releaseRequestId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "releasedByOperatorId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "releasedVehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "nullable": true
+          },
+          "releaseNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "nullable": true
+          },
+          "releasedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "PlaceVehicleSafetyHoldInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "vehicleRevision",
+          "reason",
+          "returnConditions"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "returnConditions": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        }
+      },
+      "ReleaseVehicleSafetyHoldInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "vehicleRevision",
+          "releaseNote"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "vehicleRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "releaseNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
           }
         }
       }

@@ -198,3 +198,6 @@ export type SetMarketingCampaignStateInput=components['schemas']['SetMarketingCa
 export type FeaturedMarketingCampaign=components['schemas']['FeaturedMarketingCampaign'];
 export type MarketingResults=components['schemas']['MarketingResults'];
 export type MarketingDays=MarketingResults['days'];
+export type VehicleSafetyHold=components['schemas']['VehicleSafetyHold'];
+export type PlaceVehicleSafetyHoldInput=components['schemas']['PlaceVehicleSafetyHoldInput'];
+export type ReleaseVehicleSafetyHoldInput=components['schemas']['ReleaseVehicleSafetyHoldInput'];

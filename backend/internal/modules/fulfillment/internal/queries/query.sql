@@ -139,3 +139,21 @@ SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id
 -- name: CaptainMaintenanceReminder :one
 SELECT fulfillment.captain_maintenance_reminder(sqlc.arg(subject)::uuid,sqlc.arg(write_reminder)::boolean,
  sqlc.narg(expected_revision)::bigint,sqlc.narg(next_due)::date)::jsonb AS reminder;
+
+-- name: CaptainVehicleSafetyHolds :one
+SELECT fulfillment.captain_vehicle_safety_holds(sqlc.arg(subject)::uuid)::jsonb AS holds;
+
+-- name: OperatorVehicleSafetyHolds :one
+SELECT fulfillment.operator_vehicle_safety_holds(sqlc.arg(subject)::uuid, sqlc.narg(captain)::bigint)::jsonb AS holds;
+
+-- name: PlaceVehicleSafetyHold :one
+SELECT fulfillment.place_vehicle_safety_hold(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(captain)::bigint,
+    sqlc.arg(expected_revision)::bigint, sqlc.arg(reason)::text, sqlc.arg(return_conditions)::text
+)::jsonb AS hold;
+
+-- name: ReleaseVehicleSafetyHold :one
+SELECT fulfillment.release_vehicle_safety_hold(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(hold_id)::bigint,
+    sqlc.arg(expected_revision)::bigint, sqlc.arg(release_note)::text
+)::jsonb AS hold;
