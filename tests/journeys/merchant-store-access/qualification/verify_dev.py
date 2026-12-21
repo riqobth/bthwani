@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel')
+BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -1650,13 +1650,24 @@ try:
     check('stale location is unavailable',get(path,b[1])[0]==404)
     check('sharing stops and cannot be resumed by an old write',call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and
       call(url,path+'?sessionId='+newer,'DELETE',headers=token(c[1]))[0]==200 and call(url,path,'PUT',{**point,'sessionId':newer},token(c[1]))[0]==404 and get(path,b[1])[0]==404)
-   elif mode=='agreement-preview':
+   elif mode in ('agreement-preview','merchant-agreement'):
     stage='focused synthetic agreement preview'
     sql(f"""INSERT INTO finance.store_agreement_versions(id,store_id,currency,commission_bps,commission_basis,collector,payment_mode,rounding,effective,scope)
       VALUES ('a1240000-0000-4000-8000-000000000001',{f_store_id},'YER',400,'order_total','platform','wallet','truncate_minor',tstzrange(now(),now()+interval '1 day','[)'),'synthetic_preview'),
              ('a1240000-0000-4000-8000-000000000002',{f_store_id},'USD',0,'order_total','platform','wallet','truncate_minor',tstzrange(now(),now()+interval '2 days','[)'),'synthetic_preview')""")
-    path=f'/operator/stores/{f_store_id}/agreement-preview'
     before=sql("SELECT count(*) FROM finance.journal_entries")
+    if mode=='merchant-agreement':
+     if os.environ.get('BTHWANI_BROWSER')!='1':
+      raise RuntimeError('merchant-agreement requires BTHWANI_BROWSER=1')
+     version_id='a1240000-0000-4000-8000-000000000001'
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],
+      input=json.dumps([url,a[2],a[3],'متجر سريع',version_id,f_item['id'],f_item['title']]),text=True,timeout=90,check=True)
+     check('Merchant inventory detail and additional offer preserve the exact stock identity',True)
+     check('Merchant agreement consent is durable without financial activation',
+      sql(f"SELECT count(*) FROM finance.agreement_consents WHERE version_id='{version_id}'")=='1' and
+      sql('SELECT count(*) FROM finance.agreement_activations')=='0' and sql('SELECT count(*) FROM finance.journal_entries')==before)
+     return
+    path=f'/operator/stores/{f_store_id}/agreement-preview'
     check('agreement preview requires Operator authority',call(url,path+'?totalMinor=10000')[0]==401 and get(path+'?totalMinor=10000',a[1])[0]==403)
     check('agreement preview rejects invalid or repeated amounts',all(get(path+'?'+q,c[1])[0]==400 for q in ['totalMinor=-1','totalMinor=1&totalMinor=2','totalMinor=9007199254740992','totalMinor=1.5']))
     st,rows=get(path+'?totalMinor=10000',c[1])

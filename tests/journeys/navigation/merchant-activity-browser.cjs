@@ -59,9 +59,9 @@ async function run(){
   if(!fixture){
    await page.getByRole('button',{name:'المنتجات والمخزون',exact:true}).click();
    await page.waitForURL(u=>u.searchParams.get('section')==='catalog');
-   await page.getByRole('heading',{name:'الكتالوج والأسعار',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'عروض المتجر والمخزون',exact:true}).waitFor();
    await page.reload();
-   await page.getByRole('heading',{name:'الكتالوج والأسعار',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'عروض المتجر والمخزون',exact:true}).waitFor();
    assert.equal(new URL(page.url()).searchParams.get('section'),'catalog');
   }
   console.log('Merchant authorized performance, period selection and refresh passed');

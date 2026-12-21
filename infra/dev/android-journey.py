@@ -148,7 +148,7 @@ def journey(device, role):
         device.locate("أمان الحساب", clickable=True)
         device.tap("إغلاق", scroll=True)
         device.tap("المنتجات والمخزون")
-        device.locate("الكتالوج والأسعار", scroll=True)
+        device.locate("عروض المتجر والمخزون", scroll=True)
         device.price()
         device.search("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.price()
