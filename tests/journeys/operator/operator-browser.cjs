@@ -398,7 +398,11 @@ async function verify() {
    const panel=page.getByRole('region',{name:'معاينة الاتفاقيات التجريبية'});
    const verifyPreviewWidth=async(width)=>{
     await page.setViewportSize({width,height:800});
-    const geometry=await panel.evaluate(el=>({client:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:[...el.querySelectorAll('*')].filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+1).slice(0,12).map(n=>({tag:n.tagName,cls:String(n.className).slice(0,100),client:n.clientWidth,scroll:n.scrollWidth}))}));
+    // Wait for viewport media queries and layout transitions to settle before measuring.
+    const measure=el=>({client:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:[...el.querySelectorAll('*')].filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+1).slice(0,12).map(n=>({tag:n.tagName,cls:String(n.className).slice(0,100),client:n.clientWidth,scroll:n.scrollWidth}))});
+    await page.waitForFunction(expected=>innerWidth===expected,width);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const geometry=await panel.evaluate(measure);
     assert.ok(geometry.scroll<=geometry.client+1&&geometry.document<=geometry.viewport+1,'Preview must fit width '+width+' '+JSON.stringify(geometry));
    };
    await verifyPreviewWidth(320);
