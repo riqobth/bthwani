@@ -131,6 +131,23 @@ When runnable units exist, provide one simple native development entrypoint and 
 
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
 
+### Incremental feedback and measured improvements
+
+Keep product development moving. Improve the local loop when an observed delay
+or inaccurate selection affects the work. Reproduce and measure the bottleneck
+before changing tooling, then verify the improvement and its coverage against
+representative changes. Prefer a small correction to existing tools. Defer
+larger optimization work until measurements justify its cost and risk. Track
+material findings and next actions in the owning issue, #2 for the local loop.
+
+Measure time to useful feedback, affected check duration and resource contention
+where they influence the decision. Select checks from actual dependencies and
+broaden when impact is uncertain. Reuse evidence only for matching inputs,
+toolchain, environment and relevant scope. Keep required integration checks on
+the exact candidate. Continue independent local work during CI; do not rerun
+full suites or trigger CI for every edit. Verify selection changes with positive
+and negative cases so faster feedback cannot silently omit required checks.
+
 ### Dependency-aware update loop
 
 On save or completion of an affected build, detect real source, configuration, contract, schema, manifest and lockfile inputs; use native watchers and dependency resolution before custom coordination. Update only affected units and transitive consumers; coalesce redundant triggers where useful, avoid generated-output feedback loops, serialize conflicting migration/generation writes, and prevent stale or partial outputs from activating incompatible consumers. Validate and generate/migrate in actual dependency order: schema sources may feed generation before database application, but the dependent runtime must not activate until its required migration and contract/output compatibility are proven. A successful build or process restart is not proof that the latest source is active; read back the affected behavior. No blind retries or unbounded restart loops. Local Air pre-build may reuse SQL generation only when the recognized self-contained sqlc configuration, staged schema and queries, generator executable and implementation, and verified generated output inventory and contents match the last successful local evidence. Unknown layouts or missing/mismatched evidence run fresh; schema compatibility and HTTP contract generation remain checked. This local optimization does not replace fresh CI qualification.
