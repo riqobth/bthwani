@@ -47,6 +47,35 @@ async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search,den
     assert.equal(await page.getByText(label+' #900024',{exact:true}).count(),0);
     await page.getByRole('button',{name:reload,exact:true}).click();
     await page.getByText(label+' #900024',{exact:true}).waitFor();
+    let denyPage,finishLookup;
+    const pageGate=new Promise(resolve=>{denyPage=resolve;});
+    const lookupGate=new Promise(resolve=>{finishLookup=resolve;});
+    const pageStarted=page.waitForRequest(r=>new URL(r.url()).pathname===endpoint+'/history'&&new URL(r.url()).searchParams.has('before'));
+    const lookupStarted=page.waitForRequest(r=>new URL(r.url()).pathname===endpoint+'/history'&&new URL(r.url()).searchParams.has('id'));
+    await page.route(url=>url.pathname===endpoint+'/history'&&url.searchParams.has('before'),async route=>{
+      await pageGate;
+      await route.fulfill({status:403,json:{error:'forbidden'}});
+    },{times:1});
+    await page.route(url=>url.pathname===endpoint+'/history'&&url.searchParams.has('id'),async route=>{
+      await lookupGate;
+      await route.fulfill({status:200,json:{active:[],items:[{...fixture,id:900000}],more:false}});
+    },{times:1});
+    try{
+      await page.getByRole('button',{name:more,exact:true}).click();
+      await pageStarted;
+      await field.fill('٩٠٠٠٠٠');
+      await lookupStarted;
+      denyPage();
+      await page.getByText(denied,{exact:true}).waitFor();
+      const late=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint+'/history'&&new URL(r.url()).searchParams.has('id'));
+      finishLookup();
+      await late;
+      await page.getByRole('button',{name:reload,exact:true}).click();
+      await page.getByText(label+' #900024',{exact:true}).waitFor();
+      assert.equal(await page.getByText(label+' #900000',{exact:true}).count(),0);
+    }finally{
+      denyPage();finishLookup();
+    }
     await page.getByRole('button',{name:more,exact:true}).click();
     await last.waitFor();
   }finally{
