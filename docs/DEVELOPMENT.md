@@ -172,6 +172,14 @@ actions, confirmation and recovery where applicable. Unmet applicable criteria
 or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
 
+Identify which of Customer, Merchant, Captain and Operator consume the affected
+behavior. Verify each affected application's rendered task and domain integration
+on applicable targets, including shared-contract consumers. Record why an
+application or target is unaffected or not applicable when relevant. Operator
+evidence cannot substitute for Customer, Merchant or Captain evidence. Include
+role-specific usability and safety, particularly Captain interaction while
+driving. Staffing assumptions do not determine acceptance.
+
 For material journey changes, compare the affected task with its existing baseline or a documented first-use path. Record meaningful user actions, required manual fields, navigation, completion time where measurable, and errors or recovery steps. Verify the actual rendered journey with authorized synthetic accounts, including relevant roles, accessibility, stale context and failures. Explain trade-offs when a confirmation or additional step protects a consequential action. Record evidence and remaining gaps at the owning work item. Do not claim a reduction from screen counts alone.
 
 ## Design verification

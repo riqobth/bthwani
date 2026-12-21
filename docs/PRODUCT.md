@@ -108,6 +108,16 @@ Where evidence is missing or stale, show the limitation and a usable manual path
 Preserve meaningful consent and confirmation for changes to money, rights,
 privacy or commitments.
 
+Customer, Merchant and Captain applications must each deliver this experience
+throughout their own journeys on supported targets. Operator Web must meet the
+same standard for its workspaces. Customer discovery, comparison and checkout,
+Merchant catalog, inventory and order preparation, and Captain assignment,
+pickup and delivery must expose relevant context and the next safe action within
+the task. Captain guidance must minimize distraction while driving. Operator
+priorities and direct actions must cover authorized operational workspaces.
+These examples do not limit the requirement to the listed tasks. Staffing
+levels do not define product acceptance or restrict the requirement to Operator.
+
 This requirement applies to ordinary screens and workflows as well as dashboards.
 A chatbot, visual redesign or model integration alone cannot satisfy it. Judge
 the outcome by successful task completion, avoidable effort, accuracy and

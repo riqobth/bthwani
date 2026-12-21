@@ -420,7 +420,11 @@ becoming commitments by checking current state and permissions at the write owne
 
 Operator workspaces must bring relevant authorized context and permitted actions
 to the affected resource, with direct navigation from prioritized exceptions.
-The same principle applies to Merchant, Customer and Captain tasks. Explain
+Customer, Merchant and Captain applications must also consume domain-backed
+context, defaults and actions in their own task flows across supported targets.
+Verify the path from domain facts and contracts through presentation and action
+readback in each affected application. Adapt interaction to the role and device,
+including safe, low-distraction Captain guidance. Explain
 recorded causes and distinguish hypotheses from evidence. Introduce automated
 actions only within explicit owner-defined permissions and recoverable contracts.
 
