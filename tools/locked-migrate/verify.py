@@ -1315,6 +1315,12 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Store withdrawal recovery fixture:",result.stderr[-1200:],flush=True)
         check("Store withdrawal recovery preserves audience isolation and reoffer",result.returncode==0)
+        result=finish(start(migrations,182))
+        check("v182 binds targeted offer retries to the selected Captain",result[0]==0 and version()=="182")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Targeted offer retry fixture:",result.stderr[-1200:],flush=True)
+        check("Changed Captain retries conflict while identical retries replay",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

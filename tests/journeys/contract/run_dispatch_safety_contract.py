@@ -7,7 +7,9 @@ and loopback Go API. Zero shared global state.
 
 from __future__ import annotations
 
+import concurrent.futures
 import os
+import threading
 import json
 import subprocess
 import pathlib
@@ -161,10 +163,17 @@ def main() -> int:
             receipt = browser("merchant", owner, "Dispatch Store", order_id)
             s = 200
         else:
-            s, receipt = h.call(
-                f"/stores/{store_id}/orders/{order_id}/offer-captain",
-                "POST", {"revision": rev, "captainPersonId": 4}, headers=owner.headers,
-            )
+            barrier = threading.Barrier(2)
+            def target():
+                barrier.wait(timeout=5)
+                return h.call(
+                    f"/stores/{store_id}/orders/{order_id}/offer-captain",
+                    "POST", {"revision": rev, "captainPersonId": 4}, headers=owner.headers,
+                )
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                first, second = [pool.submit(target) for _ in range(2)]
+                (s, receipt), replay = first.result(), second.result()
+            h.check("Concurrent identical targeted offers return one receipt", s == 200 and replay == (s, receipt))
         h.check("Merchant targets Captain A", s == 200 and receipt["revision"] == rev + 1)
         rev = receipt["revision"]
         s_replay, receipt_replay = h.call(
@@ -174,6 +183,11 @@ def main() -> int:
             headers=owner.headers,
         )
         h.check("targeted offer replay returns same revision", s_replay == 200 and receipt_replay["revision"] == rev)
+        h.check(
+            "Changed Captain cannot replay the original targeted offer",
+            h.call(f"/stores/{store_id}/orders/{order_id}/offer-captain", "POST",
+                   {"revision": rev - 1, "captainPersonId": 5}, headers=owner.headers)[0] == 409,
+        )
 
         s_a, tasks_a = h.call("/orders/deliveries", headers=cap_a.headers)
         s_b, tasks_b = h.call("/orders/deliveries", headers=cap_b.headers)

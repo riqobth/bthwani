@@ -15,7 +15,7 @@
    - Only when no active assignment/unexpired offer exists (`task` NULL, `withdrawn`, or expired `offered`).
    - Rechecks captain eligibility, availability, and absence of active safety hold under `FOR SHARE` locks.
    - Does not create `fulfillment.memberships` (no Store affiliation) and does not alter financial responsibilities.
-   - Idempotent replay on matching `(target_order, revision - 1, actor, 'target_offer')`.
+   - Idempotent replay on matching `(target_order, revision - 1, actor, 'target_offer', selected_captain)`. A changed selection conflicts.
 4. **Consent, conflict prevention, and recovery**:
    - In `fulfillment.transition`, only `target_captain_id` may `claim` or `decline` a targeted `offered` delivery.
    - On `claim`, clears `target_captain_id`, sets `captain_id`, and rechecks eligibility/availability/safety hold.

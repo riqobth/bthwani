@@ -87,6 +87,11 @@ BEGIN
 
     -- No Store affiliation membership was created
     RESET ROLE;
+    IF EXISTS (SELECT 1 FROM public.goose_db_version WHERE version_id=182 AND is_applied) THEN
+        ASSERT fulfillment.offer_to_bthwani_captain(owner_u, store, ord, rev - 1, 93505) = -1,
+            'A changed Captain is a conflicting retry';
+    END IF;
+
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.memberships WHERE person_id = 93504 AND store_id = store);
 
     -- Captain board visibility: targeted offer visible ONLY to cap_a with targeted=true, hidden from cap_b and safety-held cap_c
