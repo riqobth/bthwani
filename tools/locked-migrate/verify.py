@@ -1403,6 +1403,13 @@ try:
         result=finish(start(migrations,196))
         if result[0]: print("Parcel quote eligibility migration diagnostic",result[2][-2000:],flush=True)
         check("v196 revalidates service eligibility before quoting",result[0]==0 and version()=="196")
+        result=finish(start(migrations,197))
+        if result[0]: print("Ride eligibility migration diagnostic",result[2][-2000:],flush=True)
+        check("v197 enforces ride offer and acceptance service eligibility",result[0]==0 and version()=="197")
+        with (SOURCE.parent/"tests/ride_service_eligibility.sql").open() as fixture:
+            ride_eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if ride_eligibility.returncode: print("Ride eligibility fixture:",ride_eligibility.stderr[-1600:],flush=True)
+        check("Ride eligibility hides unavailable offers and preserves assigned custody",ride_eligibility.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)
