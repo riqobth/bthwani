@@ -1303,6 +1303,8 @@ try:
         check("v178 installs Merchant specific BTHWANI Captain selection",result[0]==0 and version()=="178")
         result=finish(start(migrations,179))
         check("v179 isolates targeted offers and safety-held captains on captain_board",result[0]==0 and version()=="179")
+        result=finish(start(migrations,180))
+        check("v180 exposes targeted flag on captain_board",result[0]==0 and version()=="180")
         with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Merchant captain selection fixture:",result.stderr[-1200:],flush=True)

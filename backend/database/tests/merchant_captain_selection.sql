@@ -89,9 +89,9 @@ BEGIN
     RESET ROLE;
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.memberships WHERE person_id = 93504 AND store_id = store);
 
-    -- Captain board visibility: targeted offer visible ONLY to cap_a, hidden from cap_b and safety-held cap_c
-    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord),
-        'targeted captain must see targeted offer';
+    -- Captain board visibility: targeted offer visible ONLY to cap_a with targeted=true, hidden from cap_b and safety-held cap_c
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord AND targeted = true),
+        'targeted captain must see targeted offer with targeted=true';
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord),
         'other captain must NOT see targeted offer';
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_c AND order_id = ord),
@@ -110,10 +110,10 @@ BEGIN
     rev := fulfillment.reoffer_automatic(owner_u, store, ord, rev);
     ASSERT rev > 0;
 
-    -- Under automatic distribution: cap_a and cap_b see it, safety-held cap_c still does NOT
+    -- Under automatic distribution: cap_a and cap_b see it with targeted=false, safety-held cap_c still does NOT
     RESET ROLE;
-    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord);
-    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord);
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord AND targeted = false);
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord AND targeted = false);
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_c AND order_id = ord),
         'safety-held captain must NOT see automatic offer';
 

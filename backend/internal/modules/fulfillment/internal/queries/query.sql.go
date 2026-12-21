@@ -97,7 +97,8 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(recipient_name, '')::text AS recipient_name,
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
-       coalesce(pickup_address, '')::text AS pickup_address
+       coalesce(pickup_address, '')::text AS pickup_address,
+       targeted
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id
 `
@@ -118,6 +119,7 @@ type CaptainTasksRow struct {
 	PickupStoreName         string
 	PickupCity              string
 	PickupAddress           string
+	Targeted                bool
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {
@@ -145,6 +147,7 @@ func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID)
 			&i.PickupStoreName,
 			&i.PickupCity,
 			&i.PickupAddress,
+			&i.Targeted,
 		); err != nil {
 			return nil, err
 		}

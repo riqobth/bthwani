@@ -4161,6 +4161,8 @@ export interface components {
             /** @description Full delivery destination snapshot including recipient and address. Present only for the assigned Captain when the order captured a delivery destination. */
             deliveryDestination?: components["schemas"]["OrderDeliveryDestination"];
             pickupLocation?: components["schemas"]["CaptainPickupLocation"];
+            /** @description Present as true only when a Merchant explicitly targeted this open offer to the Captain. Omitted for automatic offers and non-offered stages. */
+            targeted?: boolean;
         };
         /** @description Supply on every line for reviewed checkout. A changed offer rejects the entire reservation. */
         ExpectedOffer: {
