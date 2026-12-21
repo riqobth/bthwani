@@ -287,7 +287,7 @@ class RuntimeHarness:
         self.kratos_url = f"http://127.0.0.1:{self.kratos_port}"
         self.url = f"http://127.0.0.1:{self.api_port}"
         cfg = json.loads((self.worktree / "infra/dev/identity/kratos.json").read_text())
-        cfg["dsn"] = f"postgres://postgres:{self.db_password}@db:5432/kratos?sslmode=disable"
+        cfg.pop("dsn", None)
         cfg["secrets"] = {"cookie": [secrets.token_hex(16)], "cipher": [secrets.token_hex(16)]}
         cfg["selfservice"]["methods"]["password"]["config"] = {"haveibeenpwned_enabled": False}
         old_origin = cfg["serve"]["public"]["base_url"].rstrip("/")
@@ -298,12 +298,14 @@ class RuntimeHarness:
         schema_cfg.write_bytes((self.worktree / "infra/dev/identity/identity.schema.json").read_bytes())
         kratos_cfg.chmod(0o644)
         schema_cfg.chmod(0o644)
+        kratos_dsn = f"postgres://postgres:{self.db_password}@db:5432/kratos?sslmode=disable"
 
         self.stage = "kratos migrate"
-        self.docker("run", "--rm", "--network", self.network_name, "-v", f"{tdir}:/probe:ro", KRATOS_IMAGE, "migrate", "sql", "-e", "--yes", "--config", "/probe/kratos.json")
+        self.docker("run", "--rm", "--network", self.network_name, "-e", f"DSN={kratos_dsn}", "-v", f"{tdir}:/probe:ro", KRATOS_IMAGE, "migrate", "sql", "-e", "--yes", "--config", "/probe/kratos.json")
         self.stage = "kratos serve"
         self._launch(
             self.kratos_name, "--network", self.network_name, "--network-alias", "kratos",
+            "-e", f"DSN={kratos_dsn}",
             "-v", f"{tdir}:/probe:ro", "-p", f"127.0.0.1:{self.kratos_port}:4433",
             KRATOS_IMAGE, "serve", "--dev", "--config", "/probe/kratos.json",
         )
