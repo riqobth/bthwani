@@ -1,4 +1,5 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -183,9 +184,18 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {order.deliveryStatus === 'authorized' ? (
         <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
+       {order.status === 'ready' && order.deliveryStatus === 'expired' && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
+        <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+       ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
-        order.handoverMethod === 'delivery' ?
-        <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
+        order.handoverMethod === 'delivery' ? (
+         <Stack gap="xs">
+          <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body>
+          {order.deliverySource === 'bthwani' ? (
+           <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+          ) : null}
+         </Stack>
+        ) :
         order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
         <Body color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
         <Button
