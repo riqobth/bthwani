@@ -1,12 +1,12 @@
 import { normalizeDecimalDigits, parseIntegerInput } from '@bthwani/api-client';
 
-export type PackKind='mass'|'volume';
+export type PackKind='mass'|'volume'|'length';
 export type MeasureUnit='base'|'standard';
 export type FixedPack={unit:string;stockQty:number;priceMinor:number};
 type Result={ok:true;pack:FixedPack}|{ok:false;reason:'invalid'|'stock_remainder'|'price_remainder'|'range'};
 
 // A fixed sale pack, not a variable-weight order or historical unit conversion.
-// Use integer base quantities (g/ml) and atomic currency amounts throughout.
+// Use integer base quantities (g/ml/mm) and atomic currency amounts throughout.
 export function measurementBase(raw:string,unit:MeasureUnit):number|null{
  if(unit==='base')return parseIntegerInput(raw,0,Number.MAX_SAFE_INTEGER);
  const value=normalizeDecimalDigits(raw.trim());
@@ -33,5 +33,6 @@ export function fixedPack(kind:PackKind,size:string,available:string,rate:string
  if(priceNumerator%1000n!==0n)return {ok:false,reason:'price_remainder'};
  const count=stockBase/sizeBase,price=priceNumerator/1000n;
  if(count>2147483647n||price>BigInt(Number.MAX_SAFE_INTEGER))return {ok:false,reason:'range'};
- return {ok:true,pack:{unit:'عبوة '+sizeValue+(kind==='mass'?' غ':' مل'),stockQty:Number(count),priceMinor:Number(price)}};
+ const base=kind==='mass'?'غ':kind==='volume'?'مل':'مم';
+ return {ok:true,pack:{unit:'عبوة '+sizeValue+' '+base,stockQty:Number(count),priceMinor:Number(price)}};
 }

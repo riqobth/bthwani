@@ -63,6 +63,13 @@ async function main(){
   assert.equal(await m.getByLabel('إجمالي المقدار المتاح').inputValue(),'1750');
   await m.getByRole('button',{name:'لتر',exact:true}).click();
   await m.getByText('عدد العبوات: 7',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'طول ثابت',exact:true}).click();
+  await m.getByRole('button',{name:'متر',exact:true}).click();
+  await m.getByLabel('مقدار العبوة').fill('0.5');
+  await m.getByLabel('إجمالي المقدار المتاح').fill('3');
+  await m.getByLabel('سعر المقدار المرجعي').fill('200');
+  await m.getByText('عبوة 500 مم',{exact:true}).waitFor();
+  await m.getByText('عدد العبوات: 6',{exact:true}).waitFor();
   await m.getByRole('button',{name:'إغلاق حساب العبوات',exact:true}).click();
   if(process.env.BTHWANI_CATALOGUE_SCREENSHOTS)await m.screenshot({path:process.env.BTHWANI_CATALOGUE_SCREENSHOTS+'/merchant.png'});
   await m.getByLabel('السعر بالوحدة الصغرى للعملة').fill('125');

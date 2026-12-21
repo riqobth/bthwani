@@ -18,7 +18,7 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
  const [available,setAvailable]=useState('');
  const [rate,setRate]=useState('');
  const result=fixedPack(kind,size,available,rate,unit);
- const base=kind==='mass'?'غ':'مل',standard=kind==='mass'?'كغ':'لتر';
+ const base=kind==='mass'?'غ':kind==='volume'?'مل':'مم',standard=kind==='mass'?'كغ':kind==='volume'?'لتر':'متر';
  const measure=unit==='base'?base:standard;
  const touched=!!(size||available||rate);
  function select(next:PackKind){
@@ -35,10 +35,11 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
  }
  return <Card gap="sm">
   <ItemTitle>عبوات ثابتة القياس</ItemTitle>
-  <Body color="muted">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
+  <Body color="muted">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم أو الطول. لا يشمل القياس المتغير عند التسليم.</Body>
   <Row gap="sm" flexWrap="wrap">
    <Button flex={1} selected={kind==='mass'} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
    <Button flex={1} selected={kind==='volume'} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
+   <Button flex={1} selected={kind==='length'} variant={kind==='length'?'primary':undefined} disabled={busy} onPress={()=>select('length')}>طول ثابت</Button>
   </Row>
   <Row gap="sm" flexWrap="wrap">
    <Button selected={unit==='base'} variant={unit==='base'?'primary':undefined} disabled={busy} onPress={()=>changeUnit('base')}>{base}</Button>

@@ -7,6 +7,9 @@ test('standard units convert exactly to base units and back without rounding',()
   {ok:true,pack:{unit:'عبوة 250 غ',stockQty:8,priceMinor:300}});
  assert.deepEqual(fixedPack('volume','0.5','1.5','250','standard'),
   {ok:true,pack:{unit:'عبوة 500 مل',stockQty:3,priceMinor:125}});
+ assert.deepEqual(fixedPack('length','٠٫٥','٣','٢٠٠','standard'),
+  {ok:true,pack:{unit:'عبوة 500 مم',stockQty:6,priceMinor:100}});
+ assert.deepEqual(fixedPack('length','500','3001','200'),{ok:false,reason:'stock_remainder'});
  for(const base of [0,1,10,250,999,1000,1234567,Number.MAX_SAFE_INTEGER]){
   assert.equal(measurementBase(measurementInput(base,'standard'),'standard'),base);
   assert.equal(measurementBase(measurementInput(base,'base'),'base'),base);
