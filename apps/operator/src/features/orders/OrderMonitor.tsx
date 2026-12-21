@@ -143,6 +143,7 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
     ]}/>
     {mode==='orders'?<OrderSupportContext key={selected.id} client={client} session={session} orderId={selected.id}
      onUnauthorized={onUnauthorized} onOpenCase={id=>{setSelected(null);onNavigate('support',id)}}/>:null}
+    {selected.captainId?<Button onClick={()=>{setSelected(null);onNavigate('captains',selected.captainId??undefined)}}>عرض حساب الكابتن</Button>:null}
     {mode==='orders'&&selected.status==='completed'?<Button onClick={()=>{setSelected(null);onNavigate('ledger',selected.id)}}>مراجعة تسوية الطلب</Button>:null}
     {mode==='orders'&&selected.handoverMethod==='delivery'?<Button onClick={()=>openDispatch(selected)}>عرض متابعة التوصيل</Button>:null}
    </Space>:null}

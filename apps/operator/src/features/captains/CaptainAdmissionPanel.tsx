@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import {captainUpdateNeedsReadback} from './captain-update-recovery';
 import {
   type CaptainAccount,
   ServiceError,
@@ -25,6 +26,8 @@ type OperatorClient = ReturnType<typeof productClient>;
 interface CaptainAdmissionPanelProps {
   client: OperatorClient;
   session: Session;
+  personId?: number;
+  onClearTarget: () => void;
   onUnauthorized: () => void;
   onForbidden: () => void;
 }
@@ -32,15 +35,18 @@ interface CaptainAdmissionPanelProps {
 export function CaptainAdmissionPanel({
   client,
   session,
+  personId,
+  onClearTarget,
   onUnauthorized,
   onForbidden,
 }: CaptainAdmissionPanelProps) {
   const [rows, setRows] = useState<CaptainAccount[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [personInput, setPersonInput] = useState('');
   const [activeInput, setActiveInput] = useState(true);
-  const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
 
   const handleServiceError = useCallback(
     (err: unknown, fallback: string) => {
@@ -69,11 +75,16 @@ export function CaptainAdmissionPanel({
 
   const loadCaptains = useCallback(async () => {
     setLoading(true);
+    setLoaded(false);
+    setNotice(null);
     try {
       const list = await client.operatorCaptains(session);
       setRows(list);
+      setLoaded(true);
+      return true;
     } catch (err) {
       handleServiceError(err, 'تعذر تحميل قائمة الكباتن.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -89,13 +100,20 @@ export function CaptainAdmissionPanel({
     setNotice(null);
     try {
       const saved = await client.setCaptainState(session, targetPersonId, { active });
-      await loadCaptains();
+      const refreshed=await loadCaptains();
       setNotice({
-        type: 'success',
-        text: `تم تحديث حالة الكابتن للشخص رقم ${saved.personId} إلى ${saved.active ? 'نشط' : 'موقوف'}.`,
+        type: refreshed?'success':'warning',
+        text: `تم تحديث حالة الكابتن للشخص رقم ${saved.personId} إلى ${saved.active ? 'نشط' : 'موقوف'}.${refreshed?'':' تعذر تحديث القائمة.'}`,
       });
     } catch (err) {
-      handleServiceError(err, 'تعذر حفظ حالة الكابتن.');
+      if (captainUpdateNeedsReadback(err instanceof ServiceError?err.status:undefined)) {
+        const refreshed=await loadCaptains();
+        setNotice({type:'warning',text:refreshed
+          ?'لم تتأكد نتيجة التحديث. راجع حالة الكابتن الحالية قبل إعادة المحاولة.'
+          :'لم تتأكد نتيجة التحديث وتعذر تحديث القائمة. حدّثها قبل إعادة المحاولة.'});
+      } else {
+        handleServiceError(err, 'تعذر حفظ حالة الكابتن.');
+      }
     } finally {
       setBusyKey(null);
     }
@@ -142,6 +160,14 @@ export function CaptainAdmissionPanel({
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {notice ? <Alert type={notice.type} showIcon title={notice.text} /> : null}
+      {personId!==undefined?<Card size="small" title={`حساب الكابتن #${personId}`}
+        extra={<Button onClick={onClearTarget}>عرض جميع الكباتن</Button>}>
+        <Space orientation="vertical">
+          {loaded&&!rows.some(row=>row.personId===personId)?<Typography.Text type="secondary">لم يظهر هذا الكابتن في القائمة المصرح بها.</Typography.Text>:null}
+          <Button onClick={()=>void loadCaptains()} loading={loading} disabled={busyKey!==null}>تحديث الكباتن</Button>
+        </Space>
+      </Card>:null}
+      {personId===undefined?<>
       <Card size="small" title="قبول أو تحديث كابتن">
         <Form className="operator-form-grid" layout="vertical" onFinish={() => void handleFormSubmit()} style={{ rowGap: 12 }}>
           <Form.Item label="رقم الشخص" htmlFor="captain-person-id" required>
@@ -176,15 +202,16 @@ export function CaptainAdmissionPanel({
           </Form.Item>
         </Form>
       </Card>
+      </>:null}
       <Table<CaptainAccount>
         rowKey="personId"
         columns={columns}
-        dataSource={rows}
+        dataSource={loaded?rows.filter(row=>personId===undefined||row.personId===personId):[]}
         loading={loading}
         pagination={false}
         scroll={{ x: 'max-content' }}
         locale={{
-          emptyText: <Typography.Text type="secondary">لا يوجد كباتن مسجلون حاليًا.</Typography.Text>,
+          emptyText: <Typography.Text type="secondary">{loaded?'لا يوجد كباتن مطابقون.':'قائمة الكباتن غير متاحة.'}</Typography.Text>,
         }}
       />
     </Space>

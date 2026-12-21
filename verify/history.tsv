@@ -37,3 +37,7 @@ ts	id	event	commit	hash	note	result
 2026-12-21T00:54:23Z	operator-order-support	mutate	b23badc	660e4b9cc31a5cbe	killed 8, survived 0, invalid 0. 8 planted of 9 possible, seed 1. Report in verify/mutation/operator-order-support.txt	killed 8 of 8
 2026-12-21T00:57:11Z	merchant-order-guidance	mutate	12972fe	c1ce57a695b46412	killed 12, survived 0, invalid 0. 12 planted of 142 possible, seed 1. Report in verify/mutation/merchant-order-guidance.txt	killed 12 of 12
 2026-12-21T00:57:12Z	merchant-order-guidance	run	12972fe	c1ce57a695b46412	exit 0, 0.3 s	holds
+2026-12-21T01:10:12Z	captain-update-recovery	add	6facec6	55686d65fe66544c	Uncertain Captain account writes require readback before another action	unchecked
+2026-12-21T01:10:12Z	captain-update-recovery	run	6facec6	55686d65fe66544c	exit 0, 0.2 s	holds
+2026-12-21T01:10:14Z	captain-update-recovery	mutate	6facec6	55686d65fe66544c	killed 7, survived 0, invalid 0. 7 planted. Report in verify/mutation/captain-update-recovery.txt	killed 7 of 7
+2026-12-21T01:10:38Z	captain-update-recovery	run	6facec6	55686d65fe66544c	exit 0, 0.2 s	holds

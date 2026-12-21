@@ -1,25 +1,27 @@
 import {useEffect,useState} from 'react';
 import {Alert,Button,Card,Space,Typography} from 'antd';
-import type {productClient,OperatorOrderMonitorRow,Session} from '@bthwani/api-client';
+import {ServiceError,type productClient,type OperatorOrderMonitorRow,type Session} from '@bthwani/api-client';
 
 type Client=ReturnType<typeof productClient>;
 const session:Session={mode:'browser'};
 // This list is a bounded view of recorded expired offers, not a count of all
 // delayed orders. Expiration alone does not establish the cause of a delay.
-export function OrderAttention({client,onNavigate}:{client:Client;onNavigate:(key:string,id?:number)=>void}){
+export function OrderAttention({client,onNavigate,active,refresh,onUnauthorized}:{client:Client;onNavigate:(key:string,id?:number)=>void;
+ active:boolean;refresh:number;onUnauthorized:()=>void}){
  const [rows,setRows]=useState<OperatorOrderMonitorRow[]|null>(null);
  const [more,setMore]=useState(false);
  const [failed,setFailed]=useState(false);
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
-  void attempt;
-  let active=true;setRows(null);setFailed(false);
+  void attempt;void refresh;
+  if(!active)return;
+  let current=true;setRows(null);setFailed(false);
   void client.operatorOrderMonitor(session,{status:'ready',stage:'expired'}).then(page=>{
-   if(active){setRows(page.items);setMore(page.more)}
-  },()=>{if(active)setFailed(true)});
-  return ()=>{active=false};
- },[client,attempt]);
- return <Card title="عروض توصيل منتهية">
+   if(current){setRows(page.items);setMore(page.more)}
+  },err=>{if(!current)return;if(err instanceof ServiceError&&err.status===401){onUnauthorized();return}setFailed(true)});
+  return ()=>{current=false};
+ },[client,attempt,refresh,active,onUnauthorized]);
+ return <Card title="عروض توصيل منتهية" extra={<Button aria-label="تحديث عروض التوصيل" onClick={()=>setAttempt(n=>n+1)}>تحديث</Button>}>
   {failed?<Alert type="warning" title="تعذر تحميل عروض التوصيل" action={<Button onClick={()=>setAttempt(n=>n+1)}>إعادة المحاولة</Button>}/>:
    rows===null?<Typography.Text role="status">جارٍ التحميل…</Typography.Text>:
    !rows.length?<Typography.Text type="secondary">لا توجد عروض منتهية للطلبات الجاهزة.</Typography.Text>:

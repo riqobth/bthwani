@@ -14,6 +14,12 @@ Details show the selected page snapshot. Refresh the list to read current state.
 
 Show the published Store rating in the drawer with a distinct unavailable state. Completed orders can open the Finance workspace filtered by order ID. Settlement remains subject to the Finance queue, confirmation, permissions and receipt recovery. The overview links expired delivery offers directly to delivery monitoring.
 
+An assigned Captain reference opens the existing Captain account workspace filtered by person ID. The account status and permitted management actions remain in that workspace. A failed account read must not display stale actions.
+
+If an account update has an uncertain outcome, read the account list again and ask the Operator to review its current state before retrying. A failed read leaves actions unavailable.
+
+The overview reloads expired-offer results when revisited or refreshed. A direct refresh is also available on the card. An expired session returns to authentication.
+
 ## Alternatives
 
 A direct delivery-table read would duplicate Fulfillment's progress rules. A shared progress projection preserves those rules. Offset pagination can shift under new orders, so the list uses an ID cursor. State changes between reads remain visible on refresh.

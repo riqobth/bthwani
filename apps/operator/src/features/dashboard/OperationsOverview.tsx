@@ -12,9 +12,9 @@ type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
 const session:Session={mode:'browser'};
 
-export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget}:{
+export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
  client:Client;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
- onReload:()=>Promise<void>;storeTarget?:{id:number};
+ onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;
 }){
  const [query,setQuery]=useState('');
  const [exactStore,setExactStore]=useState<number>();
@@ -75,7 +75,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
   {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},
   {title:'المتجر',dataIndex:'storeId',render:id=><span><OperatorIcon name="stores" size={16}/> #{id}</span>},
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار التسوية</Tag>},
-  {title:'الإجراء',render:()=> <Button size="small" onClick={()=>onNavigate('ledger')}>عرض الدفتر</Button>},
+  {title:'الإجراء',render:(_,order)=> <Button size="small" onClick={()=>onNavigate('ledger',order.orderId)}>عرض الدفتر</Button>},
  ];
  const storeColumns:ColumnsType<StoreSubmission>=[
   {title:'المتجر',dataIndex:'name',render:(name,s)=><div><Typography.Text strong>{name}</Typography.Text><div>{s.city}</div></div>},
@@ -95,7 +95,7 @@ export function OperationsOverview({client,submissions,loading,queueFailed,onNav
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
-  <OrderAttention client={client} onNavigate={onNavigate}/>
+  <OrderAttention client={client} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">

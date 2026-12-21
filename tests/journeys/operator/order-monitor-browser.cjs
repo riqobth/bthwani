@@ -24,9 +24,11 @@ async function verify(){
    });
   }
   const attentionRoute='**/operator/orders/monitor*';
+  let attentionReads=0;
   await page.route(attentionRoute,r=>{
    const q=new URL(r.request().url()).searchParams;
    if(q.get('stage')!=='expired')return r.continue();
+   attentionReads++;
    return r.fulfill({json:{items:[{id:98022,storeId:71,storeName:'متجر التنبيه',status:'ready',currency:'YER',
     totalMinor:500,revision:'3',createdAt:'2026-12-20T10:00:00Z',handoverMethod:'delivery',deliveryStage:'expired'}],more:false}});
   });
@@ -35,6 +37,10 @@ async function verify(){
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
+  const refreshedAttention=page.waitForResponse(r=>new URL(r.url()).searchParams.get('stage')==='expired');
+  await page.getByRole('button',{name:'تحديث عروض التوصيل'}).click();
+  await refreshedAttention;
+  assert.ok(attentionReads>=2);
   await page.getByRole('button',{name:'الطلب #98022 · متجر التنبيه',exact:true}).click();
   await page.getByText('سجل التوصيل',{exact:true}).waitFor();
   assert.match(page.url(),/orderId=98022/);
@@ -86,6 +92,34 @@ async function verify(){
   await page.getByText('محجوز',{exact:true}).waitFor();
   await page.getByText('تقييم المتجر الحالي',{exact:true}).waitFor();
   await page.getByText(/من 5 · 5 تقييم/).waitFor();
+  let captainReadFails=false;
+  let captainActive=true,captainWrites=0;
+  await page.route('**/operator/captains',r=>captainReadFails?r.fulfill({status:503}):r.fulfill({json:[
+   {personId:91,active:captainActive},{personId:92,active:false}
+  ]}));
+  await page.route('**/operator/captains/91',r=>{
+   assert.equal(r.request().method(),'PUT');
+   captainWrites++;captainActive=false;
+   return r.abort('failed');
+  });
+  await page.getByRole('button',{name:'عرض حساب الكابتن'}).click();
+  assert.match(page.url(),/captains\?personId=91/);
+  await page.getByText('حساب الكابتن #91',{exact:true}).waitFor();
+  await page.getByRole('row').filter({hasText:'91'}).getByRole('button',{name:'إيقاف'}).waitFor();
+  assert.equal(await page.getByRole('row').filter({hasText:'92'}).count(),0);
+  captainReadFails=true;
+  await page.getByRole('button',{name:'تحديث الكباتن'}).click();
+  await page.getByText('قائمة الكباتن غير متاحة.').waitFor();
+  assert.equal(await page.getByRole('button',{name:'إيقاف',exact:true}).count(),0);
+  captainReadFails=false;
+  await page.getByRole('button',{name:'تحديث الكباتن'}).click();
+  await page.getByRole('row').filter({hasText:'91'}).getByRole('button',{name:'إيقاف'}).waitFor();
+  await page.getByRole('row').filter({hasText:'91'}).getByRole('button',{name:'إيقاف'}).click();
+  await page.getByText('لم تتأكد نتيجة التحديث. راجع حالة الكابتن الحالية قبل إعادة المحاولة.').waitFor();
+  await page.getByRole('row').filter({hasText:'91'}).getByRole('button',{name:'تفعيل'}).waitFor();
+  assert.equal(captainWrites,1);
+  await page.goBack();
+  await page.getByRole('row').filter({hasText:'#98021'}).getByRole('button',{name:'التفاصيل'}).click();
   await page.getByText('لا تتوفر صلاحية قراءة حالات الدعم.').waitFor();
   supportRead='error';
   await page.locator('.ant-drawer-close').click();

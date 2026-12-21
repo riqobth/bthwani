@@ -89,6 +89,7 @@ type Props = {
   storeReviewTarget?: number;
   storeReviewNavigationKey: string;
   ledgerOrderId?: number;
+  captainTarget?: number;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number)=>void;
   onReload: () => Promise<void>;
@@ -105,6 +106,7 @@ export function OperatorPanels({
   storeReviewTarget,
   storeReviewNavigationKey,
   ledgerOrderId,
+  captainTarget,
   supportTarget,
   onNavigate,
   onReload,
@@ -116,7 +118,7 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"الرئيسية",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
@@ -180,6 +182,8 @@ export function OperatorPanels({
               <CaptainAdmissionPanel
                 client={client}
                 session={BROWSER_SESSION}
+                personId={captainTarget}
+                onClearTarget={()=>onNavigate('captains')}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
