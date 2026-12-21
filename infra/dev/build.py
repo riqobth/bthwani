@@ -120,11 +120,11 @@ def cacheable_sqlc_config(base):
 
 
 def tool_fingerprint(path):
-    """Identify a tool binary by path, size and mtime_ns without hashing megabytes on every save."""
+    """Hash tool binary content via streaming SHA-256 without loading the whole binary into RAM."""
     p = Path(path)
     if p.is_file():
-        st = p.stat()
-        return f"{st.st_size}:{st.st_mtime_ns}".encode("utf-8")
+        with p.open("rb") as f:
+            return hashlib.file_digest(f, "sha256").digest()
     return str(path).encode("utf-8")
 
 

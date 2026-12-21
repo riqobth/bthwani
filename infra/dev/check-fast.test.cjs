@@ -139,12 +139,12 @@ test('SQL queries, migrations, DB tests and locked-migrate avoid unrelated broad
     [],
   );
   assert.deepEqual(
-    planChecks(['backend/database/migrations/00200_parcel_payload_attributes.sql'], { base: 'origin/main' }),
-    [],
+    planChecks(['backend/database/migrations/00200_parcel_payload_attributes.sql'], { base: 'origin/main' }).map((s) => s.id),
+    ['schema-manifest'],
   );
   assert.deepEqual(
-    planChecks(['tools/locked-migrate/verify.py'], { base: 'origin/main' }),
-    [],
+    planChecks(['tools/locked-migrate/verify.py'], { base: 'origin/main' }).map((s) => s.id),
+    ['locked-migrate-syntax'],
   );
 });
 

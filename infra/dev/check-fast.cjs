@@ -310,6 +310,27 @@ function planChecks(files, options = {}) {
       args: ['-B', '-m', 'unittest', 'discover', '-s', 'tools', '-p', 'test_ci_coverage_origin.py'],
     });
   }
+  if (files.some(file => dbMigrationFile(file) || file === 'infra/dev/migrations.sha256')) {
+    steps.push({
+      id: 'schema-manifest',
+      label: 'Schema manifest check',
+      cmd: 'python3',
+      args: ['-B', '-c', "import sys; sys.path.insert(0,'infra/dev'); from build import check_schema; from pathlib import Path; check_schema(Path('backend'), Path('infra/dev/migrations.sha256'))"],
+    });
+  }
+  if (files.some(lockedMigrateFile)) {
+    const existingMigratePy = files.filter(
+      file => lockedMigrateFile(file) && file.endsWith('.py') && (!existingFiles || existingFiles.has(file)),
+    );
+    if (existingMigratePy.length) {
+      steps.push({
+        id: 'locked-migrate-syntax',
+        label: 'Locked-migrate Python syntax check',
+        cmd: 'python3',
+        args: ['-B', '-m', 'py_compile', ...existingMigratePy],
+      });
+    }
+  }
   if (files.some(fastSelfFile)) {
     steps.push({
       id: 'check-fast-test',
@@ -463,7 +484,10 @@ async function main(argv = process.argv.slice(2)) {
   const needsGoDeps =
     !opts.lintOnly &&
     !opts.typecheckOnly &&
-    files.some(file => /^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go'));
+    files.some(file =>
+      (/^backend\/.+\.go$/.test(file) && !file.endsWith('_test.go')) ||
+      /^backend\/internal\/modules\/[^/]+\/internal\/queries\/[^/]+\.sql$/.test(file),
+    );
   const goPackageDeps = needsGoDeps ? loadGoPackageDeps() : null;
   const steps = planChecks(files, {
     ...opts,
@@ -471,6 +495,10 @@ async function main(argv = process.argv.slice(2)) {
     existingFiles,
     goPackageDeps,
   });
+
+  if (files.some(file => /^backend\/database\/(?:migrations|tests)\//.test(file) || /^tools\/locked-migrate\//.test(file))) {
+    console.log('NOTE Full isolated migration qualification (python3 -B tools/locked-migrate/verify.py) is run at qualification/PR time, not by check:live.');
+  }
 
   if (!steps.length) {
     console.log('check:fast: no affected checks for current changes');
