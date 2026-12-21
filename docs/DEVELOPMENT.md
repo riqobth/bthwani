@@ -173,6 +173,14 @@ for all approval and integration gates.
 
 ## Defects, evidence and continuous improvement
 
+Keep the product clean throughout development. At each coherent change,
+remove superseded code, tests, assets and guidance after verifying their
+consumers and recovery needs. Keep unfinished behavior explicitly scoped and
+avoid exposing incomplete paths as accepted. Check affected contracts, data,
+interfaces and documentation for contradictions. Fix proven defects at their
+owner and leave unrelated working behavior intact. Do not discard others' work
+or protected data for cleanup.
+
 Establish intended behavior and the responsible owner. Reproduce or substantiate
 the defect, identify its root cause and class, and inspect affected contracts,
 data and consumers. Correct the cause at its owner. Do not conceal structural
