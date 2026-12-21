@@ -367,15 +367,21 @@ async function verify() {
     await verifyMethods();
     const other = await page.context().newPage();
     await coverage.start(other, 'merchant', url);
-    await other.goto(url);
+    // Focus the new tab before its document and session are initialized.
+    // Refocusing after restoration can remount the workspace mid-click.
     await other.bringToFront();
-    // Account actions become available after session restoration completes.
+    await other.goto(url);
+    await other.waitForFunction(()=>document.hasFocus()&&!document.hidden);
     await other.getByRole('button',{name:'تغيير المتجر',exact:true})
       .and(other.locator(':not([aria-disabled="true"]):not([disabled])')).waitFor();
     await other.getByRole('button',{name:'الحساب',exact:true}).click();
-    await other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+    const logoutFlow=other.waitForResponse(r=>new URL(r.url()).pathname==='/self-service/logout/browser'&&r.status()===200);
+    await Promise.all([logoutFlow,other.getByRole('button',{name:'تسجيل الخروج',exact:true}).click()]);
     await other.getByLabel('البريد الإلكتروني').waitFor();
     await page.bringToFront();
+    await page.waitForFunction(()=>document.hasFocus()&&!document.hidden);
+    // Chromium headless may report both tabs focused without emitting focus.
+    // Exercise the actual application listener after the provider logout.
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await page.getByLabel('البريد الإلكتروني').waitFor();
     assert.equal(await page.getByText(renamed,{exact:true}).count(), 0);

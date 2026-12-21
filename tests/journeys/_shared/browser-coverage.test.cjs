@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
+const {createHash} = require('node:crypto');
 const {captureEntries, loadEntry, normalizeMap, prepareDirectory} = require('./browser-coverage.cjs');
 
 function fixture(t, role = 'operator') {
@@ -49,6 +50,26 @@ test('capture and conversion require exact browser bundle, map and original cont
   fs.writeFileSync(f.file + '.map', JSON.stringify(f.map));
   fs.writeFileSync(f.abs, f.text + ' ');
   assert.throws(() => loadEntry(records[0], f.root, tracked), /does not match/);
+});
+
+test('only an exact build-classified generated runtime may lack a source map', t => {
+  const f = fixture(t);
+  const runtime = 'assets/rolldown-runtime-generated.js';
+  const file = path.join(f.root, 'apps/operator/dist', runtime);
+  const source = 'export const helper = Object.create;\n';
+  fs.writeFileSync(file, source);
+  const entry = {...f.entry, url: f.origin + '/' + runtime, source};
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
+  const inventory = path.join(f.root, 'apps/operator/dist/coverage-generated-runtime.json');
+  const digest = createHash('sha256').update(source).digest('hex');
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: digest}));
+  assert.equal(captureEntries([f.entry, entry], f.root, f.role, f.origin).length, 1);
+  assert.throws(() => captureEntries([entry], f.root, f.role, f.origin), /no mapped/);
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: 'bad'}));
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: digest, 'assets/app.js': createHash('sha256').update(f.source).digest('hex')}));
+  fs.unlinkSync(f.file + '.map');
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
 });
 
 test('Metro indexed map is flattened to the verified original, not an unrelated source', t => {

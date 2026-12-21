@@ -43,8 +43,19 @@ function captureEntries(entries, root, role, origin) {
         executed === null ? '' : `firstDifference=${offset}`,
       ].join(' '));
     }
-    const map = fs.readFileSync(file + '.map');
-    records.push({ role, relative, bundleHash: hash(source), mapHash: hash(map), functions: entry.functions });
+    const bundleHash = hash(source);
+    const mapFile = file + '.map';
+    if (!fs.existsSync(mapFile) && role === 'operator' && /^assets\/rolldown-runtime-[\w-]+\.js$/.test(relative)) {
+      const inventory = path.join(buildRoot(root, role), 'coverage-generated-runtime.json');
+      if (fs.existsSync(inventory)) {
+        const runtime = JSON.parse(fs.readFileSync(inventory, 'utf8'));
+        // The exact bytes were checked against the browser above. Require the
+        // build's native module classification and digest, not the name alone.
+        if (Object.hasOwn(runtime, relative) && runtime[relative] === bundleHash) continue;
+      }
+    }
+    const map = fs.readFileSync(mapFile);
+    records.push({ role, relative, bundleHash, mapHash: hash(map), functions: entry.functions });
   }
   assert.ok(records.length, 'no mapped browser bundles executed for ' + role);
   return records;
