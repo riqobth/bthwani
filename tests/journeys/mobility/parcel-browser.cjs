@@ -131,7 +131,7 @@ async function verify(){
   const staleUpdate=op.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+id+'/status')&&r.request().method()==='POST');
   await dialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
   assert.equal((await staleUpdate).status(),409);
-  await op.getByText('تغيّرت بيانات الطرد. تم تحديث القائمة.',{exact:true}).waitFor();
+  await op.getByText('تغيّرت بيانات الطرد أو لم تعد إحدى منطقتي الخدمة متاحة للتسعير. تم تحديث القائمة.',{exact:true}).waitFor();
   await dialog.waitFor({state:'hidden'});
   await row.getByText('ملغي',{exact:true}).waitFor();
   assert.ok(await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());

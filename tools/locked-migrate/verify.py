@@ -1400,6 +1400,9 @@ try:
         result=finish(start(migrations,195))
         if result[0]: print("Parcel offer migration diagnostic",result[2][-2000:],flush=True)
         check("v195 filters unavailable parcel offers",result[0]==0 and version()=="195")
+        result=finish(start(migrations,196))
+        if result[0]: print("Parcel quote eligibility migration diagnostic",result[2][-2000:],flush=True)
+        check("v196 revalidates service eligibility before quoting",result[0]==0 and version()=="196")
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)

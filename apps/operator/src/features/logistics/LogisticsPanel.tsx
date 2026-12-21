@@ -121,7 +121,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
         setEditing(null);
-        await load("تغيّرت بيانات الطرد. تم تحديث القائمة.");
+        await load(
+          nextStatus === "quoted"
+            ? "تغيّرت بيانات الطرد أو لم تعد إحدى منطقتي الخدمة متاحة للتسعير. تم تحديث القائمة."
+            : "تغيّرت بيانات الطرد. تم تحديث القائمة.",
+        );
       } else {
         setError("تعذر تحديث حالة الطرد.");
       }
