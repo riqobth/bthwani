@@ -13,11 +13,13 @@ export function useServiceHistory<T extends Row>(
   const [more,setMore] = useState(false);
   const [loadingMore,setLoadingMore] = useState(false);
   const [pageError,setPageError] = useState(false);
+  const [denied,setDenied] = useState(false);
   const [search,setSearch] = useState({text:'',attempt:0});
   const query=search.text;
   const [lookup,setLookup] = useState<T[] | null>(null);
   const [lookupFailed,setLookupFailed] = useState(false);
   const generation = useRef(0);
+  const accessGeneration = useRef(0);
   const busy = useRef(false);
 
   const firstPage = useCallback((page: Page<T>) => {
@@ -25,6 +27,7 @@ export function useServiceHistory<T extends Row>(
     busy.current=false;
     setLoadingMore(false);
     setPageError(false);
+    setDenied(false);
     setMore(page.more);
     setRows([...page.active,...page.items].sort((a,b)=>b.id-a.id));
   },[setRows]);
@@ -40,12 +43,20 @@ export function useServiceHistory<T extends Row>(
     const id=parseIntegerInput(search.text,1,Number.MAX_SAFE_INTEGER);
     if (!search.text.trim() || id===null) return () => {live=false};
     const timer=setTimeout(() => {
-      void fetchPage({id}).then(page => {if(live)setLookup(page.items)}).catch((error:unknown) => {
-        if(!live)return;
+      const access=accessGeneration.current;
+      void fetchPage({id}).then(page => {if(live && access===accessGeneration.current)setLookup(page.items)}).catch((error:unknown) => {
+        if(!live || access!==accessGeneration.current)return;
         if(error instanceof ServiceError && [401,403].includes(error.status)) {
           generation.current++;
-          setRows(null);
+          accessGeneration.current++;
+          busy.current=false;
+          setLoadingMore(false);
+          setMore(false);
+          setPageError(false);
+          setDenied(true);
+          setSearch({text:'',attempt:0});
           setLookup(null);
+          setRows(null);
         }
         setLookupFailed(true);
       });
@@ -74,9 +85,16 @@ export function useServiceHistory<T extends Row>(
       if(current===generation.current) {
         if(error instanceof ServiceError && [401,403].includes(error.status)) {
           generation.current++;
+          accessGeneration.current++;
+          busy.current=false;
+          setLoadingMore(false);
+          setMore(false);
+          setDenied(true);
+          setSearch({text:'',attempt:0});
+          setLookup(null);
           setRows(null);
         }
-        setPageError(true);
+        else setPageError(true);
       }
     } finally {
       if(current===generation.current){busy.current=false;setLoadingMore(false)}
@@ -85,6 +103,6 @@ export function useServiceHistory<T extends Row>(
   const visible=query.trim()
     ? [...(rows??[]).filter(row=>!terminal(row)), ...(lookup??[])]
     : rows??[];
-  return { firstPage,refreshRows,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,loadMore,
+  return { firstPage,refreshRows,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,denied,loadMore,
     lookupFailed,retryLookup:()=>setSearch(old=>({...old,attempt:old.attempt+1})),lookupPending:!!query.trim() && parseIntegerInput(query,1,Number.MAX_SAFE_INTEGER)!==null && lookup===null && !lookupFailed };
 }

@@ -5,12 +5,16 @@
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
 
 Do not maintain competing rules, write paths or engines for the same
-responsibility. If the existing structure prevents a correct implementation,
-rebuild the affected responsibility at its canonical owner. Preserve distinct
-domain rules and valid data. Verify affected consumers and recovery before
+responsibility. Do not extend a responsibility over a proven structural defect.
+If the existing structure prevents a correct implementation, rebuild the
+affected responsibility at its canonical owner before adding dependent behavior.
+Preserve distinct domain rules and valid data. Verify affected consumers and recovery before
 retiring the old path. A necessary transition layer must have an owner, a
 documented compatibility need and a removal condition. Follow the
 [structural correction procedure](DEVELOPMENT.md#defects-evidence-and-continuous-improvement).
+Choose the replacement against the actual BTHWANI behavior, Fleetbase and
+qualified alternatives. Keep one authority for each responsibility and verify
+the affected journey before declaring the replacement complete.
 
 Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one Go module, one transactional SQL database and minimal runnable processes initially (API; worker only when required). This is a qualified starting direction, not a mandate to rewrite external components or to implement every domain up front. No mandatory microservices, DB-per-domain, parallel runtime, global abstraction, mass reference import or scaffolding. Separate processes only for proven responsibility, security, lifecycle or scale benefit.
 
@@ -387,6 +391,11 @@ owners and applications while each domain retains its own write authority.
 Record material differences and the choice in the owning work item. Research
 and isolated probes should resolve material uncertainties, with a clear stopping
 point once the decision has sufficient evidence.
+
+The comparison must lead to a usable outcome. Identify which lifecycle behavior
+will be reused, adapted or built, and which gaps remain. Reference parity alone
+does not establish BTHWANI acceptance. Trace the selected behavior through its
+domain owners and affected applications, then verify the integrated journey.
 
 For example, a Store appearance editor may combine Fleetbase's interaction
 patterns with a structured section editor and BTHWANI's existing publication

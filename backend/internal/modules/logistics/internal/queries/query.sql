@@ -54,3 +54,7 @@ SELECT logistics.approve_customer_parcel_quote(sqlc.arg(subject)::uuid,sqlc.arg(
 
 -- name: CustomerParcelHistory :one
 SELECT logistics.customer_parcel_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.narg(exact_id)::bigint)::jsonb AS page;
+
+-- name: ConfirmCustomerParcelDelivery :one
+SELECT logistics.confirm_customer_parcel_delivery(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
+ sqlc.arg(expected_revision)::bigint,sqlc.arg(proof)::text)::jsonb AS result;

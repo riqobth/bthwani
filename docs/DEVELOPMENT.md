@@ -16,6 +16,57 @@ integrated result against applicable acceptance. Reuse valid evidence when the
 source and assumptions remain valid. A coherent result may use several safe
 checkpoints; do not impose a single commit or a full portfolio review.
 
+Before material implementation in a covered responsibility, establish the
+reference-to-product decision above. Map each material gap to reuse, adaptation
+or implementation and an observable acceptance check. Reuse a prior decision
+when its revision, scope and assumptions still apply. A comparison, copied
+module or passing isolated test cannot close the capability. Verify the usable
+end-to-end behavior and record remaining gaps or blockers at the owning issue.
+Continue through related implementation steps while the approved outcome is
+ready. Do not require a new comparison for each edit.
+
+For each material capability, carry the selected reference behavior through
+its owning contracts, data, applications and recovery as applicable. Do not
+declare completion from a reference report, isolated fix or passing unit test.
+If a required gap remains, keep the capability open and continue ready work or
+record the specific blocker. Verify the applicable integrated acceptance
+before closing the owning issue.
+
+For material capability acceptance, the owning issue must link evidence for the
+selected reference decision, the implemented behavior and the affected consumer
+journey at the tested revision. Record what was reused, adapted, built or
+rejected and why. Where structural defects were found, link the correction and
+the verification of the replacement and retired paths. Verify relevant failure
+and recovery cases as well as the successful path. Missing, stale or failing
+mandatory evidence blocks acceptance. A report, code diff, green isolated test
+or status label cannot substitute for integrated behavior. Reuse valid evidence
+and record non-applicability with a reason. Do not require this material-work
+record for routine edits already covered by the existing evidence.
+
+## Delegation and coordination
+
+The owner authorizes scoped subagent use for independent BTHWANI work and
+independent review when the host supports it and its instructions permit it.
+Assess dependencies, expected benefit and coordination cost at the start of a
+material outcome. Delegate useful independent scopes without a repeated owner
+approval where this authorization applies. Keep small or tightly coupled work
+with the main agent. Use only the concurrency that improves delivery.
+
+Give each subagent a clear outcome, permitted files or read-only scope,
+constraints and evidence to return. Assign one writer per conflicting scope.
+Coordinate shared contracts before parallel edits. The main agent controls Git
+state, integrates results, resolves conflicts and verifies the complete outcome.
+Reuse valid findings and test evidence. Avoid duplicate investigations, checks
+and competing edits. Stop or redirect work that no longer adds value.
+
+Independent review requires a fresh context without the implementer's reasoning
+or conclusions. Record the reviewed revision, findings and limitations. When the
+host cannot provide authorized isolation, perform the strongest permitted
+review and leave any unmet mandatory independent review open. Subagents do not
+receive authority to push, create or merge pull requests, spend, disclose private
+data, modify reference repositories or perform destructive actions. Existing
+owner decisions and host restrictions remain in force.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.
@@ -109,7 +160,8 @@ For an admitted assistant memory or external channel, verify explicit opt-in and
 repository. It is a conversation instruction and requires no shell command.
 Additional user scope or stop instructions take precedence. The trigger grants
 no new permissions for pushes, pull requests, merges, external disclosure,
-spending, production, destructive actions or additional agents.
+spending, production or destructive actions. Scoped delegation follows
+[Delegation and coordination](#delegation-and-coordination) and host restrictions.
 
 On invocation, read the applicable instructions and decision owners, inspect
 the actual branch, staged, unstaged and untracked work, and read the owning
@@ -127,14 +179,63 @@ measured local bottlenecks as they affect the work. Continue related ready work
 through coherent local checkpoints and independent work during CI. Keep issue
 updates and exact verification evidence at their existing owners.
 
+Complete a coherent usable capability or journey while authorized work remains
+ready. Define its approved scope and applicable acceptance before working.
+Carry the work through owning code, contracts, data, affected applications,
+failure handling and verification as applicable. Use small edits and recoverable
+checkpoints throughout. Continue across those checkpoints without treating an
+individual fix, passing test or commit as the end of the session. Do not add
+unapproved scope to meet a completion target or claim closure without evidence.
+
 Reassess after each outcome or blocker. Stop when the user stops the work, no
 authorized actionable scope remains, or the session cannot continue. Leave a
 concise handoff with branch/commit, changed scope, checks, limitations and next
-action. A new session resumes from evidence and current Git state. Follow
+action. For a partial handoff, identify the unmet acceptance, the specific
+blocker or session limit and the next actionable step. A new session resumes
+from evidence and current Git state. Follow
 [work and acceptance](#work-and-acceptance) and [Git and delivery](#git-security-and-delivery)
 for all approval and integration gates.
 
+### Continuous outcome delivery
+
+Use the following loop for material work under `BTHWANI LIVE`.
+
+1. Recover the actual Git, issue and acceptance state. Select the highest-value
+   ready capability or journey using dependencies and risk. Reuse valid evidence.
+2. Trace the prior implementation through its domain owner, contracts, data and
+   affected applications. Correct proven root causes before dependent work.
+   Compare Fleetbase and qualified alternatives under reference-driven adoption.
+3. Deliver the complete approved outcome across those owners. Apply required
+   tools and safe parallel work when they add distinct value. Coordinate writers
+   and integrate their results. Small edits and checkpoints are allowed throughout.
+4. Use the fastest sufficient checks during iteration. Broaden to affected
+   consumers, failure and recovery paths and mandatory acceptance targets before
+   acceptance. Record evidence on the exact candidate in the owning issue.
+5. Accept only when all applicable criteria pass. Record remaining scope and
+   blockers explicitly. Reassess and continue the next ready outcome without
+   repeating valid research or checks. Keep the issue open if broader scope remains.
+
+For material outcomes, record start and acceptance timestamps when known in
+the existing issue, together with the accepted scope and evidence revision.
+Track elapsed time, verification time, material rework and blocked time when
+observable. Separate waiting from active work where the evidence supports it.
+Record unknown measurements as unknown. Git timestamps and comment intervals
+alone do not establish active work duration. Count accepted capabilities and
+completed journeys by their verified scope, and track reopened defects and
+remaining acceptance. Use these observations to remove measured bottlenecks
+without weakening checks. Reuse existing records and tooling, with no separate
+tracker or mandatory timing ceremony for routine edits. Speed targets are goals
+to measure, and acceptance does not guarantee absence of all defects.
+
 ## Defects, evidence and continuous improvement
+
+Keep the product clean throughout development. At each coherent change,
+remove superseded code, tests, assets and guidance after verifying their
+consumers and recovery needs. Keep unfinished behavior explicitly scoped and
+avoid exposing incomplete paths as accepted. Check affected contracts, data,
+interfaces and documentation for contradictions. Fix proven defects at their
+owner and leave unrelated working behavior intact. Do not discard others' work
+or protected data for cleanup.
 
 Establish intended behavior and the responsible owner. Reproduce or substantiate
 the defect, identify its root cause and class, and inspect affected contracts,
@@ -142,11 +243,21 @@ data and consumers. Correct the cause at its owner. Do not conceal structural
 defects with accumulated patches, contradictory rules, duplicate engines,
 suppressed checks or weakened assertions.
 
-When the existing structure prevents a correct solution, rebuild the affected
-responsibility at its canonical owner. Migrate valid behavior and data, verify
-consumer compatibility and recovery, then remove superseded paths. Preserve
-independent domain rules and working behavior. Do not perform destructive data
-operations or discard others' work without applicable authorization.
+Do not add dependent behavior on top of a proven structural defect. For a
+material defect, reproduce or substantiate it and identify the root cause,
+responsibility owner, affected contracts, data and consumers. Compare the
+current BTHWANI implementation with Fleetbase and qualified alternatives under
+[reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption). Record
+the decision and evidence in the owning issue. Reuse valid comparisons.
+
+If structure prevents a correct solution, rebuild the affected responsibility
+at its canonical owner before adding dependent behavior. Migrate valid data
+and behavior, verify consumer compatibility and recovery, then remove
+superseded paths and unnecessary layers. Preserve independent domain rules.
+Verify the integrated journey across affected applications and record the
+result at the owning issue. Keep acceptance open for unresolved gaps.
+Do not perform destructive data operations or discard others' work without
+applicable authorization. Continue independent work if correction is blocked.
 
 Verify regression at the owner and affected consumers. Add checks that detect
 recurrence where feasible. Temporary containment requires a recorded cause,
@@ -220,6 +331,14 @@ Prefer the Web target for fast iteration on shared application behavior and for 
 
 Add Android/iOS simulator or device verification when the changed behavior depends on native APIs, platform-specific layout/input/lifecycle, or when the applicable acceptance requires that target. Choose the fastest sufficient target at reasonable cost. Use a physical device when acceptance requires one or simpler targets cannot establish the behavior. Web success does not establish native behavior. Conversely, do not rebuild or retest mobile targets for ordinary shared UI changes when qualified Web evidence is sufficient for the current development iteration. Keep broader target requirements attached to the applicable acceptance rather than slowing every edit.
 
+For shared UI, navigation and form changes, first exercise the affected journey
+in Chrome and use focused Playwright tests where qualified. Repeat native
+checks only when native inputs or behavior changed, previous evidence became
+invalid, or the applicable acceptance requires a native result. Group related
+native checks at a coherent checkpoint when safe. Record the target, tested
+revision and remaining native acceptance. A Web viewport is not a device.
+Keep native-only failures with the native owner; continue independent Web work.
+
 Use only authorized local development accounts and synthetic fixtures. Do not bypass authentication, authorization, tenant boundaries or other controls to make exploration easier, and do not expose secrets or private data. If the required local scope, browser/device capability or access is unavailable, report the exact limitation and continue independent checks that remain useful. Do not claim an unobserved journey or unsupported platform parity. Expand verification to integration, negative cases, concurrency, failure/recovery and security according to the change's actual impact.
 
 Qualify the local development loop alongside the first real vertical slice, and extend its acceptance as components appear. Test clean-source startup and repeat startup without duplicates; correct local source resolution; actual edit-to-visible for admitted Expo and Operator surfaces; Go reload; shared package propagation; canonical contract and SQL generation; safe migration with retained data; failed build/generation/migration and safe recovery after correction; compatible state preservation and scoped stop/restart; affected checks; no unrelated rebuild/restart on documentation changes; independence from old/lab workspaces and production systems. Exercise relevant native device builds when available; not-yet-present components are not passed. Record the exact tested source, tools, running scope, environment, timings and results; distinguish pass, fail, blocked and not applicable. Measure cold startup, edit-to-visible/feedback, incremental build/test, recovery time, resource use, avoidable manual steps and time to accepted outcome against representative changes on Lenovo. Establish targets from measured behavior; aim for seconds for simple edits where feasible, not unsupported fixed guarantees. Remove repeated safe manual work and demonstrated bottlenecks without adding unnecessary tooling or weakening correctness.
@@ -257,7 +376,12 @@ Assess responsibilities for every task and apply the applicable guidance through
 
 | Skill family | When to apply |
 | --- | --- |
-| Ponytail | Simplify code and remove unnecessary abstractions or duplication while preserving behavior and safeguards. |
+| Spec Kit | Material engineering changes. Maintain the specification, plan, tasks and consistency analysis; link the approved scope and verification. |
+| Graphify | Complex source relationships that native navigation cannot adequately explain. Record the scoped analysis and the dependency findings that inform the decision. |
+| Elephant-Goldfish | Significant architectural or cross-domain risks needing fresh review. Record findings and decisions, and any limits on authorized independent review. |
+| 100x Engineer | Significant correctness risk. Verify affected invariants and failure cases; record scope, evidence and remaining gaps. |
+| Superpowers | Apply relevant debugging, test-driven, planning and review guidance. Verify the actual result before claiming completion. |
+| Ponytail | For code changes, simplify unnecessary abstractions and duplication while preserving behavior and safeguards. Verify affected behavior after simplification. |
 | Go Engineering | Go API and package design, implementation, testing, performance and operations as affected. |
 | Distributed Systems | Concurrency, transactions, message delivery, retries, consistency and recovery. |
 | Fintech Skills | Money, ledger invariants, payment lifecycles, idempotency and reconciliation. |
@@ -267,9 +391,17 @@ Assess responsibilities for every task and apply the applicable guidance through
 | Engineering Guardrails | Scope implementation and verify affected behavior with fresh evidence. |
 | UI/UX Pro Max, Brand, Design System and Impeccable | Apply the design responsibilities and verification requirements above and below, according to the affected journey. |
 
-For each material change, identify applicable skill responsibilities, use their relevant capabilities during implementation and verification, and record the evidence or a specific limitation at the owning issue. An unavailable or unauthorized service does not waive an applicable mandatory acceptance check. Use qualified local alternatives where they satisfy the same requirement. Do not claim independent review or a passing service check without evidence.
+For each material change, identify applicable skill responsibilities and use
+their required capabilities during implementation and verification. Record
+decision-relevant execution evidence or a specific limitation at the owning
+issue. Do not silently skip an applicable responsibility or substitute a list of
+tool names for results. An unavailable or unauthorized service does not waive
+an applicable mandatory acceptance check. Use qualified authorized alternatives
+only where they satisfy the same requirement. Keep affected acceptance open
+until mandatory evidence is present. Do not claim independent review or a
+passing service check without evidence.
 
-Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Do not enable external data transfer, paid services, hooks, additional agents or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
+Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Follow [delegation and coordination](#delegation-and-coordination) for subagents. Do not enable external data transfer, paid services, hooks or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
 
 ## Verification of user effort
 

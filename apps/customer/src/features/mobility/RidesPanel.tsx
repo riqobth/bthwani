@@ -327,6 +327,8 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
+        {history.denied ? <Stack gap="xs"><Body role="alert" color="warning">انتهت صلاحية الوصول إلى سجل الرحلات.</Body>
+          <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل سجل الرحلات</Button></Stack> : null}
         {rows?.length ? <Stack gap="xs">
           <Field label="البحث برقم الرحلة في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الرحلات الجارية ظاهرة دائمًا.</Body>

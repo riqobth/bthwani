@@ -21,7 +21,7 @@ const statuses = new Set([
   "delivered",
   "cancelled",
 ]);
-const captainActions = new Set(["accept", "pickup", "deliver"]);
+const captainActions = new Set(["accept", "pickup"]);
 function validQuoteExpiry(value:unknown):boolean {
   return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
 }
@@ -29,6 +29,14 @@ function validQuoteExpiry(value:unknown):boolean {
 function parseCaptainParcel(value: unknown): CaptainParcel {
   if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
   const r = value as Record<string, unknown>;
+  if (r.status === "in_transit") {
+    const { handoffCode, ...parcel } = r;
+    if (!storeId(parcel.captainPersonId) || typeof handoffCode !== "string" || !/^[0-9a-f]{8}$/.test(handoffCode))
+      throw new ServiceError(503);
+    parseParcel(parcel);
+    return value as CaptainParcel;
+  }
+  if ("handoffCode" in r) throw new ServiceError(503);
   if (r.status !== "quoted") {
     if (!storeId(r.captainPersonId)) throw new ServiceError(503);
     return parseParcel(value);
@@ -49,6 +57,7 @@ function parseParcel(value: unknown): ParcelRequest {
   }
   const r = value as Record<string, unknown>;
   if (
+    "handoffCode" in r ||
     !storeId(r.id) ||
     !storeId(r.customerPersonId) ||
     (r.captainPersonId !== undefined && r.captainPersonId !== null && !storeId(r.captainPersonId)) ||
@@ -126,6 +135,18 @@ export function logisticsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const receipt = parseParcel(r.data);
         if (receipt.id !== id || receipt.quoteApproved !== true || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
+      }),
+    confirmCustomerParcelDelivery: (s: Session, id: number, revision: number, handoffCode: string) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(revision) || !/^[0-9a-f]{8}$/.test(handoffCode)) throw new ServiceError(400);
+        const r = await api.POST("/logistics/parcels/{id}/confirm-delivery", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision, handoffCode },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.status !== "delivered" || receipt.revision !== revision + 1)
+          throw new ServiceError(503);
         return receipt;
       }),
     cancelCustomerParcel: (s: Session, id: number, body: CancelParcelInput) =>

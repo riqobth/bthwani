@@ -155,6 +155,25 @@ async function verify() {
    await page.getByRole('alert').filter({hasText:'تعذّر قراءة أدلة الدفع للمرتجعات'}).waitFor();
    assert.equal(await page.getByText('لا توجد مرتجعات مفحوصة في هذه الصفحة.',{exact:true}).count(),0);
    assert.equal(await paid.count(),0);
+   // A 200 reply that reuses one journal entry for two movements is not
+   // evidence the server can produce; it must stay an error, never a state.
+   let malformed=0;
+   await page.route(u=>u.pathname===endpoint&&u.searchParams.has('beforeOrder'),async route=>{
+    const body=await (await route.fetch()).json();
+    const released=body.items.find(item=>item.orderId===9750);
+    assert.ok(released&&released.holdEntryId,'the older page carries the conflicting synthetic return');
+    released.paymentState='released';
+    released.releaseEntryId=released.holdEntryId;
+    malformed++;
+    await route.fulfill({status:200,json:body});
+   },{times:1});
+   const malformedReply=page.waitForResponse(r=>new URL(r.url()).pathname===endpoint&&new URL(r.url()).searchParams.has('beforeOrder'));
+   await page.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
+   await malformedReply;
+   await page.getByRole('button',{name:'إعادة القراءة',exact:true}).waitFor();
+   await page.getByRole('alert').filter({hasText:'تعذّر قراءة أدلة الدفع للمرتجعات'}).waitFor();
+   assert.equal(malformed,1);
+   assert.equal(await page.getByRole('row').filter({hasText:/طلب 975[0-9] · متجر/}).count(),0,'Malformed evidence never renders a payment state');
    await page.getByRole('button',{name:'إعادة القراءة',exact:true}).click();
    const conflict=page.getByRole('row').filter({hasText:/طلب 9750 · متجر/});
    await conflict.getByText('تعارض في أدلة الدفع',{exact:true}).waitFor();

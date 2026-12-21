@@ -37,7 +37,6 @@ const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent
 const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelInput['action']; label: string; variant: 'primary' | 'tonal'}>> = {
   quoted: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
   accepted: {action: 'pickup', label: 'تأكيد الاستلام', variant: 'tonal'},
-  in_transit: {action: 'deliver', label: 'تأكيد التسليم', variant: 'primary'},
 };
 
 type Props = {
@@ -45,6 +44,15 @@ type Props = {
   busy: boolean;
   commit: Commit;
 };
+
+function ParcelHandoff({code}:{code:string}) {
+  const [show,setShow]=useState(false);
+  return <Stack gap="xs">
+    <Body>أظهر الرمز للعميل بعد تسليم الطرد ليؤكد الاستلام من حسابه.</Body>
+    {show?<ItemTitle emphasis="code">{code}</ItemTitle>:null}
+    <Button variant="secondary" onPress={()=>setShow(v=>!v)}>{show?'إخفاء رمز التسليم':'عرض رمز التسليم'}</Button>
+  </Stack>;
+}
 
 export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const theme = useDesignTheme();
@@ -95,6 +103,7 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         </Body>:null}
         {destination ? <DirectionsButton context={`parcel:${parcel.id}:${parcel.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${parcel.status === 'accepted' ? 'نقطة الاستلام' : 'نقطة التسليم'}`} /> : null}
+        {parcel.status==='in_transit' && 'handoffCode' in parcel ? <ParcelHandoff code={parcel.handoffCode as string}/>:null}
         {step ? (
           <Button
             compact

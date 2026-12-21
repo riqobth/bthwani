@@ -793,11 +793,22 @@ try:
      check('versioned review is opt-in and restricted to active Operators',
       'attestation' not in paid and old['state']=='pending' and old['recordedAt'] is None and
       attest(old['version'],a)[0]==403 and attest('not-a-version')[0]==400)
-     st,old_receipt=attest(old['version'])
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      receipts=list(pool.map(attest,[old['version'],old['version']]))
+     st,old_receipt=receipts[0]
+     check('concurrent exact-version attestations return one immutable receipt',
+      receipts[0]==receipts[1] and st==200 and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1')
      check('review records the exact presented version once, without financial effects',
       st==200 and old_receipt['state']=='recorded' and old_receipt['version']==old['version'] and old_receipt['recordedAt'] is not None and
       attest(old['version'])==(200,old_receipt) and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1' and state()==before_review)
-     settle=call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      settlement_future=pool.submit(call,url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
+      replay_future=pool.submit(attest,old['version'])
+      settle=settlement_future.result()
+      raced_replay=replay_future.result()
+     check('attestation replay racing settlement cannot record a stale new version',
+      (raced_replay==(200,old_receipt) or raced_replay[0]==409) and
+      sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1')
      check('actual synthetic settlement is visible as its exact linked journal entry',settle[0]==200 and
       (current:=get(evidence,c[1])[1]['items'][0])['paymentState']=='settled' and current['holdEntryId']==paid['holdEntryId'] and
       current['settlementEntryId']==settle[1]['entryId'])
@@ -1664,7 +1675,19 @@ try:
     st,in_transit=call(url,transition,'POST',{'revision':4,'action':'pickup'},token(operator))
     check('in-transit parcel cannot be cancelled',st==200 and in_transit['status']=='in_transit' and
           call(url,parcel_cancel,'POST',{'revision':5},token(customer))[0]==400)
-    st,delivered=call(url,transition,'POST',{'revision':5,'action':'deliver'},token(operator))
+    proof=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)['handoffCode']
+    confirm_path=f'{parcels}/{parcel_id}/confirm-delivery'
+    check('parcel delivery requires the owning Customer and never exposes the code in ordinary reads',
+          len(proof)==8 and 'handoffCode' not in get(receipt,customer)[1] and
+          all('handoffCode' not in x for x in get('/operator/logistics/parcels',operator)[1]) and
+          call(url,transition,'POST',{'revision':5,'action':'deliver'},token(operator))[0]==400 and
+          call(url,confirm_path,'POST',{'revision':5,'handoffCode':proof},token(other))[0]==404)
+    def confirm_parcel(_):
+     return call(url,confirm_path,'POST',{'revision':5,'handoffCode':proof},token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     confirmations=list(pool.map(confirm_parcel,range(2)))
+    st,delivered=confirmations[0]
+    check('concurrent delivery confirmations return one durable result',confirmations[0]==confirmations[1] and st==200 and delivered['revision']==6)
     check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
           delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
     check('parcel replay after delivery returns the current receipt without re-creating',
@@ -1698,12 +1721,28 @@ try:
           call(url,rides,'POST',temporary_ride,token(customer))[0]==201)
     st,original=call(url,parcels,'POST',temporary_parcel,token(customer))
     check('active area parcel has a durable receipt',st==201)
+    eligibility_parcels=[]
+    for key in ('13200000-0000-4000-8000-000000000005','13200000-0000-4000-8000-000000000006'):
+     status,item=call(url,parcels,'POST',{**temporary_parcel,'requestId':key},token(customer))
+     assert status==201
+     status,item=call(url,f"/operator/logistics/parcels/{item['id']}/status",'POST',
+       {'revision':1,'status':'quoted','quoteMinor':1500,'quoteCurrency':'YER','operatorNote':''},token(operator))
+     assert status==200
+     eligibility_parcels.append(item)
+    approval_path=lambda item:f"{parcels}/{item['id']}/approve-quote"
+    status,approved=call(url,approval_path(eligibility_parcels[1]),'POST',{'revision':2},token(customer))
+    check('active area permits parcel approval',status==200 and approved['revision']==3)
     st,_=call(url,f"/operator/service-areas/{area['id']}",'PUT',
               {'name':area['name'],'active':False,'revision':area['revision']},token(operator))
     check('retired area blocks new requests while exact parcel replay survives',
           st==200 and call(url,rides,'POST',temporary_ride,token(customer))[0]==400 and
           call(url,parcels,'POST',{**temporary_parcel,'requestId':'13200000-0000-4000-8000-000000000003'},token(customer))[0]==400 and
           call(url,parcels,'POST',temporary_parcel,token(customer))==(201,original))
+    check('retired area blocks new approval and assignment while preserving approval replay',
+          call(url,approval_path(eligibility_parcels[0]),'POST',{'revision':2},token(customer))[0]==409 and
+          call(url,approval_path(eligibility_parcels[1]),'POST',{'revision':2},token(customer))==(200,approved) and
+          call(url,f"/captain/parcels/{approved['id']}/transition",'POST',{'revision':3,'action':'accept'},token(operator))[0]==409 and
+          get(f"{parcels}/submissions/13200000-0000-4000-8000-000000000006",customer)==(200,approved))
     check('unknown areas cannot create requests',
           call(url,rides,'POST',{**ride,'pickupAreaId':9007199254740991},token(customer))[0]==400 and
           call(url,parcels,'POST',{**parcel,'requestId':'13200000-0000-4000-8000-000000000004','pickupAreaId':9007199254740991},token(customer))[0]==400)

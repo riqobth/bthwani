@@ -5,6 +5,7 @@ import {
   formatMoney,
   parcelQuoteExpired,
   parcelQuoteTimeLabel,
+  parseHandoffProofInput,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
   type ParcelRequest,
@@ -40,6 +41,17 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
   delivered: { label: 'تم التسليم', tone: 'success' },
   cancelled: { label: 'ملغي', tone: 'neutral' },
 };
+
+function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
+  const [code,setCode]=useState('');
+  const proof=parseHandoffProofInput(code);
+  return <Stack gap="xs">
+    <Body>بعد استلام الطرد، أدخل الرمز الذي يعرضه الكابتن لتأكيد التسليم.</Body>
+    <Field aria-label="رمز تسليم الطرد" value={code} onChangeText={setCode} maxLength={8}
+      autoCapitalize="none" autoCorrect={false} disabled={busy}/>
+    <Button disabled={busy||!proof} onPress={()=>{if(proof){void onConfirm(proof);setCode('')}}}>تأكيد استلام الطرد</Button>
+  </Stack>;
+}
 
 type PendingParcel = CreateParcelRequestInput & { requestId: string };
 export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
@@ -239,7 +251,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
       setNotice('تمت الموافقة على عرض السعر.');
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        await load('تغيّر عرض السعر. راجع العرض المحدّث قبل الموافقة.');
+        await load('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.');
       } else {
         try {
           const page = await fetchPage({id:row.id});
@@ -256,6 +268,35 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         }
       }
     } finally { setBusy(false); }
+  }
+
+  async function confirmDelivery(row: ParcelRequest, code: string) {
+    if (busy || row.status !== 'in_transit') return;
+    resetPolling();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated=await client.confirmCustomerParcelDelivery(session,row.id,row.revision,code);
+      history.refreshRows([updated]);
+      setNotice('تم تأكيد استلام الطرد.');
+    } catch (e) {
+      if (e instanceof ServiceError && e.status===400) {
+        setError('رمز التسليم غير صحيح أو جرت محاولة حديثة. انتظر قليلًا ثم أعد المحاولة.');
+      } else {
+        try {
+          const page=await fetchPage({id:row.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
+          const found=current.find(item=>item.id===row.id);
+          if (found?.status==='delivered') setNotice('تم تأكيد استلام الطرد.');
+          else setError('لم يتأكد التسليم. راجع حالة الطرد قبل إعادة المحاولة.');
+        } catch {
+          setRows(null);
+          setError('تعذّر التحقق من التسليم. أعد تحميل السجل.');
+        }
+      }
+    } finally {setBusy(false);}
   }
 
   async function cancelParcel(row: ParcelRequest) {
@@ -361,6 +402,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           <Button compact variant="ghost" disabled={loading || busy} onPress={() => void load()}>تحديث</Button>
         </Row>
         {trackingStale ? <Banner tone="warning" role="status">تعذّر تحديث حالة الطرود. أعد المحاولة أو انتظر التحديث التلقائي.</Banner> : null}
+        {history.denied ? <Stack gap="xs"><Body role="alert" color="warning">انتهت صلاحية الوصول إلى سجل الطرود.</Body>
+          <Button variant="secondary" onPress={()=>void load()}>إعادة تحميل سجل الطرود</Button></Stack> : null}
         {rows?.length ? <Stack gap="xs">
           <Field label="البحث برقم الطرد في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الطرود الجارية ظاهرة دائمًا.</Body>
@@ -374,7 +417,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
         {loading && !rows ? (
           <SkeletonCard lines={2} />
         ) : rows === null ? (
-          <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل الطرود</Button>
+          history.denied ? null : <Button variant="secondary" disabled={busy} onPress={() => void load()}>إعادة تحميل سجل الطرود</Button>
         ) : rows.length === 0 ? (
           <EmptyState role="status" title="لا توجد طلبات طرود بعد." description="أنشئ أول طلب توصيل مستقل من النموذج أعلاه." />
         ) : (
@@ -404,6 +447,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                   </Stack>
                 ) : <Button disabled={busy} onPress={() => setQuoteReview({id:row.id,revision:row.revision})}>مراجعة عرض السعر</Button>
               ) : null}
+              {row.status==='in_transit'?<ParcelDeliveryConfirmation busy={busy}
+                onConfirm={code=>confirmDelivery(row,code)}/>:null}
               {row.status === 'requested' || row.status === 'quoted' ? (
                 <Button compact variant="ghost" disabled={busy} onPress={() => void cancelParcel(row)}>إلغاء الطلب</Button>
               ) : null}

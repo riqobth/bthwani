@@ -103,6 +103,18 @@ async function verify(){
   await buyer.getByText('عرض السعر: 17.50 YER',{exact:true}).waitFor();
   await buyer.getByText(/ينتهي العرض/).waitFor();
   await buyer.getByText('ملاحظة: تسعير تجريبي',{exact:true}).waitFor();
+  // The UI must stop offering approval after the displayed deadline.
+  const expiredBuyer=await open('customer',customer,'/?account=1');
+  await expiredBuyer.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+  await expiredBuyer.getByText('طرد #'+id,{exact:true}).waitFor();
+  await expiredBuyer.clock.setFixedTime(new Date(Date.now()+2*3600000));
+  await expiredBuyer.reload();
+  const expiredCard=expiredBuyer.getByText('طرد #'+id,{exact:true}).locator('..').locator('..');
+  await expiredCard.getByText('انتهى عرض السعر. انتظر تحديثه من المشغل.',{exact:true}).waitFor();
+  assert.equal(await expiredCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).count(),0);
+  await coverage.finish(expiredBuyer);
+  await expiredBuyer.close();
+  console.log('PASS Expired parcel quote cannot be approved in Customer');
   await row.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
   let cancellationWrites=0;
   const cancelPath='**'+endpoint+'/'+id+'/cancel';
@@ -151,19 +163,56 @@ async function verify(){
   await buyer.getByRole('button',{name:'إعادة تحميل سجل الطرود',exact:true}).click();
   await customerCard.getByText('تم التسعير',{exact:true}).waitFor();
   console.log('PASS Denied parcel tracking clears private history until reloaded');
+  // Hold the old read while the Operator changes the quote.
+  const historyPath='**/logistics/parcels/history*';
+  let oldHistory, captureHistory;
+  const historyCaptured=new Promise(resolve=>{captureHistory=resolve});
+  await buyer.route(historyPath,async route=>{
+   if(route.request().method()!=='GET')return route.continue();
+   if(!oldHistory){
+    const response=await route.fetch();
+    oldHistory=await response.json();
+    captureHistory();
+   }
+   await route.fulfill({status:200,json:oldHistory});
+  });
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await historyCaptured;
+  await customerCard.getByText('عرض السعر: 20.00 YER',{exact:true}).waitFor();
+  assert.ok(oldHistory?.active.some(item=>item.id===second.id));
+  await customerCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
+  await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).click();
+  await quoteDialog.getByPlaceholder('قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)').fill('2500');
+  await quoteDialog.getByRole('button',{name:'حفظ التحديث',exact:true}).click();
+  await assignedRow.getByText('25.00 YER',{exact:true}).waitFor();
+  const approvalPath='**/logistics/parcels/'+second.id+'/approve-quote';
+  await buyer.unroute(historyPath);
+  const staleApproval=buyer.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/'+second.id+'/approve-quote'));
+  await customerCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
+  assert.equal((await staleApproval).status(),409);
+  await buyer.getByText('تغيّر العرض أو لم تعد الخدمة متاحة. راجع حالة الطلب قبل الموافقة.',{exact:true}).waitFor();
+  await customerCard.getByText('عرض السعر: 25.00 YER',{exact:true}).waitFor();
+  let approvals=0;
+  await buyer.route(approvalPath,async route=>{
+   approvals++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  });
   await customerCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
   await customerCard.getByRole('button',{name:'تأكيد الموافقة على السعر',exact:true}).click();
   await customerCard.getByText('تمت الموافقة على السعر، بانتظار الكابتن.',{exact:true}).waitFor();
-  console.log('PASS Customer explicitly approves the parcel quote');
+  assert.equal(approvals,1,'A committed approval must recover by reading, without another write');
+  await buyer.unroute(approvalPath);
+  console.log('PASS Changed parcel quote requires a new review and lost approval recovers by readback');
   const captain=await open('captain',operator,'/?page=parcels');
   const panel=captain.getByTestId('captain-parcel-'+second.id);
   await panel.getByText('طرد #'+second.id,{exact:true}).waitFor();
   assert.equal(await panel.getByText('المستلم: مستلم تجريبي',{exact:true}).count(),0);
   assert.equal(await panel.getByText('من: شارع استلام اختبار',{exact:true}).count(),0);
   assert.equal(await panel.getByRole('button',{name:'الاتجاهات إلى نقطة الاستلام',exact:true}).count(),0);
-  for(const action of ['قبول الطرد','تأكيد الاستلام','تأكيد التسليم']){
+  for(const action of ['قبول الطرد','تأكيد الاستلام']){
    if(action==='تأكيد الاستلام') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة الاستلام','شارع استلام اختبار');
-   if(action==='تأكيد التسليم') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
    const control=panel.getByRole('button',{name:action,exact:true});
    await control.click();
    await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();
@@ -174,6 +223,24 @@ async function verify(){
     assert.ok(await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
    }
   }
+  await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
+  await panel.getByRole('button',{name:'عرض رمز التسليم',exact:true}).click();
+  const proof=await panel.getByText(/^[0-9a-f]{8}$/).innerText();
+  await customerCard.getByLabel('رمز تسليم الطرد',{exact:true}).fill(proof,{timeout:30000});
+  let confirmations=0;
+  const confirmPath='**/logistics/parcels/'+second.id+'/confirm-delivery';
+  await buyer.route(confirmPath,async route=>{
+   confirmations++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  });
+  await customerCard.getByRole('button',{name:'تأكيد استلام الطرد',exact:true}).click();
+  await customerCard.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
+  assert.equal(confirmations,1,'Lost delivery response must recover without another confirmation');
+  await buyer.unroute(confirmPath);
+  await panel.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
+  console.log('PASS Parcel delivery requires Customer proof and recovers a lost confirmation response');
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
   const parcelSearch=buyer.getByLabel('البحث برقم الطرد في السجل',{exact:true});
   await parcelSearch.fill('999999999');
@@ -184,7 +251,8 @@ async function verify(){
   await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
   assert.equal(await parcelSearch.inputValue(),'');
   await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طرد',
-    more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل'});
+    more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل',
+    denied:'انتهت صلاحية الوصول إلى سجل الطرود.',reload:'إعادة تحميل سجل الطرود'});
   console.log('PASS Customer parcel delivery updates automatically');
   await buyer.route('**/logistics/parcels/history*',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
