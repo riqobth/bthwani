@@ -20,7 +20,7 @@ import type {
   VehicleSafetyHold,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { isNonNilUuid, record, storeId, validDraftText } from "../validation/primitives";
+import { isIsoDate as validFleetDate, isNonNilUuid, record, storeId, validDraftText } from "../validation/primitives";
 
 const vehicleTypes = new Set(["bicycle", "motorcycle", "car", "van"]);
 const docTypes = new Set(["driver_license", "vehicle_registration", "insurance"]);
@@ -211,13 +211,6 @@ export function fleetOperations(context: ClientContext) {
 
 const fleetFuelTypes = new Set(["petrol", "diesel", "other"]);
 const fleetInspectionFindings = new Set(["none", "reported"]);
-
-function validFleetDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "1900-01-01" || value > "2090-12-31")
-    return false;
-  const date = new Date(`${value}T00:00:00Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
 
 function validFleetNote(value: unknown): value is string {
   return (

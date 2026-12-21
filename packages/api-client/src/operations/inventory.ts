@@ -21,7 +21,7 @@ import type {
   SupplierInput,
 } from '../contracts';
 import { ServiceError } from '../service-error';
-import { isNonNilUuid, record, storeId, validDraftText } from '../validation/primitives';
+import { isIsoDate as validIsoDate, isNonNilUuid, record, storeId, validDraftText } from '../validation/primitives';
 import {
   parsePurchaseOrder,
   parsePurchaseOrders,
@@ -51,12 +51,6 @@ const integer = (v: unknown, min: number, max: number): v is number =>
 const quantity = (v: unknown): v is number => integer(v, 1, 2147483647);
 const lowerUuid = (v: unknown): v is string => isNonNilUuid(v) && v === v.toLowerCase();
 const lotReason = (v: unknown) => v === 'expired' || v === 'damaged' || v === 'count_difference';
-
-function validIsoDate(v: unknown): v is string {
-  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || v < '1900-01-01' || v > '2090-12-31') return false;
-  const d = new Date(v + 'T00:00:00Z');
-  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === v;
-}
 
 function validLotCode(v: unknown): v is string {
   return typeof v === 'string' && !!v && v.trim() === v && Array.from(v).length <= 80 && validDraftText(v);

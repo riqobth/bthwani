@@ -29,6 +29,14 @@ const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 export function isNonNilUuid(value:unknown):value is string{
  return typeof value==='string'&&uuidPattern.test(value)&&value!=='00000000-0000-0000-0000-000000000000';
 }
+export function isIsoDate(value:unknown):value is string{
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'1900-01-01'||value>'2090-12-31')return false;
+ const d=new Date(`${value}T00:00:00Z`);
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
+}
+export function isTimestamp(value:unknown):value is string{
+ return typeof value==='string'&&Number.isFinite(Date.parse(value));
+}
 export function validToken(v:unknown):v is string{
  // biome-ignore lint/suspicious/noControlCharactersInRegex: Tokens must reject ASCII controls.
  return typeof v==='string'&&v.length>0&&v.length<=4096&&!/[,\s\x00-\x1f\x7f]/.test(v);
