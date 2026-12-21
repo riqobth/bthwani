@@ -162,6 +162,8 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
    typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
   trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
   if([item.holdEntryId,item.releaseEntryId,item.settlementEntryId].some(id=>id!==null&&!storeId(id)))throw new ServiceError(503);
+  const entries=[item.holdEntryId,item.releaseEntryId,item.settlementEntryId].filter(id=>id!==null);
+  if(new Set(entries).size!==entries.length)throw new ServiceError(503);
   const [hold,release,settle]=[item.holdEntryId!==null,item.releaseEntryId!==null,item.settlementEntryId!==null];
   switch(item.paymentState){
    case 'not_required':if(item.orderTotalMinor!==0||hold||release||settle)throw new ServiceError(503);break;
