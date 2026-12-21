@@ -16,6 +16,15 @@ integrated result against applicable acceptance. Reuse valid evidence when the
 source and assumptions remain valid. A coherent result may use several safe
 checkpoints; do not impose a single commit or a full portfolio review.
 
+Before material implementation in a covered responsibility, establish the
+reference-to-product decision above. Map each material gap to reuse, adaptation
+or implementation and an observable acceptance check. Reuse a prior decision
+when its revision, scope and assumptions still apply. A comparison, copied
+module or passing isolated test cannot close the capability. Verify the usable
+end-to-end behavior and record remaining gaps or blockers at the owning issue.
+Continue through related implementation steps while the approved outcome is
+ready. Do not require a new comparison for each edit.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.

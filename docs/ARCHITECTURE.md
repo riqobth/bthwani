@@ -388,6 +388,11 @@ Record material differences and the choice in the owning work item. Research
 and isolated probes should resolve material uncertainties, with a clear stopping
 point once the decision has sufficient evidence.
 
+The comparison must lead to a usable outcome. Identify which lifecycle behavior
+will be reused, adapted or built, and which gaps remain. Reference parity alone
+does not establish BTHWANI acceptance. Trace the selected behavior through its
+domain owners and affected applications, then verify the integrated journey.
+
 For example, a Store appearance editor may combine Fleetbase's interaction
 patterns with a structured section editor and BTHWANI's existing publication
 authority. A document canvas, web page editor and native app renderer have
