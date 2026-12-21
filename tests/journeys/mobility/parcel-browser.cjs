@@ -184,7 +184,8 @@ async function verify(){
   await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
   assert.equal(await parcelSearch.inputValue(),'');
   await verifyHistoryPage(buyer,{endpoint:'/logistics/parcels',id:second.id,label:'طرد',
-    more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل'});
+    more:'عرض طرود سابقة إضافية',refresh:'تحديث',search:'البحث برقم الطرد في السجل',
+    denied:'انتهت صلاحية الوصول إلى سجل الطرود.',reload:'إعادة تحميل سجل الطرود'});
   console.log('PASS Customer parcel delivery updates automatically');
   await buyer.route('**/logistics/parcels/history*',route=>route.request().method()==='GET'
    ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});

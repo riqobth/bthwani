@@ -13,6 +13,7 @@ export function useServiceHistory<T extends Row>(
   const [more,setMore] = useState(false);
   const [loadingMore,setLoadingMore] = useState(false);
   const [pageError,setPageError] = useState(false);
+  const [denied,setDenied] = useState(false);
   const [search,setSearch] = useState({text:'',attempt:0});
   const query=search.text;
   const [lookup,setLookup] = useState<T[] | null>(null);
@@ -25,6 +26,7 @@ export function useServiceHistory<T extends Row>(
     busy.current=false;
     setLoadingMore(false);
     setPageError(false);
+    setDenied(false);
     setMore(page.more);
     setRows([...page.active,...page.items].sort((a,b)=>b.id-a.id));
   },[setRows]);
@@ -44,6 +46,11 @@ export function useServiceHistory<T extends Row>(
         if(!live)return;
         if(error instanceof ServiceError && [401,403].includes(error.status)) {
           generation.current++;
+          busy.current=false;
+          setLoadingMore(false);
+          setMore(false);
+          setPageError(false);
+          setDenied(true);
           setRows(null);
           setLookup(null);
         }
@@ -74,9 +81,13 @@ export function useServiceHistory<T extends Row>(
       if(current===generation.current) {
         if(error instanceof ServiceError && [401,403].includes(error.status)) {
           generation.current++;
+          busy.current=false;
+          setLoadingMore(false);
+          setMore(false);
+          setDenied(true);
           setRows(null);
         }
-        setPageError(true);
+        else setPageError(true);
       }
     } finally {
       if(current===generation.current){busy.current=false;setLoadingMore(false)}
@@ -85,6 +96,6 @@ export function useServiceHistory<T extends Row>(
   const visible=query.trim()
     ? [...(rows??[]).filter(row=>!terminal(row)), ...(lookup??[])]
     : rows??[];
-  return { firstPage,refreshRows,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,loadMore,
+  return { firstPage,refreshRows,query,setQuery:(text:string)=>setSearch({text,attempt:0}),visible,more,loadingMore,pageError,denied,loadMore,
     lookupFailed,retryLookup:()=>setSearch(old=>({...old,attempt:old.attempt+1})),lookupPending:!!query.trim() && parseIntegerInput(query,1,Number.MAX_SAFE_INTEGER)!==null && lookup===null && !lookupFailed };
 }

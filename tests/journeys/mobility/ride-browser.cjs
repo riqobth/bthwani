@@ -138,7 +138,8 @@ async function verify() {
     await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
     assert.equal(await rideSearch.inputValue(),'');
     await verifyHistoryPage(buyer,{endpoint:'/mobility/rides',id:ride.id,label:'رحلة',
-      more:'عرض رحلات سابقة إضافية',refresh:'تحديث',search:'البحث برقم الرحلة في السجل'});
+      more:'عرض رحلات سابقة إضافية',refresh:'تحديث',search:'البحث برقم الرحلة في السجل',
+      denied:'انتهت صلاحية الوصول إلى سجل الرحلات.',reload:'إعادة تحميل سجل الرحلات'});
     assert.equal(writes,1);
     await buyer.route('**/mobility/rides/submissions/'+requestId,
       route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

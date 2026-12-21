@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 
 // Exercise server paging and exact lookup without creating service requests.
-async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search}){
+async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search,denied,reload}){
   const pattern='**'+endpoint+'/history*';
   const handler=async route=>{
     const response=await route.fetch();
@@ -29,6 +29,17 @@ async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search}){
     await last.waitFor();
     await field.fill('');
     assert.equal(await last.count(),0);
+    await page.getByRole('button',{name:more,exact:true}).click();
+    await last.waitFor();
+    await page.getByRole('button',{name:refresh,exact:true}).click();
+    await page.getByText(label+' #900024',{exact:true}).waitFor();
+    await page.route(url=>url.pathname===endpoint+'/history'&&url.searchParams.has('before'),
+      route=>route.fulfill({status:403,json:{error:'forbidden'}}),{times:1});
+    await page.getByRole('button',{name:more,exact:true}).click();
+    await page.getByText(denied,{exact:true}).waitFor();
+    assert.equal(await page.getByText(label+' #900024',{exact:true}).count(),0);
+    await page.getByRole('button',{name:reload,exact:true}).click();
+    await page.getByText(label+' #900024',{exact:true}).waitFor();
     await page.getByRole('button',{name:more,exact:true}).click();
     await last.waitFor();
   }finally{
