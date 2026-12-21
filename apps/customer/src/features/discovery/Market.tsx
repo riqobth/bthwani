@@ -115,6 +115,26 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
   setReviewFlow({owner:scope,journeyId:selected.journeyId,outcomes:selected.stores.flatMap(store=>
    store.state==='recorded'&&typeof store.orderId==='number'?[{storeId:store.storeId,orderId:store.orderId}]:[])});
  }
+ async function finishCheckout(client:Client,session:Session,reviewed:ReviewedCheckout,orderId:number,closeAttempt=true){
+  if(!scope)return 'تم تسجيل الطلب رقم '+orderId+'. راجع طلباتك.';
+  confirmationFeedback();
+  setRecentReceipt({scope,id:orderId});
+  setReviewFlow(current=>recordReviewOutcome(current,scope,reviewed.storeId,orderId));
+  let changedCart=false;
+  const retiredCart=updateCart(reviewed.storeId,current=>{
+   const next=retireReviewedCart(current,reviewed.items);
+   changedCart=next===current&&Object.keys(current).length>0;
+   return next;
+  });
+  router.replace('/');setRefresh(n=>n+1);
+  const confirmed='تم تسجيل الطلب رقم '+orderId+' • راجع تفاصيله في طلباتي.';
+  if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
+  if(closeAttempt){
+   try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
+   catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
+  }
+  return changedCart?confirmed+' أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.':confirmed;
+ }
  function reserve(body:ReviewedCheckout,reconcile=false){
   if(!scope)return;
   commit(async(client,session)=>{
@@ -132,24 +152,7 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
      throw error;
     }
    }
-   const orderId=saved.id;
-   confirmationFeedback();
-   setRecentReceipt({scope,id:orderId});
-   setReviewFlow(current=>recordReviewOutcome(current,scope,body.storeId,orderId));
-   // The order is authoritative. Failure to acknowledge attempt closure cannot
-   // undo it or keep its submitted basket available for a new purchase.
-   let changedCart=false;
-   const retiredCart=updateCart(body.storeId,current=>{
-    const next=retireReviewedCart(current,reviewed.items);
-    changedCart=next===current&&Object.keys(current).length>0;
-    return next;
-   });router.replace('/');
-   setRefresh(n=>n+1);
-   const confirmed='تم تسجيل الطلب رقم '+saved.id+' • راجع تفاصيله في طلباتي.';
-   if(!retiredCart)return confirmed+' لم يتأكد حذف مسودة السلة من هذا الجهاز؛ أبقينا محاولة الاسترجاع.';
-   try { await client.closeCheckoutAttempt(session,reviewed.requestId); }
-   catch { return confirmed+' إذا بقيت المحاولة المحفوظة، استعلم عن نتيجتها قبل المتابعة.'; }
-   return changedCart?confirmed+' أبقينا السلة المعدّلة؛ راجعها قبل أي طلب جديد.':confirmed;
+   return finishCheckout(client,session,reviewed,saved.id);
   },'تعذّر تأكيد الحجز. راجع المحاولة المحفوظة والعرض قبل المتابعة.');
  }
  // Opening the cart tab starts from the cart overview.
@@ -227,6 +230,15 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
    <Body>إنهاء المحاولة يمنع إنشاء طلب جديد منها، ولا يلغي أي طلب مسجل.</Body>
    <Button disabled={busy} onPress={()=>commit(async(client,session)=>{
     await client.closeCheckoutAttempt(session,retry.requestId);
+    // Closure and order creation share the server's account lock. Read after
+    // closure to include a checkout that committed while this action waited.
+    let receipt:Awaited<ReturnType<Client['checkoutReceipt']>>;
+    try { receipt=await client.checkoutReceipt(session,retry); }
+    catch {
+     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
+     return 'أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.';
+    }
+    if(receipt)return finishCheckout(client,session,retry,receipt.id,false);
     setConfirmClose(false);setRefresh(n=>n+1);router.replace('/');
     return 'تم إنهاء المحاولة. راجع طلباتك.';
    },'لم يتأكد إنهاء المحاولة. راجع الحالة المحدّثة.')}>تأكيد إنهاء المحاولة</Button>

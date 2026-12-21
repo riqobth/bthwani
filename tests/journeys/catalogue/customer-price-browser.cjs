@@ -427,7 +427,8 @@ async function verify(){
    await navigate(url+'/?shop='+storeId);
    await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
    await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).waitFor();
-   await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
    assert.equal(packWrites.length,writesBeforeRecovery);
