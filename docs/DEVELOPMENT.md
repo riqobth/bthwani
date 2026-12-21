@@ -25,6 +25,13 @@ end-to-end behavior and record remaining gaps or blockers at the owning issue.
 Continue through related implementation steps while the approved outcome is
 ready. Do not require a new comparison for each edit.
 
+For each material capability, carry the selected reference behavior through
+its owning contracts, data, applications and recovery as applicable. Do not
+declare completion from a reference report, isolated fix or passing unit test.
+If a required gap remains, keep the capability open and continue ready work or
+record the specific blocker. Verify the applicable integrated acceptance
+before closing the owning issue.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.
@@ -136,8 +143,8 @@ measured local bottlenecks as they affect the work. Continue related ready work
 through coherent local checkpoints and independent work during CI. Keep issue
 updates and exact verification evidence at their existing owners.
 
-Aim to complete a coherent usable capability or journey within the session when
-feasible. Define its approved scope and applicable acceptance before working.
+Complete a coherent usable capability or journey while authorized work remains
+ready. Define its approved scope and applicable acceptance before working.
 Carry the work through owning code, contracts, data, affected applications,
 failure handling and verification as applicable. Use small edits and recoverable
 checkpoints throughout. Continue across those checkpoints without treating an
@@ -286,7 +293,15 @@ Assess responsibilities for every task and apply the applicable guidance through
 | Engineering Guardrails | Scope implementation and verify affected behavior with fresh evidence. |
 | UI/UX Pro Max, Brand, Design System and Impeccable | Apply the design responsibilities and verification requirements above and below, according to the affected journey. |
 
-For each material change, identify applicable skill responsibilities, use their relevant capabilities during implementation and verification, and record the evidence or a specific limitation at the owning issue. An unavailable or unauthorized service does not waive an applicable mandatory acceptance check. Use qualified local alternatives where they satisfy the same requirement. Do not claim independent review or a passing service check without evidence.
+For each material change, identify applicable skill responsibilities and use
+their required capabilities during implementation and verification. Record
+decision-relevant execution evidence or a specific limitation at the owning
+issue. Do not silently skip an applicable responsibility or substitute a list of
+tool names for results. An unavailable or unauthorized service does not waive
+an applicable mandatory acceptance check. Use qualified authorized alternatives
+only where they satisfy the same requirement. Keep affected acceptance open
+until mandatory evidence is present. Do not claim independent review or a
+passing service check without evidence.
 
 Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Do not enable external data transfer, paid services, hooks, additional agents or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
 
