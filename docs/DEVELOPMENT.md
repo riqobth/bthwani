@@ -136,7 +136,23 @@ for all approval and integration gates.
 
 ## Defects, evidence and continuous improvement
 
-Establish intended behavior and responsible owner, reproduce or otherwise substantiate the defect, identify root cause and class (not only the symptom), affected data/contracts, dependency and consumer paths, and select the smallest sufficient correction. Verify regression at the owner and affected consumers; add effective tests or guardrails for recurrence when feasible. For structural defects, correct ownership and remove superseded code once valid behavior and affected consumers are verified. Preserve data, contracts and recovery paths; destructive actions require applicable authorization. Temporary containment is not final acceptance: retain the cause, limitation, risk, next action and removal condition in the existing work record. Reassess repeated defects and avoid broad rewrites, weakened assertions or disabling behavior as fixes.
+Establish intended behavior and the responsible owner. Reproduce or substantiate
+the defect, identify its root cause and class, and inspect affected contracts,
+data and consumers. Correct the cause at its owner. Do not conceal structural
+defects with accumulated patches, contradictory rules, duplicate engines,
+suppressed checks or weakened assertions.
+
+When the existing structure prevents a correct solution, rebuild the affected
+responsibility at its canonical owner. Migrate valid behavior and data, verify
+consumer compatibility and recovery, then remove superseded paths. Preserve
+independent domain rules and working behavior. Do not perform destructive data
+operations or discard others' work without applicable authorization.
+
+Verify regression at the owner and affected consumers. Add checks that detect
+recurrence where feasible. Temporary containment requires a recorded cause,
+risk, owner, next action and removal condition at the existing work item.
+Containment does not establish final acceptance. Reassess repeated defects and
+avoid broad rewrites without evidence that the affected structure requires one.
 
 Use fast feedback before expensive verification, select affected checks by actual dependencies, broaden for integration risk. Test checks themselves when changed or shown deficient with positive and negative cases; no required check may silently skip applicable scope. Report pass/fail/not run/blocked/not applicable separately, with reason and evidence at exact revision, inputs, resolved dependencies, artifact and environment. Reuse evidence only if these and affected scope match; old, canceled or skipped CI is not proof. Coverage, test count or a green check alone is not acceptance. For material improvements, compare the affected behavior with the prior state and relevant qualified references against the intended outcome. Use proportionate evidence of the gain and check for regressions. Measure time to accepted outcome, edit-to-visible latency, build/test duration, resource use and defects when they guide choices. Improve measured bottlenecks, not activity volume. Regularly remove proven redundant steps, tools and dependencies after consumer and recovery checks.
 

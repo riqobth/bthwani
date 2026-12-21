@@ -4,6 +4,14 @@
 
 Each responsibility has one canonical owner for code, configuration, data writes and contracts. Place files and modules at their responsibility owner. When ownership or structure is defective, migrate valid behavior to the correct owner and remove superseded paths after verifying consumers and recovery. Avoid permanent compatibility layers without a demonstrated need.
 
+Do not maintain competing rules, write paths or engines for the same
+responsibility. If the existing structure prevents a correct implementation,
+rebuild the affected responsibility at its canonical owner. Preserve distinct
+domain rules and valid data. Verify affected consumers and recovery before
+retiring the old path. A necessary transition layer must have an owner, a
+documented compatibility need and a removal condition. Follow the
+[structural correction procedure](DEVELOPMENT.md#defects-evidence-and-continuous-improvement).
+
 Independent domain-oriented Modular Monorepo. Prefer a Go modular monolith, one Go module, one transactional SQL database and minimal runnable processes initially (API; worker only when required). This is a qualified starting direction, not a mandate to rewrite external components or to implement every domain up front. No mandatory microservices, DB-per-domain, parallel runtime, global abstraction, mass reference import or scaffolding. Separate processes only for proven responsibility, security, lifecycle or scale benefit.
 
 Prefer capabilities already provided by the selected platform, framework or qualified dependencies. For essential product responsibilities, check official platform packages and supported versions proactively. Admit and integrate the appropriate official package when required, including necessary native configuration and rebuilds. Do not assume the base SDK includes every capability or install unrelated packages preemptively. Check the actual behavior against the intended use before adding a dependency, wrapper or custom implementation. Keep shared configuration and behavior at their existing owner. Add custom behavior for a demonstrated gap or a clear overall benefit, and verify it with affected consumers.
