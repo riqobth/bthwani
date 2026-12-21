@@ -1,0 +1,112 @@
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL plpgsql.check_asserts = on;
+
+INSERT INTO identity.people(id) VALUES (93501), (93502), (93503), (93504), (93505), (93506);
+INSERT INTO identity.identity_links(provider_subject, person_id) VALUES
+    ('93501000-0000-4000-8000-000000000001', 93501), -- operator
+    ('93502000-0000-4000-8000-000000000001', 93502), -- store owner
+    ('93503000-0000-4000-8000-000000000001', 93503), -- customer
+    ('93504000-0000-4000-8000-000000000001', 93504), -- captain A (eligible)
+    ('93505000-0000-4000-8000-000000000001', 93505), -- captain B (eligible)
+    ('93506000-0000-4000-8000-000000000001', 93506); -- captain C (safety-held)
+
+INSERT INTO operators.operators(id, person_id, state) VALUES (93501, 93501, 'active');
+INSERT INTO merchants.merchants(id, person_id, state) VALUES (93502, 93502, 'active');
+INSERT INTO fulfillment.captains(person_id, active, available_until) VALUES
+    (93504, true, clock_timestamp() + interval '1 hour'),
+    (93505, true, clock_timestamp() + interval '1 hour'),
+    (93506, true, clock_timestamp() + interval '1 hour');
+
+DO $$
+DECLARE
+    op uuid := '93501000-0000-4000-8000-000000000001';
+    owner_u uuid := '93502000-0000-4000-8000-000000000001';
+    cust uuid := '93503000-0000-4000-8000-000000000001';
+    cap_a uuid := '93504000-0000-4000-8000-000000000001';
+    cap_b uuid := '93505000-0000-4000-8000-000000000001';
+    cap_c uuid := '93506000-0000-4000-8000-000000000001';
+    city bigint;
+    area bigint;
+    store bigint;
+    item bigint;
+    ord bigint;
+    rev bigint;
+    acc bigint;
+    clr bigint;
+    e bigint;
+    cands jsonb;
+BEGIN
+    city := geography.create_city(op, 'YE', 'Selection City');
+    area := geography.create_service_area(op, city, 'Selection Area');
+    store := merchants.create_draft(owner_u, '93502000-0000-4000-8000-000000000002', 'Selection Store');
+    ASSERT merchants.save_draft(owner_u, store, 1, 'Selection Store', 'Aden', 'St', 'Cat', 'submitted') = 2;
+    ASSERT merchants.review_submission(op, store, 2, 'publish', '') = 3;
+    ASSERT merchants.set_store_availability(owner_u, store, 1, true, '', true, true, next_service_area_ids => ARRAY[area]) = 2;
+    item := catalog.create_item(owner_u, store, '93502000-0000-4000-8000-000000000003', 'Item', 'Box', 500, 'YER', 10, true);
+    acc := finance.ensure_account('customer', 93503, 'available', 'YER');
+    clr := finance.ensure_account('platform', 0, 'clearing', 'YER');
+    e := finance.next_entry('sel_topup', 'topup', 93503, 'YER', 2000);
+    INSERT INTO finance.postings(entry_id, account_id, amount_minor) VALUES (e, clr, -2000), (e, acc, 2000);
+    UPDATE finance.accounts SET balance_minor = balance_minor - 2000 WHERE id = clr;
+    UPDATE finance.accounts SET balance_minor = balance_minor + 2000 WHERE id = acc;
+
+    ord := commerce.create_order_with_tender(cust, store, '93503000-0000-4000-8000-000000000011',
+        ARRAY[item], ARRAY[1], 'delivery', area, 'St', 'Rec', 'bthwani', NULL, NULL, NULL, 'wallet');
+    ASSERT finance.hold_order_payment(cust, ord, gen_random_uuid()) > 0;
+    UPDATE commerce.orders SET status = 'ready' WHERE id = ord;
+    SELECT revision INTO rev FROM commerce.orders WHERE id = ord;
+
+    -- Register vehicle for cap_c and place safety hold
+    EXECUTE 'SET LOCAL ROLE scope_runtime';
+    PERFORM fulfillment.upsert_captain_vehicle(cap_c, 'motorcycle', 'PRIV-999', 'Honda', 'Red', 0);
+    PERFORM fulfillment.place_vehicle_safety_hold(op, '93500000-0000-4000-8000-000000000050', 93506, 1, 'Brake issue', 'Repair');
+
+    -- Unauthorized actor cannot list candidates
+    ASSERT fulfillment.list_store_bthwani_candidates(cust, store) IS NULL;
+    ASSERT fulfillment.list_store_bthwani_candidates(cap_a, store) IS NULL;
+
+    -- Merchant sees only cap_a and cap_b (cap_c excluded due to safety hold), without plate/private fields
+    cands := fulfillment.list_store_bthwani_candidates(owner_u, store);
+    ASSERT jsonb_array_length(cands) = 2, 'only eligible captains listed';
+    ASSERT NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cands) x WHERE (x->>'captainPersonId')::bigint = 93506);
+    ASSERT NOT (cands->0 ? 'plateNumber');
+
+    -- Safety-held captain cannot be targeted
+    ASSERT fulfillment.offer_to_bthwani_captain(owner_u, store, ord, rev, 93506) = -1;
+    -- Unauthorized actor cannot target
+    ASSERT fulfillment.offer_to_bthwani_captain(cust, store, ord, rev, 93504) = 0;
+
+    -- Merchant sends targeted offer to cap_a
+    ASSERT fulfillment.offer_to_bthwani_captain(owner_u, store, ord, rev, 93504) = rev + 1;
+    -- Idempotent replay returns same revision
+    ASSERT fulfillment.offer_to_bthwani_captain(owner_u, store, ord, rev, 93504) = rev + 1;
+    rev := rev + 1;
+
+    -- No Store affiliation membership was created
+    RESET ROLE;
+    ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.memberships WHERE person_id = 93504 AND store_id = store);
+
+    -- cap_b CANNOT claim or decline cap_a's targeted offer
+    ASSERT fulfillment.transition(cap_b, ord, rev, 'claim', NULL) = 0;
+    ASSERT fulfillment.transition(cap_b, ord, rev, 'decline', NULL) = 0;
+
+    -- cap_a declines the targeted offer (consent preserved)
+    rev := fulfillment.transition(cap_a, ord, rev, 'decline', NULL);
+    ASSERT rev > 0;
+
+    -- Merchant returns to automatic distribution via reoffer_automatic
+    EXECUTE 'SET LOCAL ROLE scope_runtime';
+    rev := fulfillment.reoffer_automatic(owner_u, store, ord, rev);
+    ASSERT rev > 0;
+
+    -- Now cap_b CAN claim under automatic distribution!
+    RESET ROLE;
+    rev := fulfillment.transition(cap_b, ord, rev, 'claim', NULL);
+    ASSERT rev > 0;
+    ASSERT (SELECT target_captain_id FROM fulfillment.deliveries WHERE order_id = ord) IS NULL;
+    ASSERT (SELECT captain_id FROM fulfillment.deliveries WHERE order_id = ord) = 93505;
+END;
+$$;
+
+ROLLBACK;
