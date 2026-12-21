@@ -3656,6 +3656,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/stores/{id}/items/{itemId}/stock/shipments/{shipmentId}/expiry-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStoreItemStockShipmentExpiryReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -25744,6 +25760,81 @@ export interface operations {
                 content?: never;
             };
             /** @description Service unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetStoreItemStockShipmentExpiryReview: {
+        parameters: {
+            query?: {
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+                itemId: number;
+                shipmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current expired in-transit lot review */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        lots: {
+                            /** Format: uuid */
+                            lotId: string;
+                            code: string;
+                            unit: string;
+                            /** Format: date */
+                            expiresOn: string;
+                            quantity: number;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        /** Format: uuid */
+                        shipmentId: string;
+                    };
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unavailable */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Outcome unavailable */
             503: {
                 headers: {
                     [name: string]: unknown;

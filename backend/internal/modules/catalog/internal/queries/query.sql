@@ -271,3 +271,7 @@ SELECT inventory.assemble_bundle(sqlc.arg(subject)::uuid,sqlc.arg(target_store):
 -- name: OwnerBundleAssembly :one
 SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: OwnerShipmentExpiryReview :one
+SELECT inventory.owner_shipment_expiry_review(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(target_offer)::bigint,sqlc.arg(shipment)::uuid,sqlc.narg(after_id)::uuid)::jsonb AS result;

@@ -23,6 +23,17 @@ function balance(v: unknown): StockLotBalance {
     !validDraftText(v.unit) || !quantity(v.quantity)) throw new ServiceError(503);
   return v as StockLotBalance;
 }
+export function validReviewedLots(lots:unknown[],next:unknown,after?:string):boolean{
+ let previous=after??'';
+ for(const lot of lots){
+  if(!record(lot)||Object.keys(lot).length!==5||!isNonNilUuid(lot.lotId)||lot.lotId<=previous||
+   typeof lot.code!=='string'||!lot.code||lot.code.trim()!==lot.code||Array.from(lot.code).length>80||!validDraftText(lot.code)||
+   typeof lot.unit!=='string'||!lot.unit||Array.from(lot.unit).length>40||!validDraftText(lot.unit)||!date(lot.expiresOn)||
+   !Number.isSafeInteger(lot.quantity)||typeof lot.quantity!=='number'||lot.quantity<1)return false;
+  previous=lot.lotId;
+ }
+ return next===null||(lots.length===100&&next===previous);
+}
 export function stockLotOperations({api,headers,writeHeaders,bounded}:ClientContext) {
   return {
     storeOrderStockReview:(s:Session,id:number,orderId:number,after?:string)=>bounded(async signal=>{
@@ -33,15 +44,7 @@ export function stockLotOperations({api,headers,writeHeaders,bounded}:ClientCont
       const page=r.data;
       if(!record(page)||Object.keys(page).length!==3||page.orderId!==orderId||!Array.isArray(page.lots)||page.lots.length>100||
         (page.next!==null&&!isNonNilUuid(page.next)))throw new ServiceError(503);
-      let previous=after??'';
-      for(const lot of page.lots){
-        if(!record(lot)||Object.keys(lot).length!==5||!isNonNilUuid(lot.lotId)||lot.lotId<=previous||
-          typeof lot.code!=='string'||!lot.code||lot.code.trim()!==lot.code||Array.from(lot.code).length>80||!validDraftText(lot.code)||
-          typeof lot.unit!=='string'||!lot.unit||Array.from(lot.unit).length>40||!validDraftText(lot.unit)||!date(lot.expiresOn)||
-          !Number.isSafeInteger(lot.quantity)||lot.quantity<1)throw new ServiceError(503);
-        previous=lot.lotId;
-      }
-      if(page.next!==null&&(page.lots.length!==100||page.next!==previous))throw new ServiceError(503);
+      if(!validReviewedLots(page.lots,page.next,after))throw new ServiceError(503);
       return page;
     }),
     stockLotBalances:(s:Session,id:number,itemId:number,before?:string)=>bounded(async signal=>{

@@ -217,3 +217,4 @@ export type PublicBundle={id:string;name:string;maxBundles:number;components:{qu
 export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number};
 export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
 export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};
+export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string;quantity:number}[];next:string|null};

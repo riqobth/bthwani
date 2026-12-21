@@ -1,3 +1,4 @@
+import { shipmentExpiryOperations } from "./operations/shipment-expiry";
 import { bundleAssemblyOperations } from "./operations/bundle-assembly";
 export { validBundleAssemblyInput } from "./operations/bundle-assembly";
 import { createClientContext } from "./client-context";
@@ -82,6 +83,7 @@ export function productClient(
     ...purchaseBatchOperations(context),
     ...purchaseLotOperations(context),
     ...stockLotOperations(context),
+    ...shipmentExpiryOperations(context),
     ...bundleAvailabilityOperations(context),
     ...bundleRecipeOperations(context),
     ...bundleAssemblyOperations(context),

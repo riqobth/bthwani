@@ -1366,6 +1366,12 @@ try:
         check("Concurrent assemblies cannot consume the same stock twice",True)
         verify_assembly_checkout(name)
         check("Concurrent checkout reservations prevent assembly overselling",True)
+        result=finish(start(migrations,189))
+        check("v189 adds scoped shipment expiry review",result[0]==0 and version()=="189")
+        with (SOURCE.parent/"tests/shipment_expiry_review.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Shipment expiry fixture:",result.stderr[-1200:],flush=True)
+        check("Shipment expiry review preserves scope, partial resolution and pagination",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

@@ -25,14 +25,18 @@ type orderStockReview struct {
 }
 
 func validOrderStockReview(review orderStockReview, order int64, after *uuid.UUID) bool {
-	if review.OrderID != order || review.Lots == nil || len(review.Lots) > 100 {
+	return review.OrderID == order && validReviewedLots(review.Lots, review.Next, after)
+}
+
+func validReviewedLots(lots []reviewedStockLot, next *uuid.UUID, after *uuid.UUID) bool {
+	if lots == nil || len(lots) > 100 {
 		return false
 	}
 	var previous uuid.UUID
 	if after != nil {
 		previous = *after
 	}
-	for _, lot := range review.Lots {
+	for _, lot := range lots {
 		_, validDate := lotDate(lot.ExpiresOn)
 		if lot.LotID == uuid.Nil || bytes.Compare(lot.LotID[:], previous[:]) <= 0 ||
 			!httpapi.ValidTextField(lot.Code, 80) || !httpapi.ValidTextField(lot.Unit, 40) ||
@@ -41,7 +45,7 @@ func validOrderStockReview(review orderStockReview, order int64, after *uuid.UUI
 		}
 		previous = lot.LotID
 	}
-	return review.Next == nil || (len(review.Lots) == 100 && *review.Next == previous)
+	return next == nil || (len(lots) == 100 && *next == previous)
 }
 
 func (a Catalog) GetStoreOrderStockReview(w http.ResponseWriter, r *http.Request, store, order int64, params httpapi.GetStoreOrderStockReviewParams) {

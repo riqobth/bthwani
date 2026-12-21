@@ -1057,6 +1057,10 @@ try:
     check('dispatch removes central stock without making it available at the branch',status==200 and
      get(item_path+'/stock',a[1])[1]['availableQty']==stock_before['availableQty']-2 and get(locations,a[1])[1]['branches'][0]['availableQty']==branch_before and
      shipment(dispatch)==(status,shipped) and shipment(dispatch,b)[0]==404)
+    expiry_path=shipment_path+'/'+shipped['id']+'/expiry-review'
+    check('shipment expiry review is owner scoped and does not invent untracked lots',
+     get(expiry_path,a[1])==(200,{'shipmentId':shipped['id'],'lots':[],'next':None}) and
+     get(expiry_path,b[1])[0]==404 and call(url,expiry_path)[0]==401)
     arrival={'requestId':str(uuid.uuid4()),'action':'receive','shipmentId':shipped['id'],'quantity':1,'reference':'arrival-api'}
     status,arrived=shipment(arrival)
     check('partial arrival and replay preserve transit quantity',status==200 and arrived['received']==1 and

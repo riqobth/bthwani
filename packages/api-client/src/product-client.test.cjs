@@ -3524,3 +3524,18 @@ test('bundle assembly validates durable physical receipts and rejects changed co
   fixture({},409);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('shipment expiry review validates scope, ordering and pagination',async()=>{
+ const api=client('browser'),shipmentId='11111111-1111-4111-8111-111111111111';
+ const lot={lotId:'22222222-2222-4222-8222-222222222222',code:'A',unit:'piece',expiresOn:'2026-01-01',quantity:2};
+ const page={shipmentId,lots:[lot],next:null};
+ try{
+  fixture(page);assert.deepEqual(await api.stockShipmentExpiryReview(browser,7,8,shipmentId),page);
+  for(const bad of [{...page,shipmentId:lot.lotId},{...page,lots:[lot,lot]},
+   {...page,lots:[{...lot,expiresOn:'2026-02-31'}]},{...page,next:lot.lotId}]){
+   fixture(bad);await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,shipmentId),rejected(503));
+  }
+  fixture({},404);await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,shipmentId),rejected(404));
+  const calls=fixture({});await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,'bad'),rejected(400));assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});

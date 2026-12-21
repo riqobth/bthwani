@@ -865,6 +865,32 @@ func (q *Queries) OwnerOrderStockReview(ctx context.Context, arg OwnerOrderStock
 	return review, err
 }
 
+const ownerShipmentExpiryReview = `-- name: OwnerShipmentExpiryReview :one
+SELECT inventory.owner_shipment_expiry_review($1::uuid,$2::bigint,
+ $3::bigint,$4::uuid,$5::uuid)::jsonb AS result
+`
+
+type OwnerShipmentExpiryReviewParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	TargetOffer int64
+	Shipment    pgtype.UUID
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) OwnerShipmentExpiryReview(ctx context.Context, arg OwnerShipmentExpiryReviewParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerShipmentExpiryReview,
+		arg.Subject,
+		arg.TargetStore,
+		arg.TargetOffer,
+		arg.Shipment,
+		arg.AfterID,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerStockLotPage = `-- name: OwnerStockLotPage :one
 SELECT inventory.owner_stock_lot_page($1::uuid,$2::bigint,
  $3::bigint,$4::uuid)::jsonb AS lots
