@@ -39,7 +39,35 @@ const assert=require('node:assert/strict');
     }
    };
    const logout=async()=>{
-    if(app==='operator')return operatorLogout(page);
+    if(app==='operator'){
+     await openOperatorSection(page,'اعتماد المتاجر');
+     let release,started;
+     const intercepted=new Promise(resolve=>{started=resolve});
+     const hold=new Promise(resolve=>{release=resolve});
+     const queue='**/operator/store-submissions';
+     const delay=async route=>{
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      started();
+      await hold;
+      await route.fulfill({response});
+     };
+     await page.route(queue,delay,{times:1});
+     const refresh=page.getByRole('button',{name:'تحديث القائمة',exact:true});
+     await refresh.click();
+     await intercepted;
+     try{
+      await operatorLogout(page);
+      await page.getByLabel('البريد الإلكتروني').waitFor();
+      const late=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/store-submissions'&&r.status()===200);
+      release();
+      await (await late).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.ok(await page.getByLabel('البريد الإلكتروني').isVisible(),'a delayed authorized read cannot restore the Operator after logout');
+      assert.equal(await page.getByRole('button',{name:'ملف المشغل',exact:true}).count(),0);
+     }finally{release();await page.unroute(queue,delay)}
+     return;
+    }
     if(app==='merchant'){
      await page.getByRole('button',{name:'إغلاق',exact:true}).click();
      await account.click();

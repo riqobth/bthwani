@@ -3311,15 +3311,16 @@ try:
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
   if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
-   packs=[i for i in get(f'/public/stores/{pub_id}/items')[1] if i['title']=='Synthetic fixed mass pack']
-   if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and not packs:
+   pack_id=None
+   if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
+    # The full and focused checkout journeys consume the same synthetic offer.
+    # Provision it by its durable request identity, never by a name search.
     status,pack=seed_legacy_item(f'/stores/{pub_id}/items',{'requestId':'b3400000-0000-4000-8000-000000000099',
       'title':'Synthetic fixed mass pack','unit':'عبوة 250 غ','priceMinor':300,'currency':'YER','stockQty':8,'available':True},token(d[1]))
     check('Synthetic fixed pack prepared for the checkout browser',status==200)
-    packs=[pack]
-   pack_id=packs[0]['id'] if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' else None
-   if pack_id is not None:
-    check('Merchant fixed pack stored as exact unit, count and price',len(packs)==1 and packs[0]['unit']=='عبوة 250 غ' and packs[0]['stockQty']==8 and packs[0]['priceMinor']==300)
+    pack_id=pack['id']
+    public_packs=[i for i in get(f'/public/stores/{pub_id}/items')[1] if i['id']==pack_id]
+    check('Merchant fixed pack stored as exact unit, count and price',len(public_packs)==1 and public_packs[0]['unit']=='عبوة 250 غ' and public_packs[0]['stockQty']==8 and public_packs[0]['priceMinor']==300)
    second_cart=None
    if pack_id is not None:
     if os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1' and os.environ.get('BTHWANI_BROWSER')!='1':
