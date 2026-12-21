@@ -438,6 +438,7 @@ jobs:
         env:
           RUN_BROWSER: ${{ needs.scope.outputs.run_browser }}
           RUN_POSTMAN: ${{ needs.scope.outputs.run_postman }}
+          FOCUSED_JOURNEYS: ${{ needs.scope.outputs.focused_journeys }}
           BTHWANI_POSTMAN_PR_HEAD: ${{ github.event.pull_request.head.sha || '' }}
           BTHWANI_BROWSER_CHANNEL: chrome
           DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
@@ -458,6 +459,9 @@ jobs:
             node -p "require('playwright/package.json').version"
             export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
             export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
+            if [ -n "$FOCUSED_JOURNEYS" ]; then
+              export BTHWANI_SHARDED_JOURNEYS="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
+            fi
             node tests/journeys/_shared/browser-coverage.cjs --prepare
           fi
           mkdir -p coverage/go-runtime

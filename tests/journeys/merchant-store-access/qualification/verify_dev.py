@@ -39,6 +39,7 @@ def parse_cli(argv):
   raise SystemExit('--journeys requires at least one journey')
  return primary, journeys
 primary_mode,focused_journeys=parse_cli(sys.argv[1:])
+sharded_journeys={x.strip() for x in os.environ.get('BTHWANI_SHARDED_JOURNEYS','').split(',') if x.strip()}
 active_mode=None
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
@@ -2810,7 +2811,8 @@ try:
    check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
+   if 'support' not in sharded_journeys:
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
    check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
    st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
@@ -3103,10 +3105,11 @@ try:
   if os.environ.get('BTHWANI_BROWSER')=='1':
    qualify_catalogue_and_affiliation()
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
-   check('actual Merchant browser confirms immutable synthetic agreement',True)
-   check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
-   check('actual Merchant shared offer form creates inactive offer on the same stock',True)
+   if 'merchant-agreement' not in sharded_journeys:
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'merchant-agreements/agreement-browser.cjs'],input=json.dumps([url,d[2],d[3],pub_store['name'],agreement_id,item1['id'],get(f'/stores/{pub_id}/items',d[1])[1][0]['title']]),text=True,timeout=90,check=True)
+    check('actual Merchant browser confirms immutable synthetic agreement',True)
+    check('actual Merchant inventory detail panel reads and closes scoped evidence',True)
+    check('actual Merchant shared offer form creates inactive offer on the same stock',True)
   st,consent=call(url,consent_path,'POST',None,token(d[1]))
   check('consent creates or reads back one durable receipt',st==200 and consent['versionId']==agreement_id and call(url,consent_path,'POST',None,token(d[1]))==(200,consent) and sql("SELECT count(*) FROM finance.agreement_consents WHERE version_id='"+agreement_id+"'")=='1')
   check('consent never creates review or activation',any(v['versionId']==agreement_id and v['consented'] and not v['reviewed'] and not v['scheduled'] for v in get(agreement_path,d[1])[1]) and sql("SELECT count(*) FROM finance.agreement_reviews")=='0' and sql("SELECT count(*) FROM finance.agreement_activations")=='0')
