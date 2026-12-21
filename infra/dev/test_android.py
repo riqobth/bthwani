@@ -1,11 +1,13 @@
 import contextlib
 import io
+import json
+import tempfile
 from pathlib import Path
 import subprocess
 import unittest
 from unittest.mock import patch
 
-from android import connect
+from android import connect, valid_serial
 
 ROOT = Path(__file__).resolve().parents[2]
 APPS = {name: {"ui_port": 61100 + index}
@@ -68,3 +70,42 @@ class AndroidTests(unittest.TestCase):
                 connect(ROOT, ["customer"], APPS, [60282, 60281])
         self.assertEqual(run.call_count, 1)
         self.assertIn("no authorized device", output.getvalue())
+
+    def test_rejects_untrusted_serial_before_targeted_adb_commands(self):
+        inventory = "List of devices attached\n--hostile\tdevice\nphone;id\tdevice\n"
+        with patch("android.shutil.which", return_value="adb"), patch("android.subprocess.run",
+                return_value=subprocess.CompletedProcess([], 0, inventory, "")) as run:
+            connect(ROOT, ["customer"], APPS, [60282])
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0], ["adb", "devices"])
+
+    def test_rejects_invalid_role_and_ports_before_adb(self):
+        for roles, ports in [(["../customer"], [60282]), (["customer"], ["1;id"]),
+                             (["customer"], [0]), (["customer"], [65536]), (["customer"], [True])]:
+            with self.subTest(roles=roles, ports=ports), patch("android.shutil.which", return_value="adb"), patch("android.subprocess.run") as run:
+                connect(ROOT, roles, APPS, ports)
+                run.assert_not_called()
+
+    def test_rejects_untrusted_package_and_scheme_before_shell_launch(self):
+        for package, scheme in [("com.example;id", "bthwani"), ("--help", "bthwani"),
+                                ("com.example.dev", "bthwani;id"), (123, "bthwani"), ("com.example.dev", None)]:
+            with self.subTest(package=package, scheme=scheme), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                config = root / "apps/customer/app.json"
+                config.parent.mkdir(parents=True)
+                config.write_text(json.dumps({"expo": {"android": {"package": package}, "scheme": scheme}}))
+                calls = []
+                def adb(args, **kwargs):
+                    calls.append(args)
+                    output = "List of devices attached\nphone\tdevice\n" if args[1:] == ["devices"] else ""
+                    return subprocess.CompletedProcess(args, 0, output, "")
+                with patch("android.shutil.which", return_value="adb"), patch("android.subprocess.run", side_effect=adb):
+                    connect(root, ["customer"], APPS, [60282])
+                self.assertEqual(calls, [])
+
+    def test_serial_validation_preserves_native_transport_shapes(self):
+        for serial in ("R5CX14S4PZW", "emulator-5554", "192.168.1.2:1234",
+                       "adb-phone._adb-tls-connect._tcp", "[2001:db8::1]:5555"):
+            self.assertTrue(valid_serial(serial), serial)
+        for serial in ("--hostile", "phone;id", "[bad]:5555", "[::1]:0", "[::1]:65536"):
+            self.assertFalse(valid_serial(serial), serial)
