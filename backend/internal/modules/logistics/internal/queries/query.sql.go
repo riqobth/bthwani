@@ -61,6 +61,37 @@ func (q *Queries) CaptainListParcels(ctx context.Context, subject pgtype.UUID) (
 	return parcels, err
 }
 
+const captainReportParcelException = `-- name: CaptainReportParcelException :one
+SELECT logistics.captain_report_parcel_exception(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text,
+    $5::text
+)::jsonb AS parcel
+`
+
+type CaptainReportParcelExceptionParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+	Reason           string
+	Note             string
+}
+
+func (q *Queries) CaptainReportParcelException(ctx context.Context, arg CaptainReportParcelExceptionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainReportParcelException,
+		arg.Subject,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Reason,
+		arg.Note,
+	)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
 const captainTransitionParcel = `-- name: CaptainTransitionParcel :one
 SELECT logistics.captain_transition_parcel(
     $1::uuid,

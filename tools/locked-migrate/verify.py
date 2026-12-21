@@ -1410,6 +1410,13 @@ try:
             ride_eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if ride_eligibility.returncode: print("Ride eligibility fixture:",ride_eligibility.stderr[-1600:],flush=True)
         check("Ride eligibility hides unavailable offers and preserves assigned custody",ride_eligibility.returncode==0)
+        result=finish(start(migrations,198))
+        if result[0]: print("Parcel exceptions migration diagnostic",result[2][-2000:],flush=True)
+        check("v198 adds parcel delivery exception and return lifecycle",result[0]==0 and version()=="198")
+        with (SOURCE.parent/"tests/parcel_delivery_exceptions.sql").open() as fixture:
+            parcel_exceptions=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if parcel_exceptions.returncode: print("Parcel exceptions fixture:",parcel_exceptions.stderr[-1600:],flush=True)
+        check("Parcel exception report, retry handoff rotation and return history use real PostgreSQL",parcel_exceptions.returncode==0)
         with (SOURCE.parent/"tests/parcel_service_eligibility.sql").open() as fixture:
             eligibility=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
         if eligibility.returncode: print("Parcel eligibility fixture:",eligibility.stderr[-1600:],flush=True)

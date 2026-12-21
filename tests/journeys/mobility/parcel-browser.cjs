@@ -224,6 +224,17 @@ async function verify(){
    }
   }
   await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
+  await panel.getByRole('button',{name:'تعذّر التسليم',exact:true}).click();
+  await panel.getByRole('button',{name:'المستلم غير متاح',exact:true}).click();
+  await panel.getByLabel('ملاحظة (اختيارية)',{exact:true}).fill('لم يرد المستلم');
+  await panel.getByRole('button',{name:'تسجيل تعذّر التسليم',exact:true}).click();
+  await captain.getByText('تم تسجيل تعذّر التسليم للطرد #'+second.id+'.',{exact:true}).waitFor({timeout:30000});
+  await panel.getByText('تعذّر التسليم',{exact:true}).waitFor();
+  await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await customerCard.getByText('تعذّر التسليم (1): المستلم غير متاح — لم يرد المستلم',{exact:true}).waitFor({timeout:30000});
+  await panel.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+  await captain.getByText('تم تحديث حالة الطرد #'+second.id+' إلى «قيد التوصيل».',{exact:true}).waitFor({timeout:30000});
+  console.log('PASS Captain records failed delivery exception and retries with rotated handoff code');
   await panel.getByRole('button',{name:'عرض رمز التسليم',exact:true}).click();
   const proof=await panel.getByText(/^[0-9a-f]{8}$/).innerText();
   await customerCard.getByLabel('رمز تسليم الطرد',{exact:true}).fill(proof,{timeout:30000});

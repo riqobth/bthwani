@@ -3723,6 +3723,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/captain/parcels/{id}/exception": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Assigned Captain records a failed delivery attempt on an in-transit parcel. */
+        post: operations["ReportCaptainParcelException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5599,7 +5616,7 @@ export interface components {
             note: string;
         };
         /** @enum {string} */
-        ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "delivered" | "cancelled";
+        ParcelStatus: "requested" | "quoted" | "accepted" | "in_transit" | "exception" | "delivered" | "returned" | "cancelled";
         CaptainRideOffer: {
             /** Format: int64 */
             id: number;
@@ -5721,6 +5738,11 @@ export interface components {
              * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
              */
             quoteExpiresAt?: string | null;
+            exceptionReason?: components["schemas"]["ParcelExceptionReason"] | null;
+            exceptionNote?: string;
+            exceptionCount?: number;
+            /** Format: date-time */
+            exceptionAt?: string | null;
         };
         CreateParcelRequestInput: {
             /** Format: int64 */
@@ -5810,7 +5832,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
-            action: "accept" | "pickup";
+            action: "accept" | "pickup" | "retry_delivery" | "mark_returned";
         };
         /** @enum {string} */
         BannerTone: "accent" | "highlight" | "success" | "info";
@@ -6549,6 +6571,14 @@ export interface components {
         OrderRevisionReceipt: {
             /** Format: int64 */
             revision: number;
+        };
+        /** @enum {string} */
+        ParcelExceptionReason: "recipient_unavailable" | "invalid_address" | "recipient_refused" | "damaged" | "other";
+        ReportCaptainParcelExceptionInput: {
+            /** Format: int64 */
+            revision: number;
+            reason: components["schemas"]["ParcelExceptionReason"];
+            note?: string;
         };
     };
     responses: never;
@@ -26157,6 +26187,93 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ReportCaptainParcelException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCaptainParcelExceptionInput"];
+            };
+        };
+        responses: {
+            /** @description Updated parcel in exception state */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelRequest"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision or state conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Service unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

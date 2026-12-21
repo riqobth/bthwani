@@ -58,3 +58,12 @@ SELECT logistics.customer_parcel_history(sqlc.arg(subject)::uuid,sqlc.narg(befor
 -- name: ConfirmCustomerParcelDelivery :one
 SELECT logistics.confirm_customer_parcel_delivery(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(expected_revision)::bigint,sqlc.arg(proof)::text)::jsonb AS result;
+
+-- name: CaptainReportParcelException :one
+SELECT logistics.captain_report_parcel_exception(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(target_id)::bigint,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(reason)::text,
+    sqlc.arg(note)::text
+)::jsonb AS parcel;

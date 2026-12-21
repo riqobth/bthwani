@@ -6,6 +6,7 @@ import {
   parcelQuoteExpired,
   parcelQuoteTimeLabel,
   type CaptainParcel,
+  type ParcelExceptionReason,
   type ParcelStatus,
   type TransitionCaptainParcelInput,
 } from '@bthwani/api-client';
@@ -16,6 +17,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Field,
   ItemTitle,
   MetricTile,
   Row,
@@ -30,9 +32,27 @@ const statusMeta: Record<ParcelStatus, {label: string; tone: 'warning' | 'accent
   quoted: {label: 'تم التسعير', tone: 'accent'},
   accepted: {label: 'مقبول', tone: 'accent'},
   in_transit: {label: 'قيد التوصيل', tone: 'accent'},
+  exception: {label: 'تعذّر التسليم', tone: 'warning'},
   delivered: {label: 'تم التسليم', tone: 'success'},
+  returned: {label: 'مرتجع', tone: 'neutral'},
   cancelled: {label: 'ملغى', tone: 'neutral'},
 };
+
+const exceptionReasonLabels: Record<ParcelExceptionReason, string> = {
+  recipient_unavailable: 'المستلم غير متاح',
+  invalid_address: 'عنوان غير صحيح',
+  recipient_refused: 'رفض الاستلام',
+  damaged: 'طرد تالف',
+  other: 'سبب آخر',
+};
+
+const exceptionReasons: ParcelExceptionReason[] = [
+  'recipient_unavailable',
+  'invalid_address',
+  'recipient_refused',
+  'damaged',
+  'other',
+];
 
 const nextAction: Partial<Record<ParcelStatus, {action: TransitionCaptainParcelInput['action']; label: string; variant: 'primary' | 'tonal'}>> = {
   quoted: {action: 'accept', label: 'قبول الطرد', variant: 'primary'},
@@ -54,9 +74,56 @@ function ParcelHandoff({code}:{code:string}) {
   </Stack>;
 }
 
+function ParcelExceptionForm({
+  busy,
+  onSubmit,
+  onCancel,
+}: {
+  busy: boolean;
+  onSubmit: (reason: ParcelExceptionReason, note: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState<ParcelExceptionReason>('recipient_unavailable');
+  const [note, setNote] = useState('');
+  return (
+    <Stack gap="xs">
+      <Body size="caption" color="muted">اختر سبب تعذّر التسليم:</Body>
+      <Row gap="xs" flexWrap="wrap">
+        {exceptionReasons.map(item => (
+          <Button
+            key={item}
+            compact
+            variant={reason === item ? 'primary' : 'secondary'}
+            disabled={busy}
+            onPress={() => setReason(item)}
+          >
+            {exceptionReasonLabels[item]}
+          </Button>
+        ))}
+      </Row>
+      <Field
+        label="ملاحظة (اختيارية)"
+        value={note}
+        onChangeText={setNote}
+        maxLength={240}
+        disabled={busy}
+      />
+      <Row gap="xs" flexWrap="wrap">
+        <Button compact variant="primary" disabled={busy} onPress={() => onSubmit(reason, note.trim())}>
+          تسجيل تعذّر التسليم
+        </Button>
+        <Button compact variant="ghost" disabled={busy} onPress={onCancel}>
+          إلغاء
+        </Button>
+      </Row>
+    </Stack>
+  );
+}
+
 export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
   const theme = useDesignTheme();
   const [now,setNow]=useState(Date.now);
+  const [reportingId, setReportingId] = useState<number | null>(null);
   useEffect(()=>{
     const next=Math.min(...parcels.filter(p=>p.status==='quoted'&&p.quoteExpiresAt)
       .map(p=>Date.parse(p.quoteExpiresAt??'')).filter(time=>time>now));
@@ -64,15 +131,27 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
     const timer=setTimeout(()=>setNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
     return ()=>clearTimeout(timer);
   },[parcels,now]);
-  const mine = parcels.filter(p => p.status === 'accepted' || p.status === 'in_transit');
+  const mine = parcels.filter(p => p.status === 'accepted' || p.status === 'in_transit' || p.status === 'exception');
   const openRequests = parcels.filter(p => p.status === 'quoted');
-  const history = parcels.filter(p => p.status === 'delivered' || p.status === 'cancelled');
+  const history = parcels.filter(p => p.status === 'delivered' || p.status === 'returned' || p.status === 'cancelled');
 
   function transition(parcel: CaptainParcel, action: TransitionCaptainParcelInput['action']) {
     commit(async (client, session) => {
       const updated = await client.transitionCaptainParcel(session, parcel.id, {revision: parcel.revision, action});
       return `تم تحديث حالة الطرد #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الطرد أو لم يعد متاحًا. راجع القائمة المحدّثة.');
+  }
+
+  function reportException(parcel: CaptainParcel, reason: ParcelExceptionReason, note: string) {
+    commit(async (client, session) => {
+      const updated = await client.reportCaptainParcelException(session, parcel.id, {
+        revision: parcel.revision,
+        reason,
+        ...(note ? {note} : {}),
+      });
+      setReportingId(null);
+      return `تم تسجيل تعذّر التسليم للطرد #${updated.id}.`;
+    }, 'تغيّرت حالة الطرد أو تعذّر تسجيل الاستثناء. راجع القائمة المحدّثة.');
   }
 
   function renderParcel(parcel: CaptainParcel) {
@@ -104,6 +183,34 @@ export function CaptainParcelsPanel({parcels, busy, commit}: Props) {
         {destination ? <DirectionsButton context={`parcel:${parcel.id}:${parcel.status}:${destination}`}
           destination={destination} busy={busy} label={`الاتجاهات إلى ${parcel.status === 'accepted' ? 'نقطة الاستلام' : 'نقطة التسليم'}`} /> : null}
         {parcel.status==='in_transit' && 'handoffCode' in parcel ? <ParcelHandoff code={parcel.handoffCode as string}/>:null}
+        {'exceptionReason' in parcel && parcel.exceptionReason ? (
+          <Body size="caption" color="warning">
+            {`آخر تعذّر تسليم (${parcel.exceptionCount ?? 1}): ${exceptionReasonLabels[parcel.exceptionReason]}${parcel.exceptionNote ? ` — ${parcel.exceptionNote}` : ''}`}
+          </Body>
+        ) : null}
+        {parcel.status === 'in_transit' ? (
+          reportingId === parcel.id ? (
+            <ParcelExceptionForm
+              busy={busy}
+              onSubmit={(reason, note) => reportException(parcel, reason, note)}
+              onCancel={() => setReportingId(null)}
+            />
+          ) : (
+            <Button compact variant="ghost" disabled={busy} onPress={() => setReportingId(parcel.id)}>
+              تعذّر التسليم
+            </Button>
+          )
+        ) : null}
+        {parcel.status === 'exception' ? (
+          <Row gap="xs" flexWrap="wrap">
+            <Button compact variant="primary" disabled={busy} onPress={() => transition(parcel, 'retry_delivery')}>
+              إعادة المحاولة
+            </Button>
+            <Button compact variant="secondary" disabled={busy} onPress={() => transition(parcel, 'mark_returned')}>
+              تم الإرجاع للمرسل
+            </Button>
+          </Row>
+        ) : null}
         {step ? (
           <Button
             compact

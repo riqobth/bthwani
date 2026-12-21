@@ -38,8 +38,18 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
   quoted: { label: 'تم التسعير', tone: 'accent' },
   accepted: { label: 'مقبول', tone: 'accent' },
   in_transit: { label: 'في الطريق', tone: 'accent' },
+  exception: { label: 'تعذّر التسليم', tone: 'warning' },
   delivered: { label: 'تم التسليم', tone: 'success' },
+  returned: { label: 'مرتجع', tone: 'neutral' },
   cancelled: { label: 'ملغي', tone: 'neutral' },
+};
+
+const exceptionReasonLabels: Record<string, string> = {
+  recipient_unavailable: 'المستلم غير متاح',
+  invalid_address: 'عنوان غير صحيح',
+  recipient_refused: 'رفض الاستلام',
+  damaged: 'طرد تالف',
+  other: 'سبب آخر',
 };
 
 function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
@@ -85,7 +95,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     const timer=setTimeout(()=>setQuoteNow(Date.now()),Math.min(2147483647,Math.max(1,next-Date.now())));
     return ()=>clearTimeout(timer);
   },[rows,quoteNow]);
-  const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
+  const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit', 'exception'].includes(row.status));
   const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerParcelHistory(session,query), [client, session]);
   const history = useServiceHistory<ParcelRequest>(fetchPage,rows,setRows);
   const fetchParcels = useCallback(async () => {
@@ -411,7 +421,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
           {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
             <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
-          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','cancelled'].includes(r.status))
+          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['delivered','returned','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد طرود سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -436,6 +446,11 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                 ينتهي العرض {parcelQuoteTimeLabel(row.quoteExpiresAt)}
               </Body>:null}
               {row.operatorNote ? <Body size="caption" color="muted">{`ملاحظة: ${row.operatorNote}`}</Body> : null}
+              {row.exceptionReason ? (
+                <Body size="caption" color="warning">
+                  {`تعذّر التسليم (${row.exceptionCount ?? 1}): ${exceptionReasonLabels[row.exceptionReason] ?? row.exceptionReason}${row.exceptionNote ? ` — ${row.exceptionNote}` : ''}`}
+                </Body>
+              ) : null}
               {row.status==='quoted'&&parcelQuoteExpired(row.quoteExpiresAt,quoteNow)?<Body role="status">انتهى عرض السعر. انتظر تحديثه من المشغل.</Body>:
                row.status === 'quoted' && row.quoteApproved ? <Body role="status">تمت الموافقة على السعر، بانتظار الكابتن.</Body> : null}
               {row.status === 'quoted' && !parcelQuoteExpired(row.quoteExpiresAt,quoteNow) && !row.quoteApproved && row.quoteMinor != null && row.quoteCurrency ? (

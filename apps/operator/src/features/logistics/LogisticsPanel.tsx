@@ -21,7 +21,9 @@ const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
   quoted: { label: "تم التسعير", color: "processing" },
   accepted: { label: "مقبول", color: "processing" },
   in_transit: { label: "في الطريق", color: "processing" },
+  exception: { label: "تعذّر التسليم", color: "error" },
   delivered: { label: "تم التسليم", color: "success" },
+  returned: { label: "مرتجع", color: "default" },
   cancelled: { label: "ملغي", color: "default" },
 };
 
@@ -141,7 +143,9 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       quoted: 0,
       accepted: 0,
       in_transit: 0,
+      exception: 0,
       delivered: 0,
+      returned: 0,
       cancelled: 0,
     };
     for (const row of rows) out[row.status] += 1;
@@ -238,7 +242,9 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
             { value: "quoted", label: `مسعّر (${counts.quoted})` },
             { value: "accepted", label: `مقبول (${counts.accepted})` },
             { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
+            { value: "exception", label: `تعذّر (${counts.exception})` },
             { value: "delivered", label: `مسلّم (${counts.delivered})` },
+            { value: "returned", label: `مرتجع (${counts.returned})` },
             { value: "cancelled", label: `ملغي (${counts.cancelled})` },
           ]}
         />

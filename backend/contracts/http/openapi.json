@@ -22575,177 +22575,177 @@
         }
       }
     },
-  "/logistics/parcels/{id}/confirm-delivery": {
-    "post": {
-      "operationId": "ConfirmCustomerParcelDelivery",
-      "description": "Confirm delivery using the code shown by the assigned Captain.",
-      "parameters": [
-        {
-          "name": "id",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "type": "integer",
-            "format": "int64",
-            "minimum": 1,
-            "maximum": 9007199254740991
-          }
-        }
-      ],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
+    "/logistics/parcels/{id}/confirm-delivery": {
+      "post": {
+        "operationId": "ConfirmCustomerParcelDelivery",
+        "description": "Confirm delivery using the code shown by the assigned Captain.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
             "schema": {
-              "$ref": "#/components/schemas/ConfirmParcelDeliveryInput"
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
             }
           }
-        }
-      },
-      "responses": {
-        "200": {
-          "description": "Parcel delivery confirmed",
+        ],
+        "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ParcelRequest"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+                "$ref": "#/components/schemas/ConfirmParcelDeliveryInput"
               }
             }
           }
         },
-        "400": {
-          "description": "Invalid input",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+        "responses": {
+          "200": {
+            "description": "Parcel delivery confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelRequest"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "401": {
-          "description": "Unauthorized",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "403": {
-          "description": "Forbidden",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "404": {
-          "description": "Not found",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
-              }
-            }
-          },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
-              }
-            }
-          }
-        },
-        "409": {
-          "description": "Revision conflict",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
-            }
-          }
-        },
-        "503": {
-          "description": "Dependency unavailable",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Error"
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           },
-          "headers": {
-            "Cache-Control": {
-              "schema": {
-                "type": "string",
-                "enum": [
-                  "no-store"
-                ]
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependency unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
               }
             }
           }
         }
       }
-    }
-  },
+    },
     "/logistics/parcels/{id}/cancel": {
       "post": {
         "operationId": "CancelCustomerParcel",
@@ -29993,56 +29993,55 @@
         }
       }
     },
-      "/stores/{id}/bundle-availability/preview": {
-        "post": {
-          "operationId": "PreviewStoreBundleAvailability",
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "integer",
-                "format": "int64",
-                "minimum": 1,
-                "maximum": 9007199254740991
-              }
-            }
-          ],
-          "requestBody": {
+    "/stores/{id}/bundle-availability/preview": {
+      "post": {
+        "operationId": "PreviewStoreBundleAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
             "required": true,
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": [
-                    "components"
-                  ],
-                  "properties": {
-                    "components": {
-                      "type": "array",
-                      "minItems": 1,
-                      "maxItems": 50,
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": [
-                          "itemId",
-                          "quantity"
-                        ],
-                        "properties": {
-                          "itemId": {
-                            "type": "integer",
-                            "format": "int64",
-                            "minimum": 1,
-                            "maximum": 9007199254740991
-                          },
-                          "quantity": {
-                            "type": "integer",
-                            "minimum": 1,
-                            "maximum": 10000
-                          }
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "components"
+                ],
+                "properties": {
+                  "components": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "itemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "itemId": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
                         }
                       }
                     }
@@ -30050,50 +30049,51 @@
                 }
               }
             }
-          },
-          "responses": {
-            "200": {
-              "description": "Current central stock capacity",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "maxBundles"
-                    ],
-                    "properties": {
-                      "maxBundles": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 2147483647
-                      }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current central stock capacity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "maxBundles"
+                  ],
+                  "properties": {
+                    "maxBundles": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2147483647
                     }
                   }
                 }
               }
-            },
-            "400": {
-              "description": "Invalid input"
-            },
-            "401": {
-              "description": "Authentication required"
-            },
-            "403": {
-              "description": "Access denied"
-            },
-            "404": {
-              "description": "Unavailable"
-            },
-            "409": {
-              "description": "Conflicting state"
-            },
-            "503": {
-              "description": "Outcome unavailable"
             }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Conflicting state"
+          },
+          "503": {
+            "description": "Outcome unavailable"
           }
         }
-      },
+      }
+    },
     "/stores/{id}/items/{itemId}/stock/lot-balances": {
       "get": {
         "operationId": "ListStoreItemStockLotBalances",
@@ -32513,6 +32513,177 @@
           },
           "503": {
             "description": "Outcome unavailable"
+          }
+        }
+      }
+    },
+    "/captain/parcels/{id}/exception": {
+      "post": {
+        "operationId": "ReportCaptainParcelException",
+        "description": "Assigned Captain records a failed delivery attempt on an in-transit parcel.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCaptainParcelExceptionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated parcel in exception state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParcelRequest"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Revision or state conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            }
           }
         }
       }
@@ -39969,7 +40140,9 @@
           "quoted",
           "accepted",
           "in_transit",
+          "exception",
           "delivered",
+          "returned",
           "cancelled"
         ]
       },
@@ -40042,148 +40215,148 @@
           }
         }
       },
-    "ConfirmParcelDeliveryInput": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "revision",
-        "handoffCode"
-      ],
-      "properties": {
-        "revision": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "handoffCode": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}$"
+      "ConfirmParcelDeliveryInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "handoffCode"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "handoffCode": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          }
         }
-      }
-    },
-    "CaptainParcelCustody": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
-        "customerPersonId",
-        "pickupAreaId",
-        "pickupAddress",
-        "dropoffAreaId",
-        "dropoffAddress",
-        "recipientName",
-        "parcelDescription",
-        "status",
-        "operatorNote",
-        "revision",
-        "createdAt",
-        "updatedAt",
-        "handoffCode"
-      ],
-      "properties": {
-        "id": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "customerPersonId": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "pickupAreaId": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "pickupAddress": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 240
-        },
-        "dropoffAreaId": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "dropoffAddress": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 240
-        },
-        "recipientName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 100
-        },
-        "parcelDescription": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 200
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "in_transit"
-          ]
-        },
-        "quoteMinor": {
-          "type": "integer",
-          "format": "int64",
-          "nullable": true,
-          "minimum": 0
-        },
-        "quoteCurrency": {
-          "type": "string",
-          "nullable": true,
-          "pattern": "^[A-Z]{3}$"
-        },
-        "operatorNote": {
-          "type": "string",
-          "maxLength": 240
-        },
-        "revision": {
-          "type": "integer",
-          "format": "int64",
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "captainPersonId": {
-          "type": "integer",
-          "format": "int64",
-          "nullable": true,
-          "minimum": 1,
-          "maximum": 9007199254740991
-        },
-        "quoteApproved": {
-          "type": "boolean",
-          "description": "Whether the Customer approved the current quote before assignment."
-        },
-        "quoteExpiresAt": {
-          "type": "string",
-          "format": "date-time",
-          "nullable": true,
-          "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
-        },
-        "handoffCode": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{8}$"
+      },
+      "CaptainParcelCustody": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "customerPersonId",
+          "pickupAreaId",
+          "pickupAddress",
+          "dropoffAreaId",
+          "dropoffAddress",
+          "recipientName",
+          "parcelDescription",
+          "status",
+          "operatorNote",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "handoffCode"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "customerPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pickupAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "pickupAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "dropoffAreaId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "dropoffAddress": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "recipientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "parcelDescription": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "in_transit"
+            ]
+          },
+          "quoteMinor": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 0
+          },
+          "quoteCurrency": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Z]{3}$"
+          },
+          "operatorNote": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "captainPersonId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "quoteApproved": {
+            "type": "boolean",
+            "description": "Whether the Customer approved the current quote before assignment."
+          },
+          "quoteExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
+          },
+          "handoffCode": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          }
         }
-      }
-    },
+      },
       "CaptainParcelOffer": {
         "type": "object",
         "additionalProperties": false,
@@ -40400,6 +40573,27 @@
             "format": "date-time",
             "nullable": true,
             "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
+          },
+          "exceptionReason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ParcelExceptionReason"
+              }
+            ],
+            "nullable": true
+          },
+          "exceptionNote": {
+            "type": "string",
+            "maxLength": 240
+          },
+          "exceptionCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "exceptionAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       },
@@ -40724,7 +40918,9 @@
             "type": "string",
             "enum": [
               "accept",
-              "pickup"
+              "pickup",
+              "retry_delivery",
+              "mark_returned"
             ]
           }
         }
@@ -43524,6 +43720,39 @@
             "format": "int64",
             "minimum": 1,
             "maximum": 9007199254740991
+          }
+        }
+      },
+      "ParcelExceptionReason": {
+        "type": "string",
+        "enum": [
+          "recipient_unavailable",
+          "invalid_address",
+          "recipient_refused",
+          "damaged",
+          "other"
+        ]
+      },
+      "ReportCaptainParcelExceptionInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "reason"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ParcelExceptionReason"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 240
           }
         }
       }
