@@ -410,6 +410,20 @@ Catalogue and Store discovery expose authorized published results with Arabic no
 
 ## Intelligence in domain owners
 
+Build intelligence into the full stack of each admitted journey. Domain owners
+derive signals, eligibility, defaults and suggested next actions from their own
+facts and expose the relevant evidence and freshness through typed, authorized
+contracts. Applications render contextual actions and preserve task context;
+they do not reproduce business rules. Use existing domain events or bounded
+reads for timely updates where warranted. Prevent stale suggestions from becoming
+commitments by checking current state and permissions at the write owner.
+
+Operator workspaces should bring relevant authorized context and permitted actions
+to the affected resource, with direct navigation from prioritized exceptions.
+The same principle applies to Merchant, Customer and Captain tasks. Explain
+recorded causes and distinguish hypotheses from evidence. Introduce automated
+actions only within explicit owner-defined permissions and recoverable contracts.
+
 Implement deterministic validation, matching, ranking, defaults and derived
 signals at the domain that owns their facts. Expose them through its typed
 contracts to all relevant applications. Keep UI state and presentation in the
