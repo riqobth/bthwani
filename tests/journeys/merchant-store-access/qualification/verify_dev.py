@@ -801,7 +801,14 @@ try:
      check('review records the exact presented version once, without financial effects',
       st==200 and old_receipt['state']=='recorded' and old_receipt['version']==old['version'] and old_receipt['recordedAt'] is not None and
       attest(old['version'])==(200,old_receipt) and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1' and state()==before_review)
-     settle=call(url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      settlement_future=pool.submit(call,url,f'/operator/orders/{order_id}/settle','POST',None,token(c[1]))
+      replay_future=pool.submit(attest,old['version'])
+      settle=settlement_future.result()
+      raced_replay=replay_future.result()
+     check('attestation replay racing settlement cannot record a stale new version',
+      (raced_replay==(200,old_receipt) or raced_replay[0]==409) and
+      sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1')
      check('actual synthetic settlement is visible as its exact linked journal entry',settle[0]==200 and
       (current:=get(evidence,c[1])[1]['items'][0])['paymentState']=='settled' and current['holdEntryId']==paid['holdEntryId'] and
       current['settlementEntryId']==settle[1]['entryId'])
