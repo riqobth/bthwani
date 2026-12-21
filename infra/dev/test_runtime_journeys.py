@@ -78,6 +78,10 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("shared-catalogue",))
+        for path in ("backend/internal/modules/catalog/bundle_availability.go",
+                     "backend/database/migrations/00185_bundle_availability_preview.sql",
+                     "backend/database/tests/bundle_availability_preview.sql"):
+            self.assertEqual(select([path]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))

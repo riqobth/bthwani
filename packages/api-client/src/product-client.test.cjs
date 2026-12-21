@@ -3435,3 +3435,21 @@ test('vehicle safety holds validate evidence and preserve authorization and retr
   await assert.rejects(api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:1,releaseNote:'Repaired'}),rejected(409));
  }finally{global.fetch=originalFetch}
 });
+
+test('bundle availability validates selection and rejects malformed responses',async()=>{
+ const api=client('browser'), components=[{itemId:8,quantity:2},{itemId:9,quantity:3}];
+ try{
+  let requests=fixture({maxBundles:4});
+  assert.equal(await api.previewBundleAvailability(browser,7,components),4);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/bundle-availability/preview');
+  assert.deepEqual(await requests[0].json(),{components});
+  for(const selection of [[],[components[0],components[0]],[{itemId:0,quantity:1}],[{itemId:8,quantity:0}],
+   [{itemId:8,quantity:10001}],[{itemId:8,quantity:1.5}],Array.from({length:51},(_,i)=>({itemId:i+1,quantity:1}))]){
+   requests=fixture({});await assert.rejects(api.previewBundleAvailability(browser,7,selection),rejected(400));assert.equal(requests.length,0);
+  }
+  for(const bad of [null,{}, {maxBundles:-1},{maxBundles:1.5},{maxBundles:2147483648},{maxBundles:1,extra:1}]){
+   fixture(bad);await assert.rejects(api.previewBundleAvailability(browser,7,components),rejected(503));
+  }
+  fixture({},409);await assert.rejects(api.previewBundleAvailability(browser,7,components),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

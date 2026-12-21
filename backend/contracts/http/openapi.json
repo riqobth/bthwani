@@ -28648,6 +28648,107 @@
         }
       }
     },
+      "/stores/{id}/bundle-availability/preview": {
+        "post": {
+          "operationId": "PreviewStoreBundleAvailability",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "components"
+                  ],
+                  "properties": {
+                    "components": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "itemId",
+                          "quantity"
+                        ],
+                        "properties": {
+                          "itemId": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "quantity": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Current central stock capacity",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "maxBundles"
+                    ],
+                    "properties": {
+                      "maxBundles": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2147483647
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "description": "Invalid input"
+            },
+            "401": {
+              "description": "Authentication required"
+            },
+            "403": {
+              "description": "Access denied"
+            },
+            "404": {
+              "description": "Unavailable"
+            },
+            "409": {
+              "description": "Conflicting state"
+            },
+            "503": {
+              "description": "Outcome unavailable"
+            }
+          }
+        }
+      },
     "/stores/{id}/items/{itemId}/stock/lot-balances": {
       "get": {
         "operationId": "ListStoreItemStockLotBalances",

@@ -7,6 +7,7 @@ import { useMemo,useState } from 'react';
 import {View,useWindowDimensions} from 'react-native';
 import {catalogPage,catalogPageSize,catalogNeedingStockReview,filterCatalog,orderCatalog,type CatalogOrder} from './catalog-list';
 import {CatalogExportPanel} from './CatalogExportPanel';
+import {BundleAvailabilityPreview} from './BundleAvailabilityPreview';
 import { StockDetailPanel,type ReadStockHistory,type StockInspection } from '../inventory/StockDetailPanel';
 import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
 import {PurchaseBatchesPanel,type PurchaseBatchActions} from '../inventory/PurchaseBatchesPanel';
@@ -52,6 +53,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
  const [sharedCatalogueOpen,setSharedCatalogueOpen]=useState(false);
  const [query,setQuery]=useState('');
  const [stockReview,setStockReview]=useState(false);
+ const [bundleOpen,setBundleOpen]=useState(false);
  const [batchesOpen,setBatchesOpen]=useState(false);
  const [lotSearchOpen,setLotSearchOpen]=useState(false);
  const [lookupOpen,setLookupOpen]=useState(false);
@@ -105,6 +107,8 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     onPress={()=>{setStockReview(v=>!v);setPage(0);setActionsId(null);onCloseStock()}}>
     {stockReview?'عرض جميع المنتجات':`مراجعة المخزون المنخفض (${needsStock.length})`}
    </Button>
+   <Button variant="secondary" expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
+   {bundleOpen&&gtinAccess.active?<BundleAvailabilityPreview key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items} access={gtinAccess}/>:null}
    <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
    {batchesOpen&&gtinAccess.active?<PurchaseBatchesPanel items={items} actions={purchaseBatches} busy={busy} onStock={revealStock}/>:null}
    <Button variant="secondary" expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>

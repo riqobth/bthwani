@@ -736,6 +736,30 @@ func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantI
 	return result, err
 }
 
+const ownerBundleAvailability = `-- name: OwnerBundleAvailability :one
+SELECT inventory.owner_bundle_availability($1::uuid,$2::bigint,
+ $3::bigint[],$4::integer[])::jsonb AS result
+`
+
+type OwnerBundleAvailabilityParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Items       []int64
+	Units       []int32
+}
+
+func (q *Queries) OwnerBundleAvailability(ctx context.Context, arg OwnerBundleAvailabilityParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerBundleAvailability,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Items,
+		arg.Units,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const ownerOrderStockReview = `-- name: OwnerOrderStockReview :one
 SELECT inventory.owner_order_stock_review($1::uuid, $2::bigint,
  $3::bigint, $4::uuid)::jsonb AS review
