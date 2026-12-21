@@ -5,6 +5,7 @@ import {
   formatMoney,
   parcelQuoteExpired,
   parcelQuoteTimeLabel,
+  parseHandoffProofInput,
   type ActiveServiceArea,
   type CreateParcelRequestInput,
   type ParcelRequest,
@@ -40,6 +41,17 @@ const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accen
   delivered: { label: 'تم التسليم', tone: 'success' },
   cancelled: { label: 'ملغي', tone: 'neutral' },
 };
+
+function ParcelDeliveryConfirmation({busy,onConfirm}:{busy:boolean;onConfirm:(code:string)=>Promise<void>}) {
+  const [code,setCode]=useState('');
+  const proof=parseHandoffProofInput(code);
+  return <Stack gap="xs">
+    <Body>بعد استلام الطرد، أدخل الرمز الذي يعرضه الكابتن لتأكيد التسليم.</Body>
+    <Field aria-label="رمز تسليم الطرد" value={code} onChangeText={setCode} maxLength={8}
+      autoCapitalize="none" autoCorrect={false} disabled={busy}/>
+    <Button disabled={busy||!proof} onPress={()=>{if(proof){void onConfirm(proof);setCode('')}}}>تأكيد استلام الطرد</Button>
+  </Stack>;
+}
 
 type PendingParcel = CreateParcelRequestInput & { requestId: string };
 export function ParcelsContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
@@ -258,6 +270,35 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } finally { setBusy(false); }
   }
 
+  async function confirmDelivery(row: ParcelRequest, code: string) {
+    if (busy || row.status !== 'in_transit') return;
+    resetPolling();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated=await client.confirmCustomerParcelDelivery(session,row.id,row.revision,code);
+      history.refreshRows([updated]);
+      setNotice('تم تأكيد استلام الطرد.');
+    } catch (e) {
+      if (e instanceof ServiceError && e.status===400) {
+        setError('رمز التسليم غير صحيح أو جرت محاولة حديثة. انتظر قليلًا ثم أعد المحاولة.');
+      } else {
+        try {
+          const page=await fetchPage({id:row.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
+          const found=current.find(item=>item.id===row.id);
+          if (found?.status==='delivered') setNotice('تم تأكيد استلام الطرد.');
+          else setError('لم يتأكد التسليم. راجع حالة الطرد قبل إعادة المحاولة.');
+        } catch {
+          setRows(null);
+          setError('تعذّر التحقق من التسليم. أعد تحميل السجل.');
+        }
+      }
+    } finally {setBusy(false);}
+  }
+
   async function cancelParcel(row: ParcelRequest) {
     if (busy) return;
     resetPolling();
@@ -406,6 +447,8 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
                   </Stack>
                 ) : <Button disabled={busy} onPress={() => setQuoteReview({id:row.id,revision:row.revision})}>مراجعة عرض السعر</Button>
               ) : null}
+              {row.status==='in_transit'?<ParcelDeliveryConfirmation busy={busy}
+                onConfirm={code=>confirmDelivery(row,code)}/>:null}
               {row.status === 'requested' || row.status === 'quoted' ? (
                 <Button compact variant="ghost" disabled={busy} onPress={() => void cancelParcel(row)}>إلغاء الطلب</Button>
               ) : null}

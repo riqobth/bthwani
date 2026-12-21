@@ -165,16 +165,19 @@ async function verify(){
   console.log('PASS Denied parcel tracking clears private history until reloaded');
   // Hold the old read while the Operator changes the quote.
   const historyPath='**/logistics/parcels/history*';
-  let oldHistory;
+  let oldHistory, captureHistory;
+  const historyCaptured=new Promise(resolve=>{captureHistory=resolve});
   await buyer.route(historyPath,async route=>{
    if(route.request().method()!=='GET')return route.continue();
    if(!oldHistory){
     const response=await route.fetch();
     oldHistory=await response.json();
+    captureHistory();
    }
    await route.fulfill({status:200,json:oldHistory});
   });
   await buyer.getByRole('button',{name:'تحديث',exact:true}).click();
+  await historyCaptured;
   await customerCard.getByText('عرض السعر: 20.00 YER',{exact:true}).waitFor();
   assert.ok(oldHistory?.active.some(item=>item.id===second.id));
   await customerCard.getByRole('button',{name:'مراجعة عرض السعر',exact:true}).click();
@@ -208,9 +211,8 @@ async function verify(){
   assert.equal(await panel.getByText('المستلم: مستلم تجريبي',{exact:true}).count(),0);
   assert.equal(await panel.getByText('من: شارع استلام اختبار',{exact:true}).count(),0);
   assert.equal(await panel.getByRole('button',{name:'الاتجاهات إلى نقطة الاستلام',exact:true}).count(),0);
-  for(const action of ['قبول الطرد','تأكيد الاستلام','تأكيد التسليم']){
+  for(const action of ['قبول الطرد','تأكيد الاستلام']){
    if(action==='تأكيد الاستلام') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة الاستلام','شارع استلام اختبار');
-   if(action==='تأكيد التسليم') await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
    const control=panel.getByRole('button',{name:action,exact:true});
    await control.click();
    await captain.getByText('تم تحديث حالة الطرد #'+second.id,{exact:false}).waitFor();
@@ -221,6 +223,24 @@ async function verify(){
     assert.ok(await assignedRow.getByRole('button',{name:'تسعير / تحديث',exact:true}).isDisabled());
    }
   }
+  await verifyDirections(captain,panel,'الاتجاهات إلى نقطة التسليم','شارع تسليم اختبار');
+  await panel.getByRole('button',{name:'عرض رمز التسليم',exact:true}).click();
+  const proof=await panel.getByText(/^[0-9a-f]{8}$/).innerText();
+  await customerCard.getByLabel('رمز تسليم الطرد',{exact:true}).fill(proof,{timeout:30000});
+  let confirmations=0;
+  const confirmPath='**/logistics/parcels/'+second.id+'/confirm-delivery';
+  await buyer.route(confirmPath,async route=>{
+   confirmations++;
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  });
+  await customerCard.getByRole('button',{name:'تأكيد استلام الطرد',exact:true}).click();
+  await customerCard.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
+  assert.equal(confirmations,1,'Lost delivery response must recover without another confirmation');
+  await buyer.unroute(confirmPath);
+  await panel.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
+  console.log('PASS Parcel delivery requires Customer proof and recovers a lost confirmation response');
   await customerCard.getByText('تم التسليم',{exact:true}).waitFor({timeout:30000});
   const parcelSearch=buyer.getByLabel('البحث برقم الطرد في السجل',{exact:true});
   await parcelSearch.fill('999999999');

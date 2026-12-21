@@ -1675,7 +1675,19 @@ try:
     st,in_transit=call(url,transition,'POST',{'revision':4,'action':'pickup'},token(operator))
     check('in-transit parcel cannot be cancelled',st==200 and in_transit['status']=='in_transit' and
           call(url,parcel_cancel,'POST',{'revision':5},token(customer))[0]==400)
-    st,delivered=call(url,transition,'POST',{'revision':5,'action':'deliver'},token(operator))
+    proof=next(x for x in get('/captain/parcels',operator)[1] if x['id']==parcel_id)['handoffCode']
+    confirm_path=f'{parcels}/{parcel_id}/confirm-delivery'
+    check('parcel delivery requires the owning Customer and never exposes the code in ordinary reads',
+          len(proof)==8 and 'handoffCode' not in get(receipt,customer)[1] and
+          all('handoffCode' not in x for x in get('/operator/logistics/parcels',operator)[1]) and
+          call(url,transition,'POST',{'revision':5,'action':'deliver'},token(operator))[0]==400 and
+          call(url,confirm_path,'POST',{'revision':5,'handoffCode':proof},token(other))[0]==404)
+    def confirm_parcel(_):
+     return call(url,confirm_path,'POST',{'revision':5,'handoffCode':proof},token(customer))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+     confirmations=list(pool.map(confirm_parcel,range(2)))
+    st,delivered=confirmations[0]
+    check('concurrent delivery confirmations return one durable result',confirmations[0]==confirmations[1] and st==200 and delivered['revision']==6)
     check('parcel receipt retains the original quote',st==200 and delivered['status']=='delivered' and
           delivered['quoteMinor']==1500 and delivered in get('/operator/logistics/parcels',operator)[1])
     check('parcel replay after delivery returns the current receipt without re-creating',

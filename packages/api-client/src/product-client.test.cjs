@@ -3574,3 +3574,29 @@ test('service history validates page order, ownership queries and active separat
   await assert.rejects(client('browser').customerRideHistory(browser),rejected(403));
  }finally{global.fetch=originalFetch}
 });
+
+test('Parcel handoff codes are limited to assigned transit and confirmation binds the receipt', async () => {
+ const api=client('browser'), stamp='2026-12-19T00:00:00Z';
+ const parcel={id:7,customerPersonId:3,captainPersonId:9,pickupAreaId:1,pickupAddress:'A',
+  dropoffAreaId:2,dropoffAddress:'B',recipientName:'Synthetic',parcelDescription:'Fixture',
+  operatorNote:'',status:'in_transit',revision:5,createdAt:stamp,updatedAt:stamp};
+ const proof='abcdef12', delivered={...parcel,status:'delivered',revision:6};
+ try {
+  fixture([{...parcel,handoffCode:proof}]);
+  assert.deepEqual(await api.captainParcels(browser),[{...parcel,handoffCode:proof}]);
+  for(const invalid of [parcel,{...parcel,handoffCode:'invalid'},{...parcel,captainPersonId:null,handoffCode:proof}]){
+   fixture([invalid]); await assert.rejects(api.captainParcels(browser),rejected(503));
+  }
+  fixture([{...parcel,handoffCode:proof}]);
+  await assert.rejects(api.customerParcels(browser),rejected(503));
+  const requests=fixture(delivered);
+  await assert.rejects(api.confirmCustomerParcelDelivery(browser,7,5,'invalid'),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.confirmCustomerParcelDelivery(browser,7,5,proof),delivered);
+  assert.equal(requests.length,1);
+  for(const invalid of [{...delivered,id:8},{...delivered,revision:7},{...delivered,status:'in_transit'},
+   {...delivered,handoffCode:proof}]){
+   fixture(invalid); await assert.rejects(api.confirmCustomerParcelDelivery(browser,7,5,proof),rejected(503));
+  }
+ }finally{global.fetch=originalFetch}
+});

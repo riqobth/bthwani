@@ -89,6 +89,30 @@ func (q *Queries) CaptainTransitionParcel(ctx context.Context, arg CaptainTransi
 	return parcel, err
 }
 
+const confirmCustomerParcelDelivery = `-- name: ConfirmCustomerParcelDelivery :one
+SELECT logistics.confirm_customer_parcel_delivery($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS result
+`
+
+type ConfirmCustomerParcelDeliveryParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+	Proof            string
+}
+
+func (q *Queries) ConfirmCustomerParcelDelivery(ctx context.Context, arg ConfirmCustomerParcelDeliveryParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, confirmCustomerParcelDelivery,
+		arg.Subject,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Proof,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const createParcelRequest = `-- name: CreateParcelRequest :one
 SELECT logistics.create_parcel_request(
     $1::uuid,

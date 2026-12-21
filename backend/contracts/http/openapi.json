@@ -22575,6 +22575,177 @@
         }
       }
     },
+  "/logistics/parcels/{id}/confirm-delivery": {
+    "post": {
+      "operationId": "ConfirmCustomerParcelDelivery",
+      "description": "Confirm delivery using the code shown by the assigned Captain.",
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      ],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ConfirmParcelDeliveryInput"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "description": "Parcel delivery confirmed",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParcelRequest"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "400": {
+          "description": "Invalid input",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "401": {
+          "description": "Unauthorized",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "403": {
+          "description": "Forbidden",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "404": {
+          "description": "Not found",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "409": {
+          "description": "Revision conflict",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        },
+        "503": {
+          "description": "Dependency unavailable",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Error"
+              }
+            }
+          },
+          "headers": {
+            "Cache-Control": {
+              "schema": {
+                "type": "string",
+                "enum": [
+                  "no-store"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
     "/logistics/parcels/{id}/cancel": {
       "post": {
         "operationId": "CancelCustomerParcel",
@@ -39871,6 +40042,148 @@
           }
         }
       },
+    "ConfirmParcelDeliveryInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "handoffCode"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "handoffCode": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$"
+        }
+      }
+    },
+    "CaptainParcelCustody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "customerPersonId",
+        "pickupAreaId",
+        "pickupAddress",
+        "dropoffAreaId",
+        "dropoffAddress",
+        "recipientName",
+        "parcelDescription",
+        "status",
+        "operatorNote",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "handoffCode"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "customerPersonId": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "pickupAreaId": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "pickupAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "dropoffAreaId": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "dropoffAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "recipientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "parcelDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "in_transit"
+          ]
+        },
+        "quoteMinor": {
+          "type": "integer",
+          "format": "int64",
+          "nullable": true,
+          "minimum": 0
+        },
+        "quoteCurrency": {
+          "type": "string",
+          "nullable": true,
+          "pattern": "^[A-Z]{3}$"
+        },
+        "operatorNote": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "captainPersonId": {
+          "type": "integer",
+          "format": "int64",
+          "nullable": true,
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "quoteApproved": {
+          "type": "boolean",
+          "description": "Whether the Customer approved the current quote before assignment."
+        },
+        "quoteExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "nullable": true,
+          "description": "Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant."
+        },
+        "handoffCode": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}$"
+        }
+      }
+    },
       "CaptainParcelOffer": {
         "type": "object",
         "additionalProperties": false,
@@ -39970,6 +40283,9 @@
           },
           {
             "$ref": "#/components/schemas/CaptainParcelOffer"
+          },
+          {
+            "$ref": "#/components/schemas/CaptainParcelCustody"
           }
         ]
       },
@@ -40408,8 +40724,7 @@
             "type": "string",
             "enum": [
               "accept",
-              "pickup",
-              "deliver"
+              "pickup"
             ]
           }
         }

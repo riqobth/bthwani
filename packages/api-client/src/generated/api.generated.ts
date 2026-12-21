@@ -2371,6 +2371,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/logistics/parcels/{id}/confirm-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Confirm delivery using the code shown by the assigned Captain. */
+        post: operations["ConfirmCustomerParcelDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/logistics/parcels/{id}/cancel": {
         parameters: {
             query?: never;
@@ -5602,6 +5619,47 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        ConfirmParcelDeliveryInput: {
+            /** Format: int64 */
+            revision: number;
+            handoffCode: string;
+        };
+        CaptainParcelCustody: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            customerPersonId: number;
+            /** Format: int64 */
+            pickupAreaId: number;
+            pickupAddress: string;
+            /** Format: int64 */
+            dropoffAreaId: number;
+            dropoffAddress: string;
+            recipientName: string;
+            parcelDescription: string;
+            /** @enum {string} */
+            status: "in_transit";
+            /** Format: int64 */
+            quoteMinor?: number | null;
+            quoteCurrency?: string | null;
+            operatorNote: string;
+            /** Format: int64 */
+            revision: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int64 */
+            captainPersonId?: number | null;
+            /** @description Whether the Customer approved the current quote before assignment. */
+            quoteApproved?: boolean;
+            /**
+             * Format: date-time
+             * @description Optional quote deadline. Unassigned offers cannot be approved or accepted at or after this instant.
+             */
+            quoteExpiresAt?: string | null;
+            handoffCode: string;
+        };
         CaptainParcelOffer: {
             /** Format: int64 */
             id: number;
@@ -5629,7 +5687,7 @@ export interface components {
             quoteExpiresAt?: string | null;
         };
         CaptainRide: components["schemas"]["Ride"] | components["schemas"]["CaptainRideOffer"];
-        CaptainParcel: components["schemas"]["ParcelRequest"] | components["schemas"]["CaptainParcelOffer"];
+        CaptainParcel: components["schemas"]["ParcelRequest"] | components["schemas"]["CaptainParcelOffer"] | components["schemas"]["CaptainParcelCustody"];
         ParcelRequest: {
             /** Format: int64 */
             id: number;
@@ -5752,7 +5810,7 @@ export interface components {
             /** Format: int64 */
             revision: number;
             /** @enum {string} */
-            action: "accept" | "pickup" | "deliver";
+            action: "accept" | "pickup";
         };
         /** @enum {string} */
         BannerTone: "accent" | "highlight" | "success" | "info";
@@ -19108,6 +19166,93 @@ export interface operations {
             };
             /** @description No matching submission for this Customer */
             404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Dependency unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ConfirmCustomerParcelDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmParcelDeliveryInput"];
+            };
+        };
+        responses: {
+            /** @description Parcel delivery confirmed */
+            200: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParcelRequest"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Revision conflict */
+            409: {
                 headers: {
                     "Cache-Control"?: "no-store";
                     [name: string]: unknown;

@@ -1379,6 +1379,21 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Shipment expiry fixture:",result.stderr[-1200:],flush=True)
         check("Shipment expiry review preserves scope, partial resolution and pagination",result.returncode==0)
+        with (SOURCE.parent/"tests/parcel_delivery_proof_upgrade.sql").open() as fixture:
+            sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,check=True,stdout=sp.DEVNULL)
+        check("v191 preserves an in-transit parcel before proof migration",
+              sql("SELECT count(*) FROM logistics.parcel_requests WHERE customer_person_id=97201 AND captain_person_id=97202 AND status='in_transit' AND revision=5")=="1")
+        result=finish(start(migrations,192))
+        if result[0]: print("Parcel proof migration diagnostic",result[2][-2000:],flush=True)
+        check("v192 adds parcel delivery proof",result[0]==0 and version()=="192")
+        check("v192 backfills proof for existing custody without changing terms or revision",
+              sql("SELECT count(*) FROM logistics.parcel_requests WHERE customer_person_id=97201 AND captain_person_id=97202 AND status='in_transit' AND revision=5 AND quote_minor=100 AND quote_currency='YER' AND handoff_code ~ '^[0-9a-f]{8}$'")=="1")
+        result=finish(start(migrations,193))
+        check("v193 requires explicit parcel custody revisions",result[0]==0 and version()=="193")
+        with (SOURCE.parent/"tests/parcel_delivery_proof.sql").open() as fixture:
+            proof=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=30)
+        if proof.returncode: print("Parcel proof fixture:",proof.stderr[-1600:],flush=True)
+        check("Parcel proof preserves custody, privacy, retry and replay",proof.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
