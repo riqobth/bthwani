@@ -289,39 +289,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - &node-toolchain
-        if: &with-analysis-toolchain github.job != 'product' || ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
-        name: Verify native Node and pnpm binaries
-        working-directory: ${{ runner.temp }}
-        run: |
-          mkdir -p bin
-          curl -fsSL --proto '=https' --proto-redir '=https' https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz -o node.tar.xz
-          tar -xJf node.tar.xz --strip-components=1 node-v24.24.0-linux-x64/bin/node
-          curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz -o pnpm.tgz
-          tar -xzf pnpm.tgz -C bin --strip-components=1 package/pnpm
-          echo '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f  bin/node' | sha256sum -c -
-          echo '133ed4b21ceff582cc5286c0254d2af2c892fbd9244f0a092d8d0834d8798268  bin/pnpm' | sha256sum -c -
-          chmod +x bin/pnpm
-          echo "$PWD/bin" >> "$GITHUB_PATH"
-      - &pnpm-store
-        if: *with-analysis-toolchain
-        name: Locate native pnpm store
-        id: pnpm-store
-        run: |
-          store="$(pnpm store path)"
-          test -n "$store"
-          echo "path=$store" >> "$GITHUB_OUTPUT"
-      - &pnpm-cache
-        if: *with-analysis-toolchain
-        name: Cache locked pnpm dependency store
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-${{ runner.os }}-${{ runner.arch }}-node24.24.0-pnpm12.27.0-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
-      - &install-client
-        if: *with-analysis-toolchain
-        name: Install locked client dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies
+      - name: Setup pinned Node and pnpm
+        uses: ./.github/actions/setup-node-pnpm
       - name: Cache Go module and build stores for runtime
         if: needs.scope.outputs.run_runtime == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -416,10 +385,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - *source-checkout
-      - *node-toolchain
-      - *pnpm-store
-      - *pnpm-cache
-      - *install-client
+      - name: Setup pinned Node and pnpm
+        uses: ./.github/actions/setup-node-pnpm
       - name: Restore built runtime bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -506,10 +473,8 @@ jobs:
         shard: ${{ fromJSON(needs.scope.outputs.journey_shards) }}
     steps:
       - *source-checkout
-      - *node-toolchain
-      - *pnpm-store
-      - *pnpm-cache
-      - *install-client
+      - name: Setup pinned Node and pnpm
+        uses: ./.github/actions/setup-node-pnpm
       - name: Restore built runtime bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -610,10 +575,9 @@ jobs:
         with:
           name: runtime-bundle
           path: .
-      - *node-toolchain
-      - *pnpm-store
-      - *pnpm-cache
-      - *install-client
+      - name: Setup pinned Node and pnpm
+        if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+        uses: ./.github/actions/setup-node-pnpm
       - name: Merge and verify coverage reports for executed scopes
         env:
           RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
