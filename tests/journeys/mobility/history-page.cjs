@@ -40,6 +40,13 @@ async function verifyHistoryPage(page,{endpoint,id,label,more,refresh,search,den
     assert.equal(await page.getByText(label+' #900024',{exact:true}).count(),0);
     await page.getByRole('button',{name:reload,exact:true}).click();
     await page.getByText(label+' #900024',{exact:true}).waitFor();
+    await page.route(url=>url.pathname===endpoint+'/history'&&url.searchParams.has('id'),
+      route=>route.fulfill({status:403,json:{error:'forbidden'}}),{times:1});
+    await field.fill('٩٠٠٠٠٠');
+    await page.getByText(denied,{exact:true}).waitFor();
+    assert.equal(await page.getByText(label+' #900024',{exact:true}).count(),0);
+    await page.getByRole('button',{name:reload,exact:true}).click();
+    await page.getByText(label+' #900024',{exact:true}).waitFor();
     await page.getByRole('button',{name:more,exact:true}).click();
     await last.waitFor();
   }finally{
