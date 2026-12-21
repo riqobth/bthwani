@@ -3539,3 +3539,15 @@ test('shipment expiry review validates scope, ordering and pagination',async()=>
   const calls=fixture({});await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,'bad'),rejected(400));assert.equal(calls.length,0);
  }finally{global.fetch=originalFetch}
 });
+
+test('support order scope restricts order ID filter to Operators and checks returned cases',()=>{
+ const {validSupportOrderFilter,supportOrderMatches}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/operations/support.js'));
+ assert.equal(validSupportOrderFilter(false,undefined),true);
+ assert.equal(validSupportOrderFilter(true,8),true);
+ assert.equal(validSupportOrderFilter(false,8),false);
+ for(const id of [0,-1,1.5,NaN,Number.MAX_SAFE_INTEGER+1])assert.equal(validSupportOrderFilter(true,id),false);
+ assert.equal(supportOrderMatches([{orderId:8},{orderId:8}],8),true);
+ assert.equal(supportOrderMatches([{orderId:8},{orderId:9}],8),false);
+ assert.equal(supportOrderMatches([],8),true);
+ assert.equal(supportOrderMatches([{orderId:9}],undefined),true);
+});

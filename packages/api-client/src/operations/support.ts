@@ -2,7 +2,14 @@ import type {ClientContext} from '../client-context';
 import type {Session} from '../contracts';
 import {ServiceError} from '../service-error';
 import {isNonNilUuid,record,storeId,trimmedText} from '../validation/primitives';
-import {supportOrderMatches,validSupportOrderFilter} from './support-order-scope';
+
+// Validate an optional Operator-only filter and reject cross-order responses.
+export function validSupportOrderFilter(operator:boolean,orderId:number|undefined):boolean {
+ return orderId===undefined||(operator&&Number.isSafeInteger(orderId)&&orderId>0);
+}
+export function supportOrderMatches(items:readonly {orderId:number}[],orderId:number|undefined):boolean {
+ return orderId===undefined||items.every(item=>item.orderId===orderId);
+}
 
 export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
