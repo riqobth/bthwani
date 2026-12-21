@@ -7,6 +7,8 @@ import subprocess
 import time
 import xml.etree.ElementTree as ET
 
+from android import valid_serial
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGES = {role: json.loads((ROOT / "apps" / role / "app.json").read_text())["expo"]["android"]["package"]
             for role in ("customer", "merchant", "captain")}
@@ -20,7 +22,7 @@ def hierarchy(output):
 
 
 def bounds(value):
-    match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", value or "")
+    match = re.fullmatch(r"\[([0-9]{1,6}),([0-9]{1,6})\]\[([0-9]{1,6}),([0-9]{1,6})\]", value or "")
     if not match:
         return None
     left, top, right, bottom = map(int, match.groups())
@@ -47,26 +49,72 @@ def missing_native_module(nodes, package):
     return None
 
 
+ADB_OPTIONS = dict(capture_output=True, text=True, timeout=25)
+MAX_RECORD_ID = 9223372036854775807
+
+
+def adb_output(result):
+    if result.returncode:
+        raise RuntimeError("ADB command failed")
+    return result.stdout
+
+
 class Device:
     def __init__(self, serial):
-        self.serial = serial
+        if not isinstance(serial, str) or not valid_serial(serial):
+            raise RuntimeError("Invalid Android device serial")
+        self._serial = serial
         self.package = ""
 
-    def adb(self, *args):
-        result = subprocess.run(["adb", "-s", self.serial, *args], capture_output=True,
-                                text=True, timeout=25)
-        if result.returncode:
-            raise RuntimeError("ADB command failed")
-        return result.stdout
+    def foreground(self):
+        return adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "dumpsys", "activity", "activities"], **ADB_OPTIONS))
+
+    def accessibility_xml(self):
+        return adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "exec-out", "uiautomator", "dump", "/dev/tty"], **ADB_OPTIONS))
+
+    def display_size(self):
+        return adb_output(subprocess.run(["adb", "-s", self._serial, "shell", "wm", "size"], **ADB_OPTIONS))
+
+    def swipe(self, width, height):
+        if not all(type(v) is int and 1 <= v <= 999999 for v in (width, height)):
+            raise RuntimeError("Invalid Android display size")
+        x = str(width // 20)
+        adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "input", "swipe", x, str(height * 65 // 100),
+             x, str(height * 30 // 100), "450"], **ADB_OPTIONS))
+
+    def tap_point(self, x, y):
+        if not all(type(v) is int and 0 <= v <= 999999 for v in (x, y)):
+            raise RuntimeError("Invalid Android tap coordinates")
+        adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "input", "tap", str(x), str(y)], **ADB_OPTIONS))
+
+    def dismiss_keyboard(self):
+        adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "input", "keyevent", "4"], **ADB_OPTIONS))
+
+    def enter_smoke_search(self):
+        adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "input", "text", "bthwani-smoke"], **ADB_OPTIONS))
+        self.dismiss_keyboard()
+
+    def enter_history_id(self, record_id):
+        if type(record_id) is not int or not 1 <= record_id <= MAX_RECORD_ID:
+            raise RuntimeError("Invalid history record ID")
+        adb_output(subprocess.run(
+            ["adb", "-s", self._serial, "shell", "input", "text", str(record_id)], **ADB_OPTIONS))
+        self.dismiss_keyboard()
 
     def nodes(self):
-        activity = self.adb("shell", "dumpsys", "activity", "activities")
+        activity = self.foreground()
         resumed = next((line for line in activity.splitlines() if "topResumedActivity=" in line), "")
         if not resumed:
             resumed = next((line for line in activity.splitlines() if "mResumedActivity:" in line), "")
         if not re.search(r"\b" + re.escape(self.package) + r"/", resumed):
             raise RuntimeError("Expected BTHWANI development client is not foreground")
-        nodes = hierarchy(self.adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        nodes = hierarchy(self.accessibility_xml())
         missing = missing_native_module(nodes, self.package)
         if missing:
             raise RuntimeError(f"Development client missing native module {missing}; rebuild a compatible client")
@@ -76,7 +124,7 @@ class Device:
 
     def swipe_up(self):
         sizes = {}
-        for line in self.adb("shell", "wm", "size").splitlines():
+        for line in self.display_size().splitlines():
             label, _, dimensions = line.partition(":")
             if label not in ("Physical size", "Override size"):
                 continue
@@ -90,8 +138,7 @@ class Device:
             return False
         width, height = size
         # Start away from centered text fields, which can consume the gesture.
-        self.adb("shell", "input", "swipe", str(width // 20), str(height * 65 // 100),
-                 str(width // 20), str(height * 30 // 100), "450")
+        self.swipe(width, height)
         return True
 
     def locate(self, label, clickable=False, scroll=False):
@@ -109,7 +156,7 @@ class Device:
 
     def tap(self, label, scroll=False):
         x, y = self.locate(label, clickable=True, scroll=scroll)
-        self.adb("shell", "input", "tap", str(x), str(y))
+        self.tap_point(x, y)
         time.sleep(2)
 
     def price(self):
@@ -125,8 +172,7 @@ class Device:
 
     def search(self, field, empty, clear):
         self.tap(field, scroll=True)
-        self.adb("shell", "input", "text", "bthwani-smoke")
-        self.adb("shell", "input", "keyevent", "4")
+        self.enter_smoke_search()
         try:
             self.locate(empty, scroll=True)
         finally:
@@ -179,8 +225,7 @@ def verify_customer_services(device, history_ids=None):
             if history_ids:
                 record_id = history_ids[index]
                 device.tap(field, scroll=True)
-                device.adb("shell", "input", "text", str(record_id))
-                device.adb("shell", "input", "keyevent", "4")
+                device.enter_history_id(record_id)
                 try:
                     device.locate(f"{item} #{record_id}", scroll=True)
                 finally:
@@ -214,8 +259,8 @@ def main():
     parser.add_argument("--customer-service-ids", nargs=2, type=int, metavar=("PARCEL_ID", "RIDE_ID"),
                         help="Verify search readback of two existing synthetic history records")
     args = parser.parse_args()
-    if args.customer_service_ids and (not args.customer_services or min(args.customer_service_ids) < 1):
-        parser.error("--customer-service-ids requires --customer-services and positive IDs")
+    if args.customer_service_ids and (not args.customer_services or not all(1 <= id_ <= MAX_RECORD_ID for id_ in args.customer_service_ids)):
+        parser.error("--customer-service-ids requires --customer-services and valid positive record IDs")
     if args.customer_services and (args.role != "customer" or args.directions):
         parser.error("--customer-services requires --role customer without --directions")
     if args.directions and args.role != "captain":
