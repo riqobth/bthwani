@@ -96,7 +96,9 @@ Apply the existing owner decisions on discovery, pricing and addresses consisten
 
 Reuse authorized saved addresses and allow correction. Point-to-point item transport requires independently verified pickup and drop-off map pins and access details. Keep the item description separate. Preserve manual entry when location permission is declined. Restore uncertain checkout results through the original attempt before allowing another commitment.
 
-The competitor comparison and decisions already approved for these journeys are recorded in the [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو). New proposals for location mismatch warnings, ranking details, nutrition data, subscriptions and prizes require separate review before adoption. Global assisted shopping already has an approved quote-and-acceptance journey. Provider selection and commercial activation remain subject to owner authorization.
+The owner approved a location mismatch warning with permission and a choice to confirm or correct the intended address. Allow orders for another recipient and manual address entry. Support price and discount sorting and price-range filtering on eligible results. Compare compatible sale units on a clear basis and use verified reference prices for discounts. Show nutrition information when reliable data exists, including its measurement basis and estimated status where applicable.
+
+Delivery subscriptions and prize wheels are approved for feasibility study only. Activation, financial terms, providers and legal conditions require separate owner authorization. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md#مراجعة-توصيل-ون-وكيو) records the comparison and approval boundaries. Global assisted shopping already has an approved quote-and-acceptance journey.
 
 ## Identity, finance and transactional integrity
 
