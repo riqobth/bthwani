@@ -161,13 +161,15 @@ Shared instructions do not supply a hosted service, independent reviewer, scanne
 
 ## Verification of user effort
 
-For material full-stack journey changes, verify intelligence in the actual
-workflow as well as the underlying domain behavior. Check that authorized context
-prepopulates the task, relevant priorities and next actions appear where useful,
-and the user can complete the task without avoidable navigation or repeated
-entry. Compare against the prior path or a documented first-use path. Exercise
-missing or stale evidence, denied actions, confirmation and recovery where
-applicable. Record the observed actions and remaining gaps; a recommendation
+Intelligence and low-effort completion are mandatory acceptance criteria for
+affected full-stack journeys. Before acceptance, verify the actual workflow
+and its domain behavior. Check that authorized context prepopulates the task,
+relevant priorities and next actions appear where useful, and avoidable navigation
+and repeated entry are removed. Record applicability and evidence for each
+criterion. Where a capability has no reliable data or legitimate use, document
+the reason and verify the manual path. Exercise missing or stale evidence, denied
+actions, confirmation and recovery where applicable. Unmet applicable criteria
+or missing evidence block acceptance of the affected journey. A recommendation
 display or passing backend test alone does not establish end-to-end acceptance.
 
 For material journey changes, compare the affected task with its existing baseline or a documented first-use path. Record meaningful user actions, required manual fields, navigation, completion time where measurable, and errors or recovery steps. Verify the actual rendered journey with authorized synthetic accounts, including relevant roles, accessibility, stale context and failures. Explain trade-offs when a confirmation or additional step protects a consequential action. Record evidence and remaining gaps at the owning work item. Do not claim a reduction from screen counts alone.

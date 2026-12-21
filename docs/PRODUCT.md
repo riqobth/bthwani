@@ -96,22 +96,23 @@ Across Customer, Merchant, Captain and Operator, prioritize the simplest safe pa
 
 ## Operations, experience and intelligent features
 
-Intelligence is a quality of each admitted end-to-end task across Customer,
-Merchant, Captain and Operator. The backend supplies validated context, relevant
-defaults, ranked options and actionable signals wherever authorized facts support
-them. The applications surface these in the task itself, including the next
-permitted action and the reason for a recommendation or blocker. Prioritize
-exceptions that need attention and take users directly to the affected work.
-Avoid requiring users to repeatedly search, filter, cross-reference or re-enter
-information the platform already has. Where evidence is missing or stale, show
-the limitation and a usable manual path. Keep meaningful consent and confirmation
-for changes to money, rights, privacy or commitments.
+Every admitted end-to-end task across Customer, Merchant, Captain and Operator
+must use available authorized context to reduce user effort. The backend must
+supply validated context, relevant defaults, ranked options and actionable
+signals where the facts support them. Applications must surface the next
+permitted action and the reason for a recommendation or blocker within the task.
+Dashboards must prioritize exceptions that need attention and provide direct
+access to the affected work. Eliminate avoidable searching, filtering,
+cross-referencing and repeated entry of information the platform already has.
+Where evidence is missing or stale, show the limitation and a usable manual path.
+Preserve meaningful consent and confirmation for changes to money, rights,
+privacy or commitments.
 
-This applies to ordinary screens and workflows as well as dashboards. A chatbot,
-an attractive dashboard or a model integration alone does not satisfy it.
-Judge the outcome by successful task completion, avoidable effort, accuracy and
-recovery in the actual journey. Apply it to existing journeys when reviewing or
-changing them, and track wider gaps without claiming unverified completion.
+This requirement applies to ordinary screens and workflows as well as dashboards.
+A chatbot, visual redesign or model integration alone cannot satisfy it. Judge
+the outcome by successful task completion, avoidable effort, accuracy and
+recovery in the actual journey. Apply the requirement to existing journeys when
+reviewing or changing them. Record wider gaps as unaccepted until verified.
 
 - Bounded company and Store employee administration: employment history, jobs/departments, optional attendance, documents, scoped Store access and Captain affiliation where needed; employment alone grants no Operator, financial or dispatch authority. No speculative general payroll/ERP replacement. Support admitted workforce, fleet and warehouse capabilities.
 - Operational bells notify the relevant parties at the appropriate stage of an order. At verified arrival, notify the customer according to address preferences and show a countdown to the Captain and authorized staff. Remind within configured limits, then alert operations to contact the customer through the platform if there is no response. Timer expiry alone does not cancel or charge. Platform Captains do not receive the customer's personal phone number. Opportunity maps show aggregated store areas or broad approximate passenger demand without identifying homes.
