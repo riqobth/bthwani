@@ -74,6 +74,15 @@ BEGIN
     ASSERT NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cands) x WHERE (x->>'captainPersonId')::bigint = 93506);
     ASSERT NOT (cands->0 ? 'plateNumber');
 
+    RESET ROLE;
+    IF EXISTS (SELECT 1 FROM public.goose_db_version WHERE version_id=183 AND is_applied) THEN
+        EXECUTE 'SET LOCAL ROLE scope_runtime';
+        ASSERT fulfillment.reoffer_automatic(owner_u, store, ord, rev) = -1,
+            'Automatic reoffer requires an existing delivery';
+        RESET ROLE;
+    END IF;
+    EXECUTE 'SET LOCAL ROLE scope_runtime';
+
     -- Safety-held captain cannot be targeted
     ASSERT fulfillment.offer_to_bthwani_captain(owner_u, store, ord, rev, 93506) = -1;
     -- Unauthorized actor cannot target

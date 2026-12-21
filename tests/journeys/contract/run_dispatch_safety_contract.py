@@ -95,6 +95,17 @@ def main() -> int:
         )
         rev = int(h.sql(f"SELECT revision FROM commerce.orders WHERE id = {order_id};"))
 
+        h.check(
+            "Automatic reoffer without a delivery is rejected",
+            h.call(f"/stores/{store_id}/orders/{order_id}/reoffer-automatic", "POST",
+                   {"revision": rev}, headers=owner.headers)[0] == 409,
+        )
+        h.check(
+            "Rejected reoffer preserves order revision and absence of delivery",
+            int(h.sql(f"SELECT revision FROM commerce.orders WHERE id={order_id}")) == rev
+            and h.sql(f"SELECT count(*) FROM fulfillment.deliveries WHERE order_id={order_id}") == "0",
+        )
+
         h.stage = "vehicles"
         # Register vehicle for Captain B so Operator can place a safety hold
         s, v_b = h.call(

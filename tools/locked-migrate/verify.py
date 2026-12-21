@@ -1321,6 +1321,12 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Targeted offer retry fixture:",result.stderr[-1200:],flush=True)
         check("Changed Captain retries conflict while identical retries replay",result.returncode==0)
+        result=finish(start(migrations,183))
+        check("v183 requires an existing delivery for automatic reoffer",result[0]==0 and version()=="183")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Automatic reoffer fixture:",result.stderr[-1200:],flush=True)
+        check("Automatic reoffer rejects missing delivery and preserves recovery",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

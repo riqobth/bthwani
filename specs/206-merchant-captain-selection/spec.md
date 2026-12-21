@@ -24,6 +24,7 @@
 ## Recovery readback
 
 The Store order projection exposes a withdrawn delivery after a Captain declines.
+Automatic reoffer requires an existing withdrawn or expired delivery.
 The Merchant can select another eligible Captain or return the order to automatic
 distribution. Other audience projections retain their existing visibility.
 Verify the Store readback and both recovery controls against the owning functions.

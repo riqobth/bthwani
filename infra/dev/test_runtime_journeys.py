@@ -15,6 +15,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "backend/database/migrations/00180_captain_board_targeted_flag.sql",
                      "backend/database/migrations/00181_store_withdrawn_delivery.sql",
                      "backend/database/migrations/00182_target_offer_retry_intent.sql",
+                     "backend/database/migrations/00183_reoffer_requires_delivery.sql",
                      "tests/journeys/contract/dispatch-safety-browser.cjs"):
             self.assertIn("dispatch-safety", select([path]))
 
