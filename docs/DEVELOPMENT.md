@@ -127,10 +127,20 @@ measured local bottlenecks as they affect the work. Continue related ready work
 through coherent local checkpoints and independent work during CI. Keep issue
 updates and exact verification evidence at their existing owners.
 
+Aim to complete a coherent usable capability or journey within the session when
+feasible. Define its approved scope and applicable acceptance before working.
+Carry the work through owning code, contracts, data, affected applications,
+failure handling and verification as applicable. Use small edits and recoverable
+checkpoints throughout. Continue across those checkpoints without treating an
+individual fix, passing test or commit as the end of the session. Do not add
+unapproved scope to meet a completion target or claim closure without evidence.
+
 Reassess after each outcome or blocker. Stop when the user stops the work, no
 authorized actionable scope remains, or the session cannot continue. Leave a
 concise handoff with branch/commit, changed scope, checks, limitations and next
-action. A new session resumes from evidence and current Git state. Follow
+action. For a partial handoff, identify the unmet acceptance, the specific
+blocker or session limit and the next actionable step. A new session resumes
+from evidence and current Git state. Follow
 [work and acceptance](#work-and-acceptance) and [Git and delivery](#git-security-and-delivery)
 for all approval and integration gates.
 

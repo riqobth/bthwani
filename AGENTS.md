@@ -29,6 +29,10 @@ When the user enters `BTHWANI LIVE`, resume continuous authorized development
 using the [live execution procedure](docs/DEVELOPMENT.md#live-execution-trigger).
 Treat the phrase as a request to resume in this repository. Honor any additional
 scope or stop instructions from the user. It grants no extra permissions.
+Target a complete usable capability or journey when feasible. Continue through
+its implementation, verification and local checkpoints without ending the turn
+for a small edit alone. Explain any material partial handoff with its blocker
+and next action under the live execution procedure.
 
 Read the owning issue and actual Git state before resuming. Update the issue at material outcomes, blockers, scope changes and handoff under [work and acceptance](docs/DEVELOPMENT.md#work-and-acceptance). Reconcile audit findings under [product audit verification](docs/DEVELOPMENT.md#product-audit-verification). Avoid duplicate trackers and close only on applicable integrated acceptance.
 
