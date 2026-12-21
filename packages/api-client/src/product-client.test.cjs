@@ -3332,3 +3332,83 @@ test('Order monitor rejects malformed fields and enforces every selected filter 
   }
  }finally{global.fetch=originalFetch}
 });
+
+test('dispatch selection validates candidates, receipts and request scope',async()=>{
+ try{
+  const api=client('native');
+  const candidate={captainPersonId:4,vehicleType:'car',availableUntil:'2027-01-01T12:00:00Z'};
+  let requests=fixture([candidate]);
+  assert.deepEqual(await api.listStoreBthwaniCandidates(native,7),[candidate]);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/bthwani-candidates');
+  assert.equal(requests[0].headers.get('X-Session-Token'),native.token);
+  for(const value of [null,{},[null],[{...candidate,captainPersonId:0}],
+   [{...candidate,availableUntil:'invalid'}],[{...candidate,vehicleType:'unknown'}],
+   [{...candidate,vehicleType:42}],[candidate,candidate]]){
+   fixture(value);await assert.rejects(api.listStoreBthwaniCandidates(native,7),rejected(503));
+  }
+  fixture([{...candidate,vehicleType:null}]);
+  assert.equal((await api.listStoreBthwaniCandidates(native,7))[0].vehicleType,null);
+  requests=fixture({revision:6});
+  await assert.rejects(api.listStoreBthwaniCandidates(native,0),rejected(400));
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:0,captainPersonId:4}),rejected(400));
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:0}),rejected(400));
+  await assert.rejects(api.reofferOrderAutomatic(native,7,0,{revision:5}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:4}),{revision:6});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/offer-captain');
+  assert.deepEqual(await requests[0].json(),{revision:5,captainPersonId:4});
+  assert.deepEqual(await api.reofferOrderAutomatic(native,7,8,{revision:5}),{revision:6});
+  assert.equal(new URL(requests[1].url).pathname,'/stores/7/orders/8/reoffer-automatic');
+  fixture({revision:'6'});
+  await assert.rejects(api.reofferOrderAutomatic(native,7,8,{revision:5}),rejected(503));
+  fixture({},409);
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:4}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('vehicle safety holds validate evidence and preserve authorization and retry responses',async()=>{
+ try{
+  const api=client('native');
+  const uuid='00000000-0000-4000-8000-000000000001';
+  const hold={id:1,captainPersonId:4,active:true,placeRequestId:uuid,placedByOperatorId:2,
+   placedVehicleRevision:1,vehicleType:'car',plateNumber:'TEST-1',makeModel:'Toyota',
+   reason:'Brake issue',returnConditions:'Repair',placedAt:'2027-01-01T12:00:00Z'};
+  const released={...hold,active:false,releaseRequestId:uuid,releasedByOperatorId:2,
+   releasedVehicleRevision:1,releaseNote:'Repaired',releasedAt:'2027-01-02T12:00:00Z'};
+  let requests=fixture([hold,released]);
+  // A hold identifier is unique in a history response.
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  fixture([hold]);assert.deepEqual(await api.captainVehicleSafetyHolds(native),[hold]);
+  fixture([released]);assert.deepEqual(await api.operatorVehicleSafetyHolds(native,4),[released]);
+  for(const change of [
+   {id:0},{captainPersonId:0},{active:'true'},{placeRequestId:'invalid'},
+   {placedByOperatorId:0},{placedVehicleRevision:0},{vehicleType:'unknown'},
+   {plateNumber:''},{plateNumber:'x'.repeat(33)},{makeModel:''},{makeModel:'x'.repeat(81)},
+   {reason:' '},{returnConditions:''},{placedAt:'invalid'}
+  ]){
+   fixture([{...hold,...change}]);await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  }
+  for(const change of [{releaseRequestId:'invalid'},{releasedByOperatorId:0},
+   {releasedVehicleRevision:0},{releaseNote:''},{releasedAt:'invalid'}]){
+   fixture([{...released,...change}]);await assert.rejects(api.operatorVehicleSafetyHolds(native),rejected(503));
+  }
+  fixture(Array.from({length:101},(_,i)=>({...hold,id:i+1})));
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  requests=fixture(hold);
+  await assert.rejects(api.operatorVehicleSafetyHolds(native,0),rejected(400));
+  const place={requestId:uuid,vehicleRevision:1,reason:' Brake issue ',returnConditions:' Repair '};
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,0,place),rejected(400));
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,4,{...place,requestId:'invalid'}),rejected(400));
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,4,{...place,reason:' '}),rejected(400));
+  await assert.rejects(api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:0,releaseNote:'Repaired'}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.placeOperatorVehicleSafetyHold(native,4,place),hold);
+  assert.deepEqual(await requests[0].json(),{...place,reason:'Brake issue',returnConditions:'Repair'});
+  assert.equal(new URL(requests[0].url).pathname,'/operator/fleet/vehicles/4/safety-holds');
+  fixture(released);
+  assert.deepEqual(await api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:1,releaseNote:' Repaired '}),released);
+  fixture({},409);
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(409));
+  await assert.rejects(api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:1,releaseNote:'Repaired'}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

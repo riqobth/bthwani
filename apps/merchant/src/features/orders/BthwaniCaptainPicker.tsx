@@ -37,6 +37,7 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
   const [candidates, setCandidates] = useState<StoreBthwaniCaptainCandidate[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -45,13 +46,19 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
 
   const loadCandidates = useCallback(async () => {
     setLoading(true);
+    setLoadFailed(false);
     setError('');
     try {
       const list = await client.listStoreBthwaniCandidates(session, order.storeId);
       setCandidates(list);
       setSelectedId((prev) => (prev && list.some((c) => c.captainPersonId === prev) ? prev : null));
+      return true;
     } catch {
+      setCandidates([]);
+      setSelectedId(null);
+      setLoadFailed(true);
       setError('تعذّر تحميل قائمة كباتن بثواني المتاحين.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -77,8 +84,9 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
       onUpdated();
     } catch (e) {
       if (e instanceof ServiceError && e.status === 409) {
-        setError('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.');
-        await loadCandidates();
+        if (await loadCandidates()) {
+          setError('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.');
+        }
       } else {
         setError('تعذّر إرسال العرض للكابتن المحدد.');
       }
@@ -139,6 +147,8 @@ export function BthwaniCaptainPicker({ client, session, order, disabled = false,
           </Body>
           {loading ? (
             <SkeletonCard lines={2} />
+          ) : loadFailed ? (
+            <Button variant="ghost" compact onPress={() => void loadCandidates()}>إعادة تحميل الكباتن</Button>
           ) : candidates.length === 0 ? (
             <Body color="muted">لا يوجد كباتن بثواني متاحون ومؤهلون حاليًا.</Body>
           ) : (

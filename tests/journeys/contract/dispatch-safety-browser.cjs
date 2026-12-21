@@ -21,13 +21,24 @@ async function verify() {
     const button = name => page.getByRole('button', { name, exact: true });
     if (role === 'operator') {
       await openOperatorSection(page, 'الأسطول والمركبات');
+      if (storeName === 'place') {
+        await page.route(u => u.pathname === '/operator/fleet/vehicle-safety-holds',
+          route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
+      }
       await button('إدارة الإيقافات').click();
       if (storeName === 'place') {
+        await page.getByText('تعذر تحميل سجل إيقافات سلامة المركبات.', {exact: true}).waitFor();
+        await button('تحديث السجل').click();
         await button('فرض إيقاف سلامة').click();
         await page.getByRole('dialog').getByRole('combobox').click();
         await page.getByText(/كابتن #5 — Honda/).click();
         await page.getByPlaceholder('سبب الإيقاف (مثال: عطل في المكابح)').fill('Brake issue');
         await page.getByPlaceholder('شروط إعادة التفعيل المطلوبة').fill('Replace brake pads');
+        await page.route(u => u.pathname.endsWith('/5/safety-holds'),
+          route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
+        await button('تأكيد الإيقاف').click();
+        await page.getByText('تغيّرت نسخة المركبة أو يوجد إيقاف نشط بالفعل. تم تحديث القائمة.', {exact: true}).waitFor();
+        await button('فرض إيقاف سلامة').click();
         const placed = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/5/safety-holds') && r.request().method() === 'POST');
         await button('تأكيد الإيقاف').click();
         const response = await placed;
@@ -39,6 +50,12 @@ async function verify() {
         await button('رفع الإيقاف').click();
         await button('تأكيد الرفع').waitFor();
         assert.equal(await button('تأكيد الرفع').isDisabled(), true);
+        await page.getByPlaceholder('ملاحظة التحقق من استيفاء شروط السلامة').fill('Brakes replaced');
+        await page.route(u => u.pathname.endsWith('/release'),
+          route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
+        await button('تأكيد الرفع').click();
+        await page.getByText('تغيّرت نسخة المركبة أو تم رفع الإيقاف مسبقًا. تم تحديث القائمة.', {exact: true}).waitFor();
+        await button('رفع الإيقاف').click();
         await page.getByPlaceholder('ملاحظة التحقق من استيفاء شروط السلامة').fill('Brakes replaced');
         const released = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/release') && r.request().method() === 'POST');
         await button('تأكيد الرفع').click();
@@ -62,9 +79,26 @@ async function verify() {
         assert.equal(response.status(), 200);
         console.log(JSON.stringify(await response.json()));
       } else {
+        await page.route(u => u.pathname.endsWith('/bthwani-candidates'),
+          route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
         await picker.getByRole('button', { name: 'اختيار كابتن بثواني محدد' }).click();
+        await picker.getByText('تعذّر تحميل قائمة كباتن بثواني المتاحين.', {exact: true}).waitFor();
+        await picker.getByRole('button', { name: 'إعادة تحميل الكباتن' }).click();
         const candidate = picker.getByRole('button', { name: /كابتن #4/ });
         await candidate.click();
+        await page.route(u => u.pathname.endsWith('/offer-captain'),
+          route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
+        await page.route(u => u.pathname.endsWith('/bthwani-candidates'),
+          route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
+        await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
+        await picker.getByText('تعذّر تحميل قائمة كباتن بثواني المتاحين.', {exact: true}).waitFor();
+        assert.equal(await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).count(), 0);
+        await picker.getByRole('button', { name: 'إعادة تحميل الكباتن' }).click();
+        await candidate.click();
+        await page.route(u => u.pathname.endsWith('/offer-captain'),
+          route => route.fulfill({status: 409, json: {error: 'conflict'}}), {times: 1});
+        await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
+        await picker.getByText('تغيّرت حالة الطلب أو لم يعد الكابتن متاحًا. تم تحديث القائمة.', {exact: true}).waitFor();
         const sent = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/offer-captain') && r.request().method() === 'POST');
         await picker.getByRole('button', { name: 'تأكيد إرسال العرض' }).click();
         const response = await sent;
@@ -72,7 +106,11 @@ async function verify() {
         console.log(JSON.stringify(await response.json()));
       }
     } else if (role === 'captain' && storeName === 'held') {
+      await page.route(u => u.pathname === '/captain/vehicle/safety-holds',
+        route => route.fulfill({status: 503, json: {error: 'unavailable'}}), {times: 1});
       await button('المركبة').click();
+      await page.getByText('تعذّر تحميل حالة سلامة المركبة.', {exact: true}).waitFor();
+      await button('إعادة المحاولة').click();
       await page.getByText('موقوفة بقرار سلامة', { exact: true }).waitFor();
       await page.getByText('السبب: Brake issue', { exact: true }).waitFor();
     } else if (role === 'captain') {
