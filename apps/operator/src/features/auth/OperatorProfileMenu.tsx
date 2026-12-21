@@ -23,7 +23,9 @@ export function OperatorProfileMenu({client,session,loggingOut,onSecurity,onLogo
   });
   return ()=>{active=false};
  },[client,session,open,attempt,onUnauthorized]);
- return <Popover trigger="click" placement="bottomLeft" open={open} onOpenChange={setOpen}
+ // Account actions must be usable as soon as the disclosure opens. The
+ // default zoom transition transforms their hit targets during a gesture.
+ return <Popover trigger="click" placement="bottom" arrow={false} open={open} onOpenChange={setOpen} motion={{motionName:''}} destroyOnHidden
   content={<Space orientation="vertical" style={{width:'min(260px, calc(100vw - 48px))'}}>
    {/* Reserve the same space for every account read state. A delayed profile
        response must not move the security and logout controls during a tap. */}

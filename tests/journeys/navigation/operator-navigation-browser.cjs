@@ -58,6 +58,24 @@ async function run(){
     assert.ok(before&&after&&Math.abs(before.x-after.x)<=1&&Math.abs(before.y-after.y)<=1,
      width+'px profile read moved logout: '+JSON.stringify({before,after}));
    }finally{release();await page.unroute(profileRoute,delayProfile)}
+   // Error and retry use the same stable slot as loading and success.
+   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+   await logout.waitFor({state:'hidden'});
+   await page.route(profileRoute,r=>r.fulfill({status:503,json:{}}),{times:1});
+   await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+   await page.getByText('تعذر تحميل بيانات الحساب',{exact:true}).waitFor();
+   await logout.click({trial:true});
+   const errorBox=await logout.boundingBox();
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText(/حساب المشغل #/).waitFor();
+   await logout.click({trial:true});
+   const retryBox=await logout.boundingBox();
+   assert.ok(errorBox&&retryBox&&Math.abs(errorBox.x-retryBox.x)<=1&&Math.abs(errorBox.y-retryBox.y)<=1,
+    width+'px profile retry moved logout: '+JSON.stringify({errorBox,retryBox}));
+   const popup=await page.locator('.ant-popover:visible').boundingBox();
+   assert.ok(popup&&popup.x>=-1&&popup.x+popup.width<=width+1,
+    width+'px profile disclosure must fit the viewport: '+JSON.stringify(popup));
+   assert.equal(await page.evaluate(()=>window.scrollX),0,'profile actions must not horizontally scroll the workspace');
 
    await page.getByRole('radio',{name:'داكن',exact:true}).check();
    await page.waitForFunction(()=>document.documentElement.style.colorScheme==='dark');
