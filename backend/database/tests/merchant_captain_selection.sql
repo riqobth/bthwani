@@ -87,6 +87,14 @@ BEGIN
     RESET ROLE;
     ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.memberships WHERE person_id = 93504 AND store_id = store);
 
+    -- Captain board visibility: targeted offer visible ONLY to cap_a, hidden from cap_b and safety-held cap_c
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord),
+        'targeted captain must see targeted offer';
+    ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord),
+        'other captain must NOT see targeted offer';
+    ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_c AND order_id = ord),
+        'safety-held captain must NOT see targeted offer';
+
     -- cap_b CANNOT claim or decline cap_a's targeted offer
     ASSERT fulfillment.transition(cap_b, ord, rev, 'claim', NULL) = 0;
     ASSERT fulfillment.transition(cap_b, ord, rev, 'decline', NULL) = 0;
@@ -100,8 +108,14 @@ BEGIN
     rev := fulfillment.reoffer_automatic(owner_u, store, ord, rev);
     ASSERT rev > 0;
 
-    -- Now cap_b CAN claim under automatic distribution!
+    -- Under automatic distribution: cap_a and cap_b see it, safety-held cap_c still does NOT
     RESET ROLE;
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_a AND order_id = ord);
+    ASSERT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_b AND order_id = ord);
+    ASSERT NOT EXISTS (SELECT 1 FROM fulfillment.captain_board WHERE provider_subject = cap_c AND order_id = ord),
+        'safety-held captain must NOT see automatic offer';
+
+    -- Now cap_b CAN claim under automatic distribution!
     rev := fulfillment.transition(cap_b, ord, rev, 'claim', NULL);
     ASSERT rev > 0;
     ASSERT (SELECT target_captain_id FROM fulfillment.deliveries WHERE order_id = ord) IS NULL;
