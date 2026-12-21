@@ -353,6 +353,32 @@ Operator development administration is the authorized surface for integration ma
 
 ## Reference-driven adoption
 
+### Choosing a coherent responsibility
+
+Use the user outcome and domain lifecycle to define the unit of comparison.
+Inspect the existing product and relevant BTHWANI derivatives, Fleetbase
+upstream and its corresponding modules, and credible specialized alternatives
+when they could improve the outcome. Follow behavior through the interface,
+contracts, rules, persistence and failure paths. A named model, module or screen
+alone does not establish a working engine.
+
+Compare retaining or extending the current implementation with adopting,
+adapting, composing or replacing a qualified unit. Prefer the coherent option
+with the best total value after rights, security, integration, migration,
+maintenance and recovery are accounted for. Reuse proven behavior and avoid
+fragmenting a mature lifecycle into unrelated edits. A unit may cross multiple
+owners and applications while each domain retains its own write authority.
+Record material differences and the choice in the owning work item. Research
+and isolated probes should resolve material uncertainties, with a clear stopping
+point once the decision has sufficient evidence.
+
+For example, a Store appearance editor may combine Fleetbase's interaction
+patterns with a structured section editor and BTHWANI's existing publication
+authority. A document canvas, web page editor and native app renderer have
+different contracts. Evaluate them separately where relevant. A visual editor
+does not own Store permissions or publication, and preview must not publish.
+Select specialized alternatives when they better fit the actual targets.
+
 ### Local reference locations
 
 On the current Linux development host, `/home/bthwani-dev/bthwani-research-lab`

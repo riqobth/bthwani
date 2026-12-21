@@ -6,6 +6,16 @@ Edit, verify and preview the actual sources of riqobth/bthwani directly. This is
 
 Research by decision impact, adopt by cohesive lifecycle value, and choose coherent outcomes and integration scope for the best overall result. Reuse valid evidence and stop comparison once sufficient for a decision; test the smallest material uncertainty. Do not wait for full-stack qualification or recreate proven components merely to complete a comparison.
 
+For material reference-led work, record a compact decision in the existing
+owning issue. Identify the user outcome, present product behavior, exact reference
+revision and relevant paths, meaningful differences, alternatives and the reason
+for the selected approach. State rights or integration uncertainties and the
+next usable result. Follow the selected unit through affected contracts, data,
+applications and recovery. Use focused checks while developing and verify the
+integrated result against applicable acceptance. Reuse valid evidence when the
+source and assumptions remain valid. A coherent result may use several safe
+checkpoints; do not impose a single commit or a full portfolio review.
+
 ## Work and acceptance
 
 This section is the canonical repository owner of engineering acceptance and review policy. AGENTS and SECURITY refer here; security-specific safeguards remain owned by SECURITY. Keep project-specific rules and material decisions at their actual repository or GitHub work-record owners rather than in private tool instructions, chats or duplicate policy documents. Use approved main authorities until a candidate policy is duly accepted. A change of development interface does not require requalification of the product or toolset absent an actual affected requirement.

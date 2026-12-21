@@ -173,6 +173,13 @@ Do not scaffold FieldMarketer apps, referral engines, campaign reward infrastruc
 
 ## Delivery and acceptance
 
+Describe material domain work in terms of a usable outcome across the affected
+roles. For example, appearance editing includes the permitted settings and
+sections, faithful preview, authorized publication and recovery. Evaluate
+accessible reordering where it serves the admitted experience. Reference
+capabilities inform the choice of solution and reveal gaps. Product decisions
+and explicit deferrals still determine scope.
+
 Build coherent vertical slices in the new architecture; establish requirements, domain ownership, contracts, acceptance, and review needs before implementation. Investigate references proportionately; select or build qualified assets, implement, integrate and verify. No inherited-stack stabilization gate, mass rewrite, all-domain scaffolding or mandatory research of all references before first delivery. Build independently of the old workspace and research lab. Keep Development Ready, Product Ready and Production Ready distinct.
 
 Verify actual journeys: identity/role admission; Merchant-to-published Store; Store orderability; catalogue-to-eligible Offer; discovery/content/promotions; single-Store checkout; multi-Store partial outcomes; platform delivery; Store-affiliated delivery; pickup; private order communication; early contact and bounded exceptions where admitted; order adjustment/refund; commission remittance; beneficiary settlement; eligible funding, COD, transport and other admitted capabilities. Exercise real owners, applicable surfaces, denial, failure, concurrency, restart and durable readback. Historical capability and proof counts are discovery inputs, not adopted status or another tracker. Maintain an explicit scope and reason for deferring a reference capability; no silent removal of agreed requirements. FieldMarketer and future capabilities are not initial acceptance prerequisites. An initial releasable scope must explicitly name included actors/journeys, supporting capabilities, applicable devices, exclusions and observable acceptance evidence, without implicit loss of approved future scope. No invented launch date, commercial scope or release approval.
