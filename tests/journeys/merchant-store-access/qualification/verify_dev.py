@@ -40,6 +40,10 @@ def parse_cli(argv):
  return primary, journeys
 primary_mode,focused_journeys=parse_cli(sys.argv[1:])
 sharded_journeys={x.strip() for x in os.environ.get('BTHWANI_SHARDED_JOURNEYS','').split(',') if x.strip()}
+core_phase=os.environ.get('BTHWANI_CORE_PHASE','all')
+if core_phase not in ('all','early','late'): raise SystemExit(f'Invalid BTHWANI_CORE_PHASE: {core_phase}')
+def run_early_browser(var): return core_phase in ('all','early') and os.environ.get(var)=='1'
+def run_late_browser(var): return core_phase in ('all','late') and os.environ.get(var)=='1'
 active_mode=None
 tag='bthwani-repro-dev-'+secrets.token_hex(5)
 db=tag+'-db'; kr=tag+'-kratos'; net=tag+'-net'
@@ -360,7 +364,7 @@ try:
     st,found=call(url,path+'?includePickupStock=true&q=00000000000017')
     check('public exact barcode returns only eligible offer',st==200 and len(found)==1 and found[0]['id']==item1['id'])
     check('unmatched barcode returns no offers',call(url,path+'?q=00000000000024')==(200,[]))
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/public-gtin-browser.cjs'],
             input=json.dumps([url,pub_id,item1['id']]),text=True,timeout=45,check=True)
      check('Customer searches published barcode in browser',True)
@@ -388,7 +392,7 @@ try:
      count({**bodies[winner],'physicalQty':9})[0]==409)
    check('count creates exactly one durable receipt and preserves balance on retry',
      sql('SELECT count(*) FROM inventory.central_counts')=='1' and central_balance()==bodies[winner]['physicalQty'])
-   if os.environ.get('BTHWANI_BROWSER')=='1':
+   if run_early_browser('BTHWANI_BROWSER'):
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-count-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain count in browser',sql('SELECT count(*) FROM inventory.central_counts')=='2')
@@ -417,7 +421,7 @@ try:
    check('branch count replays exact receipt',count(branch_body)==(st,receipt))
    check('branch count rejects stale movement',count({**branch_body,'requestId':str(uuid.uuid4())})[0]==409)
    check('branch count retry and rejection preserve both balances',branch_balance()==4 and central_balance()==central_before_branch)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
+   if run_early_browser('BTHWANI_BROWSER'):
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-count-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain branch count',sql('SELECT count(*) FROM inventory.branch_counts')=='2')
@@ -431,7 +435,7 @@ try:
    check('receiving replays without duplicating stock',receive(delivery)==(st,received) and receive({**delivery,'quantity':2})[0]==409)
    check('duplicate delivery reference is rejected',receive({**delivery,'requestId':str(uuid.uuid4())})[0]==409)
    check('receiving retry and rejection preserve durable central quantity',central_balance()==expected)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
+   if run_early_browser('BTHWANI_BROWSER'):
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/stock-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id']]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='2')
@@ -448,7 +452,7 @@ try:
      receive({**branch_delivery,'requestId':str(uuid.uuid4())})[0]==409 and receive(branch_delivery,b)[0]==404)
    check('branch delivery retry and rejection preserve both balances',
      branch_balance()==branch_before+1 and central_balance()==central_before_delivery)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
+   if run_early_browser('BTHWANI_BROWSER'):
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/branch-receiving-browser.cjs'],
       input=json.dumps([url,d[2],d[3],pub_req['name'],pub_id,item1['id'],branch_name,branch]),text=True,timeout=90,check=True)
     check('Merchant restores an uncertain branch delivery',sql('SELECT count(*) FROM inventory.stock_receipts')=='4')
@@ -475,7 +479,7 @@ try:
    check('second public catalogue page advances',second[0]==200 and len(second[1])==24 and second[1][0]['id']>after)
    check('invalid page combinations rejected',call(url,f'/public/stores/{pub_id}/items?afterId=0')[0]==400 and
      call(url,f'/public/stores/{pub_id}/items?includePickupStock=true&afterId=0&q=rice')[0]==400)
-   if os.environ.get('BTHWANI_BROWSER')=='1':
+   if run_early_browser('BTHWANI_BROWSER'):
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/customer-pages-browser.cjs'],
       input=json.dumps([url,pub_id,last_id,b[2:],item1['id']]),text=True,timeout=90,check=True)
     check('Customer catalogue pages and search in browser',True)
@@ -506,7 +510,7 @@ try:
     st,report=call(url,endpoint,'POST',body,token(c[1]))
     check('fuel reports exact quantities and replays',st==200 and report['volumeMl']==12550 and report['odometerKm']==0 and call(url,endpoint,'POST',body,token(c[1]))==(200,report) and get(endpoint,c[1])==(200,[report]))
     check('fuel rejects changed intent',call(url,endpoint,'POST',{**body,'volumeMl':12551},token(c[1]))[0]==409)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/vehicle-fuel-browser.cjs'],input=json.dumps([url,c[2:],day]),text=True,timeout=90,check=True)
      check('Operator fuel browser recovery',True)
     return
@@ -531,7 +535,7 @@ try:
     cleared=reminder({'revision':current['revision'],'nextDue':None})
     check('Captain can clear the reminder',cleared[0]==200 and cleared[1]['nextDue'] is None)
     check('invalid dates are rejected',reminder({'revision':cleared[1]['revision'],'nextDue':'2027-02-30'})[0]==400)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'captain/maintenance-reminder-browser.cjs'],input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
      check('Captain reminder browser recovery',True)
     return
@@ -546,7 +550,7 @@ try:
       {'name':name,'city':'عدن','address':'شارع الاختبار','activity':'بقالة','stage':'submitted','revision':'1'},token(a[1]))[0]==200)
      ids.append(store_id)
     assert ids[0]!=ids[1]
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--store-shortcut'],
       input=json.dumps([url,c[2:],{'storeIds':ids,'name':name,'city':'عدن'}]),text=True,timeout=75,check=True)
      check('Operator Store shortcut isolates the exact selected identity',True)
@@ -587,7 +591,7 @@ try:
     check('appearance submission recorded',call(url,path,'POST',{'revision':'1','command':'submit'},token(a[1]))[0]==200)
     published=call(url,'/operator'+path,'POST',{'revision':'2','command':'publish'},token(c[1]))
     check('Operator publication reaches public Store',published[0]==200 and get(path+'/public')==(200,value))
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture-global'],
             input=json.dumps([url,a[2:],c[2:]]),text=True,timeout=130,check=True)
      check('Merchant, Operator and Customer appearance browser journey',True)
@@ -606,7 +610,7 @@ try:
     return
    if mode in ('favorites','account-security'):
     if mode=='favorites':
-     if os.environ.get('BTHWANI_BROWSER')=='1':
+     if run_early_browser('BTHWANI_BROWSER'):
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'favorites/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:]]),text=True,timeout=110,check=True)
      stage='private Store favorites'
@@ -1219,7 +1223,7 @@ try:
       all(n['id']<hist_new['items'][-1]['id'] for n in hist_old['items']))
      check('notification pages are bounded and exclusive',newest['more'] and len(newest['items'])==50 and
       not older['more'] and all(n['id']<newest['items'][-1]['id'] for n in older['items']))
-     if os.environ.get('BTHWANI_BROWSER')=='1':
+     if run_early_browser('BTHWANI_BROWSER'):
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'support/live-browser.cjs','--fixture'],
        input=json.dumps([url,b[2:],c[2:],original[1]['id']]),text=True,timeout=130,check=True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],
@@ -1505,7 +1509,7 @@ try:
           get(inspections+'?before='+str(captain_page[-1]['id']),other)[0]==404 and
           get('/operator/fleet/vehicle-inspections?before='+str(captain_page[-1]['id']),other)[0]==403 and
           get(inspections+'?before=0',operator)[0]==400)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'commerce-admin/foundations-browser.cjs'],
             input=json.dumps([url,a[2:],b[2:],c[2:],f_store_id,f_item['id']]),text=True,timeout=110,check=True)
      check('coupon preview, staff revocation and fleet review verified through the actual workspaces',True)
@@ -1642,7 +1646,7 @@ try:
     check('parcel request key and replay are private to their owner',
           st==201 and foreign['id']!=parcel_id and get(parcels,other)==(200,[foreign]) and
           get(parcels,customer)==(200,[delivered]))
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      st,saved=call(url,'/me/addresses','POST',{'label':'عنوان اختبار المسار','serviceAreaId':f_zone['id'],
        'address':'شارع محفوظ للاختبار','recipientName':'مستلم محفوظ','isDefault':False},token(customer))
      check('synthetic saved address created for service journeys',st==201)
@@ -1774,7 +1778,7 @@ try:
      check('history pages are bounded and exclusive across completed deliveries',status==status2==200 and first_page['more'] and
        len(first_page['items'])==20 and not older['more'] and len(older['items'])==1 and older['items'][0]['orderId']==oid and
        all(row['orderId']>older['items'][0]['orderId'] for row in first_page['items']))
-     if os.environ.get('BTHWANI_BROWSER')=='1':
+     if run_early_browser('BTHWANI_BROWSER'):
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-history-browser.cjs'],input=json.dumps([url,c[2:],first_page['items'][0]['orderId'],f_store_id,oid]),text=True,timeout=80,check=True)
       check('Captain history browser shows authorized receipt',True)
       sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-directions-browser.cjs'],input=json.dumps([url,c[2:]]),text=True,timeout=80,check=True)
@@ -1790,7 +1794,7 @@ try:
     check('assigned Captain writes location',call(url,path,'PUT',point,token(c[1]))[0]==200)
     status,location=get(path,b[1])
     check('only owning Customer can read location',status==200 and location['latitude']==12.8 and location['longitude']==45.0 and get(path,a[1])[0]==404 and get(path,c[1])[0]==404 and call(url,path)[0]==401)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/live-location-browser.cjs'],input=json.dumps([url,b[2:],oid]),text=True,timeout=80,check=True)
      check('Customer tracking shows and hides authorized location',True)
     newer='b1020000-0000-4000-8000-000000000005'
@@ -1842,7 +1846,7 @@ try:
       any(x['version']['currency']=='USD' and x['commissionMinor']==0 and x['merchantMinor']==10000 for x in rows))
     check('agreement preview creates no financial or approval evidence',sql('SELECT count(*) FROM finance.journal_entries')==before and
       sql('SELECT count(*) FROM finance.agreement_consents')=='0' and sql('SELECT count(*) FROM finance.agreement_activations')=='0')
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--agreement-preview'],input=json.dumps([url,c[2:],f_store_id]),text=True,timeout=100,check=True)
      check('Operator preview browser handles failure, retry and changed inputs',True)
    elif mode=='ledger-reconciliation':
@@ -1871,7 +1875,7 @@ try:
     sql(f"UPDATE finance.accounts SET balance_minor=251 WHERE id={account}")
     check('Recorded differences are reported without repair',
       get(path,c[1])[1]['status']=='balance_mismatch' and sql(f"SELECT balance_minor FROM finance.accounts WHERE id={account}")=='251')
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--ledger-reconciliation'],
        input=json.dumps([url,c[2:],account,entry]),text=True,timeout=100,check=True)
      check('Operator browser retries and refreshes account reconciliation',True)
@@ -1918,7 +1922,7 @@ try:
     st,free_item=seed_legacy_item(f'/stores/{f_store_id}/items',{'requestId':'a1300000-0000-4000-8000-000000000011','title':'صنف مجاني','unit':'علبة',
        'priceMinor':0,'currency':'USD','stockQty':10,'available':True},token(a[1]))
     check('Free offer in a scheduled gap is available for browsing',st==200)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/customer-cash-browser.cjs'],
        input=json.dumps([url,b[2:],f_store_id,f_item['id'],free_item['id']]),text=True,timeout=100,check=True)
      check('Customer browser selects cash, submits and reads the receipt',True)
@@ -1943,7 +1947,7 @@ try:
     check('cash pickup authorized',cash_step('authorize',5)==cash_delivery(c,'pickup',6)==200)
     proof=get('/orders/deliveries',c[1])[1][0]['handoffCode']
     check('Customer confirms delivery',cash_delivery(b,'receive',7,handoffCode=proof)==200)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/captain-cash-browser.cjs'],
        input=json.dumps([url,c[2:],oid]),text=True,timeout=100,check=True)
      check('Captain browser confirms cash and reads retained balance',True)
@@ -1954,7 +1958,7 @@ try:
     check('retained collection and coverage are private and durable',
       summary['coverage']==[{'currency':'YER','availableMinor':500,'reservedMinor':0}] and
       summary['records'][0]['collectionMode']=='retain' and get('/captain/cod-custody',b[1])[0]==404)
-    if os.environ.get('BTHWANI_BROWSER')=='1':
+    if run_early_browser('BTHWANI_BROWSER'):
      sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--platform-cash'],
        input=json.dumps([url,c[2:],oid]),text=True,timeout=100,check=True)
      check('Operator browser preserves cash retention without handover',True)
@@ -2466,7 +2470,7 @@ try:
   check('price change preserves existing order snapshot',st==200 and item1_repriced['revision']=='7' and get(f"/orders/{o_win['id']}",win_tok)[1]['totalMinor']==600 and get(f"/orders/{o_win['id']}",win_tok)[1]['items'][0]['unitPriceMinor']==300)
   check('replay checks original snapshot after repricing',call(url,'/orders','POST',reviewed(quote),token(a[1]))==(200,o1_cancelled) and call(url,'/orders','POST',reviewed({**quote,'priceMinor':450}),token(a[1]))[0]==409)
   check('non-owner denied store orders',get(f'/stores/{pub_id}/orders',a[1])[0]==404 and call(url,f"/stores/{pub_id}/orders/{o_win['id']}/transition",'POST',{'action':'reject','revision':'1'},token(a[1]))[0]==404)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_early_browser('BTHWANI_DELIVERY_BROWSER'):
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-rejection'],input=json.dumps([url,a[2:],b[2:],d[2:],{'reject':o_win,'stockBefore':3},expected_pub['name']]),text=True,timeout=75,check=True)
    st,o_rejected=get(f"/orders/{o_win['id']}",win_tok)
   else:
@@ -2640,7 +2644,7 @@ try:
   check('expiry hides both offers and rejects late claim',all(get('/orders/deliveries',who[1])==(200,[]) and delivery(who,'claim',6)[0]==409 for who in [cap1,cap2]))
   check('old request retry does not restart expiry',delivery(a,'request',5)==(200,{'revision':'6'}) and get(f'/orders/{delivery_id}',a[1])[1]['deliveryStatus']=='expired')
   check('other customer cannot renew',delivery(b,'request',6)[0]==404)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or primary_mode=='captain-offer-clock-only':
+  if run_early_browser('BTHWANI_DELIVERY_BROWSER') or primary_mode=='captain-offer-clock-only':
    focused=primary_mode=='captain-offer-clock-only'
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','renew-pickup' if focused else 'renew'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=90,check=True)
    check('browser renewed expired offer',get(f'/orders/{delivery_id}',a[1])[1]['revision']==('8' if focused else '7'))
@@ -2683,7 +2687,7 @@ try:
   check('only an assigned Captain may decline before authorization',delivery(cap2,'decline',7)[0]==404 and delivery(cap1,'claim',7)==(200,{'revision':'8'}) and delivery(cap2,'decline',8)[0]==404)
   decline_wallet=get('/wallet',a[1])
   decline_stock=get(f'/public/stores/{pub_id}/items')[1]
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_early_browser('BTHWANI_DELIVERY_BROWSER'):
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','decline'],input=json.dumps([url,a[2:],cap1[2:]]),text=True,timeout=75,check=True)
   check('Captain decline is idempotent, clears the assignment, and leaves the exact hold and stock intact',
         delivery(cap1,'decline',8)==(200,{'revision':'9'}) and delivery(cap1,'decline',8)==(200,{'revision':'9'}) and
@@ -2775,11 +2779,11 @@ try:
   st,br_profile=browser_call(reg_browser,'/me/register','POST')
   check('browser self-enrollment grants no role',st==200 and br_profile['merchantState']=='none' and br_profile['captainState']=='none' and br_profile['isOperator'] is False and browser_call(reg_browser,'/me')==(200,br_profile))
 
-  if os.environ.get('BTHWANI_ONBOARDING_BROWSER')=='1':
+  if run_early_browser('BTHWANI_ONBOARDING_BROWSER'):
    stage='sandboxed onboarding browser journey'
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'onboarding/onboarding-browser.cjs'],input=json.dumps([url,'ui-onboard-'+secrets.token_hex(6)+'@example.invalid',secrets.token_urlsafe(30)]),text=True,timeout=120,check=True)
    check('onboarding browser journey isolated from persistent preview',True)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_early_browser('BTHWANI_DELIVERY_BROWSER'):
    check('browser checkout funds',call(url,'/operator/wallets/credit','POST',{**credit_req,'requestId':'d1234567-1111-4111-8111-111111111111','amountMinor':350},token(op[1]))[0]==200)
    stock_before=get(f'/public/stores/{pub_id}/items')[1]
    order_ids_before={o['id'] for o in get('/orders',a[1])[1]}
@@ -2809,10 +2813,11 @@ try:
    decision={'decision':'publish_direct','revision':'2','note':''}
    review_endpoint=f'/operator/store-submissions/{sid}/decision'
    check('direct-only publication remains an Operator decision',call(url,review_endpoint,'POST',decision,token(d[1]))[0]==403)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
-   sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
-   if 'support' not in sharded_journeys:
-    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
+   if run_early_browser('BTHWANI_BROWSER'):
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs'],input=json.dumps([url,op[2:],a[2:],1,op_ret_req['name'],op_pub_req['name'],21,pub_id,direct_req['name']]),text=True,timeout=125,check=True)
+    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/navigation-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
+    if 'support' not in sharded_journeys:
+     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/order-monitor-browser.cjs'],input=json.dumps([url,op[2:]]),text=True,timeout=90,check=True)
    check('Operator browser publishes direct link without listing the Store',get(f'/public/stores/{sid}')[0]==200 and all(x['id']!=sid for x in get('/public/stores')[1]))
    check('retry retains the original relation and conflicting review is denied',call(url,review_endpoint,'POST',decision,token(op[1]))[0]==200 and call(url,review_endpoint,'POST',{**decision,'decision':'publish'},token(op[1]))[0]==409 and all(x['id']!=sid for x in get('/public/stores')[1]))
    st,direct_offer=seed_legacy_item(f'/stores/{sid}/items',{'requestId':'e4234567-1111-4111-8111-111111111112','title':'صنف رابط مباشر','unit':'حبة','priceMinor':0,'currency':'YER','stockQty':4,'available':True},token(d[1]))
@@ -2909,7 +2914,7 @@ try:
   check('operator reactivation restores area on public store',st==200 and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==expected_areas)
   st,cleared_avail=call(url,avail_path,'PUT',{'acceptingOrders':True,'pauseReason':'','pickupEnabled':True,'deliveryEnabled':True,'serviceAreaIds':[],'revision':pick_restored['revision']},token(d[1]))
   check('explicit empty serviceAreaIds clears assigned store areas',st==200 and cleared_avail['serviceAreas']==[] and store_projection(f'/public/stores/{pub_id}')[1]['serviceAreas']==[])
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  if run_early_browser('BTHWANI_BROWSER'):
    orders_before_geo_browser=len(get('/orders',a[1])[1])
    wallet_before_geo_browser=get('/wallet',a[1])[1]
    browser_credit_status,_=call(url,'/operator/wallets/credit','POST',
@@ -3044,7 +3049,7 @@ try:
   set_pickup(False)
   before_pickup=get(f'/orders/{legacy_id}',a[1])
   check('delivery-only store refuses paid walk-in completion without changing ready order',before_pickup[0]==200 and complete_legacy()[0]==409 and get(f'/orders/{legacy_id}',a[1])==before_pickup)
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  if run_early_browser('BTHWANI_BROWSER'):
    pickup={'name':pub_store['name'],'orderId':legacy_id,'committedOrderId':committed_id,'customer':a[2:],'storeId':pub_id,'token':d[1],'methods':get(avail_path,d[1])[1]}
    sp.run([os.environ['BTHWANI_NODE'],TEST/'browser.cjs'],input=json.dumps([url,d[2],d[3],pickup]),text=True,timeout=90,check=True)
   else:
@@ -3069,7 +3074,7 @@ try:
    check('zero rate order '+action,call(url,f'/stores/{pub_id}/orders/{zero_id}/transition','POST',{'action':action,'revision':str(revision)},token(d[1]))[0]==200)
   check('zero and unknown remain distinct in the actual queue',any(u['orderId']==zero_id and u['commissionBps']==0 for u in get('/operator/orders/unsettled',op[1])[1]) and any(u['orderId']==legacy_id and u['commissionBps'] is None for u in get('/operator/orders/unsettled',op[1])[1]))
   check('restore synthetic preview rate before zero settlement',call(url,f'/operator/stores/{pub_id}/commission','PUT',{'commissionBps':500},token(op[1]))[0]==200)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_early_browser('BTHWANI_DELIVERY_BROWSER'):
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'operator/operator-browser.cjs','--order-terms'],input=json.dumps([url,op[2:],legacy_id,zero_id]),text=True,timeout=90,check=True)
    check('actual Operator unknown and zero rate UI journey',True)
   else:
@@ -3102,7 +3107,7 @@ try:
   check('unauthenticated agreement read denied',call(url,agreement_path)[0]==401)
   check('expired version cannot receive new consent',call(url,f'{agreement_path}/{expired_id}/consent','POST',None,token(d[1]))[0]==409)
   check('consent rejects alternate body or wrong Store',call(url,consent_path,'POST',{'commissionBps':0},token(d[1]))[0]==400 and call(url,f'/stores/10/agreement-versions/{agreement_id}/consent','POST',None,token(d[1]))[0]==404)
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  if run_early_browser('BTHWANI_BROWSER'):
    qualify_catalogue_and_affiliation()
    check('actual Merchant private and shared creation replay after lost reply and remount',True)
    if 'merchant-agreement' not in sharded_journeys:
@@ -3356,10 +3361,10 @@ try:
         and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])==held_stock)
   status,cancelled=call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))
   check('mixed order cancellation restores exact funds and stock without duplicate effects',status==200 and cancelled['paymentStatus']=='released' and get('/wallet',a[1])[1]==wallet_before and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={mid}")=='released:3' and get(f'/stores/{pub_id}/items/{paid_id}/stock',d[1])[1]['availableQty']==5 and call(url,f'/orders/{mid}/cancel','POST',{'revision':'1'},token(a[1]))==(200,cancelled))
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
+  if run_late_browser('BTHWANI_DELIVERY_BROWSER') or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
    before_browser={o['id'] for o in get('/orders',a[1])[1]}
    pack_id=None
-   if os.environ.get('BTHWANI_BROWSER')=='1' or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
+   if run_late_browser('BTHWANI_BROWSER') or os.environ.get('BTHWANI_CHECKOUT_BROWSER')=='1':
     # The full and focused checkout journeys consume the same synthetic offer.
     # Provision it by its durable request identity, never by a name search.
     status,pack=seed_legacy_item(f'/stores/{pub_id}/items',{'requestId':'b3400000-0000-4000-8000-000000000099',
@@ -3410,7 +3415,7 @@ try:
   check('merchant completes free pickup',call(url,f'/stores/{pub_id}/orders/{done_id}/transition','POST',{'action':'complete','revision':'3'},token(d[1]))[0]==200 and get(f'/orders/{done_id}',a[1])[1]['paymentStatus']=='not_required' and sql(f"SELECT state||':'||quantity FROM inventory.reservations WHERE order_id={done_id}")=='consumed:1')
   set_pickup(True)
   check('completed free pickup is not a settlement obligation',all(o['orderId']!=done_id for o in get('/operator/orders/unsettled',op[1])[1]) and call(url,f'/operator/orders/{done_id}/settle','POST',None,token(op[1]))[0]==409 and sql("SELECT count(*) FROM finance.journal_entries")==before_ledger)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_late_browser('BTHWANI_DELIVERY_BROWSER'):
    stage='platform delivery from a saved attempt through custody and receipt'
    mixed_coverage([zone['id']])
    platform_req={**zero_order(21,[(paid_id,1)]),**destination,'deliverySource':'bthwani'}
@@ -3462,7 +3467,7 @@ try:
   check('versioned settlement preserves journal and balance invariants',sql("SELECT count(*) FROM (SELECT entry_id FROM finance.postings GROUP BY entry_id HAVING SUM(amount_minor) <> 0) t")=='0' and sql("SELECT count(*) FROM finance.accounts a LEFT JOIN (SELECT account_id, COALESCE(SUM(amount_minor),0) AS total FROM finance.postings GROUP BY account_id) p ON p.account_id=a.id WHERE a.balance_minor <> COALESCE(p.total,0)")=='0')
   check('every stock movement continues its prior observed balance and latest equals authority',sql("WITH seq AS (SELECT *,lag(available_after) OVER(PARTITION BY stock_id ORDER BY id) AS prior_qty,lag(unit) OVER(PARTITION BY stock_id ORDER BY id) AS prior_unit FROM inventory.movements), latest AS (SELECT DISTINCT ON(stock_id) stock_id,unit,available_after FROM inventory.movements ORDER BY stock_id,id DESC) SELECT NOT EXISTS(SELECT FROM seq WHERE available_before IS DISTINCT FROM prior_qty OR previous_unit IS DISTINCT FROM prior_unit) AND NOT EXISTS(SELECT FROM inventory.stock s LEFT JOIN latest l ON l.stock_id=s.id WHERE l.stock_id IS NULL OR l.unit<>s.unit OR l.available_after<>s.available_qty)")=='t')
   check('reservation quantities and dispositions reconcile to exact order lines and effects',sql("WITH demand AS (SELECT oi.order_id,oi.stock_id,sum(oi.quantity)::integer AS quantity,CASE WHEN o.status IN ('pending','accepted','ready') THEN 'held' WHEN o.status IN ('cancelled','rejected') THEN 'released' ELSE 'consumed' END AS state FROM commerce.order_items oi JOIN commerce.orders o ON o.id=oi.order_id GROUP BY oi.order_id,oi.stock_id,o.status) SELECT NOT EXISTS(SELECT FROM demand d FULL JOIN inventory.reservations r USING(order_id,stock_id) WHERE d.quantity IS DISTINCT FROM r.quantity OR d.state IS DISTINCT FROM r.state) AND NOT EXISTS(SELECT FROM inventory.reservations r WHERE (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind='reserve')<>1 OR (SELECT count(*) FROM inventory.movements m WHERE m.order_id=r.order_id AND m.stock_id=r.stock_id AND m.kind IN ('release','consume'))<>CASE WHEN r.state='held' THEN 0 ELSE 1 END)")=='t')
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  if run_late_browser('BTHWANI_BROWSER'):
    stage='disposable browser journey'
    guest=register(4)
    sql(f"INSERT INTO identity.people VALUES(4); INSERT INTO identity.identity_links VALUES ('{guest[0]}',4); INSERT INTO merchants.merchants VALUES(104,4,'active')")
@@ -3477,7 +3482,7 @@ try:
    check(state+' leaves other Store available',get('/stores/20',b[1])[0]==200)
   sql("UPDATE merchants.merchants SET state='active' WHERE id=101")
   check('reactivation restores existing grant',get('/stores/10',a[1])[0]==200)
-  if os.environ.get('BTHWANI_BROWSER')=='1':
+  if run_late_browser('BTHWANI_BROWSER'):
    stage='store appearance browser journey'
    sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'store-appearance/browser.cjs','--fixture'],
           input=json.dumps([url,d[2:],op[2:]]),text=True,timeout=130,check=True)
@@ -3490,7 +3495,7 @@ try:
   check('other person unaffected',get('/stores/20',b[1])[0]==200)
   check('browser grant revocation immediate',browser_call(b1,'/stores')==(200,[]))
   check('browser B unaffected by A revocation',browser_call(b2,'/stores/20')[0]==200)
-  if os.environ.get('BTHWANI_DELIVERY_BROWSER')=='1':
+  if run_late_browser('BTHWANI_DELIVERY_BROWSER'):
    stage='browser end-to-end explicitly published branch pickup'
    pickup_name='متجر اختبار الاستلام من فرع'
    status,pickup_draft=call(url,'/stores','POST',{'requestId':'d9700000-0000-4000-8000-000000000003','name':pickup_name},token(d[1]))

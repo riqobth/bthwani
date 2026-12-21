@@ -425,6 +425,7 @@ jobs:
             google-chrome --version
             node -p "require('playwright/package.json').version"
             export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
+            export BTHWANI_CORE_PHASE=early
             export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
             if [ -n "$FOCUSED_JOURNEYS" ]; then
               export BTHWANI_SHARDED_JOURNEYS="$(printf '%s' "$FOCUSED_JOURNEYS" | tr ' ' ',')"
@@ -458,6 +459,55 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: raw-browser-core
+          path: ${{ runner.temp }}/browser-coverage/*.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+  runtime-core-late:
+    needs: [scope, frontend-runtime]
+    if: needs.scope.outputs.run_runtime == 'true' && needs.scope.outputs.run_browser == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *source-checkout
+      - name: Setup pinned Node and pnpm
+        uses: ./.github/actions/setup-node-pnpm
+      - name: Restore built runtime bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: runtime-bundle
+          path: .
+      - name: Exercise late core browser journeys
+        env:
+          BTHWANI_BROWSER_CHANNEL: chrome
+          DOCKER_CONFIG: ${{ runner.temp }}/bthwani-public-docker
+        run: |
+          install -d -m 700 "$DOCKER_CONFIG"
+          printf '{}\n' > "$DOCKER_CONFIG/config.json"
+          chmod +x backend/bthwani-api tools/locked-migrate/locked-migrate
+          export BTHWANI_NODE="$(command -v node)"
+          export BTHWANI_WORKTREE="$PWD"
+          export BTHWANI_LOCKED_MIGRATE="$PWD/tools/locked-migrate/locked-migrate"
+          export BTHWANI_BROWSER=1 BTHWANI_DELIVERY_BROWSER=1 BTHWANI_ONBOARDING_BROWSER=1
+          export BTHWANI_CORE_PHASE=late
+          export BTHWANI_BROWSER_COVERAGE_DIR="$RUNNER_TEMP/browser-coverage"
+          google-chrome --version
+          node -p "require('playwright/package.json').version"
+          node tests/journeys/_shared/browser-coverage.cjs --prepare
+          mkdir -p coverage/go-runtime
+          GOCOVERDIR="$PWD/coverage/go-runtime" python3 -B tests/journeys/merchant-store-access/qualification/verify_dev.py --runtime-only
+      - name: Preserve raw Go runtime coverage (late)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: raw-go-runtime-core-late
+          path: coverage/go-runtime/*
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+      - name: Preserve raw browser coverage (late)
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: raw-browser-core-late
           path: ${{ runner.temp }}/browser-coverage/*.json
           if-no-files-found: error
           retention-days: 1
@@ -520,7 +570,7 @@ jobs:
   product:
     name: ${{ github.event_name == 'workflow_dispatch' && inputs.scope != 'full' && 'full-product-not-requested' || 'product' }}
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && (github.event_name != 'workflow_dispatch' || inputs.scope == 'full')
-    needs: [scope, backend, database, frontend-runtime, runtime-core, runtime-journeys]
+    needs: [scope, backend, database, frontend-runtime, runtime-core, runtime-core-late, runtime-journeys]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -531,6 +581,7 @@ jobs:
           DATABASE_RESULT: ${{ needs.database.result }}
           RUNTIME_RESULT: ${{ needs.frontend-runtime.result }}
           RUNTIME_CORE_RESULT: ${{ needs.runtime-core.result }}
+          RUNTIME_CORE_LATE_RESULT: ${{ needs.runtime-core-late.result }}
           RUNTIME_JOURNEYS_RESULT: ${{ needs.runtime-journeys.result }}
           RUN_BACKEND: ${{ needs.scope.outputs.run_backend }}
           RUN_DATABASE: ${{ needs.scope.outputs.run_database }}
@@ -544,6 +595,11 @@ jobs:
           if [ "$RUN_DATABASE" = true ]; then test "$DATABASE_RESULT" = success; else test "$DATABASE_RESULT" = skipped; fi
           if [ "$RUN_FRONTEND" = true ] || [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_RESULT" = success; else test "$RUNTIME_RESULT" = skipped; fi
           if [ "$RUN_RUNTIME" = true ]; then test "$RUNTIME_CORE_RESULT" = success; else test "$RUNTIME_CORE_RESULT" = skipped; fi
+          if [ "$RUN_RUNTIME" = true ] && [ "$RUN_BROWSER" = true ]; then
+            test "$RUNTIME_CORE_LATE_RESULT" = success
+          else
+            test "$RUNTIME_CORE_LATE_RESULT" = skipped
+          fi
           if [ "$RUN_RUNTIME" = true ] && [ "$RUN_BROWSER" = true ] && [ "$JOURNEY_SHARDS" != "[]" ]; then
             test "$RUNTIME_JOURNEYS_RESULT" = success
           else
