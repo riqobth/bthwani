@@ -793,7 +793,11 @@ try:
      check('versioned review is opt-in and restricted to active Operators',
       'attestation' not in paid and old['state']=='pending' and old['recordedAt'] is None and
       attest(old['version'],a)[0]==403 and attest('not-a-version')[0]==400)
-     st,old_receipt=attest(old['version'])
+     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+      receipts=list(pool.map(attest,[old['version'],old['version']]))
+     st,old_receipt=receipts[0]
+     check('concurrent exact-version attestations return one immutable receipt',
+      receipts[0]==receipts[1] and st==200 and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1')
      check('review records the exact presented version once, without financial effects',
       st==200 and old_receipt['state']=='recorded' and old_receipt['version']==old['version'] and old_receipt['recordedAt'] is not None and
       attest(old['version'])==(200,old_receipt) and sql('SELECT count(*) FROM finance.return_evidence_attestations')=='1' and state()==before_review)
