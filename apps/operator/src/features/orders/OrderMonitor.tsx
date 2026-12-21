@@ -26,10 +26,8 @@ function filtersFromQuery(query:string,mode:Props['mode']):OperatorOrderMonitorF
  }
  const status=p.get('status'),stage=p.get('stage');
  if(status!==null){if(!statuses.some(x=>x===status))return null;f.status=status as typeof statuses[number]}
- if(mode==='dispatch'){
-  if(stage!==null&&!stages.some(x=>x===stage))return null;
-  f.stage=(stage??'all') as typeof stages[number];
- }
+ if(stage!==null&&!stages.some(x=>x===stage))return null;
+ if(stage!==null||mode==='dispatch')f.stage=(stage??'all') as typeof stages[number];
  return f;
 }
 // Public ratings are read from Discovery only when a detail is opened.
@@ -104,8 +102,8 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
 
  useEffect(()=>{
   if(active)form.setFieldsValue({orderId:params.get('orderId')??'',storeId:params.get('storeId')??'',
-   status:params.get('status')??undefined,stage:params.get('stage')??'all'});
- },[active,form,params]);
+   status:params.get('status')??undefined,stage:params.get('stage')??(mode==='dispatch'?'all':undefined)});
+ },[active,form,params,mode]);
  // biome-ignore lint/correctness/useExhaustiveDependencies: revision requests a new read.
  useEffect(()=>{
   if(!active){openedLocation.current=undefined;setSelected(null);return}
@@ -140,7 +138,17 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
    }
   }
   if(values.status)next.set('status',values.status);
-  if(mode==='dispatch'&&values.stage&&values.stage!=='all')next.set('stage',values.stage);
+  if(values.stage&&(mode==='orders'||values.stage!=='all'))next.set('stage',values.stage);
+  setPaging({query:next.toString(),cursors:[]});setParams(next);
+ }
+ const quickFilters=[
+  {label:'بانتظار قبول المتجر',status:'pending'},
+  {label:'جاهزة دون كابتن',status:'ready',stage:'unassigned'},
+  {label:'عروض توصيل منتهية',status:'ready',stage:'expired'},
+ ] as const;
+ function applyQuickFilter(filter:typeof quickFilters[number]){
+  const next=new URLSearchParams({status:filter.status});
+  if('stage' in filter)next.set('stage',filter.stage);
   setPaging({query:next.toString(),cursors:[]});setParams(next);
  }
  const openDispatch=(row:OperatorOrderMonitorRow)=>{setSelected(null);onNavigate('dispatch-monitor',row.id)};
@@ -155,13 +163,18 @@ export function OrderMonitor({client,session,mode,active,onNavigate,onUnauthoriz
  ];
  return <Card title={mode==='dispatch'?'سجل التوصيل':'قائمة الطلبات'}>
   <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+   {mode==='orders'?<Space wrap role="group" aria-label="متابعة سريعة">
+    {quickFilters.map(filter=><Button key={filter.label}
+     aria-pressed={params.get('status')===filter.status&&params.get('stage')===('stage' in filter?filter.stage:null)&&!params.has('orderId')&&!params.has('storeId')}
+     onClick={()=>applyQuickFilter(filter)}>{filter.label}</Button>)}
+   </Space>:null}
    <Form form={form} layout="inline" onFinish={submit} style={{gap:12,flexWrap:'wrap'}}>
     <Form.Item name="orderId" label="رقم الطلب"><Input inputMode="numeric" allowClear style={{width:110}}/></Form.Item>
     <Form.Item name="storeId" label="رقم المتجر"><Input inputMode="numeric" allowClear style={{width:110}}/></Form.Item>
     <Form.Item name="status" label="الحالة"><Select allowClear placeholder="كل الحالات" style={{width:150}}
      options={statuses.map(value=>({value,label:labels[value]}))}/></Form.Item>
-    {mode==='dispatch'?<Form.Item name="stage" label="مرحلة التوصيل"><Select style={{width:160}}
-     options={stages.map(value=>({value,label:labels[value]}))}/></Form.Item>:null}
+    {<Form.Item name="stage" label="مرحلة التوصيل"><Select allowClear={mode==='orders'} placeholder="كل الطلبات" style={{width:160}}
+     options={stages.map(value=>({value,label:labels[value]}))}/></Form.Item>}
     <Button type="primary" htmlType="submit">بحث</Button>
     <Button onClick={()=>{setPaging({query:'',cursors:[]});setParams({});form.resetFields()}}>مسح المرشحات</Button>
    </Form>

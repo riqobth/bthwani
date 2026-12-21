@@ -25,3 +25,5 @@ Links from Support and the overview open the matching order or delivery details 
 ## Alternatives
 
 A direct delivery-table read would duplicate Fulfillment's progress rules. A shared progress projection preserves those rules. Offset pagination can shift under new orders, so the list uses an ID cursor. State changes between reads remain visible on refresh.
+
+Offer direct filters for pending store acceptance, ready deliveries without a Captain, and ready deliveries with expired offers. These shortcuts use the existing authorized status and delivery-stage filters. Preserve the ability to clear or edit filters and share the resulting URL.

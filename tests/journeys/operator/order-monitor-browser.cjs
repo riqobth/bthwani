@@ -73,6 +73,15 @@ async function verify(){
     (!q.has('status')||x.status===q.get('status'))&&(!q.has('stage')||q.get('stage')==='all'||x.deliveryStage===q.get('stage')));
    return r.fulfill({json:{items:filtered.slice(0,20),more:filtered.length>20}});
   });
+  for(const [label,status,stage] of [
+   ['بانتظار قبول المتجر','pending',null],['جاهزة دون كابتن','ready','unassigned'],['عروض توصيل منتهية','ready','expired'],
+  ]){
+   const read=page.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/operator/orders/monitor'&&u.searchParams.get('status')===status&&u.searchParams.get('stage')===stage});
+   await page.getByRole('button',{name:label,exact:true}).click();
+   await read;
+   assert.equal(await page.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
+  }
+  await page.getByRole('button',{name:'مسح المرشحات'}).click();
   await page.getByRole('button',{name:'تحديث',exact:true}).click();
   await page.getByText('#98021',{exact:true}).waitFor();
   await page.getByRole('button',{name:'التالي',exact:true}).click();

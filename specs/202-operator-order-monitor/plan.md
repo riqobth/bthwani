@@ -18,3 +18,7 @@ A generic assignment endpoint would bypass the approved source-specific lifecycl
 Reuse the exact-order monitor filter and existing detail context reads. Invalidate a pending detail read when the drawer closes or the selected order changes. On failure retain the labelled previous snapshot and hide links to operational workspaces. On success reload the associated context. Refresh the list when closing a drawer after any refresh attempt.
 
 The browser journey covers failed reads, successful retry, reopening the list and a delayed response arriving after the drawer closes. No new write authority or customer data is required.
+
+## Quick order filters
+
+Use the existing status and delivery-stage query parameters for three shortcuts. A stage filter applies to delivery orders only. Reset the cursor when changing filters, keep the form synchronized with the URL and leave all mutations with their existing owners. Verify each query and clearing in the Operator browser.
