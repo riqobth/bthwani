@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import { uuid } from 'expo';
 import {
   ServiceError,
@@ -28,6 +27,7 @@ import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
+import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -66,54 +66,24 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
-  const [trackingStale, setTrackingStale] = useState(false);
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
-  const [visible, setVisible] = useState(AppState.currentState === 'active');
-  const readGeneration = useRef(0);
   const areaDefaultsInitialized = useRef(false);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') readGeneration.current++;
-      setVisible(state === 'active');
-    });
-    return () => subscription.remove();
+  const fetchRides = useCallback(() => client.customerRides(session), [client, session]);
+  const onRideDenied = useCallback(() => {
+    setRows(null);
+    setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
   }, []);
-
-  useEffect(() => {
-    if (!visible || busy || loading || !hasActiveRide) return;
-    const generation = ++readGeneration.current;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    async function poll() {
-      try {
-        const rides = await client.customerRides(session);
-        if (generation !== readGeneration.current) return;
-        setRows(rides);
-        setTrackingStale(false);
-      } catch (e) {
-        if (generation !== readGeneration.current) return;
-        setTrackingStale(true);
-        if (e instanceof ServiceError && [401, 403].includes(e.status)) {
-          setRows(null);
-          setTrackingStale(false);
-          setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
-          return;
-        }
-      }
-      if (generation === readGeneration.current) timer = setTimeout(() => void poll(), 12000);
-    }
-    timer = setTimeout(() => void poll(), 12000);
-    return () => {
-      readGeneration.current++;
-      clearTimeout(timer);
-    };
-  }, [client, session, visible, busy, loading, hasActiveRide]);
+  const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
+    enabled: !busy && !loading && !restoring && hasActiveRide,
+    fetchRows: fetchRides,
+    onRows: setRows,
+    onDenied: onRideDenied,
+  });
 
   const load = useCallback(async (message = '') => {
-    readGeneration.current++;
-    setTrackingStale(false);
+    resetPolling();
     setLoading(true);
     setError('');
     try {
@@ -140,7 +110,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     } finally {
       setLoading(false);
     }
-  }, [client, session]);
+  }, [client, session, resetPolling]);
 
   useEffect(() => {
     void load();
@@ -218,7 +188,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
     setPending(intent);
     setRecoveryMessage('');
     sending.current = true;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
@@ -246,7 +216,7 @@ export function RidesContent({ client, session, scope }: { client: Client; sessi
 
   async function cancelRide(ride: Ride) {
     if (busy) return;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');

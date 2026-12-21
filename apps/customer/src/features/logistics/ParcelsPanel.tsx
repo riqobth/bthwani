@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uuid } from 'expo';
-import { AppState } from 'react-native';
 import {
   ServiceError,
   formatMoney,
@@ -30,6 +29,7 @@ import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
 import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
+import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
 
 const statusMeta: Record<ParcelStatus, { label: string; tone: 'warning' | 'accent' | 'success' | 'neutral' }> = {
   requested: { label: 'طلب جديد', tone: 'warning' },
@@ -63,7 +63,6 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [trackingStale, setTrackingStale] = useState(false);
   const [quoteReview, setQuoteReview] = useState<{id:number;revision:number}|null>(null);
   const [quoteNow,setQuoteNow]=useState(Date.now);
   useEffect(()=>{
@@ -75,51 +74,21 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   },[rows,quoteNow]);
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
-  const [visible, setVisible] = useState(AppState.currentState === 'active');
-  const readGeneration = useRef(0);
   const hasActiveParcel = !!rows?.some(row => ['requested', 'quoted', 'accepted', 'in_transit'].includes(row.status));
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') readGeneration.current++;
-      setVisible(state === 'active');
-    });
-    return () => subscription.remove();
+  const fetchParcels = useCallback(() => client.customerParcels(session), [client, session]);
+  const onParcelDenied = useCallback(() => {
+    setRows(null);
+    setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
   }, []);
-
-  useEffect(() => {
-    if (!visible || busy || loading || restoring || !hasActiveParcel) return;
-    const generation = ++readGeneration.current;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    async function poll() {
-      try {
-        const parcels = await client.customerParcels(session);
-        if (generation !== readGeneration.current) return;
-        setRows(parcels);
-        setTrackingStale(false);
-      } catch (e) {
-        if (generation !== readGeneration.current) return;
-        setTrackingStale(true);
-        if (e instanceof ServiceError && [401, 403].includes(e.status)) {
-          setRows(null);
-          setTrackingStale(false);
-          setError('انتهت صلاحية الوصول إلى سجل الطرود. تحقّق من حسابك وأعد تحميل السجل.');
-          return;
-        }
-      }
-      if (generation === readGeneration.current) timer = setTimeout(() => void poll(), 12000);
-    }
-    timer = setTimeout(() => void poll(), 12000);
-    return () => {
-      readGeneration.current++;
-      clearTimeout(timer);
-    };
-  }, [client, session, visible, busy, loading, restoring, hasActiveParcel]);
-
+  const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
+    enabled: !busy && !loading && !restoring && hasActiveParcel,
+    fetchRows: fetchParcels,
+    onRows: setRows,
+    onDenied: onParcelDenied,
+  });
 
   const load = useCallback(async (message = '') => {
-    readGeneration.current++;
-    setTrackingStale(false);
+    resetPolling();
     setLoading(true);
     setError('');
     try {
@@ -143,7 +112,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } finally {
       setLoading(false);
     }
-  }, [client, session]);
+  }, [client, session, resetPolling]);
 
   useEffect(() => {
     void load();
@@ -168,7 +137,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
   }, [scope]);
 
   const restore = useCallback(async (preferred?: string) => {
-    readGeneration.current++;
+    resetPolling();
     setRestoring(true);
     setRecoveryMessage('');
     try {
@@ -191,7 +160,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     } finally {
       setRestoring(false);
     }
-  }, [acceptReceipt, client, scope, session]);
+  }, [acceptReceipt, client, scope, session, resetPolling]);
 
   useEffect(() => {
     void restore();
@@ -228,7 +197,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     setPending(intent);
     setRecoveryMessage('');
     sending.current = true;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
@@ -254,7 +223,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
     if (busy || quoteReview?.id !== row.id || quoteReview.revision !== row.revision ||
         row.status !== 'quoted' || row.quoteApproved || row.quoteMinor == null || !row.quoteCurrency ||
         parcelQuoteExpired(row.quoteExpiresAt)) return;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
@@ -287,7 +256,7 @@ export function ParcelsContent({ client, session, scope }: { client: Client; ses
 
   async function cancelParcel(row: ParcelRequest) {
     if (busy) return;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
