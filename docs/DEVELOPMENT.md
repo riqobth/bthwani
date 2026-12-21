@@ -304,7 +304,12 @@ Assess responsibilities for every task and apply the applicable guidance through
 
 | Skill family | When to apply |
 | --- | --- |
-| Ponytail | Simplify code and remove unnecessary abstractions or duplication while preserving behavior and safeguards. |
+| Spec Kit | Material engineering changes. Maintain the specification, plan, tasks and consistency analysis; link the approved scope and verification. |
+| Graphify | Complex source relationships that native navigation cannot adequately explain. Record the scoped analysis and the dependency findings that inform the decision. |
+| Elephant-Goldfish | Significant architectural or cross-domain risks needing fresh review. Record findings and decisions, and any limits on authorized independent review. |
+| 100x Engineer | Significant correctness risk. Verify affected invariants and failure cases; record scope, evidence and remaining gaps. |
+| Superpowers | Apply relevant debugging, test-driven, planning and review guidance. Verify the actual result before claiming completion. |
+| Ponytail | For code changes, simplify unnecessary abstractions and duplication while preserving behavior and safeguards. Verify affected behavior after simplification. |
 | Go Engineering | Go API and package design, implementation, testing, performance and operations as affected. |
 | Distributed Systems | Concurrency, transactions, message delivery, retries, consistency and recovery. |
 | Fintech Skills | Money, ledger invariants, payment lifecycles, idempotency and reconciliation. |
