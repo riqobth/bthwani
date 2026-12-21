@@ -11,6 +11,7 @@ import { OperatorIcon } from "../../ui/OperatorIcon";
 import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
 import { VehicleFuelPanel } from "./VehicleFuelPanel";
 import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
+import { VehicleSafetyHoldsPanel } from "./VehicleSafetyHoldsPanel";
 import { vehicleTypeLabels } from "./vehicleLabels";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
@@ -34,6 +35,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [rejectNote, setRejectNote] = useState("");
   const [showFuel, setShowFuel] = useState(false);
   const [showInspections, setShowInspections] = useState(false);
+  const [showSafetyHolds, setShowSafetyHolds] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
@@ -203,6 +205,14 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       onUnauthorized={onUnauthorized}
       onForbidden={onForbidden}
     />
+    <Card title="إيقافات سلامة المركبات" extra={
+      <Button onClick={() => setShowSafetyHolds(value => !value)}>
+        {showSafetyHolds ? "إخفاء الإيقافات" : "إدارة الإيقافات"}
+      </Button>
+    }>
+      {showSafetyHolds ? <VehicleSafetyHoldsPanel client={client} session={session} vehicles={rows}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
     <Card title="تقارير وقود المركبات" extra={
       <Button onClick={() => setShowFuel(value => !value)}>{showFuel ? "إخفاء الوقود" : "عرض الوقود"}</Button>
     }>

@@ -21,6 +21,7 @@ import {
 import { MaintenanceReminder } from './MaintenanceReminder';
 import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
 import { VehicleInspectionsPanel } from './VehicleInspectionsPanel';
+import { VehicleSafetyHoldsPanel } from './VehicleSafetyHoldsPanel';
 
 const typeLabels: Record<CaptainVehicleType, string> = {
   bicycle: 'دراجة هوائية',
@@ -171,6 +172,7 @@ export function VehiclePanel({ client, session, initialVehicle, initialOpenRemin
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
       </Card>
+      {vehicle ? <VehicleSafetyHoldsPanel key={`safety-holds-${vehicle.captainPersonId}`} client={client} session={session} /> : null}
       {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle}
         initialOpen={initialOpenReminder} /> : null}
       {vehicle ? <VehicleDocumentsPanel key={`documents-${vehicle.revision}`} client={client} session={session} /> : null}
