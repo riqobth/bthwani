@@ -1,3 +1,5 @@
+import { bundleAssemblyOperations } from "./operations/bundle-assembly";
+export { validBundleAssemblyInput } from "./operations/bundle-assembly";
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
 import { purchaseLotOperations } from "./operations/purchase-lots";
@@ -82,6 +84,7 @@ export function productClient(
     ...stockLotOperations(context),
     ...bundleAvailabilityOperations(context),
     ...bundleRecipeOperations(context),
+    ...bundleAssemblyOperations(context),
     ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),

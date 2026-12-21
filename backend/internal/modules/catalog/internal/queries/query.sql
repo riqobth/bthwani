@@ -263,3 +263,11 @@ SELECT catalog.set_bundle_publication(sqlc.arg(subject)::uuid,sqlc.arg(target_st
 
 -- name: PublicBundleRecipes :one
 SELECT catalog.public_bundle_recipes(sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: AssembleBundle :one
+SELECT inventory.assemble_bundle(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid,sqlc.arg(recipe)::uuid,sqlc.arg(output_item)::bigint,sqlc.arg(bundles)::integer)::jsonb AS result;
+
+-- name: OwnerBundleAssembly :one
+SELECT inventory.owner_bundle_assembly(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS result;

@@ -108,7 +108,7 @@ export function CatalogPanel({ items, gtinAccess, busy, pending, creationBlocked
     {stockReview?'عرض جميع المنتجات':`مراجعة المخزون المنخفض (${needsStock.length})`}
    </Button>
    <Button variant="secondary" expanded={bundleOpen} onPress={()=>setBundleOpen(v=>!v)}>معاينة توفر الحزمة</Button>
-   {bundleOpen&&gtinAccess.active?<BundleAvailabilityPreview key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items} access={gtinAccess}/>:null}
+   {bundleOpen&&gtinAccess.active?<BundleAvailabilityPreview key={`${gtinAccess.storeId}:${gtinAccess.client.context(gtinAccess.session)}`} items={items} access={gtinAccess} onChanged={onCatalogueChanged}/>:null}
    <Button variant="secondary" expanded={batchesOpen} onPress={()=>setBatchesOpen(v=>!v)}>أوامر الشراء متعددة الأصناف</Button>
    {batchesOpen&&gtinAccess.active?<PurchaseBatchesPanel items={items} actions={purchaseBatches} busy={busy} onStock={revealStock}/>:null}
    <Button variant="secondary" expanded={lotSearchOpen} onPress={()=>setLotSearchOpen(v=>!v)}>البحث في استلامات الدفعات</Button>

@@ -9,7 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
-from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication
+from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
 P=pathlib.Path(__file__).resolve().parent
 SOURCE=P.parent.parent/"backend/database/migrations"
@@ -1356,6 +1356,16 @@ try:
         check("Bundle publication preserves scope, replay, shared stock and withdrawal",result.returncode==0)
         verify_publication(name)
         check("Concurrent publication rejects a stale revision",True)
+        result=finish(start(migrations,188))
+        check("v188 adds linked prepacked assembly movements",result[0]==0 and version()=="188")
+        with (SOURCE.parent/"tests/prepacked_bundle_assembly.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle assembly fixture:",result.stderr[-1200:],flush=True)
+        check("Assembly consumes untracked shared stock once and preserves tracked lots",result.returncode==0)
+        verify_assembly(name)
+        check("Concurrent assemblies cannot consume the same stock twice",True)
+        verify_assembly_checkout(name)
+        check("Concurrent checkout reservations prevent assembly overselling",True)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

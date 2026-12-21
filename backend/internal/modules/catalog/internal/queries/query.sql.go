@@ -46,6 +46,34 @@ func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) 
 	return receipt, err
 }
 
+const assembleBundle = `-- name: AssembleBundle :one
+SELECT inventory.assemble_bundle($1::uuid,$2::bigint,
+ $3::uuid,$4::uuid,$5::bigint,$6::integer)::jsonb AS result
+`
+
+type AssembleBundleParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+	Recipe      pgtype.UUID
+	OutputItem  int64
+	Bundles     int32
+}
+
+func (q *Queries) AssembleBundle(ctx context.Context, arg AssembleBundleParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, assembleBundle,
+		arg.Subject,
+		arg.TargetStore,
+		arg.RequestKey,
+		arg.Recipe,
+		arg.OutputItem,
+		arg.Bundles,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const bundlePublication = `-- name: BundlePublication :one
 SELECT catalog.bundle_publication($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
 `
@@ -766,6 +794,24 @@ type OperatorVariantImageParams struct {
 
 func (q *Queries) OperatorVariantImage(ctx context.Context, arg OperatorVariantImageParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, operatorVariantImage, arg.Subject, arg.Variant)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const ownerBundleAssembly = `-- name: OwnerBundleAssembly :one
+SELECT inventory.owner_bundle_assembly($1::uuid,$2::bigint,
+ $3::uuid)::jsonb AS result
+`
+
+type OwnerBundleAssemblyParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	RequestKey  pgtype.UUID
+}
+
+func (q *Queries) OwnerBundleAssembly(ctx context.Context, arg OwnerBundleAssemblyParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, ownerBundleAssembly, arg.Subject, arg.TargetStore, arg.RequestKey)
 	var result []byte
 	err := row.Scan(&result)
 	return result, err

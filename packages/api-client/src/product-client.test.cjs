@@ -3498,3 +3498,29 @@ test('bundle publication validates receipts and public component projections',as
   fixture([bundle,bundle]);await assert.rejects(api.publicBundleRecipes(7),rejected(503));
  }finally{global.fetch=originalFetch}
 });
+
+test('bundle assembly validates durable physical receipts and rejects changed commands',async()=>{
+ const api=client('browser'),requestId='11111111-1111-4111-8111-111111111111',recipeId='22222222-2222-4222-8222-222222222222';
+ const input={requestId,recipeId,outputItemId:9,bundles:2};
+ const movements=[
+  {stockId:'33333333-3333-4333-8333-333333333333',kind:'assembly_out',quantity:4,availableBefore:10,availableAfter:6},
+  {stockId:'44444444-4444-4444-8444-444444444444',kind:'assembly_in',quantity:2,availableBefore:0,availableAfter:2}
+ ];
+ const receipt={...input,storeId:7,movements};
+ try{
+  let calls=fixture(receipt);
+  assert.deepEqual(await api.assembleStoreBundle(browser,7,input),receipt);
+  assert.deepEqual(await calls[0].json(),input);
+  fixture(receipt);assert.deepEqual(await api.bundleAssembly(browser,7,requestId),receipt);
+  for(const bad of [{...input,bundles:0},{...input,bundles:10001},{...input,outputItemId:0},{...input,recipeId:'bad'}]){
+   calls=fixture({});await assert.rejects(api.assembleStoreBundle(browser,7,bad),rejected(400));assert.equal(calls.length,0);
+  }
+  for(const bad of [{...receipt,storeId:8},{...receipt,bundles:3},{...receipt,outputItemId:10},
+   {...receipt,movements:[movements[0],movements[0]]},
+   {...receipt,movements:[{...movements[0],availableAfter:5},movements[1]]},
+   {...receipt,movements:[movements[0],{...movements[1],quantity:1,availableAfter:1}]}]){
+   fixture(bad);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(503));
+  }
+  fixture({},409);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(409));
+ }finally{global.fetch=originalFetch}
+});

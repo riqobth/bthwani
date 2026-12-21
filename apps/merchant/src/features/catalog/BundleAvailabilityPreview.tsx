@@ -6,15 +6,16 @@ import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {bundleRecipeSlot} from './bundle-recipe-slot';
+import {BundleAssemblyControl} from './BundleAssemblyControl';
 import {BundlePublicationControl} from './BundlePublicationControl';
 import {filterCatalog} from './catalog-list';
 import type {GTINAccess} from './GTINLookup';
 
-export function BundleAvailabilityPreview({items,access}:{items:CatalogItem[];access:GTINAccess}){
+export function BundleAvailabilityPreview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess;onChanged:()=>Promise<void>}){
  const stamp=JSON.stringify(items.map(i=>[i.id,i.revision,i.available,i.stockQty]));
- return <Preview key={stamp} items={items} access={access}/>;
+ return <Preview key={stamp} items={items} access={access} onChanged={onChanged}/>;
 }
-function Preview({items,access}:{items:CatalogItem[];access:GTINAccess}){
+function Preview({items,access,onChanged}:{items:CatalogItem[];access:GTINAccess;onChanged:()=>Promise<void>}){
  const slot=useMemo(()=>{
   const scope=access.client.context(access.session);
   if(!scope||!/^[a-f0-9]{64}$/.test(scope))return null;
@@ -30,6 +31,7 @@ function Preview({items,access}:{items:CatalogItem[];access:GTINAccess}){
   pending.components.map(c=>({id:c.itemId,raw:String(c.quantity)})):[]);
  const [recipes,setRecipes]=useState<BundleRecipe[]|null>(null);
  const [more,setMore]=useState(false);
+ const [assemblyId,setAssemblyId]=useState<string|null>(null);
  const [publicationId,setPublicationId]=useState<string|null>(null);
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
@@ -117,11 +119,13 @@ function Preview({items,access}:{items:CatalogItem[];access:GTINAccess}){
   {recipes?.map(r=><Stack key={r.id} gap="xs">
    <ItemTitle>{r.name}</ItemTitle>
    <Body color="muted">{r.components.map(c=>(items.find(i=>i.id===c.itemId)?.title??String(c.itemId))+' × '+c.quantity).join(' · ')}</Body>
+   <Button variant="secondary" disabled={saving} onPress={()=>setAssemblyId(r.id)}>تجميع الحزمة {r.name}</Button>
    <Button variant="secondary" disabled={saving} onPress={()=>setPublicationId(r.id)}>إدارة نشر {r.name}</Button>
    <Button variant="ghost" disabled={locked||busy||saving} onPress={()=>{
     change(r.components.map(c=>({id:c.itemId,raw:String(c.quantity)})));setName(r.name);
    }}>فتح مكونات {r.name}</Button>
   </Stack>)}
+  <BundleAssemblyControl access={access} items={items} recipe={recipes?.find(r=>r.id===assemblyId)??null} onClose={()=>setAssemblyId(null)} onChanged={onChanged}/>
   <BundlePublicationControl access={access} recipeId={publicationId} onSelect={setPublicationId}/>
   {more?<Button variant="secondary" disabled={loading||saving} onPress={()=>void loadRecipes(true)}>تحميل مسودات إضافية</Button>:null}
   {message?<Banner tone="info" role="status">{message}</Banner>:null}

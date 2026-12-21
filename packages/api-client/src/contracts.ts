@@ -213,3 +213,7 @@ export type BundlePublication={recipeId:string;published:boolean;revision:number
 export type BundlePublicationCommand={requestId:string;expectedRevision:number;published:boolean};
 export type BundlePublicationReceipt=BundlePublication&{requestId:string};
 export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
+
+export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number};
+export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
+export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};

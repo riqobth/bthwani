@@ -313,6 +313,38 @@ async function main(){
   const mismatch=review.getByRole('button',{name:/عبوة لتر.*باركود غير مطابق/});
   await mismatch.waitFor();assert.equal(await mismatch.isDisabled(),true);
   assert.equal(await review.getByRole('button',{name:'ربط بالمحدد',exact:true}).isDisabled(),true);
+  await coverage.checkpoint(m);await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+  await m.getByRole('button',{name:'عرض المسودات المحفوظة',exact:true}).click();
+  await m.getByRole('button',{name:'تجميع الحزمة حزمة الحليب',exact:true}).click();
+  await m.getByLabel('البحث عن عرض الناتج').fill(String(legacyId));
+  await m.getByRole('button',{name:new RegExp('ناتج التجميع.*'+legacyId)}).click();
+  await m.getByRole('button',{name:'مراجعة التجميع',exact:true}).click();
+  let assemblyRequest;
+  await m.route('**/stores/'+storeId+'/bundle-assemblies',async route=>{
+   assemblyRequest=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'تأكيد تسجيل التجميع',exact:true}).click();
+  await m.getByText('لم تتأكد النتيجة. أعد تأكيد محاولة التجميع نفسها.').waitFor();
+  await coverage.checkpoint(m);await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+  let assemblyRetry;
+  await m.route('**/stores/'+storeId+'/bundle-assemblies',async route=>{
+   assemblyRetry=route.request().postDataJSON();await route.continue();
+  },{times:1});
+  const assembled=m.waitForResponse(r=>r.url().endsWith('/bundle-assemblies')&&r.request().method()==='POST');
+  await m.getByRole('button',{name:'إعادة تأكيد التجميع',exact:true}).click();
+  const assemblyResponse=await assembled;assert.equal(assemblyResponse.status(),200);
+  const assemblyReceipt=await assemblyResponse.json();
+  assert.deepEqual(assemblyRetry,assemblyRequest);
+  assert.equal(assemblyReceipt.outputItemId,legacyId);
+  assert.equal(assemblyReceipt.movements.length,2);
+  const assembledItems=await request(m,'/stores/'+storeId+'/items');
+  assert.equal(assembledItems.find(x=>x.id===legacyId).stockQty,5);
+  assert.equal(assembledItems.find(x=>x.id===itemId).stockQty,5);
   console.log('Shared catalogue browser journey passed');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
