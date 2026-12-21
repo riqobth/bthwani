@@ -8,8 +8,8 @@ import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-r
 import {customerOrderGuidance} from './order-guidance';
 
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
-const progress={expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
-const progressTone={expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
+const progress={withdrawn:'تم سحب عرض التوصيل.',expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
+const progressTone={withdrawn:'neutral',expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
 export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showPrices?:boolean}){
  const {id,deliveryStatus:stage}=order;

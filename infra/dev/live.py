@@ -17,7 +17,7 @@ import urllib.request
 from uuid import UUID
 
 from build import check_schema, install_fingerprint, schema_status
-from lifecycle import owned_failed_unit, service_start_action
+from lifecycle import database_start_command, owned_failed_unit, service_start_action, wait_database_ready
 
 root = Path.cwd()
 base_state = Path.home() / ".local/state/bthwani" / hashlib.sha256(bytes(root)).hexdigest()[:12]
@@ -340,7 +340,18 @@ def ensure_shared(selected_roles, running):
     build_if_changed("gateway", [root / "infra/dev/gateway/main.go"],
                      ["go", "build", "-o", state / "gateway", "infra/dev/gateway/main.go"])
     if "db" not in running:
-        run(*compose, "up", "-d", "--wait", "--pull", "never", "db")
+        try:
+            run(*database_start_command(compose))
+        except sp.CalledProcessError:
+            raise SystemExit(
+                "Local PostgreSQL did not become healthy. Its data volume was preserved. "
+                "Inspect the Compose db logs and retry ./dev live up."
+            ) from None
+    if not wait_database_ready(compose):
+        raise SystemExit(
+            "Local PostgreSQL is still unavailable. Its data volume was preserved. "
+            "Inspect the Compose db logs and retry ./dev live up."
+        )
     dsn = "postgres://{}:{}@127.0.0.1:60280/stores?sslmode=disable"
     if not applied.exists() or applied.read_bytes() != schema:
         with tempfile.TemporaryDirectory(dir=state) as tmp:

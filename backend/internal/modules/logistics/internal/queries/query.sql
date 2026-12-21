@@ -51,3 +51,6 @@ SELECT logistics.captain_transition_parcel(
 -- name: ApproveCustomerParcelQuote :one
 SELECT logistics.approve_customer_parcel_quote(sqlc.arg(subject)::uuid,sqlc.arg(target_id)::bigint,
  sqlc.arg(expected_revision)::bigint)::jsonb AS result;
+
+-- name: CustomerParcelHistory :one
+SELECT logistics.customer_parcel_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.narg(exact_id)::bigint)::jsonb AS page;

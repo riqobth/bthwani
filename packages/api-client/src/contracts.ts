@@ -198,3 +198,23 @@ export type SetMarketingCampaignStateInput=components['schemas']['SetMarketingCa
 export type FeaturedMarketingCampaign=components['schemas']['FeaturedMarketingCampaign'];
 export type MarketingResults=components['schemas']['MarketingResults'];
 export type MarketingDays=MarketingResults['days'];
+export type VehicleSafetyHold=components['schemas']['VehicleSafetyHold'];
+export type PlaceVehicleSafetyHoldInput=components['schemas']['PlaceVehicleSafetyHoldInput'];
+export type ReleaseVehicleSafetyHoldInput=components['schemas']['ReleaseVehicleSafetyHoldInput'];
+export type StoreBthwaniCaptainCandidate=components['schemas']['StoreBthwaniCaptainCandidate'];
+export type OfferOrderCaptainInput=components['schemas']['OfferOrderCaptainInput'];
+export type ReofferOrderAutomaticInput=components['schemas']['ReofferOrderAutomaticInput'];
+export type OrderRevisionReceipt=components['schemas']['OrderRevisionReceipt'];
+
+export type BundleComponent={itemId:number;quantity:number};
+export type BundleRecipeInput={requestId:string;name:string;components:BundleComponent[]};
+export type BundleRecipe=BundleRecipeInput&{id:string;storeId:number};
+export type BundlePublication={recipeId:string;published:boolean;revision:number};
+export type BundlePublicationCommand={requestId:string;expectedRevision:number;published:boolean};
+export type BundlePublicationReceipt=BundlePublication&{requestId:string};
+export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
+
+export type BundleAssemblyInput={requestId:string;recipeId:string;outputItemId:number;bundles:number};
+export type BundleAssemblyMovement={stockId:string;kind:'assembly_in'|'assembly_out';quantity:number;availableBefore:number;availableAfter:number};
+export type BundleAssemblyReceipt=BundleAssemblyInput&{storeId:number;movements:BundleAssemblyMovement[]};
+export type ShipmentExpiryReview={shipmentId:string;lots:{lotId:string;code:string;unit:string;expiresOn:string;quantity:number}[];next:string|null};

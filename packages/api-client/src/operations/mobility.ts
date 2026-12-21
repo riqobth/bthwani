@@ -1,3 +1,4 @@
+import { parseServiceHistory, validateHistoryQuery, type HistoryQuery } from "../validation/service-history";
 import type { ClientContext } from "../client-context";
 import type {
   CancelRideInput,
@@ -68,6 +69,13 @@ function parseRide(value: unknown): Ride {
 export function mobilityOperations(context: ClientContext) {
   const { api, headers, bounded, writeHeaders } = context;
   return {
+    customerRideHistory: (s: Session, query: HistoryQuery = {}) =>
+      bounded(async (signal) => {
+        validateHistoryQuery(query);
+        const r = await api.GET("/mobility/rides/history", { signal, headers: headers(s), params: { query } });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseServiceHistory(r.data, parseRide, ["completed","cancelled"], query);
+      }),
     customerRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {
         const r = await api.GET("/mobility/rides", { signal, headers: headers(s) });

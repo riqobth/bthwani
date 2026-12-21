@@ -13,7 +13,18 @@ async function login(page,origin,credentials,role) {
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(credentials[0]);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(credentials[1]);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  if(role==='customer') await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+  if(role==='customer'){
+    await page.getByText('تسجيل الخروج',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'خدمة الطرود',exact:true}).click();
+    await page.getByTestId('customer-parcels-panel').waitFor();
+    await page.reload();
+    await page.getByTestId('customer-parcels-panel').waitFor();
+    assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
+    await page.getByRole('button',{name:'العودة إلى المتاجر',exact:true}).click();
+    await page.getByRole('button',{name:'حسابي',exact:true}).first().click();
+    await page.getByRole('button',{name:'خدمة نقل الركاب',exact:true}).click();
+    assert.equal(await page.getByLabel('كلمة المرور',{exact:true}).count(),0);
+  }
   await page.getByTestId(`${role}-rides-panel`).waitFor();
 }
 
@@ -36,7 +47,7 @@ async function verify() {
         await coverage.start(page,role,origin);
       }
     }
-    await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
+    await buyer.route('**/mobility/rides/history*',route=>route.request().method()==='GET'
       ?route.fulfill({status:503,json:{error:'unavailable'}}):route.continue(),{times:1});
     await login(buyer,customerOrigin,customer,'customer');
     await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
@@ -65,11 +76,11 @@ async function verify() {
     let requestId;
     let writes=0;
     let failTracking=false;
+    await buyer.route('**/mobility/rides/history*',async route=>{
+      if(failTracking)return route.fulfill({status:503,json:{error:'unavailable'}});
+      return route.continue();
+    });
     await buyer.route('**/mobility/rides',async route=>{
-      if(route.request().method()==='GET' && failTracking) {
-        failTracking=false;
-        return route.fulfill({status:503,json:{error:'unavailable'}});
-      }
       if(route.request().method()!=='POST')return route.continue();
       assert.equal(++writes,1,'A lost response must not replay a ride request');
       requestId=route.request().postDataJSON().requestId;
@@ -83,7 +94,7 @@ async function verify() {
     await buyer.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.',{exact:true}).waitFor();
     assert.ok(Number.isSafeInteger(ride?.id));
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
-    await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
+    await buyer.route('**/mobility/rides/history*',route=>route.request().method()==='GET'
       ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
     await buyer.getByText('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.',{exact:true}).waitFor({timeout:30000});
     assert.equal(await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).count(),0);
@@ -116,6 +127,7 @@ async function verify() {
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
+    failTracking=false;
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
     const rideSearch=buyer.getByLabel('البحث برقم الرحلة في السجل',{exact:true});
     await rideSearch.fill('999999999');
@@ -161,7 +173,7 @@ async function verify() {
       cancellationWrites++;
       await route.abort('failed');
     });
-    await buyer.route('**/mobility/rides', route => route.request().method()==='GET'
+    await buyer.route('**/mobility/rides/history*', route => route.request().method()==='GET'
       ? route.fulfill({status:503,json:{error:'unavailable'}}) : route.continue(), {times:1});
     await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
     await buyer.getByText('لم يتأكد إلغاء الطلب وتعذّر تحديث السجل. أعد تحميل السجل للتحقق.',{exact:true}).waitFor();
@@ -193,6 +205,15 @@ async function verify() {
     assert.equal(await buyer.getByLabel('عنوان الوصول',{exact:true}).inputValue(),'وجهة محفوظة للاختبار');
     await buyer.unroute('**/mobility/rides');
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
+    await buyer.getByRole('button',{name:'حسابي',exact:true}).first().click();
+    await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();
+    await buyer.getByLabel('البريد الإلكتروني',{exact:true}).waitFor();
+    for(const service of ['parcels','rides']){
+      await buyer.goto(customerOrigin+'/?'+service+'=1');
+      await buyer.getByLabel('كلمة المرور',{exact:true}).waitFor();
+      assert.equal(await buyer.getByTestId('customer-'+service+'-panel').count(),0);
+    }
+    console.log('PASS Customer logout protects both service routes');
   } finally {
     try{await coverage.finishAll()}finally{await browser.close()}
   }

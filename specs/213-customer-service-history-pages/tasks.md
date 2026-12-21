@@ -1,0 +1,15 @@
+# Tasks
+
+- [x] Define and verify domain page reads and HTTP contracts.
+- [x] Integrate Customer history, lookup and polling.
+- [x] Verify ownership, paging, recovery and affected Web journeys.
+
+## Evidence
+
+- PostgreSQL migration verification passed 391 checks, including the
+  customer history fixture for both domains and foreign access.
+- `pnpm run check:live` and `pnpm run check:fast` passed.
+- Customer Web export and the focused mobility/logistics Chrome journey passed.
+  The browser exercises simulated long history and real service transitions.
+- The focused HTTP journey passed 69 checks, including cursor validation and
+  owner isolation. Native device acceptance and independent review remain open.

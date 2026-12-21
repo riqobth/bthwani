@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as Crypto from 'expo-crypto';
+import { uuid } from 'expo';
 import {
   ServiceError, type CaptainVehicle, type Session, type SubmitVehicleInspectionInput,
   type VehicleInspectionFindings, type VehicleInspectionReport, type productClient,
@@ -100,7 +100,7 @@ export function VehicleInspectionsPanel({ client, session, vehicle, onRefreshVeh
     let command = pending;
     try {
       if (!command && finding) {
-        command = { requestId: Crypto.randomUUID(), vehicleRevision: vehicle.revision, findings: finding, notes: notes.trim() };
+        command = { requestId: uuid.v4(), vehicleRevision: vehicle.revision, findings: finding, notes: notes.trim() };
         await saveInspectionDraft(vehicle.captainPersonId, command);
         setPending(command);
       }

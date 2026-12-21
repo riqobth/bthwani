@@ -8,6 +8,17 @@ from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_dispatch_safety_selects_its_journey(self):
+        for path in ("apps/merchant/src/features/orders/BthwaniCaptainPicker.tsx",
+                     "apps/captain/src/features/fleet/VehicleSafetyHoldsPanel.tsx",
+                     "apps/operator/src/features/fleet/VehicleSafetyHoldsPanel.tsx",
+                     "backend/database/migrations/00180_captain_board_targeted_flag.sql",
+                     "backend/database/migrations/00181_store_withdrawn_delivery.sql",
+                     "backend/database/migrations/00182_target_offer_retry_intent.sql",
+                     "backend/database/migrations/00183_reoffer_requires_delivery.sql",
+                     "tests/journeys/contract/dispatch-safety-browser.cjs"):
+            self.assertIn("dispatch-safety", select([path]))
+
     def test_order_support_selects_support_journey(self):
         for path in ("backend/database/migrations/00173_operator_order_support.sql",
                      "backend/database/tests/operator_order_support.sql",
@@ -67,6 +78,16 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("shared-catalogue",))
+        for path in ("backend/internal/modules/catalog/bundle_availability.go",
+                     "backend/database/migrations/00185_bundle_availability_preview.sql",
+                     "backend/database/tests/bundle_availability_preview.sql",
+                     "backend/internal/modules/catalog/bundle_recipes.go",
+                     "backend/database/migrations/00186_store_bundle_recipes.sql",
+                     "backend/database/tests/store_bundle_recipes.sql",
+                     "backend/internal/modules/catalog/bundle_publication.go",
+                     "backend/database/migrations/00187_publish_bundle_recipes.sql",
+                     "backend/database/tests/published_bundle_recipes.sql"):
+            self.assertEqual(select([path]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
@@ -114,7 +135,7 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "dispatch-safety", "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
                     "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
@@ -217,7 +238,8 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(len(combined), len(all_journeys))
         self.assertEqual(set(combined), set(all_journeys))
         for item in shards:
-            self.assertEqual(len(item["journeys"].split(",")), len(all_journeys) // 3)
+            expected = len(all_journeys[item["index"]::3])
+            self.assertEqual(len(item["journeys"].split(",")), expected)
         self.assertEqual(shard((), 3), [])
         self.assertEqual(shard(("support",), 3), [{"index": 0, "journeys": "support"}])
         self.assertEqual(

@@ -25,6 +25,10 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	}
 	if row.Stage == "offered" {
 		task.OfferSeconds = &row.OfferSeconds
+		if row.Targeted.Valid && row.Targeted.Bool {
+			targeted := true
+			task.Targeted = &targeted
+		}
 		if row.DeliveryServiceAreaID.Valid && row.DeliveryCityName.Valid && row.DeliveryServiceAreaName.Valid {
 			task.DeliveryArea = &httpapi.DeliveryAreaSnapshot{
 				ServiceAreaId:   row.DeliveryServiceAreaID.Int64,

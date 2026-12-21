@@ -1,4 +1,4 @@
-import {parseIntegerInput,ServiceError,validStockShipmentInput,type StockShipment,type StockShipmentEvent,type StockShipmentInput,type StockLocationBalances} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,validStockShipmentInput,type StockShipment,type StockShipmentEvent,type StockShipmentInput,type StockLocationBalances,type ShipmentExpiryReview} from '@bthwani/api-client';
 import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
 import {useRef,useState} from 'react';
 import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
@@ -6,6 +6,7 @@ import type {ShipmentCommand} from './shipment-slot';
 export type ShipmentActions={
  read:(itemId:number,before?:string)=>Promise<StockShipment[]>;
  events:(itemId:number,shipmentId:string,before?:string)=>Promise<StockShipmentEvent[]>;
+ expiry:(itemId:number,shipmentId:string,after?:string)=>Promise<ShipmentExpiryReview>;
  recovery:(itemId:number,stockId:string)=>ShipmentCommand|'unavailable'|null;
  submit:(command:ShipmentCommand)=>Promise<void>;
 };
@@ -19,6 +20,8 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
  const [branch,setBranch]=useState(''),[shipment,setShipment]=useState<string|null>(null);
  const [action,setAction]=useState<Action>('dispatch'),[quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
  const [eventPage,setEventPage]=useState<{shipmentId:string;events:StockShipmentEvent[];more:boolean}|null>(null);
+ const [expiryPage,setExpiryPage]=useState<ShipmentExpiryReview|null>(null);
+ const expiryGeneration=useRef(0);
  const [review,setReview]=useState(false),[message,setMessage]=useState(''),[running,setRunning]=useState(false);
  const lock=useRef(false);
  const pending=actions.recovery(itemId,stockId),blocked=busy||running||pending!==null;
@@ -30,6 +33,7 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
   !!selected&&units<=available)&&validStockShipmentInput({requestId:stockId,action,quantity:units,reference,
    ...(action==='dispatch'?{stockId,branchId:branch}:{shipmentId:shipment})});
  async function load(before?:string){
+  expiryGeneration.current++;setExpiryPage(null);
   try{
    const [page,balances]=await Promise.all([actions.read(itemId,before),locations.read(itemId)]);
    setRows(prev=>before&&prev?[...prev,...page]:page);setPlaces(balances);
@@ -40,6 +44,15 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
    const page=await actions.events(itemId,id,before);
    setEventPage(previous=>({shipmentId:id,events:before&&previous?.shipmentId===id?[...previous.events,...page]:page,more:page.length===100}));
   }catch{setMessage('تعذر تحميل سجل حركة الشحنة. أعد المحاولة.')}
+ }
+ async function expiry(id:string,after?:string){
+  const generation=++expiryGeneration.current;
+  setMessage('');if(!after)setExpiryPage(null);
+  try{
+   const page=await actions.expiry(itemId,id,after);
+   if(generation===expiryGeneration.current)setExpiryPage(prev=>after&&prev?.shipmentId===id?
+    {...page,lots:[...prev.lots,...page.lots]}:page);
+  }catch{if(generation===expiryGeneration.current)setMessage('تعذر تحميل صلاحية دفعات الشحنة. أعد المحاولة.')}
  }
  function choose(next:Action,id:string|null){
   setAction(next);setShipment(id);setQuantity('');setReference('');setReview(false);setMessage('');
@@ -76,6 +89,12 @@ export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locatio
     <Body>{row.reference} · متبقٍ في الطريق {remaining} {row.unit}</Body>
     <Body>وصل {row.received} · أُعيد {row.returned} · فرق {row.lost}</Body>
     <Button variant="ghost" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
+    {remaining>0?<Button variant="ghost" disabled={busy||running} onPress={()=>void expiry(row.id)}>مراجعة صلاحية الشحنة</Button>:null}
+    {expiryPage?.shipmentId===row.id?<>
+     {expiryPage.lots.length===0?<Body role="status">لا توجد دفعات مسجلة منتهية في الطريق.</Body>:null}
+     {expiryPage.lots.map(l=><Body key={l.lotId} role="status">{l.code} · {l.expiresOn} · {l.quantity} {l.unit}</Body>)}
+     {expiryPage.next?<Button variant="ghost" onPress={()=>void expiry(row.id,expiryPage.next??undefined)}>دفعات إضافية</Button>:null}
+    </>:null}
     {eventPage?.shipmentId===row.id?<>
      {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} · {new Date(e.recordedAt).toLocaleString('ar')}</Body>)}
      {eventPage.more?<Button variant="ghost" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}

@@ -1,11 +1,14 @@
+import { inventoryOperations } from "./operations/inventory";
+export {
+  validBundleAssemblyInput,
+  validPurchaseBatchInput,
+  validPurchaseLotInput,
+  validStockLotAdjustment,
+} from "./operations/inventory";
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
-import { purchaseLotOperations } from "./operations/purchase-lots";
-import { stockLotOperations } from "./operations/stock-lots";
-export { validStockLotAdjustment } from "./operations/stock-lots";
-export { validPurchaseLotInput } from "./operations/purchase-lots";
-import { purchaseBatchOperations } from "./operations/purchase-batches";
-export { validPurchaseBatchInput } from "./operations/purchase-batches";
+import { bundleRecipeOperations } from "./operations/bundle-recipes";
+export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 import { catalogOperations } from "./operations/catalog";
 import { sharedCatalogueOperations } from "./operations/shared-catalogue";
 export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
@@ -14,10 +17,8 @@ import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
-import { fleetOperations } from "./operations/fleet";
-import { captainMaintenanceReminderOperations } from "./operations/captain-maintenance-reminder";
-import { vehicleFuelOperations } from "./operations/vehicle-fuel";
-import { vehicleInspectionOperations } from "./operations/vehicle-inspections";
+import { fleetComplianceOperations, fleetOperations } from "./operations/fleet";
+import { merchantCaptainSelectionOperations } from "./operations/merchant-captain-selection";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
@@ -25,9 +26,8 @@ export { normalizeGTIN } from "./operations/gtin";
 import { liveLocationOperations } from "./operations/live-location";
 import { logisticsOperations } from "./operations/logistics";
 import { fulfillmentOperations } from "./operations/fulfillment";
-import { identitySessionOperations } from "./operations/identity-sessions";
-export type {AccountSession,AccountSessionPage} from "./operations/identity-sessions";
-import { identityOperations } from "./operations/identity";
+import { identityOperations, identitySessionOperations } from "./operations/identity";
+export type { AccountSession, AccountSessionPage } from "./operations/identity";
 import { pushDeviceOperations } from "./operations/push-devices";
 import { messageOperations } from "./operations/messages";
 import { mobilityOperations } from "./operations/mobility";
@@ -72,9 +72,8 @@ export function productClient(
     ...storeAppearanceOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
-    ...purchaseBatchOperations(context),
-    ...purchaseLotOperations(context),
-    ...stockLotOperations(context),
+    ...inventoryOperations(context),
+    ...bundleRecipeOperations(context),
     ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
@@ -95,9 +94,8 @@ export function productClient(
     ...favoriteOperations(context),
     ...financeOperations(context),
     ...fleetOperations(context),
-    ...vehicleInspectionOperations(context),
-    ...vehicleFuelOperations(context),
-    ...captainMaintenanceReminderOperations(context),
+    ...fleetComplianceOperations(context),
+    ...merchantCaptainSelectionOperations(context),
     ...identityOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
@@ -117,4 +115,4 @@ export {validPurchaseOrderInput} from './validation/stock';
 export {validStockShipmentInput} from './validation/stock';
 export {validSupplierInput} from './validation/stock';
 export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
-export {validRejectionInput} from './operations/catalog';
+export {validRejectionInput} from './operations/inventory';

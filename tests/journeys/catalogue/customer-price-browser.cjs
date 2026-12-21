@@ -380,6 +380,10 @@ async function verify(){
    const pendingReview={storeId:secondStoreId,requestId:randomUUID(),handoverMethod:'pickup',items:[{itemId:secondItemId,quantity:2,
     expected:{title:secondOffer.title,unit:secondOffer.unit,priceMinor:secondOffer.priceMinor,currency:secondOffer.currency}}]};
    const firstReview={...result.request().postDataJSON(),requestId:randomUUID()};
+   // An older attempt must not erase a different cart created since that review.
+   await navigate(url+'/store/'+storeId);
+   await add(page.getByTestId('market-offer-'+freeId)).click();
+   await page.getByText('الإجمالي 0.00 YER',{exact:true}).waitFor();
    const browserWrites={Origin:url};
    const attemptsURL=url+'/orders/checkout-attempts';
    const groupId=randomUUID();
@@ -423,10 +427,28 @@ async function verify(){
    await navigate(url+'/?shop='+storeId);
    await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
    await page.getByRole('button',{name:'محاولة المتجر رقم '+secondStoreId,exact:true}).waitFor();
-   await page.getByRole('button',{name:'متابعة الحجز السابق',exact:true}).click();
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
    await page.getByText('تم تسجيل الطلب رقم '+committedAfterLoss.id,{exact:false}).waitFor();
    assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
    assert.equal(packWrites.length,writesBeforeRecovery);
+   await navigate(url+'/store/'+storeId);
+   await page.getByText('الإجمالي 0.00 YER',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إفراغ سلة هذا المتجر',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إفراغ السلة',exact:true}).click();
+   console.log('PASS recovering an older checkout preserves the independently edited Customer cart');
+   const outageReview={...firstReview,requestId:randomUUID()};
+   const outageAttempt=await page.request.put(url+'/orders/checkout-attempt',{headers:browserWrites,data:outageReview});
+   assert.equal(outageAttempt.status(),200);
+   await navigate(url+'/?shop='+storeId);
+   await page.getByText('محاولة شراء محفوظة',{exact:true}).waitFor();
+   await page.route(url+'/orders/requests/'+outageReview.requestId,route=>route.fulfill({status:503,json:{code:'unavailable'}}));
+   await page.getByRole('button',{name:'إنهاء المحاولة السابقة',exact:true}).click();
+   await page.getByRole('button',{name:'تأكيد إنهاء المحاولة',exact:true}).click();
+   await page.getByText('أُنهِيت المحاولة، وتعذّر التحقق من الطلب. راجع طلباتك قبل شراء السلة مجددًا.',{exact:true}).waitFor();
+   assert.deepEqual(await getAttempts(),[pendingReview.requestId]);
+   assert.equal(packWrites.length,writesBeforeRecovery);
+   console.log('PASS failed receipt read after closure warns without submitting another order');
    const group=(await (await page.request.get(url+'/orders/checkout-journey')).json());
    assert.equal(group.journeyId,groupId);
    const historyResponse=await page.request.get(url+'/orders/checkout-journeys?limit=20');

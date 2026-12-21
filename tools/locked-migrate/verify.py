@@ -9,6 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
+from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication, verify_assembly, verify_assembly_checkout
 
 P=pathlib.Path(__file__).resolve().parent
 SOURCE=P.parent.parent/"backend/database/migrations"
@@ -1287,6 +1288,97 @@ try:
             result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
         if result.returncode: print("Operator order items fixture:",result.stderr[-1200:],flush=True)
         check("Operator order items preserve purchase snapshots and exclude private fields",result.returncode==0)
+        result=finish(start(migrations,176))
+        check("v176 installs authorized vehicle safety holds",result[0]==0 and version()=="176")
+        with (SOURCE.parent/"tests/vehicle_safety_holds.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Vehicle safety holds fixture:",result.stderr[-1200:],flush=True)
+        check("Vehicle safety holds enforce authorization, revision and dispatch eligibility",result.returncode==0)
+        result=finish(start(migrations,177))
+        check("v177 enforces vehicle safety holds in mobility and logistics",result[0]==0 and version()=="177")
+        with (SOURCE.parent/"tests/transport_vehicle_safety_holds.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Transport vehicle safety holds fixture:",result.stderr[-1200:],flush=True)
+        check("Transport vehicle safety holds block new ride and parcel acceptance",result.returncode==0)
+        result=finish(start(migrations,178))
+        check("v178 installs Merchant specific BTHWANI Captain selection",result[0]==0 and version()=="178")
+        result=finish(start(migrations,179))
+        check("v179 isolates targeted offers and safety-held captains on captain_board",result[0]==0 and version()=="179")
+        result=finish(start(migrations,180))
+        check("v180 exposes targeted flag on captain_board",result[0]==0 and version()=="180")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Merchant captain selection fixture:",result.stderr[-1200:],flush=True)
+        check("Merchant specific BTHWANI Captain selection enforces targeting, consent and board visibility",result.returncode==0)
+        result=finish(start(migrations,181))
+        check("v181 exposes withdrawn delivery in scoped Store orders",result[0]==0 and version()=="181")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Store withdrawal recovery fixture:",result.stderr[-1200:],flush=True)
+        check("Store withdrawal recovery preserves audience isolation and reoffer",result.returncode==0)
+        result=finish(start(migrations,182))
+        check("v182 binds targeted offer retries to the selected Captain",result[0]==0 and version()=="182")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Targeted offer retry fixture:",result.stderr[-1200:],flush=True)
+        check("Changed Captain retries conflict while identical retries replay",result.returncode==0)
+        result=finish(start(migrations,183))
+        check("v183 requires an existing delivery for automatic reoffer",result[0]==0 and version()=="183")
+        with (SOURCE.parent/"tests/merchant_captain_selection.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Automatic reoffer fixture:",result.stderr[-1200:],flush=True)
+        check("Automatic reoffer rejects missing delivery and preserves recovery",result.returncode==0)
+        result=finish(start(migrations,184))
+        check("v184 adds owner-scoped order stock review",result[0]==0 and version()=="184")
+        with (SOURCE.parent/"tests/order_expired_lot_review.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Order stock review fixture:",result.stderr[-1200:],flush=True)
+        check("Expired held lot review is scoped, read-only and excludes released lots",result.returncode==0)
+        result=finish(start(migrations,185))
+        check("v185 adds scoped bundle availability preview",result[0]==0 and version()=="185")
+        with (SOURCE.parent/"tests/bundle_availability_preview.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle availability fixture:",result.stderr[-1200:],flush=True)
+        check("Bundle preview aggregates shared stock and excludes expired lots without writes",result.returncode==0)
+        result=finish(start(migrations,186))
+        check("v186 adds Store bundle recipes",result[0]==0 and version()=="186")
+        with (SOURCE.parent/"tests/store_bundle_recipes.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle recipe fixture:",result.stderr[-1200:],flush=True)
+        check("Bundle recipes preserve scope, replay, revocation and inventory",result.returncode==0)
+        verify_bundle_recipe_concurrency(name)
+        check("Concurrent bundle recipe retries return one durable draft",True)
+        result=finish(start(migrations,187))
+        check("v187 adds bundle publication",result[0]==0 and version()=="187")
+        with (SOURCE.parent/"tests/published_bundle_recipes.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle publication fixture:",result.stderr[-1200:],flush=True)
+        check("Bundle publication preserves scope, replay, shared stock and withdrawal",result.returncode==0)
+        verify_publication(name)
+        check("Concurrent publication rejects a stale revision",True)
+        result=finish(start(migrations,188))
+        check("v188 adds linked prepacked assembly movements",result[0]==0 and version()=="188")
+        with (SOURCE.parent/"tests/prepacked_bundle_assembly.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle assembly fixture:",result.stderr[-1200:],flush=True)
+        check("Assembly consumes untracked shared stock once and preserves tracked lots",result.returncode==0)
+        verify_assembly(name)
+        check("Concurrent assemblies cannot consume the same stock twice",True)
+        verify_assembly_checkout(name)
+        check("Concurrent checkout reservations prevent assembly overselling",True)
+        result=finish(start(migrations,189))
+        check("v189 adds scoped shipment expiry review",result[0]==0 and version()=="189")
+        result=finish(start(migrations,190))
+        check("v190 adds customer service history pages",result[0]==0 and version()=="190")
+        result=finish(start(migrations,191))
+        check("v191 preserves descending customer history order",result[0]==0 and version()=="191")
+        with (SOURCE.parent/"tests/customer_service_history.sql").open() as fixture:
+            sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,check=True,stdout=sp.DEVNULL)
+        check("customer service history paging and ownership",True)
+        with (SOURCE.parent/"tests/shipment_expiry_review.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Shipment expiry fixture:",result.stderr[-1200:],flush=True)
+        check("Shipment expiry review preserves scope, partial resolution and pagination",result.returncode==0)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

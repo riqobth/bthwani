@@ -85,7 +85,7 @@ export function parseOrder(value:unknown):Order{
  if(!record(value)||Array.isArray(value))throw new ServiceError(503);
  const delivery=value.deliveryStatus;
  if(delivery!==undefined&&(
-  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired'].includes(delivery)||
+  typeof delivery!=='string'||!['offered','assigned','authorized','picked_up','delivered','expired','withdrawn'].includes(delivery)||
   value.status!==(delivery==='delivered'?'completed':'ready')
  ))throw new ServiceError(503);
  const payment=value.paymentStatus;

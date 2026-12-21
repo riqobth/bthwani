@@ -345,3 +345,38 @@ func (a Logistics) TransitionCaptainParcel(w http.ResponseWriter, r *http.Reques
 	}
 	httpapi.WriteJSON(w, 200, updated)
 }
+
+func (a Logistics) ListCustomerParcelHistory(w http.ResponseWriter, r *http.Request, params httpapi.ListCustomerParcelHistoryParams) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidHistoryQuery(r, params.Before, params.Id) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	var before, id pgtype.Int8
+	if params.Before != nil {
+		before = pgtype.Int8{Int64: *params.Before, Valid: true}
+	}
+	if params.Id != nil {
+		id = pgtype.Int8{Int64: *params.Id, Valid: true}
+	}
+	raw, err := a.queries.CustomerParcelHistory(r.Context(), queries.CustomerParcelHistoryParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, BeforeID: before, ExactID: id,
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 403)
+		return
+	}
+	var page httpapi.ParcelHistoryPage
+	if json.Unmarshal(raw, &page) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, page)
+}

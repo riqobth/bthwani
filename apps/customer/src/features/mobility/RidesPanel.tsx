@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 import { uuid } from 'expo';
-import { router } from 'expo-router';
 import {
   ServiceError,
   type ActiveServiceArea,
@@ -25,10 +23,12 @@ import {
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
-import { DeliveryBoard, type Client } from '@bthwani/ui-expo/delivery-board';
+import type { Client } from '@bthwani/ui-expo/delivery-board';
 import { ServiceAddressChoices, useServiceAddresses } from '../addresses/ServiceAddressChoices';
 import { clearServiceCheckpoint, readServiceCheckpoint, saveServiceCheckpoint } from '../service-requests/request-checkpoint';
-import { SERVICE_HISTORY_PAGE_SIZE, serviceHistoryPage } from '../service-requests/service-history-search';
+import { useServiceHistory } from '../service-requests/useServiceHistory';
+import { readServiceRefresh } from '../service-requests/service-history-search';
+import { useServiceRequestPolling } from '../service-requests/useServiceRequestPolling';
 
 const classLabels: Record<RideVehicleClass, string> = {
   economy: 'اقتصادية',
@@ -48,7 +48,7 @@ const statusMeta: Record<RideStatus, { label: string; tone: 'warning' | 'accent'
 
 type PendingRide = RequestRideInput & { requestId: string };
 
-function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
+export function RidesContent({ client, session, scope }: { client: Client; session: Session; scope: string }) {
   const [rows, setRows] = useState<Ride[] | null>(null);
   const [areas, setAreas] = useState<ActiveServiceArea[]>([]);
   const savedAddresses = useServiceAddresses(client, session);
@@ -67,62 +67,34 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
   const [storageBlocked, setStorageBlocked] = useState(false);
   const [recoveryMessage, setRecoveryMessage] = useState('');
   const sending = useRef(false);
-  const [trackingStale, setTrackingStale] = useState(false);
-  const [historyQuery, setHistoryQuery] = useState('');
-  const [historyLimit, setHistoryLimit] = useState(SERVICE_HISTORY_PAGE_SIZE);
-  const [visible, setVisible] = useState(AppState.currentState === 'active');
-  const readGeneration = useRef(0);
   const areaDefaultsInitialized = useRef(false);
   const hasActiveRide = !!rows?.some(ride => ['requested','assigned','arrived','in_progress'].includes(ride.status));
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state => {
-      if (state !== 'active') readGeneration.current++;
-      setVisible(state === 'active');
-    });
-    return () => subscription.remove();
+  const fetchPage = useCallback((query?: {before?:number;id?:number}) => client.customerRideHistory(session,query), [client, session]);
+  const history = useServiceHistory<Ride>(fetchPage,rows,setRows);
+  const fetchRides = useCallback(async () => {
+    return readServiceRefresh(fetchPage,rows);
+  }, [fetchPage,rows]);
+  const onRideDenied = useCallback(() => {
+    setRows(null);
+    setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
   }, []);
-
-  useEffect(() => {
-    if (!visible || busy || loading || !hasActiveRide) return;
-    const generation = ++readGeneration.current;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    async function poll() {
-      try {
-        const rides = await client.customerRides(session);
-        if (generation !== readGeneration.current) return;
-        setRows(rides);
-        setTrackingStale(false);
-      } catch (e) {
-        if (generation !== readGeneration.current) return;
-        setTrackingStale(true);
-        if (e instanceof ServiceError && [401, 403].includes(e.status)) {
-          setRows(null);
-          setTrackingStale(false);
-          setError('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.');
-          return;
-        }
-      }
-      if (generation === readGeneration.current) timer = setTimeout(() => void poll(), 12000);
-    }
-    timer = setTimeout(() => void poll(), 12000);
-    return () => {
-      readGeneration.current++;
-      clearTimeout(timer);
-    };
-  }, [client, session, visible, busy, loading, hasActiveRide]);
+  const { trackingStale, reset: resetPolling } = useServiceRequestPolling({
+    enabled: !busy && !loading && !restoring && hasActiveRide,
+    fetchRows: fetchRides,
+    onRows: history.refreshRows,
+    onDenied: onRideDenied,
+  });
 
   const load = useCallback(async (message = '') => {
-    readGeneration.current++;
-    setTrackingStale(false);
+    resetPolling();
     setLoading(true);
     setError('');
     try {
       const [rides, serviceAreas] = await Promise.all([
-        client.customerRides(session),
+        fetchPage(),
         client.listActiveServiceAreas(),
       ]);
-      setRows(rides);
+      history.firstPage(rides);
       setAreas(serviceAreas);
       const firstArea = serviceAreas[0];
       const initialize = !areaDefaultsInitialized.current;
@@ -141,7 +113,7 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
     } finally {
       setLoading(false);
     }
-  }, [client, session]);
+  }, [client, resetPolling, fetchPage, history.firstPage]);
 
   useEffect(() => {
     void load();
@@ -219,7 +191,7 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
     setPending(intent);
     setRecoveryMessage('');
     sending.current = true;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
@@ -237,7 +209,7 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
         setError('تعذّر مطابقة المحاولة مع الطلب الأصلي. تحقّق من حالته المحفوظة.');
       } else {
         setError('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.');
-        try {setRows(await client.customerRides(session));} catch {setRows(null);}
+        try {history.firstPage(await fetchPage());} catch {setRows(null);}
       }
     } finally {
       sending.current = false;
@@ -247,7 +219,7 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
 
   async function cancelRide(ride: Ride) {
     if (busy) return;
-    readGeneration.current++;
+    resetPolling();
     setBusy(true);
     setError('');
     setNotice('');
@@ -263,8 +235,9 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
         setError('لم يُقبل إلغاء الرحلة. تحقّق من صلاحية الحساب وحالة الطلب.');
       } else {
         try {
-          const current = await client.customerRides(session);
-          setRows(current);
+          const page = await fetchPage({id:ride.id});
+          const current=[...page.active,...page.items];
+          history.refreshRows(current);
           if (current.some(item => item.id === ride.id && item.status === 'cancelled')) {
             setNotice(`تم إلغاء الرحلة #${ride.id}.`);
           } else {
@@ -280,11 +253,9 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
     }
   }
 
-  const historyPage = serviceHistoryPage(rows ?? [], historyQuery, historyLimit);
-  function searchHistory(value:string) {
-    setHistoryQuery(value);
-    setHistoryLimit(SERVICE_HISTORY_PAGE_SIZE);
-  }
+  const historyPage = {visible:history.visible};
+  const historyQuery=history.query;
+  function searchHistory(value:string) { history.setQuery(value); }
 
   return (
     <Stack gap="lg" testID="customer-rides-panel">
@@ -359,8 +330,11 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
         {rows?.length ? <Stack gap="xs">
           <Field label="البحث برقم الرحلة في السجل" value={historyQuery} onChangeText={searchHistory} keyboardType="numeric" />
           <Body size="caption" color="muted">تبقى الرحلات الجارية ظاهرة دائمًا.</Body>
+          {history.lookupPending ? <Body role="status" color="muted">جارٍ البحث في السجل…</Body> : null}
+          {history.lookupFailed ? <Stack gap="xs"><Body role="alert" color="warning">تعذّر البحث في السجل.</Body>
+            <Button compact variant="ghost" onPress={history.retryLookup}>إعادة البحث</Button></Stack> : null}
           {historyQuery ? <Button compact variant="ghost" onPress={() => searchHistory('')}>مسح البحث</Button> : null}
-          {historyQuery && !historyPage.visible.some(r => ['completed','cancelled'].includes(r.status))
+          {historyQuery && !history.lookupPending && !history.lookupFailed && !historyPage.visible.some(r => ['completed','cancelled'].includes(r.status))
             ? <Body role="status" color="muted">لا توجد رحلات سابقة مطابقة للبحث.</Body> : null}
         </Stack> : null}
         {loading && !rows ? (
@@ -384,26 +358,9 @@ function RidesContent({ client, session, scope }: { client: Client; session: Ses
             </Stack>
           ))
         )}
-        {historyPage.hasMore ? <Button variant="secondary" onPress={() => setHistoryLimit(n => n + SERVICE_HISTORY_PAGE_SIZE)}>عرض رحلات سابقة إضافية</Button> : null}
+        {history.pageError ? <Body role="alert" color="warning">تعذّر تحميل سجل إضافي. أعد المحاولة.</Body> : null}
+        {!historyQuery && history.more ? <Button variant="secondary" disabled={history.loadingMore} onPress={() => void history.loadMore()}>عرض رحلات سابقة إضافية</Button> : null}
       </Card>
     </Stack>
-  );
-}
-
-export function CustomerRidesPage({ onLogout }: { onLogout: () => void }) {
-  const load = useCallback(async () => [true], []);
-  return (
-    <DeliveryBoard<boolean>
-      enrollmentRole="customer"
-      title="نقل الركاب"
-      subtitle="اطلب رحلتك وتابع حالتها بشكل مستقل عن طلبات المتاجر."
-      empty="خدمة نقل الركاب غير متاحة."
-      load={load}
-      onLogout={onLogout}
-      market={() => <Button variant="ghost" onPress={() => router.replace('/')}>العودة إلى المتاجر</Button>}
-      render={([ready], _send, _busy, _commit, reader) =>
-        ready && reader.scope ? <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope} /> : <EmptyState role="status" title="خدمة نقل الركاب غير متاحة." />
-      }
-    />
   );
 }

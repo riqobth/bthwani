@@ -1,13 +1,12 @@
 import type {ClientContext} from '../client-context';
 import type {Session} from '../contracts';
 import {ServiceError} from '../service-error';
-import {record,storeId,trimmedText} from '../validation/primitives';
+import {isTimestamp as date,record,storeId,trimmedText} from '../validation/primitives';
 
 export type CustomerStoreReview={orderId:number;state:'none'|'pending'|'published'|'rejected';body:string|null};
 export type OperatorStoreReview={id:number;orderId:number;storeId:number;score:number;body:string;state:'pending'|'published'|'rejected';createdAt:string};
 export type PublicStoreReview={id:number;score:number;body:string;publishedAt:string};
 type Page<T>={items:T[];more:boolean};
-function date(v:unknown):v is string{return typeof v==='string'&&Number.isFinite(Date.parse(v))}
 function score(v:unknown):v is number{return typeof v==='number'&&Number.isInteger(v)&&v>=1&&v<=5}
 function customer(v:unknown,id:number):CustomerStoreReview{
  if(!record(v)||Object.keys(v).length!==3||v.orderId!==id||

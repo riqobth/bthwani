@@ -58,7 +58,18 @@ async function verify(){
   await panel.getByText('وصل 1 · أُعيد 0 · فرق 0',{exact:true}).waitFor();
   await row.getByRole('button',{name:'سجل الشحنة',exact:true}).click();
   await row.getByText(/تسجيل وصول · 1 · وصول جزئي/).waitFor();
-  console.log('PASS Merchant shipment dispatch, lost-response recovery and partial arrival');
+  const expiryPath=u=>u.pathname.endsWith('/expiry-review');
+  await page.route(expiryPath,route=>route.fulfill({status:503}),{times:1});
+  await row.getByRole('button',{name:'مراجعة صلاحية الشحنة',exact:true}).click();
+  await panel.getByText('تعذر تحميل صلاحية دفعات الشحنة. أعد المحاولة.',{exact:true}).waitFor();
+  await page.route(expiryPath,async route=>{
+   const shipmentId=new URL(route.request().url()).pathname.split('/').at(-2);
+   await route.fulfill({json:{shipmentId,lots:[{lotId:'11111111-1111-4111-8111-111111111111',
+    code:'دفعة اختبار',unit:'قطعة',expiresOn:'2026-01-01',quantity:1}],next:null}});
+  },{times:1});
+  await row.getByRole('button',{name:'مراجعة صلاحية الشحنة',exact:true}).click();
+  await row.getByText('دفعة اختبار · 2026-01-01 · 1 قطعة',{exact:true}).waitFor();
+  console.log('PASS Merchant shipment recovery, partial arrival and expiry review');
  }finally{try{await coverage.finishAll()}finally{await browser.close()}}
 }
 verify().catch(e=>{console.error('Stock shipments browser:',e.message);process.exitCode=1});

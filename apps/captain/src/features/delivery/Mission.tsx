@@ -10,8 +10,8 @@ import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-l
 import type {CaptainTask,Session} from '@bthwani/api-client';
 import type {Send} from '@bthwani/ui-expo/delivery-board';
 
-const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
-const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral'} as const;
+const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية',withdrawn:'مسحوبة'} as const;
+const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral',withdrawn:'neutral'} as const;
 export function Mission({task,send,busy,seconds,session,simulation=false}:{simulation?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
@@ -35,6 +35,7 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
    <Stack flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
     <Feather name="navigation" size={22} color={t.accent}/>
     <Badge tone={stageTone[stage]}>{stageLabel[stage]}</Badge>
+    {stage==='offered'&&task.targeted?<Badge tone="accent">عرض موجّه من المتجر</Badge>:null}
    </Stack>
    <ItemTitle>طلب رقم {orderId}</ItemTitle>
    <Body color="muted">متجر رقم {task.storeId}{task.deliverySource?' · '+(task.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'):''}</Body>
@@ -86,7 +87,14 @@ export function Mission({task,send,busy,seconds,session,simulation=false}:{simul
    <Button variant="secondary" disabled={busy} onPress={()=>setShowLocation(!showLocation)}>{showLocation?'إغلاق الخريطة':'عرض موقعي على الخريطة'}</Button>
    {showLocation?<TaskLocation/>:null}
   </Stack>:null}
-  {stage==='offered'?<Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>:null}
+  {stage==='offered'?<Stack gap="sm">
+   <Button variant="primary" disabled={busy||seconds<=0} onPress={()=>send(orderId,{action:'claim',revision})}>قبول المهمة</Button>
+   {task.targeted?(declining===revision?<>
+    <Body color="muted">عند الرفض، يمكن للمتجر إعادة طرح الطلب للتوزيع التلقائي أو اختيار كابتن آخر.</Body>
+    <Button variant="danger" disabled={busy} onPress={()=>send(orderId,{action:'decline',revision})}>تأكيد رفض العرض</Button>
+    <Button variant="ghost" onPress={()=>setDeclining(undefined)}>رجوع</Button>
+   </>:<Button variant="ghost" disabled={busy||seconds<=0} onPress={()=>setDeclining(revision)}>رفض العرض الموجّه</Button>):null}
+  </Stack>:null}
   {stage==='assigned'?<Stack gap="sm">
    <Body color="muted">انتظر إذن المتجر قبل استلام الطلب.</Body>
    {declining===revision?<>

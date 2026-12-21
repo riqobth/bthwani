@@ -35,3 +35,6 @@ SELECT mobility.operator_list_rides()::jsonb AS rides;
 
 -- name: GetRideSubmission :one
 SELECT mobility.get_ride_submission(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS ride;
+
+-- name: CustomerRideHistory :one
+SELECT mobility.customer_ride_history(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint,sqlc.narg(exact_id)::bigint)::jsonb AS page;

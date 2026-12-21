@@ -9,7 +9,6 @@
     "apps/captain/src/features/delivery/mission-history-search.test.cjs",
     "apps/captain/src/features/delivery/stop-location.test.cjs",
     "packages/api-client/src/product-client.test.cjs",
-    "packages/api-client/src/operations/support-order-scope.test.cjs",
     "packages/api-client/src/validation/operator-order-items.test.cjs",
     "packages/api-client/src/validation/operator-order-items-scope.test.cjs",
     "packages/api-client/src/integer-input.test.cjs",

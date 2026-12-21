@@ -7,7 +7,7 @@ P=ROOT/'backend'
 APP=ROOT/'apps/merchant'
 TEST=pathlib.Path(__file__).resolve().parent
 JOURNEYS=ROOT/'tests/journeys'
-BATCHABLE_JOURNEYS=('operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
+BATCHABLE_JOURNEYS=('dispatch-safety','operator-store-navigation','draft-restore','shared-catalogue','store-appearance','addresses-browser','delivery-sources','merchant-orders','order-readback','support','favorites','account-security','order-history-browser','branches','pickup-branch','settlement','wallet-recovery','stock-transfer','after-delivery-review','return-payment-evidence','live-location','mission-history','commerce-admin-foundations','mobility-logistics','agreement-preview','merchant-agreement','platform-cash','ledger-reconciliation','captain-maintenance','vehicle-fuel','marketing-campaigns','stock-count','catalogue-public','embedded-preview')
 PRIMARY_MODES=('runtime-only','catalogue-browser-only','public-gtin-only','catalogue-pages-only','stock-count-only','captain-offer-clock-only','pickup-upgrade-only','return-review-upgrade-only')
 def parse_cli(argv):
  primary='full'; journeys=[]; i=0; saw_primary=False
@@ -484,6 +484,13 @@ try:
    active_mode=mode
    stage='focused delivery/address setup'
    sql(f"INSERT INTO identity.people VALUES (3); INSERT INTO identity.identity_links VALUES ('{c[0]}',3); INSERT INTO operators.operators(id,person_id,state) VALUES (3,3,'active');")
+   if mode=='dispatch-safety':
+    stage='dispatch safety browser and contract'
+    if os.environ.get('BTHWANI_BROWSER')!='1':
+     raise RuntimeError('dispatch-safety requires BTHWANI_BROWSER=1')
+    sp.run([sys.executable,'-B',JOURNEYS/'contract/run_dispatch_safety_contract.py'],check=True,timeout=540)
+    check('dispatch safety browser and contract',True)
+    return
    if mode=='embedded-preview':
     stage='actual embedded preview isolation'
     if os.environ.get('BTHWANI_BROWSER')!='1':
@@ -569,7 +576,7 @@ try:
     legacy_id=int(sql(f"SELECT catalog.create_item('{a[0]}'::uuid,{f_store_id},'b7900000-0000-4000-8000-000000000001','حليب قديم','قطعة',240,'YER',4,true)"))
     check('historical Store identity prepared for Operator linking',legacy_id>0)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'catalogue/shared-catalogue-browser.cjs'],
-     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id]),text=True,timeout=180,check=True)
+     input=json.dumps([url,a[2:],c[2:],f_store_id,'متجر سريع',legacy_id,b[2:]]),text=True,timeout=180,check=True)
     check('Shared catalogue operator and merchant browser recovery',True)
     return
    if mode=='store-appearance':
@@ -1050,6 +1057,10 @@ try:
     check('dispatch removes central stock without making it available at the branch',status==200 and
      get(item_path+'/stock',a[1])[1]['availableQty']==stock_before['availableQty']-2 and get(locations,a[1])[1]['branches'][0]['availableQty']==branch_before and
      shipment(dispatch)==(status,shipped) and shipment(dispatch,b)[0]==404)
+    expiry_path=shipment_path+'/'+shipped['id']+'/expiry-review'
+    check('shipment expiry review is owner scoped and does not invent untracked lots',
+     get(expiry_path,a[1])==(200,{'shipmentId':shipped['id'],'lots':[],'next':None}) and
+     get(expiry_path,b[1])[0]==404 and call(url,expiry_path)[0]==401)
     arrival={'requestId':str(uuid.uuid4()),'action':'receive','shipmentId':shipped['id'],'quantity':1,'reference':'arrival-api'}
     status,arrived=shipment(arrival)
     check('partial arrival and replay preserve transit quantity',status==200 and arrived['received']==1 and
@@ -1394,6 +1405,11 @@ try:
     check('Customer places one synthetic pickup order',status==200 and order['status']=='pending')
     status,rejected_order=call(url,'/orders','POST',{**payload,'requestId':'a0000000-0000-4000-8000-000000000004'},token(b[1]))
     check('A second pending order is available for Merchant rejection',status==200 and rejected_order['status']=='pending')
+    stock_review=f"/stores/{f_store_id}/orders/{order['id']}/stock-review"
+    check('Store owner reads current held lot review without changing the order',
+          get(stock_review,a[1])==(200,{'orderId':order['id'],'lots':[],'next':None}) and get(f"/orders/{order['id']}",b[1])==(200,order))
+    check('Customer and anonymous callers cannot read the Store stock review',
+          get(stock_review,b[1])[0]==404 and call(url,stock_review)[0]==401)
     sp.run([os.environ['BTHWANI_NODE'],JOURNEYS/'delivery/delivery-browser.cjs','merchant-order-recovery'],input=json.dumps([url,b[2:],b[2:],a[2:],{'accept':order,'reject':rejected_order,'stockBefore':8},'متجر سريع']),text=True,timeout=110,check=True)
     status,rejected=get(f"/orders/{rejected_order['id']}",b[1])
     check('Confirmed rejection advances only the rejected order once',status==200 and rejected['status']=='rejected' and int(rejected['revision'])==int(rejected_order['revision'])+1)
@@ -1561,6 +1577,15 @@ try:
     assert st==201
     st,cancelled=call(url,f"{rides}/{to_cancel['id']}/cancel",'POST',{'revision':1},token(customer))
     check('request cancellation is visible to its owner',st==200 and cancelled['status']=='cancelled' and cancelled in get(rides,customer)[1])
+    ride_history=rides+'/history'
+    status,history=get(ride_history,customer)
+    check('ride history returns owned terminal rows and no active work',status==200 and history['active']==[] and
+          [x['id'] for x in history['items']]==[cancelled['id'],updated['id']] and not history['more'])
+    check('ride history exact lookup and cursor preserve ownership',get(ride_history+'?id='+str(ride_id),customer)[1]['items']==[updated] and
+          get(ride_history+'?id='+str(ride_id),other)[1]['items']==[] and
+          get(ride_history+'?before='+str(ride_id),customer)[1]['items']==[] and get(ride_history)[0]==401)
+    check('ride history rejects ambiguous and invalid cursors',get(ride_history+'?before=1&id=1',customer)[0]==400 and
+          get(ride_history+'?id=0',customer)[0]==400 and get(ride_history+'?id=1&id=2',customer)[0]==400)
     parcel={**parcel,'requestId':'13200000-0000-4000-8000-000000000001'}
     def create_same_parcel(_):
      return call(url,parcels,'POST',parcel,token(customer))
@@ -1594,6 +1619,12 @@ try:
           call(url,parcel_status,'POST',{**quote,'quoteMinor':-1},token(operator))[0]==400)
     st,quoted=call(url,parcel_status,'POST',quote,token(operator))
     check('Customer reads the exact Operator quote',st==200 and quoted['quoteMinor']==1500 and get(parcels,customer)==(200,[quoted]))
+    parcel_history=parcels+'/history'
+    check('parcel history keeps active work separate and private',
+          get(parcel_history,customer)[1]=={'active':[quoted],'items':[],'more':False} and
+          get(parcel_history,other)[1]=={'active':[],'items':[],'more':False} and
+          get(parcel_history)[0]==401 and get(parcel_history+'?before=0',customer)[0]==400)
+
     approve_path=f'{parcels}/{parcel_id}/approve-quote'
     check('unapproved quotes are hidden and cannot be accepted',
           all(x['id']!=parcel_id for x in get('/captain/parcels',operator)[1]) and

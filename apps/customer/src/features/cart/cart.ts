@@ -34,6 +34,18 @@ export function editLine(cart:Cart,offer:Offer,raw:string):Cart{
 export function removeLine(cart:Cart,id:number):Cart{
  const next={...cart};delete next[id];return next;
 }
+// A recovered attempt can outlive edits to the current cart. Retire only the
+// exact reviewed basket; a changed basket belongs to the customer’s next review.
+export function retireReviewedCart(cart:Cart,items:ReviewedCheckout['items']):Cart{
+ const lines=Object.values(cart);
+ if(lines.length!==items.length||!lines.every(line=>{
+  const item=items.find(entry=>entry.itemId===line.itemId);
+  return item&&draftQuantity(line)===item.quantity&&line.expected.title===item.expected.title&&
+   line.expected.unit===item.expected.unit&&line.expected.priceMinor===item.expected.priceMinor&&
+   line.expected.currency===item.expected.currency;
+ }))return cart;
+ return {};
+}
 export function reviewLine(cart:Cart,offer:Offer):Cart{
  const line=cart[offer.id];
  return line?{...cart,[offer.id]:{...line,expected:expectedOffer(offer)}}:cart;
@@ -77,4 +89,23 @@ export function shortageAtLocation(items:ReviewedCheckout['items'],offers:Offer[
    (offer.pickupStock?.find(branch=>branch.branchId===branchId)?.stockQty??0);
   return item.quantity>available;
  });
+}
+
+// A bundle adds its actual offers in one draft update. Checkout still reviews
+// prices and reserves the aggregated physical stock under server locks.
+export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').PublicBundle):Cart|null{
+ if(bundle.maxBundles<1||bundle.components.length<1)return null;
+ let next={...cart};
+ const currency=bundle.components[0]?.offer.currency;
+ if(Object.values(cart).some(line=>line.expected.currency!==currency||draftQuantity(line)===null))return null;
+ for(const {offer,quantity} of bundle.components){
+  const previous=next[offer.id];
+  if(offer.currency!==currency||(previous&&!sameOffer(previous,offer)))return null;
+  const existing=previous?draftQuantity(previous):0;
+  if(existing===null||quantity<1||!Number.isInteger(quantity))return null;
+  const total=existing+quantity;
+  if(total>10000||total>offer.stockQty)return null;
+  next=editLine(next,offer,String(total));
+ }
+ return Object.keys(next).length<=50?next:null;
 }

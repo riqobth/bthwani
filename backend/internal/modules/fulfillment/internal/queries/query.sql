@@ -5,7 +5,8 @@ SELECT order_id, store_id, stage, revision, handoff_code, offer_seconds, deliver
        coalesce(recipient_name, '')::text AS recipient_name,
        coalesce(pickup_store_name, '')::text AS pickup_store_name,
        coalesce(pickup_city, '')::text AS pickup_city,
-       coalesce(pickup_address, '')::text AS pickup_address
+       coalesce(pickup_address, '')::text AS pickup_address,
+       targeted
 FROM fulfillment.captain_board
 WHERE provider_subject = $1 ORDER BY order_id;
 
@@ -139,3 +140,36 @@ SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id
 -- name: CaptainMaintenanceReminder :one
 SELECT fulfillment.captain_maintenance_reminder(sqlc.arg(subject)::uuid,sqlc.arg(write_reminder)::boolean,
  sqlc.narg(expected_revision)::bigint,sqlc.narg(next_due)::date)::jsonb AS reminder;
+
+-- name: CaptainVehicleSafetyHolds :one
+SELECT fulfillment.captain_vehicle_safety_holds(sqlc.arg(subject)::uuid)::jsonb AS holds;
+
+-- name: OperatorVehicleSafetyHolds :one
+SELECT fulfillment.operator_vehicle_safety_holds(sqlc.arg(subject)::uuid, sqlc.narg(captain)::bigint)::jsonb AS holds;
+
+-- name: PlaceVehicleSafetyHold :one
+SELECT fulfillment.place_vehicle_safety_hold(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(captain)::bigint,
+    sqlc.arg(expected_revision)::bigint, sqlc.arg(reason)::text, sqlc.arg(return_conditions)::text
+)::jsonb AS hold;
+
+-- name: ReleaseVehicleSafetyHold :one
+SELECT fulfillment.release_vehicle_safety_hold(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(hold_id)::bigint,
+    sqlc.arg(expected_revision)::bigint, sqlc.arg(release_note)::text
+)::jsonb AS hold;
+
+-- name: ListStoreBthwaniCandidates :one
+SELECT fulfillment.list_store_bthwani_candidates(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint)::jsonb AS candidates;
+
+-- name: OfferToBthwaniCaptain :one
+SELECT fulfillment.offer_to_bthwani_captain(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
+    sqlc.arg(expected)::bigint, sqlc.arg(selected_captain)::bigint
+)::bigint AS revision;
+
+-- name: ReofferAutomatic :one
+SELECT fulfillment.reoffer_automatic(
+    sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint, sqlc.arg(target_order)::bigint,
+    sqlc.arg(expected)::bigint
+)::bigint AS revision;

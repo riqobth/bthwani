@@ -318,6 +318,11 @@ test('store orders and merchant wallets validate contract and actions',async()=>
   const assigned={...order,status:'ready',revision:'5',deliveryStatus:'assigned'};
   fixture([assigned]);
   assert.deepEqual(await client('native').storeOrders(native,7),[assigned]);
+  const withdrawn={...assigned,deliveryStatus:'withdrawn'};
+  fixture([withdrawn]);
+  assert.deepEqual(await client('native').storeOrders(native,7),[withdrawn]);
+  fixture([{...withdrawn,status:'completed'}]);
+  await assert.rejects(client('native').storeOrders(native,7),rejected(503));
   fixture([{...assigned,deliveryStatus:'delivered'}]);
   await assert.rejects(client('native').storeOrders(native,7),rejected(503));
   const authorized={...assigned,revision:'6',deliveryStatus:'authorized'};
@@ -3297,6 +3302,29 @@ test('lot receipt and balance contracts reject corrupted expiry, scope, quantity
  }finally{global.fetch=originalFetch}
 });
 
+test('order stock review validates the requested order and preserves read failures',async()=>{
+ const api=client('browser');
+ const lot={lotId:'11111111-1111-4111-8111-111111111111',code:'LOT-A',unit:'piece',expiresOn:'2020-01-01',quantity:2};
+ try {
+  for(const lots of [[lot],[]]){
+   const page={orderId:8,lots,next:null};fixture(page);
+   assert.deepEqual(await api.storeOrderStockReview(browser,7,8),page);
+  }
+  for(const bad of [null,{}, {orderId:9,lots:[lot],next:null},{orderId:8,lots:null,next:null},
+   {orderId:8,lots:[{...lot,quantity:0}],next:null},{orderId:8,lots:[{...lot,expiresOn:'bad'}],next:null},
+   {orderId:8,lots:[lot,lot],next:null},{orderId:8,lots:[lot],next:lot.lotId},
+   {orderId:8,lots:[],next:null,extra:true}]){
+   fixture(bad);await assert.rejects(api.storeOrderStockReview(browser,7,8),rejected(503));
+  }
+  const lots=Array.from({length:100},(_,i)=>({...lot,lotId:`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`}));
+  const page={orderId:8,lots,next:lots[99].lotId};fixture(page);
+  assert.deepEqual(await api.storeOrderStockReview(browser,7,8),page);
+  fixture(page);await assert.rejects(api.storeOrderStockReview(browser,7,8,lots[99].lotId),rejected(503));
+  fixture({},404);await assert.rejects(api.storeOrderStockReview(browser,7,8),rejected(404));
+  const calls=fixture({});await assert.rejects(api.storeOrderStockReview(browser,0,8),rejected(400));assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
 test('Order monitor rejects malformed fields and enforces every selected filter boundary',async()=>{
  const api=client('browser');
  const row={id:42,storeId:7,storeName:'متجر',status:'ready',currency:'YER',totalMinor:500,revision:'3',
@@ -3325,5 +3353,224 @@ test('Order monitor rejects malformed fields and enforces every selected filter 
   for(const filters of [{before:0},{orderId:-1},{storeId:1.5},{status:'other'},{stage:'other'}]){
    const calls=fixture({});await assert.rejects(api.operatorOrderMonitor(browser,filters),rejected(400));assert.equal(calls.length,0);
   }
+ }finally{global.fetch=originalFetch}
+});
+
+test('dispatch selection validates candidates, receipts and request scope',async()=>{
+ try{
+  const api=client('native');
+  const candidate={captainPersonId:4,vehicleType:'car',availableUntil:'2027-01-01T12:00:00Z'};
+  let requests=fixture([candidate]);
+  assert.deepEqual(await api.listStoreBthwaniCandidates(native,7),[candidate]);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/bthwani-candidates');
+  assert.equal(requests[0].headers.get('X-Session-Token'),native.token);
+  for(const value of [null,{},[null],[{...candidate,captainPersonId:0}],
+   [{...candidate,availableUntil:'invalid'}],[{...candidate,vehicleType:'unknown'}],
+   [{...candidate,vehicleType:42}],[candidate,candidate]]){
+   fixture(value);await assert.rejects(api.listStoreBthwaniCandidates(native,7),rejected(503));
+  }
+  fixture([{...candidate,vehicleType:null}]);
+  assert.equal((await api.listStoreBthwaniCandidates(native,7))[0].vehicleType,null);
+  requests=fixture({revision:6});
+  await assert.rejects(api.listStoreBthwaniCandidates(native,0),rejected(400));
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:0,captainPersonId:4}),rejected(400));
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:0}),rejected(400));
+  await assert.rejects(api.reofferOrderAutomatic(native,7,0,{revision:5}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:4}),{revision:6});
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/orders/8/offer-captain');
+  assert.deepEqual(await requests[0].json(),{revision:5,captainPersonId:4});
+  assert.deepEqual(await api.reofferOrderAutomatic(native,7,8,{revision:5}),{revision:6});
+  assert.equal(new URL(requests[1].url).pathname,'/stores/7/orders/8/reoffer-automatic');
+  fixture({revision:'6'});
+  await assert.rejects(api.reofferOrderAutomatic(native,7,8,{revision:5}),rejected(503));
+  fixture({},409);
+  await assert.rejects(api.offerOrderToBthwaniCaptain(native,7,8,{revision:5,captainPersonId:4}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('vehicle safety holds validate evidence and preserve authorization and retry responses',async()=>{
+ try{
+  const api=client('native');
+  const uuid='00000000-0000-4000-8000-000000000001';
+  const hold={id:1,captainPersonId:4,active:true,placeRequestId:uuid,placedByOperatorId:2,
+   placedVehicleRevision:1,vehicleType:'car',plateNumber:'TEST-1',makeModel:'Toyota',
+   reason:'Brake issue',returnConditions:'Repair',placedAt:'2027-01-01T12:00:00Z'};
+  const released={...hold,active:false,releaseRequestId:uuid,releasedByOperatorId:2,
+   releasedVehicleRevision:1,releaseNote:'Repaired',releasedAt:'2027-01-02T12:00:00Z'};
+  let requests=fixture([hold,released]);
+  // A hold identifier is unique in a history response.
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  fixture([hold]);assert.deepEqual(await api.captainVehicleSafetyHolds(native),[hold]);
+  fixture([released]);assert.deepEqual(await api.operatorVehicleSafetyHolds(native,4),[released]);
+  for(const change of [
+   {id:0},{captainPersonId:0},{active:'true'},{placeRequestId:'invalid'},
+   {placedByOperatorId:0},{placedVehicleRevision:0},{vehicleType:'unknown'},
+   {plateNumber:''},{plateNumber:'x'.repeat(33)},{makeModel:''},{makeModel:'x'.repeat(81)},
+   {reason:' '},{returnConditions:''},{placedAt:'invalid'}
+  ]){
+   fixture([{...hold,...change}]);await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  }
+  for(const change of [{releaseRequestId:'invalid'},{releasedByOperatorId:0},
+   {releasedVehicleRevision:0},{releaseNote:''},{releasedAt:'invalid'}]){
+   fixture([{...released,...change}]);await assert.rejects(api.operatorVehicleSafetyHolds(native),rejected(503));
+  }
+  fixture(Array.from({length:101},(_,i)=>({...hold,id:i+1})));
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(503));
+  requests=fixture(hold);
+  await assert.rejects(api.operatorVehicleSafetyHolds(native,0),rejected(400));
+  const place={requestId:uuid,vehicleRevision:1,reason:' Brake issue ',returnConditions:' Repair '};
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,0,place),rejected(400));
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,4,{...place,requestId:'invalid'}),rejected(400));
+  await assert.rejects(api.placeOperatorVehicleSafetyHold(native,4,{...place,reason:' '}),rejected(400));
+  await assert.rejects(api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:0,releaseNote:'Repaired'}),rejected(400));
+  assert.equal(requests.length,0);
+  assert.deepEqual(await api.placeOperatorVehicleSafetyHold(native,4,place),hold);
+  assert.deepEqual(await requests[0].json(),{...place,reason:'Brake issue',returnConditions:'Repair'});
+  assert.equal(new URL(requests[0].url).pathname,'/operator/fleet/vehicles/4/safety-holds');
+  fixture(released);
+  assert.deepEqual(await api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:1,releaseNote:' Repaired '}),released);
+  fixture({},409);
+  await assert.rejects(api.captainVehicleSafetyHolds(native),rejected(409));
+  await assert.rejects(api.releaseOperatorVehicleSafetyHold(native,1,{requestId:uuid,vehicleRevision:1,releaseNote:'Repaired'}),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('bundle availability validates selection and rejects malformed responses',async()=>{
+ const api=client('browser'), components=[{itemId:8,quantity:2},{itemId:9,quantity:3}];
+ try{
+  let requests=fixture({maxBundles:4});
+  assert.equal(await api.previewBundleAvailability(browser,7,components),4);
+  assert.equal(new URL(requests[0].url).pathname,'/stores/7/bundle-availability/preview');
+  assert.deepEqual(await requests[0].json(),{components});
+  for(const selection of [[],[components[0],components[0]],[{itemId:0,quantity:1}],[{itemId:8,quantity:0}],
+   [{itemId:8,quantity:10001}],[{itemId:8,quantity:1.5}],Array.from({length:51},(_,i)=>({itemId:i+1,quantity:1}))]){
+   requests=fixture({});await assert.rejects(api.previewBundleAvailability(browser,7,selection),rejected(400));assert.equal(requests.length,0);
+  }
+  for(const bad of [null,{}, {maxBundles:-1},{maxBundles:1.5},{maxBundles:2147483648},{maxBundles:1,extra:1}]){
+   fixture(bad);await assert.rejects(api.previewBundleAvailability(browser,7,components),rejected(503));
+  }
+  fixture({},409);await assert.rejects(api.previewBundleAvailability(browser,7,components),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('bundle recipes validate scope, immutable replay and page order',async()=>{
+ const api=client('browser'),requestId='11111111-1111-4111-8111-111111111111',id='22222222-2222-4222-8222-222222222222';
+ const input={requestId,name:'حزمة',components:[{itemId:8,quantity:2},{itemId:9,quantity:3}]};
+ const saved={...input,id,storeId:7};
+ try{
+  let requests=fixture(saved);
+  assert.deepEqual(await api.saveBundleRecipe(browser,7,input),saved);
+  assert.deepEqual(await requests[0].json(),input);
+  for(const bad of [{...input,requestId:'bad'},{...input,name:' '},{...input,components:[]},
+   {...input,components:[input.components[0],input.components[0]]},{...input,components:[{itemId:8,quantity:10001}]}]){
+   requests=fixture({});await assert.rejects(api.saveBundleRecipe(browser,7,bad),rejected(400));assert.equal(requests.length,0);
+  }
+  for(const bad of [{...saved,storeId:8},{...saved,requestId:id},{...saved,name:'other'},
+   {...saved,components:[...saved.components].reverse()},{...saved,components:[{itemId:8,quantity:9}]}]){
+   fixture(bad);await assert.rejects(api.saveBundleRecipe(browser,7,input),rejected(503));
+  }
+  fixture([saved]);assert.deepEqual(await api.bundleRecipes(browser,7),[saved]);
+  fixture([saved,saved]);await assert.rejects(api.bundleRecipes(browser,7),rejected(503));
+  fixture([saved]);await assert.rejects(api.bundleRecipes(browser,7,id),rejected(503));
+  fixture({},404);await assert.rejects(api.bundleRecipes(browser,7),rejected(404));
+ }finally{global.fetch=originalFetch}
+});
+
+test('bundle publication validates receipts and public component projections',async()=>{
+ const api=client('browser'),id='22222222-2222-4222-8222-222222222222',requestId='11111111-1111-4111-8111-111111111111';
+ const command={requestId,expectedRevision:0,published:true};
+ const status={recipeId:id,published:false,revision:0};
+ const receipt={recipeId:id,requestId,published:true,revision:1};
+ const offer={id:8,storeId:7,title:'Milk',unit:'piece',priceMinor:100,currency:'YER',stockQty:8};
+ const bundle={id,name:'Bundle',maxBundles:2,components:[{quantity:3,offer}]};
+ try{
+  fixture(status);assert.deepEqual(await api.bundlePublication(browser,7,id),status);
+  fixture(receipt);assert.deepEqual(await api.setBundlePublication(browser,7,id,command),receipt);
+  fixture({...receipt,revision:2});await assert.rejects(api.setBundlePublication(browser,7,id,command),rejected(503));
+  const calls=fixture({});await assert.rejects(api.setBundlePublication(browser,7,id,{...command,expectedRevision:-1}),rejected(400));assert.equal(calls.length,0);
+  fixture([bundle]);assert.deepEqual(await api.publicBundleRecipes(7),[bundle]);
+  for(const bad of [{...bundle,maxBundles:3},{...bundle,components:[{quantity:0,offer}]},
+   {...bundle,components:[{quantity:1,offer:{...offer,storeId:8}}]},
+   {...bundle,components:[{quantity:1,offer},{quantity:1,offer}]}]){
+   fixture([bad]);await assert.rejects(api.publicBundleRecipes(7),rejected(503));
+  }
+  fixture([bundle,bundle]);await assert.rejects(api.publicBundleRecipes(7),rejected(503));
+ }finally{global.fetch=originalFetch}
+});
+
+test('bundle assembly validates durable physical receipts and rejects changed commands',async()=>{
+ const api=client('browser'),requestId='11111111-1111-4111-8111-111111111111',recipeId='22222222-2222-4222-8222-222222222222';
+ const input={requestId,recipeId,outputItemId:9,bundles:2};
+ const movements=[
+  {stockId:'33333333-3333-4333-8333-333333333333',kind:'assembly_out',quantity:4,availableBefore:10,availableAfter:6},
+  {stockId:'44444444-4444-4444-8444-444444444444',kind:'assembly_in',quantity:2,availableBefore:0,availableAfter:2}
+ ];
+ const receipt={...input,storeId:7,movements};
+ try{
+  let calls=fixture(receipt);
+  assert.deepEqual(await api.assembleStoreBundle(browser,7,input),receipt);
+  assert.deepEqual(await calls[0].json(),input);
+  fixture(receipt);assert.deepEqual(await api.bundleAssembly(browser,7,requestId),receipt);
+  for(const bad of [{...input,bundles:0},{...input,bundles:10001},{...input,outputItemId:0},{...input,recipeId:'bad'}]){
+   calls=fixture({});await assert.rejects(api.assembleStoreBundle(browser,7,bad),rejected(400));assert.equal(calls.length,0);
+  }
+  for(const bad of [{...receipt,storeId:8},{...receipt,bundles:3},{...receipt,outputItemId:10},
+   {...receipt,movements:[movements[0],movements[0]]},
+   {...receipt,movements:[{...movements[0],availableAfter:5},movements[1]]},
+   {...receipt,movements:[movements[0],{...movements[1],quantity:1,availableAfter:1}]}]){
+   fixture(bad);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(503));
+  }
+  fixture({},409);await assert.rejects(api.assembleStoreBundle(browser,7,input),rejected(409));
+ }finally{global.fetch=originalFetch}
+});
+
+test('shipment expiry review validates scope, ordering and pagination',async()=>{
+ const api=client('browser'),shipmentId='11111111-1111-4111-8111-111111111111';
+ const lot={lotId:'22222222-2222-4222-8222-222222222222',code:'A',unit:'piece',expiresOn:'2026-01-01',quantity:2};
+ const page={shipmentId,lots:[lot],next:null};
+ try{
+  fixture(page);assert.deepEqual(await api.stockShipmentExpiryReview(browser,7,8,shipmentId),page);
+  for(const bad of [{...page,shipmentId:lot.lotId},{...page,lots:[lot,lot]},
+   {...page,lots:[{...lot,expiresOn:'2026-02-31'}]},{...page,next:lot.lotId}]){
+   fixture(bad);await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,shipmentId),rejected(503));
+  }
+  fixture({},404);await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,shipmentId),rejected(404));
+  const calls=fixture({});await assert.rejects(api.stockShipmentExpiryReview(browser,7,8,'bad'),rejected(400));assert.equal(calls.length,0);
+ }finally{global.fetch=originalFetch}
+});
+
+test('support order scope restricts order ID filter to Operators and checks returned cases',()=>{
+ const {validSupportOrderFilter,supportOrderMatches}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/operations/support.js'));
+ assert.equal(validSupportOrderFilter(false,undefined),true);
+ assert.equal(validSupportOrderFilter(true,8),true);
+ assert.equal(validSupportOrderFilter(false,8),false);
+ for(const id of [0,-1,1.5,NaN,Number.MAX_SAFE_INTEGER+1])assert.equal(validSupportOrderFilter(true,id),false);
+ assert.equal(supportOrderMatches([{orderId:8},{orderId:8}],8),true);
+ assert.equal(supportOrderMatches([{orderId:8},{orderId:9}],8),false);
+ assert.equal(supportOrderMatches([],8),true);
+ assert.equal(supportOrderMatches([{orderId:9}],undefined),true);
+});
+
+test('service history validates page order, ownership queries and active separation',async()=>{
+ const {parseServiceHistory}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'packages/api-client/src/validation/service-history.js'));
+ const parse=x=>x;
+ const active={id:4,status:'requested'},items=[{id:3,status:'completed'},{id:2,status:'cancelled'}];
+ const page={active:[active],items,more:false};
+ try{
+  assert.deepEqual(parseServiceHistory(page,parse,['completed','cancelled'],{}),page);
+  for(const bad of [{...page,items:[...items].reverse()},{...page,active:[items[0]]},
+   {...page,items:[items[0],items[0]]},{...page,more:true}]){
+   assert.throws(()=>parseServiceHistory(bad,parse,['completed','cancelled'],{}),rejected(503));
+  }
+  assert.throws(()=>parseServiceHistory(page,parse,['completed','cancelled'],{before:3}),rejected(503));
+  const requests=fixture({});
+  for(const query of [{before:0},{id:1,before:2},{id:1.5}]){
+   await assert.rejects(client('browser').customerRideHistory(browser,query),rejected(400));
+   await assert.rejects(client('browser').customerParcelHistory(browser,query),rejected(400));
+  }
+  assert.equal(requests.length,0);
+  fixture({},403);
+  await assert.rejects(client('browser').customerRideHistory(browser),rejected(403));
  }finally{global.fetch=originalFetch}
 });

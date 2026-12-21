@@ -1,8 +1,15 @@
 import type {ClientContext} from '../client-context';
 import type {Session} from '../contracts';
 import {ServiceError} from '../service-error';
-import {isNonNilUuid,record,storeId,trimmedText} from '../validation/primitives';
-import {supportOrderMatches,validSupportOrderFilter} from './support-order-scope';
+import {isNonNilUuid,isTimestamp as date,record,storeId,trimmedText} from '../validation/primitives';
+
+// Validate an optional Operator-only filter and reject cross-order responses.
+export function validSupportOrderFilter(operator:boolean,orderId:number|undefined):boolean {
+ return orderId===undefined||(operator&&Number.isSafeInteger(orderId)&&orderId>0);
+}
+export function supportOrderMatches(items:readonly {orderId:number}[],orderId:number|undefined):boolean {
+ return orderId===undefined||items.every(item=>item.orderId===orderId);
+}
 
 export type SupportCase={id:number;orderId:number;subject:string;state:'open'|'resolved';createdAt:string;latestMessageId:number;resolution:string|null};
 export type SupportMessage={id:number;role:'customer'|'operator';body:string;createdAt:string};
@@ -15,7 +22,6 @@ export type SupportNote={id:number;body:string;createdAt:string};
 export type SupportNotePage={items:SupportNote[];more:boolean};
 export type SupportCaseList={items:SupportCase[];more:boolean};
 export type SupportCasePage={case:SupportCase;items:SupportMessage[];more:boolean};
-function date(v:unknown):v is string{return typeof v==='string'&&Number.isFinite(Date.parse(v))}
 function parseCase(v:unknown):SupportCase{
  if(!record(v)||Object.keys(v).length!==7||!storeId(v.id)||!storeId(v.orderId)||
   !storeId(v.latestMessageId)||(v.state!=='open'&&v.state!=='resolved')||!date(v.createdAt))throw new ServiceError(503);

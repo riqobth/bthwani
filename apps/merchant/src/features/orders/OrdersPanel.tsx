@@ -1,4 +1,6 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
+import {BthwaniCaptainPicker} from './BthwaniCaptainPicker';
+import {OrderStockReview} from './OrderStockReview';
 import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
@@ -38,7 +40,8 @@ const statusLabel: Record<Order['status'], string> = {
 };
 
 const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
- expired: 'انتهت مهلة العرض. بانتظار اختيار العميل.',
+ expired: 'انتهت مهلة العرض. يمكنك إعادة توزيع المهمة.',
+ withdrawn: 'تم سحب العرض. يمكنك اختيار كابتن آخر أو إعادة التوزيع التلقائي.',
  offered: 'بانتظار قبول كابتن',
  assigned: 'قبل الكابتن المهمة. تحقّق من حضوره قبل الإذن بالاستلام.',
  authorized: 'بانتظار تأكيد الكابتن استلام الطلب',
@@ -125,6 +128,8 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
         • {line.title} × {line.quantity} ({formatMoney(line.lineTotalMinor,order.currency)})
        </Body>
       ))}
+      {['pending','accepted','ready'].includes(order.status)?
+       <OrderStockReview client={client} session={session} order={order} busy={busy} snapshot={orders}/>:null}
       <OrderConversation client={client} session={session} orderId={order.id} storeId={order.storeId}
        canSend={['pending','accepted','ready'].includes(order.status)}/>
       {decision ? (
@@ -183,9 +188,18 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        {order.deliveryStatus === 'authorized' ? (
         <Button disabled={busy} onPress={()=>ask(order,'reoffer')}>إلغاء إذن الاستلام</Button>
        ) : null}
+       {order.status === 'ready' && (order.deliveryStatus === 'expired' || order.deliveryStatus === 'withdrawn') && order.handoverMethod === 'delivery' && order.deliverySource === 'bthwani' ? (
+        <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+       ) : null}
        {order.status === 'ready' && !order.deliveryStatus ? (
-        order.handoverMethod === 'delivery' ?
-        <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body> :
+        order.handoverMethod === 'delivery' ? (
+         <Stack gap="xs">
+          <Body color="muted">طلب توصيل — بانتظار طلب التوصيل من العميل.</Body>
+          {order.deliverySource === 'bthwani' ? (
+           <BthwaniCaptainPicker client={client} session={session} order={order} disabled={busy} onUpdated={onRefresh} />
+          ) : null}
+         </Stack>
+        ) :
         order.handoverMethod == null && order.totalMinor > 0 && pickupEnabled === false ?
         <Body color="warning">الاستلام من المتجر غير متاح. يمكن للعميل إلغاء الطلب وإعادة المراجعة.</Body> :
         <Button

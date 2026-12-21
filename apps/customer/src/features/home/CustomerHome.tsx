@@ -18,8 +18,8 @@ import { Market } from "../discovery/Market";
 import { CustomerOrderReceipt,openOrderReceipt } from "../orders/CustomerOrderReceipt";
 import { CustomerConversation } from "../orders/CustomerConversation";
 import { CustomerSupportPage } from "../support/CustomerSupportPage";
-import { CustomerParcelsPage } from "../logistics/ParcelsPanel";
-import { CustomerRidesPage } from "../mobility/RidesPanel";
+import { ParcelsContent } from "../logistics/ParcelsPanel";
+import { RidesContent } from "../mobility/RidesPanel";
 import { CustomerOrders,type OrderFilter } from "../orders/CustomerOrders";
 
 type Account = {
@@ -33,6 +33,10 @@ type Account = {
   serviceAreasReady: boolean;
   unavailable: string[];
 };
+// Service panels own their reads. The board still verifies the account first.
+async function loadServiceWorkspace(): Promise<null[]> {
+  return [null];
+}
 async function loadCustomer(
   client: Client,
   session: Session,
@@ -104,20 +108,18 @@ export default function Customer() {
     return <CustomerSupportPage key={String(id)} orderId={id} onLogout={onLogout}/>;
   }
   if(support!==undefined)return <CustomerSupportPage onLogout={onLogout}/>;
-  if(parcels!==undefined)return <CustomerParcelsPage onLogout={onLogout}/>;
-  if(rides!==undefined)return <CustomerRidesPage onLogout={onLogout}/>;
 
 
   return (
-    <DeliveryBoard<Account> showAccountSecurity
+    <DeliveryBoard<Account|null> showAccountSecurity
       workspaceHeader={<CustomerNavigation page={page} cartCount={cartCount}/>}
       workspaceFooter={<CustomerMobileNavigation page={page} cartCount={cartCount}/>}
-      workspacePage={orders==='1'} workspaceAccount={account==='1'}
+      workspacePage={orders==='1'||parcels!==undefined||rides!==undefined} workspaceAccount={account==='1'}
       enrollmentRole="customer"
       title={orders==='1'?'طلباتي':'المتاجر'}
       subtitle={orders==='1'?'تابع الطلبات واستلم الإيصالات وتواصل بشأنها.':'اختر منتجاتك وتابع طلبك حتى الاستلام.'}
       empty="لا توجد طلبات بعد."
-      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'?null:(
+      market={(api, scope, busy, commit, rows, draftOwner, canEditDraft, session) => orders==='1'||account==='1'||parcels!==undefined||rides!==undefined?null:(
         <Market
           page={page}
           pending={scope ? (rows?.[0]?.attempts ?? []) : []}
@@ -135,10 +137,18 @@ export default function Customer() {
           savedAddresses={scope ? (rows?.[0]?.addresses ?? []) : []}
         />
       )}
-      load={loadCustomer}
+      load={parcels!==undefined||rides!==undefined?loadServiceWorkspace:loadCustomer}
       onLogout={onLogout}
       render={(rows, send, busy, commit, reader) =>
-        account!=='1'&&orders!=='1'?null:rows.map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
+        parcels!==undefined||rides!==undefined?(
+          <Stack gap="lg">
+            <SectionTitle>{parcels!==undefined?'خدمة الطرود':'نقل الركاب'}</SectionTitle>
+            <Button variant="ghost" onPress={()=>router.replace('/')}>العودة إلى المتاجر</Button>
+            {reader.scope?(parcels!==undefined?
+              <ParcelsContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>:
+              <RidesContent key={reader.scope} client={reader.client} session={reader.session} scope={reader.scope}/>):null}
+          </Stack>
+        ):account!=='1'&&orders!=='1'?null:rows.filter((row):row is Account=>row!==null).map(({ wallet, addresses, addressesReady, serviceAreas, serviceAreasReady, unavailable }) => {
           return (
             <Stack key="account" gap="md">
               {account==='1'?<Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
