@@ -119,7 +119,7 @@ type CaptainTasksRow struct {
 	PickupStoreName         string
 	PickupCity              string
 	PickupAddress           string
-	Targeted                bool
+	Targeted                pgtype.Bool
 }
 
 func (q *Queries) CaptainTasks(ctx context.Context, providerSubject pgtype.UUID) ([]CaptainTasksRow, error) {

@@ -25,7 +25,7 @@ func buildCaptainTask(row fulfillmentqueries.CaptainTasksRow, includeSource, inc
 	}
 	if row.Stage == "offered" {
 		task.OfferSeconds = &row.OfferSeconds
-		if row.Targeted {
+		if row.Targeted.Valid && row.Targeted.Bool {
 			targeted := true
 			task.Targeted = &targeted
 		}

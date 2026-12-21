@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 	fulfillmentqueries "github.com/riqobth/bthwani/backend/internal/modules/fulfillment/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
 )
@@ -69,19 +70,19 @@ func TestMerchantCaptainSelectionAuthAndValidation(t *testing.T) {
 
 func TestBuildCaptainTaskTargetedFlag(t *testing.T) {
 	offered := buildCaptainTask(fulfillmentqueries.CaptainTasksRow{
-		OrderID: 1, StoreID: 2, Stage: "offered", Revision: 3, OfferSeconds: 120, Targeted: true,
+		OrderID: 1, StoreID: 2, Stage: "offered", Revision: 3, OfferSeconds: 120, Targeted: pgtype.Bool{Bool: true, Valid: true},
 	}, false, false)
 	if offered.Targeted == nil || !*offered.Targeted {
 		t.Fatalf("expected targeted=true on targeted open offer, got %#v", offered.Targeted)
 	}
 	automatic := buildCaptainTask(fulfillmentqueries.CaptainTasksRow{
-		OrderID: 1, StoreID: 2, Stage: "offered", Revision: 3, OfferSeconds: 120, Targeted: false,
+		OrderID: 1, StoreID: 2, Stage: "offered", Revision: 3, OfferSeconds: 120, Targeted: pgtype.Bool{Bool: false, Valid: true},
 	}, false, false)
 	if automatic.Targeted != nil {
 		t.Fatalf("expected targeted omitted on automatic offer, got %#v", automatic.Targeted)
 	}
 	assigned := buildCaptainTask(fulfillmentqueries.CaptainTasksRow{
-		OrderID: 1, StoreID: 2, Stage: "assigned", Revision: 4, Targeted: true,
+		OrderID: 1, StoreID: 2, Stage: "assigned", Revision: 4, Targeted: pgtype.Bool{Bool: true, Valid: true},
 	}, false, false)
 	if assigned.Targeted != nil {
 		t.Fatalf("expected targeted omitted on non-offered stage, got %#v", assigned.Targeted)
