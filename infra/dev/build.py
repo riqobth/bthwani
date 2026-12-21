@@ -184,6 +184,23 @@ def openapi_evidence(base, inputs):
         return None
 
 
+def validator_command(base, state, spec):
+    """Build cmd/validate-contract once per source change instead of running go run every edit."""
+    base = Path(base)
+    sources = sorted([
+        *(p for p in (base / "cmd/validate-contract").glob("*.go") if p.is_file() and not p.name.endswith("_test.go")),
+        base / "go.mod",
+        base / "go.sum",
+    ])
+    digest = digest_files([(p.relative_to(base).as_posix(), p) for p in sources if p.is_file()])
+    binary = Path(state) / "validate-contract"
+    stamp = Path(state) / "validate-contract.hash"
+    if not binary.is_file() or recorded_evidence(stamp) != digest:
+        subprocess.run(["go", "build", "-mod=readonly", "-o", binary, "./cmd/validate-contract"], check=True)
+        stamp.write_text(digest + "\n")
+    return [str(binary), spec]
+
+
 def generate():
     state = Path(os.environ["LIVE_STATE"])
     with (state / "generate.lock").open("w") as lock, tempfile.TemporaryDirectory() as tmp:
@@ -218,7 +235,7 @@ def generate():
         reuse_openapi = oapi_prev is not None and oapi_prev == recorded_evidence(oapi_record)
         outputs = {}
         if not reuse_openapi:
-            subprocess.run(["go", "run", "-mod=readonly", "./cmd/validate-contract", spec], check=True)
+            subprocess.run(validator_command(Path("."), state, spec), check=True)
             subprocess.run([oapi_bin, "-generate", "types,std-http-server,spec",
                             "-package", "httpapi", "-o", stage / server.name, spec], check=True)
             subprocess.run([ts_bin, spec, "-o", stage / client.name], check=True)
