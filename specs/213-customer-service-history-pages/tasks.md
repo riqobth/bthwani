@@ -23,3 +23,7 @@
   against the local synthetic preview. This verifies navigation and screen
   availability. Populated history, denial and delayed responses remain
   covered by the Chrome and PostgreSQL checks above.
+- Android additionally verified exact-ID search and readback for one cancelled
+  synthetic ride and parcel through the public API and local preview. The
+  records were created and cancelled through the owning endpoints. Device
+  denial and delayed responses remain unverified.

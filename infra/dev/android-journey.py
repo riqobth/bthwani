@@ -90,8 +90,8 @@ class Device:
             return False
         width, height = size
         # Start away from centered text fields, which can consume the gesture.
-        self.adb("shell", "input", "swipe", str(width // 10), str(height * 65 // 100),
-                 str(width // 10), str(height * 30 // 100), "450")
+        self.adb("shell", "input", "swipe", str(width // 20), str(height * 65 // 100),
+                 str(width // 20), str(height * 30 // 100), "450")
         return True
 
     def locate(self, label, clickable=False, scroll=False):
@@ -164,18 +164,27 @@ def journey(device, role):
         device.locate("مركز المهمة")
 
 
-def verify_customer_services(device):
+def verify_customer_services(device, history_ids=None):
     """Read the independent service histories without creating requests."""
     device.package = PACKAGES["customer"]
     device.tap("الرئيسية")
-    for entry, heading, history in (
-        ("توصيل الطرود", "خدمة الطرود", "طلبات الطرود السابقة"),
-        ("نقل الركاب", "نقل الركاب", "سجل الرحلات"),
-    ):
+    for index, (entry, heading, history, field, item) in enumerate((
+        ("توصيل الطرود", "خدمة الطرود", "طلبات الطرود السابقة", "البحث برقم الطرد في السجل", "طرد"),
+        ("نقل الركاب", "نقل الركاب", "سجل الرحلات", "البحث برقم الرحلة في السجل", "رحلة"),
+    )):
         device.tap(entry, scroll=True)
         try:
             device.locate(heading, scroll=True)
             device.locate(history, scroll=True)
+            if history_ids:
+                record_id = history_ids[index]
+                device.tap(field, scroll=True)
+                device.adb("shell", "input", "text", str(record_id))
+                device.adb("shell", "input", "keyevent", "4")
+                try:
+                    device.locate(f"{item} #{record_id}", scroll=True)
+                finally:
+                    device.tap("مسح البحث", scroll=True)
         finally:
             device.tap("الرئيسية")
 
@@ -202,7 +211,11 @@ def main():
                         help="Check and cancel directions on an existing synthetic Captain mission")
     parser.add_argument("--customer-services", action="store_true",
                         help="Inspect parcel and ride histories without creating requests")
+    parser.add_argument("--customer-service-ids", nargs=2, type=int, metavar=("PARCEL_ID", "RIDE_ID"),
+                        help="Verify search readback of two existing synthetic history records")
     args = parser.parse_args()
+    if args.customer_service_ids and (not args.customer_services or min(args.customer_service_ids) < 1):
+        parser.error("--customer-service-ids requires --customer-services and positive IDs")
     if args.customer_services and (args.role != "customer" or args.directions):
         parser.error("--customer-services requires --role customer without --directions")
     if args.directions and args.role != "captain":
@@ -210,7 +223,7 @@ def main():
     try:
         device = Device(args.serial)
         if args.customer_services:
-            verify_customer_services(device)
+            verify_customer_services(device, args.customer_service_ids)
         elif args.directions:
             verify_directions_confirmation(device, args.directions)
         else:

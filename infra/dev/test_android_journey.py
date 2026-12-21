@@ -62,14 +62,14 @@ class AndroidJourneyTests(unittest.TestCase):
         device.adb = Mock(return_value="Physical size: 1440x3120\nOverride size: 1080x2340\n")
         self.assertTrue(device.swipe_up())
         self.assertEqual(device.adb.call_args.args,
-                         ("shell", "input", "swipe", "108", "1521", "108", "702", "450"))
+                         ("shell", "input", "swipe", "54", "1521", "54", "702", "450"))
 
     def test_swipe_falls_back_to_valid_physical_size(self):
         device = journey.Device("fixture")
         device.adb = Mock(return_value="Physical size: 1080x2340\nOverride size: 0x999\n")
         self.assertTrue(device.swipe_up())
         self.assertEqual(device.adb.call_args.args,
-                         ("shell", "input", "swipe", "108", "1521", "108", "702", "450"))
+                         ("shell", "input", "swipe", "54", "1521", "54", "702", "450"))
 
     def test_swipe_refuses_unusable_sizes_without_sending_input(self):
         device = journey.Device("fixture")
@@ -126,6 +126,15 @@ class AndroidJourneyTests(unittest.TestCase):
                          ["الرئيسية", "توصيل الطرود", "الرئيسية", "نقل الركاب", "الرئيسية"])
         self.assertEqual([call.args[0] for call in device.locate.call_args_list],
                          ["خدمة الطرود", "طلبات الطرود السابقة", "نقل الركاب", "سجل الرحلات"])
+
+    def test_customer_service_history_search_reads_requested_records(self):
+        device = Mock()
+        journey.verify_customer_services(device, [12, 34])
+        self.assertIn("طرد #12", [call.args[0] for call in device.locate.call_args_list])
+        self.assertIn("رحلة #34", [call.args[0] for call in device.locate.call_args_list])
+        self.assertEqual([call.args for call in device.adb.call_args_list],
+                         [("shell", "input", "text", "12"), ("shell", "input", "keyevent", "4"),
+                          ("shell", "input", "text", "34"), ("shell", "input", "keyevent", "4")])
 
     def test_customer_services_return_after_failed_read(self):
         device = Mock()
