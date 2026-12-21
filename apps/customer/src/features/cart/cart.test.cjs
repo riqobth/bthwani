@@ -1,7 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const path=require('node:path');
-const {editLine,removeLine,retireReviewedCart,reviewLine,reviewCart,shortageAtLocation,draftQuantity,adoptDraftOwner,visibleDrafts,updateDraft}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/cart/cart.js'));
+const {addBundleToCart,editLine,removeLine,retireReviewedCart,reviewLine,reviewCart,shortageAtLocation,draftQuantity,adoptDraftOwner,visibleDrafts,updateDraft}=require(path.join(process.env.BTHWANI_CLIENT_TEST_OUTPUT,'apps/customer/src/features/cart/cart.js'));
 const pack={id:1,storeId:7,title:'Pack',unit:'عبوة 250 غ',priceMinor:300,currency:'YER',stockQty:8};
 test('recovering an older checkout retires only its exact basket',()=>{
  const cart=editLine({},pack,'٣');
@@ -90,4 +90,19 @@ test('pickup stock is checked per chosen location, not pooled across lines or br
  assert.equal(shortageAtLocation(lines.slice(0,1),[first,second],branchA),false);
  assert.equal(shortageAtLocation(lines.slice(0,1),[pack]),false);
  assert.equal(shortageAtLocation(lines.slice(0,1),[pack],branchA),true);
+});
+
+test('bundle components enter the cart together without replacing reviewed prices',()=>{
+ const other={...pack,id:2,title:'Second',stockQty:5};
+ const bundle={id:'bundle',name:'Bundle',maxBundles:2,components:[{offer:pack,quantity:2},{offer:other,quantity:3}]};
+ const original=editLine({},pack,'2');
+ const updated=addBundleToCart(original,bundle);
+ assert.equal(draftQuantity(updated[1]),4);
+ assert.equal(draftQuantity(updated[2]),3);
+ assert.equal(draftQuantity(original[1]),2);
+ assert.equal(original[2],undefined);
+ assert.equal(addBundleToCart(editLine(original,{...pack,priceMinor:301},'2'),{...bundle,components:[{offer:{...pack,priceMinor:302},quantity:2}]}),null);
+ assert.equal(addBundleToCart(editLine(original,other,'4'),bundle),null);
+ assert.equal(addBundleToCart(editLine(original,other,'bad'),bundle),null);
+ assert.equal(addBundleToCart(editLine(original,{...other,currency:'USD'},'1'),bundle),null);
 });

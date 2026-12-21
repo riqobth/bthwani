@@ -83,7 +83,10 @@ class RuntimeJourneysTest(unittest.TestCase):
                      "backend/database/tests/bundle_availability_preview.sql",
                      "backend/internal/modules/catalog/bundle_recipes.go",
                      "backend/database/migrations/00186_store_bundle_recipes.sql",
-                     "backend/database/tests/store_bundle_recipes.sql"):
+                     "backend/database/tests/store_bundle_recipes.sql",
+                     "backend/internal/modules/catalog/bundle_publication.go",
+                     "backend/database/migrations/00187_publish_bundle_recipes.sql",
+                     "backend/database/tests/published_bundle_recipes.sql"):
             self.assertEqual(select([path]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
         self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))

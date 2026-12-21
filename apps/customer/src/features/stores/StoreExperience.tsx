@@ -1,3 +1,5 @@
+import {StoreBundles} from './StoreBundles';
+import type {PublicBundle} from '@bthwani/api-client';
 import {StoreMarketingCampaigns} from '../discovery/MarketingCampaigns';
 import {OfferCard} from '@bthwani/ui-expo/offer-card';
 import {StoreHeader} from '@bthwani/ui-expo/store-header';
@@ -45,8 +47,9 @@ function StoreHours({hours}:{hours:PublishedStore['weeklyHours']}){
 // Enatega CartItem uses a quantity-change scale response. Adapt the same
 // interaction to the authoritative reviewed total with no timeout, no change
 // to its text/amount, and system reduced-motion support.
-export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,favoriteControl,ratingControl}:{
+export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage,onRequestAll,cart,review,busy,locked,signedIn,savedAddresses,onChange,onEdit,onReview,onRemove,onClear,onCheckout,onAddBundle,favoriteControl,ratingControl}:{
  api:ReturnType<typeof productClient>;favoriteControl?:ReactNode;ratingControl?:ReactNode;store:PublishedStore;offers:Offer[];cartOffers:Offer[];complete:boolean;onNextPage:()=>Promise<boolean>;onRequestAll:()=>Promise<boolean>;cart:Cart;review:ReturnType<typeof reviewCart>;busy:boolean;locked:boolean;signedIn:boolean;savedAddresses:CustomerAddress[];
+ onAddBundle:(bundle:PublicBundle)=>boolean;
  onChange:(item:Offer,delta:number)=>void;onEdit:(item:Offer,raw:string)=>void;
  onReview:(item:Offer)=>void;onRemove:(id:number)=>void;onClear:()=>void;onCheckout:(choice:CheckoutChoice)=>void;
 }){
@@ -189,6 +192,7 @@ export function StoreExperience({api,store,offers,cartOffers,complete,onNextPage
       <Button compact variant="primary" onPress={scrollToCart}>مراجعة السلة</Button>
      </Row>
     </Stack>:null}
+    <StoreBundles api={api} storeId={store.id} disabled={busy||locked} onAdd={onAddBundle}/>
     <Row alignItems="center" gap="sm">
      <Stack flex={1}><ItemTitle>المنتجات المتاحة</ItemTitle></Stack>
      <Body color="muted">{results.count} منتج</Body>

@@ -4,7 +4,7 @@ import { purchaseLotOperations } from "./operations/purchase-lots";
 import { stockLotOperations } from "./operations/stock-lots";
 import { bundleAvailabilityOperations } from "./operations/bundle-availability";
 import { bundleRecipeOperations } from "./operations/bundle-recipes";
-export { validBundleRecipeInput } from "./operations/bundle-recipes";
+export { validBundleRecipeInput, validBundlePublicationCommand } from "./operations/bundle-recipes";
 export { validStockLotAdjustment } from "./operations/stock-lots";
 export { validPurchaseLotInput } from "./operations/purchase-lots";
 import { purchaseBatchOperations } from "./operations/purchase-batches";

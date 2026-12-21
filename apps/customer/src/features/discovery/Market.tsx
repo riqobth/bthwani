@@ -7,7 +7,7 @@ import type { Client,Commit } from '@bthwani/ui-expo/delivery-board';
 import { uuid } from 'expo';
 import { router,useGlobalSearchParams } from 'expo-router';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
+import { addBundleToCart,draftQuantity,editLine,removeLine,retireReviewedCart,reviewCart,reviewLine,visibleDrafts,type Cart } from '../cart/cart';
 import type { CartDraftBook } from '../cart/useCartDraftBook';
 import type { CustomerPage } from '../home/CustomerNavigation';
 import { BasketReview } from '../checkout/BasketReview';
@@ -374,6 +374,14 @@ export function Market({page,api,session,scope,busy,commit,pending,journey,journ
     {missingCart&&failedAll?<Stack gap="sm"><Body role="alert">تعذر تحديث منتجات السلة.</Body><Button onPress={()=>void requestAll()}>إعادة تحديث السلة</Button></Stack>:null}
     <StoreExperience api={api} key={String(owner??'guest')+':'+detail.store.id} ratingControl={<StoreRatingSummary client={api} id={detail.store.id}/>} favoriteControl={scope&&session?<FavoriteButton key={scope+':'+detail.store.id} client={api} session={session} id={detail.store.id}/>:undefined} store={detail.store} offers={detail.offers} cartOffers={offers} complete={detail.complete} onNextPage={nextCataloguePage} onRequestAll={requestAll} cart={cart} review={review}
     busy={busy||loading||missingCart} locked={!draftReady||!canCheckout||missingCart} signedIn={!!scope} savedAddresses={savedAddresses} onChange={change}
+    onAddBundle={bundle=>{
+     if(!draftReady||!canCheckout||missingCart||busy)return false;
+     const next=addBundleToCart(cart,bundle);
+     if(!next)return false;
+     for(const c of bundle.components)remember(c.offer);
+     updateCart(detail.store.id,prev=>addBundleToCart(prev,bundle)??prev);
+     return true;
+    }}
     onEdit={(item,raw)=>{remember(item);updateCart(detail.store.id,prev=>editLine(prev,item,raw))}}
     onReview={item=>{remember(item);updateCart(detail.store.id,prev=>reviewLine(prev,item))}}
     onRemove={id=>updateCart(detail.store.id,prev=>removeLine(prev,id))}

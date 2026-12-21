@@ -9,7 +9,7 @@ import shutil
 import subprocess as sp
 import tempfile
 import time
-from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency
+from bundle_recipe_concurrency import verify as verify_bundle_recipe_concurrency, verify_publication
 
 P=pathlib.Path(__file__).resolve().parent
 SOURCE=P.parent.parent/"backend/database/migrations"
@@ -1348,6 +1348,14 @@ try:
         check("Bundle recipes preserve scope, replay, revocation and inventory",result.returncode==0)
         verify_bundle_recipe_concurrency(name)
         check("Concurrent bundle recipe retries return one durable draft",True)
+        result=finish(start(migrations,187))
+        check("v187 adds bundle publication",result[0]==0 and version()=="187")
+        with (SOURCE.parent/"tests/published_bundle_recipes.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Bundle publication fixture:",result.stderr[-1200:],flush=True)
+        check("Bundle publication preserves scope, replay, shared stock and withdrawal",result.returncode==0)
+        verify_publication(name)
+        check("Concurrent publication rejects a stale revision",True)
         # Observe acceptance waiting on a concurrent availability change.
         sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
             INSERT INTO identity.identity_links(provider_subject,person_id) VALUES

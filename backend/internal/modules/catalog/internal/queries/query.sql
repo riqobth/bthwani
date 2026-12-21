@@ -253,3 +253,13 @@ SELECT catalog.save_bundle_recipe(sqlc.arg(subject)::uuid,sqlc.arg(target_store)
 -- name: ListBundleRecipes :one
 SELECT catalog.list_bundle_recipes(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,
  sqlc.narg(after_id)::uuid)::jsonb AS result;
+
+-- name: BundlePublication :one
+SELECT catalog.bundle_publication(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(recipe)::uuid)::jsonb AS result;
+
+-- name: SetBundlePublication :one
+SELECT catalog.set_bundle_publication(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(recipe)::uuid,
+ sqlc.arg(request_key)::uuid,sqlc.arg(expected)::integer,sqlc.arg(desired)::boolean)::jsonb AS result;
+
+-- name: PublicBundleRecipes :one
+SELECT catalog.public_bundle_recipes(sqlc.arg(target_store)::bigint,sqlc.narg(after_id)::uuid)::jsonb AS result;

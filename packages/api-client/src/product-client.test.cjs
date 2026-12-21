@@ -3476,3 +3476,25 @@ test('bundle recipes validate scope, immutable replay and page order',async()=>{
   fixture({},404);await assert.rejects(api.bundleRecipes(browser,7),rejected(404));
  }finally{global.fetch=originalFetch}
 });
+
+test('bundle publication validates receipts and public component projections',async()=>{
+ const api=client('browser'),id='22222222-2222-4222-8222-222222222222',requestId='11111111-1111-4111-8111-111111111111';
+ const command={requestId,expectedRevision:0,published:true};
+ const status={recipeId:id,published:false,revision:0};
+ const receipt={recipeId:id,requestId,published:true,revision:1};
+ const offer={id:8,storeId:7,title:'Milk',unit:'piece',priceMinor:100,currency:'YER',stockQty:8};
+ const bundle={id,name:'Bundle',maxBundles:2,components:[{quantity:3,offer}]};
+ try{
+  fixture(status);assert.deepEqual(await api.bundlePublication(browser,7,id),status);
+  fixture(receipt);assert.deepEqual(await api.setBundlePublication(browser,7,id,command),receipt);
+  fixture({...receipt,revision:2});await assert.rejects(api.setBundlePublication(browser,7,id,command),rejected(503));
+  const calls=fixture({});await assert.rejects(api.setBundlePublication(browser,7,id,{...command,expectedRevision:-1}),rejected(400));assert.equal(calls.length,0);
+  fixture([bundle]);assert.deepEqual(await api.publicBundleRecipes(7),[bundle]);
+  for(const bad of [{...bundle,maxBundles:3},{...bundle,components:[{quantity:0,offer}]},
+   {...bundle,components:[{quantity:1,offer:{...offer,storeId:8}}]},
+   {...bundle,components:[{quantity:1,offer},{quantity:1,offer}]}]){
+   fixture([bad]);await assert.rejects(api.publicBundleRecipes(7),rejected(503));
+  }
+  fixture([bundle,bundle]);await assert.rejects(api.publicBundleRecipes(7),rejected(503));
+ }finally{global.fetch=originalFetch}
+});

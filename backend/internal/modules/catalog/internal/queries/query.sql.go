@@ -46,6 +46,23 @@ func (q *Queries) AdjustStockLot(ctx context.Context, arg AdjustStockLotParams) 
 	return receipt, err
 }
 
+const bundlePublication = `-- name: BundlePublication :one
+SELECT catalog.bundle_publication($1::uuid,$2::bigint,$3::uuid)::jsonb AS result
+`
+
+type BundlePublicationParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Recipe      pgtype.UUID
+}
+
+func (q *Queries) BundlePublication(ctx context.Context, arg BundlePublicationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, bundlePublication, arg.Subject, arg.TargetStore, arg.Recipe)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelPurchaseOrder = `-- name: CancelPurchaseOrder :one
 SELECT inventory.cancel_purchase_order($1::uuid,$2::bigint,
  $3::bigint,$4::uuid,$5::uuid,
@@ -826,6 +843,22 @@ func (q *Queries) OwnerStockLotPage(ctx context.Context, arg OwnerStockLotPagePa
 	return lots, err
 }
 
+const publicBundleRecipes = `-- name: PublicBundleRecipes :one
+SELECT catalog.public_bundle_recipes($1::bigint,$2::uuid)::jsonb AS result
+`
+
+type PublicBundleRecipesParams struct {
+	TargetStore int64
+	AfterID     pgtype.UUID
+}
+
+func (q *Queries) PublicBundleRecipes(ctx context.Context, arg PublicBundleRecipesParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, publicBundleRecipes, arg.TargetStore, arg.AfterID)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const publicCataloguePage = `-- name: PublicCataloguePage :one
 SELECT catalog.public_catalogue_page($1::bigint,$2::bigint)::jsonb AS catalogue
 `
@@ -1376,6 +1409,34 @@ func (q *Queries) SaveSharedProduct(ctx context.Context, arg SaveSharedProductPa
 		arg.Label,
 		arg.Attributes,
 		arg.Gtin,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
+const setBundlePublication = `-- name: SetBundlePublication :one
+SELECT catalog.set_bundle_publication($1::uuid,$2::bigint,$3::uuid,
+ $4::uuid,$5::integer,$6::boolean)::jsonb AS result
+`
+
+type SetBundlePublicationParams struct {
+	Subject     pgtype.UUID
+	TargetStore int64
+	Recipe      pgtype.UUID
+	RequestKey  pgtype.UUID
+	Expected    int32
+	Desired     bool
+}
+
+func (q *Queries) SetBundlePublication(ctx context.Context, arg SetBundlePublicationParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, setBundlePublication,
+		arg.Subject,
+		arg.TargetStore,
+		arg.Recipe,
+		arg.RequestKey,
+		arg.Expected,
+		arg.Desired,
 	)
 	var result []byte
 	err := row.Scan(&result)

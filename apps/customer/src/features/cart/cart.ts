@@ -90,3 +90,22 @@ export function shortageAtLocation(items:ReviewedCheckout['items'],offers:Offer[
   return item.quantity>available;
  });
 }
+
+// A bundle adds its actual offers in one draft update. Checkout still reviews
+// prices and reserves the aggregated physical stock under server locks.
+export function addBundleToCart(cart:Cart,bundle:import('@bthwani/api-client').PublicBundle):Cart|null{
+ if(bundle.maxBundles<1||bundle.components.length<1)return null;
+ let next={...cart};
+ const currency=bundle.components[0]?.offer.currency;
+ if(Object.values(cart).some(line=>line.expected.currency!==currency||draftQuantity(line)===null))return null;
+ for(const {offer,quantity} of bundle.components){
+  const previous=next[offer.id];
+  if(offer.currency!==currency||(previous&&!sameOffer(previous,offer)))return null;
+  const existing=previous?draftQuantity(previous):0;
+  if(existing===null||quantity<1||!Number.isInteger(quantity))return null;
+  const total=existing+quantity;
+  if(total>10000||total>offer.stockQty)return null;
+  next=editLine(next,offer,String(total));
+ }
+ return Object.keys(next).length<=50?next:null;
+}

@@ -8,7 +8,7 @@ const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 
 async function main(){
- const [url,merchant,operator,storeId,storeName,legacyId]=JSON.parse(readFileSync(0,'utf8'));
+ const [url,merchant,operator,storeId,storeName,legacyId,buyer]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser(), coverage=new BrowserCoverage();
  async function login(role,creds){
   const page=await browser.newPage({viewport:{width:1280,height:900}});
@@ -134,6 +134,45 @@ async function main(){
   await m.getByRole('button',{name:'فتح مكونات حزمة الحليب',exact:true}).click();
   await m.getByRole('button',{name:'حساب توفر الحزمة',exact:true}).click();
   await m.getByText('عدد الحزم الممكنة حاليًا · 3',{exact:true}).waitFor();
+  await m.getByRole('button',{name:'إدارة نشر حزمة الحليب',exact:true}).click();
+  let publicationRequest;
+  await m.route('**/bundle-recipes/*/publication',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   publicationRequest=route.request().postDataJSON();
+   const response=await route.fetch();assert.equal(response.status(),200);await route.abort('failed');
+  },{times:1});
+  await m.getByRole('button',{name:'نشر الحزمة',exact:true}).click();
+  await m.getByText('لم تتأكد النتيجة. أعد تأكيد تغيير النشر نفسه.').waitFor();
+  await coverage.checkpoint(m);await m.reload();
+  await openMerchantSection(m,'المنتجات والمخزون',storeName);
+  await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
+  await m.getByRole('button',{name:'استعادة محاولة النشر',exact:true}).click();
+  let publicationRetry;
+  await m.route('**/bundle-recipes/*/publication',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   publicationRetry=route.request().postDataJSON();await route.continue();
+  },{times:1});
+  await m.getByRole('button',{name:'إعادة تأكيد تغيير النشر',exact:true}).click();
+  await m.getByText('المسودة منشورة',{exact:true}).waitFor();
+  assert.deepEqual(publicationRetry,publicationRequest);
+  const customer=await browser.newPage({viewport:{width:1280,height:900}});
+  await serveFixtureRole(customer,url,'customer');
+  await coverage.start(customer,'customer',url);
+  await customer.goto(url+'/store/'+storeId);
+  await customer.getByRole('button',{name:'حسابي',exact:true}).click();
+  await customer.getByLabel('البريد الإلكتروني').fill(buyer[0]);
+  await customer.getByLabel('كلمة المرور').fill(buyer[1]);
+  await customer.getByRole('button',{name:'دخول',exact:true}).click();
+  await customer.getByText('تسجيل الخروج',{exact:true}).waitFor();
+  await customer.goto(url+'/store/'+storeId);
+  await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).click();
+  await customer.getByText('أُضيفت مكونات الحزمة للسلة.',{exact:true}).waitFor();
+  await coverage.checkpoint(customer);
+  await m.getByRole('button',{name:'سحب نشر الحزمة',exact:true}).click();
+  await m.getByText('المسودة غير منشورة',{exact:true}).waitFor();
+  await customer.reload();
+  await customer.getByRole('button',{name:'إضافة حزمة حزمة الحليب',exact:true}).waitFor({state:'hidden'});
+  await customer.close();
   await m.getByRole('button',{name:'معاينة توفر الحزمة',exact:true}).click();
   await op.getByRole('row').filter({hasText:'حليب الكتالوج الموحد'}).getByRole('button',{name:'تعديل المنتج'}).click();
   await op.getByLabel('اسم المنتج',{exact:true}).fill('حليب محدث');

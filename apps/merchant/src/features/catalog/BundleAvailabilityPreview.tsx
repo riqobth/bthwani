@@ -6,6 +6,7 @@ import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
 import {nativeStockTransferEnvironment} from '../inventory/stock-transfer-slot';
 import {nativeStockTransferStorage,webStockTransferStorage} from '../inventory/stock-transfer-storage';
 import {bundleRecipeSlot} from './bundle-recipe-slot';
+import {BundlePublicationControl} from './BundlePublicationControl';
 import {filterCatalog} from './catalog-list';
 import type {GTINAccess} from './GTINLookup';
 
@@ -29,6 +30,7 @@ function Preview({items,access}:{items:CatalogItem[];access:GTINAccess}){
   pending.components.map(c=>({id:c.itemId,raw:String(c.quantity)})):[]);
  const [recipes,setRecipes]=useState<BundleRecipe[]|null>(null);
  const [more,setMore]=useState(false);
+ const [publicationId,setPublicationId]=useState<string|null>(null);
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
  const writeLock=useRef(false);
@@ -115,10 +117,12 @@ function Preview({items,access}:{items:CatalogItem[];access:GTINAccess}){
   {recipes?.map(r=><Stack key={r.id} gap="xs">
    <ItemTitle>{r.name}</ItemTitle>
    <Body color="muted">{r.components.map(c=>(items.find(i=>i.id===c.itemId)?.title??String(c.itemId))+' × '+c.quantity).join(' · ')}</Body>
+   <Button variant="secondary" disabled={saving} onPress={()=>setPublicationId(r.id)}>إدارة نشر {r.name}</Button>
    <Button variant="ghost" disabled={locked||busy||saving} onPress={()=>{
     change(r.components.map(c=>({id:c.itemId,raw:String(c.quantity)})));setName(r.name);
    }}>فتح مكونات {r.name}</Button>
   </Stack>)}
+  <BundlePublicationControl access={access} recipeId={publicationId} onSelect={setPublicationId}/>
   {more?<Button variant="secondary" disabled={loading||saving} onPress={()=>void loadRecipes(true)}>تحميل مسودات إضافية</Button>:null}
   {message?<Banner tone="info" role="status">{message}</Banner>:null}
  </Card>;

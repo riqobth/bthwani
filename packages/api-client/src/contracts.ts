@@ -209,3 +209,7 @@ export type OrderRevisionReceipt=components['schemas']['OrderRevisionReceipt'];
 export type BundleComponent={itemId:number;quantity:number};
 export type BundleRecipeInput={requestId:string;name:string;components:BundleComponent[]};
 export type BundleRecipe=BundleRecipeInput&{id:string;storeId:number};
+export type BundlePublication={recipeId:string;published:boolean;revision:number};
+export type BundlePublicationCommand={requestId:string;expectedRevision:number;published:boolean};
+export type BundlePublicationReceipt=BundlePublication&{requestId:string};
+export type PublicBundle={id:string;name:string;maxBundles:number;components:{quantity:number;offer:Offer}[]};
