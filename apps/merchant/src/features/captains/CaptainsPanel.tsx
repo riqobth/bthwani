@@ -2,7 +2,7 @@ import {useState} from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {useWindowDimensions} from 'react-native';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
-import {Button,EmptyState,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Button,Card,EmptyState,MetricTile,Row,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
 import {parseIntegerInput,type StoreCaptain} from '@bthwani/api-client';
 
 type Props={
@@ -38,13 +38,12 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
    <Title>كباتن المتجر</Title>
    <Body color="muted">إدارة ارتباط الكباتن بهذا المتجر وحالة تفعيلهم عليه.</Body>
   </Stack>
-  <Stack flexDirection="row" gap="md">
-   {[['المرتبطون',captains.length],['نشطون',activeCount],['غير نشطين',captains.length-activeCount]].map(([label,count])=>
-    <Stack key={label} flex={1} background="surface" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-     <Body color="muted">{label}</Body><SectionTitle>{count}</SectionTitle>
-    </Stack>)}
-  </Stack>
-  <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+  <Row gap="md" flexWrap="wrap">
+   <MetricTile label="المرتبطون" value={captains.length} tone="neutral"/>
+   <MetricTile label="نشطون" value={activeCount} tone={activeCount>0?'success':'neutral'}/>
+   <MetricTile label="غير نشطين" value={captains.length-activeCount} tone={captains.length-activeCount>0?'warning':'neutral'}/>
+  </Row>
+  <Card padding="lg" gap="md">
    <Stack gap="xs">
     <SectionTitle>ربط كابتن بالمتجر</SectionTitle>
     <Body color="muted">أدخل رقم شخص كابتن مسجل ومفعّل لدى الإدارة.</Body>
@@ -55,8 +54,8 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
     <Button variant="primary" disabled={busy||!personInput.trim()} onPress={()=>void handleAdd()}>إضافة كابتن للمتجر</Button>
    </Stack>
    {inputError?<Body role="alert" color="danger">{inputError}</Body>:null}
-  </Stack>
-  <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+  </Card>
+  <Card padding="lg" gap="md">
    <Stack gap="xs">
     <SectionTitle>الكباتن المرتبطون</SectionTitle>
     <Body color="muted">تفعيل المتجر مستقل عن حالة حساب الكابتن لدى الإدارة.</Body>
@@ -65,11 +64,14 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
    {!captains.length?<EmptyState icon={<Feather name="users" size={24} color={theme.accent}/>} role="status" title="لا يوجد كباتن مرتبطون بهذا المتجر بعد."/>:
     !filtered.length?<EmptyState icon={<Feather name="search" size={24} color={theme.accent}/>} role="status" title="لا توجد نتائج مطابقة."
      action={<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح البحث</Button>}/>:null}
-   {filtered.map(captain=><Stack key={captain.personId} gap="md" padding="md" borderWidth={1} borderColor="border" radius="control">
+   {filtered.map(captain=><Card key={captain.personId} gap="md" padding="md">
     <Stack flexDirection="row" alignItems="center" gap="sm">
      <Feather name="user" size={22} color={theme.accent}/>
      <Stack flex={1} gap="xs">
-      <Body emphasis="strong">{`كابتن رقم ${captain.personId} — ${captain.active?'نشط على المتجر':'موقوف على المتجر'}`}</Body>
+      <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
+       <Body emphasis="strong">{`كابتن رقم ${captain.personId}`}</Body>
+       <Badge tone={captain.active?'success':'neutral'}>{captain.active?'نشط على المتجر':'موقوف على المتجر'}</Badge>
+      </Row>
       <Body color={captain.active&&captain.captainActive?'success':'muted'}>{captain.captainActive?'حساب الكابتن مفعّل':'حساب الكابتن موقوف من الإدارة'}</Body>
      </Stack>
     </Stack>
@@ -81,7 +83,7 @@ export function CaptainsPanel({captains,busy,onSetCaptain}:Props){
      </Stack>
     </Stack>:<Button compact variant={captain.active?'ghost':'secondary'} disabled={busy||(!captain.active&&!captain.captainActive)}
      onPress={()=>setConfirmation(captain.personId)}>{captain.active?'إيقاف الكابتن':'تفعيل الكابتن'}</Button>}
-   </Stack>)}
-  </Stack>
+   </Card>)}
+  </Card>
  </Stack>;
 }

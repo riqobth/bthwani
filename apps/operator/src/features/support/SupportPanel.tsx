@@ -8,7 +8,7 @@ import {InternalNotes} from './InternalNotes';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
-export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,onSupportChanged}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;onSupportChanged?:()=>Promise<void>}){
+export function SupportPanel({client,session,onUnauthorized,onForbidden,initialCaseId,onSupportChanged,onOpenOrder}:{client:Client;session:Session;onUnauthorized:()=>void;onForbidden:()=>void;initialCaseId?:number;onSupportChanged?:()=>Promise<void>;onOpenOrder:(id:number)=>void}){
  const [filter,setFilter]=useState<'all'|'open'|'resolved'|'escalated'>('all');
  const [selected,setSelected]=useState<number>();
  const [lookup,setLookup]=useState('');
@@ -108,6 +108,9 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}
   {selected?detail?<><Typography.Title level={4}>{detail.case.subject} · طلب {detail.case.orderId}</Typography.Title>
+   <Button disabled={busy||locked||resolutionLocked||!!body.trim()||!!explanation.trim()}
+    onClick={()=>onOpenOrder(detail.case.orderId)}>عرض الطلب #{detail.case.orderId}</Button>
+   {body.trim()||explanation.trim()?<Typography.Text type="secondary">احفظ الرد أو امسح النص قبل فتح الطلب.</Typography.Text>:null}
    <Typography.Text>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Typography.Text>
    {detail.case.state==='resolved'?<Typography.Text>سبب الحل · {detail.case.resolution??'غير مسجل'}</Typography.Text>:null}
    {[...detail.items].reverse().map(m=><Card className="operator-message" size="small" key={m.id} title={m.role==='customer'?'العميل':'المشغل'} extra={<Typography.Text type="secondary">{new Date(m.createdAt).toLocaleString('ar')}</Typography.Text>}>{m.body}</Card>)}
@@ -129,7 +132,7 @@ export function SupportPanel({client,session,onUnauthorized,onForbidden,initialC
    <div className="operator-case-head"><span>الحالة</span><span>الطلب</span><span>الإجراء</span></div>
    {visibleCases.map(c=><div className="operator-case-row" key={c.id}>
     <div><Typography.Text strong>{c.subject}</Typography.Text><div><Typography.Text type="secondary">حالة #{c.id}</Typography.Text></div></div>
-    <div><Typography.Text>طلب #{c.orderId}</Typography.Text><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
+    <div><Button type="link" onClick={()=>onOpenOrder(c.orderId)}>طلب #{c.orderId}</Button><div><Tag color={c.state==='open'?'warning':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Tag></div></div>
     <Button disabled={busy} onClick={()=>select(c.id)}>عرض التفاصيل</Button>
    </div>)}
   </div>:<Typography.Text type="secondary">{query.trim()?'لا توجد حالات مطابقة في هذه الصفحة.':'لا توجد حالات دعم ضمن هذا التصنيف.'}</Typography.Text>:!error?'جارٍ التحميل…':null}

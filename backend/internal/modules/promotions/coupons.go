@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -244,4 +245,63 @@ func (a Promotions) ListOperatorCoupons(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	httpapi.WriteJSON(w, 200, items)
+}
+
+func (a Promotions) SetStoreCouponSchedule(w http.ResponseWriter, r *http.Request, id, couponID int64) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(couponID) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	if r.Body == nil || !httpapi.ValidJSONContentType(r) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	fields, valid := httpapi.DecodeNullableObjectFields(r.Body, 4096, []string{"startsAt", "expiresAt"}, "revision", "startsAt", "expiresAt")
+	revision, revisionOK := httpapi.ParseStrictInt64(fields["revision"], 1, 9007199254740991)
+	parseTime := func(v any) (pgtype.Timestamptz, bool) {
+		if v == nil {
+			return pgtype.Timestamptz{}, true
+		}
+		text, ok := v.(string)
+		if !ok {
+			return pgtype.Timestamptz{}, false
+		}
+		t, err := time.Parse(time.RFC3339Nano, text)
+		return pgtype.Timestamptz{Time: t, Valid: err == nil}, err == nil
+	}
+	start, startOK := parseTime(fields["startsAt"])
+	end, endOK := parseTime(fields["expiresAt"])
+	if !valid || !revisionOK || !startOK || !endOK || (start.Valid && end.Valid && !end.Time.After(start.Time)) {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.SetStoreCouponSchedule(r.Context(), queries.SetStoreCouponScheduleParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, CouponID: couponID,
+		ExpectedRevision: revision, StartsAt: start, ExpiresAt: end,
+	})
+	if err != nil {
+		switch pgErrCode(err) {
+		case "40001":
+			httpapi.WriteError(w, 409)
+		case "22023":
+			httpapi.WriteError(w, 400)
+		default:
+			httpapi.WriteError(w, 503)
+		}
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var coupon httpapi.StoreCoupon
+	if json.Unmarshal(raw, &coupon) != nil || coupon.Id != couponID || coupon.StoreId != id || coupon.Revision != revision+1 {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, coupon)
 }

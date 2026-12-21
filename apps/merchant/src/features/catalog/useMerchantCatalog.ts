@@ -1,11 +1,13 @@
 import {
 ServiceError,
 type CatalogItem,
-type CreateCatalogItemInput,
 type CreateSharedOfferInput,
 type productClient,
 type Session,
 type Store,
+type StockCountInput,
+type StockReceiptInput,
+type StockLotAdjustmentInput,
 type UpdateCatalogItemInput,
 } from "@bthwani/api-client";
 import type { Dispatch,SetStateAction } from "react";
@@ -20,8 +22,18 @@ webStockTransferStorage,
 } from "../inventory/stock-transfer-storage";
 import type { ReadStockHistory,StockInspection } from "../inventory/StockDetailPanel";
 import type { StockLocationActions } from "../inventory/StockTransferPanel";
+import type { StockCountActions } from "../inventory/StockCountPanel";
+import {stockCountSlot} from "../inventory/stock-count-slot";
+import {stockLotSlot} from '../inventory/stock-lot-slot';
+import {shipmentSlot} from '../inventory/shipment-slot';
+import type {ShipmentActions} from '../inventory/StockShipmentsPanel';
+import {purchaseBatchSlot} from '../inventory/purchase-batch-slot';
+import type {PurchaseBatchActions} from '../inventory/PurchaseBatchesPanel';
+import {purchaseOrderSlot} from '../inventory/purchase-order-slot';
+import type {PurchaseActions} from '../inventory/PurchaseOrdersPanel';
+import {stockReceiptSlot} from "../inventory/stock-receipt-slot";
+import type {StockReceivingActions} from "../inventory/StockReceivingPanel";
 import type { CatalogAttempt } from "./catalog-attempt";
-import { reconcileCreatedItem,runCatalogBatch } from "./catalog-attempt";
 import type { OfferUpdateOutcome } from "./OfferEditForm";
 
 type Client = ReturnType<typeof productClient>;
@@ -140,6 +152,273 @@ export function useMerchantCatalog({
       nativeStockTransferEnvironment(nativeApi, nativeIdentity),
     );
   }
+  function countSlot(stockId:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return stockCountSlot(scope,stockId,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return stockCountSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  function receiptSlot(stockId:string,branchId?:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return stockReceiptSlot(scope,stockId,webStockTransferStorage,undefined,branchId);
+    if(!nativeApi||!nativeIdentity)return null;
+    return stockReceiptSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity),branchId);
+  }
+  function stockShipmentSlot(stockId:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return shipmentSlot(scope,stockId,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return shipmentSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  const shipments:ShipmentActions={
+    events:async(itemId,shipmentId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.stockShipmentEvents(session,selected.id,itemId,shipmentId,before);
+    },
+    read:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.stockShipments(session,selected.id,itemId,before);
+    },
+    recovery:(itemId,stockId)=>{
+      const slot=stockShipmentSlot(stockId);
+      if(!slot)return 'unavailable';
+      const saved=slot.read();
+      if(saved&&saved!=='unavailable'&&(saved.storeId!==selected?.id||saved.itemId!==itemId))return 'unavailable';
+      return saved;
+    },
+    submit:async(command)=>{
+      if(!client||!session||!selected||busy||logoutPending||command.storeId!==selected.id||
+       stockDetail?.storeId!==selected.id||stockDetail.itemId!==command.itemId||
+       typeof stockDetail.result!=='object'||stockDetail.result.stockId!==command.stockId)throw new ServiceError(403);
+      const slot=stockShipmentSlot(command.stockId);
+      if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&JSON.stringify(previous)!==JSON.stringify(command))throw new ServiceError(403);
+      if(!previous&&!slot.write(command))throw new StockTransferStorageError();
+      setBusy(true);
+      try{
+       await client.recordStockShipment(session,command.storeId,command.itemId,command.input);
+       const [offers,snapshot]=await Promise.allSettled([client.items(session,command.storeId),client.stockDetail(session,command.storeId,command.itemId)]);
+       if(offers.status==='fulfilled')setItems(offers.value);
+       else setError('سُجّلت حركة الشحنة؛ حدّث المنتجات قبل تعديل المخزون.');
+       if(snapshot.status==='fulfilled')setStockDetail({storeId:command.storeId,itemId:command.itemId,result:snapshot.value});
+       slot.remove(command.input.requestId);
+      }catch(error){
+       if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(command.input.requestId);
+       throw error;
+      }finally{setBusy(false)}
+    }
+  };
+  function batchSlot(){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope||!selected)return null;
+    if(isWeb)return purchaseBatchSlot(scope,selected.id,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return purchaseBatchSlot(scope,selected.id,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  const purchaseBatches:PurchaseBatchActions={
+    suppliers:async after=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.suppliers(session,selected.id,after);
+    },
+    read:async before=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseBatches(session,selected.id,before);
+    },
+    recovery:()=>batchSlot()?.read()??(batchSlot()?null:'unavailable'),
+    submit:async input=>{
+      if(!client||!session||!selected||busy||logoutPending)throw new ServiceError(403);
+      const slot=batchSlot();if(!slot)throw new StockTransferStorageError();
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&JSON.stringify(previous)!==JSON.stringify(input))throw new ServiceError(403);
+      if(!previous&&!slot.write(input))throw new StockTransferStorageError();
+      setBusy(true);
+      try{await client.createPurchaseBatch(session,selected.id,input);slot.remove(input.requestId)}
+      catch(error){if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);throw error}
+      finally{setBusy(false)}
+    }
+  };
+  function purchaseSlot(stockId:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return purchaseOrderSlot(scope,stockId,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return purchaseOrderSlot(scope,stockId,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  function lotSlot(root:string){
+    const scope=client&&session?client.context(session):undefined;
+    if(!scope)return null;
+    if(isWeb)return stockLotSlot(scope,root,webStockTransferStorage);
+    if(!nativeApi||!nativeIdentity)return null;
+    return stockLotSlot(scope,root,nativeStockTransferStorage,nativeStockTransferEnvironment(nativeApi,nativeIdentity));
+  }
+  const purchases:PurchaseActions={
+    lotBalances:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.stockLotBalances(session,selected.id,itemId,before);
+    },
+    lotRecovery:(itemId,root)=>{
+      const slot=lotSlot(root);if(!slot)return 'unavailable';
+      const pending=slot.read();
+      if(!pending||pending==='unavailable')return pending;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:'unavailable';
+    },
+    adjustLot:async(itemId,root,input:StockLotAdjustmentInput)=>{
+      if(!client||!session||!selected||busy||logoutPending||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=='object'||stockDetail.result.stockId!==root)throw new ServiceError(403);
+      const storeId=selected.id,slot=lotSlot(root);if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+      setBusy(true);setError('');
+      try{
+        await client.adjustStockLot(session,storeId,itemId,input);slot.remove(input.requestId);
+        const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
+        if(offers.status==='fulfilled')setItems(offers.value);else setError('سُجّل تعديل الدفعة. حدّث المنتجات قبل تعديل المخزون.');
+        if(snapshot.status==='fulfilled')setStockDetail({storeId,itemId,result:snapshot.value});
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
+    },
+    rejections:async(itemId,orderId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseDeliveryRejections(session,selected.id,itemId,orderId,before);
+    },
+    lots:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseLots(session,selected.id,itemId,before);
+    },
+    searchLots:async(code,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.searchPurchaseLots(session,selected.id,code,before);
+    },
+    suppliers:async(after)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.suppliers(session,selected.id,after);
+    },
+    read:async(itemId,before)=>{
+      if(!client||!session||!selected||logoutPending)throw new ServiceError(403);
+      return client.purchaseOrders(session,selected.id,itemId,before);
+    },
+    recovery:(itemId,stockId)=>{
+      const slot=purchaseSlot(stockId);
+      if(!slot)return 'unavailable';
+      const saved=slot.read();
+      if(saved&&saved!=='unavailable'&&(saved.storeId!==selected?.id||saved.itemId!==itemId))return 'unavailable';
+      return saved;
+    },
+    submit:async(command)=>{
+      if(!client||!session||!selected||busy||logoutPending||command.storeId!==selected.id||
+       stockDetail?.storeId!==selected.id||stockDetail.itemId!==command.itemId||
+       typeof stockDetail.result!=='object'||stockDetail.result.stockId!==command.stockId)throw new ServiceError(403);
+      const slot=purchaseSlot(command.stockId);
+      if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==='unavailable')throw new StockTransferStorageError();
+      if(previous&&JSON.stringify(previous)!==JSON.stringify(command))throw new ServiceError(403);
+      if(!previous&&!slot.write(command))throw new StockTransferStorageError();
+      setBusy(true);
+      try{
+       if(command.kind==='create')await client.createPurchaseOrder(session,command.storeId,command.itemId,command.input);
+       else if(command.kind==='supplier')await client.createSupplier(session,command.storeId,command.input);
+       else if(command.kind==='supplier-status')await client.setSupplierActive(session,command.storeId,command.input.supplierId,command.input.revision,command.input.active);
+       else if(command.kind==='reject')await client.rejectPurchaseDelivery(session,command.storeId,command.itemId,command.orderId,command.input);
+       else if(command.kind==='cancel')await client.cancelPurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
+       else{
+        if(command.lot)await client.receivePurchaseLot(session,command.storeId,command.itemId,command.orderId,{...command.input,...command.lot});
+        else await client.receivePurchaseOrder(session,command.storeId,command.itemId,command.orderId,command.input);
+        const [offers,snapshot]=await Promise.allSettled([client.items(session,command.storeId),client.stockDetail(session,command.storeId,command.itemId)]);
+        if(offers.status==='fulfilled')setItems(offers.value);
+        else setError('سُجّل الاستلام؛ حدّث المنتجات قبل تعديل المخزون.');
+        if(snapshot.status==='fulfilled')setStockDetail({storeId:command.storeId,itemId:command.itemId,result:snapshot.value});
+       }
+       slot.remove(command.input.requestId);
+      }catch(error){
+       if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(command.input.requestId);
+       throw error;
+      }finally{setBusy(false)}
+    }
+  };
+  const stockReceiving:StockReceivingActions={
+    recovery:(itemId,stockId,branchId)=>{
+      const slot=receiptSlot(stockId,branchId);
+      if(!slot)return "unverified";
+      const pending=slot.read();
+      if(pending==="unavailable")return "unavailable";
+      if(!pending)return null;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:"different-offer";
+    },
+    receive:async(itemId,stockId,input:StockReceiptInput)=>{
+      if(!client||!session||!selected||busy||logoutPending||input.stockId!==stockId||
+        stockDetail?.storeId!==selected.id||stockDetail.itemId!==itemId||
+        typeof stockDetail.result!=="object"||stockDetail.result.stockId!==stockId)throw new ServiceError(403);
+      const storeId=selected.id,slot=receiptSlot(stockId,input.branchId);
+      if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==="unavailable")throw new StockTransferStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
+        JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+      setBusy(true);setError("");
+      try{
+        const receipt=await client.receiveStock(session,storeId,itemId,input);
+        slot.remove(input.requestId);
+        const [offers,snapshot]=await Promise.allSettled([client.items(session,storeId),client.stockDetail(session,storeId,itemId)]);
+        if(offers.status==="fulfilled")setItems(offers.value);
+        else setError("سُجّل الاستلام؛ حدّث المنتجات قبل تعديل المخزون.");
+        if(snapshot.status==="fulfilled")setStockDetail({storeId,itemId,result:snapshot.value});
+        return receipt;
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
+    }
+  };
+  const stockCounts:StockCountActions={
+    recovery:(itemId,stockId)=>{
+      const slot=countSlot(stockId);
+      if(!slot)return "unverified";
+      const pending=slot.read();
+      if(pending==="unavailable")return "unavailable";
+      if(!pending)return null;
+      return pending.storeId===selected?.id&&pending.itemId===itemId?pending.input:"different-offer";
+    },
+    count:async(itemId,stockId,input:StockCountInput)=>{
+      if(!client||!session||!selected||busy||logoutPending||input.stockId!==stockId||stockDetail?.storeId!==selected.id||
+        stockDetail.itemId!==itemId||typeof stockDetail.result!=="object"||
+        (!input.branchId&&stockDetail.result.stockId!==stockId))
+        throw new ServiceError(403);
+      const storeId=selected.id,slot=countSlot(stockId);
+      if(!slot)throw new ServiceError(403);
+      const previous=slot.read();
+      if(previous==="unavailable")throw new StockTransferStorageError();
+      if(previous&&(previous.storeId!==storeId||previous.itemId!==itemId||
+        JSON.stringify(previous.input)!==JSON.stringify(input)))throw new ServiceError(403);
+      if(!previous&&!slot.write({storeId,itemId,input}))throw new StockTransferStorageError();
+      setBusy(true);setError("");
+      try{
+        const receipt=await client.countStock(session,storeId,itemId,input);
+        slot.remove(input.requestId);
+        const [offers,snapshot]=await Promise.allSettled([
+          client.items(session,storeId),client.stockDetail(session,storeId,itemId)
+        ]);
+        if(offers.status==="fulfilled")setItems(offers.value);
+        else setError("سُجّل الجرد؛ حدّث المنتجات قبل تعديل المخزون.");
+        if(snapshot.status==="fulfilled")setStockDetail({storeId,itemId,result:snapshot.value});
+        return receipt;
+      }catch(error){
+        if(error instanceof ServiceError&&[400,409].includes(error.status))slot.remove(input.requestId);
+        throw error;
+      }finally{setBusy(false)}
+    }
+  };
   const stockLocations: StockLocationActions = {
     recovery: (itemId, stockId) => {
       const slot = attemptSlot(stockId);
@@ -227,67 +506,6 @@ export function useMerchantCatalog({
       }
     },
   };
-  async function performCatalogCreate(
-    input: CreateCatalogItemInput,
-  ): Promise<"confirmed" | "rejected" | "unknown"> {
-    if (!client || !session || !selected || logoutPending)
-      return "unknown";
-    const scope = client.context(session);
-    if (!scope) {
-      setError("لم يتم تأكيد سياق الحساب. حدّث المتاجر.");
-      return "unknown";
-    }
-    if (
-      !beginCatalogue({ kind: "private", scope, storeId: selected.id, input })
-    )
-      return "unknown";
-    setError("");
-    setNotice("");
-    setStockDetail(null);
-    try {
-      const created = await client.createItem(session, selected.id, input);
-      rememberCatalogue(null);
-      setItems((rows) => reconcileCreatedItem(rows, created));
-      setNotice("تمت إضافة المنتج.");
-      return "confirmed";
-    } catch (e) {
-      if (e instanceof ServiceError && e.status === 400) {
-        rememberCatalogue(null);
-        setError("تحقق من بيانات المنتج.");
-        return "rejected";
-      }
-      if (e instanceof ServiceError && e.status === 409) {
-        setError(
-          "تعارض في الطلب. قد تكون نتيجة المحاولة السابقة موجودة؛ تحقّق من القائمة قبل إنشاء طلب آخر.",
-        );
-        try {
-          setItems(await client.items(session, selected.id));
-        } catch {}
-        return "unknown";
-      }
-      setError(explain(e));
-      return "unknown";
-    }
-  }
-  async function createCatalogItem(input: CreateCatalogItemInput) {
-    if (busy) return "unknown" as const;
-    setBusy(true);
-    try { return await performCatalogCreate(input); }
-    finally { setBusy(false); }
-  }
-  // Each row uses the existing immutable creation receipt. Stop at the first
-  // unconfirmed result and keep that exact command in the recovery slot.
-  async function createCatalogBatch(
-    inputs: readonly CreateCatalogItemInput[],
-    confirmed: (input: CreateCatalogItemInput) => void,
-  ): Promise<"confirmed" | "rejected" | "unknown"> {
-    if (busy || logoutPending || !client || !session || !selected || inputs.length > 100)
-      return "unknown";
-    setBusy(true);
-    try {
-      return await runCatalogBatch(inputs,performCatalogCreate,confirmed);
-    } finally { setBusy(false); }
-  }
   async function createSharedOffer(
     itemId: number,
     input: CreateSharedOfferInput,
@@ -412,12 +630,21 @@ export function useMerchantCatalog({
       setBusy(false);
     }
   }
+  async function refreshSharedCatalogue(){
+    if(!client||!session||!selected)throw new ServiceError(403);
+    setItems(await client.items(session,selected.id));
+    setNotice("تم تحديث الكتالوج.");
+  }
   return {
+    refreshSharedCatalogue,
     loadStock,
     stockHistory,
     stockLocations,
-    createCatalogItem,
-    createCatalogBatch,
+    stockCounts,
+    stockReceiving,
+    purchases,
+    purchaseBatches,
+    shipments,
     createSharedOffer,
     updateCatalogItem,
   };

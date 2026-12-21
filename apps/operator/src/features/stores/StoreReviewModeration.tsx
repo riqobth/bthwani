@@ -16,11 +16,11 @@ export function StoreReviewModeration({client,session,onUnauthorized,onForbidden
    if(seq.current!==n)return;
    if(e instanceof ServiceError&&e.status===401)onUnauthorized();
    else if(e instanceof ServiceError&&e.status===403)onForbidden();
-   else setError('تعذّر تحميل مراجعات المتاجر.');
+   else setError('تعذّر تحميل تقييمات المتاجر.');
   });
   return ()=>{seq.current++};
  },[client,session,before,version,onUnauthorized,onForbidden]);
- return <Card title="مراجعة محتوى المتاجر"><Space orientation="vertical" style={{width:'100%'}}>
+ return <Card title="تقييمات المتاجر"><Space orientation="vertical" style={{width:'100%'}}>
   <Button onClick={()=>setVersion(v=>v+1)}>تحديث المراجعات</Button>
   {error?<Alert type="error" title={error}/>:null}
   {notice?<Typography.Text role="status">{notice}</Typography.Text>:null}

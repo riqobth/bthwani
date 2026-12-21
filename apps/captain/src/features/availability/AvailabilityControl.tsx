@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useWindowDimensions} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
-import {Button,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Button,Body,Card,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Commit} from '@bthwani/ui-expo/delivery-board';
 export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:number;revision:string;busy:boolean;commit:Commit}){
@@ -15,11 +15,14 @@ export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:numb
    return duration?'تم تحديث فترة التوفر.':'تم إيقاف العروض الجديدة.';
   },'تغيّر التوفر. راجع الحالة المحدّثة ثم أعد المحاولة.');
  }
- return <Stack padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border" gap="md">
+ return <Card gap="md">
   <Stack flexDirection={narrow?"column":"row"} alignItems={narrow?"stretch":"center"} gap="md">
    <Feather name={minutes?'radio':'pause-circle'} size={26} color={minutes?t.success:t.muted}/>
    <Stack flex={narrow?undefined:1} gap="xs">
-    <Body emphasis="strong" color={minutes?'success':'text'}>{minutes?'متاح لاستقبال العروض':'استقبال العروض متوقف'}</Body>
+    <Row gap="xs" alignItems="center" flexWrap="wrap">
+     <Badge tone={minutes?'success':'neutral'}>{minutes?'متاح الآن':'متوقف'}</Badge>
+     <Body emphasis="strong" color={minutes?'success':'text'}>{minutes?'متاح لاستقبال العروض':'استقبال العروض متوقف'}</Body>
+    </Row>
     <Body color="muted">{minutes?'الوقت المتبقي '+minutes+' دقيقة':'يمكنك تحديد مدة لاستقبال عروض جديدة.'}</Body>
    </Stack>
    <Button compact variant={minutes?'secondary':'primary'} expanded={!minutes?choosing:undefined} disabled={busy} onPress={()=>minutes?update(0):setChoosing(!choosing)}>{minutes?'إيقاف':'تفعيل التوفر'}</Button>
@@ -33,5 +36,5 @@ export function AvailabilityControl({minutes,revision,busy,commit}:{minutes:numb
    </Row>
   </Stack>:null}
   <Body color="muted">تستمر المهام المقبولة عند إيقاف العروض.</Body>
- </Stack>;
+ </Card>;
 }

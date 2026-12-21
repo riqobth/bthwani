@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {parseIntegerInput,type Order,type ReturnCondition,type ReturnInspectionInput} from '@bthwani/api-client';
-import {Body,Button,Field,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Body,Button,Card,Field,Row,Stack} from '@bthwani/ui-expo/components';
 
 const conditions:Record<ReturnCondition,string>={
  damaged:'تالف',different_item:'صنف مختلف',apparently_intact:'سليم ظاهريًا',inconclusive:'تعذّر تحديد الحالة',
@@ -15,9 +15,9 @@ export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:bo
  const quantity=line?parseIntegerInput(input,1,line.quantity):null;
  const report=order.afterDeliveryReview;
  if(!report?.acknowledgedAt||report.reason==='missing_item')return null;
- return <Stack gap="sm" padding="sm" borderWidth={1} borderColor="border" radius="medium">
+ return <Card gap="sm" padding="md">
   <Body emphasis="strong">استلام المرتجع وفحصه</Body>
-  <Body>سجّل الكمية التي استلمتها فعليًا. التسجيل لا يعيدها إلى المخزون ولا يقرّ استردادًا.</Body>
+  <Body color="muted">سجّل الكمية التي استلمتها فعليًا. التسجيل لا يعيدها إلى المخزون ولا يقرّ استردادًا.</Body>
   {order.items.map(item=>{
    const record=order.returnedItems?.find(row=>row.itemId===item.itemId);
    return <Stack key={item.itemId} gap="xs">
@@ -25,7 +25,10 @@ export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:bo
      onPress={()=>{setSelected(item.itemId);setInput('');setCondition(undefined)}}>
      {item.title} · {item.quantity} {item.unit}
     </Button>
-    {record?<Body role="status">{item.title}: استُلم {record.quantity} {item.unit}{record.condition?' · '+conditions[record.condition]:' · بانتظار الفحص'}</Body>:null}
+    {record?<Row gap="xs" alignItems="center" flexWrap="wrap">
+     <Body role="status">{item.title}: استُلم {record.quantity} {item.unit}</Body>
+     <Badge tone={record.condition?'success':'warning'}>{record.condition?conditions[record.condition]:'بانتظار الفحص'}</Badge>
+    </Row>:null}
    </Stack>;
   })}
   {line&&!received?<Stack gap="sm">
@@ -40,5 +43,5 @@ export function ReturnInspectionPanel({order,busy,onRecord}:{order:Order;busy:bo
     onPress={()=>setCondition(value)}>{conditions[value]}</Button>)}
    <Button disabled={busy||!condition} onPress={()=>{if(condition)onRecord(line.itemId,{action:'inspect',condition})}}>حفظ نتيجة الفحص</Button>
   </Stack>:null}
- </Stack>;
+ </Card>;
 }

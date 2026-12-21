@@ -36,8 +36,16 @@ func TestDecodeCreateOrder(t *testing.T) {
 	if got, _, _, ok = decodeCreateOrder(strings.NewReader(legacyDelivery)); !ok || got.DeliverySource != nil {
 		t.Fatalf("legacy delivery without a source must retain the Store Captain default: (%+v, %v)", got, ok)
 	}
+	cashDelivery := strings.Replace(validDelivery, `"items":`, `"paymentMode":"cash","items":`, 1)
+	if got, _, _, ok = decodeCreateOrder(strings.NewReader(cashDelivery)); !ok || got.PaymentMode == nil || string(*got.PaymentMode) != "cash" {
+		t.Fatalf("valid platform cash delivery rejected: (%+v, %v)", got, ok)
+	}
 
 	invalid := []string{
+		strings.Replace(cashDelivery, `"bthwani"`, `"store"`, 1),
+		strings.Replace(cashDelivery, `"cash"`, `"unknown"`, 1),
+		strings.Replace(cashDelivery, `"cash"`, `42`, 1),
+		strings.Replace(validPickup, `"items":`, `"paymentMode":"cash","items":`, 1),
 		`{}`,
 		valid + `{}`,
 		strings.Replace(valid, `"items":`, `"extra":1,"items":`, 1),
@@ -244,5 +252,36 @@ func TestPickupSelectionMustMatchCommittedLocation(t *testing.T) {
 	input.PickupSelection = nil
 	if matchesOffers(input, order) {
 		t.Fatal("checkout replay silently dropped the pickup branch")
+	}
+}
+
+func TestCouponCodeMustMatchAppliedCoupon(t *testing.T) {
+	raw := `{"requestId":"21e00000-0000-4000-8000-000000000001","storeId":7,"couponCode":"save10","items":[{"itemId":8,"quantity":1}]}`
+	input, _, _, ok := decodeCreateOrder(strings.NewReader(raw))
+	if !ok || input.CouponCode == nil || *input.CouponCode != "SAVE10" {
+		t.Fatal("expected normalized uppercase coupon code")
+	}
+	for _, invalid := range []string{
+		strings.Replace(raw, `"save10"`, `"ab"`, 1),
+		strings.Replace(raw, `"save10"`, `"bad code!"`, 1),
+	} {
+		if _, _, _, ok := decodeCreateOrder(strings.NewReader(invalid)); ok {
+			t.Fatal("accepted invalid coupon code")
+		}
+	}
+	order := httpapi.Order{TotalMinor: 900}
+	if err := attachAppliedCoupon(&order, []byte(`{"code":"SAVE10","title":"خصم","fundingSource":"merchant","discountType":"percent_bps","discountValue":1000,"subtotalMinor":1000,"discountMinor":100,"finalTotalMinor":900}`)); err != nil {
+		t.Fatalf("unexpected error attaching coupon: %v", err)
+	}
+	if !matchesOffers(input, order) {
+		t.Fatal("matching coupon was rejected")
+	}
+	order.AppliedCoupon.Code = "OTHER"
+	if matchesOffers(input, order) {
+		t.Fatal("mismatched coupon was accepted")
+	}
+	order.AppliedCoupon = nil
+	if matchesOffers(input, order) {
+		t.Fatal("missing applied coupon was accepted when input requested one")
 	}
 }

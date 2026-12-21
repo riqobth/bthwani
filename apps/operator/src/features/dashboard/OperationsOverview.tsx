@@ -4,6 +4,7 @@ import type {ColumnsType} from 'antd/es/table';
 import type {StoreSubmission,productClient,Session} from '@bthwani/api-client';
 import {controlMetrics,spacing} from '@bthwani/design-tokens';
 import {OperatorIcon} from '../../ui/OperatorIcon';
+import {OrderAttention} from './OrderAttention';
 import {matchesOperatorSearch,operatorSearchText} from '../../ui/navigation-search';
 
 type Client=ReturnType<typeof productClient>;
@@ -11,9 +12,9 @@ type Orders=Awaited<ReturnType<Client['operatorUnsettledOrders']>>;
 type Cases=Awaited<ReturnType<Client['supportCases']>>;
 const session:Session={mode:'browser'};
 
-export function OperationsOverview({client,submissions,loading,onNavigate,onReload,storeTarget}:{
- client:Client;submissions:StoreSubmission[];loading:boolean;onNavigate:(key:string,caseId?:number)=>void;
- onReload:()=>Promise<void>;storeTarget?:{id:number};
+export function OperationsOverview({client,submissions,loading,queueFailed,onNavigate,onReload,storeTarget,active,onUnauthorized}:{
+ client:Client;submissions:StoreSubmission[];loading:boolean;queueFailed:boolean;onNavigate:(key:string,caseId?:number)=>void;
+ onReload:()=>Promise<void>;storeTarget?:{id:number};active:boolean;onUnauthorized:()=>void;
 }){
  const [query,setQuery]=useState('');
  const [exactStore,setExactStore]=useState<number>();
@@ -21,6 +22,9 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  const [orders,setOrders]=useState<Orders|null>(null);
  const [cases,setCases]=useState<Cases|null>(null);
  const [captains,setCaptains]=useState<number|null>(null);
+ const [activeParcels,setActiveParcels]=useState<number|null>(null);
+ const [activeRides,setActiveRides]=useState<number|null>(null);
+ const [publishedBanners,setPublishedBanners]=useState<number|null>(null);
  const [failed,setFailed]=useState(false);
  const [refresh,setRefresh]=useState(0);
  const [reading,setReading]=useState(true);
@@ -28,13 +32,23 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  useEffect(()=>{
   let current=true;
   setReading(true);setFailed(false);
-  void Promise.allSettled([client.operatorUnsettledOrders(session),client.supportCases(session,true,undefined,'open'),client.operatorCaptains(session)])
-   .then(([o,s,c])=>{
+  void Promise.allSettled([
+   client.operatorUnsettledOrders(session),
+   client.supportCases(session,true,undefined,'open'),
+   client.operatorCaptains(session),
+   client.operatorParcels(session),
+   client.operatorRides(session),
+   client.operatorBanners(session),
+  ])
+   .then(([o,s,c,p,r,b])=>{
     if(!current)return;
     setOrders(o.status==='fulfilled'?o.value:null);
     setCases(s.status==='fulfilled'?s.value:null);
     setCaptains(c.status==='fulfilled'?c.value.filter(x=>x.active).length:null);
-    setFailed([o,s,c].some(x=>x.status==='rejected'));setReading(false);
+    setActiveParcels(p.status==='fulfilled'?p.value.filter(x=>x.status!=='delivered'&&x.status!=='cancelled').length:null);
+    setActiveRides(r.status==='fulfilled'?r.value.filter(x=>x.status!=='completed'&&x.status!=='cancelled').length:null);
+    setPublishedBanners(b.status==='fulfilled'?b.value.filter(x=>x.status==='published').length:null);
+    setFailed([o,s,c,p,r,b].some(x=>x.status==='rejected'));setReading(false);
    });
   return ()=>{current=false};
  },[client,refresh]);
@@ -50,21 +64,24 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
  const orderRows=(orders??[]).filter(o=>!q||matchesOperatorSearch(q,[o.orderId,o.storeId]));
  const metrics=[
   {label:'طلبات بانتظار التسوية',value:orders?.length,icon:'ledger',target:'ledger'},
-  {label:'متاجر بانتظار المراجعة',value:submissions.length,icon:'stores',target:'stores'},
+  {label:'متاجر بانتظار المراجعة',value:queueFailed?null:submissions.length,icon:'stores',target:'stores'},
   {label:'حسابات كباتن نشطة',value:captains,icon:'captains',target:'captains'},
   {label:'حالات دعم مفتوحة',value:cases?cases.items.length+(cases.more?'+':''):null,icon:'support',target:'support'},
+  {label:'طرود مستقلة نشطة',value:activeParcels,icon:'catalog',target:'logistics'},
+  {label:'رحلات ركاب نشطة',value:activeRides,icon:'geography',target:'mobility'},
+  {label:'لافتات واجهة منشورة',value:publishedBanners,icon:'overview',target:'content-banners'},
  ] as const;
  const orderColumns:ColumnsType<Orders[number]>=[
   {title:'رقم الطلب',dataIndex:'orderId',render:id=><Typography.Text strong>#{id}</Typography.Text>},
   {title:'المتجر',dataIndex:'storeId',render:id=><span><OperatorIcon name="stores" size={16}/> #{id}</span>},
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار التسوية</Tag>},
-  {title:'الإجراء',render:()=> <Button size="small" onClick={()=>onNavigate('ledger')}>عرض الدفتر</Button>},
+  {title:'الإجراء',render:(_,order)=> <Button size="small" onClick={()=>onNavigate('ledger',order.orderId)}>عرض الدفتر</Button>},
  ];
  const storeColumns:ColumnsType<StoreSubmission>=[
   {title:'المتجر',dataIndex:'name',render:(name,s)=><div><Typography.Text strong>{name}</Typography.Text><div>{s.city}</div></div>},
   {title:'رقم المتجر',dataIndex:'id',render:id=>'#'+id},
   {title:'الحالة',render:()=> <Tag color="warning">بانتظار المراجعة</Tag>},
-  {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض القائمة</Button>},
+  {title:'الإجراء',render:(_,s)=> <Button size="small" onClick={()=>onNavigate('stores',s.id)}>عرض المتجر</Button>},
  ];
  return <div className="operator-overview">
   <div className="operator-metrics">
@@ -78,20 +95,21 @@ export function OperationsOverview({client,submissions,loading,onNavigate,onRelo
    </Card>)}
   </div>
   {failed?<Alert type="warning" showIcon title="تعذّر تحميل بعض المؤشرات." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:null}
+  <OrderAttention client={client} onNavigate={onNavigate} active={active} refresh={refresh} onUnauthorized={onUnauthorized}/>
   <div className="operator-overview-grid">
    <Card className="operator-overview-table" styles={{body:{minWidth:0}}}>
     <div className="operator-overview-toolbar">
      <div className="operator-filter-group">
       <Button type={filter==='orders'?'primary':'default'} onClick={()=>{setFilter('orders');changeQuery('')}}>تسوية الطلبات</Button>
       <Button type={filter==='stores'?'primary':'default'} onClick={()=>{setFilter('stores');changeQuery('')}}>مراجعة المتاجر</Button>
-      <Button aria-label="تحديث مركز العمليات" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
+      <Button aria-label="تحديث الرئيسية" icon={<OperatorIcon name="refresh" size={17}/>} loading={reading} onClick={reload}/>
      </div>
      <Input prefix={<OperatorIcon name="search" size={17}/>} value={query} allowClear
       onChange={e=>changeQuery(e.target.value)} placeholder={filter==='orders'?'رقم الطلب أو المتجر':'اسم المتجر أو المدينة'} aria-label="البحث في القائمة"/>
     </div>
     {filter==='orders'&&orders===null&&!reading?<Alert type="warning" title="تعذّر تحميل طلبات التسوية." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:filter==='orders'?<Table rowKey="orderId" columns={orderColumns} dataSource={orderRows} loading={reading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد طلبات بانتظار التسوية'}/>}}/>:
-     <Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
+     queueFailed?<Alert type="warning" title="تعذر تحميل طلبات مراجعة المتاجر." action={<Button onClick={reload}>إعادة المحاولة</Button>}/>:<Table rowKey="id" columns={storeColumns} dataSource={storeRows} loading={loading} scroll={{x:520}}
       pagination={{pageSize:8,hideOnSinglePage:true}} locale={{emptyText:<Empty description={q?'لا توجد نتائج':'لا توجد متاجر بانتظار المراجعة'}/>}}/>}
    </Card>
    <Card title="حالات الدعم المفتوحة" className="operator-overview-side">

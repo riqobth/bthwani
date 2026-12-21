@@ -11,6 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const approveCustomerParcelQuote = `-- name: ApproveCustomerParcelQuote :one
+SELECT logistics.approve_customer_parcel_quote($1::uuid,$2::bigint,
+ $3::bigint)::jsonb AS result
+`
+
+type ApproveCustomerParcelQuoteParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+}
+
+func (q *Queries) ApproveCustomerParcelQuote(ctx context.Context, arg ApproveCustomerParcelQuoteParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, approveCustomerParcelQuote, arg.Subject, arg.TargetID, arg.ExpectedRevision)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const cancelCustomerParcel = `-- name: CancelCustomerParcel :one
 SELECT logistics.cancel_customer_parcel(
     $1::uuid,
@@ -27,6 +45,45 @@ type CancelCustomerParcelParams struct {
 
 func (q *Queries) CancelCustomerParcel(ctx context.Context, arg CancelCustomerParcelParams) ([]byte, error) {
 	row := q.db.QueryRow(ctx, cancelCustomerParcel, arg.Subject, arg.TargetID, arg.ExpectedRevision)
+	var parcel []byte
+	err := row.Scan(&parcel)
+	return parcel, err
+}
+
+const captainListParcels = `-- name: CaptainListParcels :one
+SELECT logistics.captain_list_parcels($1::uuid)::jsonb AS parcels
+`
+
+func (q *Queries) CaptainListParcels(ctx context.Context, subject pgtype.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainListParcels, subject)
+	var parcels []byte
+	err := row.Scan(&parcels)
+	return parcels, err
+}
+
+const captainTransitionParcel = `-- name: CaptainTransitionParcel :one
+SELECT logistics.captain_transition_parcel(
+    $1::uuid,
+    $2::bigint,
+    $3::bigint,
+    $4::text
+)::jsonb AS parcel
+`
+
+type CaptainTransitionParcelParams struct {
+	Subject          pgtype.UUID
+	TargetID         int64
+	ExpectedRevision int64
+	Action           string
+}
+
+func (q *Queries) CaptainTransitionParcel(ctx context.Context, arg CaptainTransitionParcelParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, captainTransitionParcel,
+		arg.Subject,
+		arg.TargetID,
+		arg.ExpectedRevision,
+		arg.Action,
+	)
 	var parcel []byte
 	err := row.Scan(&parcel)
 	return parcel, err
@@ -111,13 +168,14 @@ func (q *Queries) OperatorListParcels(ctx context.Context) ([]byte, error) {
 }
 
 const operatorUpdateParcel = `-- name: OperatorUpdateParcel :one
-SELECT logistics.operator_update_parcel(
+SELECT logistics.operator_update_parcel_expiry(
     $1::bigint,
     $2::bigint,
     $3::text,
     $4::bigint,
     $5::text,
-    $6::text
+    $6::text,
+    $7::timestamptz
 )::jsonb AS parcel
 `
 
@@ -128,6 +186,7 @@ type OperatorUpdateParcelParams struct {
 	QuoteMinor       pgtype.Int8
 	QuoteCurrency    pgtype.Text
 	OperatorNote     string
+	QuoteExpiresAt   pgtype.Timestamptz
 }
 
 func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdateParcelParams) ([]byte, error) {
@@ -138,6 +197,7 @@ func (q *Queries) OperatorUpdateParcel(ctx context.Context, arg OperatorUpdatePa
 		arg.QuoteMinor,
 		arg.QuoteCurrency,
 		arg.OperatorNote,
+		arg.QuoteExpiresAt,
 	)
 	var parcel []byte
 	err := row.Scan(&parcel)

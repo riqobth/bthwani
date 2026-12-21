@@ -71,6 +71,7 @@ async function run(){
    await p.getByText('المهمة الحالية',{exact:true}).waitFor();
    await assertCanvas(p,destination(p,'المهمة'),width===320?'dark':'light');
    if(width===320){
+    await destination(p,'المزيد').click();
     await destination(p,'سجل المهام').click();
     const back=p.getByRole('button',{name:'العودة إلى المهمة',exact:true});
     const box=await back.boundingBox();
@@ -79,8 +80,13 @@ async function run(){
     await p.keyboard.press('Enter');
     await destination(p,'المهمة').and(p.locator('[aria-pressed="true"]')).waitFor();
    }
+   if(width===320)await destination(p,'المزيد').click();
    await destination(p,'الحساب').waitFor();
    await destination(p,'الحساب').click();
+   if(width===320){
+    await destination(p,'المزيد').and(p.locator('[aria-pressed="true"]')).waitFor();
+    await destination(p,'المزيد').click();
+   }
    await destination(p,'الحساب').and(p.locator('[aria-pressed="true"]')).waitFor();
    if(width===1200){
     await p.waitForURL(url=>url.searchParams.get('page')==='account');

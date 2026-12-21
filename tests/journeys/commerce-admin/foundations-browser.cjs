@@ -1,3 +1,4 @@
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -8,8 +9,9 @@ async function verify(){
  const [origin,merchant,customer,operator,storeId,itemId]=JSON.parse(readFileSync(0,'utf8'));
  const browser=await launchBrowser();
  const coverage=new BrowserCoverage();
- const open=async(role,credentials,route)=>{
+ const open=async(role,credentials,route,observe=()=>{})=>{
   const page=await browser.newPage({viewport:{width:role==='merchant'||role==='operator'?1280:390,height:850}});
+  observe(page);
   await serveFixtureRole(page,origin,role);
   await coverage.start(page,role,origin);
   await page.goto(origin+route);
@@ -19,14 +21,74 @@ async function verify(){
   return page;
  };
  try{
-  const seller=await open('merchant',merchant,'/');
+  const merchantReads=[];
+  const seller=await open('merchant',merchant,'/',page=>page.on('request',request=>{
+   const path=new URL(request.url()).pathname;
+   if(request.method()==='GET'&&/\/stores\/\d+\/(coupons|staff)$/.test(path))merchantReads.push(path);
+  }));
   const click=(page,name)=>page.getByRole('button',{name,exact:true}).click();
-  await click(seller,'العروض والكوبونات');
+  await seller.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor();
+  assert.deepEqual(merchantReads,[],'Inactive Merchant sections must not load');
+  const couponsRead=seller.waitForResponse(response=>response.request().method()==='GET'&&/\/stores\/\d+\/coupons$/.test(new URL(response.url()).pathname));
+  await openMerchantSection(seller,'التسويق');
+  await couponsRead;
+  assert.equal(merchantReads.filter(path=>path.endsWith('/staff')).length,0,'Opening coupons must not load staff');
   await seller.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم واجهة تجريبي');
   await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('١٠');
   await click(seller,'إنشاء الكوبون');
   await seller.getByText('تم إنشاء الكوبون BROWSER10 بنجاح.',{exact:true}).waitFor();
+  await seller.getByLabel('رمز الكوبون',{exact:true}).fill('FUTURE10');
+  await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم مجدول');
+  await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('10');
+  await click(seller,'جدولة الكوبون اختياريًا');
+  await click(seller,'البدء غدًا');
+  await seller.getByLabel('تاريخ توقف الكوبون',{exact:true}).fill('1900-01-01');
+  await click(seller,'إنشاء الكوبون');
+  await seller.getByText('راجع تواريخ العرض. يجب أن ينتهي بعد البداية وفي وقت لاحق.',{exact:true}).waitFor();
+  await click(seller,'التوقف بعد أسبوع');
+  const scheduledResponse=seller.waitForResponse(r=>r.request().method()==='POST'&&/\/stores\/\d+\/coupons$/.test(new URL(r.url()).pathname));
+  await click(seller,'إنشاء الكوبون');
+  const scheduled=await scheduledResponse;
+  assert.equal(scheduled.status(),201);
+  const scheduledInput=scheduled.request().postDataJSON();
+  assert.ok(Date.parse(scheduledInput.startsAt)>Date.now());
+  assert.equal(Date.parse(scheduledInput.expiresAt)-Date.parse(scheduledInput.startsAt),7*86400000);
+  await seller.getByText('FUTURE10',{exact:true}).locator('..').getByText('مجدول',{exact:true}).waitFor();
+  const futureCard=seller.getByTestId('merchant-coupon-FUTURE10');
+  await futureCard.getByRole('button',{name:'تعديل الموعد',exact:true}).click();
+  const scheduleEditor=futureCard.getByTestId('coupon-schedule-editor');
+  await scheduleEditor.getByLabel('تاريخ توقف الكوبون',{exact:true}).fill('2090-12-31');
+  const schedulePath=/\/stores\/\d+\/coupons\/\d+\/schedule$/;
+  let scheduleWrites=0,scheduleResult;
+  await seller.route(schedulePath,async route=>{
+   scheduleWrites++;
+   const response=await route.fetch();assert.equal(response.status(),200);
+   scheduleResult=await response.json();await route.abort();
+  });
+  await scheduleEditor.getByRole('button',{name:'مراجعة الموعد',exact:true}).click();
+  await scheduleEditor.getByRole('button',{name:'تأكيد تعديل الموعد',exact:true}).click();
+  await scheduleEditor.waitFor({state:'hidden'});
+  assert.equal(scheduleWrites,1);
+  assert.equal(Date.parse(scheduleResult.expiresAt),Date.parse('2090-12-30T21:00:00Z'));
+  await seller.unroute(schedulePath);
+  console.log('PASS coupon schedule correction recovers a lost response without another write');
+  await seller.getByLabel('رمز الكوبون',{exact:true}).fill('LOST10');
+  await seller.getByLabel('عنوان العرض',{exact:true}).fill('خصم مستعاد');
+  await seller.getByLabel('نسبة الخصم (%)',{exact:true}).fill('10');
+  const couponPath=/\/stores\/\d+\/coupons$/;
+  let creates=0;
+  await seller.route(couponPath,async route=>{
+    if(route.request().method()!=='POST')return route.continue();
+    creates++;
+    const result=await route.fetch();
+    assert.equal(result.status(),201);
+    await route.abort();
+  });
+  await click(seller,'إنشاء الكوبون');
+  await seller.getByText('وجدنا الكوبون LOST10 بالبيانات نفسها. لم نرسل طلب إنشاء آخر.',{exact:true}).waitFor();
+  assert.equal(creates,1);
+  await seller.unroute(couponPath);
 
   const buyer=await open('customer',customer,'/?account=1');
   await buyer.getByRole('button',{name:'تسجيل الخروج',exact:true}).waitFor();
@@ -36,10 +98,13 @@ async function verify(){
   await coverage.start(buyer,'customer',origin);
   await buyer.goto(origin+'/store/'+storeId);
   await buyer.getByTestId('market-offer-'+itemId).getByRole('button',{name:/^إضافة /}).click();
+  await buyer.getByLabel('رمز الكوبون',{exact:true}).fill('FUTURE10');
+  await click(buyer,'تحقق من الكوبون');
+  await buyer.getByText('لم يبدأ وقت استخدام هذا الكوبون بعد.',{exact:true}).waitFor();
   await buyer.getByLabel('رمز الكوبون',{exact:true}).fill('BROWSER10');
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('كوبون صالح: خصم واجهة تجريبي',{exact:true}).waitFor();
-  await buyer.getByText(/معاينة فقط ولا يُخصم تلقائيًا/).waitFor();
+  await buyer.getByText(/سيُطبَّق الخصم تلقائيًا عند تأكيد الطلب/).waitFor();
   assert.equal(orderWrites,0);
 
   const previewPath='/public/stores/'+storeId+'/coupons/validate';
@@ -77,19 +142,19 @@ async function verify(){
   console.log('PASS coupon preview discards the old basket after a quantity change and retries a reading failure');
 
   const otherTab=await open('merchant',merchant,'/');
-  await click(otherTab,'العروض والكوبونات');
-  await click(otherTab,'إيقاف');
+  await openMerchantSection(otherTab,'التسويق');
+  await otherTab.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).click();
   await otherTab.getByText('تم إيقاف الكوبون BROWSER10.',{exact:true}).waitFor();
   const stale=seller.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/state')&&r.request().method()==='POST');
-  await click(seller,'إيقاف');
+  await seller.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).click();
   assert.equal((await stale).status(),409);
   await seller.getByText('تغيّرت حالة الكوبون. تم تحديث القائمة.',{exact:true}).waitFor({timeout:5000});
-  await seller.getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
+  await seller.getByTestId('merchant-coupon-BROWSER10').getByRole('button',{name:'إيقاف',exact:true}).waitFor({state:'hidden'});
   await click(buyer,'تحقق من الكوبون');
   await buyer.getByText('هذا الكوبون متوقف حاليًا.',{exact:true}).waitFor();
   assert.equal(orderWrites,0);
 
-  await click(seller,'الموظفون');
+  await openMerchantSection(seller,'الموظفون');
   await seller.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
   await click(seller,'حفظ صلاحية الموظف');
   await seller.getByText(/تم حفظ صلاحية «.+» للموظف #2\./).waitFor();
@@ -97,7 +162,7 @@ async function verify(){
   await click(seller,'إلغاء');
   await seller.getByRole('button',{name:'سحب الصلاحية',exact:true}).waitFor();
   await click(seller,'سحب الصلاحية');
-  await click(otherTab,'الموظفون');
+  await openMerchantSection(otherTab,'الموظفون');
   await otherTab.getByLabel('رقم الشخص (الموظف)',{exact:true}).fill('٢');
   await click(otherTab,'مدير متجر');
   await click(otherTab,'حفظ صلاحية الموظف');
@@ -144,6 +209,80 @@ async function verify(){
   await click(captain,'تحديث الحالة');
   await captain.getByText('موثقة',{exact:true}).waitFor();
   console.log('PASS Captain vehicle revision resets rejection and Operator verification reaches the owner');
+
+  const docs=captain.getByTestId('captain-vehicle-documents-panel');
+  assert.equal(await docs.count(),1,'Only the active Captain route renders vehicle documents');
+  await docs.getByText('التأمين',{exact:true}).click();
+  await docs.getByLabel('رقم الوثيقة',{exact:true}).fill('INS-FLEET');
+  await docs.getByRole('button',{name:'حفظ الوثيقة',exact:true}).click();
+  await docs.getByText(/تم حفظ «التأمين»/).waitFor();
+  await click(review,'تحديث الوثائق');
+  const insurance=review.getByRole('row').filter({has:review.getByText('INS-FLEET',{exact:true})});
+  await insurance.getByText('FLEET77',{exact:true}).waitFor();
+  await insurance.getByRole('button',{name:'اعتماد',exact:true}).click();
+  await insurance.getByText('موثقة',{exact:true}).waitFor();
+  await insurance.getByRole('button',{name:'رفض',exact:true}).click();
+  const documentDialog=review.getByRole('dialog');
+  await documentDialog.getByPlaceholder(/سبب/).fill('مراجعة قديمة');
+  await captain.getByLabel('رقم اللوحة',{exact:true}).fill('FLEET88');
+  const refreshedDocs=captain.waitForResponse(r=>new URL(r.url()).pathname==='/captain/vehicle/documents'&&r.request().method()==='GET');
+  await click(captain,'تحديث بيانات المركبة');
+  assert.equal((await refreshedDocs).status(),200);
+  await docs.getByText(/التأمين.*قيد المراجعة/).waitFor();
+  await docs.getByText(/التأمين.*قيد المراجعة/).click();
+  await docs.getByText('النسخة #3',{exact:true}).waitFor();
+  await documentDialog.getByRole('button',{name:'تأكيد الرفض',exact:true}).click();
+  await review.getByText('تغيّرت بيانات الوثيقة. تم تحديث القائمة.',{exact:true}).waitFor();
+  await insurance.getByText('بانتظار المراجعة',{exact:true}).waitFor();
+  await insurance.getByText('FLEET88',{exact:true}).waitFor();
+  console.log('PASS Vehicle change refreshes Captain documents and rejects stale Operator review');
+
+  const inspections=captain.getByTestId('captain-vehicle-inspections');
+  await inspections.getByRole('button',{name:'توجد ملاحظات',exact:true}).click();
+  await inspections.getByLabel('ملاحظات الفحص',{exact:true}).fill('صوت عند الفرملة');
+  const inspectionRequests=[];
+  captain.on('request',request=>{
+   if(new URL(request.url()).pathname==='/captain/vehicle/inspections'&&request.method()==='POST')
+    inspectionRequests.push(request.postDataJSON().requestId);
+  });
+  const inspectionRoute=async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   const response=await route.fetch();
+   assert.equal(response.status(),200);
+   await route.abort('failed');
+  };
+  await captain.route('**/captain/vehicle/inspections',inspectionRoute);
+  await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).click();
+  await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).waitFor();
+  await captain.unroute('**/captain/vehicle/inspections',inspectionRoute);
+  await coverage.checkpoint(captain);await captain.reload();
+  await inspections.getByRole('button',{name:'إعادة إرسال التقرير',exact:true}).click();
+  await inspections.getByText(/تم تسجيل تقرير الفحص\./).waitFor();
+  assert.equal(inspectionRequests.length,2);
+  assert.equal(inspectionRequests[0],inspectionRequests[1]);
+  await click(review,'عرض التقارير');
+  await review.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await captain.evaluate(()=>sessionStorage.setItem('bthwani.captain-inspection.3.v1','{'));
+  await coverage.checkpoint(captain);await captain.reload();
+  await inspections.getByText('تعذر استعادة الطلب المعلق.',{exact:true}).waitFor();
+  await inspections.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'مسح المسودة التالفة',exact:true}).click();
+  await inspections.getByRole('button',{name:'تأكيد مسح المسودة التالفة',exact:true}).click();
+  await inspections.getByRole('button',{name:'تسجيل تقرير الفحص',exact:true}).waitFor();
+  console.log('PASS Inspection survives an unknown response and reload with one original report');
+  const failHistory=route=>route.fulfill({status:503,json:{error:'unavailable'}});
+  await captain.route(u=>u.pathname==='/captain/vehicle/inspections'&&u.searchParams.has('before'),failHistory,{times:1});
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تعذر تحميل التقارير الأقدم. أعد المحاولة.',{exact:true}).waitFor();
+  await inspections.getByText('صوت عند الفرملة',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تقرير تاريخي 55',{exact:true}).waitFor();
+  await inspections.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await inspections.getByText('تقرير تاريخي 1',{exact:true}).waitFor();
+  await review.getByRole('button',{name:'تحميل تقارير أقدم',exact:true}).click();
+  await review.locator('.ant-pagination-item-11').click();
+  await review.getByText('تقرير تاريخي 1',{exact:true}).waitFor();
+  console.log('PASS Captain and Operator load older inspection reports');
 
   const oversight='/operator/promotions/coupons';
   await review.route(u=>u.pathname===oversight,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});

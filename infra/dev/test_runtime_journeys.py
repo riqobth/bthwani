@@ -1,18 +1,74 @@
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+import json
 import unittest
 from unittest.mock import patch
 
-from runtime_journeys import main, select
+from runtime_journeys import main, select, shard
 
 
 class RuntimeJourneysTest(unittest.TestCase):
+    def test_order_support_selects_support_journey(self):
+        for path in ("backend/database/migrations/00173_operator_order_support.sql",
+                     "backend/database/tests/operator_order_support.sql",
+                     "apps/operator/src/features/orders/OrderSupportContext.tsx",
+                     "tests/journeys/operator/order-monitor-browser.cjs"):
+            self.assertIn("support", select([path]))
+
+    def test_parcel_expiry_selects_mobility_journey(self):
+        for path in ("backend/database/migrations/00165_parcel_quote_expiry.sql",
+                     "backend/database/tests/parcel_quote_expiry.sql",
+                     "packages/api-client/src/parcel-quote-time.ts"):
+            self.assertEqual(select([path]), ("mobility-logistics",))
+
+    def test_coupon_schedule_selects_its_journey(self):
+        for path in ("backend/database/migrations/00168_coupon_schedule_correction.sql",
+                     "backend/database/tests/coupon_schedule_correction.sql",
+                     "apps/merchant/src/features/promotions/CouponScheduleEditor.tsx"):
+            self.assertEqual(select([path]), ("commerce-admin-foundations",))
+
+    def test_agreement_preview_selects_its_journey(self):
+        self.assertEqual(select(["backend/database/migrations/00124_synthetic_agreement_preview.sql"]),
+                         ("agreement-preview",))
+
+    def test_captain_maintenance_selects_its_journey(self):
+        for path in ("apps/captain/src/features/fleet/MaintenanceReminder.tsx",
+                     "apps/captain/src/features/fleet/MaintenanceDueNotice.tsx",
+                     "apps/captain/src/features/fleet/maintenance-date.ts",
+                     "backend/database/migrations/00161_captain_maintenance_reminder.sql",
+                     "backend/internal/modules/fulfillment/captain_maintenance_reminder.go"):
+            self.assertEqual(select([path]), ("captain-maintenance",))
+        self.assertEqual(select(["packages/api-client/src/operations/captain-maintenance-reminder.ts"]), select(None))
+
+    def test_purchase_lots_select_stock_journey(self):
+        for path in ("backend/database/migrations/00162_purchase_lot_trace.sql",
+                     "backend/database/migrations/00163_purchase_lot_location_identity.sql",
+                     "backend/database/tests/purchase_lot_branch.sql",
+                     "backend/database/migrations/00164_purchase_order_cancellation.sql",
+                     "backend/database/migrations/00166_purchase_batch_cancellations.sql",
+                     "backend/database/tests/purchase_batch_cancellations.sql",
+                     "backend/database/migrations/00167_purchase_delivery_rejections.sql",
+                     "backend/database/tests/purchase_delivery_rejections.sql",
+                     "backend/database/tests/purchase_order_cancellation.sql",
+                     "backend/database/tests/purchase_lot_trace.sql",
+                     "backend/internal/modules/catalog/purchase_lots.go",
+                     "tests/journeys/catalogue/purchase-orders-browser.cjs"):
+            self.assertEqual(select([path]), ("stock-transfer",))
+
+    def test_vehicle_fuel_selects_its_journey(self):
+        for path in ("apps/operator/src/features/fleet/VehicleFuelPanel.tsx",
+                     "backend/database/migrations/00158_vehicle_fuel_reports.sql",
+                     "backend/internal/modules/fulfillment/vehicle_fuel.go"):
+            self.assertEqual(select([path]), ("vehicle-fuel",))
+        self.assertIn("captain-maintenance", select(["apps/captain/src/features/fleet/VehiclePanel.tsx"]))
+        self.assertIn("vehicle-fuel", select(["apps/operator/src/features/fleet/FleetPanel.tsx"]))
+
     def test_narrow_owners_do_not_schedule_other_journeys(self):
-        self.assertEqual(select(["apps/merchant/src/features/catalog/CatalogDocumentImport.tsx"]), ("catalog-batch",))
-        self.assertEqual(select(["apps/merchant/src/features/catalog/share-catalog-template.native.ts"]), ("catalog-batch",))
-        self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("catalog-batch",))
+        self.assertEqual(select(["apps/operator/src/features/catalog/CatalogueImport.tsx"]), ("shared-catalogue",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/share-offers.native.ts"]), ("shared-catalogue",))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/catalog-list.ts"]), ("shared-catalogue",))
         self.assertEqual(select(["apps/merchant/src/features/dashboard/MerchantHeader.tsx"]), ("store-appearance",))
-        self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("catalog-batch", "stock-transfer"))
+        self.assertEqual(select(["apps/merchant/src/features/catalog/useMerchantCatalog.ts"]), ("shared-catalogue", "stock-transfer"))
         self.assertEqual(select(["backend/internal/modules/finance/return_payment_evidence.go"]), ("return-payment-evidence",))
         self.assertEqual(select(["apps/merchant/src/features/inventory/stock-transfer-slot.ts"]), ("stock-transfer",))
         self.assertEqual(select(["backend/internal/modules/commerce/order_page.go"]), ("after-delivery-review", "order-history-browser"))
@@ -22,8 +78,16 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["tests/journeys/merchant-store-access/navigation-browser.cjs"]), ("order-history-browser",))
         self.assertEqual(select(["backend/internal/platform/logging/readme.txt"]), ())
 
+    def test_cash_readback_selects_order_history(self):
+        self.assertEqual(select(["backend/database/migrations/00123_customer_cash_payment_readback.sql"]),
+                         ("order-history-browser",))
+
+    def test_coupon_arithmetic_selects_its_consumer_journey(self):
+        self.assertEqual(select(["backend/database/migrations/00122_exact_coupon_percentage.sql"]),
+                         ("commerce-admin-foundations",))
+
     def test_appearance_selects_only_its_owned_runtime_journey(self):
-        for change in ("apps/operator/src/features/appearance/StoreDefaultsEditor.tsx",
+        for change in ("apps/operator/src/features/appearance/AppearanceEditor.tsx",
                        "backend/internal/modules/appearance/appearance.go",
                        "backend/database/migrations/00102_application_appearance.sql",
                        "tests/journeys/application-appearance/browser.cjs"):
@@ -50,15 +114,19 @@ class RuntimeJourneysTest(unittest.TestCase):
                         ["tests/journeys/merchant-store-access/qualification/verify_dev.py"]):
             with self.subTest(changed=changed):
                 self.assertEqual(select(changed), (
-                    "operator-store-navigation", "draft-restore", "mission-history", "live-location", "catalog-batch", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
-                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "account-security"))
+                    "vehicle-fuel", "captain-maintenance", "agreement-preview", "operator-store-navigation", "draft-restore", "mission-history", "live-location", "shared-catalogue", "store-appearance", "after-delivery-review", "return-payment-evidence", "stock-transfer", "order-history-browser",
+                    "support", "favorites", "commerce-admin-foundations", "mobility-logistics", "stock-count", "catalogue-public", "embedded-preview", "marketing-campaigns", "platform-cash", "ledger-reconciliation", "settlement", "wallet-recovery", "merchant-agreement", "account-security"))
 
     def test_independent_trip_and_parcel_owners_select_their_http_workspace(self):
         for path in ("backend/internal/modules/mobility/rides.go",
+                     "apps/customer/src/features/addresses/ServiceAddressChoices.tsx",
+                     "apps/captain/src/features/delivery/transport-directions.ts",
                      "apps/customer/src/features/logistics/ParcelsPanel.tsx",
                      "backend/database/migrations/00113_parcel_request_identity.sql",
                      "backend/database/migrations/00114_parcel_submission_readback.sql",
                      "apps/customer/src/features/logistics/parcel-checkpoint.ts",
+                     "backend/database/migrations/00138_captain_transport_availability.sql",
+                     "backend/database/tests/captain_transport_availability.sql",
                      "tests/journeys/mobility/ride-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("mobility-logistics",))
@@ -67,7 +135,6 @@ class RuntimeJourneysTest(unittest.TestCase):
         for path in ("backend/internal/modules/promotions/coupons.go",
                      "apps/merchant/src/features/staff/StoreStaffPanel.tsx",
                      "apps/customer/src/features/checkout/CouponPreview.tsx",
-                     "apps/captain/src/features/fleet/VehiclePanel.tsx",
                      "tests/journeys/commerce-admin/foundations-browser.cjs"):
             with self.subTest(path=path):
                 self.assertEqual(select([path]), ("commerce-admin-foundations",))
@@ -92,6 +159,44 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(select(["apps/customer/src/features/checkout/CartReview.tsx"]), select(None))
         self.assertEqual(select(["packages/api-client/src/validation/identity.ts"]), select(None))
 
+    def test_stock_count_receiving_and_public_catalogue_have_owners(self):
+        for path, journey in (
+            ("backend/internal/modules/catalog/stock_count.go", "stock-count"),
+            ("backend/internal/modules/catalog/stock_receipt.go", "stock-count"),
+            ("tests/journeys/catalogue/branch-count-browser.cjs", "stock-count"),
+            ("tests/journeys/catalogue/stock-receiving-browser.cjs", "stock-count"),
+            ("tests/journeys/catalogue/customer-pages-browser.cjs", "catalogue-public"),
+            ("backend/internal/modules/catalog/gtin.go", "catalogue-public"),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(journey, select([path]))
+
+    def test_embedded_preview_layouts_select_isolation_journey(self):
+        for path in ("apps/merchant/src/app/_layout.tsx", "apps/captain/src/app/_layout.tsx",
+                     "apps/customer/src/app/_layout.tsx", "apps/operator/src/main.tsx",
+                     "tests/journeys/application-appearance/embedded-browser.cjs"):
+            self.assertIn("embedded-preview", select([path]))
+
+    def test_marketing_and_content_select_own_journey(self):
+        for path in ("apps/merchant/src/features/promotions/MarketingWorkspace.tsx",
+                     "apps/operator/src/features/content/BannersPanel.tsx",
+                     "backend/internal/modules/promotions/campaigns.go",
+                     "tests/journeys/marketing/live-browser.cjs"):
+            self.assertIn("marketing-campaigns", select([path]))
+
+    def test_financial_journeys_are_selected_by_their_actual_owners(self):
+        for path, journey in (
+            ("apps/captain/src/features/delivery/CodCustodyPanel.tsx", "platform-cash"),
+            ("apps/operator/src/features/finance/CodCustodyPanel.tsx", "platform-cash"),
+            ("apps/operator/src/features/finance/AccountReconciliationPanel.tsx", "ledger-reconciliation"),
+            ("apps/operator/src/features/finance/EntryReconciliationPanel.tsx", "ledger-reconciliation"),
+            ("apps/operator/src/features/finance/LedgerOverviewPanel.tsx", "settlement"),
+            ("apps/operator/src/features/finance/WalletCreditPanel.tsx", "wallet-recovery"),
+            ("tests/journeys/merchant-agreements/agreement-browser.cjs", "merchant-agreement"),
+        ):
+            with self.subTest(path=path):
+                self.assertIn(journey, select([path]))
+
     def test_pr_cli_uses_the_exact_base_and_prints_only_owned_modes(self):
         base = "a" * 40
         result = StringIO()
@@ -102,3 +207,36 @@ class RuntimeJourneysTest(unittest.TestCase):
         self.assertEqual(result.getvalue(), "stock-transfer\n")
         with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
             main(["--base", "main"])
+
+    def test_sharding_partitions_all_selected_journeys_without_drops_or_duplicates(self):
+        all_journeys = select(None)
+        shards = shard(all_journeys, 3)
+        self.assertEqual(len(shards), 3)
+        self.assertEqual([item["index"] for item in shards], [0, 1, 2])
+        combined = [name for item in shards for name in item["journeys"].split(",")]
+        self.assertEqual(len(combined), len(all_journeys))
+        self.assertEqual(set(combined), set(all_journeys))
+        for item in shards:
+            self.assertEqual(len(item["journeys"].split(",")), len(all_journeys) // 3)
+        self.assertEqual(shard((), 3), [])
+        self.assertEqual(shard(("support",), 3), [{"index": 0, "journeys": "support"}])
+        self.assertEqual(
+            shard(("support", "favorites"), 3),
+            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+        )
+        with self.assertRaises(ValueError):
+            shard(("support",), 0)
+
+    def test_shards_cli_emits_compact_json_matrix(self):
+        base = "b" * 40
+        result = StringIO()
+        payload = b"apps/operator/src/features/support/SupportPanel.tsx\0apps/customer/src/features/discovery/FavoriteStores.tsx\0"
+        with patch("runtime_journeys.subprocess.check_output", return_value=payload):
+            with redirect_stdout(result):
+                main(["--base", base, "--shards", "3"])
+        self.assertEqual(
+            json.loads(result.getvalue()),
+            [{"index": 0, "journeys": "support"}, {"index": 1, "journeys": "favorites"}],
+        )
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            main(["--shards", "-1"])

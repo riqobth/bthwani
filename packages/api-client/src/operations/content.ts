@@ -1,0 +1,112 @@
+import type { ClientContext } from "../client-context";
+import type {
+  CreateMerchandisingBannerInput,
+  MerchandisingBanner,
+  Session,
+  UpdateMerchandisingBannerInput,
+} from "../contracts";
+import { ServiceError } from "../service-error";
+import { storeId } from "../validation/primitives";
+
+const tones = new Set(["accent", "highlight", "success", "info"]);
+const statuses = new Set(["draft", "published", "archived"]);
+const targetPattern = /^(none|browse|parcels|rides|store:[1-9][0-9]*)$/;
+
+function parseBanner(value: unknown): MerchandisingBanner {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ServiceError(503);
+  }
+  const r = value as Record<string, unknown>;
+  if (
+    !storeId(r.id) ||
+    !storeId(r.revision) ||
+    typeof r.title !== "string" ||
+    r.title.trim().length < 1 ||
+    typeof r.subtitle !== "string" ||
+    typeof r.ctaLabel !== "string" ||
+    typeof r.targetRoute !== "string" ||
+    !targetPattern.test(r.targetRoute) ||
+    typeof r.tone !== "string" ||
+    !tones.has(r.tone) ||
+    typeof r.status !== "string" ||
+    !statuses.has(r.status) ||
+    typeof r.sortOrder !== "number" ||
+    !Number.isInteger(r.sortOrder) ||
+    r.sortOrder < 0 ||
+    r.sortOrder > 10000 ||
+    typeof r.createdAt !== "string" ||
+    typeof r.updatedAt !== "string"
+  ) {
+    throw new ServiceError(503);
+  }
+  return value as MerchandisingBanner;
+}
+
+function validBannerInput(
+  body: CreateMerchandisingBannerInput | UpdateMerchandisingBannerInput,
+): boolean {
+  return (
+    body.title.trim().length >= 1 &&
+    body.title.trim().length <= 120 &&
+    targetPattern.test(body.targetRoute) &&
+    tones.has(body.tone) &&
+    statuses.has(body.status) &&
+    Number.isInteger(body.sortOrder) &&
+    body.sortOrder >= 0 &&
+    body.sortOrder <= 10000
+  );
+}
+
+export function contentOperations(context: ClientContext) {
+  const { api, headers, bounded } = context;
+  return {
+    publishedBanners: () =>
+      bounded(async (signal): Promise<MerchandisingBanner[]> => {
+        const r = await api.GET("/content/banners", { signal });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseBanner);
+      }),
+    operatorBanners: (s: Session) =>
+      bounded(async (signal): Promise<MerchandisingBanner[]> => {
+        const r = await api.GET("/operator/content/banners", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseBanner);
+      }),
+    createOperatorBanner: (s: Session, body: CreateMerchandisingBannerInput) =>
+      bounded(async (signal): Promise<MerchandisingBanner> => {
+        if (!validBannerInput(body)) throw new ServiceError(400);
+        const r = await api.POST("/operator/content/banners", {
+          signal,
+          headers: headers(s),
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseBanner(r.data);
+      }),
+    updateOperatorBanner: (
+      s: Session,
+      id: number,
+      body: UpdateMerchandisingBannerInput,
+    ) =>
+      bounded(async (signal): Promise<MerchandisingBanner> => {
+        if (!storeId(id) || !storeId(body.revision) || !validBannerInput(body)) {
+          throw new ServiceError(400);
+        }
+        const r = await api.PATCH("/operator/content/banners/{id}", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseBanner(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
+      }),
+  };
+}

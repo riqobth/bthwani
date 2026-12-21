@@ -26,12 +26,6 @@ export function gtinOperations({api,headers,writeHeaders,bounded}:ClientContext)
    if(!r.response.ok)throw new ServiceError(r.response.status);
    return result(r.data);
   }),
-  setOwnerGTIN:(s:Session,id:number,item:number,expected:string,gtin:string)=>bounded(async signal=>{
-   if(!storeId(id)||!storeId(item)||(expected!==''&&!valid(expected))||(gtin!==''&&!valid(gtin)))throw new ServiceError(400);
-   const r=await api.PUT('/stores/{id}/items/{itemId}/gtin',{signal,headers:writeHeaders(s),params:{path:{id,itemId:item}},body:{expected,gtin}});
-   if(!r.response.ok)throw new ServiceError(r.response.status);
-   if(result(r.data)!==gtin)throw new ServiceError(503);
-  }),
   findOwnerGTIN:(s:Session,id:number,gtin:string)=>bounded(async signal=>{
    if(!storeId(id)||!valid(gtin))throw new ServiceError(400);
    const r=await api.GET('/stores/{id}/gtin/{code}',{signal,headers:headers(s),params:{path:{id,code:gtin}}});

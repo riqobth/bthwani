@@ -5,7 +5,8 @@ SELECT mobility.request_ride(
     sqlc.arg(pickup_address)::text,
     sqlc.arg(dropoff_area_id)::bigint,
     sqlc.arg(dropoff_address)::text,
-    sqlc.arg(vehicle_class)::text
+    sqlc.arg(vehicle_class)::text,
+    sqlc.narg(request_id)::uuid
 )::jsonb AS ride;
 
 -- name: ListCustomerRides :one
@@ -31,3 +32,6 @@ SELECT mobility.captain_transition_ride(
 
 -- name: OperatorListRides :one
 SELECT mobility.operator_list_rides()::jsonb AS rides;
+
+-- name: GetRideSubmission :one
+SELECT mobility.get_ride_submission(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid)::jsonb AS ride;

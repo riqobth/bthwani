@@ -1,0 +1,40 @@
+# made by 100x verify mutate
+# command: node --test packages/api-client/src/validation/operator-order-monitor.test.cjs
+# defect: packages/api-client/src/validation/operator-order-monitor.ts:7 word: "rejected" becomes "OperatorOrderMonitorRow"
+# exit: 1
+# digest: f607a60c1b205018
+FAIL  operator-order-monitor. a planted defect made the check fail at packages/api-client/src/validation/operator-order-monitor.ts:7: word: "rejected" becomes "OperatorOrderMonitorRow" (exit 1)
+✔ monitor filters require valid identifiers and known states (1.123513ms)
+✔ monitor pages enforce scope, order, privacy and bounds (0.679518ms)
+✖ monitor accepts every supported state and rejects malformed wire fields (5.849855ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 2
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 121.399264
+
+✖ failing tests:
+
+test at packages/api-client/src/validation/operator-order-monitor.test.cjs:19:1
+✖ monitor accepts every supported state and rejects malformed wire fields (5.849855ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(filters({status}))
+  
+      at TestContext.<anonymous> (<project>/packages/api-client/src/validation/operator-order-monitor.test.cjs:21:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

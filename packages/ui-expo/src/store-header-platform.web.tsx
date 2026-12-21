@@ -1,1 +1,10 @@
-export {StoreHeaderWeb as StoreHeader} from '@bthwani/brand/store-header-web';
+import {StoreHeaderWeb} from '@bthwani/brand/store-header-web';
+import type {StoreAppearance} from '@bthwani/api-client';
+import {useDesignTypography} from './theme/provider';
+
+export function StoreHeader(props:{name:string;subtitle:string;appearance:StoreAppearance}){
+ const typeStyle=useDesignTypography();
+ const title=typeStyle('section'),body=typeStyle('body');
+ return <StoreHeaderWeb {...props} titleFont={'fontFamily' in title?title.fontFamily:undefined}
+  bodyFont={'fontFamily' in body?body.fontFamily:undefined}/>;
+}

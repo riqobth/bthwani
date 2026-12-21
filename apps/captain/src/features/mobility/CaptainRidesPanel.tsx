@@ -1,6 +1,8 @@
 import Feather from '@expo/vector-icons/Feather';
+import { DirectionsButton } from '../delivery/DirectionsButton';
+import { rideDestination } from '../delivery/transport-directions';
 import {
-  type Ride,
+  type CaptainRide,
   type RideStatus,
   type RideVehicleClass,
   type TransitionCaptainRideInput,
@@ -10,8 +12,10 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   ItemTitle,
+  MetricTile,
   Row,
   SectionTitle,
   Stack,
@@ -42,7 +46,7 @@ const nextAction: Partial<Record<RideStatus, { action: TransitionCaptainRideInpu
 };
 
 type Props = {
-  rides: Ride[];
+  rides: CaptainRide[];
   busy: boolean;
   commit: Commit;
 };
@@ -53,15 +57,16 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
   const openRequests = rides.filter(r => r.status === 'requested');
   const history = rides.filter(r => r.status === 'completed' || r.status === 'cancelled');
 
-  function transition(ride: Ride, action: TransitionCaptainRideInput['action']) {
+  function transition(ride: CaptainRide, action: TransitionCaptainRideInput['action']) {
     commit(async (client, session) => {
       const updated = await client.transitionCaptainRide(session, ride.id, {revision: ride.revision, action});
       return `تم تحديث حالة الرحلة #${updated.id} إلى «${statusMeta[updated.status].label}».`;
     }, 'تغيّرت حالة الرحلة أو لم تعد متاحة. راجع القائمة المحدّثة.');
   }
 
-  function renderRide(ride: Ride) {
+  function renderRide(ride: CaptainRide) {
     const step = nextAction[ride.status];
+    const destination = rideDestination(ride);
     return (
       <Stack key={ride.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
@@ -71,8 +76,10 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
             <Badge tone={statusMeta[ride.status].tone}>{statusMeta[ride.status].label}</Badge>
           </Row>
         </Row>
-        <Body size="caption" color="muted">{`من: ${ride.pickupAddress}`}</Body>
-        <Body size="caption" color="muted">{`إلى: ${ride.dropoffAddress}`}</Body>
+        <Body size="caption" color="muted">{`من: ${'pickupAddress' in ride ? ride.pickupAddress : ride.pickupAreaName ?? `منطقة #${ride.pickupAreaId}`}`}</Body>
+        <Body size="caption" color="muted">{`إلى: ${'dropoffAddress' in ride ? ride.dropoffAddress : ride.dropoffAreaName ?? `منطقة #${ride.dropoffAreaId}`}`}</Body>
+        {destination ? <DirectionsButton context={`ride:${ride.id}:${ride.status}:${destination}`}
+          destination={destination} busy={busy} label={`الاتجاهات إلى ${ride.status === 'assigned' || ride.status === 'arrived' ? 'نقطة الانطلاق' : 'الوجهة'}`} /> : null}
         {step ? (
           <Button
             compact
@@ -89,35 +96,41 @@ export function CaptainRidesPanel({rides, busy, commit}: Props) {
 
   return (
     <Stack gap="lg" testID="captain-rides-panel">
-      <SectionTitle>رحلات الركاب</SectionTitle>
-          <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>رحلاتي الحالية</SectionTitle>
-            {mine.length === 0 ? (
-              <EmptyState
-                icon={<Feather name="navigation" size={24} color={theme.accent} />}
-                role="status"
-                title="لا توجد رحلات مقبولة حاليًا."
-              />
-            ) : (
-              mine.map(renderRide)
-            )}
-          </Stack>
-          <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>طلبات الرحلات المتاحة</SectionTitle>
-            {openRequests.length === 0 ? (
-              <EmptyState
-                icon={<Feather name="inbox" size={24} color={theme.accent} />}
-                role="status"
-                title="لا توجد طلبات رحلات جديدة الآن."
-              />
-            ) : (
-              openRequests.map(renderRide)
-            )}
-          </Stack>
-          {history.length ? <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
-            <SectionTitle>سجل الرحلات</SectionTitle>
-            {history.map(renderRide)}
-          </Stack> : null}
+      <Row gap="md" flexWrap="wrap">
+        <MetricTile label="رحلاتي الحالية" value={mine.length} tone={mine.length > 0 ? 'accent' : 'neutral'} />
+        <MetricTile label="طلبات متاحة" value={openRequests.length} tone={openRequests.length > 0 ? 'warning' : 'neutral'} />
+        <MetricTile label="السجل" value={history.length} tone="neutral" />
+      </Row>
+      <Card elevated={mine.length > 0}>
+        <SectionTitle>رحلاتي الحالية</SectionTitle>
+        {mine.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="navigation" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد رحلات مقبولة حاليًا."
+          />
+        ) : (
+          mine.map(renderRide)
+        )}
+      </Card>
+      <Card>
+        <SectionTitle>طلبات الرحلات المتاحة</SectionTitle>
+        {openRequests.length === 0 ? (
+          <EmptyState
+            icon={<Feather name="inbox" size={24} color={theme.accent} />}
+            role="status"
+            title="لا توجد طلبات رحلات جديدة الآن."
+          />
+        ) : (
+          openRequests.map(renderRide)
+        )}
+      </Card>
+      {history.length ? (
+        <Card>
+          <SectionTitle>سجل الرحلات</SectionTitle>
+          {history.map(renderRide)}
+        </Card>
+      ) : null}
     </Stack>
   );
 }

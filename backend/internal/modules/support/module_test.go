@@ -140,3 +140,31 @@ func TestSupportRejectsInvalidCommandsBeforeStorage(t *testing.T) {
 		})
 	}
 }
+
+func TestOperatorOrderQueueValidation(t *testing.T) {
+	order := int64(8)
+	invalid := int64(0)
+	const otherOrder = `{"items":[{"id":9,"orderId":12,"latestMessageId":7,"state":"open","subject":"Missing item","createdAt":"2026-01-01T00:00:00Z","resolution":null}],"more":false}`
+	for _, tc := range []struct {
+		name, query, auth string
+		id                *int64
+		want              int
+	}{
+		{"signed out", "?orderId=8", "", &order, 401},
+		{"invalid", "?orderId=0", "fixture", &invalid, 400},
+		{"duplicate", "?orderId=8&orderId=9", "fixture", &order, 400},
+		{"wrong order returned", "?orderId=8", "fixture", &order, 503},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := Support{queries: queries.New(supportReadback{payload: otherOrder}), operator: supportSubject}
+			w, r := httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/operator/support/cases"+tc.query, nil)
+			if tc.auth != "" {
+				r.Header.Set("Authorization", tc.auth)
+			}
+			s.ListOperatorSupportCases(w, r, httpapi.ListOperatorSupportCasesParams{OrderId: tc.id})
+			if w.Code != tc.want {
+				t.Fatalf("status %d, want %d", w.Code, tc.want)
+			}
+		})
+	}
+}

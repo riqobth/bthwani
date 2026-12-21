@@ -1,4 +1,4 @@
-const {openOperatorSection,operatorLogout}=require('../_shared/operator-navigation.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 const {launchBrowser}=require('../_shared/browser-launch.cjs');
 const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
 const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
@@ -30,7 +30,8 @@ const assert=require('node:assert/strict');
      await account.click();
      await page.getByRole('button',{name:'أمان الحساب',exact:true}).click();
     }else if(app==='operator'){
-     await openOperatorSection(page,'أمان الحساب');
+     await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+     await page.getByRole('button',{name:'أمان الحساب والجلسات',exact:true}).click();
     }else if(app==='captain'){
      await account.click();
     }else{
@@ -38,7 +39,89 @@ const assert=require('node:assert/strict');
     }
    };
    const logout=async()=>{
-    if(app==='operator')return operatorLogout(page);
+    if(app==='operator'){
+     await openOperatorSection(page,'اعتماد المتاجر');
+     let release,started;
+     const intercepted=new Promise(resolve=>{started=resolve});
+     const hold=new Promise(resolve=>{release=resolve});
+     const queue='**/operator/store-submissions';
+     const delay=async route=>{
+      const response=await route.fetch();
+      assert.equal(response.status(),200);
+      started();
+      await hold;
+      await route.fulfill({response});
+     };
+     await page.route(queue,delay,{times:1});
+     const refresh=page.getByRole('button',{name:'تحديث القائمة',exact:true});
+     await refresh.click();
+     await intercepted;
+     const events=[];
+     const relevant=r=>['/self-service/logout/browser','/self-service/logout','/stores','/sessions/whoami','/operator/store-submissions'].includes(new URL(r.url()).pathname);
+     const request=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'request'])};
+     const response=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,r.status()])};
+     const failed=r=>{if(relevant(r))events.push([new URL(r.url()).pathname,'failed'])};
+     page.on('request',request);page.on('response',response);page.on('requestfailed',failed);
+     // The provider commits logout but its reply is lost. The client must
+     // establish revocation by identity readback without replaying the command.
+     let logoutWrites=0;
+     const logoutCommand=u=>u.origin===url&&u.pathname==='/self-service/logout';
+     const loseLogoutReply=async route=>{
+      logoutWrites++;
+      const result=await route.fetch({maxRedirects:0});
+      assert.ok(result.ok()||(result.status()>=300&&result.status()<400));
+      await route.abort();
+     };
+     await page.route(logoutCommand,loseLogoutReply);
+     let releaseProfile,profileStarted;
+     const profileRead=new Promise(resolve=>{profileStarted=resolve});
+     const holdProfile=new Promise(resolve=>{releaseProfile=resolve});
+     const profileRoute=u=>u.origin===url&&u.pathname==='/me';
+     const delayProfile=async route=>{
+      const result=await route.fetch();
+      assert.equal(result.status(),200);
+      profileStarted();
+      await holdProfile;
+      await route.fulfill({response:result});
+     };
+     await page.route(profileRoute,delayProfile,{times:1});
+     try{
+      await page.getByRole('button',{name:'ملف المشغل',exact:true}).click();
+      await profileRead;
+      await page.getByText('جارٍ تحميل الحساب…',{exact:true}).waitFor();
+      const logoutButton=page.getByRole('button',{name:'تسجيل الخروج',exact:true});
+      await logoutButton.click({trial:true});
+      const box=await logoutButton.boundingBox();
+      assert.ok(box);
+      // Deliver the asynchronous profile read between pointer down and up.
+      // The real control must remain under the pointer and execute once.
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await page.mouse.down();
+      releaseProfile();
+      try{
+       await page.getByText(/حساب المشغل #/).waitFor();
+      }finally{await page.mouse.up()}
+      await page.getByLabel('البريد الإلكتروني').waitFor();
+      assert.equal(logoutWrites,1,'provider logout must not be replayed');
+      assert.equal((await page.request.get(url+'/sessions/whoami')).status(),401);
+      const late=page.waitForResponse(r=>new URL(r.url()).pathname==='/operator/store-submissions'&&r.status()===200);
+      release();
+      await (await late).finished();
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.ok(await page.getByLabel('البريد الإلكتروني').isVisible(),'a delayed authorized read cannot restore the Operator after logout');
+      assert.equal(await page.getByRole('button',{name:'ملف المشغل',exact:true}).count(),0);
+     }catch(error){
+      console.error('Operator logout boundary',JSON.stringify(events),
+       'retry-warning',await page.getByText('تعذر إنهاء الجلسة حاليًا.',{exact:true}).isVisible(),
+       'profile-visible',await page.getByRole('button',{name:'ملف المشغل',exact:true}).isVisible());
+      throw error;
+     }finally{
+      page.off('request',request);page.off('response',response);page.off('requestfailed',failed);
+      releaseProfile();release();await page.unroute(profileRoute,delayProfile);
+      await page.unroute(queue,delay);await page.unroute(logoutCommand,loseLogoutReply);
+     }
+     return;
+    }
     if(app==='merchant'){
      await page.getByRole('button',{name:'إغلاق',exact:true}).click();
      await account.click();
@@ -52,11 +135,11 @@ const assert=require('node:assert/strict');
     assert.equal(await passwordToggle.count(),0,'security controls do not cover the initial Merchant workspace');
    }
    if(app==='operator'){
-    await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
     await openOperatorSection(page,'دعم الطلبات');
     await page.getByRole('heading',{name:'دعم الطلبات',exact:true}).waitFor();
-    await openOperatorSection(page,'مراجعة المتاجر');
-    await page.getByRole('heading',{name:'مراجعة المتاجر',exact:true}).waitFor();
+    await openOperatorSection(page,'اعتماد المتاجر');
+    await page.getByRole('heading',{name:'اعتماد المتاجر',exact:true}).waitFor();
    }
    if(app==='customer'){
     const checkHeight=async()=>{

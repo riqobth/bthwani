@@ -1,0 +1,129 @@
+// Synthetic local preview only. Creates a coupon and campaign, then pauses the campaign.
+const {launchBrowser}=require('../_shared/browser-launch.cjs');
+const {serveFixtureRole}=require('../_shared/fixture-role-bundle.cjs');
+const {BrowserCoverage}=require('../_shared/browser-coverage.cjs');
+const {openMerchantSection}=require('../_shared/merchant-navigation.cjs');
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+
+(async()=>{
+ const fixture=process.argv[2]==='--fixture';
+ const input=fixture?JSON.parse(fs.readFileSync(0,'utf8')):null;
+ const dir=process.env.BTHWANI_SYNTHETIC_LOGIN_DIR;
+ const port=process.env.BTHWANI_PREVIEW_PORT||'60279';
+ if(!fixture&&(!dir||!/^\d+$/.test(port)))throw new Error('Synthetic preview configuration required');
+ const origin=role=>fixture?input.origin:'http://'+role+'.localhost:'+port;
+ const browser=await launchBrowser(), coverage=new BrowserCoverage();
+ try{
+  const login=async(role)=>{
+   const page=await browser.newPage({viewport:{width:1024,height:800}});
+   const [email,password]=fixture?input[role]:fs.readFileSync(dir+'/'+role+'.txt','utf8').trim().split('\n');
+   if(fixture){await serveFixtureRole(page,origin(role),role);await coverage.start(page,role,origin(role));}
+   await page.goto(origin(role));
+   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
+   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
+   await page.getByText('دخول',{exact:true}).click();
+   return page;
+  };
+  const merchant=await login('merchant');
+  await merchant.getByRole('button',{name:'نظرة عامة',exact:true}).waitFor({timeout:30000});
+  const stores=await (await merchant.request.get(origin('merchant')+'/stores')).json();
+  const published=await (await merchant.request.get(origin('merchant')+'/public/stores')).json();
+  const store=stores.find(s=>published.some(p=>p.id===s.id));
+  assert.ok(store,'Published synthetic Store required');
+  // Pause campaigns created by earlier runs of this synthetic browser test.
+  const previous=await (await merchant.request.get(origin('merchant')+'/stores/'+store.id+'/marketing/campaigns')).json();
+  for(const old of previous.filter(c=>/^حملة اختبار M[0-9A-F]{10}$/.test(c.title)&&c.enabled)){
+   const r=await merchant.request.post(origin('merchant')+'/stores/'+store.id+'/marketing/campaigns/'+old.id+'/state',{
+    headers:{Origin:origin('merchant')},data:{revision:old.revision,enabled:false,platformOptIn:false}
+   });
+   assert.equal(r.status(),200);
+  }
+  const code='M'+require('node:crypto').randomBytes(5).toString('hex').toUpperCase();
+  const couponResponse=await merchant.request.post(origin('merchant')+'/stores/'+store.id+'/coupons',{
+   headers:{Origin:origin('merchant')},data:{code,title:'خصم اختبار التسويق',discountType:'percent_bps',discountValue:1000,minSubtotalMinor:0,active:true}
+  });
+  assert.equal(couponResponse.status(),201);
+  await openMerchantSection(merchant,'التسويق',store.name);
+  await merchant.getByRole('button',{name:'الحملات',exact:true}).click();
+  await merchant.getByRole('button',{name:'إنشاء حملة',exact:true}).click();
+  await merchant.getByRole('button',{name:new RegExp(code)}).click();
+  const title='حملة اختبار '+code;
+  await merchant.getByLabel('عنوان الحملة').fill(title);
+  await merchant.getByRole('button',{name:'السماح بعرض الحملة في المنصة',exact:true}).click();
+  await merchant.getByRole('button',{name:'مراجعة الحملة',exact:true}).click();
+  const created=merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/marketing/campaigns'));
+  await merchant.getByRole('button',{name:'تأكيد إنشاء الحملة',exact:true}).click();
+  const response=await created;assert.equal(response.status(),201);
+  const campaign=await response.json();
+  await merchant.getByText(title,{exact:true}).waitFor();
+  const operator=await login('operator');
+  await openOperatorSection(operator,'حملات المنصة');
+  const row=operator.getByRole('row').filter({has:operator.getByText(title,{exact:true})});
+  await row.getByRole('button',{name:'تمييز الحملة',exact:true}).click();
+  await operator.getByText('تأكيد',{exact:true}).click();
+  await row.getByText('مميزة',{exact:true}).waitFor();
+  const customer=await browser.newPage({viewport:{width:390,height:844}});
+  if(fixture){await serveFixtureRole(customer,origin('customer'),'customer');await coverage.start(customer,'customer',origin('customer'));}
+  await customer.goto(origin('customer'));
+  await customer.getByText(title,{exact:true}).waitFor();
+  await customer.getByTestId('marketing-campaign-'+campaign.id).getByRole('button',{name:'زيارة المتجر'}).click();
+  await customer.getByText(title,{exact:true}).waitFor();
+  await openOperatorSection(operator,'نتائج التسويق');
+  await operator.getByText(/لا تثبت النتائج/).waitFor();
+  const card=merchant.getByTestId('merchant-campaign-'+campaign.id);
+  const pause=card.getByRole('button',{name:'إيقاف العرض',exact:true});
+  const stateResponse=()=>merchant.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+campaign.id+'/state'));
+  let pending=stateResponse();await pause.click();let state=await pending;
+  if(state.status()===409){
+   await merchant.getByText(/تعذر تأكيد التغيير/).waitFor();
+   pending=stateResponse();await pause.click();state=await pending;
+  }
+  assert.equal(state.status(),200);
+  await card.getByText(/متوقفة/).waitFor();
+  const publicRows=await (await customer.request.get(origin('customer')+'/public/marketing/campaigns')).json();
+  assert.ok(!publicRows.some(c=>c.id===campaign.id));
+  console.log('PASS live merchant creation, operator featuring, customer discovery, results and pause');
+  if(fixture){
+   const bannerTitle='لافتة اختبار '+code;
+   const bannerEndpoint=origin('operator')+'/operator/content/banners';
+   await operator.route(bannerEndpoint,r=>r.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   await openOperatorSection(operator,'لافتات الواجهة');
+   await operator.getByText('تعذّر تحميل لافتات الواجهة.',{exact:true}).waitFor();
+   await operator.getByRole('button',{name:'تحديث',exact:true}).click();
+   await operator.getByLabel('عنوان اللافتة',{exact:true}).fill(bannerTitle);
+   await operator.getByLabel('وصف مختصر',{exact:true}).fill('وصف اختبار');
+   await operator.getByLabel('نص الزر',{exact:true}).fill('زيارة المتجر');
+   await operator.getByLabel('الوجهة',{exact:true}).click();
+   await operator.getByText('متجر محدد',{exact:true}).click();
+   await operator.getByLabel('رقم المتجر',{exact:true}).fill(String(store.id));
+   await operator.getByRole('button',{name:'إنشاء اللافتة',exact:true}).click();
+   const banner=operator.getByRole('row').filter({has:operator.getByText(bannerTitle,{exact:true})});
+   await banner.getByText('مسودة',{exact:true}).waitFor();
+   const publicBanners=async()=> (await customer.request.get(origin('customer')+'/content/banners')).json();
+   assert.ok(!(await publicBanners()).some(v=>v.title===bannerTitle));
+   await banner.getByRole('button',{name:'تعديل',exact:true}).click();
+   const dialog=operator.getByRole('dialog');
+   await dialog.getByLabel('وصف مختصر',{exact:true}).fill('وصف معدل');
+   await dialog.getByRole('button',{name:'حفظ التعديلات',exact:true}).click();
+   await banner.getByText('وصف معدل',{exact:true}).waitFor();
+   await banner.getByRole('button',{name:'تقديم اللافتة '+bannerTitle,exact:true}).click();
+   await banner.getByText('90',{exact:true}).waitFor();
+   await banner.getByRole('button',{name:'تأخير اللافتة '+bannerTitle,exact:true}).click();
+   await banner.getByText('100',{exact:true}).waitFor();
+   await banner.getByRole('button',{name:'نشر',exact:true}).click();
+   await banner.getByText('منشورة',{exact:true}).waitFor();
+   const published=(await publicBanners()).find(v=>v.title===bannerTitle);
+   assert.ok(published);assert.equal(published.targetRoute,'store:'+store.id);
+   await coverage.checkpoint(customer);await customer.goto(origin('customer'));
+   await customer.getByTestId('customer-merchandising-banners').getByText(bannerTitle,{exact:true}).waitFor();
+   await banner.getByRole('button',{name:'أرشفة',exact:true}).click();
+   await banner.getByText('مؤرشفة',{exact:true}).waitFor();
+   assert.ok(!(await publicBanners()).some(v=>v.id===published.id));
+   await banner.getByRole('button',{name:'إعادة لمسودة',exact:true}).click();
+   await banner.getByText('مسودة',{exact:true}).waitFor();
+   console.log('PASS Operator draft, retry, edit, reorder, publication, public Customer readback, archive and draft restoration');
+  }
+ }finally{try{await coverage.finishAll()}finally{await browser.close()}}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

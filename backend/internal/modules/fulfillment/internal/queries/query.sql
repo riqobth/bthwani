@@ -82,3 +82,60 @@ SELECT fulfillment.operator_review_vehicle(
     sqlc.arg(next_state)::text,
     sqlc.arg(note)::text
 )::jsonb AS vehicle;
+
+-- name: ListCaptainVehicleDocuments :one
+SELECT fulfillment.list_captain_vehicle_documents(sqlc.arg(subject)::uuid)::jsonb AS documents;
+
+-- name: UpsertCaptainVehicleDocument :one
+SELECT fulfillment.upsert_captain_vehicle_document(
+    sqlc.arg(subject)::uuid,
+    sqlc.arg(doc_type)::text,
+    sqlc.arg(document_number)::text,
+    sqlc.narg(expires_on)::date,
+    sqlc.arg(expected_revision)::bigint
+)::jsonb AS document;
+
+-- name: OperatorListVehicleDocuments :one
+SELECT fulfillment.operator_list_vehicle_documents()::jsonb AS documents;
+
+-- name: OperatorReviewVehicleDocument :one
+SELECT fulfillment.operator_review_vehicle_document(
+    sqlc.arg(target_captain)::bigint,
+    sqlc.arg(doc_type)::text,
+    sqlc.arg(expected_revision)::bigint,
+    sqlc.arg(next_state)::text,
+    sqlc.arg(note)::text
+)::jsonb AS document;
+
+-- name: OperatorVehicleDocumentContexts :one
+SELECT fulfillment.operator_vehicle_document_contexts()::jsonb AS contexts;
+
+-- name: SubmitVehicleInspection :one
+SELECT fulfillment.submit_vehicle_inspection(
+    sqlc.arg(subject)::uuid, sqlc.arg(request_id)::uuid, sqlc.arg(vehicle_revision)::bigint,
+    sqlc.arg(findings)::text, sqlc.arg(notes)::text
+)::jsonb AS report;
+
+-- name: CaptainVehicleInspections :one
+SELECT fulfillment.captain_vehicle_inspections(sqlc.arg(subject)::uuid)::jsonb AS reports;
+
+-- name: OperatorVehicleInspections :one
+SELECT fulfillment.operator_vehicle_inspections()::jsonb AS reports;
+
+-- name: CaptainVehicleInspectionsBefore :one
+SELECT fulfillment.captain_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;
+
+-- name: OperatorVehicleInspectionsBefore :one
+SELECT fulfillment.operator_vehicle_inspections_before(sqlc.arg(subject)::uuid,sqlc.arg(before_id)::bigint)::jsonb AS reports;
+
+-- name: RecordVehicleFuel :one
+SELECT fulfillment.record_vehicle_fuel(sqlc.arg(subject)::uuid,sqlc.arg(request_id)::uuid,sqlc.arg(captain)::bigint,
+ sqlc.arg(vehicle_revision)::bigint,sqlc.arg(fuel)::text,sqlc.arg(volume)::bigint,sqlc.arg(odometer)::bigint,
+ sqlc.arg(fueled_on)::date,sqlc.arg(reference)::text)::jsonb AS record;
+
+-- name: VehicleFuelPage :one
+SELECT fulfillment.vehicle_fuel_page(sqlc.arg(subject)::uuid,sqlc.narg(before_id)::bigint)::jsonb AS records;
+
+-- name: CaptainMaintenanceReminder :one
+SELECT fulfillment.captain_maintenance_reminder(sqlc.arg(subject)::uuid,sqlc.arg(write_reminder)::boolean,
+ sqlc.narg(expected_revision)::bigint,sqlc.narg(next_due)::date)::jsonb AS reminder;

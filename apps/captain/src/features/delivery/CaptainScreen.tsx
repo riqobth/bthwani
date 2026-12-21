@@ -1,24 +1,28 @@
 import {PwaInstall} from '@bthwani/ui-expo/pwa';
 import {useCallback,useEffect,useState} from 'react';
-import {router,useGlobalSearchParams} from 'expo-router';
+import {router,useGlobalSearchParams,usePathname} from 'expo-router';
 import {reconcileTracking,stopTracking} from './live-location';
 import {useWindowDimensions,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {AvailabilityControl} from '../availability/AvailabilityControl';
-import {Body,EmptyState,SectionTitle,Stack} from '@bthwani/ui-expo/components';
-import type {CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,Ride,Session} from '@bthwani/api-client';
+import {Body,Card,EmptyState,MetricTile,Row,SectionTitle,Stack} from '@bthwani/ui-expo/components';
+import type {CaptainCodCustodySummary,CaptainMissionHistoryPage,CaptainTask,CaptainVehicle,CaptainParcel,CaptainRide,Session} from '@bthwani/api-client';
 import {DeliveryBoard,type Send,type Commit} from '@bthwani/ui-expo/delivery-board';
 import {Mission} from './Mission';
 import {offerSecondsLeft,prioritizeMissions} from './mission-priority';
 import {CaptainNavigation,CaptainHeading,CaptainTabBar,type CaptainPage} from './CaptainNavigation';
 import {MissionHistory} from './MissionHistory';
+import {CodCustodyPanel} from './CodCustodyPanel';
 import {CaptainRidesPanel} from '../mobility/CaptainRidesPanel';
+import {CaptainParcelsPanel} from '../logistics/CaptainParcelsPanel';
 import {VehiclePanel} from '../fleet/VehiclePanel';
+import {MaintenanceDueNotice} from '../fleet/MaintenanceDueNotice';
 
 type DispatchBoard={kind:'mission';tasks:CaptainTask[];revision:string;start:number;expires:number};
-type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:Ride[]};
-function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session}){
+type Board=DispatchBoard|{kind:'history';page:CaptainMissionHistoryPage}|{kind:'cod';summary:CaptainCodCustodySummary}|{kind:'vehicle';vehicle:CaptainVehicle|null}|{kind:'rides';rides:CaptainRide[]}|{kind:'parcels';parcels:CaptainParcel[]};
+function Dispatch({board,send,busy,commit,session,client,onReminder}:{board:DispatchBoard;send:Send;busy:boolean;commit:Commit;session:Session;
+ client:ReturnType<typeof import('@bthwani/api-client').productClient>;onReminder:()=>void}){
  useEffect(()=>{
   void reconcileTracking(board.tasks.filter(t=>t.stage==='authorized'||t.stage==='picked_up').map(t=>t.orderId)).catch(()=>{});
  },[board.tasks]);
@@ -41,12 +45,18 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  const wide=useWindowDimensions().width>=1100;
  const theme=useDesignTheme();
  return <Stack gap="lg">
+  <Row gap="md" flexWrap="wrap">
+   <MetricTile label="المهام الجارية" value={active.length} tone={active.length>0?'accent':'neutral'}/>
+   <MetricTile label="العروض المتاحة" value={offers.length} tone={offers.length>0?'warning':'neutral'}/>
+   <MetricTile label="الوقت المتبقي" value={minutes>0?`${minutes} د`:'متوقف'} tone={minutes>0?'success':'neutral'}/>
+  </Row>
   <AvailabilityControl minutes={minutes} revision={board.revision} busy={busy} commit={commit}/>
+  <MaintenanceDueNotice client={client} session={session} onOpen={onReminder}/>
   <Stack flexDirection={wide?'row':'column'} gap="lg">
    <Stack flex={1} gap="md">
     <SectionTitle>المهمة الحالية</SectionTitle>
     {active.length?active.map(task=><Mission seconds={secondsLeft(task)} key={task.orderId} task={task} send={send} busy={busy} session={session}/>):
-     <Stack background="surface" padding="xl" radius="card" gap="sm">
+     <Card padding="xl" gap="sm">
       <Stack flexDirection="row" alignItems="center" gap="sm" background="tint" radius="medium" padding="md">
        <Feather name="navigation" size={26} color={theme.accent}/>
        <Body color="accent" emphasis="strong">مسار المهمة</Body>
@@ -59,7 +69,7 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
          <Feather name={icon} size={22} color={theme.accent}/><Body color="muted">{label}</Body>
         </Stack>)}
       </Stack>
-     </Stack>}
+     </Card>}
    </Stack>
    <View style={{flex:wide?0.7:undefined,minWidth:0}}>
     <Stack gap="md">
@@ -73,13 +83,20 @@ function Dispatch({board,send,busy,commit,session}:{board:DispatchBoard;send:Sen
  </Stack>;
 }
 export default function Captain(){
- const {page:rawPage}=useGlobalSearchParams<{page?:string}>();
- const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'?rawPage:'mission';
+ const [openReminder,setOpenReminder]=useState(false);
+ const pathname=usePathname();
+ const pathPage=pathname.split('/').filter(Boolean)[0];
+ const {page:queryPage}=useGlobalSearchParams<{page?:string}>();
+ const rawPage=queryPage??pathPage;
+ const page:CaptainPage=rawPage==='history'||rawPage==='vehicle'||rawPage==='account'||rawPage==='rides'||rawPage==='parcels'||rawPage==='cod'?rawPage:'mission';
  const setPage=useCallback((next:CaptainPage)=>{
+  setOpenReminder(false);
   router.setParams({page:next==='mission'?undefined:next});
  },[]);
  const load=useCallback(async(client:import('@bthwani/ui-expo/delivery-board').Client,session:Session)=>{
   if(page==='rides')return [{kind:'rides' as const,rides:await client.captainRides(session)}];
+  if(page==='parcels')return [{kind:'parcels' as const,parcels:await client.captainParcels(session)}];
+  if(page==='cod')return [{kind:'cod' as const,summary:await client.captainCodCustody(session)}];
   if(page==='history')return [{kind:'history' as const,page:await client.captainMissionHistory(session)}];
   if(page==='vehicle')return [{kind:'vehicle' as const,vehicle:await client.captainVehicle(session)}];
   const start=performance.now();
@@ -96,9 +113,13 @@ export default function Captain(){
   load={load}
   render={(rows,send,busy,commit,reader)=>page==='history'?rows.map(board=>board.kind==='history'?
    <MissionHistory key="history" client={reader.client} session={reader.session} initialPage={board.page}/>:null):
+   page==='cod'?rows.map(board=>board.kind==='cod'?<CodCustodyPanel key="cod" client={reader.client} session={reader.session} initialSummary={board.summary}/>:null):
    page==='rides'?rows.map(board=>board.kind==='rides'?<CaptainRidesPanel key="rides" rides={board.rides} busy={busy} commit={commit}/>:null):
+   page==='parcels'?rows.map(board=>board.kind==='parcels'?<CaptainParcelsPanel key="parcels" parcels={board.parcels} busy={busy} commit={commit}/>:null):
    page==='vehicle'?rows.map(board=>board.kind==='vehicle'?
-   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}/>:null):
+   <VehiclePanel key="vehicle" client={reader.client} session={reader.session} initialVehicle={board.vehicle}
+    initialOpenReminder={openReminder}/>:null):
    page==='mission'?rows.map(board=>board.kind==='mission'?
-    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session}/>:null):null}/>;
+    <Dispatch key="dispatch" board={board} send={send} busy={busy} commit={commit} session={reader.session} client={reader.client}
+     onReminder={()=>{setPage('vehicle');setOpenReminder(true)}}/>:null):null}/>;
 }

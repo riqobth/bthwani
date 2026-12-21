@@ -35,6 +35,18 @@ def find(nodes, label, package, clickable=False):
                  and bounds(n.get("bounds")) is not None), None)
 
 
+def missing_native_module(nodes, package):
+    app_text = [text for node in nodes if node.get("package") == package
+                for text in (node.get("text", ""), node.get("content-desc", ""))]
+    if "Uncaught Error" not in app_text:
+        return None
+    for text in app_text:
+        match = re.search(r"Cannot find native module ['\"]([A-Za-z0-9_.]+)['\"]", text)
+        if match:
+            return match.group(1)
+    return None
+
+
 class Device:
     def __init__(self, serial):
         self.serial = serial
@@ -55,6 +67,9 @@ class Device:
         if not re.search(r"\b" + re.escape(self.package) + r"/", resumed):
             raise RuntimeError("Expected BTHWANI development client is not foreground")
         nodes = hierarchy(self.adb("exec-out", "uiautomator", "dump", "/dev/tty"))
+        missing = missing_native_module(nodes, self.package)
+        if missing:
+            raise RuntimeError(f"Development client missing native module {missing}; rebuild a compatible client")
         if find(nodes, "Continue", self.package) or find(nodes, "Go home", self.package):
             raise RuntimeError("Close the Expo development menu before testing")
         return nodes
@@ -133,7 +148,7 @@ def journey(device, role):
         device.locate("أمان الحساب", clickable=True)
         device.tap("إغلاق", scroll=True)
         device.tap("المنتجات والمخزون")
-        device.locate("الكتالوج والأسعار", scroll=True)
+        device.locate("عروض المتجر والمخزون", scroll=True)
         device.price()
         device.search("البحث في الكتالوج", "لا توجد نتائج مطابقة للبحث.", "مسح البحث")
         device.price()

@@ -1,4 +1,4 @@
-import {Card,Input,Space,Table,Tag,Typography} from 'antd';
+import {Button,Card,Input,Space,Table,Tag,Typography} from 'antd';
 import {useState} from 'react';
 import type {ColumnsType} from 'antd/es/table';
 import {formatMoney} from '@bthwani/api-client';
@@ -23,9 +23,11 @@ const REF_LABELS: Record<LedgerEntrySummary['referenceType'], { text: string; co
   order_hold: { text: 'حجز طلب', color: 'processing' },
   order_release: { text: 'فك حجز', color: 'warning' },
   order_settle: { text: 'تسوية طلب', color: 'default' },
+  cod_collect: { text: 'تحصيل نقدي COD', color: 'warning' },
+  cod_handover: { text: 'تسليم نقدي COD', color: 'success' },
 };
 
-export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean}){
+export function LedgerTables({accounts,entries,loading,onReconcile,onEntryReconcile}:{accounts:LedgerAccount[];entries:LedgerEntrySummary[];loading:boolean;onReconcile:(id:number)=>void;onEntryReconcile:(id:number)=>void}){
   const [accountQuery,setAccountQuery]=useState('');
   const [entryQuery,setEntryQuery]=useState('');
   const matches=(query:string,values:(string|number)[])=>!query.trim()||matchesOperatorSearch(query,values);
@@ -57,6 +59,7 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
         </Typography.Text>
       ),
     },
+    {title:'المطابقة',key:'reconcile',render:(_,row)=><Button size="small" data-account-reconciliation={row.id} onClick={()=>onReconcile(row.id)}>مطابقة الحساب</Button>},
   ];
 
   const entryColumns: ColumnsType<LedgerEntrySummary> = [
@@ -72,6 +75,7 @@ export function LedgerTables({accounts,entries,loading}:{accounts:LedgerAccount[
     { title: 'المرجع', dataIndex: 'referenceId', key: 'referenceId', width: 110 },
     { title: 'المبلغ', dataIndex: 'amountMinor', key: 'amountMinor', render:(amount:number,row:LedgerEntrySummary)=>formatMoney(amount,row.currency) },
     { title: 'العملة', dataIndex: 'currency', key: 'currency', width: 90 },
+    {title:'المطابقة',key:'reconcile',render:(_,row)=><Button size="small" data-entry-reconciliation={row.entryId} onClick={()=>onEntryReconcile(row.entryId)}>مطابقة القيد</Button>},
   ];
 
  return (<>

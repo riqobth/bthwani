@@ -1,0 +1,77 @@
+import {useReducer,useState} from 'react';
+import {ScrollView,useWindowDimensions,View} from 'react-native';
+import {createExperience,updateExperience} from '@bthwani/experience';
+import {Body,Button,Card,Row,SectionTitle,Stack,Title} from '@bthwani/ui-expo/components';
+import {MarketplaceBanner} from '../discovery/MarketplaceBanner';
+import {StoreHeader} from '@bthwani/ui-expo/store-header';
+import {defaultStoreAppearance} from '@bthwani/api-client';
+import {useDesignPreview} from '@bthwani/ui-expo/theme';
+import {formatMoney,type Offer} from '@bthwani/api-client';
+import {CustomerNavigation,CustomerMobileNavigation,type CustomerPage} from '../home/CustomerNavigation';
+import {editLine,reviewCart,type Cart} from '../cart/cart';
+import {OfferCard} from '@bthwani/ui-expo/offer-card';
+
+const offers:Offer[]=[
+ {id:1,storeId:1,title:'خبز طازج',unit:'قطعة',priceMinor:250, currency:'YER',stockQty:12},
+ {id:2,storeId:1,title:'حليب',unit:'عبوة',priceMinor:450,currency:'YER',stockQty:8},
+];
+const pages:CustomerPage[]=['market','browse','favorites','orders','cart','account'];
+function initialPage():string{
+ const q=new URLSearchParams(window.location.search);
+ return q.has('support')?'support':q.has('parcels')?'parcels':q.has('rides')?'rides':q.has('cart')?'cart':q.has('orders')?'orders':q.has('favorites')?'favorites':q.has('account')?'account':q.has('browse')?'browse':'market';
+}
+/** Synthetic catalog only. No customer session, checkout, or network client is mounted. */
+export function CustomerExperience(){
+ const [start]=useState(initialPage);
+ const [state,dispatch]=useReducer(updateExperience,undefined,()=>createExperience(start));
+ const [inspected,setInspected]=useState<Offer|null>(null);
+ const [store,setStore]=useState(()=>new URLSearchParams(window.location.search).has('previewStore'));
+ const preview=useDesignPreview();
+ const {width}=useWindowDimensions();
+ const page=pages.includes(state.screen as CustomerPage)?state.screen as CustomerPage:'market';
+ const extra:Record<string,string>={support:'الدعم',parcels:'الطرود',rides:'الرحلات'};
+ const cart=offers.reduce<Cart>((c,o)=>editLine(c,o,String(state.quantities[o.id]??0)),{});
+ const review=reviewCart(cart,offers);
+ function navigate(next:CustomerPage){setInspected(null);setStore(false);dispatch({type:'navigate',screen:next})}
+ function quantity(o:Offer,n:number){dispatch({type:'quantity',id:o.id,quantity:n,available:o.stockQty})}
+ return <View style={{flex:1}}>
+  <ScrollView contentContainerStyle={{padding:16,gap:16}}>
+   <CustomerNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>
+   <Body color="muted">تجربة ببيانات اصطناعية · لا يمكن إنشاء طلب فعلي</Body>
+   {extra[state.screen]?<Card><Title>{extra[state.screen]}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
+   {!extra[state.screen]&&(page==='market'||page==='browse'||page==='favorites')&&!store?<>
+    <Title>{page==='favorites'?'المفضلة':page==='browse'?'المتاجر':'اكتشف متاجرك القريبة'}</Title>
+    {page==='market'&&preview?.banner?<MarketplaceBanner banner={preview.banner} onOpen={()=>{
+     if(preview.banner?.targetRoute.startsWith('store:')){setStore(true);dispatch({type:'navigate',screen:'browse'})}
+     else if(preview.banner?.targetRoute==='browse')navigate('browse');
+     else dispatch({type:'navigate',screen:preview.banner?.targetRoute??'market'});
+    }}/>:null}
+    {page!=='favorites'||state.favorites.includes(1)?<Card gap="sm">
+     <SectionTitle>مخبز التجربة</SectionTitle><Body color="muted">مخبوزات</Body>
+     <Row gap="sm" flexWrap="wrap"><Button onPress={()=>{setStore(true);dispatch({type:'navigate',screen:'browse'})}}>زيارة المتجر</Button>
+      <Button variant="ghost" onPress={()=>dispatch({type:'favorite',id:1})}>{state.favorites.includes(1)?'إزالة من المفضلة':'إضافة للمفضلة'}</Button></Row>
+    </Card>:<Body>لا توجد متاجر مفضلة.</Body>}
+   </>:null}
+   {inspected?<Card gap="sm"><SectionTitle>{inspected.title}</SectionTitle>
+    <Body>{inspected.unit} · {formatMoney(inspected.priceMinor,inspected.currency)}</Body>
+    <Body>المتاح {inspected.stockQty}</Body><Button onPress={()=>setInspected(null)}>إغلاق التفاصيل</Button>
+   </Card>:null}
+   {store?<>
+    <StoreHeader name={preview?.storeName??'مخبز التجربة'} subtitle="مخبوزات · عدن" appearance={preview?.store??defaultStoreAppearance}/>
+    {offers.map(o=><OfferCard key={o.id} item={o} line={cart[o.id]} issue={review.errors[o.id]} busy={false} locked={false} limitReached={false}
+     onChange={delta=>quantity(o,(state.quantities[o.id]??0)+delta)}
+     onEdit={raw=>{if(/^\d+$/.test(raw))quantity(o,Number(raw))}}
+     onReview={()=>{}} onRemove={()=>quantity(o,0)} onInspect={()=>setInspected(o)}/>)}
+   </>:null}
+   {page==='cart'?<Card gap="md">
+    <Title>السلة</Title>
+    {review.lines.length?review.items.map(i=><Row key={i.itemId} gap="sm"><Body>{i.expected.title} × {i.quantity}</Body>
+     <Button compact onPress={()=>quantity(offers.find(o=>o.id===i.itemId)!,0)}>إزالة</Button></Row>):<Body>السلة فارغة.</Body>}
+    {review.total!==null&&review.currency?<SectionTitle>الإجمالي {formatMoney(review.total,review.currency)}</SectionTitle>:null}
+    <Button onPress={()=>{setStore(true);dispatch({type:'navigate',screen:'browse'})}}>متابعة التسوق</Button>
+   </Card>:null}
+   {(page==='orders'||page==='account')?<Card><Title>{page==='orders'?'طلباتي':'حسابي'}</Title><Body color="muted">لا توجد بيانات شخصية في التجربة.</Body></Card>:null}
+  </ScrollView>
+  {width<850?<CustomerMobileNavigation page={page} cartCount={review.lines.length} onNavigate={navigate}/>:null}
+ </View>;
+}

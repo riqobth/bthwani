@@ -1,0 +1,72 @@
+# Domain intelligence and Arabic offer discovery
+
+## Outcome
+
+Advance [#60](https://github.com/riqobth/bthwani/issues/60) with useful
+intelligence owned by the relevant domain. Across Customer, Merchant, Captain
+and Operator, reuse authorized context and derive safe defaults to reduce
+repeated entry. Preserve explicit review for consequential actions.
+
+## Current increment
+
+Catalog ranks published Store offers by exact ID, exact title, title prefix,
+title match and other matching tokens. Arabic diacritics, alef variants and
+Arabic/Persian digits are normalized for search only. Ties use offer ID.
+Customer consumes the ranked results with a bounded search input, delayed
+requests, stale-response protection and explicit retry on failure. Existing
+checkout validation remains authoritative. No model or paid provider is used.
+
+## Other role guidance
+
+Captain task priority now comes from Fulfillment, with custody work first and
+expiring offers next. The board hides offers that expire locally. Merchant
+catalogue exposes owner-derived stock attention and a direct review filter.
+Operator analytics links nonzero pending Store, support and settlement counts
+to their existing authorized sections. These are read-only suggestions and
+never change stock, assignments or financial records automatically.
+
+## Store basket budget preview
+
+Catalog reads current published offers and compares their merchandise subtotal
+with the Customer's optional budget using exact minor units. It rejects
+unavailable quantities, mixed currencies, duplicate lines and overflow.
+Customer verifies the quoted offer details against the reviewed cart before
+showing the difference. The preview excludes fees and discounts, creates no
+reservation and never changes the cart or authorizes payment.
+Customers can copy the reviewed merchandise total into the budget field
+and edit it before comparison. The copied amount uses the currency's exact
+precision. Changing the budget clears the previous comparison.
+
+## Acceptance and remaining work
+
+- Verify publication and Store scope, deterministic ranking, empty results,
+  invalid input, malformed responses and outage behavior.
+- Verify the actual browser journey and retained cart behavior against a
+  compatible synthetic runtime before claiming integrated acceptance.
+- Continue owner-backed defaults and explainable recommendations for Merchant,
+  Captain and Operator. Validate
+  each at its domain owner with permissions, freshness and recovery evidence.
+- Forecasts and optional assistants require separate quality and cost evidence.
+  Model activation, paid usage and production release remain owner decisions.
+
+## Verification evidence
+
+At `e971be8`, `pnpm run check:live` passed affected lint, documentation,
+workspace, Go, client and type checks. The clean-source `./dev` qualification
+passed 604 runtime checks, source regeneration/lock parity, recovery and
+cleanup. The runtime checks cover existing integrated journeys. Focused Go and
+client tests cover ranking and stock signals. Interactive visual and native
+device acceptance for the changed screens remains open. Optional native exports
+were not run. No production activation or paid model use was tested.
+
+At `f7e24f3`, affected `check:live` checks passed. The source snapshot used for
+`./dev` passed 607 runtime checks, including budget preview against the API and
+database, generated file and lock parity, and cleanup. Focused tests cover
+currency parsing, invalid responses, scope and arithmetic. Budget UI visual and
+native device acceptance remains open.
+
+The editable budget suggestion passed `check:live` and the focused
+`budget/live-browser.cjs` journey against the synthetic preview using Chrome.
+The journey checks failure, retry, overage, result clearing and responsive
+layout at 320, 390 and 1024 pixels. A 390-pixel screenshot was inspected.
+Native device acceptance remains open.

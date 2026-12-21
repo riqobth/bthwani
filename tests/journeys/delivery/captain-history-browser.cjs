@@ -13,6 +13,7 @@ const fs=require('node:fs');
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill(email);
   await page.getByLabel('كلمة المرور',{exact:true}).fill(password);
   await page.getByText('دخول',{exact:true}).click();
+  await page.getByRole('button',{name:'المزيد',exact:true}).click();
   await page.getByRole('button',{name:'سجل المهام',exact:true}).click();
   await page.getByText('طلب رقم '+id+' · متجر رقم '+storeId,{exact:true}).waitFor();
   const search=page.getByLabel('البحث برقم الطلب أو المتجر في هذه الصفحة');

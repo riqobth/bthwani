@@ -1,37 +1,25 @@
 import { controlMetrics,layout,spacing } from '@bthwani/design-tokens';
-import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,Menu,AutoComplete,Input,Dropdown,Tooltip } from 'antd';
-import {useState} from 'react';
+import { Alert,Badge,Button,Card,Grid,Layout,Space,Spin,Typography,theme,Drawer,AutoComplete,Input,Tooltip } from 'antd';
+import {useEffect,useState} from 'react';
 import {useOperatorPwa} from '../features/pwa/useOperatorPwa';
 import {useLocation,useNavigate} from 'react-router';
 import {OperatorIcon} from '../ui/OperatorIcon';
 import {matchesOperatorSearch} from '../ui/navigation-search';
-import {parseIntegerInput} from '@bthwani/api-client';
+import {parseIntegerInput,ServiceError,type OperatorMarketingCampaign} from '@bthwani/api-client';
 import {themes} from '@bthwani/design-tokens';
 import { OperatorAuth } from '../features/auth/OperatorAuth';
+import {OperatorProfileMenu} from '../features/auth/OperatorProfileMenu';
 import { OperatorPanels,sectionDescriptions } from '../features/dashboard/OperatorPanels';
 import { useOperatorSession } from '../features/session/useOperatorSession';
 
 
 
 const operatorBrand=themes.light.brand;
+const browserSession={mode:'browser'} as const;
 
-const navigationGroups=[
- {key:'workspace',label:'مساحة العمل',items:[['overview','مركز العمليات','overview'],['analytics','التحليلات','analytics']]},
- {key:'commerce',label:'المتاجر والمحتوى',items:[
-  ['stores','مراجعة المتاجر','stores'],['appearance','محرر المظهر','stores'],
-  ['promotions','العروض والكوبونات','catalog'],['content-reviews','مراجعات المتاجر','catalog'],['merchants','إدارة التجار','merchants'],
- ]},
- {key:'operations',label:'التشغيل والدعم',items:[
-  ['support','دعم الطلبات','support'],['captains','إدارة الكباتن','captains'],['fleet','الأسطول والمركبات','captains'],
-  ['logistics','الطرود واللوجستيات','catalog'],['mobility','نقل الركاب','captains'],['geography','المدن ومناطق الخدمة','geography'],['policies','السياسات','security'],
- ]},
- {key:'finance',label:'المالية',items:[
-  ['wallets','شحن المحافظ','wallets'],['ledger','دفتر الأستاذ','ledger'],
-  ['return-payment-evidence','أدلة دفع المرتجعات','ledger'],
- ]},
- {key:'account',label:'الحساب',items:[['security','أمان الحساب','security']]},
-] satisfies {key:string;label:string;items:[string,string,string][]}[];
-const links=navigationGroups.flatMap(group=>group.items);
+import {navigationGroups,personalSections} from '../ui/navigation-groups';
+import {OperatorNavigation,useOperatorPins} from '../ui/OperatorNavigation';
+const links=[...navigationGroups.flatMap(group=>group.items),...personalSections];
 const validSections=new Set<string>(links.map(([key])=>key));
 
 export function App() {
@@ -47,10 +35,32 @@ export function App() {
   const supportTarget=supportCaseId!==null?supportCaseId:undefined;
   const storeRouteId=firstSegment==='stores'&&routeParts[1]?parseIntegerInput(routeParts[1],1,Number.MAX_SAFE_INTEGER):null;
   const storeReviewTarget=storeRouteId!==null?storeRouteId:undefined;
+  const ledgerOrderId=firstSegment==='ledger'?parseIntegerInput(new URLSearchParams(location.search).get('orderId')??'',1,Number.MAX_SAFE_INTEGER):null;
+  const captainTarget=firstSegment==='captains'?parseIntegerInput(new URLSearchParams(location.search).get('personId')??'',1,Number.MAX_SAFE_INTEGER):null;
+  const {pins,toggle}=useOperatorPins();
+  const [campaignMatches,setCampaignMatches]=useState<OperatorMarketingCampaign[]>([]);
+  const [campaignRead,setCampaignRead]=useState<'idle'|'loading'|'ready'|'denied'|'error'>('idle');
+  const [searchRevision,setSearchRevision]=useState(0);
   const [drawer,setDrawer]=useState(false);
   const [search,setSearch]=useState("");
-  const [overviewStore,setOverviewStore]=useState<{id:number}>();
-  const {client,authState,submissions,openSupportCount,loadingQueue,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const {client,authState,submissions,openSupportCount,loadingQueue,queueReadState,bannerError,loggingOut,loadQueue,handleLogout,onUnauthorized,onForbidden}=useOperatorSession();
+  const searching=search.trim().length>=2;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: searchRevision retries the authorized read.
+  useEffect(()=>{
+   let live=true;
+   setCampaignMatches([]);
+   if(authState!=='ready'||!searching){setCampaignRead('idle');return}
+   setCampaignRead('loading');
+   void client.operatorCampaigns({mode:'browser'}).then(rows=>{
+    if(live){setCampaignMatches(rows);setCampaignRead('ready')}
+   },err=>{
+    if(!live)return;
+    if(err instanceof ServiceError&&err.status===401){setCampaignRead('denied');onUnauthorized();return}
+    if(err instanceof ServiceError&&err.status===403){setCampaignRead('denied');return}
+    setCampaignRead('error');
+   });
+   return ()=>{live=false};
+  },[authState,client,searching,searchRevision,onUnauthorized]);
   if (authState === 'checking') {
     return (
       <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>
@@ -99,27 +109,13 @@ export function App() {
   }
 
   const navigate=(key:string,targetId?:number)=>{
-   void routerNavigate((key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
-   setDrawer(false);setSearch("");setOverviewStore(undefined);window.scrollTo({top:0});
+   void routerNavigate(key==='marketing-campaigns'&&targetId!==undefined?`/marketing-campaigns?campaign=${targetId}`:key==='captains'&&targetId!==undefined?`/captains?personId=${targetId}`:(key==='dispatch-monitor'||key==='order-monitor')&&targetId!==undefined?`/${key}?orderId=${targetId}&open=1`:key==='ledger'&&targetId!==undefined?`/ledger?orderId=${targetId}`:key==='appearance-merchant'?'/appearance/merchant':(key==='support'||key==='stores')&&targetId!==undefined?`/${key}/${targetId}`:`/${key}`);
+   setDrawer(false);setSearch("");window.scrollTo({top:0});
   };
-  const navigation=<div style={{display:'flex',flexDirection:'column',height:'100%',background:'var(--operator-brand, '+operatorBrand+')'}}>
-   <div style={{padding:spacing.xl,color:themes.light.onBrand,background:'var(--operator-brand, '+operatorBrand+')'}}>
-    <div style={{display:"flex",alignItems:"center",gap:8,fontSize:27,fontWeight:700}}><OperatorIcon name="stores" size={29}/>بثواني</div>
-    <div style={{fontSize:14}}>لوحة المشغل</div>
-   </div>
-   <Menu mode="inline" selectedKeys={[active]} onClick={({key})=>navigate(key)}
-    style={{background:'var(--operator-brand, '+operatorBrand+')',color:themes.light.onBrand,border:0,flex:1,paddingInline:spacing.sm}}
-    theme="dark" items={navigationGroups.map(group=>({
-     type:'group' as const,key:group.key,label:group.label,
-     children:group.items.map(([key,label,icon])=>({
-      key,
-      label:key==='stores'&&submissions.length>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={submissions.length} size="small"/></span></span>:key==='support'&&openSupportCount>0?<span style={{display:'inline-flex',alignItems:'center',gap:8}}>{label}<span aria-hidden="true"><Badge count={openSupportCount} overflowCount={99} size="small"/></span></span>:label,
-      icon:<OperatorIcon name={icon}/>,
-     })),
-    }))}/>
-  </div>;
+  const navigation=<OperatorNavigation active={active} pins={pins} submissions={submissions.length}
+   openSupportCount={openSupportCount} onNavigate={navigate}/>;
   const searchId=parseIntegerInput(search,1,Number.MAX_SAFE_INTEGER);
-  const heading=links.find(([key])=>key===active)?.[1]??'مركز العمليات';
+  const heading=links.find(([key])=>key===active)?.[1]??'الرئيسية';
   return (
     <Layout style={{minHeight:'100vh',background:token.colorBgLayout}}>
       {screens.lg?<Layout.Sider width={240} style={{position:'fixed',right:0,top:0,bottom:0,overflow:'auto',background:'var(--operator-brand, '+operatorBrand+')'}}>{navigation}</Layout.Sider>:null}
@@ -132,36 +128,51 @@ export function App() {
          <AutoComplete className="operator-global-search" value={search} onChange={setSearch}
           options={[
            ...(searchId!==null?[{value:"case:"+searchId,label:"فتح حالة الدعم #"+searchId}]:[]),
-           ...links.filter(([,label])=>matchesOperatorSearch(search,[label])).map(([key,label])=>({value:'section:'+key,label})),
+           ...(searchId!==null?[{value:"order:"+searchId,label:"فتح الطلب #"+searchId}]:[]),
+           ...links.filter(([key,label])=>matchesOperatorSearch(search,[label,...(key==='merchants'?['إدارة التجار']:key==='stores'?['مراجعة المتاجر']:key==='content-reviews'?['مراجعات المتاجر']:[])])).map(([key,label])=>({value:'section:'+key,label})),
+           ...campaignMatches.filter(c=>matchesOperatorSearch(search,[c.title,c.storeName,c.id])).slice(0,8)
+            .map(c=>({value:'campaign:'+c.id,label:c.title+' · '+c.storeName})),
            ...submissions.filter(s=>matchesOperatorSearch(search,[s.name,s.city,s.id])).slice(0,8)
             .map(s=>({value:'store:'+s.id,label:s.name+' · '+s.city+' · #'+s.id})),
           ]}
           onSelect={value=>{
            if(value.startsWith('case:'))navigate('support',Number(value.slice(5)));
+           else if(value.startsWith('order:'))navigate('order-monitor',Number(value.slice(6)));
            else if(value.startsWith('section:'))navigate(value.slice(8));
-           else {const store=submissions.find(s=>'store:'+s.id===value);if(store){navigate('overview');setOverviewStore({id:store.id});}}
+           else if(value.startsWith('campaign:'))navigate('marketing-campaigns',Number(value.slice(9)));
+           else {const store=submissions.find(s=>'store:'+s.id===value);if(store)navigate('stores',store.id)}
           }}>
-          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر أو برقم حالة الدعم" aria-label="البحث في الأقسام والمتاجر وحالات الدعم"/>
+          <Input prefix={<OperatorIcon name="search" size={18}/>} placeholder="ابحث في الأقسام والمتاجر والحملات" aria-label="البحث في الأقسام والمتاجر والحملات وحالات الدعم"/>
          </AutoComplete>
+         {searching&&(campaignRead==='loading'||queueReadState==='loading')?<Typography.Text role="status" type="secondary">جارٍ تحميل نتائج البحث…</Typography.Text>:null}
+         {searching&&(campaignRead==='denied'||queueReadState==='denied')?<Typography.Text role="status" type="warning">بعض نتائج البحث غير متاحة لهذا الحساب.</Typography.Text>:null}
+         {searching&&(campaignRead==='error'||queueReadState==='error')?<Space role="status" size="small">
+          <Typography.Text type="warning">تعذر تحميل بعض نتائج البحث.</Typography.Text>
+          <Button size="small" onClick={()=>{if(campaignRead==='error')setSearchRevision(n=>n+1);if(queueReadState==='error')void loadQueue()}}>إعادة المحاولة</Button>
+         </Space>:null}
         </div>
         <Space wrap>
          {pwaInstall}
          <Tooltip title="حالات الدعم المفتوحة"><Badge count={openSupportCount} overflowCount={99} size="small"><Button style={{minWidth:controlMetrics.compactHeight,minHeight:controlMetrics.compactHeight}} aria-label="حالات الدعم" icon={<OperatorIcon name="bell"/>} onClick={()=>navigate('support')}/></Badge></Tooltip>
-         <Dropdown trigger={['click']} menu={{items:[{key:'security',label:'أمان الحساب'},{key:'logout',label:'تسجيل الخروج',danger:true}],
-          onClick:({key})=>key==='security'?navigate('security'):void handleLogout()}}>
-          <Button loading={loggingOut} icon={<OperatorIcon name="security" size={17}/>}>الحساب</Button>
-         </Dropdown>
+         <OperatorProfileMenu client={client} session={browserSession} loggingOut={loggingOut}
+          onSecurity={()=>navigate('security')} onLogout={()=>void handleLogout()} onUnauthorized={onUnauthorized}/>
         </Space>
        </Layout.Header>
        <Layout.Content style={{padding:screens.md?spacing.xxl:spacing.lg,width:'100%',maxWidth:1600,marginInline:'auto'}}>
         <div style={{display:"flex",flexDirection:"column",gap:spacing.lg,minWidth:0}}>
          <div className={active==="overview"?"operator-page-heading":undefined}>
-          <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
+          <Space align="center" wrap>
+           <Typography.Title level={2} style={{margin:0}}>{heading}</Typography.Title>
+           {active!=='security'?<Tooltip title={pins.includes(active)?'إزالة من المثبتة':'تثبيت القسم'}>
+            <Button aria-label={pins.includes(active)?'إزالة القسم من المثبتة':'تثبيت القسم'} aria-pressed={pins.includes(active)}
+             icon={<OperatorIcon name="pin"/>} onClick={()=>toggle(active)}/>
+           </Tooltip>:null}
+          </Space>
           <Typography.Text type="secondary">{sectionDescriptions[active]}</Typography.Text>
          </div>
          {bannerError?<Alert type="error" showIcon title={bannerError}/>:null}
-         <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue}
-          activeKey={active} storeTarget={overviewStore} storeReviewTarget={storeReviewTarget} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+         <OperatorPanels client={client} submissions={submissions} loadingQueue={loadingQueue} queueFailed={queueReadState==='error'}
+          activeKey={active} storeReviewTarget={storeReviewTarget} storeReviewNavigationKey={location.key} ledgerOrderId={ledgerOrderId??undefined} captainTarget={captainTarget??undefined} supportTarget={supportTarget} onNavigate={navigate} onReload={loadQueue} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
         </div>
        </Layout.Content>
       </Layout>

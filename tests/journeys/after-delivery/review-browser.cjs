@@ -5,6 +5,13 @@ const {readFileSync}=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 
+async function assertMerchantReturn(page,item,condition){
+ const receipt=page.getByRole('status').filter({hasText:item.title+': استُلم 1 '+item.unit});
+ await receipt.waitFor();
+ assert.equal((await receipt.innerText()).trim(),item.title+': استُلم 1 '+item.unit);
+ await receipt.locator('..').getByText(condition,{exact:true}).waitFor();
+}
+
 async function verify(){
  const [url,customer,merchant,order,storeName]=JSON.parse(readFileSync(0,'utf8'));
  assert.match(url,/^http:\/\/127\.0\.0\.1:[0-9]+$/);
@@ -33,11 +40,11 @@ async function verify(){
   };
   const buyer=await open('customer',customer,'/?order='+order.id);
   await buyer.getByTestId('customer-order-receipt').waitFor();
-  await buyer.goto(url+'/store/'+order.storeId);
+  await coverage.checkpoint(buyer);await buyer.goto(url+'/store/'+order.storeId);
   await buyer.getByText(storeName,{exact:true}).first().waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await buyer.getByText(storeName,{exact:true}).first().waitFor();
-  await buyer.goto(url+'/?order='+order.id);
+  await coverage.checkpoint(buyer);await buyer.goto(url+'/?order='+order.id);
   await buyer.getByTestId('customer-order-receipt').waitFor();
   const store=await open('merchant',merchant,'/');
   await openMerchantSection(store,'الطلبات',storeName);
@@ -61,7 +68,7 @@ async function verify(){
   },{times:1});
   await receipt.getByRole('button',{name:'إرسال البلاغ',exact:true}).click();
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText('البلاغ مسجّل وبانتظار استلام المتجر.',{exact:true}).waitFor();
   const followUp=store.getByRole('button',{name:'تحتاج متابعة',exact:true});
   const past=store.getByRole('button',{name:'طلبات المتجر السابقة',exact:true});
@@ -82,7 +89,7 @@ async function verify(){
   await none.waitFor();
   await past.click();
   await storeOrder.getByText('تم تأكيد استلام البلاغ.',{exact:true}).waitFor();
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText('أكّد المتجر استلام البلاغ.',{exact:true}).waitFor();
   assert.equal(reports,1);assert.equal(acks,1);
   const item=order.items[0];
@@ -100,11 +107,11 @@ async function verify(){
   await store.getByLabel('الكمية المستلمة فعليًا').fill('١');
   await loseReturnReply();
   await store.getByRole('button',{name:'تأكيد الاستلام الفعلي',exact:true}).click();
-  await store.getByText(item.title+': استُلم 1 '+item.unit+' · بانتظار الفحص',{exact:true}).waitFor();
-  await buyer.reload();
+  await assertMerchantReturn(store,item,'بانتظار الفحص');
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · بانتظار الفحص',{exact:true}).waitFor();
   await followUp.click();
-  await store.getByText(item.title+': استُلم 1 '+item.unit+' · بانتظار الفحص',{exact:true}).waitFor();
+  await assertMerchantReturn(store,item,'بانتظار الفحص');
   await chooseLine.click();
   await store.getByRole('button',{name:'تالف',exact:true}).click();
   await loseReturnReply();
@@ -114,9 +121,9 @@ async function verify(){
   await store.getByText('تم التحقق من السجل بعد إعادة القراءة.',{exact:true}).waitFor();
   await none.waitFor();
   await past.click();
-  await store.getByText(item.title+': استُلم 1 '+item.unit+' · تالف',{exact:true}).waitFor();
+  await assertMerchantReturn(store,item,'تالف');
   assert.ok(await store.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
-  await buyer.reload();
+  await coverage.checkpoint(buyer);await buyer.reload();
   await receipt.getByText(item.title+': استلم المتجر 1 · نتيجة الفحص: تالف',{exact:true}).waitFor();
   assert.deepEqual(writes,[{action:'receive',quantity:1},{action:'inspect',condition:'damaged'}]);
   await followUp.click();
@@ -129,7 +136,7 @@ async function verify(){
   assert.ok(await search.isDisabled());
   await input.fill(String(order.id).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]));
   await search.click();
-  await storeOrder.getByText(item.title+': استُلم 1 '+item.unit+' · تالف',{exact:true}).waitFor();
+  await assertMerchantReturn(storeOrder,item,'تالف');
   assert.deepEqual(requests.map(r=>new URL(r.url()).pathname),[orderRead]);
   await store.route(u=>u.pathname===orderRead,route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
   await search.click();
@@ -137,7 +144,7 @@ async function verify(){
   assert.equal(await storeOrder.count(),0);
   assert.equal(await store.getByText('لا يوجد طلب بهذا الرقم لهذا المتجر.',{exact:true}).count(),0);
   await store.getByRole('button',{name:'تحديث الطلبات والتوصيل',exact:true}).click();
-  await storeOrder.getByText(item.title+': استُلم 1 '+item.unit+' · تالف',{exact:true}).waitFor();
+  await assertMerchantReturn(storeOrder,item,'تالف');
   assert.deepEqual(requests.map(r=>new URL(r.url()).pathname),[orderRead,orderRead,orderRead]);
   await input.fill(String(Number.MAX_SAFE_INTEGER));
   await search.click();

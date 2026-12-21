@@ -1,5 +1,5 @@
-import {Button,Input,Space,Typography} from 'antd';
-import {appearanceAccentPresets,defaultApplicationAccent} from '@bthwani/design-tokens';
+import {Button,ColorPicker,Input,Space,Typography} from 'antd';
+import {appearanceAccentPresets,appearanceSwatches,defaultApplicationAccent} from '@bthwani/design-tokens';
 
 type AccentFieldProps={
  value:string;
@@ -15,6 +15,11 @@ export function AccentField({value,valid,disabled,onChange,id='appearance-accent
  return <Space orientation="vertical" size="small" style={{width:'100%',maxWidth:560}}>
   <label htmlFor={id}><Typography.Text strong>اللون بصيغة HEX</Typography.Text></label>
   <Space wrap align="center">
+   <ColorPicker disabled={disabled} disabledAlpha format="hex" value={valid?value:undefined}
+    presets={[{label:'ألوان مقترحة',colors:appearanceAccentPresets.map(p=>p.hex)},{label:'لوحة الألوان',colors:appearanceSwatches}]}
+    onChange={color=>onChange(color.toHexString().toUpperCase())}>
+    <Button disabled={disabled} aria-label="فتح لوحة الألوان">اختيار اللون</Button>
+   </ColorPicker>
    <Input id={id} aria-label="اللون بصيغة HEX" dir="ltr" value={value} disabled={disabled} maxLength={7}
     style={{width:168}}
     onChange={e=>onChange(e.target.value.toUpperCase())}

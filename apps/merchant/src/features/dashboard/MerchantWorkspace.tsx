@@ -14,13 +14,13 @@ import { PushDeviceRegistration, unlinkPushDevice } from '@bthwani/ui-expo/push-
 import { ForegroundAlertMonitor } from '@bthwani/ui-expo/foreground-alerts';
 import { OrderNotifications } from '@bthwani/ui-expo/order-conversation';
 import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
-import { router,useGlobalSearchParams } from 'expo-router';
+import { router,useGlobalSearchParams,usePathname } from 'expo-router';
 import { AppState,Platform,ScrollView,View,useWindowDimensions } from 'react-native';
 import { FinancePanel } from '../agreements/FinancePanel';
 import { MerchantSignIn } from '../auth/MerchantSignIn';
 import { useMerchantSessionRestore } from '../auth/useMerchantSessionRestore';
 import { CaptainsPanel } from '../captains/CaptainsPanel';
-import { CouponsPanel } from '../promotions/CouponsPanel';
+import { MarketingWorkspace } from '../promotions/MarketingWorkspace';
 import { StoreStaffPanel } from '../staff/StoreStaffPanel';
 import { CatalogPanel } from '../catalog/CatalogPanel';
 import { canRestoreCatalogAttempt,sameCatalogAttempt,visibleCatalogAttempt,type CatalogAttempt } from '../catalog/catalog-attempt';
@@ -184,7 +184,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   setLocalPending(unresolved.draft);
   setDraftName(unresolved.draft.name);
  }
- const {section:rawSection}=useGlobalSearchParams<{section?:string}>();
+ const pathname=usePathname();
+ const pathSection=pathname.split('/').filter(Boolean)[0];
+ const {section:querySection}=useGlobalSearchParams<{section?:string}>();
+ const rawSection=querySection??pathSection;
  const section:WorkspaceSection=rawSection&&validWorkspaceSections.has(rawSection)?(rawSection as WorkspaceSection):'overview';
  const rawSectionRef=useRef(rawSection);
  rawSectionRef.current=rawSection;
@@ -211,7 +214,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
   client,session,selected,busy,logoutPending,setBusy,setError,setNotice,setAvailability,
   clearStockDetail:()=>setStockDetail(null),explain,readOrderStock
  });
- const {loadStock,stockHistory,stockLocations,createCatalogItem,createCatalogBatch,createSharedOffer,updateCatalogItem}=useMerchantCatalog({
+ const {loadStock,stockHistory,stockLocations,stockCounts,stockReceiving,purchases,purchaseBatches,shipments,createSharedOffer,updateCatalogItem,refreshSharedCatalogue}=useMerchantCatalog({
   client,session,selected,busy,logoutPending,isWeb,nativeApi,nativeIdentity,setBusy,setError,setNotice,setItems,
   stockDetail,setStockDetail,beginCatalogue,rememberCatalogue,explain,clearData
  });
@@ -473,12 +476,11 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
      <EnrollmentPanel account={account} role="merchant" busy={busy} onEnroll={enroll}/>
     ):null}
     {!logoutPending&&account?<Stack gap="lg">
-     {selected?<Stack gap="lg">
-      {!wide?header:null}
-      <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-       {wide?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:null}
-       <Stack {...(wide?{flex:1}:{})} gap="lg">
-        {wide?header:null}
+     <Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
+      {wide?(selected?<WorkspaceNavigation section={section} onChange={setSection} wide disabled={busy} pendingOrderCount={pendingOrderCount}/>:<StoreChooserNavigation/>):null}
+      <Stack {...(wide?{flex:1}:{})} gap="lg">
+       {header}
+       {selected?<>
         {section==='overview'&&client&&session?<MerchantOverview client={client} session={session} storeId={selected.id} wide={wide} activity={profile?.activity??''} orders={orders}
          busy={busy} onOrders={()=>setSection('orders')} onOrder={id=>{
           setSection('orders');void refreshOrders(orderFilter,[],false,id);
@@ -494,7 +496,7 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
           onReadBranches={readBranches} onSaveBranch={saveBranch}/>
         </SectionContent>
         <SectionContent active={section==='catalog'}>
-         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} onCreate={createCatalogItem} onBatch={createCatalogBatch} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
+         {items&&client&&session?<CatalogPanel key={"catalogue-"+selected.id} items={items} gtinAccess={{client,session,storeId:selected.id,active:section==='catalog'&&!logoutPending}} busy={busy} pending={visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} creationBlocked={!client?.context(session)||!!catalogueAttempt&&!visibleCatalogAttempt(catalogueAttempt,client?.context(session),selected.id)} onCreateShared={createSharedOffer} onCatalogueChanged={refreshSharedCatalogue} detail={stockDetail?.storeId===selected.id?stockDetail:null} onStock={loadStock} onCloseStock={()=>setStockDetail(null)} stockHistory={stockHistory} stockLocations={stockLocations} stockCounts={stockCounts} stockReceiving={stockReceiving} purchases={purchases} purchaseBatches={purchaseBatches} shipments={shipments} onUpdate={updateCatalogItem}/>:<Stack gap="sm">
           <Body color="warning" role="alert">تعذّر تحديث المنتجات والمخزون.</Body>
           <Button disabled={busy} onPress={refreshOrderStock}>تحديث المنتجات والمخزون</Button>
          </Stack>}
@@ -511,25 +513,19 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
          </Stack>
         </SectionContent>
         <SectionContent active={section==='promotions'}>
-         {client&&session?<CouponsPanel key={"coupons-"+selected.id} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
+         {client&&session?<MarketingWorkspace key={"marketing-"+selected.id} active={section==='promotions'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='finance'}>
          <FinancePanel key={"finance-"+selected.id} wallets={wallets} walletState={walletState} busy={busy} onWallets={refreshWallets}
           versions={agreements?.storeId===selected.id?agreements.versions:null} onLoad={loadAgreements} onConsent={consentAgreement}/>
         </SectionContent>
         <SectionContent active={section==='staff'}>
-         {client&&session?<StoreStaffPanel key={"staff-"+selected.id} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
+         {client&&session?<StoreStaffPanel key={"staff-"+selected.id} active={section==='staff'&&!logoutPending} client={client} session={session} storeId={selected.id} disabled={busy}/>:null}
         </SectionContent>
         <SectionContent active={section==='captains'}>
          {captains?<CaptainsPanel captains={captains} busy={busy} onSetCaptain={setStoreCaptain}/>:null}
         </SectionContent>
-       </Stack>
-      </Stack>
-      {notice?<Banner tone="success">{notice}</Banner>:null}
-     </Stack>:<Stack flexDirection={wide?'row':'column'} minHeight={wide?Math.max(480,height-40):undefined} gap="lg">
-      {wide?<StoreChooserNavigation/>:null}
-      <Stack {...(wide?{flex:1}:{})} gap="lg">
-      {header}
+       </>:<>
       <StoreList stores={stores} query={query} wide={wide} busy={busy} error={error}
        onQueryChange={value=>{setQuery(value);clearSelection()}}
        onClearQuery={()=>{setQuery('');clearSelection()}} onSelect={detail}/>
@@ -538,8 +534,10 @@ function MerchantScreen({edit,rememberEdit,identifier,setIdentifier,initial,reme
        <Field aria-label="اسم المتجر الجديد" value={pending?.name??draftName} onChangeText={setDraftName} maxLength={100} disabled={busy||!!pending} placeholder="اسم المتجر" returnKeyType="done" onSubmitEditing={()=>{if(!busy&&canCreate&&(pending||draftName.trim()))void createDraft()}}/>
        <Button variant="primary" disabled={busy||!canCreate||(!pending&&!draftName.trim())} onPress={createDraft}>{pending?'إعادة تأكيد الطلب نفسه':'إنشاء مسودة'}</Button>
       </Stack>:account.merchantState==='active'?<Body>إنشاء المسودات غير متاح على هذا الجهاز.</Body>:null}
+       </>}
       </Stack>
-     </Stack>}
+     </Stack>
+     {selected&&notice?<Banner tone="success">{notice}</Banner>:null}
     </Stack>:null}
     <MerchantAccountModals logoutPending={logoutPending} client={client} session={session}
      personalOpen={personalOpen} personalSaving={personalSaving} onClosePersonal={()=>setPersonalOpen(false)}

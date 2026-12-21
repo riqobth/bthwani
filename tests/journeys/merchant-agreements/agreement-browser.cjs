@@ -26,10 +26,13 @@ async function verify(){
    await page.getByRole('button',{name:'عرض المخزون — '+stockTitle,exact:true}).click();
    const response=await read;assert.equal(response.status(),200);
    const detail=await response.json();assert.equal(detail.itemId,stockItemId);
-   await page.getByText('المتاح: '+detail.availableQty+' · المحجوز: '+detail.heldQty+' · '+detail.unit,{exact:true}).waitFor();
+   for(const [label,value] of [['المتاح',detail.availableQty],['المحجوز',detail.heldQty]]){
+    const tile=page.getByText(label+' ('+detail.unit+')',{exact:true}).locator('..');
+    await tile.getByText(String(value),{exact:true}).waitFor();
+   }
    await page.getByText('أحدث حركات المخزون',{exact:true}).waitFor();
   stage='close stock';
-   const heading=page.getByText('الكتالوج والأسعار',{exact:true});
+   const heading=page.getByText('عروض المتجر والمخزون',{exact:true});
    const row=page.getByTestId('catalog-offer-'+stockItemId);
    const panel=page.getByText('أحدث حركات المخزون',{exact:true});
    for(let cycle=0;cycle<3;cycle++){
@@ -45,15 +48,17 @@ async function verify(){
     assert.equal(await row.count(),1,'one stock offer after close');
    }
   stage='open shared form';
-   const create=page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/items/'+stockItemId+'/shared-offers')&&r.request().method()==='POST');
-   await page.getByRole('button',{name:'إجراءات إضافية — '+stockTitle,exact:true}).click();
-   await page.getByRole('button',{name:'إنشاء عرض مشترك — '+stockTitle,exact:true}).click();
+   await row.getByRole('button',{name:'إجراءات إضافية — '+stockTitle,exact:true}).click();
+   await row.getByRole('button',{name:'إنشاء عرض إضافي بالمخزون نفسه — '+stockTitle,exact:true}).click();
   stage='enter price';
-   await page.getByLabel('سعر العرض المشترك').fill('345');
+   await row.getByLabel('سعر العرض الإضافي').fill('345');
   stage='submit shared offer';
-   await page.getByRole('button',{name:'حفظ العرض المشترك',exact:true}).click();
+   const [saved]=await Promise.all([
+    page.waitForResponse(r=>new URL(r.url()).pathname.endsWith('/items/'+stockItemId+'/shared-offers')&&r.request().method()==='POST'),
+    row.getByRole('button',{name:'حفظ العرض الإضافي',exact:true}).click()
+   ]);
   stage='read receipt';
-   const saved=await create;assert.equal(saved.status(),200,'shared offer POST HTTP status');
+   assert.equal(saved.status(),200,'shared offer POST HTTP status');
    const receipt=await saved.json();
    assert.equal(receipt.available,false,'initial availability');assert.equal(receipt.sourceItemId,stockItemId,'source association');assert.equal(receipt.priceMinor,345,'submitted price');
   stage='wait for confirmation';
@@ -86,7 +91,7 @@ async function verify(){
   await expectNotActivated();
   assert.equal(requests.length,1);
   assert.ok(requests[0].endsWith('/'+versionId+'/consent'));
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   await openMerchantSection(page,'الاتفاقيات والمالية',storeName);
   await page.getByRole('button',{name:'عرض الاتفاقيات',exact:true}).click();
   await version.getByText('الموافقة مسجلة',{exact:true}).waitFor();

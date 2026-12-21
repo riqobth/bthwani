@@ -7,6 +7,7 @@ import (
 	"github.com/riqobth/bthwani/backend/internal/modules/appearance"
 	"github.com/riqobth/bthwani/backend/internal/modules/catalog"
 	"github.com/riqobth/bthwani/backend/internal/modules/commerce"
+	"github.com/riqobth/bthwani/backend/internal/modules/content"
 	"github.com/riqobth/bthwani/backend/internal/modules/discovery"
 	"github.com/riqobth/bthwani/backend/internal/modules/finance"
 	"github.com/riqobth/bthwani/backend/internal/modules/fulfillment"
@@ -29,6 +30,7 @@ type api struct {
 	*merchants.Merchants
 	*catalog.Catalog
 	*commerce.Commerce
+	*content.Content
 	*finance.Finance
 	*fulfillment.Fulfillment
 	*geography.Geography
@@ -47,6 +49,7 @@ func newAPI(db *pgxpool.Pool, identityURL string, client *http.Client) api {
 	return api{Appearance: appearance.New(db, i.RequireSubject, i.RequireOperator), Identity: i, Notifications: notifications.New(db, i.RequireLinkedSubject), Merchants: m, Support: support.New(db, i.RequireLinkedSubject, i.RequireOperator), Discovery: discovery.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Catalog:     catalog.New(db, i.RequireLinkedSubject, m.OwnsStore, m.IsPublishedStore),
 		Commerce:    commerce.New(db, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
+		Content:     content.New(db, i.RequireOperator),
 		Finance:     finance.New(db, i.RequireLinkedSubject, i.RequireOperator),
 		Fulfillment: fulfillment.New(db, i.RequireSubject, i.RequireLinkedSubject, i.RequireOperator, m.OwnsStore),
 		Geography:   geography.New(db, i.RequireOperator, i.RequireLinkedSubject),

@@ -3,8 +3,10 @@ package commerce
 import (
 	"errors"
 	"strconv"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	commercequeries "github.com/riqobth/bthwani/backend/internal/modules/commerce/internal/queries"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
@@ -36,6 +38,10 @@ func matchesOffers(input httpapi.CreateOrderInput, order httpapi.Order) bool {
 	if input.DeliveryDestination != nil && (order.DeliveryDestination.ServiceAreaId != input.DeliveryDestination.ServiceAreaId ||
 		order.DeliveryDestination.Address != input.DeliveryDestination.Address ||
 		order.DeliveryDestination.RecipientName != input.DeliveryDestination.RecipientName) {
+		return false
+	}
+	if (input.CouponCode == nil) != (order.AppliedCoupon == nil) ||
+		(input.CouponCode != nil && strings.ToUpper(strings.TrimSpace(*input.CouponCode)) != order.AppliedCoupon.Code) {
 		return false
 	}
 	if input.Items[0].Expected == nil {
@@ -119,6 +125,14 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		parsed, _ := strconv.ParseInt(input.PickupSelection.Revision, 10, 64)
 		pickupRevision = pgtype.Int8{Int64: parsed, Valid: true}
 	}
+	var couponCode pgtype.Text
+	if input.CouponCode != nil {
+		couponCode = pgtype.Text{String: strings.ToUpper(strings.TrimSpace(*input.CouponCode)), Valid: true}
+	}
+	tender := "wallet"
+	if input.PaymentMode != nil {
+		tender = string(*input.PaymentMode)
+	}
 	orderID, err := a.queries.CreateOrder(r.Context(), commercequeries.CreateOrderParams{
 		Subject:         subj,
 		TargetStore:     input.StoreId,
@@ -131,8 +145,15 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 		RecipientName:   recipientName,
 		DeliverySource:  deliverySource,
 		PickupBranch:    branch, PickupRevision: pickupRevision,
+		CouponCode: couponCode,
+		Tender:     tender,
 	})
+	var pgErr *pgconn.PgError
 	switch {
+	case errors.As(err, &pgErr) && pgErr.Code == "22023":
+		httpapi.WriteError(w, 400)
+	case errors.As(err, &pgErr) && pgErr.Code == "40001":
+		httpapi.WriteError(w, 409)
 	case err != nil:
 		httpapi.WriteError(w, 503)
 	case orderID == -4:
@@ -144,7 +165,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 	case orderID < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, orderID)
+		order, err := a.loadCustomerOrder(r.Context(), subj, orderID, customerPaymentCapabilities(r))
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -161,7 +182,7 @@ func (a Commerce) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, order)
+		writeCustomerOrderJSON(w, order)
 	}
 }
 
@@ -193,7 +214,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 	case next < 0:
 		httpapi.WriteError(w, 409)
 	default:
-		order, err := a.loadCustomerOrder(r.Context(), subj, id)
+		order, err := a.loadCustomerOrder(r.Context(), subj, id, customerPaymentCapabilities(r))
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpapi.WriteError(w, 404)
 			return
@@ -202,7 +223,7 @@ func (a Commerce) CancelCustomerOrder(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, order)
+		writeCustomerOrderJSON(w, order)
 	}
 }
 

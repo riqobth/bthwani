@@ -1,13 +1,15 @@
 import type { ClientContext } from "../client-context";
 import type {
   CancelRideInput,
+  CaptainRide,
+  CaptainRideOffer,
   RequestRideInput,
   Ride,
   Session,
   TransitionCaptainRideInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { storeId } from "../validation/primitives";
+import { isNonNilUuid, storeId, validOptionalPrice } from "../validation/primitives";
 
 const classes = new Set(["economy", "comfort", "motorcycle"]);
 const statuses = new Set([
@@ -19,6 +21,23 @@ const statuses = new Set([
   "cancelled",
 ]);
 const actions = new Set(["accept", "arrive", "start", "complete"]);
+
+function parseCaptainRide(value: unknown): CaptainRide {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  if (r.status !== "requested") {
+    if (!storeId(r.captainPersonId)) throw new ServiceError(503);
+    return parseRide(value);
+  }
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","vehicleClass","createdAt","updatedAt"]);
+  if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
+    !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
+    !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
+    !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    typeof r.vehicleClass !== "string" || !classes.has(r.vehicleClass) ||
+    typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
+  return value as CaptainRideOffer;
+}
 
 function parseRide(value: unknown): Ride {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -37,6 +56,7 @@ function parseRide(value: unknown): Ride {
     !classes.has(r.vehicleClass) ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validOptionalPrice(r.fareMinor, r.fareCurrency) ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
   ) {
@@ -46,7 +66,7 @@ function parseRide(value: unknown): Ride {
 }
 
 export function mobilityOperations(context: ClientContext) {
-  const { api, headers, bounded } = context;
+  const { api, headers, bounded, writeHeaders } = context;
   return {
     customerRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {
@@ -57,10 +77,21 @@ export function mobilityOperations(context: ClientContext) {
       }),
     requestRide: (s: Session, body: RequestRideInput) =>
       bounded(async (signal): Promise<Ride> => {
-        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass)) {
+        if (!storeId(body.pickupAreaId) || !storeId(body.dropoffAreaId) || !classes.has(body.vehicleClass) ||
+          (body.requestId !== undefined && !isNonNilUuid(body.requestId))) {
           throw new ServiceError(400);
         }
-        const r = await api.POST("/mobility/rides", { signal, headers: headers(s), body });
+        const r = await api.POST("/mobility/rides", { signal, headers: writeHeaders(s), body });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseRide(r.data);
+      }),
+    getRideSubmission: (s: Session, requestId: string) =>
+      bounded(async (signal): Promise<Ride | null> => {
+        if (!isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.GET("/mobility/rides/submissions/{requestId}", {
+          signal, headers: writeHeaders(s), params: { path: { requestId } },
+        });
+        if (r.response.status === 404) return null;
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseRide(r.data);
       }),
@@ -74,14 +105,16 @@ export function mobilityOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseRide(r.data);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     captainRides: (s: Session) =>
-      bounded(async (signal): Promise<Ride[]> => {
+      bounded(async (signal): Promise<CaptainRide[]> => {
         const r = await api.GET("/captain/rides", { signal, headers: headers(s) });
         if (!r.response.ok) throw new ServiceError(r.response.status);
         if (!Array.isArray(r.data)) throw new ServiceError(503);
-        return r.data.map(parseRide);
+        return r.data.map(parseCaptainRide);
       }),
     transitionCaptainRide: (s: Session, id: number, body: TransitionCaptainRideInput) =>
       bounded(async (signal): Promise<Ride> => {
@@ -95,7 +128,9 @@ export function mobilityOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseRide(r.data);
+        const receipt = parseRide(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     operatorRides: (s: Session) =>
       bounded(async (signal): Promise<Ride[]> => {

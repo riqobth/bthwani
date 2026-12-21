@@ -1,10 +1,10 @@
 import {useState} from 'react';
-import {Linking} from 'react-native';
-import {directionsUrl,missionDestination} from './mission-directions';
+import {missionDestination} from './mission-directions';
+import {DirectionsButton} from './DirectionsButton';
 import {TaskLocation} from './TaskLocation';
 import {DeliveryCodeQR} from './DeliveryCodeQR';
 import Feather from '@expo/vector-icons/Feather';
-import {Badge,Banner,Button,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Button,Card,ItemTitle,Body,Row,Stack} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import {trackingAvailable,useTracking,startTracking,stopTracking} from './live-location';
 import type {CaptainTask,Session} from '@bthwani/api-client';
@@ -12,7 +12,7 @@ import type {Send} from '@bthwani/ui-expo/delivery-board';
 
 const stageLabel={offered:'عرض جديد',assigned:'بانتظار إذن المتجر',authorized:'جاهز للاستلام',picked_up:'في الطريق للتسليم',delivered:'تم التسليم',expired:'منتهية'} as const;
 const stageTone={offered:'warning',assigned:'warning',authorized:'accent',picked_up:'accent',delivered:'success',expired:'neutral'} as const;
-export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
+export function Mission({task,send,busy,seconds,session,simulation=false}:{simulation?:boolean;task:CaptainTask;send:Send;busy:boolean;seconds:number;session:Session}){
  const tracked=useTracking();
  const [trackingBusy,setTrackingBusy]=useState(false);
  const [trackingError,setTrackingError]=useState('');
@@ -26,18 +26,11 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
  const [show,setShow]=useState(false);
  const [showLocation,setShowLocation]=useState(false);
  const [declining,setDeclining]=useState<string>();
- const [directionsFor,setDirectionsFor]=useState<string>();
- const [directionsError,setDirectionsError]=useState('');
  const destination=missionDestination(task);
- const directionKey=destination?task.stage+':'+destination:undefined;
- function openDirections(){
-  if(!destination||!directionKey||directionsFor!==directionKey||busy)return;
-  setDirectionsFor(undefined);setDirectionsError('');
-  void Linking.openURL(directionsUrl(destination)).catch(()=>setDirectionsError('تعذّر فتح الخرائط. يمكنك استخدام العنوان الظاهر في المهمة.'));
- }
+ const directionKey=destination?task.orderId+':'+task.stage+':'+destination:undefined;
  const t=useDesignTheme();
  const {stage,revision,orderId}=task;
- return <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="lg">
+ return <Card elevated={stage!=='offered'} gap="lg">
   <Stack gap="sm">
    <Stack flexDirection="row" alignItems="center" gap="sm" flexWrap="wrap">
     <Feather name="navigation" size={22} color={t.accent}/>
@@ -82,15 +75,9 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
     </Stack>
    </Stack>:null}
   </Stack>:null}
-  {destination&&directionKey?<Stack gap="sm">
-   {directionsFor===directionKey?<>
-    <Body>سيُرسل عنوان الوجهة إلى خرائط Google لعرض الاتجاهات. هل تريد المتابعة؟</Body>
-    <Button disabled={busy} onPress={openDirections}>مشاركة العنوان وفتح الخرائط</Button>
-    <Button variant="ghost" onPress={()=>setDirectionsFor(undefined)}>إلغاء</Button>
-   </>:<Button variant="secondary" disabled={busy} onPress={()=>{setDirectionsError('');setDirectionsFor(directionKey)}}>الاتجاهات إلى {stage==='authorized'?'نقطة الاستلام':'نقطة التسليم'}</Button>}
-   {directionsError?<Banner tone="warning" role="status">{directionsError}</Banner>:null}
-  </Stack>:null}
-  {stage==='authorized'||stage==='picked_up'?<Stack gap="sm">
+  {!simulation&&destination&&directionKey?<DirectionsButton context={directionKey} destination={destination}
+   busy={busy} label={'الاتجاهات إلى '+(stage==='authorized'?'نقطة الاستلام':'نقطة التسليم')}/>:null}
+  {!simulation&&(stage==='authorized'||stage==='picked_up')?<Stack gap="sm">
    {trackingAvailable&&session.mode==='native'?<>
     <Body color="muted">يمكنك مشاركة موقعك مع صاحب الطلب أثناء المهمة. تتوقف المشاركة عند انتهاء المهمة أو إيقافها.</Body>
     <Button variant="secondary" disabled={trackingBusy||busy} onPress={()=>void toggleTracking()}>{tracked===orderId?'إيقاف مشاركة الموقع':'بدء مشاركة الموقع'}</Button>
@@ -117,5 +104,5 @@ export function Mission({task,send,busy,seconds,session}:{task:CaptainTask;send:
    </Stack>:null}
    <Button disabled={busy} onPress={()=>setShow(!show)}>{show?'إخفاء الرمز':'عرض رمز التسليم'}</Button>
   </Stack>:null}
- </Stack>;
+ </Card>;
 }

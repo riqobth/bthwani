@@ -9,9 +9,15 @@ import {
 isValidBps,
 parseAgreementConsentReceipt,
 parseLedgerAccounts,
+parseLedgerAccountReconciliation,
+parseLedgerEntryReconciliation,
 parseLedgerEntrySummaries,
 parseLedgerEntrySummary,
 parseMerchantAgreementVersions,
+parseSyntheticAgreementPreviews,
+parseCaptainCodCustodySummary,
+parseCodCustodyRecord,
+parseCodCustodyRecords,
 parseReturnEvidenceAttestation,
 parseReturnPaymentEvidence,
 parseStoreCommission,
@@ -24,6 +30,23 @@ import { isNonNilUuid,storeId } from "../validation/primitives";
 export function financeOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
   return {
+    operatorLedgerEntryReconciliation:(s:Session,id:number)=>bounded(async signal=>{
+      if(!storeId(id))throw new ServiceError(400);
+      const r=await api.GET('/operator/ledger/entries/{id}/reconciliation',{
+        signal,headers:writeHeaders(s),params:{path:{id}}
+      });
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      return parseLedgerEntryReconciliation(r.data,id);
+    }),
+    operatorAgreementPreview: (s:Session,id:number,totalMinor:number) =>
+      bounded(async signal=>{
+        if(!storeId(id)||!Number.isSafeInteger(totalMinor)||totalMinor<0)throw new ServiceError(400);
+        const r=await api.GET('/operator/stores/{id}/agreement-preview',{
+          signal,headers:writeHeaders(s),params:{path:{id},query:{totalMinor}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseSyntheticAgreementPreviews(r.data,id,totalMinor);
+      }),
     wallet: (s: Session) =>
       bounded(async (signal) => {
         const r = await api.GET("/wallet", {
@@ -97,6 +120,15 @@ export function financeOperations(context: ClientContext) {
         )
           throw new ServiceError(503);
         return saved;
+      }),
+    operatorLedgerAccountReconciliation: (s: Session, id:number) =>
+      bounded(async(signal)=>{
+        if(!storeId(id))throw new ServiceError(400);
+        const r=await api.GET("/operator/ledger/accounts/{id}/reconciliation",{
+          signal,headers:headers(s),params:{path:{id}},
+        });
+        if(!r.response.ok)throw new ServiceError(r.response.status);
+        return parseLedgerAccountReconciliation(r.data,id);
       }),
     operatorLedgerAccounts: (s: Session) =>
       bounded(async (signal) => {
@@ -247,6 +279,53 @@ export function financeOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         const saved = parseLedgerEntrySummary(r.data);
         if (saved.referenceType !== "order_settle" || saved.referenceId !== id)
+          throw new ServiceError(503);
+        return saved;
+      }),
+    captainCodCustody: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/captain/cod-custody", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCaptainCodCustodySummary(r.data);
+      }),
+    recordCaptainCodCollection: (s: Session, id: number, requestId: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.POST("/captain/deliveries/{id}/cod-collect", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body: { requestId },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCodCustodyRecord(r.data);
+        if (saved.orderId !== id) throw new ServiceError(503);
+        return saved;
+      }),
+    operatorCodCustody: (s: Session) =>
+      bounded(async (signal) => {
+        const r = await api.GET("/operator/cod-custody", {
+          signal,
+          headers: headers(s),
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        return parseCodCustodyRecords(r.data);
+      }),
+    settleOperatorCodHandover: (s: Session, id: number, requestId: string) =>
+      bounded(async (signal) => {
+        if (!storeId(id) || !isNonNilUuid(requestId)) throw new ServiceError(400);
+        const r = await api.POST("/operator/cod-custody/{id}/handover", {
+          signal,
+          headers: writeHeaders(s),
+          params: { path: { id } },
+          body: { requestId },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const saved = parseCodCustodyRecord(r.data);
+        if (saved.orderId !== id || saved.status !== "handed_over")
           throw new ServiceError(503);
         return saved;
       }),

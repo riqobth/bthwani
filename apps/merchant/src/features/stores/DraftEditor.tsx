@@ -1,4 +1,4 @@
-import { Button, SectionTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Button, Card, SectionTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { AddressLocation } from '@bthwani/ui-expo/address-location';
 import {useWindowDimensions} from 'react-native';
 import type { DraftProfile } from '@bthwani/api-client';
@@ -23,12 +23,15 @@ export function DraftEditor({profile,busy,change,save}:Props){
  const published=profile.stage==='published';
  const locked=submitted||published;
  const complete=fields.every(([key])=>profile[key].trim());
- return <Stack gap="lg" padding="lg" radius="card" background="surface" borderWidth={1} borderColor="border">
+ return <Card gap="lg">
   <Stack gap="xs">
-   <SectionTitle>بيانات المتجر</SectionTitle>
-   <Body color={published?'success':submitted?'warning':'muted'}>
+   <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
+    <SectionTitle>بيانات المتجر</SectionTitle>
+    <Badge tone={published?'success':submitted?'warning':'neutral'}>{published?'منشور':submitted?'بانتظار المراجعة':'مسودة'}</Badge>
+   </Row>
+   <Banner tone={published?'success':submitted?'warning':'info'}>
     {published?'منشور · بيانات المتجر للعرض فقط':submitted?'بانتظار المراجعة · اسحب الطلب لتعديل البيانات.':'مسودة · أكمل الحقول الأربعة قبل الإرسال للمراجعة.'}
-   </Body>
+   </Banner>
   </Stack>
   {!locked?<AddressLocation disabled={busy} onApply={address=>change({...profile,address})}/>:null}
   <Stack flexDirection={width>=850?'row':'column'} flexWrap="wrap" gap="md">
@@ -46,5 +49,5 @@ export function DraftEditor({profile,busy,change,save}:Props){
     <Button disabled={busy||!profile.name.trim()} onPress={()=>save(profile)}>حفظ التعديلات</Button>
     <Button variant="primary" disabled={busy||!complete} onPress={()=>save({...profile,stage:'submitted'})}>إرسال للمراجعة</Button>
    </Stack>}
- </Stack>;
+ </Card>;
 }

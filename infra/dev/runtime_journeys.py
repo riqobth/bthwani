@@ -1,25 +1,38 @@
 """Select focused browser journeys by their affected product owners."""
 
 import argparse
+import json
 import re
 import subprocess
 
 
 JOURNEYS = (
+    ("vehicle-fuel", r"apps/operator/src/features/fleet/(?:FleetPanel|VehicleFuelPanel)\.tsx|backend/internal/modules/fulfillment/vehicle_fuel\.go|backend/database/migrations/00158_|backend/database/tests/vehicle_fuel_reports\.sql|packages/api-client/src/operations/vehicle-fuel\.ts|tests/journeys/operator/vehicle-fuel-browser\.cjs"),
+    ("captain-maintenance", r"apps/captain/src/features/fleet/(?:MaintenanceReminder|MaintenanceDueNotice|VehiclePanel)\.tsx|apps/captain/src/features/fleet/maintenance-date\.ts|apps/captain/src/features/delivery/CaptainScreen\.tsx|backend/internal/modules/fulfillment/captain_maintenance_reminder\.go|backend/database/migrations/00161_|backend/database/tests/captain_maintenance_reminder\.sql|packages/api-client/src/operations/captain-maintenance-reminder\.ts|tests/journeys/captain/maintenance-reminder-browser\.cjs"),
+    ("agreement-preview", r"apps/operator/src/features/finance/(AgreementPreviewPanel|LedgerOverviewPanel)\.tsx|backend/internal/modules/finance/agreements\.go|backend/database/migrations/00124_|tests/journeys/operator/operator-browser\.cjs"),
     ("operator-store-navigation", r"apps/operator/src/(app/App\.tsx|features/dashboard/(OperationsOverview|OperatorPanels)\.tsx|features/analytics/|ui/navigation-search\.ts)|backend/internal/modules/commerce/operator_analytics\.go|backend/database/migrations/00107_operator_platform_analytics\.sql|tests/journeys/operator/operator-browser\.cjs"),
     ("draft-restore", r"apps/merchant/src/features/(dashboard/MerchantWorkspace|auth/useMerchantSessionRestore|stores/DraftEditor)\."),
-    ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|Mission|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|apps/captain/src/features/delivery/mission-directions|tests/journeys/delivery/captain-directions-browser\.cjs|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
+    ("mission-history", r"apps/captain/src/features/delivery/(MissionHistory|Mission|CaptainNavigation|CaptainScreen)\.|apps/captain/src/features/delivery/mission-history-search|apps/captain/src/features/delivery/(mission-directions|DirectionsButton)|tests/journeys/delivery/captain-directions-browser\.cjs|backend/internal/modules/fulfillment/mission_history|backend/database/migrations/00105_|backend/cmd/api/main\.go|tests/journeys/delivery/captain-history-browser\.cjs"),
     ("live-location", r"apps/customer/src/features/orders/Live(DeliveryLocation|LocationMap)|apps/captain/src/features/delivery/live-location|backend/internal/modules/fulfillment/live_location|backend/database/migrations/(00097|00104)_|tests/journeys/delivery/live-location-browser\.cjs"),
-    ("catalog-batch", r"apps/merchant/src/features/catalog/(CatalogDocumentImport|catalog-batch-slot|catalog-attempt|catalog-document|catalog-export|CatalogExportPanel|share-catalog-template(?:\.native)?|CatalogPanel|useMerchantCatalog|catalog-list|GTINPanel)\.|tests/journeys/catalogue/batch-import-browser\.cjs"),
-    ("store-appearance", r"apps/merchant/src/features/stores/StoreAppearanceEditor\.tsx|apps/merchant/src/features/dashboard/MerchantHeader\.tsx|apps/merchant/src/features/appearance/PersonalAppearanceEditor\.tsx|apps/operator/src/features/stores/StoreAppearancePanel\.tsx|apps/customer/src/features/stores/StoreExperience\.tsx|backend/internal/modules/merchants/appearance|apps/operator/src/features/appearance/|backend/internal/modules/appearance/|backend/database/migrations/0010[12]_|tests/journeys/(?:store|application)-appearance/"),
+    ("shared-catalogue", r"apps/(merchant|operator)/src/features/catalog/|backend/internal/modules/catalog/(shared_catalogue|proposals|images|gtin|catalog)\.go|backend/database/migrations/001(4[89]|5[012])_|backend/database/tests/catalogue_(proposals|promotion_images|proposal_gtin_link)\.sql|tests/journeys/catalogue/shared-catalogue-browser\.cjs"),
+    ("store-appearance", r"apps/merchant/src/features/stores/StoreAppearanceEditor\.tsx|apps/merchant/src/features/dashboard/MerchantHeader\.tsx|apps/merchant/src/features/appearance/PersonalAppearanceEditor\.tsx|apps/operator/src/features/stores/(StoreAppearanceEditor|StoreReviewQueue)\.tsx|apps/customer/src/features/stores/StoreExperience\.tsx|backend/internal/modules/merchants/appearance|apps/operator/src/features/appearance/|packages/design-tokens/src/appearance-preview|packages/ui-expo/src/theme/|backend/internal/modules/appearance/|backend/database/migrations/0010[12]_|tests/journeys/(?:store|application)-appearance/"),
     ("after-delivery-review", r"apps/customer/src/features/stores/(StoreReviews|StoreRating)\.tsx|apps/operator/src/features/stores/StoreReviewModeration\.tsx|backend/internal/modules/discovery/|packages/api-client/src/operations/store-reviews\.ts|backend/database/migrations/000(92|93)_|tests/journeys/support/store-rating-browser\.cjs|apps/(customer|merchant)/src/features/orders/|backend/internal/modules/commerce/(after_delivery|return_inspections|orders|order_page|order_commands|order_inputs|order_projection)\.go|packages/api-client/src/validation/commerce\.ts|backend/database/migrations/000(73|74|79)_|tests/journeys/after-delivery/review-browser\.cjs"),
     ("return-payment-evidence", r"apps/operator/src/.*(ReturnPaymentEvidence|App\.tsx)|backend/internal/modules/finance/|backend/internal/modules/commerce/(after_delivery|return_inspections)\.go|backend/database/migrations/000(74|75|76)_|tests/journeys/operator/operator-browser\.cjs"),
-    ("stock-transfer", r"apps/merchant/src/features/(inventory/|catalog/useMerchantCatalog)|backend/internal/modules/(catalog/stock_locations|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/000(71|72)_|tests/journeys/catalogue/stock-transfer-browser\.cjs"),
-    ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/(MerchantWorkspace|MerchantOverview|StorePerformance)\.tsx)|backend/internal/modules/commerce/(order_page|orders|order_commands|order_inputs|order_projection|store_performance)\.go|backend/database/migrations/(000(77|78)|00106)_|tests/journeys/(delivery/delivery-browser\.cjs|navigation/merchant-activity-browser\.cjs|merchant-store-access/navigation-browser\.cjs)"),
-    ("support", r"apps/(customer|operator)/src/features/support/|backend/internal/modules/support/|packages/api-client/src/operations/support\.ts|backend/database/migrations/000(83|84|85|86|88|89|90|91)_|tests/journeys/support/live-browser\.cjs"),
+    ("stock-transfer", r"apps/merchant/src/features/(inventory/|catalog/useMerchantCatalog)|backend/internal/modules/(catalog/(?:stock_locations|purchase_orders|purchase_batches|purchase_lots|purchase_rejections|stock_shipments|suppliers)|merchants/branches)\.go|packages/api-client/src/validation/stock\.ts|backend/database/migrations/(?:000(?:71|72)|0015[3569]|0016[23467])_|backend/database/tests/(?:purchase_orders|purchase_batches|purchase_lot_trace|purchase_lot_branch|purchase_order_cancellation|purchase_batch_cancellations|purchase_delivery_rejections|stock_shipments|purchase_suppliers)\.sql|tests/journeys/catalogue/(?:stock-transfer|purchase-orders|purchase-batches|stock-shipments)-browser\.cjs"),
+    ("order-history-browser", r"apps/(customer|merchant)/src/features/(orders/|home/CustomerHome\.tsx|dashboard/(MerchantWorkspace|MerchantOverview|StorePerformance)\.tsx)|backend/internal/modules/commerce/(order_page|orders|order_commands|order_inputs|order_projection|store_performance)\.go|backend/database/migrations/(000(77|78)|00106|00123)_|tests/journeys/(delivery/delivery-browser\.cjs|navigation/merchant-activity-browser\.cjs|merchant-store-access/navigation-browser\.cjs)"),
+    ("support", r"apps/(customer|operator)/src/features/support/|backend/internal/modules/support/|packages/api-client/src/operations/support\.ts|backend/database/migrations/000(83|84|85|86|88|89|90|91)_|backend/database/migrations/00173_|backend/database/tests/operator_order_support\.sql|apps/operator/src/features/orders/OrderSupportContext\.tsx|tests/journeys/operator/order-monitor-browser\.cjs|tests/journeys/support/live-browser\.cjs"),
     ("favorites", r"apps/customer/src/features/discovery/|backend/internal/modules/discovery/|packages/api-client/src/operations/favorites\.ts|backend/database/migrations/00087_|tests/journeys/favorites/"),
-    ("commerce-admin-foundations", r"apps/customer/src/features/checkout/CouponPreview\.tsx$|apps/(merchant|operator|captain)/src/features/(promotions|staff|fleet)/|backend/internal/modules/(promotions/|identity/store_staff|fulfillment/vehicles)|backend/database/migrations/001(08|09|10)_|tests/journeys/commerce-admin/"),
-    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/0011[1234]_|tests/journeys/mobility/"),
+    ("commerce-admin-foundations", r"apps/customer/src/features/checkout/CouponPreview\.tsx$|apps/(merchant|operator|captain)/src/features/(?:(?:promotions|staff)/|fleet/(?!(?:Vehicle(?:Maintenance|Fuel)Panel|MaintenanceReminder|MaintenanceDueNotice)\.tsx$|maintenance-date\.ts$))|backend/internal/modules/(promotions/|identity/store_staff|fulfillment/vehicles)|backend/database/migrations/(?:001(08|09|10)|00122|00168)_|backend/database/tests/coupon_schedule_correction\.sql|tests/journeys/commerce-admin/"),
+    ("mobility-logistics", r"apps/(customer|captain|operator)/src/features/(mobility|logistics)/|apps/customer/src/features/addresses/ServiceAddressChoices\.tsx|apps/captain/src/features/delivery/(DirectionsButton|transport-directions)|backend/internal/modules/(mobility|logistics)/|backend/database/migrations/(0011[1234]|0013[4-8]|00154|00165)_|backend/database/tests/(?:captain_(?:offer_privacy|transport_availability)|parcel_quote_approval|parcel_quote_expiry)\.sql|packages/api-client/src/(?:operations/logistics|parcel-quote-time)\.ts|tests/journeys/mobility/"),
+    ("stock-count", r"apps/merchant/src/features/inventory/(?:StockCount|StockReceiving)|backend/internal/modules/catalog/(?:stock_count|stock_receipt)\.go|tests/journeys/catalogue/(?:branch-count|branch-receiving|stock-count|stock-receiving)-browser\.cjs"),
+    ("catalogue-public", r"apps/customer/src/features/stores/(?:StoreExperience|CustomerExperience)|backend/internal/modules/catalog/(?:gtin|images)\.go|tests/journeys/catalogue/(?:customer-pages|public-gtin)-browser\.cjs"),
+    ("embedded-preview", r"apps/(?:merchant|customer|captain)/src/app/_layout\.tsx|apps/operator/src/main\.tsx|apps/(customer/src/features/stores/CustomerExperience|merchant/src/features/dashboard/MerchantExperience|captain/src/features/delivery/CaptainExperience|operator/src/features/appearance/OperatorExperience)\.tsx|packages/experience/src/appearance-preview\.ts|tests/journeys/application-appearance/embedded-browser\.cjs"),
+    ("marketing-campaigns", r"apps/(merchant/src/features/promotions/Marketing|operator/src/features/(?:promotions/Marketing|content/Banners)|customer/src/features/discovery/MarketplaceBanner)|backend/internal/modules/(?:promotions/campaigns|content/)|backend/database/migrations/00171_|tests/journeys/marketing/"),
+    ("platform-cash", r"apps/(captain/src/features/delivery|operator/src/features/finance)/CodCustodyPanel\.tsx|backend/internal/modules/finance/cod_custody\.go|backend/database/migrations/001(?:19|30)_|tests/journeys/delivery/(?:captain|customer)-cash-browser\.cjs"),
+    ("ledger-reconciliation", r"apps/operator/src/features/finance/(?:AccountReconciliationPanel|EntryReconciliationPanel|LedgerOverviewPanel)\.tsx|backend/internal/modules/finance/(?:account_reconciliation|entry_reconciliation)\.go"),
+    ("settlement", r"apps/operator/src/features/finance/LedgerOverviewPanel\.tsx|backend/internal/modules/finance/(?:settlement|recorded_cash_settlement)\.go|backend/database/migrations/00128_"),
+    ("wallet-recovery", r"apps/operator/src/features/finance/WalletCreditPanel\.tsx|backend/internal/modules/finance/wallet_credit\.go"),
+    ("merchant-agreement", r"apps/merchant/src/features/agreements/|tests/journeys/merchant-agreements/"),
     ("account-security", r"apps/operator/src/features/auth/|packages/ui-expo/src/features/delivery-board/(AccountSessions|PasswordPanel)\.tsx|packages/api-client/src/operations/(identity|identity-sessions)\.ts|backend/cmd/api/(main|session_response_test)\.go|tests/journeys/support/(password|session-list)"),
 )
 # Shared app mappings and the actual fixture runner can affect every journey.
@@ -36,17 +49,37 @@ def select(paths):
     return tuple(name for name, owners in JOURNEYS if any(re.match(owners, path) for path in paths))
 
 
+def shard(journeys, max_shards=3):
+    if max_shards < 1:
+        raise ValueError("max_shards must be positive")
+    selected = tuple(journeys)
+    if not selected:
+        return []
+    count = min(max_shards, len(selected))
+    return [
+        {"index": index, "journeys": ",".join(selected[index::count])}
+        for index in range(count)
+    ]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="", help="PR base commit; blank selects all focused journeys")
+    parser.add_argument("--shards", type=int, default=0, help="Split selected journeys into at most N JSON shards")
     args = parser.parse_args(argv)
+    if args.shards < 0:
+        parser.error("shards must be non-negative")
     paths = None
     if args.base:
         if not re.fullmatch(r"[0-9a-f]{40}", args.base):
             parser.error("base must be a full Git SHA")
         raw = subprocess.check_output(["git", "diff", "--name-only", "-z", args.base + "...HEAD"])
         paths = raw.decode("utf-8", errors="surrogateescape").split("\0")
-    print(" ".join(select(paths)))
+    selected = select(paths)
+    if args.shards:
+        print(json.dumps(shard(selected, args.shards), separators=(",", ":")))
+    else:
+        print(" ".join(selected))
 
 
 if __name__ == "__main__":

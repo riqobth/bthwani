@@ -1,0 +1,33 @@
+name: Setup pinned Node and pnpm
+description: Download SHA-256-verified Node 24.24.0 and pnpm 12.27.0, restore the pnpm store cache, and install locked dependencies.
+runs:
+  using: composite
+  steps:
+    - name: Verify native Node and pnpm binaries
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        mkdir -p bin
+        curl -fsSL --proto '=https' --proto-redir '=https' https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz -o node.tar.xz
+        tar -xJf node.tar.xz --strip-components=1 node-v24.24.0-linux-x64/bin/node
+        curl -fsSL --proto '=https' --proto-redir '=https' https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.27.0.tgz -o pnpm.tgz
+        tar -xzf pnpm.tgz -C bin --strip-components=1 package/pnpm
+        echo '33a44002e9325102d5c6b62ded489d780fa5de598991538bc3c83187718ce48f  bin/node' | sha256sum -c -
+        echo '133ed4b21ceff582cc5286c0254d2af2c892fbd9244f0a092d8d0834d8798268  bin/pnpm' | sha256sum -c -
+        chmod +x bin/pnpm
+        echo "$PWD/bin" >> "$GITHUB_PATH"
+    - name: Locate native pnpm store
+      id: pnpm-store
+      shell: bash
+      run: |
+        store="$(pnpm store path)"
+        test -n "$store"
+        echo "path=$store" >> "$GITHUB_OUTPUT"
+    - name: Cache locked pnpm dependency store
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm-store.outputs.path }}
+        key: pnpm-${{ runner.os }}-${{ runner.arch }}-node24.24.0-pnpm12.27.0-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
+    - name: Install locked client dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile --ignore-scripts --strict-peer-dependencies

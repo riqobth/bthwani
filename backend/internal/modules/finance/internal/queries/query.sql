@@ -75,3 +75,29 @@ SELECT finance.read_return_payment_evidence_page(sqlc.arg(subject)::uuid,
 -- name: AttestReturnEvidence :one
 SELECT finance.attest_return_evidence(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
  sqlc.arg(target_item)::bigint,sqlc.arg(expected_version)::text)::jsonb AS receipt;
+
+-- name: RecordCodCollection :one
+SELECT finance.record_cod_collection(sqlc.arg(subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: ListCaptainCodCustody :one
+SELECT finance.list_captain_cod_custody(sqlc.arg(subject)::uuid)::jsonb AS result;
+
+-- name: ListOperatorCodCustody :one
+SELECT finance.list_operator_cod_custody(sqlc.arg(operator_subject)::uuid)::jsonb AS result;
+
+-- name: SettleCodHandover :one
+SELECT finance.settle_cod_handover(sqlc.arg(operator_subject)::uuid,sqlc.arg(target_order)::bigint,
+ sqlc.arg(request_key)::uuid)::jsonb AS result;
+
+-- name: PreviewOperatorAgreements :one
+SELECT finance.preview_operator_agreements(sqlc.arg(subject)::uuid,sqlc.arg(target_store)::bigint,sqlc.arg(sample_minor)::bigint)::jsonb AS preview;
+
+-- name: CustomerCheckoutCashAvailable :one
+SELECT coalesce(finance.customer_checkout_cash_available(sqlc.arg(target_store)::bigint,sqlc.arg(curr)::text)::integer,-1)::integer AS availability;
+
+-- name: OperatorLedgerAccountReconciliation :one
+SELECT finance.operator_account_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_account)::bigint)::jsonb AS result;
+
+-- name: OperatorEntryReconciliation :one
+SELECT finance.operator_entry_reconciliation(sqlc.arg(subject)::uuid,sqlc.arg(target_entry)::bigint)::jsonb AS result;

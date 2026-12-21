@@ -25,6 +25,8 @@ func TestLogisticsPersistenceOutcomes(t *testing.T) {
 		{"CreateParcelRequest", "CreateParcelRequest", `{"pickupAreaId":1,"pickupAddress":"أ","dropoffAreaId":2,"dropoffAddress":"ب","recipientName":"أحمد","parcelDescription":"وثائق","requestId":"88881000-0000-4000-8000-000000000002"}`, 403, map[string]int{"22023": 400, "23505": 409}, func(a Logistics, w http.ResponseWriter, r *http.Request) { a.CreateParcelRequest(w, r) }},
 		{"CancelCustomerParcel", "CancelCustomerParcel", `{"revision":2}`, 404, map[string]int{"22023": 400, "40001": 409}, func(a Logistics, w http.ResponseWriter, r *http.Request) { a.CancelCustomerParcel(w, r, 7) }},
 		{"UpdateOperatorParcel", "OperatorUpdateParcel", `{"revision":2,"status":"quoted","quoteMinor":1900,"quoteCurrency":"YER","operatorNote":""}`, 404, map[string]int{"22023": 400, "40001": 409}, func(a Logistics, w http.ResponseWriter, r *http.Request) { a.UpdateOperatorParcel(w, r, 7) }},
+		{"ListCaptainParcels", "CaptainListParcels", ``, 403, nil, func(a Logistics, w http.ResponseWriter, r *http.Request) { a.ListCaptainParcels(w, r) }},
+		{"TransitionCaptainParcel", "CaptainTransitionParcel", `{"revision":1,"action":"accept"}`, 404, map[string]int{"42501": 403, "22023": 400, "40001": 409}, func(a Logistics, w http.ResponseWriter, r *http.Request) { a.TransitionCaptainParcel(w, r, 7) }},
 	} {
 		t.Run(tc.operation, func(t *testing.T) {
 			transporttest.CheckJSONQueryOutcome(t, tc.query, tc.body, tc.missing, tc.ownerErrors, func(db transporttest.JSONQuery) http.HandlerFunc {

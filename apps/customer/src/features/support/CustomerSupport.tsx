@@ -3,7 +3,7 @@ import {SupportNotifications} from './SupportNotifications';
 import {router} from 'expo-router';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {ServiceError,parseIntegerInput,validOrderMessageBody,type SupportCaseList,type SupportCasePage,type Session} from '@bthwani/api-client';
-import {Body,Button,Field,ItemTitle,Stack} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,Field,ItemTitle,Row,SkeletonCard,Stack} from '@bthwani/ui-expo/components';
 import type {Client} from '@bthwani/ui-expo/delivery-board';
 import {searchSupportPage} from './support-page-search';
 import {useProductDateTime} from '@bthwani/ui-expo/date-time';
@@ -75,42 +75,58 @@ export function CustomerSupport({client,session,orderId}:{client:Client;session:
  const page=detail??list;
  const visible=list?searchSupportPage(list.items,query):[];
  const tail=page?.items.at(-1);
- return <Stack gap="md" padding="md" background="surface" radius="card" testID="customer-support">
-  <ItemTitle>دعم الطلبات</ItemTitle>
+ return <Card gap="md" padding="lg" testID="customer-support">
+  <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="sm">
+   <ItemTitle>دعم الطلبات</ItemTitle>
+   <Row gap="xs" flexWrap="wrap">
+    <Button compact variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
+    {!creating?<Button compact variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
+    {orderId?<Button compact variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى الصفحة الرئيسية</Button>:null}
+    {orderId&&!creating?<Button compact variant="tonal" disabled={busy} onPress={()=>reset(undefined,true)}>فتح حالة للطلب {orderId}</Button>:null}
+   </Row>
+  </Row>
   {!creating?<SupportNotifications client={client} session={session} onOpen={id=>reset(id)} refresh={version}/>:null}
-  <Button variant="ghost" disabled={busy} onPress={()=>reset()}>حالات الدعم</Button>
-  {!creating?<Button variant="ghost" disabled={busy} onPress={()=>setVersion(v=>v+1)}>تحديث حالات الدعم</Button>:null}
-  {orderId?<Button variant="ghost" disabled={busy} onPress={()=>router.replace('/')}>العودة إلى الصفحة الرئيسية</Button>:null}
-  {orderId&&!creating?<Button disabled={busy} onPress={()=>reset(undefined,true)}>فتح حالة للطلب {orderId}</Button>:null}
   {!creating&&!selected?<Stack gap="xs">
    <Field label="رقم حالة الدعم" value={lookup} onChangeText={setLookup} keyboardType="number-pad" disabled={busy}/>
-   {lookup.trim()&&lookupId===null?<Body role="alert" color="warning">أدخل رقم حالة صحيحًا أكبر من صفر.</Body>:null}
+   {lookup.trim()&&lookupId===null?<Banner tone="warning" role="alert">أدخل رقم حالة صحيحًا أكبر من صفر.</Banner>:null}
    <Button variant="secondary" disabled={busy||lookupId===null} onPress={()=>{if(lookupId!==null)reset(lookupId)}}>فتح الحالة بالرقم</Button>
   </Stack>:null}
-  {notice?<Body role="status">{notice}</Body>:null}
-  {error?<><Body role="alert">{error}</Body><Button onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></>:null}
-  {creating?<Body>حالة دعم للطلب {orderId}</Body>:selected?
-   detail?<><Body emphasis="strong">{detail.case.subject} · {detail.case.state==='open'?'مفتوحة':'محلولة'}</Body>
-    {detail.case.state==='resolved'?<Body>سبب الحل · {detail.case.resolution??'غير مسجل'}</Body>:null}
-    {[...detail.items].reverse().map(m=><Stack key={m.id} gap="xs" padding="sm" radius="medium" background={m.role==='customer'?'tint':'surface'}>
-     <Body emphasis="strong">{m.role==='customer'?'العميل':'الدعم'}</Body><Body color="muted">{formatDate(m.createdAt)}</Body><Body>{m.body}</Body>
-    </Stack>)}</>:!error?<Body role="status">جارٍ التحميل…</Body>:null:
+  {notice?<Banner tone="info" role="status">{notice}</Banner>:null}
+  {error?<Stack gap="xs"><Banner tone="warning" role="alert">{error}</Banner><Button variant="secondary" onPress={()=>setVersion(v=>v+1)}>إعادة القراءة</Button></Stack>:null}
+  {creating?<Body emphasis="strong">حالة دعم للطلب {orderId}</Body>:selected?
+   detail?<Stack gap="sm">
+    <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
+     <Body emphasis="strong">{detail.case.subject}</Body>
+     <Badge tone={detail.case.state==='open'?'accent':'success'}>{detail.case.state==='open'?'مفتوحة':'محلولة'}</Badge>
+    </Row>
+    {detail.case.state==='resolved'?<Banner tone="success">{`سبب الحل · ${detail.case.resolution??'غير مسجل'}`}</Banner>:null}
+    {[...detail.items].reverse().map(m=><Card key={m.id} gap="xs" padding="sm">
+     <Row justifyContent="space-between" alignItems="center" gap="xs" flexWrap="wrap">
+      <Badge tone={m.role==='customer'?'accent':'neutral'}>{m.role==='customer'?'العميل':'الدعم'}</Badge>
+      <Body size="caption" color="muted">{formatDate(m.createdAt)}</Body>
+     </Row>
+     <Body>{m.body}</Body>
+    </Card>)}
+   </Stack>:!error?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:null:
    list?list.items.length?<Stack gap="xs">
     <Field label="البحث في حالات الصفحة" value={query} onChangeText={setQuery}/>
     {query?<Button compact variant="ghost" onPress={()=>setQuery('')}>مسح بحث الدعم</Button>:null}
-    {!visible.length?<Body role="status">لا توجد حالات مطابقة في هذه الصفحة.</Body>:null}
-    {visible.map(c=><Button key={c.id} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId} · {c.state==='open'?'مفتوحة':'محلولة'}</Button>)}
-   </Stack>:<Body>لا توجد حالات دعم.</Body>:!error?<Body role="status">جارٍ التحميل…</Body>:null}
-  {!creating&&page?<Stack gap="xs">
+    {!visible.length?<EmptyState role="status" title="لا توجد حالات مطابقة في هذه الصفحة."/>:null}
+    {visible.map(c=><Row key={c.id} justifyContent="space-between" alignItems="center" gap="sm" flexWrap="wrap">
+     <Button flex={1} variant="secondary" disabled={busy} onPress={()=>reset(c.id)}>حالة {c.id} · {c.subject} · طلب {c.orderId}</Button>
+     <Badge tone={c.state==='open'?'accent':'success'}>{c.state==='open'?'مفتوحة':'محلولة'}</Badge>
+    </Row>)}
+   </Stack>:<EmptyState title="لا توجد حالات دعم." description="يمكنك فتح حالة دعم جديدة من صفحة أي طلب."/>:!error?<Stack gap="xs"><Body role="status" color="muted">جارٍ التحميل…</Body><SkeletonCard lines={2}/></Stack>:null}
+  {!creating&&page&&(back.length>0||(page.more&&tail))?<Row gap="xs" flexWrap="wrap">
    {back.length?<Button variant="secondary" disabled={busy} onPress={()=>{setBefore(back.at(-1));setBack(v=>v.slice(0,-1))}}>الصفحة السابقة</Button>:null}
    {page.more&&tail?<Button variant="secondary" disabled={busy} onPress={()=>{setBack(v=>[...v,before]);setBefore(selected?tail.id:('latestMessageId' in tail?tail.latestMessageId:tail.id))}}>الأقدم</Button>:null}
-  </Stack>:null}
+  </Row>:null}
   {creating||detail?.case.state==='open'?<Stack gap="sm">
    {creating?<Field label="عنوان المشكلة" value={subject} onChangeText={setSubject} disabled={!!command||busy}/>:null}
    <Field label={creating?'وصف المشكلة':'الرد'} value={body} onChangeText={setBody} disabled={!!command||busy} multiline/>
-   {subject&&creating&&!titleValid?<Body role="alert" color="warning">أدخل عنوانًا دون فواصل أسطر أو محارف غير صالحة، حتى 120 حرفًا.</Body>:null}
-   {body&&!bodyValid?<Body role="alert" color="warning">أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.</Body>:null}
-   <Button disabled={busy||!bodyValid||creating&&!titleValid} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>
+   {subject&&creating&&!titleValid?<Banner tone="warning" role="alert">أدخل عنوانًا دون فواصل أسطر أو محارف غير صالحة، حتى 120 حرفًا.</Banner>:null}
+   {body&&!bodyValid?<Banner tone="warning" role="alert">أدخل نصًا دون فواصل أسطر أو محارف غير صالحة، حتى 1000 حرف.</Banner>:null}
+   <Button variant="primary" disabled={busy||!bodyValid||creating&&!titleValid} onPress={()=>void submit()}>{command?'إعادة محاولة الإرسال':creating?'إرسال الحالة':'إرسال الرد'}</Button>
   </Stack>:null}
- </Stack>;
+ </Card>;
 }

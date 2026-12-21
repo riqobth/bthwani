@@ -23,7 +23,7 @@ revisionPattern,
 validateCreateAddressInput,
 validateUpdateAddressInput,
 } from "../validation/geography";
-import { storeId } from "../validation/primitives";
+import { storeId,trimmedText } from "../validation/primitives";
 import { parseActiveServiceArea,parsePublished } from "../validation/stores";
 export function discoveryOperations(context: ClientContext) {
   const { api, headers, writeHeaders, bounded } = context;
@@ -63,7 +63,46 @@ export function discoveryOperations(context: ClientContext) {
           throw new ServiceError(503);
         return stores;
       }),
-    shop: (id: number) =>
+    previewStoreBudget: (id:number,body:import('../generated/api.generated').components['schemas']['BudgetPreviewInput']) => bounded(async(signal)=>{
+      if(!storeId(id)||! /^[A-Z]{3}$/.test(body.currency)||!Number.isSafeInteger(body.budgetMinor)||body.budgetMinor<0||
+       !Array.isArray(body.items)||body.items.length<1||body.items.length>50||
+       body.items.some(line=>!storeId(line.itemId)||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||
+       new Set(body.items.map(line=>line.itemId)).size!==body.items.length)throw new ServiceError(400);
+      const r=await api.POST('/public/stores/{id}/basket-budget-preview',{signal,params:{path:{id}},body});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      const v=r.data;
+      if(!v||Object.keys(v).length!==4||v.currency!==body.currency||!Number.isSafeInteger(v.subtotalMinor)||v.subtotalMinor<0||
+       !Number.isSafeInteger(v.remainingMinor)||!Array.isArray(v.items)||v.items.length!==body.items.length)throw new ServiceError(503);
+      let total=0n;
+      for(let i=0;i<v.items.length;i++){
+       const item=v.items[i],expected=body.items[i];
+       if(!item||!expected||Object.keys(item).length!==5||item.itemId!==expected.itemId||item.quantity!==expected.quantity||
+        !Number.isSafeInteger(item.priceMinor)||item.priceMinor<0)throw new ServiceError(503);
+       trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
+       total+=BigInt(item.priceMinor)*BigInt(item.quantity);
+      }
+      if(total!==BigInt(v.subtotalMinor)||BigInt(body.budgetMinor)-total!==BigInt(v.remainingMinor))throw new ServiceError(503);
+      return v;
+    }),
+    searchStoreOffers: (id:number, query:string) => bounded(async(signal)=>{
+      if(!storeId(id)||[...query].length>120)throw new ServiceError(400);
+      const r=await api.GET("/public/stores/{id}/items",{signal,params:{path:{id},query:{includePickupStock:true,q:query}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data))throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some(item=>item.storeId!==id)||new Set(offers.map(item=>item.id)).size!==offers.length)throw new ServiceError(503);
+      return offers;
+    }),
+    cataloguePage: (id:number,afterId:number) => bounded(async(signal)=>{
+      if(!storeId(id)||!Number.isSafeInteger(afterId)||afterId<0)throw new ServiceError(400);
+      const r=await api.GET('/public/stores/{id}/items',{signal,params:{path:{id},query:{includePickupStock:true,afterId}}});
+      if(!r.response.ok)throw new ServiceError(r.response.status);
+      if(!Array.isArray(r.data)||r.data.length>24)throw new ServiceError(503);
+      const offers=r.data.map(parseOffer);
+      if(offers.some((item,index)=>item.storeId!==id||item.id<=(index?offers[index-1]!.id:afterId)))throw new ServiceError(503);
+      return offers;
+    }),
+    shop: (id: number, paged=false) =>
       bounded(async (signal) => {
         if (!storeId(id)) throw new ServiceError(400);
         const params = { path: { id } };
@@ -81,7 +120,7 @@ export function discoveryOperations(context: ClientContext) {
           }),
           api.GET("/public/stores/{id}/items", {
             signal,
-            params: { ...params, query: { includePickupStock: true } },
+            params: { ...params, query: { includePickupStock: true, ...(paged?{afterId:0}:{}) } },
           }),
         ]);
         for (const r of [profile, items])
@@ -92,7 +131,8 @@ export function discoveryOperations(context: ClientContext) {
         const offers = items.data.map(parseOffer);
         if (
           offers.some((i) => i.storeId !== id) ||
-          new Set(offers.map((i) => i.id)).size !== offers.length
+          new Set(offers.map((i) => i.id)).size !== offers.length ||
+          (paged && (offers.length>24 || offers.some((item,index)=>index>0&&item.id<=offers[index-1]!.id)))
         )
           throw new ServiceError(503);
         return { store, offers };

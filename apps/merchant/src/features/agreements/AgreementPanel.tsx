@@ -1,5 +1,5 @@
 import type { MerchantAgreementVersion } from '@bthwani/api-client';
-import { Body,Button,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Badge,Body,Button,Card,EmptyState,Row,SectionTitle,Stack } from '@bthwani/ui-expo/components';
 import { useState } from 'react';
 
 function dateLabel(value:string){
@@ -9,7 +9,7 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
  versions:MerchantAgreementVersion[]|null;busy:boolean;onLoad:()=>void;onConsent:(versionId:string)=>void
 }){
  const [confirm,setConfirm]=useState<string|null>(null);
- return <Stack gap="md" background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg">
+ return <Card gap="md" padding="lg">
   <Stack flexDirection="row" alignItems="center" gap="sm">
    <Stack flex={1} gap="xs">
     <SectionTitle>اتفاقيات المتجر</SectionTitle>
@@ -17,11 +17,13 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
    </Stack>
    <Button compact disabled={busy} onPress={()=>{setConfirm(null);onLoad()}}>{versions===null?'عرض الاتفاقيات':'تحديث الاتفاقيات'}</Button>
   </Stack>
-  {versions?.length===0?<Body color="muted">لا توجد اتفاقيات متاحة لهذا المتجر.</Body>:null}
-  {versions?.map(v=><Stack key={v.versionId} gap="md" borderWidth={1} borderColor="border" radius="control" padding="md">
+  {versions?.length===0?<EmptyState title="لا توجد اتفاقيات متاحة لهذا المتجر."/>:null}
+  {versions?.map(v=><Card key={v.versionId} gap="md" padding="md">
    <Stack gap="xs">
-    <Body emphasis="strong">عمولة { (v.commissionBps/100).toFixed(2) }% من إجمالي الطلب</Body>
-    <Body color={v.consented?'success':'warning'}>{v.consented?'الموافقة مسجلة':'بانتظار موافقة التاجر'}</Body>
+    <Row justifyContent="space-between" alignItems="center" flexWrap="wrap" gap="xs">
+     <Body emphasis="strong">عمولة { (v.commissionBps/100).toFixed(2) }% من إجمالي الطلب</Body>
+     <Badge tone={v.consented?'success':'warning'}>{v.consented?'الموافقة مسجلة':'بانتظار موافقة التاجر'}</Badge>
+    </Row>
     <Body color="muted">{v.reviewed?'تمت المراجعة':'لم تراجع'} · {v.scheduled?'مجدولة للسريان':'غير مجدولة للسريان'}</Body>
    </Stack>
    <Stack flexDirection="row" flexWrap="wrap" gap="lg">
@@ -42,6 +44,6 @@ export function AgreementPanel({versions,busy,onLoad,onConsent}:{
      <Button variant="ghost" disabled={busy} onPress={()=>setConfirm(null)}>إلغاء</Button>
     </Stack>
    </Stack>:<Button disabled={busy} onPress={()=>setConfirm(v.versionId)}>الموافقة على هذه النسخة</Button>):null}
-  </Stack>)}
- </Stack>;
+  </Card>)}
+ </Card>;
 }

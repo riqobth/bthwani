@@ -20,10 +20,6 @@ func TestCatalogBoundaryGuards(t *testing.T) {
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 
 	w = httptest.NewRecorder()
-	a.CreateStoreItem(w, httptest.NewRequest(http.MethodPost, "/stores/1/items", nil), 1, httpapi.CreateStoreItemParams{})
-	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
-
-	w = httptest.NewRecorder()
 	a.UpdateStoreItem(w, httptest.NewRequest(http.MethodPut, "/stores/1/items/1", nil), 1, 1, httpapi.UpdateStoreItemParams{})
 	assertRejection(t, w, http.StatusUnauthorized, httpapi.Unauthorized)
 }

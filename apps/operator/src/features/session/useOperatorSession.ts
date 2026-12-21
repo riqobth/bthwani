@@ -4,7 +4,7 @@ import {
   type StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 type AuthState =
   "checking" | "unauthenticated" | "forbidden" | "ready" | "error";
 const BROWSER_SESSION: Session = { mode: "browser" };
@@ -19,15 +19,26 @@ export function useOperatorSession() {
   const [openSupportCount, setOpenSupportCount] = useState(0);
   const [openSupportMore, setOpenSupportMore] = useState(false);
   const [loadingQueue, setLoadingQueue] = useState(false);
+  const [queueReadState,setQueueReadState]=useState<'loading'|'ready'|'denied'|'error'>('loading');
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  // Only the current read may publish account state. Logout and access
+  // invalidation retire all outstanding authorized responses immediately.
+  const readGeneration = useRef(0);
+  const logoutPending = useRef(false);
 
   const loadQueue = useCallback(async () => {
+    if (logoutPending.current) return;
+    const generation = ++readGeneration.current;
+    const current = () => readGeneration.current === generation && !logoutPending.current;
     setLoadingQueue(true);
+    setQueueReadState('loading');
     setBannerError(null);
     try {
       const rows = await client.storeSubmissions(BROWSER_SESSION);
+      if (!current()) return;
       setSubmissions(rows);
+      setQueueReadState('ready');
       setAuthState("ready");
       try {
         const cases = await client.supportCases(
@@ -36,14 +47,17 @@ export function useOperatorSession() {
           undefined,
           "open",
         );
+        if (!current()) return;
         setOpenSupportCount(cases.items.length);
         setOpenSupportMore(Boolean(cases.more));
       } catch {
         // Best-effort badge count; never fail an otherwise valid Operator session.
       }
     } catch (err) {
+      if (!current()) return;
       if (err instanceof ServiceError) {
         if (err.status === 401) {
+          setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
@@ -51,6 +65,7 @@ export function useOperatorSession() {
           return;
         }
         if (err.status === 403) {
+          setQueueReadState('denied');
           setSubmissions([]);
           setOpenSupportCount(0);
           setOpenSupportMore(false);
@@ -59,9 +74,11 @@ export function useOperatorSession() {
         }
       }
       setAuthState((prev) => (prev === "ready" ? "ready" : "error"));
+      setSubmissions([]);
+      setQueueReadState('error');
       setBannerError("تعذر تحميل قائمة المراجعة من الخادم.");
     } finally {
-      setLoadingQueue(false);
+      if (current()) setLoadingQueue(false);
     }
   }, [client]);
 
@@ -70,7 +87,10 @@ export function useOperatorSession() {
   }, [loadQueue]);
 
   async function handleLogout() {
-    if (loggingOut) return;
+    if (logoutPending.current) return;
+    logoutPending.current = true;
+    readGeneration.current++;
+    setLoadingQueue(false);
     setLoggingOut(true);
     setBannerError(null);
     try {
@@ -82,22 +102,29 @@ export function useOperatorSession() {
     } catch {
       setBannerError("تعذر إنهاء الجلسة حاليًا.");
     } finally {
+      logoutPending.current = false;
       setLoggingOut(false);
     }
   }
 
-  function onUnauthorized() {
+  const onUnauthorized=useCallback(()=>{
+    readGeneration.current++;
+    setLoadingQueue(false);
+    setQueueReadState('denied');
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
     setAuthState("unauthenticated");
-  }
-  function onForbidden() {
+  },[]);
+  const onForbidden=useCallback(()=>{
+    readGeneration.current++;
+    setLoadingQueue(false);
+    setQueueReadState('denied');
     setSubmissions([]);
     setOpenSupportCount(0);
     setOpenSupportMore(false);
     setAuthState("forbidden");
-  }
+  },[]);
   return {
     client,
     authState,
@@ -105,6 +132,7 @@ export function useOperatorSession() {
     openSupportCount,
     openSupportMore,
     loadingQueue,
+    queueReadState,
     bannerError,
     loggingOut,
     loadQueue,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Location from 'expo-location';
-import { Body, Button, Stack } from '@bthwani/ui-expo/components';
+import { Banner, Body, Button, Card } from '@bthwani/ui-expo/components';
 import { TaskMap, type MapCoordinate } from './TaskMap';
 
 export function TaskLocation() {
@@ -41,13 +41,13 @@ export function TaskLocation() {
     }
   }
 
-  return <Stack gap="sm">
+  return <Card gap="sm">
     <Body color="muted">اعرض موقعك الحالي عند الطلب. تستخدم الخريطة خدمة Google أو Apple حسب الجهاز. لا يرسل التطبيق موقعك إلى خادم بثواني من هذه الشاشة.</Body>
     <Button disabled={loading} onPress={() => void locate()}>{loading ? 'جارٍ تحديد الموقع' : coordinate ? 'تحديث موقعي' : 'عرض موقعي'}</Button>
-    {message ? <Body role="status" color="warning">{message}</Body> : null}
+    {message ? <Banner tone="warning" role="status">{message}</Banner> : null}
     {coordinate ? <>
       <TaskMap coordinate={coordinate} />
       <Button variant="ghost" onPress={() => setCoordinate(undefined)}>إخفاء الموقع</Button>
     </> : null}
-  </Stack>;
+  </Card>;
 }

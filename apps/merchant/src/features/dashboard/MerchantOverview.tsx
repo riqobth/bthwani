@@ -2,7 +2,7 @@ import {Image,View} from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import type {Order,productClient,Session} from '@bthwani/api-client';
 import {StorePerformance} from './StorePerformance';
-import {Badge,Banner,Body,Button,EmptyState,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
+import {Badge,Banner,Body,Button,Card,EmptyState,MetricTile,Row,SectionTitle,SkeletonCard,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 
 const labels={pending:'بانتظار القبول',accepted:'قيد التحضير',ready:'جاهز للتسليم',completed:'مكتمل',cancelled:'ملغي',rejected:'مرفوض'} as const;
@@ -13,6 +13,8 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
  const t=useDesignTheme();
  const bakery=/مخبز|مخابز|أفران|فرن/.test(activity);
  const rows=Array.isArray(orders)?orders:[];
+ const pendingCount=rows.filter(o=>o.status==='pending').length;
+ const activeCount=rows.filter(o=>o.status==='accepted'||o.status==='ready').length;
  return <Stack gap="lg">
   <View style={{backgroundColor:t.surface,borderRadius:18,overflow:'hidden',flexDirection:wide?'row':'column'}}>
    <Stack flex={1} padding="lg" gap="xs">
@@ -23,8 +25,13 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
    {bakery?<Image source={bakeryImage} resizeMode="cover" accessibilityLabel="صورة توضيحية لمخبز"
     style={{width:wide?'42%':'100%',height:wide?144:90}}/>:null}
   </View>
+  {Array.isArray(orders)?<Row gap="md" flexWrap="wrap">
+   <MetricTile label="بانتظار القبول" value={pendingCount} tone={pendingCount>0?'warning':'neutral'}/>
+   <MetricTile label="قيد التجهيز" value={activeCount} tone={activeCount>0?'accent':'neutral'}/>
+   <MetricTile label="إجمالي المعروض" value={rows.length} tone="neutral"/>
+  </Row>:null}
   <StorePerformance key={storeId} client={client} session={session} storeId={storeId}/>
-  <Stack background="surface" radius="control" padding="lg" gap="md">
+  <Card>
    <Stack flexDirection="row" alignItems="center" gap="sm">
     <Stack flex={1}><SectionTitle>آخر الطلبات المعروضة</SectionTitle></Stack>
     <Button compact variant="ghost" disabled={busy} onPress={onOrders}>عرض جميع الطلبات</Button>
@@ -44,6 +51,6 @@ export function MerchantOverview({wide,activity,orders,busy,onOrders,onOrder,cli
       </Stack>
       <Button compact variant="ghost" disabled={busy} onPress={()=>onOrder(order.id)}>عرض الطلب</Button>
      </Stack>)}
-  </Stack>
+  </Card>
  </Stack>;
 }

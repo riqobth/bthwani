@@ -26,3 +26,24 @@ export function formatMoney(minor: number | bigint, currency: string): string {
     return fallback;
   }
 }
+
+// Parse a displayed amount without floating-point rounding or grouping separators.
+export function parseMoneyInput(value:string,currency:string):number|null {
+  const digits=currencyPrecision.get(currency);
+  if(digits===undefined||value.length>32)return null;
+  const text=value.trim().replace(/[٠-٩۰-۹]/g,d=>String(d.charCodeAt(0)-(d.charCodeAt(0)>=0x6f0?0x6f0:0x660))).replace('٫','.');
+  const match=/^([0-9]+)(?:\.([0-9]+))?$/.exec(text);
+  if(!match||(match[2]?.length??0)>digits)return null;
+  const amount=BigInt(match[1]!)*10n**BigInt(digits)+BigInt((match[2]??'').padEnd(digits,'0')||'0');
+  return amount<=BigInt(Number.MAX_SAFE_INTEGER)?Number(amount):null;
+}
+
+// Editable amounts use the same precision as parsing, without grouping or a
+// currency suffix. This also works for values beyond floating-point precision
+// during decimal conversion.
+export function moneyInputText(minor:number,currency:string):string|null {
+  const digits=currencyPrecision.get(currency);
+  if(digits===undefined||!Number.isSafeInteger(minor)||minor<0)return null;
+  const amount=BigInt(minor),scale=10n**BigInt(digits);
+  return (amount/scale).toString()+(digits?'.'+(amount%scale).toString().padStart(digits,'0'):'');
+}

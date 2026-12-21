@@ -1,3 +1,4 @@
+const {openOperatorSection}=require('../_shared/operator-navigation.cjs');
 // Read-only synthetic Operator workspace.
 const {readFileSync}=require('node:fs');
 const assert=require('node:assert/strict');
@@ -12,14 +13,14 @@ async function run(){
   await page.getByLabel('البريد الإلكتروني').fill(email);
   await page.getByLabel('كلمة المرور').fill(password);
   await page.getByRole('button',{name:'دخول',exact:true}).click();
-  const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم');
+  const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم');
   await search.fill('ادارة التجار');
-  await page.getByText('إدارة التجار',{exact:true}).last().click();
-  await page.getByRole('heading',{name:'إدارة التجار',exact:true}).waitFor();
+  await page.locator('.ant-select-item-option-content').getByText('حسابات التجار',{exact:true}).click();
+  await page.getByRole('heading',{name:'حسابات التجار',exact:true}).waitFor();
   await search.fill('١٢');
   await page.getByText('فتح حالة الدعم #12',{exact:true}).waitFor();
   await search.fill('');
-  await page.getByRole('menuitem',{name:'دفتر الأستاذ',exact:true}).click();
+  await openOperatorSection(page,'دفتر الأستاذ');
   for(const label of ['البحث في طلبات التسوية المحمّلة','البحث في الحسابات المحمّلة','البحث في القيود المحمّلة']){
    const input=page.getByLabel(label,{exact:true});
    await input.fill('no-matching-record-xyz');

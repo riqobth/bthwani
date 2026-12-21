@@ -5,6 +5,14 @@ export function record(v:unknown):v is Record<string,unknown>{return typeof v===
 export function storeId(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=1}
 // An explicitly provided atomic amount may be zero; identifiers may not.
 export function nonnegativeMinor(v:unknown):v is number{return typeof v==='number'&&Number.isSafeInteger(v)&&v>=0}
+export function validCurrencyCode(value:unknown):value is string{
+ return typeof value==='string'&&value.length===3&&/^[A-Z]{3}$/.test(value);
+}
+// A wire price is either unquoted or an intact, precisely representable amount/currency pair.
+export function validOptionalPrice(amount:unknown,currency:unknown):boolean{
+ if((amount===undefined||amount===null)&&(currency===undefined||currency===null))return true;
+ return nonnegativeMinor(amount)&&validCurrencyCode(currency);
+}
 export function validDraftText(value:string){
  // biome-ignore lint/suspicious/noControlCharactersInRegex: Drafts must reject C0 and C1 controls.
  return !/[\x00-\x1f\x7f-\x9f\uFFFD]/.test(value);

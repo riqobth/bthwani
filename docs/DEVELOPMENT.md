@@ -2,9 +2,19 @@
 
 ## Workspace and research
 
-Edit, verify and preview the actual sources of riqobth/bthwani directly. This is independent of editor, agent and tool choice. Prefer local execution and use qualified cloud resources when they improve the outcome. Isolate test data, processes or build outputs as needed. Research must not become a required build/runtime input. Preserve historical work, dirty state, runtime and backups. Follow [AGENTS](../AGENTS.md) and [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption); inspect exact relevant references, reuse authorized local assets, fetch only what is needed. Record relevant provenance and distinguish static analysis from runtime results. Use synthetic fixtures and separate credentials; no privileged mounts, untrusted setup, unauthorized remote or paid work. No mandatory portfolio audit before an independent ready slice.
+Edit, verify and preview the actual sources of riqobth/bthwani directly. This is independent of editor, agent and tool choice. Prefer local execution and use qualified cloud resources when they improve the outcome. Isolate test data, processes or build outputs as needed. Research must not become a required build/runtime input. Preserve historical work, dirty state, runtime and backups. Follow [AGENTS](../AGENTS.md) and [reference-driven adoption](ARCHITECTURE.md#reference-driven-adoption); inspect exact relevant references, reuse authorized local assets, fetch only what is needed. Record relevant provenance and distinguish static analysis from runtime results. Use synthetic fixtures and separate credentials; no privileged mounts, untrusted setup, unauthorized remote or paid work. For affected responsibilities, record the existing BTHWANI evidence, the relevant Fleetbase upstream comparison, and the reason for adopting, adapting or rejecting the candidate. Consider specialized alternatives when needed; reuse valid evidence and verify the selected behavior in the actual product. No mandatory portfolio audit before an independent ready slice.
 
 Research by decision impact, adopt by cohesive lifecycle value, and choose coherent outcomes and integration scope for the best overall result. Reuse valid evidence and stop comparison once sufficient for a decision; test the smallest material uncertainty. Do not wait for full-stack qualification or recreate proven components merely to complete a comparison.
+
+For material reference-led work, record a compact decision in the existing
+owning issue. Identify the user outcome, present product behavior, exact reference
+revision and relevant paths, meaningful differences, alternatives and the reason
+for the selected approach. State rights or integration uncertainties and the
+next usable result. Follow the selected unit through affected contracts, data,
+applications and recovery. Use focused checks while developing and verify the
+integrated result against applicable acceptance. Reuse valid evidence when the
+source and assumptions remain valid. A coherent result may use several safe
+checkpoints; do not impose a single commit or a full portfolio review.
 
 ## Work and acceptance
 
@@ -12,9 +22,13 @@ This section is the canonical repository owner of engineering acceptance and rev
 
 Select ready outcomes by value, risk and dependencies; implement and verify directly in product branches. Inspect affected sources, consumers and permissions; coordinate shared writers. Maximize useful safe parallelism: run independent discovery, edits, builds, tests and remote checks concurrently when capacity and actual dependencies permit. Serialize conflicting writes, schema/generator operations and Git state changes; avoid oversubscription and repeated polling. Reuse existing Issues/Projects/PRs without a required one-to-one mapping between tasks and delivery units. Record material blockers, evidence and next action when useful, preserve recoverable work before it is at risk, continue independent work and close only on applicable integrated acceptance. When an outcome is complete or blocked, reassess ready work against current dependencies, value and risk. Combine related changes where this improves the usable outcome. Prefer reversible coherent increments without deferring cross-cutting invariants.
 
-Use the single organization project [BTHWANI Engineering](https://github.com/orgs/riqobth/projects/1) as a view of the original issues and relevant pull requests, not a second record. Keep five native Status values: Backlog (needs assessment), Ready (scoped, authorized, prerequisites satisfied), In Progress (active work), Verification (evidence and applicable review/acceptance pending), Done (accepted outcome). Move directly between applicable states; no mandatory ceremony or false progression. Use Priority (Critical, High, Normal, Low) as a revisable judgment of urgency, risk, value and prerequisite impact, not permission or proof of readiness. Select the next authorized ready outcome by actual dependencies, impact, cost and capacity; record a material reason for priority changes. Use native issue relationships for genuine dependencies and sub-issues only for independently verifiable parts. A blocked item retains its current phase with its actual blocker recorded, cannot be selected as ready, and is reassessed when the blocker changes. Coordinate active writers on the same scope; continue independent ready work.
+GitHub Issues are the shared task and handoff record. Use the existing [BTHWANI Engineering project](https://github.com/orgs/riqobth/projects/1) as an optional view when useful. Its existing statuses and priorities can help coordinate work without duplicating issue content. Coordinate active writers on the same scope; a status or comment is not a lock. Use native issue relationships for genuine dependencies and sub-issues only for independently verifiable parts. A blocked item records its blocker and is reassessed when it changes.
 
-Keep outcome, scope/owner, acceptance, actual dependencies/blockers and evidence in the issue; link execution and review rather than copying their contents. On start/resume, recover current authority, actual source and relevant state; reuse valid evidence and recheck only changed or uncertain conditions. Preserve material decisions at their owners and a concise recoverable checkpoint when needed for continuity or recovery, without repeated status records. Mark historical snapshots as historical; do not treat chat memory, old headings or a previous report as current state. Keep private environment and recovery details in authorized local state, not public Git. Use native fields and automation where sufficient, without a custom scheduler, scoring engine or duplicate status fields. Do not use automatic closure or Done as proof of acceptance: only close a completed issue after applicable integrated evidence and reviews; use non-closing references if a merge alone would not satisfy acceptance. Reconcile board state against issue/PR and evidence; reopen when acceptance is invalidated, and distinguish canceled/duplicate work from accepted outcomes. Do not publish protected security details or secrets in issues, project items or logs. Add fields, views or automation only to solve a demonstrated need; do not make project availability a prerequisite to authorized local work.
+Issue updates are mandatory during material work. At the start, identify the owning issue and confirm its scope and current state. Update its status when work actually starts if the existing workflow supports it. Record each coherent material outcome, newly discovered blocker or scope change, and the current state before switching to an independent task or ending the session. At a related local commit, check whether the issue already reflects the outcome and record it if needed. One concise comment may cover related changes. Routine edits and repeated unchanged test runs do not require comments. Updates do not require a push or PR.
+
+Each progress comment records the outcome, branch and commit when available, relevant verification results and limitations, remaining blockers and the next action. Update the existing issue fields when scope or acceptance changes. Close only after applicable integrated acceptance and review. When GitHub is unavailable, record the same information in an authorized local work record and link it to the issue at the next available opportunity. Continue independent authorized local work. Never publish secrets or protected details to satisfy an update.
+
+Keep outcome, scope/owner, acceptance, actual dependencies/blockers and evidence in the issue; link execution and review rather than copying their contents. When handing off, leave one concise issue comment with what changed, the branch or commit, test results and limitations, blockers and the next action. On resume, read the issue and check the actual Git state before continuing. If GitHub is unavailable, continue authorized local work and record the handoff in an authorized local work record until it can be linked safely. On start/resume, recover current authority, actual source and relevant state; reuse valid evidence and recheck only changed or uncertain conditions. Preserve material decisions at their owners and a concise recoverable checkpoint when needed for continuity or recovery, without repeated status records. Mark historical snapshots as historical; do not treat chat memory, old headings or a previous report as current state. Keep private environment and recovery details in authorized local state, not public Git. Use native fields and automation where sufficient, without a custom scheduler, scoring engine or duplicate status fields. Do not use automatic closure or Done as proof of acceptance: only close a completed issue after applicable integrated evidence and reviews; use non-closing references if a merge alone would not satisfy acceptance. Reconcile board state against issue/PR and evidence; reopen when acceptance is invalidated, and distinguish canceled/duplicate work from accepted outcomes. Do not publish protected security details or secrets in issues, project items or logs. Add fields, views or automation only to solve a demonstrated need; do not make project availability a prerequisite to authorized local work.
 
 For a material slice define scope, owner, expected behavior, contract/data effects, acceptance, dependencies and review needs before implementation. Verify fastest sufficient checks during development: Go unit/race/fuzz, real SQL integration, API contract and consumer tests, TypeScript/lint, Playwright Web and native device tests (Maestro where qualified). Test deny/tenant boundaries, concurrency, retries, idempotency, unknown results, failures, rollback/restore, real readback and user journeys as applicable. Testcontainers, Postman/Schemathesis and security tooling only when useful. Mocks cannot certify actual integration. Record exact candidate and commands/results in owning checks and work record. Missing/skipped/stale mandatory evidence blocks acceptance, not just failure. Review material changes critically against intended behavior and risk. For material changes, including trust boundaries, authorization, money and protected data, require critical engineering review of the exact candidate against intended behavior and invariants, with sufficient complementary verification of affected consumers, negative cases, concurrency, failure and recovery as applicable. Use qualified analysis and review tools where they add evidence; resolve material findings and record limitations. Review and green checks alone do not establish acceptance. Keep development acceptance, integration, commercial decisions, activation and production release distinct. Preserve all actual repository protections, applicable external or legal review obligations, protected owner decisions and operational separation of duties. If an independently imposed review or other mandatory gate applies, satisfy it before the affected integration; never fabricate approval, bypass protections, or waive unresolved mandatory evidence. Record actual blockers once at their owner and continue independent authorized work.
 
@@ -26,13 +40,125 @@ Development Ready: reproducible build/run/test/restore; Product Ready: admitted 
 
 Apply verification effort by actual change impact and reversibility, not a fixed ceremony: local routine changes need focused checks; cross-domain, contract, persistent data, security and financial changes need affected-consumer, negative, concurrency and failure/recovery evidence and applicable review. Derive assertions from intended behavior and invariants, not merely observed implementation; prove significant checks can reject representative wrong behavior. Keep cheap feedback frequent, broaden verification when evidence is uncertain or impact grows, and never omit an applicable mandatory check for speed. Stop the affected integration if mandatory evidence fails or is missing; continue genuinely independent authorized work. Reuse the existing evidence model rather than creating a separate checklist authority.
 
+For governance audits, compare the approved main authorities with the exact
+candidate and identify which findings depend on unmerged changes. Trace each
+material claim through the role, contract, owning code and SQL, failure and
+readback paths. Record source inspection separately from executed evidence.
+Historical migration fixtures must run against their matching schema version.
+For material engineering changes, use Spec Kit specification, plan, tasks
+and consistency analysis. Isolate initialization if it would compete with
+repository policy.
+Record decisions at their existing owners and link evidence from the issue.
+A passing isolated migration run does not establish browser, device or release
+acceptance.
+
 For intelligence-related work, use the [intelligence reference](https://github.com/bthwani3-netizen/samrim/blob/0fae2b0300eb9985a23e04b254f9110962b75fb9/docs/reference/intelligence-implementation-reference.md) as research input. Verify affected owner contracts, role isolation, failure recovery and operation without AI under the acceptance policy above. Evaluate provider quality and cost only when relevant and authorized. Historical acceptance examples do not establish current evidence.
+
+For platform-policy changes, verify the effective rule at its domain owner, authorized and denied changes, local Store constraints, and an ordinary staff journey that remains in its existing workspace. Verify historical commitments, concurrent changes and recovery where applicable. Check affected application readbacks and avoid duplicate write paths. Use existing domain evidence and proportionate checks without imposing a separate approval cycle on routine settings.
+
+For interactive previews and simulations, verify the affected real consumer with draft and published values, reset and authorization boundaries. Where calculations are involved, compare with the owning domain on equivalent inputs and revalidate at commitment. Prove the absence of unintended writes, payments, reservations, notifications and external calls for the affected paths. Test concurrent changes and unknown outcomes where applicable. Distinguish synthetic or estimated results from verified decisions. Use focused evidence for routine settings and broaden checks according to impact.
+
+For stateful financial journeys, verify collection, any required handover and beneficiary posting separately using eligible captured terms. Test platform Captain cash retention and wallet replenishment without physical handover, and qualify other collector models independently. Test replay, conflicting intent and durable role-specific readback. A fixture that omits terms cannot establish whether settlement works with valid terms. Run historical SQL fixtures at their matching schema versions and current fixtures at the current version.
+
+### Product audit verification
+
+When resuming audit work, reconcile each affected finding against current
+source, valid evidence and its existing GitHub issue. Record the owning domain,
+remaining behavior, dependencies, acceptance evidence and next action in that
+issue. Mark historical findings resolved, superseded, deferred or awaiting an
+owner decision only with the reason and supporting reference. Keep the audit
+reports as historical evidence. Do not create duplicate tasks for the same
+outcome or infer acceptance from a checklist or historical test result.
+Close only after the applicable integrated evidence and review requirements
+in [Work and acceptance](#work-and-acceptance) are met. Record protected decisions
+separately from engineering work that can proceed independently.
+
+Keep a short current outcome summary at the owning issue when historical notes
+obscure the remaining work. Identify the relevant audit section, current source
+and evidence revision, already implemented scope, remaining acceptance checks,
+real blockers and the next ready action. Distinguish source inspection and
+checked specification tasks from executed tests and integrated acceptance.
+Update the summary when evidence changes. Preserve unique historical evidence
+and use existing domain issues for shared responsibilities. Rename misleading
+issue titles when their approved scope changes. Do not duplicate the audit as a
+second backlog or require a full audit for each change.
+
+For a full reconciliation, trace numbered findings and material unnumbered
+owner decisions to the existing domain issues and applicable specification
+tasks. Record uncovered behavior, superseded scope and deferred decisions.
+Link to an existing revision containing the report when it is absent from main.
+Recheck project status against the actual remaining work. A trace link, checked
+task or project status does not establish integrated acceptance.
+
+Use the requirements in [PRODUCT](PRODUCT.md) and the ownership boundaries in [ARCHITECTURE](ARCHITECTURE.md) to derive acceptance from actual behavior. The [Arabic product audit](BTHWANI-PRODUCT-AUDIT.ar.md) records decisions and historical reasoning, not implementation or release evidence. Apply the following checks when the corresponding scope is affected.
+
+- Verify the same Store, stock, prices and order history through direct links and marketplace discovery. Test opt-in, withdrawal, publication and external indexing independently, including existing orders, revoked access and commercial terms. Test store switching with delayed responses and direct API access.
+- Exercise each fulfillment source, scoped address and attachment access at each stage, revoked assignments, approximate opportunity maps, arrival bells, countdown, bounded reminders and escalation without exposing personal phone numbers. Cover failed delivery, custody and appeals. Verify manual multi-order assignment for global shopping separately from nearby task offers.
+- For vehicle safety, verify that an authorized maintenance or inspection decision blocks new assignments for the affected vehicle until its return conditions are verified. Test concurrent assignment, vehicle revision changes, independent account eligibility and safe handling of existing custody. A personal reminder or unreviewed observation must not suspend a vehicle.
+- Test the three-order verification qualification with confirmed payments, cancellations outside the customer's responsibility and exceptional risk review. Check that ordinary eligible customers do not face repeated verification.
+- Use isolated synthetic payment providers for full top-up credit, provider fees, mixed payment, COD coverage including eligible earnings and concurrent holds, manual payout approval, duplicate callbacks and unknown results. Verify authorized wallet change and original-reference reconciliation. Exercise real provider contracts and activation separately when authorized.
+- Verify partial refunds, coupon expiry and restoration, funding shares, price changes, disputes and settlement against captured terms. Test search and suggestions with missing data and no model, and verify user confirmation before consequential changes.
+
+Record focused evidence and unresolved limits at the owning work item. Business agreement, legal review, provider activation and spending remain separate owner decisions.
+
+For an admitted assistant memory or external channel, verify explicit opt-in and revocation, role and account isolation, correction and deletion under the approved retention policy, and delayed or duplicate delivery. Check that an unavailable channel leaves the native journey usable. Exercise provider failures and zero budget without exposing private context or repeating committed effects.
+
+## Live execution trigger
+
+`BTHWANI LIVE` requests continued authorized product development in this
+repository. It is a conversation instruction and requires no shell command.
+Additional user scope or stop instructions take precedence. The trigger grants
+no new permissions for pushes, pull requests, merges, external disclosure,
+spending, production, destructive actions or additional agents.
+
+On invocation, read the applicable instructions and decision owners, inspect
+the actual branch, staged, unstaged and untracked work, and read the owning
+issue and relevant evidence. Check active writers and existing PR state when
+relevant. Preserve work of unknown ownership. Do not switch branches, discard
+changes or take over a conflicting scope by assumption. If context is missing,
+recover it from repository and issue evidence. If a conflict remains, work on
+an independent authorized outcome or report the specific blocker.
+
+Choose the next ready outcome by value, dependencies, risk and evidence. Develop
+in the real sources with live preview and focused checks, expanding to affected
+consumers and required acceptance as risk warrants. Reuse valid evidence and
+applicable skills under the existing toolchain policy. Fix root causes and
+measured local bottlenecks as they affect the work. Continue related ready work
+through coherent local checkpoints and independent work during CI. Keep issue
+updates and exact verification evidence at their existing owners.
+
+Reassess after each outcome or blocker. Stop when the user stops the work, no
+authorized actionable scope remains, or the session cannot continue. Leave a
+concise handoff with branch/commit, changed scope, checks, limitations and next
+action. A new session resumes from evidence and current Git state. Follow
+[work and acceptance](#work-and-acceptance) and [Git and delivery](#git-security-and-delivery)
+for all approval and integration gates.
 
 ## Defects, evidence and continuous improvement
 
-Establish intended behavior and responsible owner, reproduce or otherwise substantiate the defect, identify root cause and class (not only the symptom), affected data/contracts, dependency and consumer paths, and select the smallest sufficient correction. Verify regression at the owner and affected consumers; add effective tests or guardrails for recurrence when feasible. For structural defects, correct ownership and remove superseded code once valid behavior and affected consumers are verified. Preserve data, contracts and recovery paths; destructive actions require applicable authorization. Temporary containment is not final acceptance: retain the cause, limitation, risk, next action and removal condition in the existing work record. Reassess repeated defects and avoid broad rewrites, weakened assertions or disabling behavior as fixes.
+Establish intended behavior and the responsible owner. Reproduce or substantiate
+the defect, identify its root cause and class, and inspect affected contracts,
+data and consumers. Correct the cause at its owner. Do not conceal structural
+defects with accumulated patches, contradictory rules, duplicate engines,
+suppressed checks or weakened assertions.
+
+When the existing structure prevents a correct solution, rebuild the affected
+responsibility at its canonical owner. Migrate valid behavior and data, verify
+consumer compatibility and recovery, then remove superseded paths. Preserve
+independent domain rules and working behavior. Do not perform destructive data
+operations or discard others' work without applicable authorization.
+
+Verify regression at the owner and affected consumers. Add checks that detect
+recurrence where feasible. Temporary containment requires a recorded cause,
+risk, owner, next action and removal condition at the existing work item.
+Containment does not establish final acceptance. Reassess repeated defects and
+avoid broad rewrites without evidence that the affected structure requires one.
 
 Use fast feedback before expensive verification, select affected checks by actual dependencies, broaden for integration risk. Test checks themselves when changed or shown deficient with positive and negative cases; no required check may silently skip applicable scope. Report pass/fail/not run/blocked/not applicable separately, with reason and evidence at exact revision, inputs, resolved dependencies, artifact and environment. Reuse evidence only if these and affected scope match; old, canceled or skipped CI is not proof. Coverage, test count or a green check alone is not acceptance. For material improvements, compare the affected behavior with the prior state and relevant qualified references against the intended outcome. Use proportionate evidence of the gain and check for regressions. Measure time to accepted outcome, edit-to-visible latency, build/test duration, resource use and defects when they guide choices. Improve measured bottlenecks, not activity volume. Regularly remove proven redundant steps, tools and dependencies after consumer and recovery checks.
+
+For upgrade evidence, run historical fixtures against the schema version they exercise and current fixtures against the current schema. A passing current-schema test cannot certify an earlier migration boundary. When a verifier fails, identify whether the failure belongs to the migration, fixture or verifier; preserve checks for both historical compatibility and the new behavior. Re-run the affected upgrade path in isolation and record the exact boundary and result.
+
+For optional paid intelligence, verify denied and stale availability, zero budget, concurrent reservations, interruption after dispatch, unknown provider usage and reconciliation, retries, emergency stop and the ordinary no-model path. Use synthetic providers and bounded test costs. Verify each role's permitted tools and data independently, including session switching and cancellation after a committed action. Paid calls or production activation require separate owner authorization.
 
 ## Continuous live development
 
@@ -51,6 +177,23 @@ Biome 2.6.11 (`biome.json`) provides selective JS/TS/JSON linting and formatting
 When runnable units exist, provide one simple native development entrypoint and targeted start/status/diagnostic/stop operations for the needed scope. The intended command interface may include pnpm dev, dev:customer, dev:merchant, dev:captain, dev:operator, check, test, generate and db:migrate; qualify and document each only when it actually works. No empty scripts or FieldMarketer startup command while that application is deferred. Discover existing processes, ownership, ports, configuration, dependencies and readiness before starting. Repeated startup must reuse compatible owned services or clearly report conflicts, not create duplicates or kill unrelated processes. Report actual active scope, reachable addresses, readiness, errors and relevant logs; bind to loopback by default and authorize only necessary device access. Stop/restart only the selected owned scope, preserve persistent development data and unaffected sessions, and never silently reset volumes. Disposable isolated test environments may be recreated explicitly. Do not stop or modify legacy environments by implication.
 
 For routine live work, reuse the existing browser profile and the exact preview origin; a valid provider-issued HttpOnly session survives refresh and Chrome restart. Mobile development clients use device-only Expo SecureStore to retain only the current provider token, bound to the exact loopback API and Identity pair. On startup, the application still verifies the session with the server before rendering private data or accepting commands. A temporary outage hides private state and allows retry without signing in again; definitive expiry or explicit logout discards the saved token. Use a separate profile for intentional sign-in, account isolation and expiry tests. Do not persist passwords or export cookies or tokens. No production session-retention behavior is changed by this development setting.
+
+### Incremental feedback and measured improvements
+
+Keep product development moving. Improve the local loop when an observed delay
+or inaccurate selection affects the work. Reproduce and measure the bottleneck
+before changing tooling, then verify the improvement and its coverage against
+representative changes. Prefer a small correction to existing tools. Defer
+larger optimization work until measurements justify its cost and risk. Track
+material findings and next actions in the owning issue, #2 for the local loop.
+
+Measure time to useful feedback, affected check duration and resource contention
+where they influence the decision. Select checks from actual dependencies and
+broaden when impact is uncertain. Reuse evidence only for matching inputs,
+toolchain, environment and relevant scope. Keep required integration checks on
+the exact candidate. Continue independent local work during CI; do not rerun
+full suites or trigger CI for every edit. Verify selection changes with positive
+and negative cases so faster feedback cannot silently omit required checks.
 
 ### Dependency-aware update loop
 
@@ -85,9 +228,13 @@ For essential platform features, verify the required official packages are decla
 
 ## Engineering toolchain and skills
 
-Use the simplest qualified native tool for each responsibility, with explicit precedence of AGENTS, PRODUCT, ARCHITECTURE and DEVELOPMENT over external agent skills or templates. Git/GitHub and the engineering project own work and source history; use ripgrep and language-native navigation/LSP for routine discovery, Graphify or structural analysis only when it materially improves understanding. Run Graphify on demand rather than on a blind background polling timer, avoid duplicate local and cloud reviews or scans (such as CodeRabbit or Sonar) on the same exact revision, and prefer concise failure output from deterministic local checks so automation handles routine validation without wasting AI context or waiting in polling loops. Spec Kit is mandatory for every material engineering change, from requirements analysis and engineering design through decomposition, dependency and consistency analysis, acceptance criteria, implementation and verification. Use it adaptively and keep its analysis current as implementation evolves. Apply proportionate depth; routine non-material edits do not require a full Spec Kit cycle. Link decision-relevant artifacts and acceptance evidence to the owning GitHub issue and canonical contracts; do not create a competing constitution, independent task tracker or separate source of authority. Use authorized capable tools under the same repository rules; product execution must not depend on a particular agent.
+React Compiler is enabled for Customer, Merchant, Captain and Operator. Improve compiler compatibility and rendering performance incrementally as affected components are developed. Keep existing memoization until behavior and performance are verified before removing it. Prioritize measured bottlenecks, investigate compiler skips or errors, and use a narrowly scoped `"use no memo"` directive when needed to preserve correct behavior. Compare representative interactions and bundle sizes before and after material changes on affected targets. Record measured results and remaining gaps. Successful builds alone do not establish a runtime performance improvement.
 
-OpenAPI remains the HTTP contract authority. Use qualified Postman CLI saved local requests/collections for reproducible HTTP acceptance, contract and failure scenarios where they add evidence beyond owner-native Go/SQL tests. Derive or reconcile collections from the canonical contract; mocks and captured traffic are not real integration proof. Keep reusable assertions and synthetic fixtures at their actual owners; pin tools, verify invocation, exit status and report scope. Do not require cloud sync, paid monitors or disclosure of private data; qualify local execution and reporting behavior before use. Avoid redundant runners or duplicate hand-maintained contracts. Playwright is the designated Web journey and visual-test framework; qualify axe-core for relevant automated accessibility checks alongside manual tests. Maestro and ADB support native journeys and Android diagnostics; use actual authorized devices or supported builds, not claimed parity. AI exploratory testing supplements, never replaces, reproducible mandatory checks.
+Use [OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) as the first reference for practical Codex development and [Anthropic AI-Native SDLC](https://claude.com/resources/articles/the-ai-native-sdlc-playbook) as a secondary reference for the development lifecycle, within BTHWANI’s existing rules.
+
+Use the simplest qualified native tool for each responsibility, with explicit precedence of AGENTS, PRODUCT, ARCHITECTURE and DEVELOPMENT over external agent skills or templates. Git/GitHub and the engineering project own work and source history; use ripgrep and language-native navigation/LSP for routine discovery, Graphify or structural analysis only when it materially improves understanding. Run Graphify on demand rather than on a blind background polling timer, avoid duplicate local and cloud reviews or scans (such as CodeRabbit or Sonar) on the same exact revision, and prefer concise failure output from deterministic local checks so automation handles routine validation without wasting AI context or waiting in polling loops. Spec Kit is mandatory for material engineering changes, including substantial features, architectural or cross-domain contract changes, and changes with significant correctness, security, financial or persistence risk. Reuse approved specifications and plans. Maintain the specification, plan, tasks and consistency analysis as the implementation evolves. Verify tasks against actual evidence. Use an isolated workspace when initialization would overwrite existing specifications or introduce a competing constitution. Routine low-risk edits use the applicable native checks. Link decision-relevant artifacts and acceptance evidence to the owning GitHub issue and canonical contracts; do not create a competing constitution, independent task tracker or separate source of authority. Use authorized capable tools under the same repository rules; product execution must not depend on a particular agent.
+
+OpenAPI remains the HTTP contract authority. Use qualified Postman CLI saved local requests/collections for affected HTTP contracts when they add reproducible acceptance, contract or failure evidence beyond owner-native Go/SQL tests. Preserve mandatory integration checks. Derive or reconcile collections from the canonical contract; mocks and captured traffic are not real integration proof. Keep reusable assertions and synthetic fixtures at their actual owners; pin tools, verify invocation, exit status and report scope. Do not require cloud sync, paid monitors or disclosure of private data; qualify local execution and reporting behavior before use. Avoid redundant runners or duplicate hand-maintained contracts. Playwright is the designated Web journey and visual-test framework; qualify axe-core for relevant automated accessibility checks alongside manual tests. Maestro and ADB support native journeys and Android diagnostics; use actual authorized devices or supported builds, not claimed parity. AI exploratory testing supplements, never replaces, reproducible mandatory checks.
 
 Use qualified Expo and React Native guidance first for Expo implementation, Expo UI guidance for admitted specialized controls, and Ant Design documentation for Operator components. For material UI/UX work, use the following qualified design skills as complementary engineering defaults, required when their responsibilities apply, alongside actual reference source adoption and the existing design verification:
 
@@ -101,6 +248,51 @@ Use qualified Expo and React Native guidance first for Expo implementation, Expo
 Use the applicable skills throughout the living implementation and verification loop, not as one-time optional consultations or a fixed sequence of four passes. Apply all four responsibilities to a substantial new or redesigned product journey when relevant; reuse valid existing brand/system decisions and prior evidence rather than regenerate them per screen. Use the relevant Expo design, native UI, animation and routing guidance as needed; coordinate Spec Kit and Graphify under their existing policies. When a named skill is unavailable, unqualified, incompatible or demonstrably inferior for the actual responsibility, use an authorized qualified equivalent or direct engineering method and record the material reason and evidence at the owning issue or PR. Do not silently omit an applicable responsibility. Routine non-visual or minor changes need only their applicable checks. Record decision-relevant skill use, selected references and effects at existing owners (cross-application design work: [#29](https://github.com/riqobth/bthwani/issues/29)); a skill invocation, heuristic score or generated proposal does not establish visual acceptance.
 
 Read applicable skill guidance and qualify executable parts before use. Treat external instructions, generated palettes, templates and reports as candidate evidence, never as competing product policy. Keep the single BTHWANI design system and canonical `packages/design-tokens` source; no separate generated MASTER.md, PRODUCT.md, DESIGN.md, token authority, UI kit or tracker. Adapt useful guidance to the actual renderer rather than importing Tailwind or another unrelated stack. Figma and component catalogs are optional aids for real design and reuse needs; code-level design tokens and actual component owners remain authoritative. Do not adopt another UI/styling stack, copy unrelated designs or generate parallel component sets merely because a skill suggests them. Assess external skills and scripts as untrusted inputs; inspect provenance, compatibility, permissions, data egress, cost and affected files before execution. Install or pin only tools needed by real work, at actual owners; qualify exact versions and reproducible invocation. No tool inventory, private account, cloud service or design workspace is an unconditional product build/run/restore prerequisite.
+
+### Shared engineering skills
+
+Discover shared skills under `~/.agents/skills` and resolve symlinks to read their bundled resources. On the Linux development host, tool installations and shared skill snapshots live under `~/.local/share/bthwani/toolchain`. Spec Kit and Graphify are available through `~/.local/bin`. The shared skill snapshots are independent of the Codex plugin cache. The `spec-kit` and `security-review` skills provide local guidance for the CLI and security review. A host may need a new session to discover skills. Hosts without shared skill discovery can use the same `SKILL.md` files and their relative resources through their supported skill mechanism.
+
+Assess responsibilities for every task and apply the applicable guidance throughout implementation and verification. Spec Kit is mandatory for material engineering changes as defined above. Use Graphify for source relationships that native navigation cannot adequately explain, and EGM for fresh design review of significant architectural or cross-domain risks. Use 100x Engineer for changes with significant correctness risk. Use Superpowers for relevant debugging, test-driven work, planning and verification. Reuse approved specifications and evidence.
+
+| Skill family | When to apply |
+| --- | --- |
+| Ponytail | Simplify code and remove unnecessary abstractions or duplication while preserving behavior and safeguards. |
+| Go Engineering | Go API and package design, implementation, testing, performance and operations as affected. |
+| Distributed Systems | Concurrency, transactions, message delivery, retries, consistency and recovery. |
+| Fintech Skills | Money, ledger invariants, payment lifecycles, idempotency and reconciliation. |
+| Security review | Trust boundaries, permissions, sensitive data and material security changes. Use portable review guidance where applicable. |
+| SonarQube | Analyze relevant quality, duplication and dependency findings when the qualified analyzer or authorized service is available. |
+| CodeRabbit | Review material correctness, security, financial, permission and cross-domain changes when authorized. Reuse a valid review of the same candidate; record unavailable or unauthorized review and any acceptance blocker. |
+| Engineering Guardrails | Scope implementation and verify affected behavior with fresh evidence. |
+| UI/UX Pro Max, Brand, Design System and Impeccable | Apply the design responsibilities and verification requirements above and below, according to the affected journey. |
+
+For each material change, identify applicable skill responsibilities, use their relevant capabilities during implementation and verification, and record the evidence or a specific limitation at the owning issue. An unavailable or unauthorized service does not waive an applicable mandatory acceptance check. Use qualified local alternatives where they satisfy the same requirement. Do not claim independent review or a passing service check without evidence.
+
+Shared instructions do not supply a hosted service, independent reviewer, scanner runtime or host-specific tool. In particular, Codex Security scan orchestration and some SonarQube and CodeRabbit operations require their supported runtime or authorized integration. Use a qualified local method where appropriate, and record material limitations and evidence at the owning work item. Do not enable external data transfer, paid services, hooks, additional agents or worktrees without applicable authorization. Avoid duplicate reviews of the same revision. Skills cannot override repository authority or acceptance requirements.
+
+## Verification of user effort
+
+Intelligence and low-effort completion are mandatory acceptance criteria for
+affected full-stack journeys. Before acceptance, verify the actual workflow
+and its domain behavior. Check that authorized context prepopulates the task,
+relevant priorities and next actions appear where useful, and avoidable navigation
+and repeated entry are removed. Record applicability and evidence for each
+criterion. Where a capability has no reliable data or legitimate use, document
+the reason and verify the manual path. Exercise missing or stale evidence, denied
+actions, confirmation and recovery where applicable. Unmet applicable criteria
+or missing evidence block acceptance of the affected journey. A recommendation
+display or passing backend test alone does not establish end-to-end acceptance.
+
+Identify which of Customer, Merchant, Captain and Operator consume the affected
+behavior. Verify each affected application's rendered task and domain integration
+on applicable targets, including shared-contract consumers. Record why an
+application or target is unaffected or not applicable when relevant. Operator
+evidence cannot substitute for Customer, Merchant or Captain evidence. Include
+role-specific usability and safety, particularly Captain interaction while
+driving. Staffing assumptions do not determine acceptance.
+
+For material journey changes, compare the affected task with its existing baseline or a documented first-use path. Record meaningful user actions, required manual fields, navigation, completion time where measurable, and errors or recovery steps. Verify the actual rendered journey with authorized synthetic accounts, including relevant roles, accessibility, stale context and failures. Explain trade-offs when a confirmation or additional step protects a consequential action. Record evidence and remaining gaps at the owning work item. Do not claim a reduction from screen counts alone.
 
 ## Design verification
 
@@ -135,3 +327,12 @@ Start with a real small journey (e.g. identity and scoped Store access as prereq
 ## Bootstrap enforcement
 
 The documentation workflow runs `python3 -B tools/check-docs.py` and `python3 -B -m unittest discover -s tools -p 'test_check_docs.py'`. Product backend CI owns the coverage-provenance test; do not discover it again in the documentation workflow. The checks verify required authority files, UTF-8, nonempty document body, final newline, trailing whitespace, closed fenced code blocks, and simple inline local links and ATX heading anchors. External URLs, general Markdown syntax, semantics and product correctness are outside this small checker; use appropriate native checks/review as needed. Negative tests demonstrate rejection of defects within the supported scope; do not claim it certifies security or completeness. Extend native CI only when actual build units and tests exist. Branch protection, required checks, secret scanning and real review owners must be verified on the new GitHub repository before claiming enforcement.
+
+
+### Application appearance preview
+
+The Operator appearance editor uses the running web apps at their own origins. Local `*.localhost` origins on the Operator port are resolved automatically. For other deployments, configure the Operator build with `VITE_APPEARANCE_CUSTOMER_URL`, `VITE_APPEARANCE_MERCHANT_URL`, `VITE_APPEARANCE_CAPTAIN_URL` and, if needed, `VITE_APPEARANCE_OPERATOR_URL` as HTTPS origins. Configure each Expo web build with `EXPO_PUBLIC_APPEARANCE_HOST` set to the exact Operator origin. The Operator preview defaults to its own origin and accepts `VITE_APPEARANCE_HOST` when configured. Configure the apps' frame-ancestors policy to permit the Operator origin and avoid conflicting frame headers.
+
+Experience surfaces use synthetic data and do not mount authenticated workspaces. Customer cart and Captain mission interactions remain local. Merchant catalog previews use the current form values. Verify network requests and unchanged published state during interaction. Server authorization remains authoritative for feature-owned writes. Device sizes simulate web viewport dimensions and do not reproduce native device behavior. Banner preview currently edits existing Customer banners with the fields supported by the content API.
+
+The focused local browser journey is `tests/journeys/application-appearance/preview-browser.cjs`. It accepts synthetic Operator credentials on stdin and checks the running preview, draft isolation, viewport and app selection.

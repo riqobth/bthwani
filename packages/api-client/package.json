@@ -6,6 +6,7 @@
     "openapi-fetch": "0.17.0"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./store-appearance-value": "./src/store-appearance-value.ts"
   }
 }

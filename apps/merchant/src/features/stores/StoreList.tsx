@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 import {Pressable} from 'react-native';
 import {spacing,radii} from '@bthwani/design-tokens';
-import {Button,SectionTitle,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
+import {Button,EmptyState,Field,Body,Stack,Title} from '@bthwani/ui-expo/components';
 import {useDesignTheme} from '@bthwani/ui-expo/theme';
 import type {Store} from '@bthwani/api-client';
 import {searchStores} from './store-search';
@@ -31,7 +31,7 @@ export function StoreList({stores,query,wide,busy,error,onQueryChange,onClearQue
   </Stack>:null}
   <Stack gap="md">
    <Body color="muted">عرض {visibleStores.length} من {stores.length} متجر</Body>
-   {visibleStores.length===0&&!busy&&!error?<Body>{query?'لا توجد نتائج مطابقة للبحث.':'لا توجد متاجر مصرح بها.'}</Body>:null}
+   {visibleStores.length===0&&!busy&&!error?<EmptyState title={query?'لا توجد نتائج مطابقة للبحث.':'لا توجد متاجر مصرح بها.'}/>:null}
    <Stack flexDirection={wide?'row':'column'} flexWrap="wrap" gap="md">
     {visibleStores.map(store=><Pressable key={store.id} accessibilityRole="button" accessibilityLabel={store.name}
      disabled={busy} onPress={()=>onSelect(store.id)}

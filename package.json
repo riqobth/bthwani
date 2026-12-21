@@ -29,10 +29,12 @@
     "check:fast": "node infra/dev/check-fast.cjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@biomejs/biome": "2.6.11",
     "@jridgewell/trace-mapping": "0.3.31",
     "monocart-coverage-reports": "3.3.1",
     "nx": "24.1.1",
-    "playwright": "1.66.0"
+    "playwright": "1.66.0",
+    "playwright-core": "1.66.0"
   }
 }

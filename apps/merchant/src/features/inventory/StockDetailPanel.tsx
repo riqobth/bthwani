@@ -1,9 +1,14 @@
+import { StockLotPanel } from './StockLotPanel';
 import type { StockDetail,StockMovementPage,StockReservationPage } from '@bthwani/api-client';
-import { Body,Button,SectionTitle,Stack } from '@bthwani/ui-expo/components';
+import { Banner,Body,Button,Card,MetricTile,Row,SectionTitle } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
 import { StockTransferPanel,type StockLocationActions } from './StockTransferPanel';
+import {StockCountPanel,type StockCountActions} from './StockCountPanel';
+import {StockShipmentsPanel,type ShipmentActions} from './StockShipmentsPanel';
+import {PurchaseOrdersPanel,type PurchaseActions} from './PurchaseOrdersPanel';
+import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
 
-const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل'};
+const kinds={opening:'رصيد افتتاحي',recount:'جرد الكمية',unit_recount:'جرد بوحدة جديدة',reserve:'حجز',release:'تحرير',consume:'استهلاك',transfer_in:'وارد من نقل',transfer_out:'صادر في نقل',receive:'استلام مخزون'};
 const states={held:'محجوز',released:'محرر',consumed:'مستهلك'};
 export type StockInspection={
  storeId:number;
@@ -16,19 +21,24 @@ export type ReadStockHistory={
  reservations:(itemId:number,stockId:string,before:number)=>Promise<StockReservationPage|null>;
 };
 
-export function StockDetailPanel({result,busy,onReload,onClose,history,locations}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions}){
+export function StockDetailPanel({result,busy,onReload,onClose,history,locations,counts,receiving,purchases,shipments}:{result:StockInspection['result'];busy:boolean;onReload:()=>void;onClose:()=>void;history:ReadStockHistory;locations:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;purchases:PurchaseActions;shipments:ShipmentActions}){
  const detail=typeof result==='object'?result:null;
- return <Stack gap="sm" padding="md" borderWidth={1} borderColor="border" radius="medium">
+ return <Card gap="sm" padding="md">
   <SectionTitle>تفاصيل المخزون</SectionTitle>
   {result==='loading'?<Body role="status">جارٍ تحميل تفاصيل المخزون.</Body>:null}
-  {result==='unavailable'?<Body role="alert" color="warning">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Body>:null}
+  {result==='unavailable'?<Banner tone="warning" role="alert">تعذّر عرض تفاصيل المخزون. أعد المحاولة.</Banner>:null}
   <Button disabled={busy} onPress={onReload}>تحديث تفاصيل المخزون</Button>
   {detail?<>
-   <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} busy={busy}/>
+   <StockTransferPanel key={detail.stockId} itemId={detail.itemId} stockId={detail.stockId} actions={locations} counts={counts} receiving={receiving} busy={busy}/>
+   <StockCountPanel key={'count-'+detail.stockId} detail={{...detail,expectedMovement:detail.recentMovements[0]?.id}} actions={counts} busy={busy} onReload={onReload}/>
+   <StockReceivingPanel key={'receive-'+detail.stockId} detail={detail} actions={receiving} busy={busy} onReload={onReload}/>
+   <StockShipmentsPanel key={'shipments-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={shipments} locations={locations} busy={busy}/>
+   <StockLotPanel key={'lots-'+detail.stockId} itemId={detail.itemId} root={detail.stockId} actions={purchases} locations={locations} busy={busy}/>
+   <PurchaseOrdersPanel key={'purchases-'+detail.stockId} storeId={detail.storeId} itemId={detail.itemId} stockId={detail.stockId} unit={detail.unit} actions={purchases} locations={locations} busy={busy}/>
    <StockSnapshot detail={detail} busy={busy} history={history}/>
   </>:null}
   <Button disabled={busy} onPress={onClose}>إغلاق تفاصيل المخزون</Button>
- </Stack>
+ </Card>
 }
 
 function useOlderPage<Cursor,Page>(read:(cursor:Cursor)=>Promise<Page|null>){
@@ -56,7 +66,10 @@ function StockSnapshot({detail,busy,history}:{detail:StockDetail;busy:boolean;hi
  const movementTail=movements.at(-1)?.id;
  const reservationTail=reservations.at(-1)?.orderId;
  return <>
-  <Body>المتاح: {detail.availableQty} · المحجوز: {detail.heldQty} · {detail.unit}</Body>
+  <Row gap="sm" flexWrap="wrap">
+   <MetricTile label={`المتاح (${detail.unit})`} value={detail.availableQty} tone={Number(detail.availableQty)>0?'success':'warning'}/>
+   <MetricTile label={`المحجوز (${detail.unit})`} value={detail.heldQty} tone={Number(detail.heldQty)>0?'accent':'neutral'}/>
+  </Row>
   <Body>هذه قراءة للرصيد المتاح والالتزامات المسجلة، وليست جردًا فعليًا للمستودع.</Body>
   <Body>{reservation.page?'الحجوزات الأقدم':'أحدث الحجوزات'}</Body>
   {reservations.length===0?<Body>لا توجد حجوزات مسجلة.</Body>:reservations.map(r=>

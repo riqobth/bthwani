@@ -7,8 +7,9 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	catalogqueries "github.com/riqobth/bthwani/backend/internal/modules/catalog/internal/queries"
@@ -29,32 +30,6 @@ func validCatalogFields(fields map[string]any) (title, unit, currency string, pr
 		return "", "", "", 0, 0, false, false
 	}
 	return t, u, c, price, stock, avail, true
-}
-
-func decodeCreateCatalogItem(body io.Reader) (httpapi.CreateCatalogItemInput, bool) {
-	var out httpapi.CreateCatalogItemInput
-	fields, ok := httpapi.DecodeObjectFields(body, 8192, "requestId", "title", "unit", "priceMinor", "currency", "stockQty", "available")
-	if !ok {
-		return out, false
-	}
-	reqStr, okR := fields["requestId"].(string)
-	reqID, err := uuid.Parse(reqStr)
-	if !okR || err != nil || reqID == uuid.Nil || len(reqStr) != 36 {
-		return out, false
-	}
-	title, unit, currency, priceMinor, stockQty, available, ok := validCatalogFields(fields)
-	if !ok {
-		return out, false
-	}
-	return httpapi.CreateCatalogItemInput{
-		RequestId:  reqID,
-		Title:      title,
-		Unit:       unit,
-		PriceMinor: priceMinor,
-		Currency:   currency,
-		StockQty:   stockQty,
-		Available:  available,
-	}, true
 }
 
 func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, int64, bool) {
@@ -84,17 +59,33 @@ func decodeUpdateCatalogItem(body io.Reader) (httpapi.UpdateCatalogItemInput, in
 }
 
 func catalogItemFromOwner(id, storeID int64, title, unit string, priceMinor int64, currency string, stockQty int32, available bool, revision int64) httpapi.CatalogItem {
-	return httpapi.CatalogItem{
-		Id:         id,
-		StoreId:    storeID,
-		Title:      title,
-		Unit:       unit,
-		PriceMinor: priceMinor,
-		Currency:   currency,
-		StockQty:   stockQty,
-		Available:  available,
-		Revision:   strconv.FormatInt(revision, 10),
+	var attention *httpapi.CatalogItemStockAttention
+	if available && stockQty <= 3 {
+		value := httpapi.Low
+		if stockQty == 0 {
+			value = httpapi.Empty
+		}
+		attention = &value
 	}
+	return httpapi.CatalogItem{
+		StockAttention: attention,
+		Id:             id,
+		StoreId:        storeID,
+		Title:          title,
+		Unit:           unit,
+		PriceMinor:     priceMinor,
+		Currency:       currency,
+		StockQty:       stockQty,
+		Available:      available,
+		Revision:       strconv.FormatInt(revision, 10),
+	}
+}
+
+func withSharedIdentity(item httpapi.CatalogItem, shared pgtype.Int8) httpapi.CatalogItem {
+	if shared.Valid {
+		item.SharedVariantId = &shared.Int64
+	}
+	return item
 }
 
 func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64) {
@@ -126,60 +117,13 @@ func (a Catalog) ListStoreItems(w http.ResponseWriter, r *http.Request, id int64
 	}
 	out := make([]httpapi.CatalogItem, 0, len(rows))
 	for _, v := range rows {
-		out = append(out, catalogItemFromOwner(v.ID, v.StoreID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision))
-	}
-	httpapi.WriteJSON(w, 200, out)
-}
-
-func (a Catalog) CreateStoreItem(w http.ResponseWriter, r *http.Request, id int64, _ httpapi.CreateStoreItemParams) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidJSONContentType(r) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	input, ok := decodeCreateCatalogItem(r.Body)
-	if !ok {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	subj := pgtype.UUID{Bytes: subject, Valid: true}
-	itemID, err := a.queries.CreateCatalogItem(r.Context(), catalogqueries.CreateCatalogItemParams{
-		Subject:     subj,
-		TargetStore: id,
-		RequestKey:  pgtype.UUID{Bytes: input.RequestId, Valid: true},
-		Title:       input.Title,
-		Unit:        input.Unit,
-		PriceMinor:  input.PriceMinor,
-		Currency:    input.Currency,
-		StockQty:    input.StockQty,
-		Available:   input.Available,
-	})
-	switch {
-	case err != nil:
-		httpapi.WriteError(w, 503)
-	case itemID == 0:
-		httpapi.WriteError(w, 404)
-	case itemID < 0:
-		httpapi.WriteError(w, 409)
-	default:
-		row, err := a.queries.GetOwnerItem(r.Context(), catalogqueries.GetOwnerItemParams{
-			ProviderSubject: subj,
-			StoreID:         id,
-			ID:              itemID,
-		})
-		if errors.Is(err, pgx.ErrNoRows) {
-			httpapi.WriteError(w, 404)
-			return
-		}
-		if err != nil {
+		if v.Title == "" {
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision))
+		out = append(out, withSharedIdentity(catalogItemFromOwner(v.ID, v.StoreID, v.Title, v.Unit, v.PriceMinor, v.Currency, v.StockQty, v.Available, v.Revision), v.SharedVariantID))
 	}
+	httpapi.WriteJSON(w, 200, out)
 }
 
 func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int64, itemId int64, _ httpapi.UpdateStoreItemParams) {
@@ -230,7 +174,11 @@ func (a Catalog) UpdateStoreItem(w http.ResponseWriter, r *http.Request, id int6
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision))
+		if row.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, withSharedIdentity(catalogItemFromOwner(row.ID, row.StoreID, row.Title, row.Unit, row.PriceMinor, row.Currency, row.StockQty, row.Available, row.Revision), row.SharedVariantID))
 	}
 }
 
@@ -248,9 +196,45 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 		httpapi.WriteError(w, 404)
 		return
 	}
-	if len(r.URL.Query()["includePickupStock"]) > 1 {
+	if len(r.URL.Query()["includePickupStock"]) > 1 || len(r.URL.Query()["q"]) > 1 || len(r.URL.Query()["afterId"]) > 1 ||
+		!utf8.ValidString(r.URL.Query().Get("q")) || utf8.RuneCountInString(r.URL.Query().Get("q")) > 120 {
 		httpapi.WriteError(w, 400)
 		return
+	}
+	query := r.URL.Query().Get("q")
+	if params.AfterId != nil {
+		if *params.AfterId < 0 || *params.AfterId > 9007199254740991 ||
+			params.IncludePickupStock == nil || !*params.IncludePickupStock || strings.TrimSpace(query) != "" {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		raw, readErr := a.queries.PublicCataloguePage(r.Context(), catalogqueries.PublicCataloguePageParams{
+			TargetStore: id, AfterID: *params.AfterId,
+		})
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		httpapi.WriteJSON(w, 200, items)
+		return
+	}
+	if code, ok := publicGTINQuery(query); ok {
+		pickup := params.IncludePickupStock != nil && *params.IncludePickupStock
+		raw, readErr := a.queries.PublicGTINCatalogue(r.Context(), catalogqueries.PublicGTINCatalogueParams{
+			TargetStore: id, Code: code, IncludePickup: pickup,
+		})
+		var items []httpapi.PublicCatalogItem
+		if readErr != nil || json.Unmarshal(raw, &items) != nil || items == nil {
+			httpapi.WriteError(w, 503)
+			return
+		}
+		if len(items) > 0 || code[0] == '0' {
+			httpapi.WriteJSON(w, 200, items)
+			return
+		}
+		// A valid numeric item ID can also pass the GTIN checksum. Preserve
+		// ordinary item-number search when no barcode is assigned.
 	}
 	if params.IncludePickupStock != nil && *params.IncludePickupStock {
 		raw, readErr := a.queries.PublicCatalogueWithPickup(r.Context(), id)
@@ -259,7 +243,7 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			httpapi.WriteError(w, 503)
 			return
 		}
-		httpapi.WriteJSON(w, 200, items)
+		httpapi.WriteJSON(w, 200, rankOffers(items, query))
 		return
 	}
 	rows, err := a.queries.ListPublicStoreItems(r.Context(), id)
@@ -269,6 +253,10 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 	}
 	out := make([]httpapi.PublicCatalogItem, 0, len(rows))
 	for _, v := range rows {
+		if v.Title == "" {
+			httpapi.WriteError(w, 503)
+			return
+		}
 		out = append(out, httpapi.PublicCatalogItem{
 			Id:         v.ID,
 			StoreId:    v.StoreID,
@@ -279,5 +267,5 @@ func (a Catalog) ListPublicStoreItems(w http.ResponseWriter, r *http.Request, id
 			StockQty:   v.StockQty,
 		})
 	}
-	httpapi.WriteJSON(w, 200, out)
+	httpapi.WriteJSON(w, 200, rankOffers(out, query))
 }

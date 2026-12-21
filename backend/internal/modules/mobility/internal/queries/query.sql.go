@@ -71,6 +71,22 @@ func (q *Queries) CaptainTransitionRide(ctx context.Context, arg CaptainTransiti
 	return ride, err
 }
 
+const getRideSubmission = `-- name: GetRideSubmission :one
+SELECT mobility.get_ride_submission($1::uuid,$2::uuid)::jsonb AS ride
+`
+
+type GetRideSubmissionParams struct {
+	Subject   pgtype.UUID
+	RequestID pgtype.UUID
+}
+
+func (q *Queries) GetRideSubmission(ctx context.Context, arg GetRideSubmissionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getRideSubmission, arg.Subject, arg.RequestID)
+	var ride []byte
+	err := row.Scan(&ride)
+	return ride, err
+}
+
 const listCustomerRides = `-- name: ListCustomerRides :one
 SELECT mobility.list_customer_rides($1::uuid)::jsonb AS rides
 `
@@ -100,7 +116,8 @@ SELECT mobility.request_ride(
     $3::text,
     $4::bigint,
     $5::text,
-    $6::text
+    $6::text,
+    $7::uuid
 )::jsonb AS ride
 `
 
@@ -111,6 +128,7 @@ type RequestRideParams struct {
 	DropoffAreaID  int64
 	DropoffAddress string
 	VehicleClass   string
+	RequestID      pgtype.UUID
 }
 
 func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byte, error) {
@@ -121,6 +139,7 @@ func (q *Queries) RequestRide(ctx context.Context, arg RequestRideParams) ([]byt
 		arg.DropoffAreaID,
 		arg.DropoffAddress,
 		arg.VehicleClass,
+		arg.RequestID,
 	)
 	var ride []byte
 	err := row.Scan(&ride)

@@ -1,8 +1,10 @@
 import { parseIntegerInput,ServiceError,type StockLocationBalances,type StockTransferInput,type StockTransferReceipt } from '@bthwani/api-client';
-import { Body,Button,Field,Stack } from '@bthwani/ui-expo/components';
+import { Banner,Body,Button,Card,Field,Stack } from '@bthwani/ui-expo/components';
 import { useRef,useState } from 'react';
 import { merchantRequestId,supportsMerchantRequestId } from '../request-id';
 import { StockTransferStorageError } from './stock-transfer-slot';
+import {StockCountPanel,type StockCountActions} from './StockCountPanel';
+import {StockReceivingPanel,type StockReceivingActions} from './StockReceivingPanel';
 
 export type StockLocationActions={
  recovery:(itemId:number,stockId:string)=>StockTransferInput|'unverified'|'different-offer'|'unavailable'|null;
@@ -10,7 +12,7 @@ export type StockLocationActions={
  transfer:(itemId:number,stockId:string,input:StockTransferInput)=>Promise<StockTransferReceipt>;
 };
 
-export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;stockId:string;actions:StockLocationActions;busy:boolean}){
+export function StockTransferPanel({itemId,stockId,actions,counts,receiving,busy}:{itemId:number;stockId:string;actions:StockLocationActions;counts:StockCountActions;receiving:StockReceivingActions;busy:boolean}){
  const [current,setCurrent]=useState<StockLocationBalances>();
  const [branchId,setBranch]=useState('');
  const [quantity,setQuantity]=useState('');
@@ -53,12 +55,12 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
    }
   }finally{locked.current=false;setRunning(false)}
  }
- return <Stack gap="sm">
+ return <Card gap="sm" padding="md">
   <Button disabled={blocked||!!pending} onPress={load}>{current?'تحديث أرصدة المواقع':'عرض أرصدة المواقع'}</Button>
-  {message?<Body role="status">{message}</Body>:null}
-  {recovery==='different-offer'?<Body role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Body>:null}
-  {recovery==='unavailable'?<Body role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Body>:null}
-  {recovery==='unverified'?<Body role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Body>:null}
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {recovery==='different-offer'?<Banner tone="warning" role="status">هناك نقل غير مؤكّد لهذا المخزون. افتح تفاصيل العرض الذي بدأ النقل.</Banner>:null}
+  {recovery==='unavailable'?<Banner tone="danger" role="alert">سجل الاسترجاع غير متاح. لا يمكن تسجيل نقل جديد بأمان من هذه الجلسة.</Banner>:null}
+  {recovery==='unverified'?<Banner tone="warning" role="status">لا يمكن بدء نقل دون التحقق من الحساب.</Banner>:null}
   {pending?<Stack gap="sm">
    {!message?<Body role="status">هناك نقل غير مؤكّد. تحقّق من نفس العملية قبل تسجيل نقل جديد.</Body>:null}
    <Button disabled={blocked} onPress={submit}>إعادة التحقق من النقل</Button>
@@ -71,6 +73,15 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
     onPress={()=>setBranch(branch.id)}>{branch.name} · {branch.availableQty} {current.unit}{branch.enabled?'':' · متوقف'}{branch.heldQty&&branch.heldQty!=='0'?' · محجوز: '+branch.heldQty:''}</Button>):
     <Body>أضف فرعًا من إعدادات المتجر قبل تسجيل النقل.</Body>}
    {current.lastTransfer?<Body>آخر نقل: {current.lastTransfer.quantity} {current.lastTransfer.unit} {current.lastTransfer.direction==='to_branch'?'إلى':'من'} {current.lastTransfer.branchName}</Body>:null}
+   {selected?.countBasis&&selected.heldQty!==undefined?<StockCountPanel key={selected.countBasis.stockId}
+    detail={{itemId,stockId:selected.countBasis.stockId,expectedMovement:selected.countBasis.expectedMovement,
+     branchId:selected.id,branchName:selected.name,unit:current.unit,availableQty:selected.availableQty,heldQty:selected.heldQty}}
+    actions={counts} busy={blocked||!!confirming||!!pending}
+    onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
+   {selected?<StockReceivingPanel key={'receive-'+selected.id} detail={{itemId,stockId,branchId:selected.id,
+    branchName:selected.name,enabled:selected.enabled,unit:current.unit,availableQty:selected.availableQty}}
+    actions={receiving} busy={blocked||!!confirming||!!pending}
+    onReload={()=>{void actions.read(itemId).then(setCurrent).catch(()=>{setCurrent(undefined);setMessage('تعذّر تحديث أرصدة المواقع. أعد المحاولة.')})}}/>:null}
    {selected&&!pending?<Field aria-label="كمية نقل المخزون" placeholder="كمية النقل" keyboardType="numeric"
     value={quantity} onChangeText={setQuantity} disabled={blocked||!!confirming}/>:null}
    {selected&&!confirming&&!pending?<Stack flexDirection="row" flexWrap="wrap" gap="sm">
@@ -83,5 +94,5 @@ export function StockTransferPanel({itemId,stockId,actions,busy}:{itemId:number;
     <Button disabled={blocked} onPress={()=>setConfirming(undefined)}>رجوع عن النقل</Button>
    </Stack>:null}
   </>:null}
- </Stack>;
+ </Card>;
 }

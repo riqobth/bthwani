@@ -1,6 +1,7 @@
-import {useState,type ReactNode} from 'react';
+import {useEffect,useState,type ReactNode} from 'react';
 import {ActivityIndicator,Platform,Pressable,Text,TextInput,View,type DimensionValue,type ViewStyle,type TextInputProps,type TextProps} from 'react-native';
-import {spacing,radii,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
+import Animated,{Easing,useAnimatedStyle,useReducedMotion,useSharedValue,withRepeat,withTiming} from 'react-native-reanimated';
+import {spacing,radii,elevation,type typography,controlMetrics,type ThemeColorRole,type DesignTheme} from '@bthwani/design-tokens';
 import {useDesignTheme,useDesignTypography} from './theme/provider';
 
 type Space=keyof typeof spacing;
@@ -44,15 +45,24 @@ function buttonTone(t:DesignTheme,variant:Variant,pressed:boolean,disabled:boole
 type ButtonProps={children?:ReactNode;onPress:()=>unknown;disabled?:boolean;selected?:boolean;expanded?:boolean;variant?:Variant;compact?:boolean;touchTarget?:boolean;flex?:number;'aria-label'?:string};
 export function Button({children,onPress,disabled=false,selected,expanded,variant='secondary',compact=false,touchTarget=false,flex,'aria-label':label}:ButtonProps){
  const t=useDesignTheme(),typeStyle=useDesignTypography(),[focus,setFocus]=useState(false);
- return <Pressable {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} aria-expanded={expanded} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
-  onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
-  style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
-   minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,flex,
-   borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
-   alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,
-  }}}>
-  {({pressed})=><Text style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
- </Pressable>;
+ const reduceMotion=useReducedMotion();
+ const scale=useSharedValue(1);
+ const animatedStyle=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));
+ const pressIn=()=>{if(!disabled&&!reduceMotion)scale.value=withTiming(0.98,{duration:110,easing:Easing.out(Easing.quad)});};
+ const pressOut=()=>{if(!reduceMotion)scale.value=withTiming(1,{duration:110,easing:Easing.out(Easing.quad)});};
+ const shadow=!disabled&&variant==='primary'?elevation.card:undefined;
+ return <Animated.View style={[flex!==undefined?{flex}:undefined,animatedStyle]}>
+  <Pressable {...(Platform.OS==='web'&&selected!==undefined?{'aria-pressed':selected}:{})} aria-expanded={expanded} accessibilityRole="button" accessibilityLabel={label} accessibilityState={selected===undefined?{disabled}:{disabled,selected}} disabled={disabled} onPress={onPress}
+   onPressIn={pressIn} onPressOut={pressOut}
+   onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
+   style={({pressed})=>{const c=buttonTone(t,variant,pressed,disabled);return {
+    minHeight:touchTarget?controlMetrics.compactHeight:Platform.OS==='web'?(compact?36:40):compact?controlMetrics.compactHeight:controlMetrics.minHeight,minWidth:controlMetrics.minWidth,
+    borderRadius:controlMetrics.radius,paddingVertical:Platform.OS==='web'?spacing.sm:compact?spacing.xs:controlMetrics.paddingVertical,paddingHorizontal:compact?spacing.sm:controlMetrics.paddingHorizontal,
+    alignItems:'center',justifyContent:'center',backgroundColor:c.fill,borderWidth:Platform.OS==='web'?1:controlMetrics.borderWidth,borderColor:focus?c.focus:c.border,...shadow,
+   }}}>
+   {({pressed})=><Text style={[typeStyle('strong'),{textAlign:'center',color:buttonTone(t,variant,pressed,disabled).text}]}>{children}</Text>}
+  </Pressable>
+ </Animated.View>;
 }
 type FieldProps=Omit<TextInputProps,'style'|'editable'> & {align?:'center';disabled?:boolean;touchTarget?:boolean;flex?:number;minWidth?:number;label?:string;error?:string;hint?:string};
 export function Field({align,disabled=false,touchTarget=false,flex,minWidth,label,error,hint,...props}:FieldProps){
@@ -75,8 +85,15 @@ export function Loading({'aria-label':label}:{'aria-label'?:string}){
 }
 export function Skeleton({width='100%',height=16,radius='small'}:{width?:DimensionValue;height?:number;radius?:Radius}){
  const t=useDesignTheme();
- return <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-  style={{width,height,borderRadius:radii[radius],backgroundColor:t.skeleton}}/>;
+ const reduceMotion=useReducedMotion();
+ const opacity=useSharedValue(reduceMotion?0.75:1);
+ useEffect(()=>{
+  if(reduceMotion){opacity.value=0.75;return;}
+  opacity.value=withRepeat(withTiming(0.45,{duration:1100,easing:Easing.inOut(Easing.ease)}),-1,true);
+ },[opacity,reduceMotion]);
+ const animatedStyle=useAnimatedStyle(()=>({opacity:opacity.value}));
+ return <Animated.View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+  style={[{width,height,borderRadius:radii[radius],backgroundColor:t.skeleton},animatedStyle]}/>;
 }
 type BadgeTone='neutral'|'accent'|'success'|'warning'|'danger';
 const badgeTones:Record<BadgeTone,{color:ThemeColorRole;background:ThemeColorRole}>={
@@ -123,5 +140,29 @@ export function EmptyState({icon,title,description,action,role,align='start'}:{
   <ItemTitle align={centered?'center':undefined} role={role}>{title}</ItemTitle>
   {description?<Body color="muted" align={centered?'center':undefined}>{description}</Body>:null}
   {action}
+ </Stack>;
+}
+export function Card({children,elevated=false,padding='lg',gap='md',testID,flex}:{
+ children?:ReactNode;elevated?:boolean;padding?:Space;gap?:Space;testID?:string;flex?:number;
+}){
+ const t=useDesignTheme();
+ const shadow=elevated?elevation.raised:elevation.card;
+ return <View testID={testID} style={{flex,backgroundColor:elevated?t.elevated:t.surface,borderWidth:1,borderColor:t.border,borderRadius:radii.card,padding:spacing[padding],gap:spacing[gap],...shadow}}>{children}</View>;
+}
+const metricTones:Record<BadgeTone,{color:ThemeColorRole;surface:ThemeColorRole}>={
+ neutral:{color:'text',surface:'surface'},
+ accent:{color:'accent',surface:'tint'},
+ success:{color:'success',surface:'successSurface'},
+ warning:{color:'warning',surface:'warningSurface'},
+ danger:{color:'danger',surface:'dangerSurface'},
+};
+export function MetricTile({label,value,tone='neutral',hint}:{
+ label:string;value:string|number;tone?:BadgeTone;hint?:string;
+}){
+ const style=metricTones[tone];
+ return <Stack flex={1} minHeight={72} background={style.surface} borderWidth={1} borderColor="border" radius="medium" padding="md" gap="xxs" justifyContent="center">
+  <Body size="caption" color="muted">{label}</Body>
+  <SectionTitle color={style.color}>{String(value)}</SectionTitle>
+  {hint?<Body size="caption" color="muted">{hint}</Body>:null}
  </Stack>;
 }

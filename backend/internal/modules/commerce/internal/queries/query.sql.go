@@ -80,11 +80,12 @@ func (q *Queries) CloseCheckoutAttempt(ctx context.Context, arg CloseCheckoutAtt
 }
 
 const createOrder = `-- name: CreateOrder :one
-SELECT commerce.create_order_with_pickup($1::uuid, $2::bigint,
+SELECT commerce.create_order_with_tender($1::uuid, $2::bigint,
  $3::uuid, $4::bigint[], $5::integer[],
  $6::text, $7::bigint,
  $8::text, $9::text,
- $10::text,$11::uuid,$12::bigint)::bigint AS order_id
+ $10::text,$11::uuid,$12::bigint,
+ $13::text, $14::text)::bigint AS order_id
 `
 
 type CreateOrderParams struct {
@@ -100,6 +101,8 @@ type CreateOrderParams struct {
 	DeliverySource  pgtype.Text
 	PickupBranch    pgtype.UUID
 	PickupRevision  pgtype.Int8
+	CouponCode      pgtype.Text
+	Tender          string
 }
 
 func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64, error) {
@@ -116,6 +119,8 @@ func (q *Queries) CreateOrder(ctx context.Context, arg CreateOrderParams) (int64
 		arg.DeliverySource,
 		arg.PickupBranch,
 		arg.PickupRevision,
+		arg.CouponCode,
+		arg.Tender,
 	)
 	var order_id int64
 	err := row.Scan(&order_id)
@@ -208,6 +213,81 @@ func (q *Queries) MarkOrderMessagesRead(ctx context.Context, arg MarkOrderMessag
 	return result, err
 }
 
+const operatorOrderItems = `-- name: OperatorOrderItems :one
+SELECT o.id, coalesce((
+ SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
+  ORDER BY i.item_id)
+ FROM (SELECT order_id, item_id, title, unit, unit_price_minor, quantity, line_total_minor FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+),'[]'::jsonb)::jsonb AS items
+FROM commerce.operator_order_monitor o WHERE o.id=$1::bigint
+`
+
+type OperatorOrderItemsRow struct {
+	ID    int64
+	Items []byte
+}
+
+func (q *Queries) OperatorOrderItems(ctx context.Context, orderID int64) (OperatorOrderItemsRow, error) {
+	row := q.db.QueryRow(ctx, operatorOrderItems, orderID)
+	var i OperatorOrderItemsRow
+	err := row.Scan(&i.ID, &i.Items)
+	return i, err
+}
+
+const operatorOrderMonitor = `-- name: OperatorOrderMonitor :many
+SELECT (jsonb_build_object(
+ 'id',m.id,'storeId',m.store_id,'storeName',m.store_name,'status',m.status,
+ 'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
+) || jsonb_strip_nulls(jsonb_build_object(
+ 'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+)))::jsonb AS document
+FROM commerce.operator_order_monitor m
+LEFT JOIN commerce.customer_orders p ON p.id=m.id
+WHERE ($1::bigint IS NULL OR m.id<$1::bigint)
+ AND ($2::bigint IS NULL OR m.id=$2::bigint)
+ AND ($3::bigint IS NULL OR m.store_id=$3::bigint)
+ AND ($4::text IS NULL OR m.status=$4::text)
+ AND ($5::text IS NULL OR
+      (m.handover_method='delivery' AND ($5::text='all' OR coalesce(m.delivery_stage,'unassigned')=$5::text)))
+ORDER BY m.id DESC LIMIT 21
+`
+
+type OperatorOrderMonitorParams struct {
+	BeforeID      pgtype.Int8
+	OrderID       pgtype.Int8
+	StoreID       pgtype.Int8
+	OrderStatus   pgtype.Text
+	DeliveryStage pgtype.Text
+}
+
+func (q *Queries) OperatorOrderMonitor(ctx context.Context, arg OperatorOrderMonitorParams) ([][]byte, error) {
+	rows, err := q.db.Query(ctx, operatorOrderMonitor,
+		arg.BeforeID,
+		arg.OrderID,
+		arg.StoreID,
+		arg.OrderStatus,
+		arg.DeliveryStage,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items [][]byte
+	for rows.Next() {
+		var document []byte
+		if err := rows.Scan(&document); err != nil {
+			return nil, err
+		}
+		items = append(items, document)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const operatorPlatformAnalytics = `-- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics($1::integer)::jsonb AS analytics
 `
@@ -262,7 +342,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -306,6 +387,7 @@ type ReadCustomerOrdersRow struct {
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	AppliedCoupon           []byte
 	Items                   []byte
 }
 
@@ -344,6 +426,7 @@ func (q *Queries) ReadCustomerOrders(ctx context.Context, arg ReadCustomerOrders
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.AppliedCoupon,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -437,7 +520,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN $1::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN $2::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -482,6 +566,7 @@ type ReadStoreOrdersRow struct {
 	PickupLocation          []byte
 	AfterDeliveryReview     []byte
 	ReturnedItems           []byte
+	AppliedCoupon           []byte
 	Items                   []byte
 }
 
@@ -520,6 +605,7 @@ func (q *Queries) ReadStoreOrders(ctx context.Context, arg ReadStoreOrdersParams
 			&i.PickupLocation,
 			&i.AfterDeliveryReview,
 			&i.ReturnedItems,
+			&i.AppliedCoupon,
 			&i.Items,
 		); err != nil {
 			return nil, err

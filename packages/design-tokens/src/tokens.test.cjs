@@ -43,17 +43,19 @@ test('semantic foreground/background pairs and actual control boundaries',async(
  }
 });
 test('semantic metrics have coherent scale and platform density',async()=>{
- const {spacing,radii,typography,layout,controlMetrics,motion,font}=await tokens;
+ const {spacing,radii,typography,layout,controlMetrics,motion,elevation,fontFamilies}=await tokens;
  assert.ok(typography.title.fontSize>typography.section.fontSize&&typography.section.fontSize>typography.body.fontSize);
  for(const text of Object.values(typography)){
   assert.ok(text.lineHeight>=text.fontSize*1.3);
-  assert.ok(Object.hasOwn(font.faces,text.fontWeight));
+  assert.ok(Object.hasOwn(fontFamilies.readex.faces,text.fontWeight));
  }
  assert.ok(spacing.section>spacing.xxl&&spacing.xxl>spacing.lg);
  assert.equal(controlMetrics.radius,radii.control);
  assert.ok(controlMetrics.minHeight>=44&&controlMetrics.minWidth>=44&&controlMetrics.compactHeight>=44);
  assert.ok(layout.operator.controlHeight>=24&&layout.operator.controlHeight<layout.mobile.controlHeight);
  assert.ok(motion.fast<motion.standard&&motion.standard<motion.slow);
+ assert.ok(elevation.none.elevation<elevation.card.elevation&&elevation.card.elevation<elevation.raised.elevation&&elevation.raised.elevation<elevation.floating.elevation);
+ assert.ok(elevation.none.shadowOpacity<elevation.card.shadowOpacity&&elevation.card.shadowOpacity<elevation.raised.shadowOpacity&&elevation.raised.shadowOpacity<elevation.floating.shadowOpacity);
 });
 
 test('application accents preserve contrast and status roles in both schemes',async()=>{
@@ -65,8 +67,8 @@ test('application accents preserve contrast and status roles in both schemes',as
    assert.ok(contrast(t.onAction,t.action)>=4.5,mode+' preset '+preset.hex);
   }
  }
- for(const bad of ['#FFFFFF','#ffff00','red','#000',null])assert.equal(validApplicationAccent(bad),false);
- for(const accent of ['#000000','#2455E6','#176344','#B94700','#767676']){
+ for(const bad of ['#ffff00','red','#000',null])assert.equal(validApplicationAccent(bad),false);
+ for(const accent of ['#000000','#FFFFFF','#FFFF00','#00FFFF','#FF00FF','#2455E6','#176344','#B94700','#767676']){
   assert.equal(validApplicationAccent(accent),true,accent);
   for(const mode of ['light','dark']){
    const t=applicationTheme(mode,accent);
@@ -77,4 +79,17 @@ test('application accents preserve contrast and status roles in both schemes',as
  }
  assert.equal(applicationTheme('light',defaultApplicationAccent),themes.light);
  assert.equal(applicationTheme('dark','invalid'),themes.dark);
+});
+
+test('arbitrary color selections retain readable semantic pairs',async()=>{
+ const {applicationTheme,colorContrast,onColor}=await tokens;
+ for(let r=0;r<=255;r+=17)for(let g=0;g<=255;g+=17)for(let b=0;b<=255;b+=17){
+  const hex='#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('').toUpperCase();
+  assert.ok(colorContrast(hex,onColor(hex))>=4.5,hex);
+  for(const mode of ['light','dark']){
+   const t=applicationTheme(mode,hex);
+   for(const [fg,bg] of [['onAction','action'],['onAction','actionPressed'],['onBrand','brand'],['onBrand','brandActive'],['accent','canvas']])
+    assert.ok(colorContrast(t[fg],t[bg])>=4.5,mode+' '+hex+' '+fg+'/'+bg);
+  }
+ }
 });

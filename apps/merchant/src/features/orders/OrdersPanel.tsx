@@ -1,8 +1,8 @@
 import {ReturnInspectionPanel} from './ReturnInspectionPanel';
-import {orderPageByPriority} from './order-priority';
+import {merchantOrderGuidance,orderPageByPriority} from './order-priority';
 import { useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { Badge, Banner, Button, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Button, Card, EmptyState, SectionTitle, Body, Field, Row, SkeletonCard, Stack } from '@bthwani/ui-expo/components';
 import { useDesignTheme } from '@bthwani/ui-expo/theme';
 import {formatMoney,parseIntegerInput,type Order,type OrderPageFilter,type OrderTransitionInput,type ReturnInspectionInput} from '@bthwani/api-client';
 import type { Session } from '@bthwani/api-client';
@@ -49,7 +49,7 @@ const deliveryLabel: Record<NonNullable<Order['deliveryStatus']>, string> = {
 export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, onCloseLookup, onFilter, onOlder, onNewer, pickupEnabled, busy, onRefresh, onTransition, onAcknowledgeReview, onRecordReturn }: Props) {
  const theme=useDesignTheme();
  const filters=[['all','كل طلبات المتجر'],['active','طلبات قيد التنفيذ'],['past','طلبات المتجر السابقة'],['follow_up','تحتاج متابعة']] as const;
- const [priority,setPriority]=useState(false);
+ const [priority,setPriority]=useState(true);
  const [lookupText,setLookupText]=useState('');
  const lookupNumber=parseIntegerInput(lookupText,1,Number.MAX_SAFE_INTEGER);
  const [confirmation,setConfirmation]=useState<{id:number;revision:string;action:'reject'|'reoffer'}>();
@@ -89,12 +89,15 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
    ) : (
     (priority&&lookup===null?orderPageByPriority(orders):orders).map(order => {
      const report=order.afterDeliveryReview;
+     const guidance=merchantOrderGuidance(order);
      const decision=confirmation?.id===order.id&&confirmation.revision===order.revision?confirmation:undefined;
      return (
-     <Stack key={order.id} background="surface" gap="sm" padding="md" borderWidth={1} borderColor="border" radius="card">
+     <Card key={order.id} gap="sm" padding="md">
       <Body emphasis="strong">
        طلب #{order.id} — {statusLabel[order.status]} ({formatMoney(order.totalMinor,order.currency)})
       </Body>
+      {guidance?<Body color="muted">{guidance}</Body>:null}
+      {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
       {order.handoverMethod||report?<Row gap="xs" flexWrap="wrap">
        {order.handoverMethod==='delivery'?<Badge tone="neutral">توصيل</Badge>:
         order.handoverMethod==='pickup'?<Badge tone="neutral">استلام</Badge>:null}
@@ -195,7 +198,7 @@ export function OrdersPanel({ client,session,orders, filter, lookup, onLookup, o
        ) : null}
       </Stack>
       )}
-     </Stack>
+     </Card>
      );
     })
    )}

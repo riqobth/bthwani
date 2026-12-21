@@ -6,10 +6,19 @@
     "./fonts/regular.ttf": "./src/fonts/ReadexPro_400Regular.ttf",
     "./fonts/semibold.ttf": "./src/fonts/ReadexPro_600SemiBold.ttf",
     "./fonts/bold.ttf": "./src/fonts/ReadexPro_700Bold.ttf",
-    "./store-header-web": "./src/store-header-web.tsx"
+    "./store-header-web": "./src/store-header-web.tsx",
+    "./fonts/cairo/regular.ttf": "./src/fonts/Cairo_400Regular.ttf",
+    "./fonts/cairo/semibold.ttf": "./src/fonts/Cairo_600SemiBold.ttf",
+    "./fonts/cairo/bold.ttf": "./src/fonts/Cairo_700Bold.ttf",
+    "./fonts/ibm-plex/regular.ttf": "./src/fonts/IBMPlexSansArabic_400Regular.ttf",
+    "./fonts/ibm-plex/semibold.ttf": "./src/fonts/IBMPlexSansArabic_600SemiBold.ttf",
+    "./fonts/ibm-plex/bold.ttf": "./src/fonts/IBMPlexSansArabic_700Bold.ttf",
+    "./native-fonts": "./src/native-fonts.ts",
+    "./fonts.css": "./src/fonts.css"
   },
   "dependencies": {
-    "react": "19.3.0"
+    "react": "19.3.0",
+    "@bthwani/design-tokens": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.3.3"

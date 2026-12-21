@@ -1,17 +1,17 @@
 import { uuid } from 'expo';
 import { useState } from 'react';
-import { Badge, Button, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseHandoffProofInput, type Order } from '@bthwani/api-client';
 import type { Send, Commit } from '@bthwani/ui-expo/delivery-board';
 import {DeliveryCodeScanner,deliveryScannerAvailable} from './DeliveryCodeScanner';
+import {orderStatusLabel as status,orderPaymentLabel as payment} from './order-receipt-text';
+import {customerOrderGuidance} from './order-guidance';
 
-const status={pending:'بانتظار قبول المتجر',accepted:'قيد التجهيز',ready:'جاهز للاستلام',completed:'مكتمل',rejected:'رفض المتجر الطلب',cancelled:'ملغى'};
 const statusTone={pending:'warning',accepted:'accent',ready:'accent',completed:'success',rejected:'danger',cancelled:'neutral'} as const;
-const progress={expired:'انتهت مهلة العرض دون قبول. لا يزال المبلغ محجوزًا.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
+const progress={expired:'انتهت مهلة عرض التوصيل دون قبول.',offered:'بانتظار كابتن',assigned:'قَبِل الكابتن المهمة',authorized:'بانتظار الاستلام من المتجر',picked_up:'مع الكابتن',delivered:'تم التسليم'};
 const progressTone={expired:'warning',offered:'warning',assigned:'accent',authorized:'accent',picked_up:'accent',delivered:'success'} as const;
 
-const payment={not_required:'لا يتطلب دفعًا · الاستلام من المتجر',unpaid:'غير مدفوع',held:'المبلغ محجوز في المحفظة',released:'أُعيد المبلغ إلى المحفظة',settled:'تمت التسوية'};
-export function CustomerOrderSummary({order}:{order:Order}){
+export function CustomerOrderSummary({order,showPrices=false}:{order:Order;showPrices?:boolean}){
  const {id,deliveryStatus:stage}=order;
  return <>
   <ItemTitle>طلب رقم {id}</ItemTitle>
@@ -23,7 +23,9 @@ export function CustomerOrderSummary({order}:{order:Order}){
      `الاستلام من: ${order.pickupLocation.name} · ${order.pickupLocation.cityName} — ${order.pickupLocation.serviceAreaName} · ${order.pickupLocation.address}`:
      'طريقة التسليم: الاستلام من المتجر'}</Body>:null}
   {order.deliverySource?<Body>جهة التوصيل: {order.deliverySource==='bthwani'?'كابتن بثواني':'كابتن المتجر'}</Body>:null}
-  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}</Body>)}
+  {order.items.map(item=><Body key={item.itemId}>{item.title} × {item.quantity}
+   {showPrices?` · \u2066${formatMoney(item.unitPriceMinor,order.currency)}\u2069 للوحدة · \u2066${formatMoney(item.lineTotalMinor,order.currency)}\u2069`:''}</Body>)}
+  {order.appliedCoupon?<Body color="success">{`كوبون مطبّق (${order.appliedCoupon.code}): خصم \u2066${formatMoney(order.appliedCoupon.discountMinor,order.currency)}\u2069 من \u2066${formatMoney(order.appliedCoupon.subtotalMinor,order.currency)}\u2069`}</Body>:null}
   <Body>المتجر رقم {order.storeId} · الإجمالي {`\u2066${formatMoney(order.totalMinor,order.currency)}\u2069`}</Body>
   {order.paymentStatus?<Body>{payment[order.paymentStatus]}</Body>:null}
  </>;
@@ -37,8 +39,10 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
  const provedCode=parseHandoffProofInput(code);
  const canCancel=order.status==='pending'||(order.status==='ready'&&order.handoverMethod!=='pickup'&&(!stage||stage==='expired'));
  const canRequestDelivery=order.handoverMethod==='delivery';
- return <Stack radius="card" padding="lg" gap="md" background="surface">
+ const guidance=customerOrderGuidance(order);
+ return <Card padding="lg" gap="md">
   <CustomerOrderSummary order={order}/>
+  {guidance?<Body color="muted">{guidance}</Body>:null}
   {order.paymentStatus==='unpaid'&&['pending','accepted','ready'].includes(order.status)?
    <Button disabled={busy} onPress={()=>setConfirm('pay')}>الدفع بالمحفظة</Button>:null}
   {canCancel?<Button disabled={busy} onPress={()=>setConfirm('cancel')}>إلغاء الطلب</Button>:null}
@@ -56,7 +60,7 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    }}>{confirm==='pay'?'تأكيد حجز '+formatMoney(order.totalMinor,order.currency):'تأكيد الإلغاء'}</Button>
    <Button disabled={busy} onPress={()=>setConfirm(undefined)}>تراجع</Button>
   </Stack>:null}
-  {order.status==='ready'&&!stage&&order.paymentStatus==='held'&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>طلب توصيل بعد الدفع</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
+  {order.status==='ready'&&!stage&&(order.paymentStatus==='held'||order.paymentStatus==='cash_due')&&order.handoverMethod!=='pickup'?(canRequestDelivery?<Button disabled={busy} onPress={()=>send(id,{action:'request',revision})}>{order.paymentStatus==='cash_due'?'طلب التوصيل للدفع نقدًا':'طلب توصيل بعد الدفع'}</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='expired'?(canRequestDelivery?<Button disabled={busy} variant="primary" onPress={()=>send(id,{action:'request',revision})}>إعادة طلب التوصيل</Button>:<Body color="warning">لا يوجد عنوان توصيل محفوظ لهذا الطلب. يمكنك إلغاؤه أو التنسيق للاستلام من المتجر.</Body>):null}
   {stage==='offered'||stage==='expired'?<Button disabled={busy} onPress={()=>send(id,{action:'withdraw',revision})}>سحب طلب التوصيل</Button>:null}
   {stage==='picked_up'?<>
@@ -69,5 +73,5 @@ export function CustomerOrder({order,send,busy,commit}:{order:Order;send:Send;bu
    <Button disabled={busy||provedCode===null} variant="primary"
     onPress={()=>{if(provedCode!==null){send(id,{action:'receive',revision,handoffCode:provedCode});setCode('')}}}>تأكيد استلام الطلب</Button>
   </>:null}
- </Stack>;
+ </Card>;
 }

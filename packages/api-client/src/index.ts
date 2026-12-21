@@ -1,11 +1,23 @@
 import { createClientContext } from "./client-context";
 import type { Session } from "./contracts";
+import { purchaseLotOperations } from "./operations/purchase-lots";
+import { stockLotOperations } from "./operations/stock-lots";
+export { validStockLotAdjustment } from "./operations/stock-lots";
+export { validPurchaseLotInput } from "./operations/purchase-lots";
+import { purchaseBatchOperations } from "./operations/purchase-batches";
+export { validPurchaseBatchInput } from "./operations/purchase-batches";
 import { catalogOperations } from "./operations/catalog";
+import { sharedCatalogueOperations } from "./operations/shared-catalogue";
+export { validSharedCatalogueOffer } from "./operations/shared-catalogue";
 import { checkoutOperations } from "./operations/checkout";
+import { contentOperations } from "./operations/content";
 import { discoveryOperations } from "./operations/discovery";
 import { favoriteOperations } from "./operations/favorites";
 import { financeOperations } from "./operations/finance";
 import { fleetOperations } from "./operations/fleet";
+import { captainMaintenanceReminderOperations } from "./operations/captain-maintenance-reminder";
+import { vehicleFuelOperations } from "./operations/vehicle-fuel";
+import { vehicleInspectionOperations } from "./operations/vehicle-inspections";
 import { catalogImageOperations } from "./operations/catalog-images";
 export { validCatalogBase64 } from "./operations/catalog-images";
 import { gtinOperations } from "./operations/gtin";
@@ -21,6 +33,7 @@ import { messageOperations } from "./operations/messages";
 import { mobilityOperations } from "./operations/mobility";
 import { ordersOperations } from "./operations/orders";
 import { promotionsOperations } from "./operations/promotions";
+import { marketingOperations } from "./operations/marketing";
 import { storeReviewOperations } from "./operations/store-reviews";
 import { storeStaffOperations } from "./operations/store-staff";
 import { supportOperations } from "./operations/support";
@@ -40,7 +53,7 @@ export { parseHandoffProofInput } from "./validation/fulfillment";
 export { nativeSessionFromToken } from "./validation/identity";
 export { normalizeDecimalDigits, parseIntegerInput } from "./validation/integer-input";
 export { validDraftText } from "./validation/primitives";
-export { validStockTransferInput } from "./validation/stock";
+export { validStockTransferInput,validStockCountInput,validStockReceiptInput } from "./validation/stock";
 export {
 isValidScheduleClosureDates,
 isValidServiceAreaIds,
@@ -59,8 +72,13 @@ export function productClient(
     ...storeAppearanceOperations(context),
     ...applicationAppearanceOperations(context),
     ...catalogOperations(context),
+    ...purchaseBatchOperations(context),
+    ...purchaseLotOperations(context),
+    ...stockLotOperations(context),
+    ...sharedCatalogueOperations(context),
     ...ordersOperations(context),
     ...promotionsOperations(context),
+    ...marketingOperations(context),
     ...messageOperations(context),
     ...mobilityOperations(context),
     ...pushDeviceOperations(context),
@@ -72,10 +90,14 @@ export function productClient(
     ...storeReviewOperations(context),
     ...storeStaffOperations(context),
     ...checkoutOperations(context),
+    ...contentOperations(context),
     ...discoveryOperations(context),
     ...favoriteOperations(context),
     ...financeOperations(context),
     ...fleetOperations(context),
+    ...vehicleInspectionOperations(context),
+    ...vehicleFuelOperations(context),
+    ...captainMaintenanceReminderOperations(context),
     ...identityOperations(context),
     ...identitySessionOperations(context),
     ...fulfillmentOperations(context),
@@ -83,10 +105,16 @@ export function productClient(
 }
 
 export type { SupportCase, SupportMessage, SupportCaseList, SupportCasePage, SupportNote, SupportNotePage, SupportEscalation, SupportNotification, SupportNotificationPage, SupportNotificationHistoryItem, SupportNotificationHistoryPage } from "./operations/support";
+export type {OperatorOrderMonitorRow,OperatorOrderMonitorPage,OperatorOrderMonitorFilters} from "./operations/orders";
 
 export type {FavoriteStore,FavoriteStoreSummary,FavoriteStorePage} from "./operations/favorites";
 export { deliveryCodePayload, scannedDeliveryCode } from './validation/delivery-code';
 
-export { formatMoney } from "./money-display";
+export { formatMoney,parseMoneyInput,moneyInputText } from "./money-display";
 
 export { isNonNilUuid } from './validation/primitives';
+export {validPurchaseOrderInput} from './validation/stock';
+export {validStockShipmentInput} from './validation/stock';
+export {validSupplierInput} from './validation/stock';
+export {parcelQuoteExpired,parcelQuoteTimeLabel,parcelQuoteTimeInput,parcelQuoteTimeInstant} from './parcel-quote-time';
+export {validRejectionInput} from './operations/catalog';

@@ -1,5 +1,6 @@
+import {CatalogExperience} from './CatalogExperience';
 import { useRef, useState } from 'react';
-import { Button, ItemTitle, Field, Body, Stack } from '@bthwani/ui-expo/components';
+import { Badge, Banner, Button, Card, ItemTitle, Field, Body, Row, Stack } from '@bthwani/ui-expo/components';
 import { formatMoney,parseIntegerInput, type CatalogItem, type UpdateCatalogItemInput } from '@bthwani/api-client';
 
 export type OfferUpdateOutcome='confirmed'|'conflict'|'rejected'|'unknown';
@@ -16,6 +17,7 @@ function fields(item:CatalogItem){
 }
 
 export function OfferEditForm({item,busy,onSave,onClose}:Props){
+ const [preview,setPreview]=useState(false);
  const [base,setBase]=useState(item);
  const [draft,setDraft]=useState(()=>fields(item));
  const [attempt,setAttempt]=useState<UpdateCatalogItemInput|null>(null);
@@ -25,9 +27,9 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
  const stale=item.revision!==base.revision;
  const price=parseIntegerInput(draft.price,0,Number.MAX_SAFE_INTEGER);
  const stock=parseIntegerInput(draft.stock,0,2147483647);
- const title=draft.title.trim(),unit=draft.unit.trim(),currency=draft.currency.trim();
- const valid=title.length>0&&[...title].length<=120&&unit.length>0&&[...unit].length<=40&&/^[A-Z]{3}$/.test(currency)&&price!==null&&stock!==null;
- const changed=title!==base.title||unit!==base.unit||price!==base.priceMinor||currency!==base.currency||stock!==base.stockQty||draft.available!==base.available;
+ const title=base.title,unit=draft.unit.trim(),currency=draft.currency.trim();
+ const valid=unit.length>0&&[...unit].length<=40&&/^[A-Z]{3}$/.test(currency)&&price!==null&&stock!==null;
+ const changed=unit!==base.unit||price!==base.priceMinor||currency!==base.currency||stock!==base.stockQty||draft.available!==base.available;
  const locked=busy||submitting||!!attempt||stale;
  const canSave=!busy&&!submitting&&(!!attempt||(!stale&&valid&&changed));
  function change<K extends keyof typeof draft>(key:K,value:(typeof draft)[K]){
@@ -49,13 +51,16 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    if(result!=='unknown')setAttempt(null);
   }finally{inFlight.current=false;setSubmitting(false)}
  }
- return <Stack gap="md" padding="md" borderTopWidth={1} borderColor="border">
-  <ItemTitle>تحرير العرض</ItemTitle>
-  <Body>النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
+ return <Card gap="md">
+  <Row gap="xs" alignItems="center" justifyContent="space-between" flexWrap="wrap">
+   <ItemTitle>تحرير العرض</ItemTitle>
+   <Badge tone={draft.available?'success':'neutral'}>{draft.available?'متاح':'متوقف'}</Badge>
+  </Row>
+  <Body color="muted">النسخة {base.revision} • اسم المنتج والرصيد مشتركان بين عروض الصنف نفسه. السعر والتوفر لهذا العرض.</Body>
   <Stack gap="xs">
    <Body emphasis="strong">بيانات المنتج</Body>
-   <Body>اسم المنتج</Body>
-   <Field aria-label="اسم المنتج المعدّل" value={draft.title} maxLength={120} disabled={locked} onChangeText={v=>change('title',v)}/>
+   <Body>{base.title}</Body>
+   <Body color="muted">تُدار هوية المنتج من لوحة المشغّل.</Body>
   </Stack>
   <Stack gap="xs">
    <Body emphasis="strong">السعر والتوفر</Body>
@@ -75,14 +80,17 @@ export function OfferEditForm({item,busy,onSave,onClose}:Props){
    <Field aria-label="كمية العرض المعدّلة" keyboardType="numeric" value={draft.stock} disabled={locked} onChangeText={v=>change('stock',v)}/>
    <Body>إدخال كمية جديدة يؤثر في الرصيد المشترك، ولا يغيّر حجوزات الطلبات السابقة.</Body>
   </Stack>
-  {attempt&&outcome==='unknown'?<Body role="alert">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Body>:null}
+  {attempt&&outcome==='unknown'?<Banner tone="warning" role="alert">لم تتأكد نتيجة الحفظ. أعد تأكيد التعديل نفسه دون تغيير بياناته.</Banner>:null}
   {stale&&!attempt?<Stack gap="xs">
-   <Body role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Body>
+   <Banner tone="warning" role="alert">تغيّرت النسخة المعروضة. راجع البيانات الحالية قبل تعديلها مجددًا.</Banner>
    <Button disabled={busy||submitting} onPress={reload}>تحميل النسخة الحالية</Button>
   </Stack>:null}
-  {outcome==='conflict'&&!stale?<Body role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Body>:null}
-  {!valid&&!attempt?<Body>أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  {outcome==='conflict'&&!stale?<Banner tone="warning" role="alert">لم يُقبل التعديل. راجع الوحدة والحجوزات والعروض المشتركة أو حدّث المتجر.</Banner>:null}
+  {!valid&&!attempt?<Body color="muted">أدخل اسمًا ووحدة وعملة صحيحة وسعرًا وكمية صحيحين دون كسور.</Body>:null}
+  <Button disabled={locked||!valid||!draft.available} onPress={()=>setPreview(true)}>تجربة المنتج</Button>
+  {preview&&valid&&price!==null&&stock!==null?<CatalogExperience onClose={()=>setPreview(false)}
+   item={{id:item.id,storeId:item.storeId,title,unit,priceMinor:price,currency,stockQty:stock}}/>:null}
   <Button variant="primary" disabled={!canSave} onPress={()=>void save()}>{attempt?'إعادة تأكيد حفظ العرض':'حفظ تعديل العرض'}</Button>
   <Button disabled={busy||submitting} onPress={onClose}>{attempt?'إغلاق التحرير دون تأكيد النتيجة':'إلغاء التحرير'}</Button>
- </Stack>;
+ </Card>;
 }

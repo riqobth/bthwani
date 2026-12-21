@@ -1,3 +1,4 @@
+import {isEmbeddedAppearancePreview} from '@bthwani/experience';
 import {useEffect} from 'react';
 import {registerPwa} from '@bthwani/ui-expo/pwa';
 import {PlatformDirection} from '@bthwani/ui-expo/direction';
@@ -8,12 +9,15 @@ import { Platform, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemeProvider, useDesignTheme } from '@bthwani/ui-expo/theme';
 import Customer from '../features/home/CustomerHome';
+import {CustomerExperience} from '../features/stores/CustomerExperience';
+
+
 
 function AppRoutes() {
   const theme = useDesignTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.canvas }}>
-      <Customer />
+      {Platform.OS==='web'&&isEmbeddedAppearancePreview()?<CustomerExperience/>:<Customer />}
       {/* The workspace owns the visible screen across Store routes. Keep the
           router mounted without taking space from the workspace. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -25,7 +29,7 @@ function AppRoutes() {
 }
 
 export default function Layout() {
-  useEffect(() => { registerPwa(); }, []);
+  useEffect(() => { if(Platform.OS!=='web'||!isEmbeddedAppearancePreview())registerPwa(); }, []);
   const [calendar]=useCalendars();
   return <PlatformDirection><ProductTimeProvider uses24HourClock={calendar.uses24hourClock??undefined}><ThemeProvider app="customer" initialAppearance={Platform.OS==='web'?'system':'light'}><AppRoutes /></ThemeProvider></ProductTimeProvider></PlatformDirection>;
 }

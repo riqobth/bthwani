@@ -1,5 +1,7 @@
 // Run against the isolated synthetic preview. Input contains origins and role credentials.
 const assert = require('node:assert/strict');
+const {verifyDirections} = require('./directions.cjs');
+const {verifyHistoryPage} = require('./history-page.cjs');
 const {readFileSync} = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const {launchBrowser} = require('../_shared/browser-launch.cjs');
@@ -40,10 +42,27 @@ async function verify() {
     await buyer.getByText('تعذّر تحميل سجل الرحلات أو مناطق الخدمة. أعد المحاولة.',{exact:true}).waitFor();
     await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
     await login(driver,captainOrigin,captain,'captain');
+    for (const [label,field] of [['استخدام عنوان محفوظ للانطلاق','عنوان الانطلاق'],['استخدام عنوان محفوظ للوصول','عنوان الوصول']]) {
+      const choice=buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ للاختبار$`)});
+      assert.equal(await buyer.getByRole('button',{name:new RegExp(`^${label} — عنوان اختبار المسار.*شارع محفوظ آخر$`)}).count(),1);
+      await choice.focus();
+      await choice.press('Enter');
+      assert.equal(await buyer.getByLabel(field,{exact:true}).inputValue(),'شارع محفوظ للاختبار');
+    }
+    if(process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE) {
+      const viewport=buyer.viewportSize();
+      await buyer.setViewportSize({width:390,height:850});
+      await buyer.getByLabel('عنوان الوصول',{exact:true}).scrollIntoViewIfNeeded();
+      await buyer.screenshot({path:process.env.BTHWANI_SERVICE_ADDRESS_CAPTURE});
+      if(viewport) await buyer.setViewportSize(viewport);
+    }
+    for(const field of ['عنوان الانطلاق','عنوان الوصول']) await buyer.getByLabel(field,{exact:true}).fill('');
+    console.log('PASS Ride saved addresses populate both editable endpoints');
     const marker = randomUUID().slice(0,8);
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill(`نقطة اختبار ${marker}`);
     await buyer.getByLabel('عنوان الوصول',{exact:true}).fill(`وجهة اختبار ${marker}`);
     let ride;
+    let requestId;
     let writes=0;
     let failTracking=false;
     await buyer.route('**/mobility/rides',async route=>{
@@ -53,6 +72,8 @@ async function verify() {
       }
       if(route.request().method()!=='POST')return route.continue();
       assert.equal(++writes,1,'A lost response must not replay a ride request');
+      requestId=route.request().postDataJSON().requestId;
+      assert.match(requestId,/^[0-9a-f-]{36}$/);
       const response=await route.fetch();
       assert.equal(response.status(),201);
       ride=await response.json();
@@ -62,6 +83,13 @@ async function verify() {
     await buyer.getByText('لم يتأكد إرسال الطلب. راجع سجل الرحلات قبل إعادة المحاولة.',{exact:true}).waitFor();
     assert.ok(Number.isSafeInteger(ride?.id));
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    await buyer.route('**/mobility/rides',route=>route.request().method()==='GET'
+      ?route.fulfill({status:403,json:{error:'forbidden'}}):route.continue(),{times:1});
+    await buyer.getByText('انتهت صلاحية الوصول إلى سجل الرحلات. تحقّق من حسابك وأعد تحميل السجل.',{exact:true}).waitFor({timeout:30000});
+    assert.equal(await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).count(),0);
+    await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
+    await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
+    console.log('PASS Denied ride tracking clears private history until reloaded');
     failTracking=true;
     const card = driver.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     for (const [label,status] of [
@@ -70,17 +98,44 @@ async function verify() {
     ]) {
       if(status==='assigned') {
         await driver.getByRole('button',{name:'تحديث الآن',exact:true}).click();
+        await card.getByRole('button',{name:label,exact:true}).waitFor();
+        assert.equal(await card.getByText('من: نقطة اختبار '+marker,{exact:true}).count(),0);
+        assert.equal(await card.getByText('إلى: وجهة اختبار '+marker,{exact:true}).count(),0);
       }
+      if(status==='assigned') assert.equal(await card.getByRole('button',{name:'الاتجاهات إلى نقطة الانطلاق',exact:true}).count(),0);
+      if(status==='arrived') await verifyDirections(driver,card,'الاتجاهات إلى نقطة الانطلاق',`نقطة اختبار ${marker}`);
+      if(status==='in_progress') await verifyDirections(driver,card,'الاتجاهات إلى نقطة الانطلاق',`نقطة اختبار ${marker}`);
+      if(status==='completed') await verifyDirections(driver,card,'الاتجاهات إلى الوجهة',`وجهة اختبار ${marker}`);
       const changed = driver.waitForResponse(r=>new URL(r.url()).pathname===`/captain/rides/${ride.id}/transition` && r.request().method()==='POST');
       await card.getByRole('button',{name:label,exact:true}).click();
       const result = await changed;
       assert.equal(result.status(),200);
       assert.equal((await result.json()).status,status);
+      if(status==='assigned') await card.getByText('من: نقطة اختبار '+marker,{exact:true}).waitFor();
     }
     await buyer.getByText(`رحلة #${ride.id}`,{exact:true}).waitFor();
     const buyerCard = buyer.getByText(`رحلة #${ride.id}`,{exact:true}).locator('..').locator('..');
     await buyer.getByText('تعذّر تحديث حالة الرحلات. أعد المحاولة أو انتظر التحديث التلقائي.',{exact:true}).waitFor({timeout:30000});
     await buyerCard.getByText('مكتملة',{exact:true}).waitFor({timeout:30000});
+    const rideSearch=buyer.getByLabel('البحث برقم الرحلة في السجل',{exact:true});
+    await rideSearch.fill('999999999');
+    await buyer.getByText('لا توجد رحلات سابقة مطابقة للبحث.',{exact:true}).waitFor();
+    assert.equal(await buyerCard.count(),0);
+    await rideSearch.fill(String(ride.id).replace(/[0-9]/g,n=>String.fromCharCode(0x660+Number(n))));
+    await buyerCard.getByText('مكتملة',{exact:true}).waitFor();
+    await buyer.getByRole('button',{name:'مسح البحث',exact:true}).click();
+    assert.equal(await rideSearch.inputValue(),'');
+    await verifyHistoryPage(buyer,{endpoint:'/mobility/rides',id:ride.id,label:'رحلة',
+      more:'عرض رحلات سابقة إضافية',refresh:'تحديث',search:'البحث برقم الرحلة في السجل'});
+    assert.equal(writes,1);
+    await buyer.route('**/mobility/rides/submissions/'+requestId,
+      route=>route.fulfill({status:503,json:{error:'unavailable'}}),{times:1});
+    await coverage.checkpoint(buyer);await buyer.reload();
+    await buyer.getByText('تعذّر التحقق من الطلب المحفوظ. أعد قراءة حالته دون إعادة إرساله.',{exact:true}).waitFor();
+    const recovered=buyer.waitForResponse(r=>new URL(r.url()).pathname==='/mobility/rides/submissions/'+requestId&&r.status()===200);
+    await buyer.getByRole('button',{name:'تحقّق من حالة طلب الرحلة المحفوظ',exact:true}).click();
+    assert.equal((await (await recovered).json()).id,ride.id);
+    await buyer.getByText('تم تأكيد طلب الرحلة #'+ride.id+'.',{exact:true}).waitFor();
     assert.equal(writes,1);
     await buyer.unroute('**/mobility/rides');
     await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('نقطة اختبار المراجعة');
@@ -100,6 +155,43 @@ async function verify() {
     assert.equal((await stale).status(),409);
     await buyer.getByText('تغيّرت حالة الرحلة. تم تحديث القائمة.',{exact:true}).waitFor();
     await nextCard(buyer).getByText('تم قبول الرحلة',{exact:true}).waitFor();
+    const cancelPath = `**/mobility/rides/${next.id}/cancel`;
+    let cancellationWrites = 0;
+    await buyer.route(cancelPath, async route => {
+      cancellationWrites++;
+      await route.abort('failed');
+    });
+    await buyer.route('**/mobility/rides', route => route.request().method()==='GET'
+      ? route.fulfill({status:503,json:{error:'unavailable'}}) : route.continue(), {times:1});
+    await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await buyer.getByText('لم يتأكد إلغاء الطلب وتعذّر تحديث السجل. أعد تحميل السجل للتحقق.',{exact:true}).waitFor();
+    assert.equal(cancellationWrites,1);
+    assert.equal(await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).count(),0);
+    await buyer.getByRole('button',{name:'إعادة تحميل بيانات الرحلات',exact:true}).click();
+    await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await buyer.getByText('لم يتأكد إلغاء الطلب. راجع الحالة المحدّثة قبل إعادة المحاولة.',{exact:true}).waitFor();
+    assert.equal(cancellationWrites,2);
+    await buyer.unroute(cancelPath);
+    await buyer.route(cancelPath, async route => {
+      cancellationWrites++;
+      const response = await route.fetch();
+      assert.equal(response.status(),200);
+      await route.abort('failed');
+    });
+    await nextCard(buyer).getByRole('button',{name:'إلغاء الرحلة',exact:true}).click();
+    await buyer.getByText(`تم إلغاء الرحلة #${next.id}.`,{exact:true}).waitFor();
+    assert.equal(cancellationWrites,3);
+    await buyer.unroute(cancelPath);
+    console.log('PASS Ride cancellation reconciles lost responses without automatic writes');
+    await buyer.route('**/mobility/rides',route=>route.request().method()==='POST'
+      ?route.fulfill({status:400,json:{error:'invalid area'}}):route.continue());
+    await buyer.getByLabel('عنوان الانطلاق',{exact:true}).fill('عنوان محفوظ للاختبار');
+    await buyer.getByLabel('عنوان الوصول',{exact:true}).fill('وجهة محفوظة للاختبار');
+    await buyer.getByRole('button',{name:'طلب الرحلة',exact:true}).click();
+    await buyer.getByText('لم يُقبل طلب الرحلة. راجع البيانات ومناطق الخدمة المحدّثة.',{exact:true}).waitFor();
+    assert.equal(await buyer.getByLabel('عنوان الانطلاق',{exact:true}).inputValue(),'عنوان محفوظ للاختبار');
+    assert.equal(await buyer.getByLabel('عنوان الوصول',{exact:true}).inputValue(),'وجهة محفوظة للاختبار');
+    await buyer.unroute('**/mobility/rides');
     console.log('PASS Customer request, Captain lifecycle and Customer completed readback');
   } finally {
     try{await coverage.finishAll()}finally{await browser.close()}

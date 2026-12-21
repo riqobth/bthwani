@@ -1,9 +1,10 @@
 -- name: CreateOrder :one
-SELECT commerce.create_order_with_pickup(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
+SELECT commerce.create_order_with_tender(sqlc.arg(subject)::uuid, sqlc.arg(target_store)::bigint,
  sqlc.arg(request_key)::uuid, sqlc.arg(item_ids)::bigint[], sqlc.arg(quantities)::integer[],
  sqlc.narg(handover_method)::text, sqlc.narg(service_area_id)::bigint,
  sqlc.narg(delivery_address)::text, sqlc.narg(recipient_name)::text,
- sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint)::bigint AS order_id;
+ sqlc.narg(delivery_source)::text,sqlc.narg(pickup_branch)::uuid,sqlc.narg(pickup_revision)::bigint,
+ sqlc.narg(coupon_code)::text, sqlc.arg(tender)::text)::bigint AS order_id;
 
 -- name: ReadCustomerOrders :many
 WITH page AS MATERIALIZED (
@@ -14,7 +15,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status, o.payment_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_customer(o.provider_subject, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.customer_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -45,7 +47,8 @@ WITH page AS MATERIALIZED (
 SELECT o.id, o.store_id, o.status, o.currency, o.total_minor, o.revision, o.delivery_status,
        o.handover_method, o.delivery_service_area_id, o.delivery_city_name, o.delivery_service_area_name,
        o.delivery_address, o.recipient_name, o.delivery_source, o.pickup_location, CASE WHEN sqlc.arg(include_review)::boolean THEN o.after_delivery_review END::jsonb AS after_delivery_review,
-       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items, lines.items
+       CASE WHEN sqlc.arg(include_returns)::boolean THEN o.returned_items END::jsonb AS returned_items,
+       promotions.order_redemption_for_store(o.provider_subject, o.store_id, o.id)::jsonb AS applied_coupon, lines.items
 FROM commerce.store_orders o
 CROSS JOIN LATERAL (
     SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -150,3 +153,30 @@ SELECT commerce.store_performance(sqlc.arg(subject)::uuid,sqlc.arg(store_id)::bi
 
 -- name: OperatorPlatformAnalytics :one
 SELECT commerce.operator_platform_analytics(sqlc.arg(window_days)::integer)::jsonb AS analytics;
+
+-- name: OperatorOrderMonitor :many
+SELECT (jsonb_build_object(
+ 'id',m.id,'storeId',m.store_id,'storeName',m.store_name,'status',m.status,
+ 'currency',m.currency,'totalMinor',m.total_minor,'revision',m.revision::text,'createdAt',m.created_at
+) || jsonb_strip_nulls(jsonb_build_object(
+ 'handoverMethod',m.handover_method,'deliverySource',m.delivery_source,
+ 'deliveryStage',m.delivery_stage,'captainId',m.captain_id,'paymentStatus',p.payment_status
+)))::jsonb AS document
+FROM commerce.operator_order_monitor m
+LEFT JOIN commerce.customer_orders p ON p.id=m.id
+WHERE (sqlc.narg(before_id)::bigint IS NULL OR m.id<sqlc.narg(before_id)::bigint)
+ AND (sqlc.narg(order_id)::bigint IS NULL OR m.id=sqlc.narg(order_id)::bigint)
+ AND (sqlc.narg(store_id)::bigint IS NULL OR m.store_id=sqlc.narg(store_id)::bigint)
+ AND (sqlc.narg(order_status)::text IS NULL OR m.status=sqlc.narg(order_status)::text)
+ AND (sqlc.narg(delivery_stage)::text IS NULL OR
+      (m.handover_method='delivery' AND (sqlc.narg(delivery_stage)::text='all' OR coalesce(m.delivery_stage,'unassigned')=sqlc.narg(delivery_stage)::text)))
+ORDER BY m.id DESC LIMIT 21;
+
+-- name: OperatorOrderItems :one
+SELECT o.id, coalesce((
+ SELECT jsonb_agg(jsonb_build_object('itemId',i.item_id,'title',i.title,'unit',i.unit,
+  'unitPriceMinor',i.unit_price_minor,'quantity',i.quantity,'lineTotalMinor',i.line_total_minor)
+  ORDER BY i.item_id)
+ FROM (SELECT * FROM commerce.operator_order_items WHERE order_id=o.id ORDER BY item_id LIMIT 51) i
+),'[]'::jsonb)::jsonb AS items
+FROM commerce.operator_order_monitor o WHERE o.id=sqlc.arg(order_id)::bigint;

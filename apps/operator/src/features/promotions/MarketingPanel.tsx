@@ -1,0 +1,73 @@
+import {useSearchParams} from 'react-router';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {Alert,Button,Card,Empty,Popconfirm,Segmented,Space,Table,Tag,Typography} from 'antd';
+import {ServiceError,formatMoney,type MarketingDays,type MarketingResults,type OperatorMarketingCampaign,type Session,type productClient} from '@bthwani/api-client';
+
+type Props={client:ReturnType<typeof productClient>;session:Session;onUnauthorized:()=>void;onForbidden:()=>void};
+export function MarketingPanel({client,session,onUnauthorized,onForbidden,resultsOnly=false}:{resultsOnly?:boolean}&Props){
+ const [params,setParams]=useSearchParams();
+ const target=params.get('campaign');
+ const state=params.get('state');
+ const now=Date.now();
+ const [rows,setRows]=useState<OperatorMarketingCampaign[]|null>(null);
+ const [days,setDays]=useState<MarketingDays>(7),[results,setResults]=useState<MarketingResults|null>(null);
+ const [error,setError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
+ const generation=useRef(0),lock=useRef(false);
+ const failure=useCallback((e:unknown)=>{
+  if(e instanceof ServiceError&&e.status===401){onUnauthorized();return}
+  if(e instanceof ServiceError&&e.status===403){onForbidden();return}
+  setError('تعذرت قراءة البيانات أو تأكيد التغيير. حدّث القائمة قبل المحاولة.');
+ },[onUnauthorized,onForbidden]);
+ const load=useCallback(async()=>{
+  const n=++generation.current;setLoading(true);setError('');
+  try{
+   const [c,r]=await Promise.all([client.operatorCampaigns(session),resultsOnly?client.operatorMarketingResults(session,days):Promise.resolve(null)]);
+   if(n===generation.current){setRows(c);setResults(r)}
+  }catch(e){if(n===generation.current){setRows(null);setResults(null);failure(e)}}
+  finally{if(n===generation.current)setLoading(false)}
+ },[client,session,days,resultsOnly,failure]);
+ useEffect(()=>{void load();return ()=>{generation.current++}},[load]);
+ async function feature(c:OperatorMarketingCampaign){
+  if(lock.current)return;
+  lock.current=true;setSaving(true);
+  let failed=false;
+  try{await client.featureCampaign(session,c.id,c.revision,!c.featured)}
+  catch(e){failed=true;failure(e)}
+  finally{await load();if(failed)setError('تعذر تأكيد التغيير. راجع الحالة الحالية قبل المحاولة.');lock.current=false;setSaving(false)}
+ }
+ return <Card title={resultsOnly?'نتائج التسويق':'حملات المنصة'}>
+  <Space orientation="vertical" size="middle" style={{width:'100%'}}>
+   <Typography.Text type="secondary">{resultsOnly?
+    'الطلبات المكتملة المرتبطة بالكوبونات حسب تاريخ إنشاء الطلب. لا تثبت النتائج أن الحملة سببت الطلب.':
+    'يمكن تمييز الحملات التي سمح أصحاب المتاجر بعرضها في المنصة. سحب الإذن يزيل التمييز.'}</Typography.Text>
+   {error?<Alert type="warning" showIcon title={error}/>:null}
+   {(target||state)&&!resultsOnly?<Button onClick={()=>setParams({})}>عرض كل الحملات</Button>:null}
+   {!error&&(resultsOnly?<>
+    <Segmented value={days} options={[{label:'آخر 7 أيام',value:7},{label:'آخر 30 يومًا',value:30}]} onChange={v=>setDays(v as MarketingDays)}/>
+    <Table loading={loading} rowKey={r=>r.campaignId+'-'+r.currency} dataSource={results?.rows??[]} pagination={false}
+     columns={[
+      {title:'الحملة',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.title??'#'+r.campaignId},
+      {title:'المتجر',render:(_,r)=>rows?.find(c=>c.id===r.campaignId)?.storeName??'—'},
+      {title:'طلبات مكتملة',dataIndex:'completedOrders'},
+      {title:'قيمة الطلبات',render:(_,r)=>formatMoney(r.salesMinor,r.currency)},
+      {title:'الخصم',render:(_,r)=>formatMoney(r.discountMinor,r.currency)},
+     ]}/>
+   </>:<Table<OperatorMarketingCampaign> loading={loading} rowKey="id" dataSource={(rows??[]).filter(c=>{
+    if(target&&String(c.id)!==target)return false;
+    if(state==='active')return c.enabled&&Date.parse(c.startsAt)<=now&&now<Date.parse(c.endsAt);
+    if(state==='scheduled')return c.enabled&&Date.parse(c.startsAt)>now;
+    if(state==='featured')return c.featured;
+    return true;
+   })} pagination={{pageSize:10}}
+    locale={{emptyText:<Empty description="لا توجد حملات"/>}} columns={[
+     {title:'الحملة',dataIndex:'title'},{title:'المتجر',dataIndex:'storeName'},
+     {title:'الفترة',render:(_,r)=>[r.startsAt,r.endsAt].map(t=>new Intl.DateTimeFormat('ar',{timeZone:'Asia/Aden',dateStyle:'medium'}).format(new Date(t))).join(' – ')},
+     {title:'الحالة',render:(_,r)=><Tag color={r.featured?'success':'default'}>{r.featured?'مميزة':r.platformOptIn?'بإذن التاجر':'للمتجر فقط'}</Tag>},
+     {title:'الظهور',render:(_,r)=><Popconfirm title={r.featured?'إزالة التمييز؟':'تمييز الحملة في المنصة؟'} okText="تأكيد" cancelText="إلغاء" onConfirm={()=>feature(r)}>
+      <Button disabled={saving||!r.platformOptIn&&!r.featured}>{r.featured?'إزالة التمييز':'تمييز الحملة'}</Button>
+     </Popconfirm>},
+    ]}/>)}
+   <Button loading={loading} disabled={saving} onClick={()=>void load()}>تحديث</Button>
+  </Space>
+ </Card>;
+}

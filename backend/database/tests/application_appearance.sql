@@ -20,20 +20,22 @@ DECLARE
  individual jsonb:='{"template":"classic","accent":"#176344"}';
  target bigint; result jsonb;
 BEGIN
+ ASSERT appearance.change_app(op,'customer',0,'save','{"accent":"#FFFFFF","personalAllowed":false,"font":"cairo"}',NULL)->>'revision'='1';
+ ASSERT appearance.change_app(op,'customer',1,'save','{"accent":"#FFFFFF","personalAllowed":false,"font":"unknown"}',NULL)='400'::jsonb;
  ASSERT appearance.public_value('customer')->>'accent'='#B94700';
  ASSERT appearance.app_state(merchant,'merchant')='403'::jsonb;
  ASSERT appearance.change_app(merchant,'customer',0,'save',b,NULL)='403'::jsonb;
  ASSERT appearance.personal_state(stranger)='403'::jsonb;
  ASSERT appearance.change_personal(stranger,0,'#2455E6')='403'::jsonb;
- ASSERT appearance.change_app(op,'customer',0,'save',a,NULL)='400'::jsonb;
- ASSERT appearance.change_app(op,'merchant',0,'save','{"accent":"#FFFFFF","personalAllowed":true}',NULL)='400'::jsonb;
+ ASSERT appearance.change_app(op,'customer',1,'save',a,NULL)='400'::jsonb;
+ ASSERT appearance.change_app(op,'merchant',0,'save','{"accent":"#GGGGGG","personalAllowed":true}',NULL)='400'::jsonb;
  result:=appearance.change_app(op,'merchant',0,'save',a,NULL);
  ASSERT result->>'revision'='1' AND appearance.public_value('merchant')->>'accent'='#B94700';
  ASSERT appearance.change_app(op,'merchant',0,'publish',NULL,NULL)='409'::jsonb;
  ASSERT appearance.change_app(op,'merchant',1,'publish',NULL,NULL)->>'publishedRevision'='2';
  ASSERT appearance.change_personal(merchant,0,'#176344')->>'effectiveAccent'='#176344';
  ASSERT appearance.change_personal(merchant,0,'#2455E6')='409'::jsonb;
- ASSERT appearance.change_personal(merchant,1,'#FFFFFF')='400'::jsonb;
+ ASSERT appearance.change_personal(merchant,1,'#GGGGGG')='400'::jsonb;
  ASSERT appearance.change_app(op,'merchant',2,'save',b,NULL)->>'revision'='3';
  ASSERT appearance.change_app(op,'merchant',3,'publish',NULL,NULL)->>'revision'='4';
  ASSERT appearance.personal_state(merchant)->>'effectiveAccent'='#176344';

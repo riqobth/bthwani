@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/riqobth/bthwani/backend/internal/modules/mobility/internal/queries"
@@ -71,6 +72,14 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 400)
 		return
 	}
+	var requestID pgtype.UUID
+	if body.RequestId != nil {
+		if *body.RequestId == uuid.Nil {
+			httpapi.WriteError(w, 400)
+			return
+		}
+		requestID = pgtype.UUID{Bytes: *body.RequestId, Valid: true}
+	}
 	raw, err := a.queries.RequestRide(r.Context(), queries.RequestRideParams{
 		Subject:        pgtype.UUID{Bytes: subject, Valid: true},
 		PickupAreaID:   body.PickupAreaId,
@@ -78,10 +87,15 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		DropoffAreaID:  body.DropoffAreaId,
 		DropoffAddress: strings.TrimSpace(body.DropoffAddress),
 		VehicleClass:   string(body.VehicleClass),
+		RequestID:      requestID,
 	})
 	if err != nil {
 		if ridePgCode(err) == "22023" {
 			httpapi.WriteError(w, 400)
+			return
+		}
+		if ridePgCode(err) == "23505" {
+			httpapi.WriteError(w, 409)
 			return
 		}
 		httpapi.WriteError(w, 503)
@@ -97,6 +111,34 @@ func (a Mobility) RequestRide(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteJSON(w, 201, created)
+}
+
+func (a Mobility) GetRideSubmission(w http.ResponseWriter, r *http.Request, requestID uuid.UUID) {
+	subject, ok := a.requireLinkedSubject(w, r)
+	if !ok {
+		return
+	}
+	if requestID == uuid.Nil {
+		httpapi.WriteError(w, 400)
+		return
+	}
+	raw, err := a.queries.GetRideSubmission(r.Context(), queries.GetRideSubmissionParams{
+		Subject: pgtype.UUID{Bytes: subject, Valid: true}, RequestID: pgtype.UUID{Bytes: requestID, Valid: true},
+	})
+	if err != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	if len(raw) == 0 || string(raw) == "null" {
+		httpapi.WriteError(w, 404)
+		return
+	}
+	var receipt httpapi.Ride
+	if json.Unmarshal(raw, &receipt) != nil {
+		httpapi.WriteError(w, 503)
+		return
+	}
+	httpapi.WriteJSON(w, 200, receipt)
 }
 
 func (a Mobility) CancelCustomerRide(w http.ResponseWriter, r *http.Request, id int64) {
@@ -158,7 +200,7 @@ func (a Mobility) ListCaptainRides(w http.ResponseWriter, r *http.Request) {
 		httpapi.WriteError(w, 403)
 		return
 	}
-	var rows []httpapi.Ride
+	var rows []httpapi.CaptainRide
 	if json.Unmarshal(raw, &rows) != nil {
 		httpapi.WriteError(w, 503)
 		return

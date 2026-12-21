@@ -150,7 +150,7 @@ export function PromotionsPanel({
             }
           />
         ) : null}
-        <Table
+        {!error?<Table
           rowKey="id"
           columns={columns}
           dataSource={rows}
@@ -158,7 +158,7 @@ export function PromotionsPanel({
           scroll={{ x: 760 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description="لا توجد كوبونات مسجلة حتى الآن" /> }}
-        />
+        />:null}
       </Space>
     </Card>
   );

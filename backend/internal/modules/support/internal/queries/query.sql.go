@@ -116,6 +116,30 @@ func (q *Queries) NotificationHistory(ctx context.Context, arg NotificationHisto
 	return result, err
 }
 
+const operatorOrderQueue = `-- name: OperatorOrderQueue :one
+SELECT support.operator_order_queue($1::uuid,$2::bigint,
+ $3::bigint,$4::text)::jsonb AS result
+`
+
+type OperatorOrderQueueParams struct {
+	Subject     pgtype.UUID
+	BeforeID    pgtype.Int8
+	TargetOrder int64
+	FilterState string
+}
+
+func (q *Queries) OperatorOrderQueue(ctx context.Context, arg OperatorOrderQueueParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, operatorOrderQueue,
+		arg.Subject,
+		arg.BeforeID,
+		arg.TargetOrder,
+		arg.FilterState,
+	)
+	var result []byte
+	err := row.Scan(&result)
+	return result, err
+}
+
 const operatorQueue = `-- name: OperatorQueue :one
 SELECT support.operator_queue($1::uuid,$2::bigint,$3::text)::jsonb AS result
 `

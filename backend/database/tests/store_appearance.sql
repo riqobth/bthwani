@@ -24,7 +24,7 @@ BEGIN
  ASSERT merchants.read_appearance(stranger,target,false)='404'::jsonb;
  ASSERT merchants.read_appearance(stranger,target,true)='404'::jsonb;
  ASSERT merchants.read_appearance(owner_id,target,false)->>'revision'='0';
- ASSERT merchants.change_appearance(owner_id,target,false,0,'save','{"template":"featured","accent":"#FFFFFF"}',NULL)='400'::jsonb;
+ ASSERT merchants.change_appearance(owner_id,target,false,0,'save','{"template":"featured","accent":"#GGGGGG"}',NULL)='400'::jsonb;
  ASSERT merchants.change_appearance(owner_id,target,false,0,'save','{"template":"unknown","accent":"#2455E6"}',NULL)='400'::jsonb;
  result:=merchants.change_appearance(owner_id,target,false,0,'save',first_value,NULL);
  ASSERT result->>'revision'='1' AND result->'draft'=first_value;

@@ -1,4 +1,4 @@
-import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt } from '../contracts';
+import type { StockDetail, StockMovementPage, StockReservationPage, StockLocationBalances, StockTransferInput, StockTransferReceipt,StockCountInput,StockCountReceipt,StockReceiptInput,StockReceipt } from '../contracts';
 import { ServiceError } from '../service-error';
 import { record,storeId,isNonNilUuid,trimmedText } from './primitives';
 
@@ -8,6 +8,24 @@ const date=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
 const digit=(v:unknown)=>typeof v==='string'&&/^(0|[1-9][0-9]*)$/.test(v);
 const unit=(v:unknown)=>trimmedText(v,40,503);
 function fail():never{throw new ServiceError(503)}
+function reference(v:unknown):v is string{
+ return typeof v==='string'&&v.length>0&&Array.from(v).length<=120&&v.trim()===v&&
+  Array.from(v).every(c=>{const n=c.codePointAt(0)??0;return n>=32&&!(n>=127&&n<=159)&&n!==65533});
+}
+export function validStockReceiptInput(value:unknown):value is StockReceiptInput{
+ return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
+  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+  positive(value.quantity)&&reference(value.reference);
+}
+export function parseStockReceipt(value:unknown):StockReceipt{
+ if(!record(value)||!(Object.keys(value).length===9&&value.branchId===undefined&&value.locationStockId===undefined||
+   Object.keys(value).length===11&&isNonNilUuid(value.branchId)&&isNonNilUuid(value.locationStockId)&&value.locationStockId!==value.stockId)||
+  !isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+  !storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.reference)||
+  !qty(value.availableBefore)||!qty(value.availableAfter)||value.availableAfter-value.availableBefore!==value.quantity)fail();
+ unit(value.unit);
+ return value as unknown as StockReceipt;
+}
 export function parseStockDetail(value:unknown):StockDetail{
  if(!record(value)||Object.keys(value).length!==11||!storeId(value.storeId)||!storeId(value.itemId)||
   !isNonNilUuid(value.stockId)||!isNonNilUuid(value.skuId)||!qty(value.availableQty)||!digit(value.heldQty)||
@@ -27,16 +45,31 @@ export function validStockMovementCursor(value:unknown):value is string{
   (value.length<19||value<='9223372036854775807');
 }
 
+export function validStockCountInput(value:unknown):value is StockCountInput{
+ return record(value)&&(Object.keys(value).length===4&&value.branchId===undefined||
+  Object.keys(value).length===5&&isNonNilUuid(value.branchId))&&isNonNilUuid(value.requestId)&&isNonNilUuid(value.stockId)&&
+  validStockMovementCursor(value.expectedMovement)&&qty(value.physicalQty);
+}
+export function parseStockCountReceipt(value:unknown):StockCountReceipt{
+ if(!record(value)||!(Object.keys(value).length===10&&value.branchId===undefined||
+  Object.keys(value).length===11&&isNonNilUuid(value.branchId))||!isNonNilUuid(value.requestId)||!isNonNilUuid(value.stockId)||
+  !storeId(value.storeId)||!storeId(value.itemId)||!validStockMovementCursor(value.expectedMovement)||
+  !qty(value.physicalQty)||!qty(value.heldQty)||!qty(value.availableBefore)||!qty(value.availableAfter)||
+  value.heldQty+value.availableAfter!==value.physicalQty)fail();
+ unit(value.unit);
+ return value as unknown as StockCountReceipt;
+}
+
 function validateMovements(rows:unknown[],before?:string){
  let previous=before;
  for(const row of rows){
   if(!record(row)||Object.keys(row).length!==10||!validStockMovementCursor(row.id)||
-   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out'].includes(row.kind))||
+   !(row.orderId===null||storeId(row.orderId))||(typeof row.kind!=='string'||!['opening','recount','unit_recount','reserve','release','consume','transfer_in','transfer_out','receive'].includes(row.kind))||
    (typeof row.origin!=='string'||!['legacy_baseline','native'].includes(row.origin))||!qty(row.availableAfter)||
    !(row.availableBefore===null||qty(row.availableBefore))||!(row.quantity===null||positive(row.quantity))||!date(row.recordedAt))fail();
   unit(row.unit);if(row.previousUnit!==null)unit(row.previousUnit);
   const opening=row.kind==='opening',orderEffect=['reserve','release','consume'].includes(String(row.kind));
-  const transfer=row.kind==='transfer_in'||row.kind==='transfer_out';
+  const transfer=row.kind==='transfer_in'||row.kind==='transfer_out'||row.kind==='receive';
   if(opening!==(row.availableBefore===null)||opening!==(row.previousUnit===null)||
    orderEffect!==(row.orderId!==null)||(orderEffect||transfer)!==(row.quantity!==null)||
    row.origin==='legacy_baseline'&&!opening)fail();
@@ -46,7 +79,7 @@ function validateMovements(rows:unknown[],before?:string){
    if(orderEffect||transfer){
     if(!positive(row.quantity))fail();
     if((row.kind==='reserve'||row.kind==='transfer_out')&&row.availableBefore-row.availableAfter!==row.quantity||
-     (row.kind==='release'||row.kind==='transfer_in')&&row.availableAfter-row.availableBefore!==row.quantity||
+     (row.kind==='release'||row.kind==='transfer_in'||row.kind==='receive')&&row.availableAfter-row.availableBefore!==row.quantity||
      row.kind==='consume'&&row.availableAfter!==row.availableBefore)fail();
    }
   }
@@ -104,7 +137,10 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
  unit(value.unit);
  const ids=new Set<string>();
  for(const row of value.branches){
-  if(!record(row)||!(Object.keys(row).length===4&&row.heldQty===undefined||Object.keys(row).length===5&&digit(row.heldQty))||!isNonNilUuid(row.id)||ids.has(row.id)||
+  if(!record(row)||!(Object.keys(row).length===4&&row.heldQty===undefined&&row.countBasis===undefined||
+    Object.keys(row).length===5&&digit(row.heldQty)&&row.countBasis===undefined||
+    Object.keys(row).length===6&&digit(row.heldQty)&&(row.countBasis===null||record(row.countBasis)&&Object.keys(row.countBasis).length===2&&
+      isNonNilUuid(row.countBasis.stockId)&&validStockMovementCursor(row.countBasis.expectedMovement)))||!isNonNilUuid(row.id)||ids.has(row.id)||
     typeof row.enabled!=='boolean'||!qty(row.availableQty))fail();
   trimmedText(row.name,100,503);ids.add(row.id);
  }
@@ -113,4 +149,64 @@ export function parseStockLocationBalances(value:unknown):StockLocationBalances{
   if(last.storeId!==value.storeId||last.stockId!==value.stockId||!ids.has(last.branchId))fail();
  }
  return value as unknown as StockLocationBalances;
+}
+
+export function validPurchaseOrderInput(value:unknown):value is import('../contracts').PurchaseOrderInput{
+ return record(value)&&(Object.keys(value).length===3&&value.supplierId===undefined||
+  Object.keys(value).length===4&&isNonNilUuid(value.supplierId))&&isNonNilUuid(value.requestId)&&positive(value.quantity)&&reference(value.supplier);
+}
+export function parsePurchaseOrder(value:unknown):import('../contracts').PurchaseOrder{
+ if(!record(value)||!(Object.keys(value).length===8&&value.supplierId===undefined||Object.keys(value).length===9&&isNonNilUuid(value.supplierId))||!isNonNilUuid(value.id)||!isNonNilUuid(value.requestId)||
+  !isNonNilUuid(value.stockId)||!storeId(value.storeId)||!storeId(value.itemId)||!positive(value.quantity)||!reference(value.supplier))fail();
+ unit(value.unit);
+ return value as unknown as import('../contracts').PurchaseOrder;
+}
+export function parsePurchaseOrders(value:unknown):import('../contracts').PurchaseOrderProgress[]{
+ if(!Array.isArray(value)||value.length>100)fail();
+ return value.map(row=>{
+  if(!record(row)||!qty(row.received)||!qty(row.cancelled))fail();
+  const {received,cancelled,...rest}=row;
+  const order=parsePurchaseOrder(rest);
+  if(received+cancelled>order.quantity)fail();
+  return {...order,received,cancelled};
+ });
+}
+
+export function validStockShipmentInput(v:unknown):v is import('../contracts').StockShipmentInput{
+ if(!record(v)||!isNonNilUuid(v.requestId)||!positive(v.quantity)||!reference(v.reference))return false;
+ return v.action==='dispatch'?Object.keys(v).length===6&&isNonNilUuid(v.stockId)&&isNonNilUuid(v.branchId)&&v.shipmentId===undefined:
+  (v.action==='receive'||v.action==='return'||v.action==='loss')&&Object.keys(v).length===5&&isNonNilUuid(v.shipmentId)&&v.stockId===undefined&&v.branchId===undefined;
+}
+export function parseStockShipment(v:unknown):import('../contracts').StockShipment{
+ if(!record(v)||Object.keys(v).length!==11||!isNonNilUuid(v.id)||!isNonNilUuid(v.stockId)||!isNonNilUuid(v.branchId)||
+  !storeId(v.storeId)||!storeId(v.itemId)||!positive(v.quantity)||!qty(v.received)||!qty(v.returned)||!qty(v.lost)||
+  v.received+v.returned+v.lost>v.quantity||!reference(v.reference))fail();
+ unit(v.unit);
+ return v as unknown as import('../contracts').StockShipment;
+}
+export function parseStockShipments(v:unknown):import('../contracts').StockShipment[]{
+ if(!Array.isArray(v)||v.length>100)fail();
+ return v.map(parseStockShipment);
+}
+export function parseStockShipmentEvents(v:unknown):import('../contracts').StockShipmentEvent[]{
+ if(!Array.isArray(v)||v.length>100)fail();
+ for(const row of v){
+  if(!record(row)||Object.keys(row).length!==5||!isNonNilUuid(row.requestId)||!positive(row.quantity)||
+   !reference(row.reference)||(row.action!=='dispatch'&&row.action!=='receive'&&row.action!=='return'&&row.action!=='loss')||
+   typeof row.recordedAt!=='string'||!Number.isFinite(Date.parse(row.recordedAt)))fail();
+ }
+ return v as import('../contracts').StockShipmentEvent[];
+}
+
+export function validSupplierInput(v:unknown):v is import('../contracts').SupplierInput{
+ return record(v)&&Object.keys(v).length===2&&isNonNilUuid(v.requestId)&&reference(v.name);
+}
+export function parseSupplier(v:unknown):import('../contracts').Supplier{
+ if(!record(v)||Object.keys(v).length!==6||!isNonNilUuid(v.id)||!isNonNilUuid(v.requestId)||!storeId(v.storeId)||
+  !reference(v.name)||typeof v.active!=='boolean'||!validStockMovementCursor(v.revision))fail();
+ return v as unknown as import('../contracts').Supplier;
+}
+export function parseSuppliers(v:unknown):import('../contracts').Supplier[]{
+ if(!Array.isArray(v)||v.length>100)fail();
+ return v.map(parseSupplier);
 }

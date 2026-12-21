@@ -1,8 +1,8 @@
 import { ServiceError } from '../service-error';
-import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,AgreementConsentReceipt } from '../contracts';
+import type { ReturnEvidenceAttestation,ReturnPaymentEvidence,ReturnPaymentEvidencePage,WalletBalance,LedgerEntrySummary,LedgerAccount,StoreCommission,UnsettledOrder,MerchantAgreementVersion,SyntheticAgreementPreview,AgreementConsentReceipt,CodCustodyRecord,CodPendingOrder,CodCurrencyBalance,CaptainCodCustodySummary } from '../contracts';
 import { record,storeId,trimmedText,isNonNilUuid,nonnegativeMinor } from './primitives';
 
-const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle']);
+const ledgerReferenceTypes=new Set(['topup','order_hold','order_release','order_settle','cod_collect','cod_handover']);
 export function parseLedgerEntrySummary(value:unknown):LedgerEntrySummary{
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==5||
   !storeId(value.entryId)||
@@ -104,7 +104,7 @@ export function parseMerchantAgreementVersions(value:unknown,id:number):Merchant
   if(!record(v)||Array.isArray(v)||Object.keys(v).length!==14||
    !isNonNilUuid(v.versionId)||v.storeId!==id||
    typeof v.currency!=='string'||!/^[A-Z]{3}$/.test(v.currency)||!isValidBps(v.commissionBps)||
-   v.commissionBasis!=='order_total'||v.collector!=='platform'||v.paymentMode!=='wallet'||
+   v.commissionBasis!=='order_total'||v.collector!=='platform'||(v.paymentMode!=='wallet'&&v.paymentMode!=='cash')||
    v.rounding!=='truncate_minor'||v.scope!=='synthetic_preview'||
    typeof v.effectiveFrom!=='string'||typeof v.effectiveUntil!=='string'||
    !Number.isFinite(Date.parse(v.effectiveFrom))||!Number.isFinite(Date.parse(v.effectiveUntil))||
@@ -120,6 +120,20 @@ export function parseAgreementConsentReceipt(value:unknown,versionId:string):Agr
  if(!record(value)||Array.isArray(value)||Object.keys(value).length!==2||
   value.versionId!==versionId||!isNonNilUuid(value.evidenceRef))throw new ServiceError(503);
  return {versionId,evidenceRef:value.evidenceRef};
+}
+
+export function parseSyntheticAgreementPreviews(value:unknown,id:number,total:number):SyntheticAgreementPreview[]{
+ if(!Array.isArray(value)||!nonnegativeMinor(total))throw new ServiceError(503);
+ const versions=parseMerchantAgreementVersions(value.map(row=>record(row)?row.version:undefined),id);
+ return value.map((row:unknown,index)=>{
+  if(!record(row)||Object.keys(row).length!==4||row.totalMinor!==total||
+   !nonnegativeMinor(row.commissionMinor)||!nonnegativeMinor(row.merchantMinor))throw new ServiceError(503);
+  const version=versions[index];
+  if(!version)throw new ServiceError(503);
+  const fee=Number(BigInt(total)*BigInt(version.commissionBps)/10000n);
+  if(row.commissionMinor!==fee||row.merchantMinor!==total-fee)throw new ServiceError(503);
+  return {version,totalMinor:total,commissionMinor:fee,merchantMinor:total-fee};
+ });
 }
 
 
@@ -143,8 +157,9 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
    typeof item.currency!=='string'||!/^[A-Z]{3}$/.test(item.currency)||!nonnegativeMinor(item.orderTotalMinor)||
    !nonnegativeMinor(item.lineTotalMinor)||item.lineTotalMinor>item.orderTotalMinor||
    typeof item.inspectedAt!=='string'||!Number.isFinite(Date.parse(item.inspectedAt))||
-   !['wrong_item','damaged_item'].includes(String(item.reason))||!['damaged','different_item','apparently_intact','inconclusive'].includes(String(item.condition))||
-   !['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(String(item.paymentState)))throw new ServiceError(503);
+   typeof item.reason!=='string'||!['wrong_item','damaged_item'].includes(item.reason)||
+   typeof item.condition!=='string'||!['damaged','different_item','apparently_intact','inconclusive'].includes(item.condition)||
+   typeof item.paymentState!=='string'||!['not_required','no_evidence','held','released','settled','evidence_conflict'].includes(item.paymentState))throw new ServiceError(503);
   trimmedText(item.title,120,503);trimmedText(item.unit,40,503);
   if([item.holdEntryId,item.releaseEntryId,item.settlementEntryId].some(id=>id!==null&&!storeId(id)))throw new ServiceError(503);
   const [hold,release,settle]=[item.holdEntryId!==null,item.releaseEntryId!==null,item.settlementEntryId!==null];
@@ -162,4 +177,94 @@ export function parseReturnPaymentEvidence(value:unknown):ReturnPaymentEvidenceP
   return item as unknown as ReturnPaymentEvidence;
  });
  return {items,more:value.more};
+}
+
+export function parseCodCustodyRecord(value:unknown):CodCustodyRecord{
+ if(!record(value)||Array.isArray(value)||
+  !storeId(value.orderId)||!storeId(value.captainPersonId)||!storeId(value.storeId)||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
+  !storeId(value.amountMinor)||!storeId(value.collectEntryId)||
+  (value.status!=='collected'&&value.status!=='handed_over')||
+  typeof value.collectedAt!=='string'||!Number.isFinite(Date.parse(value.collectedAt)))throw new ServiceError(503);
+ if(value.collectionMode!==undefined&&(value.collectionMode!=='retain'||value.status!=='collected'))throw new ServiceError(503);
+ const handoverEntryId=value.handoverEntryId===undefined?null:value.handoverEntryId;
+ const handedOverAt=value.handedOverAt===undefined?null:value.handedOverAt;
+ if(value.status==='handed_over'){
+  if(!storeId(handoverEntryId)||typeof handedOverAt!=='string'||!Number.isFinite(Date.parse(handedOverAt)))throw new ServiceError(503);
+ }else if(handoverEntryId!==null||handedOverAt!==null){
+  throw new ServiceError(503);
+ }
+ return {
+  ...(value.collectionMode==='retain'?{collectionMode:'retain' as const}:{}),
+  orderId:value.orderId,
+  captainPersonId:value.captainPersonId,
+  storeId:value.storeId,
+  currency:value.currency,
+  amountMinor:value.amountMinor,
+  status:value.status,
+  collectEntryId:value.collectEntryId,
+  collectedAt:value.collectedAt,
+  handoverEntryId:handoverEntryId as number|null,
+  handedOverAt:handedOverAt as string|null,
+ };
+}
+
+export function parseCodCustodyRecords(value:unknown):CodCustodyRecord[]{
+ if(!Array.isArray(value))throw new ServiceError(503);
+ const rows=value.map(parseCodCustodyRecord);
+ if(new Set(rows.map(r=>r.orderId)).size!==rows.length)throw new ServiceError(503);
+ return rows;
+}
+
+export function parseCaptainCodCustodySummary(value:unknown):CaptainCodCustodySummary{
+ if(!record(value)||Array.isArray(value)||
+  !Array.isArray(value.balances)||!Array.isArray(value.pendingOrders)||!Array.isArray(value.records))throw new ServiceError(503);
+ const balances:CodCurrencyBalance[]=value.balances.map(b=>{
+  if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||!nonnegativeMinor(b.balanceMinor))throw new ServiceError(503);
+  return {currency:b.currency,balanceMinor:b.balanceMinor};
+ });
+ const pendingOrders:CodPendingOrder[]=value.pendingOrders.map(p=>{
+  if(!record(p)||Array.isArray(p)||!storeId(p.orderId)||!storeId(p.storeId)||typeof p.currency!=='string'||!/^[A-Z]{3}$/.test(p.currency)||!storeId(p.totalMinor))throw new ServiceError(503);
+  return {orderId:p.orderId,storeId:p.storeId,currency:p.currency,totalMinor:p.totalMinor};
+ });
+ const records=parseCodCustodyRecords(value.records);
+ if(value.coverage===undefined)return {balances,pendingOrders,records};
+ if(!Array.isArray(value.coverage))throw new ServiceError(503);
+ const coverage=value.coverage.map(b=>{
+  if(!record(b)||Array.isArray(b)||typeof b.currency!=='string'||!/^[A-Z]{3}$/.test(b.currency)||
+   !nonnegativeMinor(b.availableMinor)||!nonnegativeMinor(b.reservedMinor))throw new ServiceError(503);
+  return {currency:b.currency,availableMinor:b.availableMinor,reservedMinor:b.reservedMinor};
+ });
+ if(new Set(coverage.map(b=>b.currency)).size!==coverage.length)throw new ServiceError(503);
+ return {balances,pendingOrders,records,coverage};
+}
+
+export function parseLedgerAccountReconciliation(value:unknown,id:number):import('../contracts').LedgerAccountReconciliation {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||value.accountId!==id||
+    typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency))throw new ServiceError(503);
+ const integer=(v:unknown):bigint=>{
+  if(typeof v!=='string'||v.length>100||!/^(0|-?[1-9][0-9]*)$/.test(v))throw new ServiceError(503);
+  return BigInt(v);
+ };
+ const recorded=integer(value.recordedMinor),posted=integer(value.postedMinor),difference=integer(value.differenceMinor);
+ const mismatches=integer(value.currencyMismatchCount);
+ const status=mismatches>0n?'currency_mismatch':difference!==0n?'balance_mismatch':'matched';
+ if(mismatches<0n||recorded-posted!==difference||value.status!==status)throw new ServiceError(503);
+ return {accountId:id,currency:value.currency,recordedMinor:String(recorded),postedMinor:String(posted),
+  differenceMinor:String(difference),currencyMismatchCount:String(mismatches),status};
+}
+
+export function parseLedgerEntryReconciliation(value:unknown,id:number):import('../contracts').LedgerEntryReconciliation {
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==7||value.entryId!==id||
+  typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency))throw new ServiceError(503);
+ const integer=(v:unknown):bigint=>{
+  if(typeof v!=='string'||v.length>100||!/^(0|[1-9][0-9]*)$/.test(v))throw new ServiceError(503);
+  return BigInt(v);
+ };
+ const debit=integer(value.debitMinor),credit=integer(value.creditMinor),count=integer(value.postingCount);
+ const mismatches=integer(value.currencyMismatchCount);
+ const status=mismatches>0n?'currency_mismatch':count<2n?'missing_postings':debit!==credit||debit===0n?'unbalanced':'balanced';
+ if(mismatches>count||value.status!==status)throw new ServiceError(503);
+ return {entryId:id,currency:value.currency,debitMinor:String(debit),creditMinor:String(credit),
+  postingCount:String(count),currencyMismatchCount:String(mismatches),status};
 }

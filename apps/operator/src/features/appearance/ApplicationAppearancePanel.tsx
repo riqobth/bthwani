@@ -1,8 +1,11 @@
 import {useEffect,useState} from 'react';
-import {Alert,Button,Card,ConfigProvider,Select,Space,Switch,Typography} from 'antd';
-import {applicationTheme,defaultApplicationAccent,validApplicationAccent} from '@bthwani/design-tokens';
+import {Alert,Button,Card,Select,Space,Switch,Typography} from 'antd';
+import {defaultApplicationAccent,validApplicationAccent,appearanceFonts,fontFamilies,type AppearanceFont} from '@bthwani/design-tokens';
 import {ServiceError,type AppearanceApp,type ApplicationAppearance,type ApplicationAppearanceState,type productClient,type Session} from '@bthwani/api-client';
-import {operatorTheme} from '../../ui/theme';
+import {ApplicationPreview} from './ApplicationPreview';
+import {BannerPreviewEditor} from './BannerPreviewEditor';
+import type {PreviewBanner} from '@bthwani/experience';
+import './appearance.css';
 import {AccentField} from './AccentField';
 
 const apps:{value:AppearanceApp;label:string}[]=[
@@ -15,8 +18,8 @@ function handleAuthError(error:unknown,{onUnauthorized,onForbidden}:AuthCallback
  if(error instanceof ServiceError&&error.status===403){onForbidden();return true}
  return false;
 }
-export function ApplicationAppearancePanel({client,session,onUnauthorized,onForbidden}:{client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
- const [app,setApp]=useState<AppearanceApp>('customer');
+export function ApplicationAppearancePanel({client,session,onUnauthorized,onForbidden,initialApp='customer'}:{initialApp?:AppearanceApp;client:ReturnType<typeof productClient>;session:Session}&AuthCallbacks){
+ const [app,setApp]=useState<AppearanceApp>(initialApp);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Card title="مظهر التطبيقات">
    <Space orientation="vertical" size="small">
@@ -34,7 +37,7 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  const [busy,setBusy]=useState(false);
  const [reload,setReload]=useState(0);
  const [restore,setRestore]=useState<string>();
- const [mode,setMode]=useState<'light'|'dark'>('light');
+ const [banner,setBanner]=useState<PreviewBanner>();
  // biome-ignore lint/correctness/useExhaustiveDependencies: reload explicitly retries the read.
  useEffect(()=>{
   let live=true;setData(undefined);setMessage('');
@@ -62,27 +65,25 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
  }
  const valid=validApplicationAccent(draft.accent);
  const dirty=data!==undefined&&JSON.stringify(draft)!==JSON.stringify(data.draft);
- const t=applicationTheme(mode,draft.accent);
+
+ const selectedFont:AppearanceFont=draft.font??'readex';
  return <Card title="إعدادات المظهر"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
   {message?<Alert type="info" showIcon title={message}/>:null}
-  {data?<>
+  {data?<div className="appearance-workspace">
+   <div className="appearance-controls"><Space orientation="vertical" size="middle" style={{width:'100%'}}>
    <Typography.Text>الإصدار المنشور {data.publishedRevision??'الافتراضي'}</Typography.Text>
    <AccentField id="app-appearance-hex" value={draft.accent} valid={valid} disabled={busy}
     onChange={accent=>setDraft({...draft,accent})} showDefaultButton/>
-   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
-   <Space orientation="vertical" size="small">
-    <label htmlFor="app-appearance-mode"><Typography.Text strong>وضع المعاينة</Typography.Text></label>
-    <Select id="app-appearance-mode" aria-label="وضع المعاينة" value={mode} onChange={setMode} style={{minWidth:160}}
-     options={[{value:'light',label:'فاتح'},{value:'dark',label:'داكن'}]}/>
+   <Space orientation="vertical" size="small" style={{width:'100%'}}>
+    <Typography.Text strong>نوع الخط</Typography.Text>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+     {appearanceFonts.map(font=><Button key={font} disabled={busy} type={font===selectedFont?'primary':'default'}
+      aria-pressed={font===selectedFont} onClick={()=>setDraft({...draft,font})}
+      style={{fontFamily:fontFamilies[font].family+', sans-serif'}}>نص تجريبي · {fontFamilies[font].label}</Button>)}
+    </div>
    </Space>
-   {valid?<ConfigProvider theme={operatorTheme(mode,false,draft.accent)}>
-    <Card title="معاينة الألوان" style={{background:t.surface,color:t.text,borderColor:t.border}}>
-     <Space orientation="vertical" size="small">
-      <Space wrap><Button type="primary">إجراء رئيسي</Button><Button>إجراء ثانوي</Button></Space>
-      <Typography.Text style={{color:t.muted}}>نص توضيحي يتحقق من التباين في الوضع المحدد.</Typography.Text>
-     </Space>
-    </Card>
-   </ConfigProvider>:<Alert type="error" showIcon title="اختر لوناً بتباين كافٍ مع الأبيض."/>}
+   {app==='merchant'?<Space><Switch aria-label="السماح للتاجر بتخصيص تطبيقه" checked={draft.personalAllowed} disabled={busy} onChange={personalAllowed=>setDraft({...draft,personalAllowed})}/><span>السماح للتاجر بتخصيص تطبيقه</span></Space>:null}
+   {!valid?<Alert type="error" title="أدخل لونًا بصيغة HEX صحيحة."/>:null}
    <Space wrap align="center">
     <Button disabled={busy||!valid} onClick={()=>void change('save')}>حفظ المسودة</Button>
     <Button type="primary" disabled={busy||dirty||data.revision==='0'} onClick={()=>void change('publish')}>نشر المسودة</Button>
@@ -96,7 +97,13 @@ function Editor({app,client,session,onUnauthorized,onForbidden}:{app:AppearanceA
     </Space>
     <Button disabled={busy||!restore} onClick={()=>void change('restore')}>استرجاع الإصدار</Button>
    </Space>:null}
-  </>:null}
+   </Space></div>
+   <div className="appearance-canvas">
+    <ApplicationPreview app={app} value={{accent:valid?draft.accent:data.draft.accent,font:selectedFont}} published={data.published} banner={banner}/>
+    {app==='customer'?<BannerPreviewEditor client={client} session={session} onChange={setBanner}
+     onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>:null}
+   </div>
+  </div>:null}
   <Button disabled={busy} onClick={()=>{setRestore(undefined);setReload(n=>n+1)}}>إعادة التحميل</Button>
  </Space></Card>;
 }

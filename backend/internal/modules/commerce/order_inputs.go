@@ -2,20 +2,34 @@ package commerce
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
-	"encoding/json"
 	"github.com/google/uuid"
 	"github.com/riqobth/bthwani/backend/internal/transport/httpapi"
-	"unicode/utf8"
 )
+
+func validCouponCodeSyntax(code string) bool {
+	if len(code) < 3 || len(code) > 32 {
+		return false
+	}
+	for i := 0; i < len(code); i++ {
+		c := code[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
 
 func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int32, bool) {
 	var out httpapi.CreateOrderInput
 	fields, ok := httpapi.DecodeObjectFieldsWithOptional(body, 65536,
 		[]string{"requestId", "storeId", "items"},
-		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection"})
+		[]string{"handoverMethod", "deliveryDestination", "deliverySource", "pickupSelection", "couponCode", "paymentMode"})
 	if !ok {
 		return out, nil, nil, false
 	}
@@ -68,6 +82,16 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 	if out.HandoverMethod != nil && *out.HandoverMethod == httpapi.HandoverMethodDelivery && out.DeliveryDestination == nil {
 		return out, nil, nil, false
 	}
+	if raw, found := fields["paymentMode"]; found {
+		value, ok := raw.(string)
+		mode := httpapi.CreateOrderInputPaymentMode(value)
+		if !ok || !mode.Valid() || (mode == httpapi.CreateOrderInputPaymentModeCash &&
+			(out.HandoverMethod == nil || *out.HandoverMethod != httpapi.HandoverMethodDelivery ||
+				out.DeliverySource == nil || *out.DeliverySource != httpapi.DeliverySourceBthwani)) {
+			return out, nil, nil, false
+		}
+		out.PaymentMode = &mode
+	}
 
 	if raw, found := fields["pickupSelection"]; found {
 		choice, ok := raw.(map[string]any)
@@ -81,6 +105,15 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 			return out, nil, nil, false
 		}
 		out.PickupSelection = &httpapi.PickupSelection{BranchId: branch, Revision: revision}
+	}
+
+	if couponRaw, hasCoupon := fields["couponCode"]; hasCoupon {
+		rawCode, okC := couponRaw.(string)
+		norm := strings.ToUpper(strings.TrimSpace(rawCode))
+		if !okC || !validCouponCodeSyntax(norm) {
+			return out, nil, nil, false
+		}
+		out.CouponCode = &norm
 	}
 
 	items := make([]httpapi.OrderItemInput, 0, len(rawItems))
@@ -127,10 +160,12 @@ func decodeCreateOrder(body io.Reader) (httpapi.CreateOrderInput, []int64, []int
 		RequestId:           reqID,
 		StoreId:             storeID,
 		Items:               items,
+		PaymentMode:         out.PaymentMode,
 		HandoverMethod:      out.HandoverMethod,
 		DeliverySource:      out.DeliverySource,
 		DeliveryDestination: out.DeliveryDestination,
 		PickupSelection:     out.PickupSelection,
+		CouponCode:          out.CouponCode,
 	}, itemIDs, quantities, true
 }
 

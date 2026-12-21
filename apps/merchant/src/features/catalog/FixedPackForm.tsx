@@ -1,6 +1,6 @@
 import {formatMoney} from '@bthwani/api-client';
 import {useState} from 'react';
-import {Button, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
+import {Banner, Button, Card, ItemTitle, Field, Body, Row, Stack} from '@bthwani/ui-expo/components';
 import {fixedPack,type FixedPack,type PackKind} from './fixed-pack';
 
 const errors={
@@ -22,9 +22,9 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
   if(next===kind)return;
   setKind(next);setSize('');setAvailable('');setRate('');
  }
- return <Stack gap="sm" borderTopWidth={1} borderColor="border" padding="sm">
+ return <Card gap="sm">
   <ItemTitle>عبوات ثابتة القياس</ItemTitle>
-  <Body>احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
+  <Body color="muted">احسب عدد العبوات وسعر كل عبوة من الوزن أو الحجم. لا يشمل الوزن المتغير عند التسليم.</Body>
   <Row gap="sm" flexWrap="wrap">
    <Button flex={1} selected={kind==='mass'} variant={kind==='mass'?'primary':undefined} disabled={busy} onPress={()=>select('mass')}>وزن ثابت</Button>
    <Button flex={1} selected={kind==='volume'} variant={kind==='volume'?'primary':undefined} disabled={busy} onPress={()=>select('volume')}>حجم ثابت</Button>
@@ -39,8 +39,8 @@ export function FixedPackForm({busy,currency,onApply,onClose}:{busy:boolean;curr
    <Body emphasis="strong">{result.pack.unit}</Body>
    <Body>عدد العبوات: {result.pack.stockQty}</Body>
    <Body>سعر العبوة: {formatMoney(result.pack.priceMinor,currency)}</Body>
-  </Stack>:touched?<Body role="alert">{errors[result.reason]}</Body>:null}
+  </Stack>:touched?<Banner tone="warning" role="alert">{errors[result.reason]}</Banner>:null}
   <Button variant="primary" disabled={busy||!result.ok} onPress={()=>{if(result.ok)onApply(result.pack)}}>اعتماد بيانات العبوة</Button>
   <Button disabled={busy} onPress={onClose}>إغلاق حساب العبوات</Button>
- </Stack>;
+ </Card>;
 }

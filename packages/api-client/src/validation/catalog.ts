@@ -1,5 +1,5 @@
 import { ServiceError } from '../service-error';
-import type { CatalogItem,CreateCatalogItemInput,UpdateCatalogItemInput,Offer } from '../contracts';
+import type { CatalogItem,UpdateCatalogItemInput,Offer } from '../contracts';
 import { record,storeId,nonnegativeMinor,trimmedText,isNonNilUuid } from './primitives';
 
 export function parseOffer(value:unknown):Offer{
@@ -23,7 +23,11 @@ export function parseOffer(value:unknown):Offer{
  return {...base,centralStockQty:value.centralStockQty,pickupStock};
 }
 export function parseCatalogItem(value:unknown):CatalogItem{
- if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9||
+ if(!record(value)||Array.isArray(value)||Object.keys(value).length!==9+Number(Object.hasOwn(value,'stockAttention'))+Number(Object.hasOwn(value,'sharedVariantId'))||
+  (Object.hasOwn(value,'sharedVariantId')&&!storeId(value.sharedVariantId))||
+  (Object.hasOwn(value,'stockAttention')&&
+   (!value.available||(value.stockAttention!=='empty'&&value.stockAttention!=='low')||
+    (value.stockAttention==='empty'?value.stockQty!==0:typeof value.stockQty!=='number'||value.stockQty<1||value.stockQty>3)))||
   !storeId(value.id)||!storeId(value.storeId)||!nonnegativeMinor(value.priceMinor)||
   typeof value.currency!=='string'||!/^[A-Z]{3}$/.test(value.currency)||
   typeof value.stockQty!=='number'||!Number.isInteger(value.stockQty)||value.stockQty<0||value.stockQty>2147483647||
@@ -38,6 +42,8 @@ export function parseCatalogItem(value:unknown):CatalogItem{
   currency:value.currency,
   stockQty:value.stockQty,
   available:value.available,
+  ...(value.stockAttention==='empty'||value.stockAttention==='low'?{stockAttention:value.stockAttention}:{}),
+  ...(storeId(value.sharedVariantId)?{sharedVariantId:value.sharedVariantId}:{}),
   revision:value.revision
  };
 }
@@ -47,7 +53,7 @@ export function parseCatalogItems(value:unknown):CatalogItem[]{
  if(new Set(rows.map(item=>item.id)).size!==rows.length)throw new ServiceError(503);
  return rows;
 }
-export function validateCatalogInput(body:CreateCatalogItemInput|UpdateCatalogItemInput){
+export function validateCatalogInput(body:UpdateCatalogItemInput){
  trimmedText(body.title,120,400);
  trimmedText(body.unit,40,400);
  if(!/^[A-Z]{3}$/.test(body.currency)||!nonnegativeMinor(body.priceMinor)||

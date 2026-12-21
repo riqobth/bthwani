@@ -8,13 +8,10 @@ import {
   type productClient,
 } from "@bthwani/api-client";
 import { OperatorIcon } from "../../ui/OperatorIcon";
-
-const typeLabels: Record<OperatorCaptainVehicle["vehicleType"], string> = {
-  bicycle: "دراجة هوائية",
-  motorcycle: "دراجة نارية",
-  car: "سيارة",
-  van: "فان توصيل",
-};
+import { VehicleDocumentsPanel } from "./VehicleDocumentsPanel";
+import { VehicleFuelPanel } from "./VehicleFuelPanel";
+import { VehicleInspectionsPanel } from "./VehicleInspectionsPanel";
+import { vehicleTypeLabels } from "./vehicleLabels";
 const stateLabels: Record<OperatorCaptainVehicle["verificationState"], { label: string; color: string }> = {
   pending: { label: "بانتظار المراجعة", color: "warning" },
   verified: { label: "موثقة", color: "success" },
@@ -35,6 +32,8 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   const [busyId, setBusyId] = useState<number | null>(null);
   const [rejectTarget, setRejectTarget] = useState<OperatorCaptainVehicle | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [showFuel, setShowFuel] = useState(false);
+  const [showInspections, setShowInspections] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
     setLoading(true);
@@ -106,7 +105,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
       key: "vehicle",
       render: (_, row) => (
         <Space orientation="vertical" size={0}>
-          <Typography.Text strong>{`${typeLabels[row.vehicleType]} · ${row.makeModel}`}</Typography.Text>
+          <Typography.Text strong>{`${vehicleTypeLabels[row.vehicleType]} · ${row.makeModel}`}</Typography.Text>
           <Typography.Text type="secondary">{`${row.plateNumber} · ${row.color}`}</Typography.Text>
         </Space>
       ),
@@ -154,6 +153,7 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
   ];
 
   return (
+    <Space orientation="vertical" size="large" style={{ width: "100%" }}>
     <Card
       title="الأسطول ومركبات الكباتن"
       extra={
@@ -197,5 +197,26 @@ export function FleetPanel({ client, session, onUnauthorized, onForbidden }: Pro
         />
       </Modal>
     </Card>
+    <VehicleDocumentsPanel
+      client={client}
+      session={session}
+      onUnauthorized={onUnauthorized}
+      onForbidden={onForbidden}
+    />
+    <Card title="تقارير وقود المركبات" extra={
+      <Button onClick={() => setShowFuel(value => !value)}>{showFuel ? "إخفاء الوقود" : "عرض الوقود"}</Button>
+    }>
+      {showFuel ? <VehicleFuelPanel client={client} session={session} vehicles={rows}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
+    <Card title="تقارير فحص المركبات" extra={
+      <Button onClick={() => setShowInspections(value => !value)}>
+        {showInspections ? "إخفاء التقارير" : "عرض التقارير"}
+      </Button>
+    }>
+      {showInspections ? <VehicleInspectionsPanel client={client} session={session}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden} /> : null}
+    </Card>
+    </Space>
   );
 }

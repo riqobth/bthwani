@@ -1,0 +1,104 @@
+import {parseIntegerInput,ServiceError,validStockShipmentInput,type StockShipment,type StockShipmentEvent,type StockShipmentInput,type StockLocationBalances} from '@bthwani/api-client';
+import {Banner,Body,Button,Card,Field,Stack} from '@bthwani/ui-expo/components';
+import {useRef,useState} from 'react';
+import {merchantRequestId,supportsMerchantRequestId} from '../request-id';
+import type {ShipmentCommand} from './shipment-slot';
+export type ShipmentActions={
+ read:(itemId:number,before?:string)=>Promise<StockShipment[]>;
+ events:(itemId:number,shipmentId:string,before?:string)=>Promise<StockShipmentEvent[]>;
+ recovery:(itemId:number,stockId:string)=>ShipmentCommand|'unavailable'|null;
+ submit:(command:ShipmentCommand)=>Promise<void>;
+};
+type Action=StockShipmentInput['action'];
+const labels:Record<Action,string>={dispatch:'إرسال إلى الفرع',receive:'تسجيل وصول',return:'إرجاع إلى الرصيد المركزي',loss:'تسجيل فرق مفقود'};
+export function StockShipmentsPanel({storeId,itemId,stockId,unit,actions,locations,busy}:{
+ storeId:number;itemId:number;stockId:string;unit:string;actions:ShipmentActions;
+ locations:{read:(itemId:number)=>Promise<StockLocationBalances>};busy:boolean;
+}){
+ const [rows,setRows]=useState<StockShipment[]|null>(null),[places,setPlaces]=useState<StockLocationBalances>();
+ const [branch,setBranch]=useState(''),[shipment,setShipment]=useState<string|null>(null);
+ const [action,setAction]=useState<Action>('dispatch'),[quantity,setQuantity]=useState(''),[reference,setReference]=useState('');
+ const [eventPage,setEventPage]=useState<{shipmentId:string;events:StockShipmentEvent[];more:boolean}|null>(null);
+ const [review,setReview]=useState(false),[message,setMessage]=useState(''),[running,setRunning]=useState(false);
+ const lock=useRef(false);
+ const pending=actions.recovery(itemId,stockId),blocked=busy||running||pending!==null;
+ const selected=rows?.find(r=>r.id===shipment);
+ const units=parseIntegerInput(quantity,1,2147483647);
+ const available=selected?selected.quantity-selected.received-selected.returned-selected.lost:0;
+ const destination=places?.branches.find(b=>b.id===branch&&b.enabled);
+ const valid=units!==null&&supportsMerchantRequestId()&&(action==='dispatch'?!!destination&&!!places&&units<=places.availableQty:
+  !!selected&&units<=available)&&validStockShipmentInput({requestId:stockId,action,quantity:units,reference,
+   ...(action==='dispatch'?{stockId,branchId:branch}:{shipmentId:shipment})});
+ async function load(before?:string){
+  try{
+   const [page,balances]=await Promise.all([actions.read(itemId,before),locations.read(itemId)]);
+   setRows(prev=>before&&prev?[...prev,...page]:page);setPlaces(balances);
+  }catch{setMessage('تعذر تحميل الشحنات أو أرصدة المواقع. أعد المحاولة.')}
+ }
+ async function history(id:string,before?:string){
+  try{
+   const page=await actions.events(itemId,id,before);
+   setEventPage(previous=>({shipmentId:id,events:before&&previous?.shipmentId===id?[...previous.events,...page]:page,more:page.length===100}));
+  }catch{setMessage('تعذر تحميل سجل حركة الشحنة. أعد المحاولة.')}
+ }
+ function choose(next:Action,id:string|null){
+  setAction(next);setShipment(id);setQuantity('');setReference('');setReview(false);setMessage('');
+ }
+ async function submit(){
+  if(lock.current||busy||pending==='unavailable')return;
+  let command=typeof pending==='object'&&pending?pending:null;
+  if(!command&&review&&valid&&units!==null){
+   const requestId=merchantRequestId();
+   const input:StockShipmentInput={requestId,action,quantity:units,reference,
+    ...(action==='dispatch'?{stockId,branchId:branch}:{shipmentId:shipment??undefined})};
+   command={storeId,itemId,stockId,input};
+  }
+  if(!command)return;
+  lock.current=true;setRunning(true);setReview(false);setMessage('');
+  try{
+   await actions.submit(command);
+   choose('dispatch',null);setMessage('سُجّلت حركة الشحنة.');await load();
+  }catch(e){
+   setMessage(e instanceof ServiceError&&[400,409].includes(e.status)?'لم تُقبل الحركة. حدّث الشحنات وراجع الكمية.':
+    'تعذر تأكيد الحركة. أعد التحقق من الطلب نفسه.');
+  }finally{lock.current=false;setRunning(false)}
+ }
+ return <Card gap="sm" padding="md" testID="stock-shipments">
+  <Body emphasis="strong">شحن المخزون إلى الفروع</Body>
+  <Body>تخرج الكمية من الرصيد المركزي عند الإرسال وتصبح متاحة في الفرع بعد تسجيل وصولها.</Body>
+  {message?<Banner tone="info" role="status">{message}</Banner>:null}
+  {pending==='unavailable'?<Banner tone="warning" role="alert">سجل الاسترجاع غير متاح.</Banner>:
+   pending?<Button disabled={busy||running} onPress={submit}>إعادة التحقق من حركة الشحنة</Button>:null}
+  <Button variant="secondary" disabled={busy||running} onPress={()=>load()}>{rows?'تحديث الشحنات':'عرض الشحنات'}</Button>
+  {rows?.map(row=>{
+   const remaining=row.quantity-row.received-row.returned-row.lost;
+   return <Stack key={row.id} gap="xs">
+    <Body>{row.reference} · متبقٍ في الطريق {remaining} {row.unit}</Body>
+    <Body>وصل {row.received} · أُعيد {row.returned} · فرق {row.lost}</Body>
+    <Button variant="ghost" disabled={busy||running} onPress={()=>history(row.id)}>سجل الشحنة</Button>
+    {eventPage?.shipmentId===row.id?<>
+     {eventPage.events.map(e=><Body key={e.requestId}>{labels[e.action]} · {e.quantity} · {e.reference} · {new Date(e.recordedAt).toLocaleString('ar')}</Body>)}
+     {eventPage.more?<Button variant="ghost" onPress={()=>history(row.id,eventPage.events.at(-1)?.requestId)}>حركات أقدم</Button>:null}
+    </>:null}
+    {remaining>0?(['receive','return','loss'] as const).map(a=>
+     <Button key={a} variant="ghost" disabled={blocked} onPress={()=>choose(a,row.id)}>{labels[a]}</Button>):null}
+   </Stack>
+  })}
+  {rows?.length&&rows.length%100===0?<Button variant="secondary" disabled={busy||running} onPress={()=>load(rows.at(-1)?.id)}>شحنات أقدم</Button>:null}
+  {places&&!blocked?<>
+   <Button variant="secondary" onPress={()=>choose('dispatch',null)}>إرسال شحنة جديدة</Button>
+   {action==='dispatch'?<>
+    <Body>اختر الفرع المستلم.</Body>
+    {places.branches.filter(b=>b.enabled).map(b=><Button key={b.id} variant={branch===b.id?'primary':'ghost'}
+     onPress={()=>{setBranch(b.id);setReview(false)}}>{b.name}</Button>)}
+   </>:<Body>{labels[action]} · {selected?.reference}</Body>}
+   <Field aria-label="كمية حركة الشحنة" keyboardType="numeric" value={quantity} onChangeText={v=>{setQuantity(v);setReview(false)}}/>
+   <Field aria-label="مرجع حركة الشحنة أو سبب الفرق" value={reference} onChangeText={v=>{setReference(v);setReview(false)}}/>
+   {review?<Stack gap="sm">
+    <Body>{labels[action]} · {units} {unit} · {reference}؟</Body>
+    <Button disabled={!valid} onPress={submit}>تأكيد حركة الشحنة</Button>
+    <Button variant="ghost" onPress={()=>setReview(false)}>رجوع</Button>
+   </Stack>:<Button disabled={!valid} onPress={()=>setReview(true)}>مراجعة حركة الشحنة</Button>}
+  </>:null}
+ </Card>;
+}

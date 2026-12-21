@@ -3,6 +3,7 @@
     "name": "BTHWANI Merchant",
     "slug": "bthwani-merchant-qualification",
     "scheme": "bthwani-merchant-qualification",
+    "experiments": { "reactCompiler": true },
     "platforms": ["ios","android","web"],
     "plugins": [
       "expo-router",

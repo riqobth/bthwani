@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
@@ -13,6 +13,8 @@ import {
   Banner,
   Body,
   Button,
+  Card,
+  MetricTile,
   EmptyState,
   Field,
   ItemTitle,
@@ -36,12 +38,16 @@ type Props = {
   session: Session;
   storeId: number;
   disabled?: boolean;
+  active?: boolean;
 };
 
-export function StoreStaffPanel({ client, session, storeId, disabled = false }: Props) {
+export function StoreStaffPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
   const [rows, setRows] = useState<StoreStaffGrant[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readGeneration = useRef(0);
   const [saving, setSaving] = useState(false);
   const [personInput, setPersonInput] = useState('');
   const [role, setRole] = useState<StoreStaffRole>('orders');
@@ -50,22 +56,27 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
   const [notice, setNotice] = useState('');
 
   const load = useCallback(async (message = '') => {
+    if (!activeRef.current) return;
+    const generation = ++readGeneration.current;
     setLoading(true);
     setError('');
     try {
       const data = await client.storeStaff(session, storeId);
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setRows(data);
       setError(message);
     } catch {
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setError('تعذّر تحميل قائمة موظفي المتجر.');
     } finally {
-      setLoading(false);
+      if (generation === readGeneration.current && activeRef.current) setLoading(false);
     }
   }, [client, session, storeId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (active) void load();
+    return () => { readGeneration.current++; };
+  }, [active, load]);
 
   async function handleGrant() {
     if (saving || disabled) return;
@@ -130,20 +141,13 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
         <Body color="muted">تفويض صلاحيات تشغيلية محددة للموظفين، منفصلة تمامًا عن ملكية المتجر.</Body>
       </Stack>
 
-      <Row gap="md">
-        {[
-          ['المسجلون', totalCount],
-          ['نشطون', activeCount],
-          ['موقوفون', totalCount - activeCount],
-        ].map(([label, count]) => (
-          <Stack key={String(label)} flex={1} background="surface" borderWidth={1} borderColor="border" radius="control" padding="md" gap="xs">
-            <Body color="muted">{label}</Body>
-            <SectionTitle>{count}</SectionTitle>
-          </Stack>
-        ))}
+      <Row gap="md" flexWrap="wrap">
+        <MetricTile label="المسجلون" value={totalCount} tone="neutral" />
+        <MetricTile label="نشطون" value={activeCount} tone={activeCount > 0 ? 'success' : 'neutral'} />
+        <MetricTile label="موقوفون" value={totalCount - activeCount} tone={totalCount - activeCount > 0 ? 'warning' : 'neutral'} />
       </Row>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <SectionTitle>تفويض موظف جديد أو تحديث دوره</SectionTitle>
         <Field
           label="رقم الشخص (الموظف)"
@@ -175,9 +179,9 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>الصلاحيات المفوّضة</SectionTitle>
           <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>
@@ -198,7 +202,7 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
           />
         ) : (
           rows.map(grant => (
-            <Stack key={grant.personId} gap="sm" padding="md" borderWidth={1} borderColor="border" radius="control">
+            <Card key={grant.personId} gap="sm" padding="md">
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
                   <ItemTitle>{`موظف #${grant.personId}`}</ItemTitle>
@@ -227,10 +231,10 @@ export function StoreStaffPanel({ client, session, storeId, disabled = false }: 
                   </Button>
                 )
               ) : null}
-            </Stack>
+            </Card>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

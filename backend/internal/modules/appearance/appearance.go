@@ -84,8 +84,19 @@ func decodeChange(r *http.Request, app string) (queries.ChangeParams, bool) {
 	switch p.Command {
 	case "save":
 		v, yes := fields["value"].(map[string]any)
-		if !yes || len(v) != 2 {
+		if !yes || (len(v) != 2 && len(v) != 3) {
 			return p, false
+		}
+		for key := range v {
+			if key != "accent" && key != "personalAllowed" && key != "font" {
+				return p, false
+			}
+		}
+		if f, exists := v["font"]; exists {
+			name, yes := f.(string)
+			if !yes || (name != "readex" && name != "ibm-plex" && name != "cairo") {
+				return p, false
+			}
 		}
 		c, cok := v["accent"].(string)
 		allowed, aok := v["personalAllowed"].(bool)

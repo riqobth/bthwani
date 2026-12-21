@@ -722,9 +722,9 @@ try:
         if result[0]: print("Application appearance migration diagnostic",result[2][-2000:],flush=True)
         check("v102 installs application appearance without exposing tables",result[0]==0 and version()=="102"
               and sql("SELECT NOT has_table_privilege('scope_runtime','appearance.personal','SELECT,INSERT,UPDATE,DELETE')")=="t")
-        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+        with (SOURCE.parent/"tests/application_appearance_v102.sql").open() as fixture:
             appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
-        check("Application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
+        check("v102 application appearance validates its historical contract",appearance_fixture.returncode==0)
         result=finish(start(migrations,103))
         if result[0]: print("Store activity migration diagnostic",result[2][-2000:],flush=True)
         check("v103 installs Store activity without exposing orders",result[0]==0 and version()=="103"
@@ -822,6 +822,515 @@ try:
               sql(f"SELECT logistics.get_parcel_submission({old_subject},{readback_key})")==keyed_parcel and
               sql("SELECT has_function_privilege('scope_runtime','logistics.get_parcel_submission(uuid,uuid)','EXECUTE') "
                   "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT')")=="t")
+        result=finish(start(migrations,115))
+        if result[0]: print("Captain parcels migration diagnostic",result[2][-2000:],flush=True)
+        check("v115 adds captain parcel assignment without altering existing receipts or table grants",
+              result[0]==0 and version()=="115" and
+              sql(f"SELECT captain_person_id IS NULL FROM logistics.parcel_requests WHERE id={legacy_id}")=="t" and
+              sql("SELECT has_function_privilege('scope_runtime','logistics.captain_list_parcels(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','logistics.captain_transition_parcel(uuid,bigint,bigint,text)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','UPDATE') "
+                  "AND NOT has_table_privilege('scope_runtime','logistics.parcel_requests','INSERT')")=="t")
+        non_captain_subject="'14100000-0000-4000-8000-000000000115'::uuid"
+        check("v115 captain parcel list returns NULL for non-captain subject",
+              sql(f"SELECT logistics.captain_list_parcels({non_captain_subject}) IS NULL")=="t")
+        result=finish(start(migrations,116))
+        if result[0]: print("Content banners migration diagnostic",result[2][-2000:],flush=True)
+        check("v116 installs content banners without exposing raw table",
+              result[0]==0 and version()=="116" and
+              sql("SELECT has_function_privilege('scope_runtime','content.list_published_banners()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_list_banners()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_create_banner(text,text,text,text,text,text,integer)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','content.operator_update_banner(bigint,bigint,text,text,text,text,text,text,integer)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','content.banners','UPDATE')")=="t")
+        banner_draft=sql("SELECT content.operator_create_banner('مسودة اختبارية','','','none','accent','draft',50)")
+        banner_pub=sql("SELECT content.operator_create_banner('لافتة منشورة','وصف قصير','تصفح','browse','highlight','published',10)")
+        pub_list=json.loads(sql("SELECT content.list_published_banners()"))
+        check("v116 published banner list returns only published rows ordered by sort_order",
+              len(pub_list)==1 and pub_list[0]["id"]==json.loads(banner_pub)["id"] and json.loads(banner_draft)["status"]=="draft")
+        result=finish(start(migrations,117))
+        if result[0]: print("Order coupon redemption migration diagnostic",result[2][-2000:],flush=True)
+        check("v117 installs order coupon redemption without exposing raw table",
+              result[0]==0 and version()=="117" and
+              sql("SELECT has_function_privilege('scope_runtime','commerce.create_order_with_coupon(uuid,bigint,uuid,bigint[],integer[],text,bigint,text,text,text,uuid,bigint,text)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','promotions.order_redemption_for_customer(uuid,bigint)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','promotions.order_redemption_for_store(uuid,bigint,bigint)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','promotions.redeem_order_coupon(bigint,text,bigint)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','promotions.order_redemptions','UPDATE')")=="t")
+        result=finish(start(migrations,118))
+        if result[0]: print("Coupon release migration diagnostic",result[2][-2000:],flush=True)
+        check("v118 installs private coupon release trigger on order close",
+              result[0]==0 and version()=="118" and
+              sql("SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='release_coupon_after_order_close' AND tgrelid='commerce.orders'::regclass) "
+                  "AND NOT has_function_privilege('scope_runtime','promotions.release_order_coupon(bigint)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','commerce.release_coupon_on_order_close()','EXECUTE')")=="t")
+        result=finish(start(migrations,119))
+        if result[0]: print("Captain COD custody migration diagnostic",result[2][-2000:],flush=True)
+        check("v119 installs captain COD custody functions without exposing raw table",
+              result[0]==0 and version()=="119" and
+              sql("SELECT has_function_privilege('scope_runtime','finance.record_cod_collection(uuid,bigint,uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.list_captain_cod_custody(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.list_operator_cod_custody(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','finance.settle_cod_handover(uuid,bigint,uuid)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','finance.cod_custody_json(finance.cod_custody)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','finance.cod_custody','UPDATE')")=="t")
+        with (SOURCE.parent/"tests/captain_cod_custody.sql").open() as fixture:
+            cod_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Captain COD custody enforces explicit collect, idempotency, wallet-hold exclusion, role isolation and zero-sum handover",
+              cod_test.returncode==0)
+        result=finish(start(migrations,120))
+        if result[0]: print("Captain vehicle documents migration diagnostic",result[2][-2000:],flush=True)
+        check("v120 installs captain vehicle document functions without exposing raw table",
+              result[0]==0 and version()=="120" and
+              sql("SELECT has_function_privilege('scope_runtime','fulfillment.list_captain_vehicle_documents(uuid)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.upsert_captain_vehicle_document(uuid,text,text,date,bigint)','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.operator_list_vehicle_documents()','EXECUTE') "
+                  "AND has_function_privilege('scope_runtime','fulfillment.operator_review_vehicle_document(bigint,text,bigint,text,text)','EXECUTE') "
+                  "AND NOT has_function_privilege('scope_runtime','fulfillment.vehicle_document_json(fulfillment.captain_vehicle_documents)','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','SELECT') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','INSERT') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','UPDATE')")=="t")
+        with (SOURCE.parent/"tests/captain_vehicle_documents.sql").open() as fixture:
+            doc_test=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Captain vehicle documents enforce vehicle requirement, optimistic lock, reject note and reset on edit",
+              doc_test.returncode==0)
+        result=finish(start(migrations,121))
+        if result[0]: print("Appearance font migration diagnostic",result[2][-2000:],flush=True)
+        check("v121 installs appearance font validation",result[0]==0 and version()=="121")
+        with (SOURCE.parent/"tests/application_appearance.sql").open() as fixture:
+            appearance_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Current application and store appearance policies, revisions and precedence",appearance_fixture.returncode==0)
+        result=finish(start(migrations,122))
+        if result[0]: print("Exact coupon percentage migration diagnostic",result[2][-2000:],flush=True)
+        check("v122 installs exact coupon percentage arithmetic",result[0]==0 and version()=="122")
+        with (SOURCE.parent/"tests/exact_coupon_percentage.sql").open() as fixture:
+            coupon_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Percentage preview and redemption preserve exact amounts at the supported limit",coupon_fixture.returncode==0)
+        result=finish(start(migrations,123))
+        if result[0]: print("Cash readback migration diagnostic",result[2][-2000:],flush=True)
+        check("v123 installs explicit cash payment readback",result[0]==0 and version()=="123")
+        with (SOURCE.parent/"tests/customer_cash_payment_readback.sql").open() as fixture:
+            cash_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Cash collection and handover are distinct from beneficiary settlement",cash_fixture.returncode==0)
+        result=finish(start(migrations,124))
+        if result[0]: print("Agreement preview migration diagnostic",result[2][-2000:],flush=True)
+        check("v124 installs read-only synthetic agreement previews",result[0]==0 and version()=="124")
+        with (SOURCE.parent/"tests/synthetic_agreement_preview.sql").open() as fixture:
+            preview_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Synthetic agreement previews preserve exact amounts, authorization and ledger",preview_fixture.returncode==0)
+        # Seed old reviews before applying the binding migration in this disposable database.
+        seed=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],input="""
+            INSERT INTO identity.people(id) VALUES (92501);
+            INSERT INTO identity.identity_links(provider_subject,person_id)
+            VALUES ('92501000-0000-4000-8000-000000000001',92501);
+            INSERT INTO fulfillment.captains(person_id,active) VALUES (92501,true);
+            SELECT fulfillment.upsert_captain_vehicle('92501000-0000-4000-8000-000000000001','car','A-1','Toyota','Red',0);
+            SELECT fulfillment.upsert_captain_vehicle_document('92501000-0000-4000-8000-000000000001','insurance','INS-1',NULL,0);
+            SELECT fulfillment.operator_review_vehicle_document(92501,'insurance',1,'verified','old');
+            SELECT fulfillment.upsert_captain_vehicle_document('92501000-0000-4000-8000-000000000001','driver_license','LIC-1',NULL,0);
+            SELECT fulfillment.operator_review_vehicle_document(92501,'driver_license',1,'verified','license');
+        """,text=True,capture_output=True,timeout=30)
+        check("Seed historical vehicle reviews before binding migration",seed.returncode==0)
+        result=finish(start(migrations,125))
+        if result[0]: print("Vehicle review integrity migration diagnostic",result[2][-2000:],flush=True)
+        check("v125 installs vehicle review integrity",result[0]==0 and version()=="125")
+        with (SOURCE.parent/"tests/vehicle_document_review_integrity.sql").open() as fixture:
+            integrity_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle review binding preserves history and rejects stale revisions",integrity_fixture.returncode==0)
+        # Hold the vehicle lock while a stale Operator review attempts to proceed.
+        vehicle_writer=sp.Popen(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "BEGIN; SELECT fulfillment.upsert_captain_vehicle('92501000-0000-4000-8000-000000000001','car','C-3','Toyota','Red',1); SELECT pg_sleep(4); COMMIT;"],
+            stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        children.append(vehicle_writer)
+        wait(lambda: sleeping()=="1")
+        stale_review=sp.run(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "DO $$ BEGIN BEGIN PERFORM fulfillment.operator_review_vehicle_document(92501,'insurance',3,'verified',''); "
+            "RAISE EXCEPTION 'stale review accepted'; EXCEPTION WHEN serialization_failure THEN NULL; END; END $$;"],
+            capture_output=True,text=True,timeout=20)
+        writer_out,writer_err=vehicle_writer.communicate(timeout=20)
+        check("Concurrent vehicle change rejects stale document review",
+              vehicle_writer.returncode==0 and stale_review.returncode==0 and
+              sql("SELECT verification_state='pending' AND revision=4 FROM fulfillment.captain_vehicle_documents WHERE captain_person_id=92501 AND doc_type='insurance'")=="t")
+        result=finish(start(migrations,126))
+        if result[0]: print("Vehicle context migration diagnostic",result[2][-2000:],flush=True)
+        check("v126 installs private vehicle document contexts",result[0]==0 and version()=="126" and
+              sql("SELECT has_function_privilege('scope_runtime','fulfillment.operator_vehicle_document_contexts()','EXECUTE') "
+                  "AND NOT has_table_privilege('scope_runtime','fulfillment.captain_vehicle_documents','SELECT')")=="t")
+        check("Vehicle document contexts contain matching current vehicle identity and document revision",
+              sql("""SELECT count(*) FROM jsonb_array_elements(fulfillment.operator_vehicle_document_contexts()) c
+                  WHERE c->'document'->>'captainPersonId'='92501'
+                    AND c->'document'->>'docType'='insurance' AND c->'document'->>'revision'='4'
+                    AND c->'vehicle'->>'plateNumber'='C-3' AND c->'vehicle'->>'makeModel'='Toyota'
+                    AND c->'vehicle'->>'revision'='2'""")=="1")
+        result=finish(start(migrations,127))
+        if result[0]: print("Vehicle inspection migration diagnostic",result[2][-2000:],flush=True)
+        check("v127 installs private vehicle inspection reports",result[0]==0 and version()=="127")
+        with (SOURCE.parent/"tests/vehicle_inspection_reports.sql").open() as fixture:
+            inspection_fixture=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle inspection reports preserve identity, isolation, replay and conflicts",inspection_fixture.returncode==0)
+        inspection_writer=sp.Popen(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "BEGIN; SELECT fulfillment.submit_vehicle_inspection('92501000-0000-4000-8000-000000000001','92705000-0000-4000-8000-000000000005',2,'none',''); SELECT pg_sleep(4); COMMIT;"],
+            stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        children.append(inspection_writer)
+        wait(lambda: sleeping()=="1")
+        inspection_retry=sp.run(["docker","exec",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",
+            "SELECT fulfillment.submit_vehicle_inspection('92501000-0000-4000-8000-000000000001','92705000-0000-4000-8000-000000000005',2,'none','');"],
+            capture_output=True,text=True,timeout=20)
+        inspection_writer.communicate(timeout=20)
+        check("Concurrent inspection retries retain one report",inspection_writer.returncode==0 and inspection_retry.returncode==0 and
+              sql("SELECT count(*) FROM fulfillment.vehicle_inspection_reports WHERE captain_person_id=92501 AND request_id='92705000-0000-4000-8000-000000000005'")=="1")
+        result=finish(start(migrations,128))
+        if result[0]: print("Recorded cash settlement migration diagnostic",result[2][-2000:],flush=True)
+        check("v128 installs recorded cash settlement",result[0]==0 and version()=="128")
+        with (SOURCE.parent/"tests/recorded_cash_settlement.sql").open() as fixture:
+            recorded_cash=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Recorded cash settlement preserves authorization, amounts and replay",recorded_cash.returncode==0)
+        result=finish(start(migrations,129))
+        if result[0]: print("Vehicle inspection history migration diagnostic",result[2][-2000:],flush=True)
+        check("v129 installs scoped vehicle inspection history",result[0]==0 and version()=="129")
+        with (SOURCE.parent/"tests/vehicle_inspection_history.sql").open() as fixture:
+            history=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle inspection history preserves scope, ordering and complete pages",history.returncode==0)
+        result=finish(start(migrations,130))
+        if result[0]: print("Platform cash coverage migration diagnostic",result[2][-2000:],flush=True)
+        check("v130 installs platform Captain cash coverage",result[0]==0 and version()=="130")
+        with (SOURCE.parent/"tests/platform_captain_cash_coverage.sql").open() as fixture:
+            cash=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Platform cash coverage preserves selection, assignment, settlement and replay",cash.returncode==0)
+        with (SOURCE.parent/"tests/platform_captain_cash_coverage.sql").open() as fixture:
+            setup=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-v","cash_concurrency=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Platform cash concurrency fixture committed in disposable database",setup.returncode==0)
+        def cash_writer(query):
+            proc=sp.Popen(["docker","exec",name,"psql","-XAtq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores","-c",query],
+                          stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            children.append(proc)
+            return proc
+        first="(SELECT id FROM commerce.orders WHERE request_id='93003000-0000-4000-8000-000000000011')"
+        second="(SELECT id FROM commerce.orders WHERE request_id='93003000-0000-4000-8000-000000000012')"
+        captain="'93004000-0000-4000-8000-000000000001'"
+        customer="'93003000-0000-4000-8000-000000000001'"
+        merchant="'93002000-0000-4000-8000-000000000001'"
+        def cash_transition(subject,order,action,extra="NULL"):
+            return f"SELECT fulfillment.transition({subject},{order},(SELECT revision FROM commerce.orders WHERE id={order}),'{action}',{extra})"
+        sql(f"UPDATE fulfillment.deliveries SET offer_expires_at=clock_timestamp()+interval '2 seconds' WHERE order_id={first}")
+        account_lock=cash_writer("BEGIN; SELECT id FROM finance.accounts WHERE owner_type='captain' AND owner_id=93004 AND account_kind='available' AND currency='YER' FOR UPDATE; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        expired_claim=cash_writer(cash_transition(captain,first,"claim"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        lock_result,expired=finish(account_lock),finish(expired_claim)
+        check("Offer expiry during coverage contention releases the reservation",lock_result[0]==expired[0]==0 and expired[1].strip()=="-1" and
+              sql(f"SELECT count(*) FROM finance.cod_reservations WHERE order_id={first} AND state='reserved'")=="0")
+        sql(cash_transition(customer,first,"request"))
+        claim1=cash_writer("BEGIN; "+cash_transition(captain,first,"claim")+"; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        claim2=cash_writer(cash_transition(captain,second,"claim"))
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%fulfillment.transition%'")=="1")
+        check("Concurrent platform cash claim waits for the coverage account",claim1.poll() is None and claim2.poll() is None)
+        c1,c2=finish(claim1),finish(claim2)
+        check("Concurrent platform claims cannot oversubscribe coverage",c1[0]==c2[0]==0 and c2[1].strip()=="-1" and
+              sql("SELECT sum(amount_minor) FROM finance.cod_reservations WHERE captain_person_id=93004 AND state='reserved'")=="500")
+        sql(cash_transition(merchant,first,"authorize",f"(SELECT store_id FROM commerce.orders WHERE id={first})"))
+        sql(cash_transition(captain,first,"pickup"))
+        sql(cash_transition(customer,first,"receive"))
+        collect=f"SELECT finance.record_cod_collection({captain},{first},'93004000-0000-4000-8000-000000000099')"
+        collect1=cash_writer("BEGIN; "+collect+"; SELECT pg_sleep(4); COMMIT;")
+        wait(lambda:sleeping()=="1")
+        collect2=cash_writer(collect)
+        wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE datname='stores' AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%finance.record_cod_collection%'")=="1")
+        t1,t2=finish(collect1),finish(collect2)
+        check("Concurrent platform cash collection returns the original receipt once",t1[0]==t2[0]==0 and
+              t1[1].strip()==t2[1].strip() and
+              sql(f"SELECT count(*) FROM finance.cod_custody WHERE order_id={first}")=="1" and
+              sql("SELECT balance_minor FROM finance.accounts WHERE owner_type='captain' AND owner_id=93004 AND account_kind='available' AND currency='YER'")=="250")
+        result=finish(start(migrations,131))
+        if result[0]: print("Customer cash checkout migration diagnostic",result[2][-2000:],flush=True)
+        check("v131 installs customer cash checkout",result[0]==0 and version()=="131")
+        with (SOURCE.parent/"tests/customer_cash_checkout.sql").open() as fixture:
+            checkout=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Customer cash checkout preserves eligibility, privacy and free pickup",checkout.returncode==0)
+        result=finish(start(migrations,132))
+        if result[0]: print("Ledger reconciliation migration diagnostic",result[2][-2000:],flush=True)
+        check("v132 installs operator account reconciliation",result[0]==0 and version()=="132")
+        with (SOURCE.parent/"tests/ledger_account_reconciliation.sql").open() as fixture:
+            reconciliation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Account reconciliation preserves exact amounts, currency and access",reconciliation.returncode==0)
+        result=finish(start(migrations,133))
+        if result[0]: print("Checkout agreement gaps migration diagnostic",result[2][-2000:],flush=True)
+        check("v133 installs scheduled checkout availability",result[0]==0 and version()=="133")
+        with (SOURCE.parent/"tests/checkout_agreement_gaps.sql").open() as fixture:
+            gaps=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Scheduled gaps reject paid and free checkout without effects",gaps.returncode==0)
+        result=finish(start(migrations,134))
+        if result[0]: print("Parcel custody migration diagnostic",result[2][-2000:],flush=True)
+        check("v134 installs parcel custody authority",result[0]==0 and version()=="134")
+        with (SOURCE.parent/"tests/parcel_custody_authority.sql").open() as fixture:
+            custody=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Parcel custody cannot be bypassed or repriced",custody.returncode==0)
+        result=finish(start(migrations,135))
+        if result[0]: print("Captain offer privacy migration diagnostic",result[2][-2000:],flush=True)
+        check("v135 installs restricted Captain offers",result[0]==0 and version()=="135")
+        with (SOURCE.parent/"tests/captain_offer_privacy.sql").open() as fixture:
+            privacy=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain offers protect private details until assignment",privacy.returncode==0)
+        result=finish(start(migrations,136))
+        if result[0]: print("Active service areas migration diagnostic",result[2][-2000:],flush=True)
+        check("v136 validates active service areas",result[0]==0 and version()=="136")
+        with (SOURCE.parent/"tests/active_service_areas.sql").open() as fixture:
+            areas=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("New requests require active areas and historical replay remains valid",areas.returncode==0)
+        result=finish(start(migrations,137))
+        if result[0]: print("Ride request recovery migration diagnostic",result[2][-2000:],flush=True)
+        check("v137 installs ride request recovery",result[0]==0 and version()=="137")
+        with (SOURCE.parent/"tests/ride_request_recovery.sql").open() as fixture:
+            recovery=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Ride requests preserve identity, privacy and historical replay",recovery.returncode==0)
+        result=finish(start(migrations,138))
+        if result[0]: print("Captain transport availability migration diagnostic",result[2][-2000:],flush=True)
+        check("v138 installs Captain transport availability",result[0]==0 and version()=="138")
+        with (SOURCE.parent/"tests/captain_transport_availability.sql").open() as fixture:
+            availability=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("New offers require availability while assigned custody continues",availability.returncode==0)
+        result=finish(start(migrations,139))
+        if result[0]: print("Public GTIN migration diagnostic",result[2][-2000:],flush=True)
+        check("v139 installs scoped public barcode discovery",result[0]==0 and version()=="139")
+        with (SOURCE.parent/"tests/public_gtin_discovery.sql").open() as fixture:
+            gtin=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Public barcode discovery respects publication and stock",gtin.returncode==0)
+        result=finish(start(migrations,140))
+        check("v140 installs bounded public catalogue pages",result[0]==0 and version()=="140")
+        with (SOURCE.parent/"tests/public_catalogue_pages.sql").open() as fixture:
+            pages=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Public catalogue pages preserve eligibility and projection order",pages.returncode==0)
+        result=finish(start(migrations,141))
+        check("v141 installs scoped catalogue image reads",result[0]==0 and version()=="141")
+        with (SOURCE.parent/"tests/scoped_catalogue_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Scoped catalogue images preserve publication and stock eligibility",images.returncode==0)
+        result=finish(start(migrations,142))
+        check("v142 installs central stock counts",result[0]==0 and version()=="142")
+        with (SOURCE.parent/"tests/central_stock_counts.sql").open() as fixture:
+            counts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Central counts preserve held stock and reject stale or conflicting requests",counts.returncode==0)
+        result=finish(start(migrations,143))
+        check("v143 installs branch stock counts",result[0]==0 and version()=="143")
+        with (SOURCE.parent/"tests/branch_stock_counts.sql").open() as fixture:
+            branch_counts=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Branch counts preserve location and held stock and reject stale requests",branch_counts.returncode==0)
+        result=finish(start(migrations,144))
+        check("v144 installs stock receiving",result[0]==0 and version()=="144")
+        with (SOURCE.parent/"tests/stock_receiving.sql").open() as fixture:
+            receiving=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Receiving preserves reservations and prevents duplicate delivery lines",receiving.returncode==0)
+        result=finish(start(migrations,145))
+        check("v145 installs branch stock receiving",result[0]==0 and version()=="145")
+        with (SOURCE.parent/"tests/branch_stock_receiving.sql").open() as fixture:
+            branch_receiving=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Branch receiving creates only the selected location stock",branch_receiving.returncode==0)
+        result=finish(start(migrations,146))
+        check("v146 installs ledger entry reconciliation",result[0]==0 and version()=="146")
+        with (SOURCE.parent/"tests/ledger_entry_reconciliation.sql").open() as fixture:
+            reconciliation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Entry reconciliation detects missing, unbalanced and mixed-currency postings",reconciliation.returncode==0)
+        result=finish(start(migrations,147))
+        check("v147 installs shared catalogue identities",result[0]==0 and version()=="147")
+        with (SOURCE.parent/"tests/shared_catalogue.sql").open() as fixture:
+            shared_catalogue=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Shared catalogue preserves Store ownership, revisions and replay",shared_catalogue.returncode==0)
+        result=finish(start(migrations,148))
+        check("v148 installs shared catalogue review",result[0]==0 and version()=="148")
+        with (SOURCE.parent/"tests/shared_catalogue_review.sql").open() as fixture:
+            review=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Shared catalogue review respects identity and Store privacy",review.returncode==0)
+        result=finish(start(migrations,149))
+        check("v149 installs Operator catalogue ownership",result[0]==0 and version()=="149")
+        with (SOURCE.parent/"tests/operator_catalogue_ownership.sql").open() as fixture:
+            ownership=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Operator catalogue ownership preserves Store offers and restricts identity writes",ownership.returncode==0)
+        result=finish(start(migrations,150))
+        check("v150 installs scoped catalogue proposals",result[0]==0 and version()=="150")
+        with (SOURCE.parent/"tests/catalogue_proposals.sql").open() as fixture:
+            proposals=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Catalogue proposals enforce Store privacy, consent and reviewed publication",proposals.returncode==0)
+        result=finish(start(migrations,151))
+        check("v151 installs catalogue promotion image review",result[0]==0 and version()=="151")
+        with (SOURCE.parent/"tests/catalogue_promotion_images.sql").open() as fixture:
+            images=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Promotion image fingerprints match the reviewed snapshot",images.returncode==0)
+        result=finish(start(migrations,152))
+        check("v152 installs catalogue proposal barcode linking",result[0]==0 and version()=="152")
+        with (SOURCE.parent/"tests/catalogue_proposal_gtin_link.sql").open() as fixture:
+            links=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Proposal links preserve the submitted barcode",links.returncode==0)
+        result=finish(start(migrations,153))
+        check("v153 installs purchase orders",result[0]==0 and version()=="153")
+        with (SOURCE.parent/"tests/purchase_orders.sql").open() as fixture:
+            purchases=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase orders enforce scoped partial receipts and replay",purchases.returncode==0)
+        result=finish(start(migrations,154))
+        check("v154 installs parcel quote approval",result[0]==0 and version()=="154")
+        with (SOURCE.parent/"tests/parcel_quote_approval.sql").open() as fixture:
+            approval=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Parcel quotes require current Customer consent before custody",approval.returncode==0)
+        result=finish(start(migrations,155))
+        check("v155 installs stock shipments",result[0]==0 and version()=="155")
+        with (SOURCE.parent/"tests/stock_shipments.sql").open() as fixture:
+            shipments=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Shipments preserve stock through arrival, return and loss",shipments.returncode==0)
+        result=finish(start(migrations,156))
+        check("v156 installs supplier directory",result[0]==0 and version()=="156")
+        with (SOURCE.parent/"tests/purchase_suppliers.sql").open() as fixture:
+            suppliers=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Supplier directory preserves purchase identity and active state",suppliers.returncode==0)
+        result=finish(start(migrations,157))
+        check("v157 installs vehicle maintenance",result[0]==0 and version()=="157")
+        with (SOURCE.parent/"tests/vehicle_maintenance.sql").open() as fixture:
+            maintenance=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Vehicle maintenance preserves authorization, snapshots and replay",maintenance.returncode==0)
+        result=finish(start(migrations,158))
+        check("v158 installs vehicle fuel reports",result[0]==0 and version()=="158")
+        with (SOURCE.parent/"tests/vehicle_fuel_reports.sql").open() as fixture:
+            fuel=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Fuel reports preserve quantities, authorization and replay",fuel.returncode==0)
+        result=finish(start(migrations,159))
+        check("v159 installs purchase batches",result[0]==0 and version()=="159")
+        with (SOURCE.parent/"tests/purchase_batches.sql").open() as fixture:
+            batches=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase batches are atomic, scoped and replayable",batches.returncode==0)
+        result=finish(start(migrations,160))
+        check("v160 installs maintenance schedules",result[0]==0 and version()=="160")
+        with (SOURCE.parent/"tests/maintenance_schedules.sql").open() as fixture:
+            schedules=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Maintenance schedules enforce revision, completion and replay",schedules.returncode==0)
+        result=finish(start(migrations,161))
+        check("v161 installs private Captain maintenance reminders",result[0]==0 and version()=="161")
+        with (SOURCE.parent/"tests/captain_maintenance_reminder.sql").open() as fixture:
+            reminder=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Captain reminders are private, revisioned and recoverable",reminder.returncode==0)
+        result=finish(start(migrations,162))
+        check("v162 installs purchase lot trace",result[0]==0 and version()=="162")
+        with (SOURCE.parent/"tests/purchase_lot_trace.sql").open() as fixture:
+            lots=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase lots preserve receipt identity, scope and rollback",lots.returncode==0)
+        result=finish(start(migrations,163))
+        check("v163 preserves purchase lot parent identity for branch receipts",result[0]==0 and version()=="163")
+        with (SOURCE.parent/"tests/purchase_lot_branch.sql").open() as fixture:
+            branch_lot=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Branch lot receipts preserve parent and location identities",branch_lot.returncode==0)
+        result=finish(start(migrations,164))
+        check("v164 installs purchase remainder cancellation",result[0]==0 and version()=="164")
+        with (SOURCE.parent/"tests/purchase_order_cancellation.sql").open() as fixture:
+            cancellation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase cancellation preserves receipts, scope and replay",cancellation.returncode==0)
+        result=finish(start(migrations,165))
+        check("v165 installs optional parcel quote deadlines",result[0]==0 and version()=="165")
+        with (SOURCE.parent/"tests/parcel_quote_expiry.sql").open() as fixture:
+            expiry=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Expired parcel quotes cannot be approved or assigned",expiry.returncode==0)
+        result=finish(start(migrations,166))
+        check("v166 exposes purchase batch cancellations",result[0]==0 and version()=="166")
+        with (SOURCE.parent/"tests/purchase_batch_cancellations.sql").open() as fixture:
+            batch_cancel=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase batches preserve received and cancelled quantities",batch_cancel.returncode==0)
+        result=finish(start(migrations,167))
+        check("v167 installs purchase delivery rejections",result[0]==0 and version()=="167")
+        with (SOURCE.parent/"tests/purchase_delivery_rejections.sql").open() as fixture:
+            rejected=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Purchase rejections preserve stock, scope and replay",rejected.returncode==0)
+        result=finish(start(migrations,168))
+        check("v168 installs coupon schedule correction",result[0]==0 and version()=="168")
+        with (SOURCE.parent/"tests/coupon_schedule_correction.sql").open() as fixture:
+            schedule=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=30)
+        check("Coupon schedule correction preserves scope and historical redemption",schedule.returncode==0)
+        result=finish(start(migrations,169))
+        check("v169 installs store purchase lot search",result[0]==0 and version()=="169")
+        with (SOURCE.parent/"tests/purchase_lot_search.sql").open() as fixture:
+            lot_search=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Purchase lot search scopes and paginates historical receipts",lot_search.returncode==0)
+        result=finish(start(migrations,170))
+        check("v170 installs stock lot allocation",result[0]==0 and version()=="170")
+        with (SOURCE.parent/"tests/stock_lot_allocation.sql").open() as fixture:
+            lot_allocation=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Lot allocation preserves expiry, reservations, transfers, shipments and adjustments",lot_allocation.returncode==0)
+        result=finish(start(migrations,171))
+        check("v171 installs store marketing campaigns",result[0]==0 and version()=="171")
+        with (SOURCE.parent/"tests/store_marketing_campaigns.sql").open() as fixture:
+            marketing=sp.run(["docker","exec","-i",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,timeout=60)
+        check("Marketing campaigns enforce scope, consent, revision and order results",marketing.returncode==0)
+        result=finish(start(migrations,172))
+        check("v172 installs Operator order monitoring",result[0]==0 and version()=="172")
+        with (SOURCE.parent/"tests/operator_order_monitor.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator monitor fixture:",result.stderr[-1200:],flush=True)
+        check("Operator order monitor projects only authorized operational fields and current delivery stages",result.returncode==0)
+        result=finish(start(migrations,173))
+        check("v173 installs order-scoped Operator support",result[0]==0 and version()=="173")
+        with (SOURCE.parent/"tests/operator_order_support.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator order support fixture:",result.stderr[-1200:],flush=True)
+        check("Operator support filters exact orders and preserves authorization and pagination",result.returncode==0)
+        result=finish(start(migrations,174))
+        check("v174 installs indexed latest-message lookup",result[0]==0 and version()=="174")
+        with (SOURCE.parent/"tests/operator_order_support.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator order support lookup fixture:",result.stderr[-1200:],flush=True)
+        check("Indexed support lookup matches the general queue for every state and cursor",result.returncode==0)
+        result=finish(start(migrations,175))
+        check("v175 installs immutable Operator order item projection",result[0]==0 and version()=="175")
+        with (SOURCE.parent/"tests/operator_order_items.sql").open() as fixture:
+            result=sp.run(["docker","exec","-i",name,"psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"],stdin=fixture,capture_output=True,text=True,timeout=60)
+        if result.returncode: print("Operator order items fixture:",result.stderr[-1200:],flush=True)
+        check("Operator order items preserve purchase snapshots and exclude private fields",result.returncode==0)
+        # Observe acceptance waiting on a concurrent availability change.
+        sql("""INSERT INTO identity.people(id) VALUES (96611),(96612),(96613);
+            INSERT INTO identity.identity_links(provider_subject,person_id) VALUES
+              ('96611000-0000-4000-8000-000000000001',96611),
+              ('96612000-0000-4000-8000-000000000001',96612),
+              ('96613000-0000-4000-8000-000000000001',96613);
+            INSERT INTO operators.operators(id,person_id,state) VALUES (96613,96613,'active');
+            INSERT INTO fulfillment.captains(person_id,active,available_until) VALUES (96612,true,now()+interval '1 hour')""")
+        customer="'96611000-0000-4000-8000-000000000001'::uuid"
+        captain="'96612000-0000-4000-8000-000000000001'::uuid"
+        operator="'96613000-0000-4000-8000-000000000001'::uuid"
+        city=sql(f"SELECT geography.create_city({operator},'YE','Concurrency fixture')")
+        area=sql(f"SELECT geography.create_service_area({operator},{city},'Concurrency area')")
+        ride_id=int(json.loads(sql(f"SELECT mobility.request_ride({customer},{area},'pickup',{area},'dropoff','economy')"))["id"])
+        parcel_id=int(json.loads(sql(f"SELECT logistics.create_parcel_request({customer},{area},'pickup',{area},'dropoff','recipient','parcel')"))["id"])
+        sql(f"SELECT logistics.operator_update_parcel({parcel_id},1,'quoted',100,'YER','')")
+        psql=["docker","exec","-i","-e","PGAPPNAME=bthwani-availability-stop",name,"psql","-Xq","-v","ON_ERROR_STOP=1","-U","postgres","-d","stores"]
+        stopping=sp.Popen(psql,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+        accepting=None
+        try:
+            stopping.stdin.write(f"BEGIN; SELECT fulfillment.set_availability({captain},1,0);\n")
+            stopping.stdin.flush()
+            wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='bthwani-availability-stop' AND state='idle in transaction'")=="1")
+            assertion=f"""DO $test$ BEGIN
+              BEGIN PERFORM mobility.captain_transition_ride({captain},{ride_id},1,'accept');
+                RAISE EXCEPTION 'ride accepted after stop'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+              BEGIN PERFORM logistics.captain_transition_parcel({captain},{parcel_id},2,'accept');
+                RAISE EXCEPTION 'parcel accepted after stop'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+            END $test$;"""
+            accept_command=psql.copy()
+            accept_command[4]="PGAPPNAME=bthwani-availability-accept"
+            accepting=sp.Popen([*accept_command,"-c",assertion],stdout=sp.PIPE,stderr=sp.PIPE,text=True)
+            wait(lambda:sql("SELECT count(*) FROM pg_stat_activity WHERE application_name='bthwani-availability-accept' AND wait_event_type='Lock'")=="1")
+            stopping.communicate("COMMIT;\n\\q\n",timeout=10)
+            accepting.communicate(timeout=10)
+            check("Concurrent stop serializes against ride and parcel acceptance",stopping.returncode==0 and accepting.returncode==0)
+            check("Rejected concurrent acceptances leave both offers unassigned",
+                  sql(f"SELECT status='requested' FROM mobility.rides WHERE id={ride_id}")=="t" and
+                  sql(f"SELECT status='quoted' FROM logistics.parcel_requests WHERE id={parcel_id}")=="t")
+        finally:
+            for process in (stopping,accepting):
+                if process and process.poll() is None:
+                    process.kill()
+                    process.communicate()
         latest=int(version())
         probe1,probe2=latest+1,latest+2
         # A slow transactional migration makes the contention window observable.

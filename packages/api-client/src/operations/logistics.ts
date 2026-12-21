@@ -1,13 +1,16 @@
 import type { ClientContext } from "../client-context";
 import type {
+  CaptainParcel,
+  CaptainParcelOffer,
   CancelParcelInput,
   CreateParcelRequestInput,
   ParcelRequest,
   Session,
+  TransitionCaptainParcelInput,
   UpdateOperatorParcelInput,
 } from "../contracts";
 import { ServiceError } from "../service-error";
-import { isNonNilUuid, storeId } from "../validation/primitives";
+import { isNonNilUuid, storeId, validOptionalPrice } from "../validation/primitives";
 
 const statuses = new Set([
   "requested",
@@ -17,6 +20,27 @@ const statuses = new Set([
   "delivered",
   "cancelled",
 ]);
+const captainActions = new Set(["accept", "pickup", "deliver"]);
+function validQuoteExpiry(value:unknown):boolean {
+  return value===undefined||value===null||typeof value==="string"&&Number.isFinite(Date.parse(value));
+}
+
+function parseCaptainParcel(value: unknown): CaptainParcel {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new ServiceError(503);
+  const r = value as Record<string, unknown>;
+  if (r.status !== "quoted") {
+    if (!storeId(r.captainPersonId)) throw new ServiceError(503);
+    return parseParcel(value);
+  }
+  const keys = new Set(["id","status","revision","pickupAreaId","dropoffAreaId","pickupAreaName","dropoffAreaName","quoteMinor","quoteCurrency","quoteExpiresAt","createdAt","updatedAt"]);
+  if (Object.keys(r).some(key => !keys.has(key)) || !storeId(r.id) || !storeId(r.revision) ||
+    !storeId(r.pickupAreaId) || !storeId(r.dropoffAreaId) ||
+    !(r.pickupAreaName === null || typeof r.pickupAreaName === "string") ||
+    !(r.dropoffAreaName === null || typeof r.dropoffAreaName === "string") ||
+    !validOptionalPrice(r.quoteMinor,r.quoteCurrency) || !validQuoteExpiry(r.quoteExpiresAt) || r.quoteMinor === null || r.quoteMinor === undefined ||
+    typeof r.createdAt !== "string" || typeof r.updatedAt !== "string") throw new ServiceError(503);
+  return value as CaptainParcelOffer;
+}
 
 function parseParcel(value: unknown): ParcelRequest {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -26,8 +50,10 @@ function parseParcel(value: unknown): ParcelRequest {
   if (
     !storeId(r.id) ||
     !storeId(r.customerPersonId) ||
+    (r.captainPersonId !== undefined && r.captainPersonId !== null && !storeId(r.captainPersonId)) ||
     !storeId(r.pickupAreaId) ||
     !storeId(r.dropoffAreaId) ||
+    (r.quoteApproved !== undefined && typeof r.quoteApproved !== "boolean") ||
     !storeId(r.revision) ||
     typeof r.pickupAddress !== "string" ||
     typeof r.dropoffAddress !== "string" ||
@@ -35,6 +61,9 @@ function parseParcel(value: unknown): ParcelRequest {
     typeof r.parcelDescription !== "string" ||
     typeof r.status !== "string" ||
     !statuses.has(r.status) ||
+    !validOptionalPrice(r.quoteMinor, r.quoteCurrency) ||
+    !validQuoteExpiry(r.quoteExpiresAt) ||
+    (r.status === "quoted" && (r.quoteMinor === null || r.quoteMinor === undefined)) ||
     typeof r.operatorNote !== "string" ||
     typeof r.createdAt !== "string" ||
     typeof r.updatedAt !== "string"
@@ -80,6 +109,17 @@ export function logisticsOperations(context: ClientContext) {
         if (!r.response.ok) throw new ServiceError(r.response.status);
         return parseParcel(r.data);
       }),
+    approveCustomerParcelQuote: (s: Session, id: number, revision: number) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(revision)) throw new ServiceError(400);
+        const r = await api.POST("/logistics/parcels/{id}/approve-quote", {
+          signal, headers: writeHeaders(s), params: { path: { id } }, body: { revision },
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || receipt.quoteApproved !== true || receipt.revision <= revision) throw new ServiceError(503);
+        return receipt;
+      }),
     cancelCustomerParcel: (s: Session, id: number, body: CancelParcelInput) =>
       bounded(async (signal): Promise<ParcelRequest> => {
         if (!storeId(id) || !storeId(body.revision)) throw new ServiceError(400);
@@ -90,7 +130,9 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
     operatorParcels: (s: Session) =>
       bounded(async (signal): Promise<ParcelRequest[]> => {
@@ -108,6 +150,7 @@ export function logisticsOperations(context: ClientContext) {
         if (body.status === "quoted" && (body.quoteMinor === null || body.quoteMinor === undefined || !body.quoteCurrency)) {
           throw new ServiceError(400);
         }
+        if (!validQuoteExpiry(body.quoteExpiresAt) || body.quoteExpiresAt && body.status !== "quoted") throw new ServiceError(400);
         const r = await api.POST("/operator/logistics/parcels/{id}/status", {
           signal,
           headers: headers(s),
@@ -115,7 +158,33 @@ export function logisticsOperations(context: ClientContext) {
           body,
         });
         if (!r.response.ok) throw new ServiceError(r.response.status);
-        return parseParcel(r.data);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id || (receipt.quoteExpiresAt ? Date.parse(receipt.quoteExpiresAt) : null) !==
+          (body.quoteExpiresAt ? Date.parse(body.quoteExpiresAt) : null)) throw new ServiceError(503);
+        return receipt;
+      }),
+    captainParcels: (s: Session) =>
+      bounded(async (signal): Promise<CaptainParcel[]> => {
+        const r = await api.GET("/captain/parcels", { signal, headers: headers(s) });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        if (!Array.isArray(r.data)) throw new ServiceError(503);
+        return r.data.map(parseCaptainParcel);
+      }),
+    transitionCaptainParcel: (s: Session, id: number, body: TransitionCaptainParcelInput) =>
+      bounded(async (signal): Promise<ParcelRequest> => {
+        if (!storeId(id) || !storeId(body.revision) || !captainActions.has(body.action)) {
+          throw new ServiceError(400);
+        }
+        const r = await api.POST("/captain/parcels/{id}/transition", {
+          signal,
+          headers: headers(s),
+          params: { path: { id } },
+          body,
+        });
+        if (!r.response.ok) throw new ServiceError(r.response.status);
+        const receipt = parseParcel(r.data);
+        if (receipt.id !== id) throw new ServiceError(503);
+        return receipt;
       }),
   };
 }

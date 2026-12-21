@@ -69,7 +69,7 @@ async function verify(){
   await pending.waitFor();
   assert.deepEqual(await (await context.request.get(url+'/me')).json(),{...person,merchantState:'pending'});
   assert.equal(await page.getByText('إنشاء مسودة',{exact:true}).count(),0);
-  await page.reload();
+  await coverage.checkpoint(page);await page.reload();
   await pending.waitFor();
   await account.click();
   await page.getByRole('button',{name:'تسجيل الخروج',exact:true}).click();

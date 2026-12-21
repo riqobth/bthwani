@@ -1,0 +1,85 @@
+import type {ClientContext} from '../client-context';
+import type {Session,StoreMarketingCampaign,OperatorMarketingCampaign,FeaturedMarketingCampaign,MarketingResults,MarketingDays,CreateMarketingCampaignInput,SetMarketingCampaignStateInput} from '../contracts';
+import {ServiceError} from '../service-error';
+import {record,storeId} from '../validation/primitives';
+
+const validTime=(v:unknown)=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+function campaign(v:unknown):StoreMarketingCampaign {
+ if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||!storeId(v.couponId)||!storeId(v.revision)||
+  typeof v.title!=='string'||!v.title.length||v.title.length>80||!validTime(v.startsAt)||!validTime(v.endsAt)||
+  Date.parse(String(v.endsAt))<=Date.parse(String(v.startsAt))||typeof v.enabled!=='boolean'||
+  typeof v.platformOptIn!=='boolean'||typeof v.featured!=='boolean'||v.featured&&!v.platformOptIn)throw new ServiceError(503);
+ return v as StoreMarketingCampaign;
+}
+function operatorCampaign(v:unknown):OperatorMarketingCampaign {
+ const c=campaign(v);
+ if(!record(v)||typeof v.storeName!=='string'||!v.storeName.length)throw new ServiceError(503);
+ return {...c,storeName:v.storeName};
+}
+function featured(v:unknown):FeaturedMarketingCampaign {
+ if(!record(v)||!storeId(v.id)||!storeId(v.storeId)||typeof v.storeName!=='string'||!v.storeName.length||
+  typeof v.title!=='string'||!v.title.length||typeof v.code!=='string'||!/^[A-Z0-9_-]{3,32}$/.test(v.code))throw new ServiceError(503);
+ return v as FeaturedMarketingCampaign;
+}
+function results(v:unknown,days:MarketingDays):MarketingResults {
+ if(!record(v)||v.days!==days||!validTime(v.from)||!validTime(v.until)||
+  Date.parse(String(v.until))-Date.parse(String(v.from))!==days*86400000||!Array.isArray(v.rows)||
+  !v.rows.every(r=>record(r)&&storeId(r.campaignId)&&typeof r.currency==='string'&&/^[A-Z]{3}$/.test(r.currency)&&
+   [r.completedOrders,r.salesMinor,r.discountMinor].every(n=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0)))throw new ServiceError(503);
+ return v as MarketingResults;
+}
+function list<T>(v:unknown,parse:(item:unknown)=>T):T[] {
+ if(!Array.isArray(v))throw new ServiceError(503);
+ return v.map(parse);
+}
+export function marketingOperations({api,headers,bounded}:ClientContext) {
+ const id=(n:number)=>{if(!storeId(n))throw new ServiceError(400)};
+ const period=(d:MarketingDays)=>{if(d!==7&&d!==30)throw new ServiceError(400)};
+ return {
+  storeCampaigns:(s:Session,n:number)=>bounded(async signal=>{
+   id(n);const r=await api.GET('/stores/{id}/marketing/campaigns',{signal,headers:headers(s),params:{path:{id:n}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const rows=list(r.data,campaign);if(rows.some(c=>c.storeId!==n))throw new ServiceError(503);return rows;
+  }),
+  createStoreCampaign:(s:Session,n:number,body:CreateMarketingCampaignInput)=>bounded(async signal=>{
+   id(n);id(body.couponId);
+   const r=await api.POST('/stores/{id}/marketing/campaigns',{signal,headers:headers(s),params:{path:{id:n}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=campaign(r.data);if(c.storeId!==n||c.couponId!==body.couponId)throw new ServiceError(503);return c;
+  }),
+  setStoreCampaign:(s:Session,n:number,campaignId:number,body:SetMarketingCampaignStateInput)=>bounded(async signal=>{
+   id(n);id(campaignId);id(body.revision);
+   const r=await api.POST('/stores/{id}/marketing/campaigns/{campaignId}/state',{signal,headers:headers(s),params:{path:{id:n,campaignId}},body});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=campaign(r.data);if(c.storeId!==n||c.id!==campaignId||c.revision!==body.revision+1)throw new ServiceError(503);return c;
+  }),
+  operatorCampaigns:(s:Session)=>bounded(async signal=>{
+   const r=await api.GET('/operator/marketing/campaigns',{signal,headers:headers(s)});
+   if(!r.response.ok)throw new ServiceError(r.response.status);return list(r.data,operatorCampaign);
+  }),
+  featureCampaign:(s:Session,campaignId:number,revision:number,isFeatured:boolean)=>bounded(async signal=>{
+   id(campaignId);id(revision);
+   const r=await api.POST('/operator/marketing/campaigns/{campaignId}/feature',{signal,headers:headers(s),params:{path:{campaignId}},body:{revision,featured:isFeatured}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const c=campaign(r.data);if(c.id!==campaignId||c.revision!==revision+1)throw new ServiceError(503);return c;
+  }),
+  storeMarketingResults:(s:Session,n:number,days:MarketingDays)=>bounded(async signal=>{
+   id(n);period(days);
+   const r=await api.GET('/stores/{id}/marketing/results',{signal,headers:headers(s),params:{path:{id:n},query:{days}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+  }),
+  operatorMarketingResults:(s:Session,days:MarketingDays)=>bounded(async signal=>{
+   period(days);const r=await api.GET('/operator/marketing/results',{signal,headers:headers(s),params:{query:{days}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);return results(r.data,days);
+  }),
+  featuredCampaigns:()=>bounded(async signal=>{
+   const r=await api.GET('/public/marketing/campaigns',{signal});
+   if(!r.response.ok)throw new ServiceError(r.response.status);return list(r.data,featured);
+  }),
+  publicStoreCampaigns:(n:number)=>bounded(async signal=>{
+   id(n);const r=await api.GET('/public/stores/{id}/marketing/campaigns',{signal,params:{path:{id:n}}});
+   if(!r.response.ok)throw new ServiceError(r.response.status);
+   const rows=list(r.data,featured);if(rows.some(c=>c.storeId!==n))throw new ServiceError(503);return rows;
+  }),
+ };
+}

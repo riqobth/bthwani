@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Card, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Button, Card, Empty, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
   ServiceError,
   formatMoney,
   parseIntegerInput,
+  parcelQuoteTimeInput,
+  parcelQuoteTimeInstant,
+  parcelQuoteTimeLabel,
   type ParcelRequest,
   type ParcelStatus,
   type Session,
@@ -24,9 +27,6 @@ const statusMeta: Record<ParcelStatus, { label: string; color: string }> = {
 
 const statusOptions: { label: string; value: UpdateOperatorParcelInput["status"] }[] = [
   { label: "تم التسعير", value: "quoted" },
-  { label: "مقبول", value: "accepted" },
-  { label: "في الطريق", value: "in_transit" },
-  { label: "تم التسليم", value: "delivered" },
   { label: "ملغي", value: "cancelled" },
 ];
 
@@ -39,6 +39,7 @@ type Props = {
 
 export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }: Props) {
   const [rows, setRows] = useState<ParcelRequest[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | ParcelStatus>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ParcelRequest | null>(null);
@@ -46,6 +47,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   const [quoteInput, setQuoteInput] = useState("");
   const [currencyInput, setCurrencyInput] = useState("YER");
   const [noteInput, setNoteInput] = useState("");
+  const [expiryInput, setExpiryInput] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async (message: string | null = null) => {
@@ -76,16 +78,18 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
   }, [load]);
 
   function openEdit(row: ParcelRequest) {
+    setError(null);
     setEditing(row);
-    setNextStatus(row.status === "requested" ? "quoted" : row.status === "quoted" ? "accepted" : row.status === "accepted" ? "in_transit" : "delivered");
+    setNextStatus("quoted");
     setQuoteInput(row.quoteMinor !== null && row.quoteMinor !== undefined ? String(row.quoteMinor) : "");
     setCurrencyInput(row.quoteCurrency ?? "YER");
     setNoteInput(row.operatorNote ?? "");
+    setExpiryInput(parcelQuoteTimeInput(row.quoteExpiresAt));
   }
 
   async function saveUpdate() {
     if (!editing) return;
-    const trimmedQuote = quoteInput.trim();
+    const trimmedQuote = nextStatus === "quoted" ? quoteInput.trim() : "";
     const parsedQuote = trimmedQuote ? parseIntegerInput(trimmedQuote, 0, Number.MAX_SAFE_INTEGER) : null;
     if (nextStatus === "quoted" && parsedQuote === null) {
       setError("أدخل قيمة عرض سعر صالحة.");
@@ -94,6 +98,11 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     const curr = trimmedQuote ? currencyInput.trim().toUpperCase() : null;
     if (trimmedQuote && (!curr || !/^[A-Z]{3}$/.test(curr))) {
       setError("أدخل رمز عملة من 3 أحرف كبيرة مثل YER.");
+      return;
+    }
+    const expiresAt=nextStatus==="quoted"&&expiryInput?parcelQuoteTimeInstant(expiryInput):null;
+    if(nextStatus==="quoted"&&expiryInput&&(!expiresAt||Date.parse(expiresAt)<=Date.now())){
+      setError("اختر موعد انتهاء لاحقًا بتوقيت اليمن.");
       return;
     }
     setSaving(true);
@@ -105,6 +114,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         quoteMinor: parsedQuote,
         quoteCurrency: curr,
         operatorNote: noteInput.trim(),
+        ...(expiresAt?{quoteExpiresAt:expiresAt}:{}),
       });
       setRows((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
       setEditing(null);
@@ -119,6 +129,25 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       setSaving(false);
     }
   }
+
+  const counts = useMemo(() => {
+    const out: Record<"all" | ParcelStatus, number> = {
+      all: rows.length,
+      requested: 0,
+      quoted: 0,
+      accepted: 0,
+      in_transit: 0,
+      delivered: 0,
+      cancelled: 0,
+    };
+    for (const row of rows) out[row.status] += 1;
+    return out;
+  }, [rows]);
+
+  const visibleRows = useMemo(
+    () => (statusFilter === "all" ? rows : rows.filter((row) => row.status === statusFilter)),
+    [rows, statusFilter],
+  );
 
   const columns: ColumnsType<ParcelRequest> = [
     {
@@ -154,10 +183,20 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
     {
       title: "عرض السعر",
       key: "quote",
+      render: (_, row) => row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency
+        ? <Space orientation="vertical" size={0}>{formatMoney(row.quoteMinor, row.quoteCurrency)}
+          {row.quoteExpiresAt?<Typography.Text type="secondary">ينتهي {parcelQuoteTimeLabel(row.quoteExpiresAt)}</Typography.Text>:null}
+          </Space> : "—",
+    },
+    {
+      title: "الكابتن",
+      key: "captain",
       render: (_, row) =>
-        row.quoteMinor !== null && row.quoteMinor !== undefined && row.quoteCurrency
-          ? formatMoney(row.quoteMinor, row.quoteCurrency)
-          : "—",
+        row.captainPersonId ? (
+          <Tag color="processing">{`كابتن #${row.captainPersonId}`}</Tag>
+        ) : (
+          <Typography.Text type="secondary">غير مسند</Typography.Text>
+        ),
     },
     {
       title: "الحالة",
@@ -168,7 +207,7 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       title: "الإجراء",
       key: "action",
       render: (_, row) => (
-        <Button size="small" disabled={row.status === "delivered" || row.status === "cancelled"} onClick={() => openEdit(row)}>
+        <Button size="small" disabled={row.status !== "requested" && row.status !== "quoted"} onClick={() => openEdit(row)}>
           تسعير / تحديث
         </Button>
       ),
@@ -185,15 +224,28 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
       }
     >
       <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-        {error ? <Alert type="warning" showIcon title={error} /> : null}
+        {error&&!editing ? <Alert type="warning" showIcon title={error} /> : null}
+        <Segmented
+          value={statusFilter}
+          onChange={(value) => setStatusFilter(value as "all" | ParcelStatus)}
+          options={[
+            { value: "all", label: `الكل (${counts.all})` },
+            { value: "requested", label: `جديد (${counts.requested})` },
+            { value: "quoted", label: `مسعّر (${counts.quoted})` },
+            { value: "accepted", label: `مقبول (${counts.accepted})` },
+            { value: "in_transit", label: `في الطريق (${counts.in_transit})` },
+            { value: "delivered", label: `مسلّم (${counts.delivered})` },
+            { value: "cancelled", label: `ملغي (${counts.cancelled})` },
+          ]}
+        />
         <Table
           rowKey="id"
           columns={columns}
-          dataSource={rows}
+          dataSource={visibleRows}
           loading={loading}
-          scroll={{ x: 760 }}
+          scroll={{ x: 840 }}
           pagination={{ pageSize: 10, hideOnSinglePage: true }}
-          locale={{ emptyText: <Empty description="لا توجد طلبات طرود مستقلة بعد" /> }}
+          locale={{ emptyText: <Empty description={statusFilter === "all" ? "لا توجد طلبات طرود مستقلة بعد" : "لا توجد طرود بهذه الحالة"} /> }}
         />
       </Space>
       <Modal
@@ -206,9 +258,14 @@ export function LogisticsPanel({ client, session, onUnauthorized, onForbidden }:
         onOk={() => void saveUpdate()}
       >
         <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+          {error?<Alert type="warning" showIcon title={error}/>:null}
           <Select style={{ width: "100%" }} value={nextStatus} onChange={setNextStatus} options={statusOptions} />
-          <Input placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
-          <Input placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <Input disabled={nextStatus !== "quoted"} placeholder="قيمة عرض السعر بالوحدة الصغرى (إلزامي عند التسعير)" value={quoteInput} onChange={(e) => setQuoteInput(e.target.value)} />
+          <Input disabled={nextStatus !== "quoted"} placeholder="العملة (مثل YER)" maxLength={3} value={currencyInput} onChange={(e) => setCurrencyInput(e.target.value)} />
+          <label htmlFor="parcel-quote-expiry">انتهاء العرض اختياريًا بتوقيت اليمن
+            <Input id="parcel-quote-expiry" type="datetime-local" dir="ltr" disabled={nextStatus!=="quoted"} value={expiryInput}
+              onChange={e=>setExpiryInput(e.target.value)} />
+          </label>
           <Input.TextArea rows={3} maxLength={240} placeholder="ملاحظة تشغيلية للعميل" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} />
         </Space>
       </Modal>

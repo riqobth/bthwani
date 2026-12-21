@@ -21,6 +21,11 @@ export function catalogPage(items:readonly CatalogItem[],page:number,selectedId?
  return {index,count,items:items.slice(index*catalogPageSize,(index+1)*catalogPageSize)};
 }
 
+// The catalog owner supplies the stock signal with the current offer.
+export function catalogNeedingStockReview(items:readonly CatalogItem[]){
+ return items.filter(item=>item.stockAttention!==undefined);
+}
+
 export type CatalogOrder='original'|'name'|'quantity';
 const catalogCollator=new Intl.Collator('ar',{numeric:true,sensitivity:'base'});
 export function orderCatalog(items:readonly CatalogItem[],order:CatalogOrder){

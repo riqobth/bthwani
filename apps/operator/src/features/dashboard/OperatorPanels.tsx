@@ -1,35 +1,70 @@
-import {AppearanceEditor} from '../appearance/AppearanceEditor';
-import {PlatformAnalyticsPanel} from '../analytics/PlatformAnalyticsPanel';
-import {PromotionsPanel} from '../promotions/PromotionsPanel';
-import {FleetPanel} from '../fleet/FleetPanel';
-import {LogisticsPanel} from '../logistics/LogisticsPanel';
-import {MobilityPanel} from '../mobility/MobilityPanel';
+import { Component, lazy, Suspense, type ReactNode } from "react";
+
 import type {
   Session,
   StoreSubmission,
   productClient,
 } from "@bthwani/api-client";
-import { Tabs } from "antd";
+import { Alert, Button, Space, Spin, Tabs } from "antd";
 import { OperationsOverview } from "./OperationsOverview";
-import { PasswordPanel } from "../auth/PasswordPanel";
-import { CaptainAdmissionPanel } from "../captains/CaptainAdmissionPanel";
-import { LedgerOverviewPanel } from "../finance/LedgerOverviewPanel";
-import { ReturnPaymentEvidencePanel } from "../finance/ReturnPaymentEvidencePanel";
-import { WalletCreditPanel } from "../finance/WalletCreditPanel";
-import { ServiceAreaPanel } from "../geography/ServiceAreaPanel";
-import { MerchantAdmissionPanel } from "../merchants/MerchantAdmissionPanel";
-import { PoliciesPanel } from "../policies/PoliciesPanel";
-import { SupportPanel } from "../support/SupportPanel";
-import { StoreReviewModeration } from "../stores/StoreReviewModeration";
-import { StoreReviewQueue } from "../stores/StoreReviewQueue";
+
+// Load each workspace when it is first opened. Tabs retain visited panels.
+const SharedCataloguePanel = lazy(() => import("../catalog/SharedCataloguePanel").then(module => ({ default: module.SharedCataloguePanel })));
+const AppearanceEditor = lazy(() => import("../appearance/AppearanceEditor").then(module => ({ default: module.AppearanceEditor })));
+const BannersPanel = lazy(() => import("../content/BannersPanel").then(module => ({ default: module.BannersPanel })));
+const PlatformAnalyticsPanel = lazy(() => import("../analytics/PlatformAnalyticsPanel").then(module => ({ default: module.PlatformAnalyticsPanel })));
+const MarketingPanel = lazy(() => import("../promotions/MarketingPanel").then(module => ({ default: module.MarketingPanel })));
+const MarketingOverview = lazy(() => import("../promotions/MarketingOverview").then(module => ({ default: module.MarketingOverview })));
+const OrderMonitor = lazy(() => import("../orders/OrderMonitor").then(module => ({default:module.OrderMonitor})));
+const PromotionsPanel = lazy(() => import("../promotions/PromotionsPanel").then(module => ({ default: module.PromotionsPanel })));
+const FleetPanel = lazy(() => import("../fleet/FleetPanel").then(module => ({ default: module.FleetPanel })));
+const LogisticsPanel = lazy(() => import("../logistics/LogisticsPanel").then(module => ({ default: module.LogisticsPanel })));
+const MobilityPanel = lazy(() => import("../mobility/MobilityPanel").then(module => ({ default: module.MobilityPanel })));
+const PasswordPanel = lazy(() => import("../auth/PasswordPanel").then(module => ({ default: module.PasswordPanel })));
+const CaptainAdmissionPanel = lazy(() => import("../captains/CaptainAdmissionPanel").then(module => ({ default: module.CaptainAdmissionPanel })));
+const LedgerOverviewPanel = lazy(() => import("../finance/LedgerOverviewPanel").then(module => ({ default: module.LedgerOverviewPanel })));
+const ReturnPaymentEvidencePanel = lazy(() => import("../finance/ReturnPaymentEvidencePanel").then(module => ({ default: module.ReturnPaymentEvidencePanel })));
+const WalletCreditPanel = lazy(() => import("../finance/WalletCreditPanel").then(module => ({ default: module.WalletCreditPanel })));
+const ServiceAreaPanel = lazy(() => import("../geography/ServiceAreaPanel").then(module => ({ default: module.ServiceAreaPanel })));
+const MerchantAdmissionPanel = lazy(() => import("../merchants/MerchantAdmissionPanel").then(module => ({ default: module.MerchantAdmissionPanel })));
+const PoliciesPanel = lazy(() => import("../policies/PoliciesPanel").then(module => ({ default: module.PoliciesPanel })));
+const SupportPanel = lazy(() => import("../support/SupportPanel").then(module => ({ default: module.SupportPanel })));
+const StoreReviewModeration = lazy(() => import("../stores/StoreReviewModeration").then(module => ({ default: module.StoreReviewModeration })));
+const StoreReviewQueue = lazy(() => import("../stores/StoreReviewQueue").then(module => ({ default: module.StoreReviewQueue })));
+
+// A failed workspace download can occur after deployment or a connection
+// interruption. Keep navigation available and offer an explicit reload.
+class WorkspaceBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed) return (
+      <Alert type="warning" showIcon title="تعذر فتح مساحة العمل"
+        description={<Space orientation="vertical">
+          <span>تحقق من الاتصال. قد تؤدي إعادة تحميل الصفحة إلى فقدان التعديلات غير المحفوظة.</span>
+          <Button onClick={() => window.location.reload()}>إعادة تحميل الصفحة</Button>
+        </Space>} />
+    );
+    return this.props.children;
+  }
+}
 
 const BROWSER_SESSION: Session = { mode: "browser" };
 export const sectionDescriptions: Record<string,string> = {
+ "order-monitor":"ابحث في طلبات المتاجر وتابع حالتها وبياناتها التشغيلية.",
+ "dispatch-monitor":"تابع مراحل التوصيل والكباتن المسندة إليهم الطلبات.",
+ 'marketing-overview':"تابع الحملات الجارية والمجدولة ونتائج استخدام العروض.",
  appearance:"أدر مظهر التطبيقات وجميع المتاجر أو متجر محدد من مكان واحد.",
  overview:"متابعة قوائم المراجعة والوصول إلى أدوات التشغيل.",
  analytics:"مؤشرات المنصة المباشرة وحركة الطلبات والمبيعات المكتملة من مصادرها المعتمدة.",
+ catalog:"إدارة هوية المنتجات المشتركة ومتغيراتها للمتاجر.",
+ "marketing-campaigns":"إدارة ظهور الحملات التي سمح بها التجار في المنصة.",
+ "marketing-results":"متابعة نتائج الطلبات المرتبطة بكوبونات الحملات.",
  promotions:"متابعة كوبونات المتاجر المفعّلة بتمويل التاجر للقراءة فقط.",
   security:"إدارة كلمة المرور والجلسات النشطة لحسابك.",
+  "content-banners":"إدارة لافتات الواجهة المنشورة في الصفحة الرئيسية لتطبيق العميل.",
   "content-reviews":"راجع النصوص المقدمة قبل إتاحتها لزوار المتاجر.",
   support:"تابع حالات الدعم واقرأ تفاصيل الطلب قبل الرد أو التصعيد.",
   stores:"راجع طلبات نشر المتاجر وحدد طريقة ظهورها أو أعدها للتعديل.",
@@ -48,9 +83,13 @@ type Props = {
   client: ReturnType<typeof productClient>;
   submissions: StoreSubmission[];
   loadingQueue: boolean;
+  queueFailed: boolean;
   activeKey: string;
   storeTarget?: {id:number};
   storeReviewTarget?: number;
+  storeReviewNavigationKey: string;
+  ledgerOrderId?: number;
+  captainTarget?: number;
   supportTarget?: number;
   onNavigate: (key:string,targetId?:number)=>void;
   onReload: () => Promise<void>;
@@ -61,9 +100,13 @@ export function OperatorPanels({
   client,
   submissions,
   loadingQueue,
+  queueFailed,
   activeKey,
   storeTarget,
   storeReviewTarget,
+  storeReviewNavigationKey,
+  ledgerOrderId,
+  captainTarget,
   supportTarget,
   onNavigate,
   onReload,
@@ -75,22 +118,31 @@ export function OperatorPanels({
     <Tabs
         activeKey={activeKey} onChange={onNavigate} tabBarStyle={{display:"none"}}
         items={[
-          {key:"overview",label:"مركز العمليات",children:<OperationsOverview storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} onNavigate={onNavigate} onReload={loadQueue}/>},
+          {key:"overview",label:"الرئيسية",children:<OperationsOverview active={activeKey==="overview"} onUnauthorized={onUnauthorized} storeTarget={storeTarget} client={client} submissions={submissions} loading={loadingQueue} queueFailed={queueFailed} onNavigate={onNavigate} onReload={loadQueue}/>},
           {key:"analytics",label:"التحليلات",children:<PlatformAnalyticsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"appearance",label:"محرر المظهر",children:<AppearanceEditor client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"catalog",label:"كتالوج المنتجات",children:<SharedCataloguePanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-campaigns",label:"حملات المنصة",children:<MarketingPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-overview",label:"نظرة عامة على التسويق",children:<MarketingOverview client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized}/>},
+          {key:"order-monitor",label:"متابعة الطلبات",children:<OrderMonitor mode="orders" active={activeKey==="order-monitor"} client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"dispatch-monitor",label:"متابعة التوصيل",children:<OrderMonitor mode="dispatch" active={activeKey==="dispatch-monitor"} client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"marketing-results",label:"نتائج التسويق",children:<MarketingPanel resultsOnly client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"promotions",label:"العروض والكوبونات",children:<PromotionsPanel client={client} session={BROWSER_SESSION} onNavigate={onNavigate} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
           {key:"security",label:"أمان الحساب",children:<PasswordPanel client={client} session={BROWSER_SESSION}/>},
-          {key:"content-reviews",label:"مراجعات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
-          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue}/>},
+          {key:"content-banners",label:"لافتات الواجهة",children:<BannersPanel client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"content-reviews",label:"تقييمات المتاجر",children:<StoreReviewModeration client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>},
+          {key:"support",label:"دعم الطلبات",children:<SupportPanel initialCaseId={supportTarget} client={client} session={BROWSER_SESSION} onUnauthorized={onUnauthorized} onForbidden={onForbidden} onSupportChanged={loadQueue} onOpenOrder={id=>onNavigate('order-monitor',id)}/>},
           {
             key: "stores",
-            label: "مراجعة المتاجر",
+            label: "اعتماد المتاجر",
             children: (
               <StoreReviewQueue
+                key={storeReviewTarget===undefined?'all-stores':storeReviewNavigationKey}
                 client={client}
                 session={BROWSER_SESSION}
                 submissions={submissions}
                 loading={loadingQueue}
+                failed={queueFailed}
                 initialStoreId={storeReviewTarget}
                 onClearStoreFilter={() => onNavigate("stores")}
                 onReload={loadQueue}
@@ -113,7 +165,7 @@ export function OperatorPanels({
           },
           {
             key: "merchants",
-            label: "إدارة التجار",
+            label: "حسابات التجار",
             children: (
               <MerchantAdmissionPanel
                 client={client}
@@ -130,6 +182,8 @@ export function OperatorPanels({
               <CaptainAdmissionPanel
                 client={client}
                 session={BROWSER_SESSION}
+                personId={captainTarget}
+                onClearTarget={()=>onNavigate('captains')}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -179,6 +233,8 @@ export function OperatorPanels({
               <LedgerOverviewPanel
                 client={client}
                 session={BROWSER_SESSION}
+                active={activeKey==="ledger"}
+                orderId={ledgerOrderId}
                 onUnauthorized={onUnauthorized}
                 onForbidden={onForbidden}
               />
@@ -223,7 +279,11 @@ export function OperatorPanels({
           },
         ].map(item=>({...item,children:
           <div style={{display:"flex",flexDirection:"column",gap:16,minWidth:0}}>
-            {item.children}
+            <WorkspaceBoundary>
+              <Suspense fallback={<div role="status" aria-label="جارٍ تحميل مساحة العمل"><Spin size="large" /></div>}>
+                {item.children}
+              </Suspense>
+            </WorkspaceBoundary>
           </div>
         }))}
       />

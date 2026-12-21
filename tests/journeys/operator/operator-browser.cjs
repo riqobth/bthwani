@@ -49,26 +49,27 @@ async function verify() {
   if(process.argv[2]==='--store-shortcut'){
    const page=await openOperatorApp(operatorCreds);
    const {storeIds:[selected,other],name,city}=nonOperatorCreds;
-   const search=page.getByLabel('البحث في الأقسام والمتاجر وحالات الدعم',{exact:true});
-   const list=page.getByLabel('البحث في القائمة',{exact:true});
+   const search=page.getByLabel('البحث في الأقسام والمتاجر والحملات وحالات الدعم',{exact:true});
+   const list=page.getByLabel('البحث في قائمة مراجعة المتاجر',{exact:true});
    const localized=String(selected).replace(/[0-9]/g,digit=>'٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
    const choose=async()=>{
     await search.fill(localized);
     await page.getByText(name+' · '+city+' · #'+selected,{exact:true}).click();
-    await page.getByRole('row').filter({has:page.getByText('#'+selected,{exact:true})}).waitFor();
-    assert.equal(await list.inputValue(),String(selected));
-    assert.equal(await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).count(),0);
+    await page.getByRole('row').filter({has:page.getByRole('cell',{name:String(selected),exact:true})}).waitFor();
+    await page.getByText(`تصفية على طلب المتجر رقم #${selected}`,{exact:true}).waitFor();
+    assert.equal(await list.inputValue(),'');
+    assert.equal(await page.getByRole('row').filter({has:page.getByRole('cell',{name:String(other),exact:true})}).count(),0);
    };
    await choose();
    await list.fill(name);
-   await page.getByRole('row').filter({has:page.getByText('#'+other,{exact:true})}).waitFor();
+   await page.getByRole('row').filter({has:page.getByRole('cell',{name:String(other),exact:true})}).waitFor();
    await choose();
    await page.evaluate(id=>{window.location.hash=`#/stores//${id}///`;},selected);
    await page.getByText(`تصفية على طلب المتجر رقم #${selected}`,{exact:true}).waitFor();
    await page.evaluate(()=>{window.location.hash='#/unknown';});
-   await page.getByRole('heading',{name:'مركز العمليات',exact:true}).waitFor();
+   await page.getByRole('heading',{name:'الرئيسية',exact:true}).waitFor();
    for(const [section,heading] of [
-    ['السياسات','سياسة تخصيص مظهر تطبيق التاجر'],
+    ['السياسات','تخصيص تطبيق التاجر'],
     ['التحليلات','ملخص المنصة المباشر'],
     ['العروض والكوبونات','كوبونات المتاجر المفعّلة بتمويل التاجر'],
     ['الأسطول والمركبات','الأسطول ومركبات الكباتن'],
@@ -78,7 +79,7 @@ async function verify() {
     await openOperatorSection(page,section);
     await page.getByText(heading,{exact:true}).waitFor();
     if(section==='السياسات'){
-     await page.getByRole('button',{name:'إدارة العمولات في دفتر الأستاذ',exact:true}).click();
+     await page.getByRole('button',{name:'فتح إدارة العمولات',exact:true}).click();
      await page.getByRole('heading',{name:'دفتر الأستاذ',exact:true}).waitFor();
     }
     if(section==='التحليلات'){
@@ -375,7 +376,7 @@ async function verify() {
    await send.click();
    await page.getByText('تعذر الوصول للخدمة، يمكنك إعادة المحاولة بأمان بنفس الطلب.',{exact:true}).waitFor();
    assert.equal(intent.amountMinor,250);
-   await page.reload();
+   await coverage.checkpoint(page);await page.reload();
    await select();
    await page.getByText('محاولة شحن غير مؤكدة. أعد إدخال بياناتها الأصلية بعد التحديث.',{exact:true}).waitFor();
    assert.equal(writes,1,'reloading must not replay a wallet credit automatically');
@@ -390,13 +391,115 @@ async function verify() {
    await page.unroute(endpoint);
    console.log('PASS Operator recovers the same credit key across reload and cannot change the unresolved amount');
   };
+  if(process.argv[2]==='--agreement-preview'){
+   const page=await openOperatorApp(operatorCreds);
+   const storeId=nonOperatorCreds;
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const panel=page.getByRole('region',{name:'معاينة الاتفاقيات التجريبية'});
+   const verifyPreviewWidth=async(width)=>{
+    await page.setViewportSize({width,height:800});
+    // Wait for viewport media queries and layout transitions to settle before measuring.
+    const measure=el=>({client:el.clientWidth,scroll:el.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,overflow:[...el.querySelectorAll('*')].filter(n=>n.clientWidth>0&&n.scrollWidth>n.clientWidth+1).slice(0,12).map(n=>({tag:n.tagName,cls:String(n.className).slice(0,100),client:n.clientWidth,scroll:n.scrollWidth}))});
+    await page.waitForFunction(expected=>innerWidth===expected,width);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const geometry=await panel.evaluate(measure);
+    assert.ok(geometry.scroll<=geometry.client+1&&geometry.document<=geometry.viewport+1,'Preview must fit width '+width+' '+JSON.stringify(geometry));
+   };
+   await verifyPreviewWidth(320);
+   const store=panel.getByRole('combobox',{name:'المتجر'});
+   await store.fill('متجر سريع');
+   await page.getByRole('option',{name:new RegExp('· '+storeId+'$')}).waitFor({state:'attached'});
+   await store.press('Enter');
+   const amount=panel.getByLabel('المبلغ بوحدات العملة الصغرى');
+   await amount.fill('١٠٠٠٠');
+   const endpoint=url+'/operator/stores/'+storeId+'/agreement-preview';
+   let reads=0;
+   await page.route(endpoint+'?*',route=>{
+    assert.equal(route.request().method(),'GET');
+    if(++reads===1)return route.fulfill({status:503,json:{code:'unavailable'}});
+    return route.continue();
+   });
+   const show=panel.getByRole('button',{name:'عرض المعاينة'});
+   await show.click();
+   await panel.getByRole('alert').waitFor();
+   assert.equal(await amount.inputValue(),'١٠٠٠٠');
+   await verifyPreviewWidth(320);
+   await show.click();
+   await panel.getByText('YER · 4.00%',{exact:true}).waitFor();
+   await panel.getByText((400).toLocaleString('ar'),{exact:true}).waitFor();
+   await panel.getByText((9600).toLocaleString('ar'),{exact:true}).waitFor();
+   if(process.env.BTHWANI_PREVIEW_SCREENSHOT)await panel.screenshot({path:process.env.BTHWANI_PREVIEW_SCREENSHOT});
+   for(const width of [1024,320,390,1280,320])await verifyPreviewWidth(width);
+   await amount.fill('0');
+   assert.equal(await panel.getByText('YER · 4.00%',{exact:true}).count(),0);
+   await show.click();
+   await panel.getByText('YER · 4.00%',{exact:true}).waitFor();
+   assert.equal(reads,3);
+   console.log('PASS Operator synthetic agreement preview, retry and input invalidation');
+   return;
+  }
+
   if(process.argv[2]==='--wallet-recovery'){
    const page=await openOperatorApp(operatorCreds);
    await exerciseWalletCredit(page,customerPersonId);
    return;
   }
 
-  if (process.argv[2] === '--order-terms') {
+  if (process.argv[2] === '--ledger-reconciliation') {
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const search=page.getByLabel('البحث في الحسابات المحمّلة',{exact:true});
+   await search.fill(String(nonOperatorCreds));
+   const row=page.getByRole('row').filter({has:page.getByRole('cell',{name:String(nonOperatorCreds),exact:true})});
+   const endpoint=url+'/operator/ledger/accounts/'+nonOperatorCreds+'/reconciliation';
+   await page.route(endpoint,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   const action=row.getByRole('button',{name:'مطابقة الحساب',exact:true});
+   await action.focus();
+   await action.press('Enter');
+   await page.getByText('تعذّر التحقق من الحساب. أعد المحاولة.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText('فرق في الرصيد',{exact:true}).waitFor();
+   const refreshed=page.waitForResponse(r=>r.url()===endpoint&&r.status()===200);
+   await page.getByRole('button',{name:'تحديث المطابقة',exact:true}).click();
+   await refreshed;
+   await page.getByText('فرق في الرصيد',{exact:true}).waitFor();
+   await page.setViewportSize({width:390,height:844});
+   const reconciliation=page.getByRole('region',{name:'مطابقة الحساب',exact:true});
+   await reconciliation.focus();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+   const png=await require('../_shared/visual-baseline.cjs').assertVisualBaseline(reconciliation,path.join(__dirname,'ledger-reconciliation.png'));
+   if(process.env.BTHWANI_VISUAL_EVIDENCE)require('node:fs').writeFileSync(process.env.BTHWANI_VISUAL_EVIDENCE,png);
+   await page.getByRole('button',{name:'إغلاق',exact:true}).click();
+   await page.getByLabel('البحث في القيود المحمّلة',{exact:true}).fill(String(customerPersonId));
+   const entryRow=page.getByRole('row').filter({has:page.getByRole('cell',{name:String(customerPersonId),exact:true})});
+   const entryEndpoint=url+'/operator/ledger/entries/'+customerPersonId+'/reconciliation';
+   await page.route(entryEndpoint,route=>route.fulfill({status:503,json:{code:'unavailable'}}),{times:1});
+   await entryRow.getByRole('button',{name:'مطابقة القيد',exact:true}).click();
+   await page.getByText('تعذّر التحقق من القيد. أعد المحاولة.',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إعادة المحاولة',exact:true}).click();
+   await page.getByText('القيد متوازن',{exact:true}).waitFor();
+   const entryRefresh=page.waitForResponse(r=>r.url()===entryEndpoint&&r.status()===200);
+   await page.getByRole('button',{name:'تحديث المطابقة',exact:true}).click();
+   await entryRefresh;
+   await page.getByText('القيد متوازن',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'إغلاق',exact:true}).click();
+   console.log('PASS Operator reconciliation failure, retry and refresh');
+   return;
+  }
+
+  if (process.argv[2] === '--platform-cash') {
+   const page=await openOperatorApp(operatorCreds);
+   await openOperatorSection(page,'دفتر الأستاذ');
+   const panel=page.getByRole('region',{name:'تسوية عهدة الدفع عند الاستلام (COD)'});
+   const row=panel.getByRole('row').filter({has:page.getByRole('cell',{name:'#'+nonOperatorCreds,exact:true})});
+   await row.getByText('يحتفظ الكابتن بالنقد',{exact:true}).waitFor();
+   await row.getByText('لا يتطلب تسليماً نقدياً',{exact:true}).waitFor();
+   assert.equal(await row.getByRole('button',{name:'تأكيد تسليم النقد'}).count(),0);
+   console.log('PASS Operator reads retained cash without a handover action');
+   return;
+  }
+
+  if (process.argv[2] === '--order-terms' || process.argv[2] === '--recorded-cash-settlement') {
    const [legacyId, zeroId] = [nonOperatorCreds, customerPersonId];
    const page = await openOperatorApp(operatorCreds);
    await openOperatorSection(page,'دفتر الأستاذ');
@@ -411,7 +514,8 @@ async function verify() {
     assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
    }
    await zero.waitFor();
-   assert.equal((await zero.locator('td').nth(4).innerText()).trim(), '0');
+   const recordedCash = process.argv[2] === '--recorded-cash-settlement';
+   assert.equal((await zero.locator('td').nth(4).innerText()).trim(), recordedCash ? '400' : '0');
    const settle=zero.getByRole('button',{name:'تسوية الطلب',exact:true});
    const endpoint=url+'/operator/orders/'+zeroId+'/settle';
    let writes=0, reads=0, receiptId;
@@ -446,7 +550,7 @@ async function verify() {
    assert.equal(writes,1);
    assert.equal(reads,2);
    if(unknown)assert.ok(await unknown.getByRole('button',{name:'تسوية الطلب',exact:true}).isDisabled());
-   console.log('PASS Operator confirms once, reads the exact zero-rate settlement after lost reply, never replays the write');
+   console.log('PASS Operator confirms once, reads the exact settlement after lost reply, never replays the write');
    return;
   }
 
@@ -458,7 +562,7 @@ async function verify() {
   await deniedPage.close();
 
   const page = await openOperatorApp(operatorCreds);
-  await openOperatorSection(page,'مراجعة المتاجر');
+  await openOperatorSection(page,'اعتماد المتاجر');
   const returnRow = page.locator('tr', { hasText: returnStoreName });
   const publishRow = page.locator('tr', { hasText: publishStoreName });
   await returnRow.waitFor();
@@ -506,7 +610,7 @@ async function verify() {
    assert.equal((await response).status(),200);
    assert.deepEqual(admissionWrites,[...before,target]);
   };
-  await openOperatorSection(page,'إدارة التجار');
+  await openOperatorSection(page,'حسابات التجار');
   await exactAdmission('merchant','حفظ حالة التاجر');
   await page.getByText(`تم تحديث التاجر للشخص رقم ${candidatePersonId} إلى نشط.`, { exact: true }).waitFor();
   const merchantRow = page.locator('tr').filter({ has: page.getByRole('cell', { name: String(candidatePersonId), exact: true }) });

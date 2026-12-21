@@ -1,0 +1,28 @@
+# made by 100x verify mutate
+# command: node --test packages/api-client/src/validation/operator-order-items-scope.test.cjs
+# defect: packages/api-client/src/validation/operator-order-items-scope.ts:3 condition: !Number.isSafeInteger(id)||id<1||typeof value!=='object'||value===null||Array.isArray(value) becomes false
+# exit: 1
+# digest: fe8caf7a38d257b0
+FAIL  operator-order-items. a planted defect made the check fail at packages/api-client/src/validation/operator-order-items-scope.ts:3: condition: !Number.isSafeInteger(id)||id<1||typeof value!=='object'||value===null||Array.isArray(value) becomes false (exit 1)
+✖ only exact bounded order envelopes are accepted (8.586921ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 208.469337
+
+✖ failing tests:
+
+test at packages/api-client/src/validation/operator-order-items-scope.test.cjs:4:1
+✖ only exact bounded order envelopes are accepted (8.586921ms)
+  TypeError [Error]: Cannot convert undefined or null to object
+      at Object.keys (<anonymous>)
+      at validOperatorOrderItemsScope (file://<project>/packages/api-client/src/validation/operator-order-items-scope.ts:5:16)
+      at TestContext.<anonymous> (<project>/packages/api-client/src/validation/operator-order-items-scope.test.cjs:9:46)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.start (node:internal/test_runner/test:1292:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17)

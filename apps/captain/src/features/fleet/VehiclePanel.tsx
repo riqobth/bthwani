@@ -11,12 +11,16 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   Field,
   Row,
   SectionTitle,
   SkeletonCard,
   Stack,
 } from '@bthwani/ui-expo/components';
+import { MaintenanceReminder } from './MaintenanceReminder';
+import { VehicleDocumentsPanel } from './VehicleDocumentsPanel';
+import { VehicleInspectionsPanel } from './VehicleInspectionsPanel';
 
 const typeLabels: Record<CaptainVehicleType, string> = {
   bicycle: 'دراجة هوائية',
@@ -36,9 +40,10 @@ type Props = {
   client: ReturnType<typeof productClient>;
   session: Session;
   initialVehicle: CaptainVehicle | null;
+  initialOpenReminder?: boolean;
 };
 
-export function VehiclePanel({ client, session, initialVehicle }: Props) {
+export function VehiclePanel({ client, session, initialVehicle, initialOpenReminder = false }: Props) {
   const [vehicle, setVehicle] = useState<CaptainVehicle | null>(initialVehicle);
   const [vehicleType, setVehicleType] = useState<CaptainVehicleType>(initialVehicle?.vehicleType ?? 'motorcycle');
   const [plateNumber, setPlateNumber] = useState(initialVehicle?.plateNumber ?? '');
@@ -112,7 +117,7 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
 
   return (
     <Stack gap="lg" testID="captain-vehicle-panel">
-      <Stack background="surface" borderWidth={1} borderColor="border" radius="card" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>ملف المركبة</SectionTitle>
           {vehicle ? (
@@ -165,7 +170,14 @@ export function VehiclePanel({ client, session, initialVehicle }: Props) {
         )}
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
+      {vehicle ? <MaintenanceReminder key={`reminder-${vehicle.captainPersonId}`} client={client} session={session} vehicle={vehicle}
+        initialOpen={initialOpenReminder} /> : null}
+      {vehicle ? <VehicleDocumentsPanel key={`documents-${vehicle.revision}`} client={client} session={session} /> : null}
+      {vehicle ? (
+        <VehicleInspectionsPanel key={`inspections-${vehicle.captainPersonId}`} client={client} session={session}
+          vehicle={vehicle} onRefreshVehicle={refresh} />
+      ) : null}
     </Stack>
   );
 }

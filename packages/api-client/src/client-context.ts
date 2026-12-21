@@ -53,6 +53,9 @@ export function createClientContext(
     const scope = contexts.get(s);
     return { ...headers(s), ...(scope ? { "X-Merchant-Context": scope } : {}) };
   }
+  function customerOrderHeaders(s: Session) {
+    return { ...writeHeaders(s), "X-BTHWANI-Order-Payment": "cash-coverage-v1" };
+  }
   async function bounded<T>(
     run: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
@@ -199,36 +202,52 @@ export function createClientContext(
         throw new ServiceError(r.status);
       return;
     }
-    const flow = await fetch(identityUrl + "/self-service/logout/browser", {
-      signal,
-      credentials,
-      redirect: "error",
-      headers: { Accept: "application/json" },
-    });
-    if (flow.status !== 401) {
-      if (!flow.ok) throw new ServiceError(flow.status);
-      const v: unknown = await flow.json();
-      if (!record(v) || typeof v.logout_url !== "string")
-        throw new ServiceError(503);
-      const target = new URL(v.logout_url, identityUrl);
-      if (
-        target.origin !== new URL(identityUrl).origin ||
-        target.pathname !== "/self-service/logout"
-      )
-        throw new ServiceError(503);
-      const r = await fetch(target.toString(), {
+    // A lost logout reply is an uncertain command result, not evidence that
+    // the session survived. Send the command once and verify the identity
+    // authority directly; Store-role reads cannot qualify provider revocation.
+    try {
+      const flow = await fetch(identityUrl + "/self-service/logout/browser", {
         signal,
         credentials,
-        redirect: "manual",
+        redirect: "error",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
       });
-      if (!r.ok && r.type !== "opaqueredirect")
-        throw new ServiceError(r.status);
+      if (flow.status !== 401) {
+        if (!flow.ok) throw new ServiceError(flow.status);
+        const v: unknown = await flow.json();
+        if (!record(v) || typeof v.logout_url !== "string")
+          throw new ServiceError(503);
+        const target = new URL(v.logout_url, identityUrl);
+        if (
+          target.origin !== new URL(identityUrl).origin ||
+          target.pathname !== "/self-service/logout"
+        )
+          throw new ServiceError(503);
+        const r = await fetch(target.toString(), {
+          signal,
+          credentials,
+          redirect: "manual",
+          cache: "no-store",
+        });
+        if (!r.ok && r.type !== "opaqueredirect")
+          throw new ServiceError(r.status);
+      }
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // Do not retry a possibly committed logout. Continue only to readback.
     }
     try {
-      await list(s, signal);
-    } catch (e) {
-      if (e instanceof ServiceError && e.status === 401) return;
-      throw e;
+      const session = await fetch(identityUrl + "/sessions/whoami", {
+        signal,
+        credentials,
+        redirect: "error",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+      if (session.status === 401) return;
+    } catch {
+      // A missing response is not a confirmed revocation.
     }
     throw new ServiceError(503);
   }
@@ -242,6 +261,7 @@ export function createClientContext(
     headers,
     contexts,
     writeHeaders,
+    customerOrderHeaders,
     bounded,
     list,
     submitAuthFlow,

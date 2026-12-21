@@ -55,33 +55,6 @@ func (a Catalog) GetOwnerGTIN(w http.ResponseWriter, r *http.Request, id, item i
 	httpapi.WriteJSON(w, 200, httpapi.OwnerGTIN{Gtin: code})
 }
 
-func (a Catalog) SetOwnerGTIN(w http.ResponseWriter, r *http.Request, id, item int64) {
-	subject, ok := a.requireLinkedSubject(w, r)
-	if !ok {
-		return
-	}
-	fields, valid := httpapi.DecodeStringFields(r.Body, 1024, "expected", "gtin")
-	expected, code := fields["expected"], fields["gtin"]
-	if !httpapi.ValidSafeID(id) || !httpapi.ValidSafeID(item) || !httpapi.ValidJSONContentType(r) || !valid ||
-		(expected != "" && !validGTIN(expected)) || (code != "" && !validGTIN(code)) {
-		httpapi.WriteError(w, 400)
-		return
-	}
-	status, err := a.queries.SetOwnerGTIN(r.Context(), queries.SetOwnerGTINParams{
-		Subject: pgtype.UUID{Bytes: subject, Valid: true}, TargetStore: id, TargetItem: item, Expected: expected, NextCode: code,
-	})
-	if err != nil {
-		httpapi.WriteError(w, 503)
-		return
-	}
-	if status != 200 {
-		httpapi.WriteError(w, int(status))
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	httpapi.WriteJSON(w, 200, httpapi.OwnerGTIN{Gtin: code})
-}
-
 func (a Catalog) FindOwnerGTIN(w http.ResponseWriter, r *http.Request, id int64, code string) {
 	subject, ok := a.requireLinkedSubject(w, r)
 	if !ok {

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import {couponDateAfter,couponDateInstant,couponScheduleLabel,couponScheduleState} from './coupon-schedule';
+import {CouponExperience} from './CouponExperience';
+import {CouponScheduleEditor} from './CouponScheduleEditor';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import {
   ServiceError,
@@ -13,6 +16,7 @@ import {
   Banner,
   Body,
   Button,
+  Card,
   EmptyState,
   Field,
   ItemTitle,
@@ -29,6 +33,7 @@ type Props = {
   session: Session;
   storeId: number;
   disabled?: boolean;
+  active?: boolean;
 };
 
 function discountLabel(coupon: StoreCoupon) {
@@ -39,10 +44,15 @@ function discountLabel(coupon: StoreCoupon) {
   return formatMoney(coupon.discountValue, coupon.currency ?? 'YER');
 }
 
-export function CouponsPanel({ client, session, storeId, disabled = false }: Props) {
+export function CouponsPanel({ client, session, storeId, disabled = false, active = true }: Props) {
   const theme = useDesignTheme();
+  const [previewCoupon,setPreviewCoupon]=useState<StoreCoupon|null>(null);
+  const [scheduleCoupon,setScheduleCoupon]=useState<StoreCoupon|null>(null);
   const [rows, setRows] = useState<StoreCoupon[] | null>(null);
   const [loading, setLoading] = useState(true);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const readGeneration = useRef(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -54,24 +64,48 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
   const [currency, setCurrency] = useState('YER');
   const [minSubtotalInput, setMinSubtotalInput] = useState('0');
   const [maxRedemptionsInput, setMaxRedemptionsInput] = useState('');
+  const [scheduleOpen,setScheduleOpen]=useState(false);
+  const [startDay,setStartDay]=useState(''),[endDay,setEndDay]=useState('');
+  const [now,setNow]=useState(Date.now);
+
+  useEffect(() => {
+    if (!active) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [active]);
 
   const load = useCallback(async (message = '') => {
+    if (!activeRef.current) return;
+    const generation = ++readGeneration.current;
     setLoading(true);
     setError('');
     try {
       const data = await client.storeCoupons(session, storeId);
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setRows(data);
       setError(message);
     } catch {
+      if (generation !== readGeneration.current || !activeRef.current) return;
       setError('تعذّر تحميل كوبونات المتجر.');
     } finally {
-      setLoading(false);
+      if (generation === readGeneration.current && activeRef.current) setLoading(false);
     }
   }, [client, session, storeId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (active) void load();
+    return () => { readGeneration.current++; };
+  }, [active, load]);
+
+  function resetForm() {
+    setCode('');
+    setTitle('');
+    setValueInput('');
+    setMinSubtotalInput('0');
+    setMaxRedemptionsInput('');
+    setStartDay('');setEndDay('');setScheduleOpen(false);
+  }
 
   async function handleCreate() {
     if (saving || disabled) return;
@@ -111,6 +145,15 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
       return;
     }
 
+    const startsAt=startDay?couponDateInstant(startDay):null;
+    const expiresAt=endDay?couponDateInstant(endDay):null;
+    if((startDay&&!startsAt)||(endDay&&!expiresAt)||(startsAt&&expiresAt&&startsAt>=expiresAt)||
+       (expiresAt&&Date.parse(expiresAt)<=Date.now())){
+      setError('راجع تواريخ العرض. يجب أن ينتهي بعد البداية وفي وقت لاحق.');
+      return;
+    }
+
+    const generation = readGeneration.current;
     setSaving(true);
     try {
       const created = await client.createStoreCoupon(session, storeId, {
@@ -122,17 +165,37 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
         minSubtotalMinor: parsedMin,
         maxRedemptions: parsedMax,
         active: true,
+        startsAt,
+        expiresAt,
       });
+      if (!activeRef.current || generation !== readGeneration.current) return;
       setRows(prev => [created, ...(prev ?? [])]);
-      setCode('');
-      setTitle('');
-      setValueInput('');
-      setMinSubtotalInput('0');
-      setMaxRedemptionsInput('');
+      resetForm();
       setNotice(`تم إنشاء الكوبون ${created.code} بنجاح.`);
     } catch (e) {
+      if (!activeRef.current || generation !== readGeneration.current) return;
       if (e instanceof ServiceError && e.status === 409) {
         setError('يوجد كوبون بهذا الرمز مسبقًا في هذا المتجر.');
+      } else if (!(e instanceof ServiceError) || e.status >= 500) {
+        try {
+          const current = await client.storeCoupons(session, storeId);
+          if (!activeRef.current || generation !== readGeneration.current) return;
+          setRows(current);
+          const same = current.find(c => c.code === normCode && c.title === normTitle && c.active &&
+            c.discountType === discountType && c.discountValue === (discountType === 'percent_bps' ? parsedValue * 100 : parsedValue) &&
+            c.currency === (discountType === 'fixed_minor' ? normCurrency : null) &&
+            c.minSubtotalMinor === parsedMin && c.maxRedemptions === parsedMax &&
+            (c.startsAt ? Date.parse(c.startsAt) : null) === (startsAt ? Date.parse(startsAt) : null) &&
+            (c.expiresAt ? Date.parse(c.expiresAt) : null) === (expiresAt ? Date.parse(expiresAt) : null));
+          if (same) {
+            resetForm();
+            setNotice(`وجدنا الكوبون ${same.code} بالبيانات نفسها. لم نرسل طلب إنشاء آخر.`);
+          } else {
+            setError('تعذّر تأكيد الإنشاء. راجع قائمة الكوبونات قبل إعادة المحاولة.');
+          }
+        } catch {
+          if (activeRef.current && generation === readGeneration.current) setError('تعذّر تأكيد الإنشاء أو تحميل القائمة. حدّث الكوبونات قبل إعادة المحاولة.');
+        }
       } else {
         setError('تعذّر إنشاء الكوبون. راجع البيانات وأعد المحاولة.');
       }
@@ -166,12 +229,13 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
 
   return (
     <Stack gap="lg" testID="merchant-coupons-panel">
+      {previewCoupon?<CouponExperience client={client} storeId={storeId} coupon={previewCoupon} onClose={()=>setPreviewCoupon(null)}/>:null}
       <Stack gap="xs">
         <Title>العروض والكوبونات</Title>
         <Body color="muted">إدارة كوبونات الخصم الممولة من المتجر بدون تكديس تلقائي.</Body>
       </Stack>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <SectionTitle>إنشاء كوبون جديد</SectionTitle>
         <Row gap="sm" flexWrap="wrap">
           <Button
@@ -214,14 +278,31 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
           <Field flex={1} minWidth={140} label="الحد الأدنى للطلب" keyboardType="numeric" value={minSubtotalInput} onChangeText={setMinSubtotalInput} disabled={saving || disabled} />
           <Field flex={1} minWidth={140} label="حد الاستخدام (اختياري)" placeholder="غير محدود" keyboardType="numeric" value={maxRedemptionsInput} onChangeText={setMaxRedemptionsInput} disabled={saving || disabled} />
         </Row>
+        <Button variant="ghost" expanded={scheduleOpen} disabled={saving||disabled} onPress={()=>setScheduleOpen(v=>!v)}>جدولة الكوبون اختياريًا</Button>
+        {!scheduleOpen&&(startDay||endDay)?<Body size="caption" color="muted">
+          {startDay?'البدء '+startDay:'البدء الآن'} · {endDay?'التوقف '+endDay:'دون موعد توقف'} · بتوقيت اليمن
+        </Body>:null}
+        {scheduleOpen?<Stack gap="sm">
+          <Body size="caption" color="muted">التواريخ بتوقيت اليمن. يبدأ ويتوقف العرض عند بداية اليوم المحدد.</Body>
+          <Field label="تاريخ بدء الكوبون" placeholder="YYYY-MM-DD" value={startDay} onChangeText={setStartDay} maxLength={10} disabled={saving||disabled}/>
+          <Row gap="xs" flexWrap="wrap">
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setStartDay('')}>البدء الآن</Button>
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setStartDay(couponDateAfter(1)??'')}>البدء غدًا</Button>
+          </Row>
+          <Field label="تاريخ توقف الكوبون" placeholder="YYYY-MM-DD" value={endDay} onChangeText={setEndDay} maxLength={10} disabled={saving||disabled}/>
+          <Row gap="xs" flexWrap="wrap">
+            <Button compact variant="secondary" disabled={saving||disabled} onPress={()=>setEndDay('')}>دون موعد توقف</Button>
+            <Button compact variant="secondary" disabled={saving||disabled||!!startDay&&!couponDateInstant(startDay)} onPress={()=>setEndDay(couponDateAfter(7,startDay||undefined)??'')}>التوقف بعد أسبوع</Button>
+          </Row>
+        </Stack>:null}
         <Button variant="primary" disabled={saving || disabled} onPress={() => void handleCreate()}>
           إنشاء الكوبون
         </Button>
         {notice ? <Banner tone="success">{notice}</Banner> : null}
         {error ? <Banner tone="warning" role="alert">{error}</Banner> : null}
-      </Stack>
+      </Card>
 
-      <Stack background="surface" radius="card" borderWidth={1} borderColor="border" padding="lg" gap="md">
+      <Card padding="lg" gap="md">
         <Row alignItems="center" justifyContent="space-between" gap="sm" flexWrap="wrap">
           <SectionTitle>كوبونات المتجر</SectionTitle>
           <Button compact variant="ghost" disabled={loading || saving} onPress={() => void load()}>تحديث الكوبونات</Button>
@@ -240,12 +321,12 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
           />
         ) : (
           rows.map(coupon => (
-            <Stack key={coupon.id} gap="xs" padding="md" borderWidth={1} borderColor="border" radius="control">
+            <Card key={coupon.id} gap="xs" padding="md" testID={'merchant-coupon-'+coupon.code}>
               <Row alignItems="center" justifyContent="space-between" flexWrap="wrap" gap="sm">
                 <Row alignItems="center" gap="xs" flexWrap="wrap">
                   <ItemTitle>{coupon.code}</ItemTitle>
-                  <Badge tone={coupon.active ? 'success' : 'neutral'}>
-                    {coupon.active ? 'نشط' : 'متوقف'}
+                  <Badge tone={couponScheduleState(coupon,now)==='active'?'success':'neutral'}>
+                    {{active:'نشط',stopped:'متوقف',scheduled:'مجدول',expired:'منتهٍ'}[couponScheduleState(coupon,now)]}
                   </Badge>
                   <Badge tone="accent">{discountLabel(coupon)}</Badge>
                 </Row>
@@ -254,14 +335,22 @@ export function CouponsPanel({ client, session, storeId, disabled = false }: Pro
                 </Button>
               </Row>
               <Body>{coupon.title}</Body>
+              {coupon.startsAt?<Body size="caption">يبدأ {couponScheduleLabel(coupon.startsAt)}</Body>:null}
+              {coupon.expiresAt?<Body size="caption">يتوقف {couponScheduleLabel(coupon.expiresAt)}</Body>:null}
+              <Button compact variant="secondary" onPress={()=>setPreviewCoupon(coupon)}>تجربة الكوبون</Button>
+              {coupon.redeemedCount===0?<Button compact variant="ghost" disabled={saving||disabled}
+               onPress={()=>setScheduleCoupon(coupon)}>تعديل الموعد</Button>:null}
+              {scheduleCoupon?.id===coupon.id?<CouponScheduleEditor key={coupon.id} client={client} session={session}
+               storeId={storeId} coupon={coupon} onClose={()=>setScheduleCoupon(null)}
+               onUpdate={updated=>{setRows(prev=>(prev??[]).map(row=>row.id===updated.id?updated:row))}}/>:null}
               <Body size="caption" color="muted">
                 تمويل التاجر · الاستخدام: {coupon.redeemedCount}
                 {coupon.maxRedemptions !== null && coupon.maxRedemptions !== undefined ? ` / ${coupon.maxRedemptions}` : ''}
               </Body>
-            </Stack>
+            </Card>
           ))
         )}
-      </Stack>
+      </Card>
     </Stack>
   );
 }

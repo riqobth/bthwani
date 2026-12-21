@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {captureEntries, loadEntry, normalizeMap, prepareDirectory} = require('./browser-coverage.cjs');
+const {createHash} = require('node:crypto');
+const {BrowserCoverage, captureEntries, loadEntry, normalizeMap, prepareDirectory} = require('./browser-coverage.cjs');
 
 function fixture(t, role = 'operator') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bthwani-browser-map-'));
@@ -51,6 +52,26 @@ test('capture and conversion require exact browser bundle, map and original cont
   assert.throws(() => loadEntry(records[0], f.root, tracked), /does not match/);
 });
 
+test('only an exact build-classified generated runtime may lack a source map', t => {
+  const f = fixture(t);
+  const runtime = 'assets/rolldown-runtime-generated.js';
+  const file = path.join(f.root, 'apps/operator/dist', runtime);
+  const source = 'export const helper = Object.create;\n';
+  fs.writeFileSync(file, source);
+  const entry = {...f.entry, url: f.origin + '/' + runtime, source};
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
+  const inventory = path.join(f.root, 'apps/operator/dist/coverage-generated-runtime.json');
+  const digest = createHash('sha256').update(source).digest('hex');
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: digest}));
+  assert.equal(captureEntries([f.entry, entry], f.root, f.role, f.origin).length, 1);
+  assert.throws(() => captureEntries([entry], f.root, f.role, f.origin), /no mapped/);
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: 'bad'}));
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
+  fs.writeFileSync(inventory, JSON.stringify({[runtime]: digest, 'assets/app.js': createHash('sha256').update(f.source).digest('hex')}));
+  fs.unlinkSync(f.file + '.map');
+  assert.throws(() => captureEntries([f.entry, entry], f.root, f.role, f.origin), /ENOENT/);
+});
+
 test('Metro indexed map is flattened to the verified original, not an unrelated source', t => {
   const f = fixture(t, 'merchant');
   const index = {version: 3, sections: [{offset: {line: 0, column: 0}, map: f.map}]};
@@ -78,4 +99,35 @@ test('coverage collection refuses a reused directory or stale counters', t => {
   fs.mkdirSync(stale);
   fs.writeFileSync(path.join(stale, 'old.json'), '[]');
   assert.throws(() => prepareDirectory(stale), /stale browser coverage/);
+});
+
+test('document checkpoint saves exact completed evidence and re-arms the same page',async t=>{
+ const f=fixture(t);
+ const dir=path.join(f.root,'coverage');
+ prepareDirectory(dir);
+ const previousRoot=process.env.BTHWANI_WORKTREE, previousDir=process.env.BTHWANI_BROWSER_COVERAGE_DIR;
+ process.env.BTHWANI_WORKTREE=f.root;
+ process.env.BTHWANI_BROWSER_COVERAGE_DIR=dir;
+ t.after(()=>{
+   if(previousRoot===undefined)delete process.env.BTHWANI_WORKTREE;else process.env.BTHWANI_WORKTREE=previousRoot;
+   if(previousDir===undefined)delete process.env.BTHWANI_BROWSER_COVERAGE_DIR;else process.env.BTHWANI_BROWSER_COVERAGE_DIR=previousDir;
+ });
+ let starts=0,stops=0;
+ const page={coverage:{
+  async startJSCoverage(options){assert.deepEqual(options,{resetOnNavigation:true});starts++;},
+  async stopJSCoverage(){stops++;return [f.entry];}
+ }};
+ const coverage=new BrowserCoverage();
+ await coverage.start(page,f.role,f.origin);
+ await coverage.checkpoint(page);
+ assert.equal(starts,2);assert.equal(stops,1);
+ await coverage.finishAll();
+ assert.equal(stops,2);
+ const records=fs.readdirSync(dir).filter(name=>name.endsWith('.json'));
+ assert.equal(records.length,2);
+ for(const name of records){
+  const [record]=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
+  assert.equal(record.bundleHash,createHash('sha256').update(f.source).digest('hex'));
+  assert.equal(record.role,f.role);
+ }
 });

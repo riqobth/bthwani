@@ -1,6 +1,10 @@
+import {AccountReconciliationPanel} from './AccountReconciliationPanel';
+import {EntryReconciliationPanel} from './EntryReconciliationPanel';
 import {LedgerTables} from './LedgerTables';
+import {CodCustodyPanel} from './CodCustodyPanel';
 import {matchesOperatorSearch} from '../../ui/navigation-search';
 import {CommissionSettings} from './CommissionSettings';
+import {AgreementPreviewPanel} from './AgreementPreviewPanel';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Form, Input, Popconfirm, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -20,6 +24,8 @@ type OperatorClient = ReturnType<typeof productClient>;
 interface LedgerOverviewPanelProps {
   client: OperatorClient;
   session: Session;
+  active: boolean;
+  orderId?: number;
   onUnauthorized: () => void;
   onForbidden: () => void;
 }
@@ -27,14 +33,21 @@ interface LedgerOverviewPanelProps {
 export function LedgerOverviewPanel({
   client,
   session,
+  active,
+  orderId,
   onUnauthorized,
   onForbidden,
 }: LedgerOverviewPanelProps) {
+  const [reconciliationId,setReconciliationId]=useState<number|null>(null);
+  const [entryReconciliationId,setEntryReconciliationId]=useState<number|null>(null);
   const [accounts, setAccounts] = useState<LedgerAccount[]>([]);
   const [entries, setEntries] = useState<LedgerEntrySummary[]>([]);
   const [commissions, setCommissions] = useState<StoreCommission[]>([]);
   const [unsettled, setUnsettled] = useState<UnsettledOrder[]>([]);
   const [queueQuery,setQueueQuery]=useState('');
+  useEffect(()=>{
+    if(active) setQueueQuery(orderId===undefined?'':String(orderId));
+  },[active,orderId]);
   const visibleUnsettled=unsettled.filter(row=>!queueQuery.trim()||matchesOperatorSearch(queueQuery,[row.orderId,row.storeId,row.currency]));
   const [loading, setLoading] = useState(false);
   const [ledgerReady, setLedgerReady] = useState(false);
@@ -242,10 +255,26 @@ export function LedgerOverviewPanel({
           }}
         />
       </Card>
+      <AgreementPreviewPanel client={client} session={session} stores={commissions}
+        onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
       <CommissionSettings commissions={commissions} columns={commissionColumns} loading={loading} busyKey={busyKey}
        storeIdInput={storeIdInput} setStoreIdInput={setStoreIdInput} bpsInput={bpsInput} setBpsInput={setBpsInput}
        onSave={handleSaveCommission}/>
-      <LedgerTables accounts={accounts} entries={entries} loading={loading}/>
+      <CodCustodyPanel client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}/>
+      {reconciliationId!==null?<AccountReconciliationPanel key={reconciliationId} id={reconciliationId}
+        client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+        onClose={()=>{
+         const id=reconciliationId;
+         setReconciliationId(null);
+         requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-account-reconciliation="${id}"]`)?.focus());
+        }}/>:null}
+      {entryReconciliationId!==null?<EntryReconciliationPanel key={entryReconciliationId} id={entryReconciliationId}
+        client={client} session={session} onUnauthorized={onUnauthorized} onForbidden={onForbidden}
+        onClose={()=>{
+         const id=entryReconciliationId;setEntryReconciliationId(null);
+         requestAnimationFrame(()=>document.querySelector<HTMLButtonElement>(`button[data-entry-reconciliation="${id}"]`)?.focus());
+        }}/>:null}
+      <LedgerTables accounts={accounts} entries={entries} loading={loading} onReconcile={setReconciliationId} onEntryReconcile={setEntryReconciliationId}/>
     </Space>
   );
 }
